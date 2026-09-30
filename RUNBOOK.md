@@ -47,3 +47,10 @@ Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP
 ## Nhật ký
 
 `logs/` (gitignore): mỗi lần gọi công cụ một dòng `{ts, pha, tool, chat_id, message_id, ok}` hoặc `{chan: lý do}` khi bị chặn. Không có nội dung tin.
+
+## Nguồn tri thức ERP (bản sao chỉ đọc)
+
+- Bot đọc `..\gwt-discord-bot-erp` (clone riêng GWT-ERP, sparse 3 thư mục: `docs/chatbot-knowledge`, `docs/chatbot-product-docs`,
+  `lib/wiki/noi-dung`; depth 1). KHÔNG đọc repo GWT-ERP dùng chung (nhiều phiên đang làm, có `.env.local`).
+- Task Windows "Bap - cap nhat ERP" chạy `scripts/cap-nhat-erp.py` mỗi giờ: fetch origin/main rồi reset --hard (bản sao chỉ đọc).
+  Nhật ký `logs/cap-nhat-erp.jsonl` (file đổi). Wiki mới chỉ tới Bắp khi đã MERGE vào main trên GitHub.

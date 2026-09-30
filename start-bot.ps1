@@ -11,8 +11,8 @@
 #      KHÔNG dùng --strict-mcp-config: cờ đó tắt luôn plugin Discord (đo 2026-09-30).
 Set-Location $PSScriptRoot
 $env:ENABLE_CLAUDEAI_MCP_SERVERS = "false"
-$erp = "D:\01_WORKS\03_GWT\10. Claude-workspace\GWT-ERP\docs"
-$wiki = "D:\01_WORKS\03_GWT\10. Claude-workspace\GWT-ERP\lib\wiki\noi-dung"
+$erp = "D:\01_WORKS\03_GWT\10. Claude-workspace\gwt-discord-bot-erp\docs"
+$wiki = "D:\01_WORKS\03_GWT\10. Claude-workspace\gwt-discord-bot-erp\lib\wiki\noi-dung"
 # Vòng lặp: bot thoát/chết thì 15s sau tự chạy lại. Muốn tắt hẳn = .\stop-bot.ps1 (hoặc đóng cửa sổ nếu chạy tay).
 while ($true) {
   claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 `
