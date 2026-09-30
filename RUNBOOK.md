@@ -1,4 +1,7 @@
-# RUNBOOK: GWT Assistant (bot Discord)
+# RUNBOOK: Bắp (bot Discord, trước đây tên GWT Assistant)
+
+Tên hiển thị đổi ở Discord Developer Portal (Bot → Username), không cần sửa cấu hình: bot nhận @ theo ID. Nhớ sửa dòng
+"Tên bạn là" trong `CLAUDE.md` rồi khởi động lại bot. Task Windows vẫn giữ tên "GWT Assistant bot".
 
 Thiết kế đầy đủ: repo GWT-ERP, `docs/superpowers/specs/2026-09-30-bot-discord-erp-api-design.md` (§9, §10).
 Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP + tìm web, không đọc Wiki, không gọi ERP.

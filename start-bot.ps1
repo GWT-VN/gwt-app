@@ -1,4 +1,4 @@
-# Khởi động GWT Assistant (Claude Code + Discord channel). Tự bật: autostart.ps1 (task Windows + hook SessionStart).
+# Khởi động bot Bắp (Claude Code + Discord channel). Tự bật: autostart.ps1 (task Windows + hook SessionStart).
 # Chạy tay để xem bot báo gì: mở PowerShell ở thư mục này, gõ  .\start-bot.ps1  (tắt bản đang chạy ẩn trước: .\stop-bot.ps1).
 # Khoá quyền (cấu hình GĐ0, spec GWT-ERP 2026-09-30 §9.1; xem RUNBOOK.md):
 #   1) --tools        : chỉ WebSearch + Read/Glob/Grep. KHÔNG WebFetch (đường rò khi bị lừa), không Bash, không sửa file
