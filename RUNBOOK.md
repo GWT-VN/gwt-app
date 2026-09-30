@@ -34,6 +34,16 @@ Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP
 - Người: thêm ID Discord (chuột phải tên → Copy User ID) vào `allowFrom` của từng kênh.
 - Sửa cấu hình bot: mở phiên Claude Code ở thư mục CHA `10. Claude-workspace`, không mở trong thư mục bot (phiên trong thư mục bot bị chính khoá của bot chặn sửa file).
 
+## Khuyến mại (du-lieu/khuyen-mai.md)
+
+- Task Windows "Bap - xuat khuyen mai" chạy `scripts/xuat-khuyen-mai.py` mỗi 2 giờ (pythonw của venv GWT-Marketing-kit,
+  token Google ai@gwt.vn ở `GWT-Marketing-kit/crawl-data/token.json`, bot KHÔNG đọc được token). Chạy tay:
+  `<GWT-Marketing-kit>\crawl-data\.venv\Scripts\python.exe scripts\xuat-khuyen-mai.py`.
+- Chỉ đọc tab "Tracking CTKM", 2 khối tháng mới nhất, cột theo DANH SÁCH TRẮNG (% giảm, giá sau KM, giá KH thấy, quà,
+  tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
+  cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
+- Có gồm deal Hannah Olala (Shopee + FB). Muốn bỏ: lọc theo cột Chương trình trong script.
+
 ## Nhật ký
 
 `logs/` (gitignore): mỗi lần gọi công cụ một dòng `{ts, pha, tool, chat_id, message_id, ok}` hoặc `{chan: lý do}` khi bị chặn. Không có nội dung tin.
