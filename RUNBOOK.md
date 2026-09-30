@@ -7,7 +7,8 @@ Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP
 
 | Việc | Lệnh |
 | --- | --- |
-| Tự bật | Task Windows "GWT Assistant bot" (lúc đăng nhập) + hook SessionStart trong `~/.claude/settings.json`; cả hai gọi `autostart.ps1` (bỏ qua nếu bot đang chạy) |
+| Tự bật | Task Windows "GWT Assistant bot" (lúc đăng nhập, rồi lặp mỗi 10 phút) + hook SessionStart trong `~/.claude/settings.json`; cả hai gọi `autostart.ps1`: bot đang chạy thì bỏ qua; chưa chạy thì mở ẨN; **kẹt** (claude chạy >2 phút mà plugin Discord chưa lên, thường là hộp thoại hỏi trust thư mục) thì tắt và mở lại bằng cửa sổ HIỆN để người dùng trả lời |
+| Bot hỏi "trust this folder" | Chọn "Yes, I trust this folder". Hộp này hiện lại khi thư mục đổi danh tính (vd vừa `git init`) |
 | Tắt hẳn | `powershell -ExecutionPolicy Bypass -File stop-bot.ps1` |
 | Chạy tay để xem bot báo gì | tắt bản ẩn trước, rồi `.\start-bot.ps1` trong PowerShell ở thư mục này |
 | Kiểm sống | có tiến trình `claude.exe` với `plugin:discord@claude-plugins-official` + con `bun.exe`; `logs/cong-cu-<ngày>.jsonl` có dòng mới sau khi có người @bot |
