@@ -1,0 +1,33 @@
+# RUNBOOK: GWT Assistant (bot Discord)
+
+Thiết kế đầy đủ: repo GWT-ERP, `docs/superpowers/specs/2026-09-30-bot-discord-erp-api-design.md` (§9, §10).
+Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP + tìm web, không đọc Wiki, không gọi ERP.
+
+## Bật / tắt / kiểm sống
+
+| Việc | Lệnh |
+| --- | --- |
+| Tự bật | Task Windows "GWT Assistant bot" (lúc đăng nhập) + hook SessionStart trong `~/.claude/settings.json`; cả hai gọi `autostart.ps1` (bỏ qua nếu bot đang chạy) |
+| Tắt hẳn | `powershell -ExecutionPolicy Bypass -File stop-bot.ps1` |
+| Chạy tay để xem bot báo gì | tắt bản ẩn trước, rồi `.\start-bot.ps1` trong PowerShell ở thư mục này |
+| Kiểm sống | có tiến trình `claude.exe` với `plugin:discord@claude-plugins-official` + con `bun.exe`; `logs/cong-cu-<ngày>.jsonl` có dòng mới sau khi có người @bot |
+| Tắt khẩn cấp | `stop-bot.ps1`, rồi tắt task "GWT Assistant bot" trong Task Scheduler |
+
+## Luật cứng (không đổi khi chưa sửa spec)
+
+- `--permission-mode dontAsk` **vĩnh viễn**: plugin nhận chữ "yes xxxxx" trong kênh làm lệnh duyệt quyền; dontAsk khiến không có gì để duyệt.
+- **Không** dùng `dmPolicy: "disabled"` trong `~/.claude/channels/discord/access.json`: plugin hiểu là bỏ MỌI tin, kể cả kênh (bot câm). Muốn chặn DM: `"allowlist"` + `allowFrom: []`.
+- **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
+- **Không** thêm WebFetch, không `--add-dir` Wiki, khi chưa xác nhận MỌI người xem được kênh đều có vai `wiki_reader` (spec Q2).
+- Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
+- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook thì chạy `node --test hooks/chan-discord.test.mjs` (phải xanh hết).
+
+## Thêm / bớt kênh hoặc người
+
+- Kênh: thêm mục vào `groups` trong `access.json` (khuôn giống các kênh có sẵn: `requireMention: true`, `allowFrom` = ID người được gọi). Bot phải được thêm vào kênh trên Discord (View Channel, Send Messages, Send Messages in Threads, Read Message History, Add Reactions). Plugin đọc lại `access.json` mỗi tin, không cần khởi động lại.
+- Người: thêm ID Discord (chuột phải tên → Copy User ID) vào `allowFrom` của từng kênh.
+- Sửa cấu hình bot: mở phiên Claude Code ở thư mục CHA `10. Claude-workspace`, không mở trong thư mục bot (phiên trong thư mục bot bị chính khoá của bot chặn sửa file).
+
+## Nhật ký
+
+`logs/` (gitignore): mỗi lần gọi công cụ một dòng `{ts, pha, tool, chat_id, message_id, ok}` hoặc `{chan: lý do}` khi bị chặn. Không có nội dung tin.
