@@ -22,7 +22,9 @@ Cấu hình hiện tại = **GĐ0**: bot chỉ đọc kho tri thức chatbot ERP
 - `--permission-mode dontAsk` **vĩnh viễn**: plugin nhận chữ "yes xxxxx" trong kênh làm lệnh duyệt quyền; dontAsk khiến không có gì để duyệt.
 - **Không** dùng `dmPolicy: "disabled"` trong `~/.claude/channels/discord/access.json`: plugin hiểu là bỏ MỌI tin, kể cả kênh (bot câm). Muốn chặn DM: `"allowlist"` + `allowFrom: []`.
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
-- **Không** thêm WebFetch, không `--add-dir` Wiki, khi chưa xác nhận MỌI người xem được kênh đều có vai `wiki_reader` (spec Q2).
+- **Không** thêm WebFetch.
+- Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
+- Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
 - Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook thì chạy `node --test hooks/chan-discord.test.mjs` (phải xanh hết).
 
