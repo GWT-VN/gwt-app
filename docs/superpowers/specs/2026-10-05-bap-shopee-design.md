@@ -1,6 +1,6 @@
 # Bắp × Shopee — bản tin đơn 7h/18h + tra đơn — thiết kế
 
-Ngày: 2026-10-05 · Trạng thái: chờ duyệt spec
+Ngày: 2026-10-05 · Trạng thái: chờ duyệt spec (đã chốt app cho Bắp)
 
 ## 1. Mục đích
 
@@ -27,7 +27,7 @@ thông tin cá nhân của khách; Bắp vẫn không sửa được gì trên S
 
 | Quyết định | Lý do |
 |---|---|
-| **Bắp dùng một app Shopee RIÊNG**, khác app của Sales Tracking. Ưu tiên app "GWT Sales Tracking" nếu Shopee đã duyệt go-live; chưa duyệt thì tạo app mới loại Seller In-House System | Token gắn với cặp (app, shop). Hai hệ thống dùng chung một app thì làm mới token đè lên nhau (refresh_token đổi mỗi lần) và một bên chết. App riêng thì Sales Tracking không bị đụng tới. Chủ dự án chốt 2026-10-05. |
+| **Bắp dùng app Shopee "GWT Sales Tracking"**; app **"GWT ERP Integration"** (partner_id `2031603`) **giữ nguyên cho Sales Tracking** (chủ dự án chốt 2026-10-05, sau khi cân nhắc cho Bắp dùng chung app ERP). Nếu app "GWT Sales Tracking" chưa được Shopee duyệt go-live thì tạo app mới loại Seller In-House System cho Bắp | Token gắn với cặp (app, shop). Hai hệ thống dùng chung một app thì làm mới token đè lên nhau (refresh_token đổi mỗi lần) và một bên chết. App riêng thì Sales Tracking không bị đụng tới. Chủ dự án chốt 2026-10-05. |
 | Code ở repo `gwt-discord-bot`, thư mục `shopee/`, **chạy trên Mac mini** cạnh Bắp | Bắp đã chạy 24/7 ở đó; vận hành chung một chỗ (launchd, log, SSH). |
 | **Chỉ shop GWT** (`1254020613`) | Chủ dự án chốt. |
 | **Bản tin gom 2 lần/ngày: 7h và 18h giờ VN**, vào **#e-com** (`1484059123959205948`). **Không có đơn cần báo thì không gửi** | Chủ dự án chốt (bỏ phương án nhắc mỗi 30 phút/24/7). |
@@ -135,7 +135,7 @@ Nhắc huỷ hoặc trả hàng; shop khác ngoài GWT; thông tin khách; mọi
 
 ## 9. Phụ thuộc trước khi chạy thật
 
-1. Chủ dự án kiểm trên Shopee Console: app "GWT Sales Tracking" đã go-live chưa (chưa thì tạo app mới), app có quyền
+1. Chủ dự án kiểm trên Shopee Console: app **"GWT Sales Tracking"** đã go-live chưa (chưa thì tạo app mới), app có quyền
    **Order** và **Logistics**; lấy `partner_id`, `partner_key`, ngày hết hạn key.
 2. Khai redirect URL cho app (một trang https bất kỳ, ví dụ `https://www.gwt.vn`).
 3. Cấp quyền cho Bắp ở #e-com.
