@@ -1,0 +1,39 @@
+// node --test mac/cau-hinh.test.mjs : cấu hình Bắp phải chạy được trên Mac mini (không còn đường dẫn D:\ cứng)
+// và vẫn khoá các chỗ chứa bí mật trên Mac. Sinh ra khi chuyển Bắp từ máy Windows sang Mac mini (2026-10-05).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const GOC = join(dirname(fileURLToPath(import.meta.url)), '..')
+const doc = (f) => readFileSync(join(GOC, f), 'utf8')
+const settings = JSON.parse(doc('bot-settings.json'))
+const lenhHook = Object.values(settings.hooks).flat().flatMap((h) => h.hooks).map((h) => [h.command, ...(h.args ?? [])].join(' '))
+
+test('không còn đường dẫn ổ D:\\ cứng trong cấu hình và CLAUDE.md', () => {
+  assert.doesNotMatch(doc('bot-settings.json'), /D:\\\\/)
+  assert.doesNotMatch(doc('CLAUDE.md'), /D:\\/)
+})
+
+test('hook gọi theo $CLAUDE_PROJECT_DIR và trỏ tới file có thật', () => {
+  assert.ok(lenhHook.length >= 3)
+  for (const l of lenhHook) {
+    const m = l.match(/\$CLAUDE_PROJECT_DIR\/(hooks\/[\w-]+\.mjs)/)
+    assert.ok(m, `hook phải dùng $CLAUDE_PROJECT_DIR: ${l}`)
+    assert.ok(existsSync(join(GOC, m[1])), `không có file ${m[1]}`)
+  }
+})
+
+test('chặn đọc chỗ chứa bí mật trên Mac', () => {
+  const deny = settings.permissions.deny
+  for (const d of ['Read(//Users/*/.ssh/**)', 'Read(//Users/*/Bots/.secrets/**)', 'Read(//Users/*/Bots/NP-Bot-Chi-Phi/**)',
+    'Read(**/token.json)', 'Read(**/credentials.json)', 'Read(**/.env*)'])
+    assert.ok(deny.includes(d), `thiếu deny ${d}`)
+})
+
+test('CLAUDE.md trỏ kho tri thức bằng đường dẫn tương đối (chạy được cả Windows lẫn Mac)', () => {
+  const c = doc('CLAUDE.md')
+  for (const p of ['../gwt-discord-bot-erp/docs/chatbot-knowledge', '../gwt-discord-bot-erp/docs/chatbot-product-docs', '../gwt-discord-bot-erp/lib/wiki/noi-dung'])
+    assert.ok(c.includes(p), `thiếu ${p}`)
+})

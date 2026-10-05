@@ -1,23 +1,32 @@
 # RUNBOOK: Bắp (bot Discord, trước đây tên GWT Assistant)
 
 Tên hiển thị đổi ở Discord Developer Portal (Bot → Username), không cần sửa cấu hình: bot nhận @ theo ID. Nhớ sửa dòng
-"Tên bạn là" trong `CLAUDE.md` rồi khởi động lại bot. Task Windows vẫn giữ tên "GWT Assistant bot".
+"Tên bạn là" trong `CLAUDE.md` rồi khởi động lại bot.
 
 Repo: `GWT-VN/gwt-discord-bot` (private). Thiết kế đầy đủ: repo GWT-ERP nhánh `docs/discord-bot-erp-api`,
 `docs/superpowers/specs/2026-09-30-bot-discord-erp-api-design.md` (§9, §10; quyết định đã chốt ở §13.1).
 Cấu hình hiện tại = **GĐ0**: bot đọc kho tri thức chatbot ERP + Wiki ERP (bản sao chỉ đọc, xem cuối file) + khuyến mại
 + tìm web; không gọi ERP, không ghi gì.
 
-## Bật / tắt / kiểm sống
+**Máy chạy: Mac mini `bella-mac-mini` (user `gwtai`), chuyển từ máy Windows ngày 2026-10-05.** Vào máy: Tailscale +
+`ssh gwtai@bella-mac-mini.tail0de2dd.ts.net` hoặc `open vnc://bella-mac-mini.tail0de2dd.ts.net`. Repo ở `~/Bots/`
+(KHÔNG để trong Desktop/Documents: macOS chặn launchd và SSH đọc hai thư mục đó). Cùng máy có bot NP Chi Phí
+(`~/Bots/NP-Bot-Chi-Phi`, tmux `np`, thư mục Discord riêng `~/.claude/channels/discord-np`), đừng đụng nhầm.
+Claude Code trên máy đăng nhập **ai@gwt.vn** (cấu hình mặc định `~/.claude` của `gwtai`); app Claude chat của
+marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Windows cũ, giữ lại để tham khảo.
 
-| Việc | Lệnh |
+## Bật / tắt / kiểm sống (Mac mini)
+
+| Việc | Lệnh (chạy trong `~/Bots/gwt-discord-bot`) |
 | --- | --- |
-| Tự bật | Task Windows "GWT Assistant bot" (lúc đăng nhập, rồi lặp mỗi 10 phút) + hook SessionStart trong `~/.claude/settings.json`; cả hai gọi `autostart.ps1`: bot đang chạy thì bỏ qua; chưa chạy thì mở ẨN; **kẹt** (claude chạy >2 phút mà plugin Discord chưa lên, thường là hộp thoại hỏi trust thư mục) thì tắt và mở lại bằng cửa sổ HIỆN để người dùng trả lời |
-| Bot hỏi "trust this folder" | Chọn "Yes, I trust this folder". Hộp này hiện lại khi thư mục đổi danh tính (vd vừa `git init`) |
-| Tắt hẳn | `powershell -ExecutionPolicy Bypass -File stop-bot.ps1` |
-| Chạy tay để xem bot báo gì | tắt bản ẩn trước, rồi `.\start-bot.ps1` trong PowerShell ở thư mục này |
-| Kiểm sống | có tiến trình `claude.exe` với `plugin:discord@claude-plugins-official` + con `bun.exe`; `logs/cong-cu-<ngày>.jsonl` có dòng mới sau khi có người @bot |
-| Tắt khẩn cấp | `stop-bot.ps1`, rồi tắt task "GWT Assistant bot" trong Task Scheduler |
+| Tự bật | launchd `com.gwt.bap.watchdog` (lúc đăng nhập + mỗi 10 phút) chạy `mac/watchdog.sh`: chưa có tmux `bap` thì mở và chạy `mac/start-bot.sh` (vòng lặp: bot thoát thì 15s sau chạy lại). Máy phải **tự đăng nhập** user `gwtai` (System Settings → Users & Groups) |
+| Cài / cài lại lịch | `zsh mac/cai-launchd.sh` (3 lịch: watchdog, ERP mỗi giờ, khuyến mại mỗi 2 giờ). Gỡ hết: `zsh mac/cai-launchd.sh go` |
+| Xem bot đang làm gì | `tmux attach -t bap`; thoát mà bot vẫn chạy: **Ctrl+B rồi D** (đừng Ctrl+C: tắt bot) |
+| Bot hỏi "trust this folder" | `tmux attach -t bap`, chọn "Yes, I trust this folder". `logs/watchdog.log` có dòng `KẸT` là dấu hiệu đang chờ hộp thoại. Mac không tự mở lại như Windows: mở lại thì vẫn kẹt y vậy |
+| Tắt hẳn | `zsh mac/stop-bot.sh` (gỡ watchdog trước rồi đóng tmux). Bật lại: `zsh mac/cai-launchd.sh` |
+| Khởi động lại | `tmux kill-session -t bap` rồi `launchctl kickstart gui/$(id -u)/com.gwt.bap.watchdog` |
+| Kiểm sống | `tmux ls` có `bap`; `pgrep -fl "plugin:discord"` có tiến trình claude; `logs/cong-cu-<ngày>.jsonl` có dòng mới sau khi có người @bot |
+| **Không chạy bot từ phiên SSH** | SSH không mở được Keychain → claude không đăng nhập được, git không pull được. Luôn đi qua launchd (`kickstart`), không gõ `mac/start-bot.sh` trong SSH |
 
 ## Luật cứng (không đổi khi chưa sửa spec)
 
@@ -28,19 +37,22 @@ Cấu hình hiện tại = **GĐ0**: bot đọc kho tri thức chatbot ERP + Wik
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
-- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook thì chạy `node --test hooks/chan-discord.test.mjs` (phải xanh hết).
+- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
 
 ## Thêm / bớt kênh hoặc người
 
 - Kênh: thêm mục vào `groups` trong `access.json` (khuôn giống các kênh có sẵn: `requireMention: true`, `allowFrom` = ID người được gọi). Bot phải được thêm vào kênh trên Discord (View Channel, Send Messages, Send Messages in Threads, Read Message History, Add Reactions). Plugin đọc lại `access.json` mỗi tin, không cần khởi động lại.
 - Người: thêm ID Discord (chuột phải tên → Copy User ID) vào `allowFrom` của từng kênh.
-- Sửa cấu hình bot: mở phiên Claude Code ở thư mục CHA `10. Claude-workspace`, không mở trong thư mục bot (phiên trong thư mục bot bị chính khoá của bot chặn sửa file).
+- Sửa cấu hình bot: mở phiên Claude Code ở thư mục CHA (`~/Bots` trên Mac mini), không mở trong thư mục bot (phiên trong thư mục bot bị chính khoá của bot chặn sửa file). Code sửa trên máy khác thì push lên GitHub rồi `git pull` **trong Terminal trên màn hình Mac mini** (SSH không pull được vì Keychain).
+- `access.json` của Bắp nằm ở `~/.claude/channels/discord/` trên Mac mini (token ở `.env` cùng thư mục, chmod 600).
 
 ## Khuyến mại (du-lieu/khuyen-mai.md)
 
-- Task Windows "Bap - xuat khuyen mai" chạy `scripts/xuat-khuyen-mai.py` mỗi 2 giờ (pythonw của venv GWT-Marketing-kit,
-  token Google ai@gwt.vn ở `GWT-Marketing-kit/crawl-data/token.json`, bot KHÔNG đọc được token). Chạy tay:
-  `<GWT-Marketing-kit>\crawl-data\.venv\Scripts\python.exe scripts\xuat-khuyen-mai.py`.
+- launchd `com.gwt.bap.khuyenmai` chạy `mac/chay-dinh-ky.sh khuyenmai` mỗi 2 giờ → `scripts/xuat-khuyen-mai.py` bằng venv
+  `.venv/` (gspread + google-auth; tạo: `/usr/bin/python3 -m venv .venv && .venv/bin/pip install gspread google-auth`).
+- Token Google ai@gwt.vn (dạng authorized_user) ở **`~/Bots/.secrets/google-token-bap.json`**, ngoài thư mục bot nên Bắp
+  KHÔNG đọc được (bot được đọc thư mục của chính nó). Đổi chỗ thì đặt biến `BAP_GOOGLE_TOKEN`. Chạy tay:
+  `zsh mac/chay-dinh-ky.sh khuyenmai`. Log: `logs/xuat-khuyen-mai.jsonl` + `logs/com.gwt.bap.khuyenmai.log`.
 - Chỉ đọc tab "Tracking CTKM", 2 khối tháng mới nhất, cột theo DANH SÁCH TRẮNG (% giảm, giá sau KM, giá KH thấy, quà,
   tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
   cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
@@ -52,7 +64,9 @@ Cấu hình hiện tại = **GĐ0**: bot đọc kho tri thức chatbot ERP + Wik
 
 ## Nguồn tri thức ERP (bản sao chỉ đọc)
 
-- Bot đọc `..\gwt-discord-bot-erp` (clone riêng GWT-ERP, sparse 3 thư mục: `docs/chatbot-knowledge`, `docs/chatbot-product-docs`,
-  `lib/wiki/noi-dung`; depth 1). KHÔNG đọc repo GWT-ERP dùng chung (nhiều phiên đang làm, có `.env.local`).
-- Task Windows "Bap - cap nhat ERP" chạy `scripts/cap-nhat-erp.py` mỗi giờ: fetch origin/main rồi reset --hard (bản sao chỉ đọc).
+- Bot đọc `../gwt-discord-bot-erp` (= `~/Bots/gwt-discord-bot-erp`; clone riêng GWT-ERP, sparse 3 thư mục:
+  `docs/chatbot-knowledge`, `docs/chatbot-product-docs`, `lib/wiki/noi-dung`; depth 1). KHÔNG đọc repo GWT-ERP dùng chung.
+- launchd `com.gwt.bap.erp` chạy `scripts/cap-nhat-erp.py` mỗi giờ: fetch origin/main rồi reset --hard (bản sao chỉ đọc).
   Nhật ký `logs/cap-nhat-erp.jsonl` (file đổi). Wiki mới chỉ tới Bắp khi đã MERGE vào main trên GitHub.
+- Dựng bản sao lần đầu (Terminal **trên màn hình** Mac mini, cần đăng nhập GitHub qua `gh`):
+  `cd ~/Bots && git clone --depth 1 --filter=blob:none --sparse https://github.com/GWT-VN/GWT-ERP.git gwt-discord-bot-erp && cd gwt-discord-bot-erp && git sparse-checkout set docs/chatbot-knowledge docs/chatbot-product-docs lib/wiki/noi-dung`
