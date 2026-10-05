@@ -58,7 +58,8 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
   Consent screen của project phải là **Internal** (Workspace gwt.vn): để Testing thì refresh token chết sau 7 ngày.
 - Token Google ai@gwt.vn (dạng authorized_user) ở **`~/Bots/.secrets/google-token-bap.json`**, ngoài thư mục bot nên Bắp
   KHÔNG đọc được (bot được đọc thư mục của chính nó). Đổi chỗ thì đặt biến `BAP_GOOGLE_TOKEN`. Chạy tay:
-  `zsh mac/chay-dinh-ky.sh khuyenmai`. Log: `logs/xuat-khuyen-mai.jsonl` + `logs/com.gwt.bap.khuyenmai.log`.
+  `zsh mac/chay-dinh-ky.sh khuyenmai`. **Theo yêu cầu:** người dùng nói vừa sửa sheet → Bắp gọi `cap_nhat_khuyen_mai`
+  (MCP `bap`, chạy chính script này, tối đa 1 lần/2 phút). Log: `logs/xuat-khuyen-mai.jsonl` + `logs/com.gwt.bap.khuyenmai.log`.
 - Chỉ đọc tab "Tracking CTKM", 2 khối tháng mới nhất, cột theo DANH SÁCH TRẮNG (% giảm, giá sau KM, giá KH thấy, quà,
   tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
   cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
@@ -82,7 +83,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
-- **Tra đơn:** MCP `shopee` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`) với 2 lệnh chỉ đọc `tra_don`,
+- **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh chỉ đọc `tra_don`,
   `don_can_xu_ly`, chỉ trả lời ở #e-com và #ai. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.

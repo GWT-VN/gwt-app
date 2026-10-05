@@ -6,8 +6,9 @@
       "mcp__plugin_discord_discord__reply",
       "mcp__plugin_discord_discord__fetch_messages",
       "mcp__plugin_discord_discord__react",
-      "mcp__shopee__tra_don",
-      "mcp__shopee__don_can_xu_ly"
+      "mcp__bap__tra_don",
+      "mcp__bap__don_can_xu_ly",
+      "mcp__bap__cap_nhat_khuyen_mai"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

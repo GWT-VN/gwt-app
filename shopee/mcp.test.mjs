@@ -47,11 +47,11 @@ test('đơn cần xử lý: chỉ chờ giao/giao lại, xếp theo hạn', asyn
   assert.ok(t.indexOf('GAP') < t.indexOf('MUON')); assert.ok(!t.includes('XONG')); assert.ok(!t.includes('`DI`'))
 })
 
-test('server MCP liệt kê đúng 2 lệnh chỉ đọc', async () => {
+test('server MCP liệt kê đúng 3 lệnh (2 tra Shopee chỉ đọc + làm mới khuyến mại)', async () => {
   const [a, b] = InMemoryTransport.createLinkedPair()
   await taoServer(khachBao, { kenhCha: async () => null }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['don_can_xu_ly', 'tra_don'])
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['cap_nhat_khuyen_mai', 'don_can_xu_ly', 'tra_don'])
   const r = await c.callTool({ name: 'tra_don', arguments: { order_sn: 'A', chat_id: TRAINING } })
   assert.match(r.content[0].text, /#e-com/)
 })
@@ -81,4 +81,21 @@ test('[review #2] logistics lỗi → "chưa lấy được" (không khẳng đ�
   assert.match((await xuLyTraDon(loi, { order_sn: 'A', chat_id: ECOM }, now)).content[0].text, /Mã vận đơn: chưa lấy được/)
   const chua = { orderDetails: async () => [don('A', 'READY_TO_SHIP', { package_list: [] })], trackingNumber: async () => { throw new Error('KHÔNG được gọi') } }
   assert.match((await xuLyTraDon(chua, { order_sn: 'A', chat_id: ECOM }, now)).content[0].text, /Mã vận đơn: chưa có/)
+})
+
+import { capNhatKhuyenMai } from './mcp.mjs'
+test('cập nhật khuyến mại theo yêu cầu: chạy script, báo giờ cập nhật', async () => {
+  let chay = 0
+  const r = await capNhatKhuyenMai({ chay: async () => { chay++; return 'OK: …/khuyen-mai.md | tháng [...]' }, now: () => now, lanCuoi: { ms: 0 } })
+  assert.equal(chay, 1); assert.match(r.content[0].text, /Đã cập nhật bảng khuyến mại lúc 10:00 05\/10/)
+})
+test('cập nhật khuyến mại: vừa chạy < 2 phút thì không chạy lại', async () => {
+  let chay = 0
+  const lanCuoi = { ms: now - 60_000 }
+  const r = await capNhatKhuyenMai({ chay: async () => { chay++ }, now: () => now, lanCuoi })
+  assert.equal(chay, 0); assert.match(r.content[0].text, /vừa cập nhật/)
+})
+test('cập nhật khuyến mại lỗi → isError, nói rõ vẫn dùng bản cũ, không lộ token', async () => {
+  const r = await capNhatKhuyenMai({ chay: async () => { throw new Error('invalid_grant refresh_token=ABCSECRET') }, now: () => now, lanCuoi: { ms: 0 } })
+  assert.equal(r.isError, true); assert.match(r.content[0].text, /bản cũ/); assert.ok(!r.content[0].text.includes('ABCSECRET'))
 })

@@ -7,9 +7,9 @@ DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 ERP="${DIR:h}/gwt-discord-bot-erp"
 cd "$DIR"
-# MCP "shopee" (tra đơn CHỈ ĐỌC, spec docs/superpowers/specs/2026-10-05-bap-shopee-design.md). Sinh file mỗi lần
+# MCP "bap" (tra đơn Shopee CHỈ ĐỌC + làm mới khuyến mại theo yêu cầu, spec docs/superpowers/specs/2026-10-05-bap-shopee-design.md). Sinh file mỗi lần
 # start để đường dẫn tuyệt đối luôn đúng máy (file gitignore). Không cần --strict-mcp-config (cờ đó tắt plugin Discord).
-print -r -- "{\"mcpServers\":{\"shopee\":{\"command\":\"node\",\"args\":[\"$DIR/shopee/mcp.mjs\"]}}}" > "$DIR/shopee/mcp.json"
+print -r -- "{\"mcpServers\":{\"bap\":{\"command\":\"node\",\"args\":[\"$DIR/shopee/mcp.mjs\"]}}}" > "$DIR/shopee/mcp.json"
 while true; do
   claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
     --tools "WebSearch,Read,Glob,Grep" \

@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// MCP "shopee" cho Bắp — CHỈ ĐỌC (spec §5). Khai qua --mcp-config shopee/mcp.json trong mac/start-bot.sh.
+// MCP "bap" — lệnh riêng của Bắp (khai qua --mcp-config shopee/mcp.json trong mac/start-bot.sh; file nằm ở shopee/ vì
+// dùng chung node_modules). Shopee CHỈ ĐỌC (spec Shopee §5) + làm mới bảng khuyến mại khi người dùng yêu cầu.
 //   tra_don(order_sn, chat_id)   trạng thái, SP, hạn giao, vận đơn của 1 đơn
 //   don_can_xu_ly(chat_id)       đơn chờ giao/giao lại, xếp theo hạn (tối đa 30)
+//   cap_nhat_khuyen_mai()        chạy lại scripts/xuat-khuyen-mai.py ngay (người dùng vừa sửa sheet); 2 phút/lần
 // chat_id ngoài #e-com/#ai → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
 // chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFile } from 'node:child_process'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -82,8 +86,31 @@ export async function xuLyCanXuLy(khach, { chat_id }, nowMs = Date.now(), { kenh
   } catch (e) { return chu(`Lỗi khi tra Shopee: ${che(e?.message ?? e)}. Đừng đoán — báo người hỏi thử lại sau.`, true) }
 }
 
+// ── Làm mới bảng khuyến mại theo yêu cầu ─────────────────────────────────────
+// Lịch launchd vẫn xuất mỗi 2 giờ (đủ: sheet ít đổi). Lệnh này cho trường hợp người dùng NÓI vừa sửa sheet.
+// Chạy chính script xuất (venv .venv) — Bắp không cầm token Google. Chặn gọi dồn: thành công trong 2 phút thì dùng lại.
+const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
+const CACH_NHAU_MS = 120_000
+const _lanCuoi = { ms: 0 }
+const chayXuatKhuyenMai = () => new Promise((ok, loi) =>
+  execFile(join(GOC, '.venv', 'bin', 'python'), [join(GOC, 'scripts', 'xuat-khuyen-mai.py')], { cwd: GOC, timeout: 90_000 },
+    (e, out, err) => (e ? loi(new Error(String(err || e.message).split('\n').filter((l) => /LỖI|Error/.test(l)).pop() || e.message)) : ok(out))))
+
+export async function capNhatKhuyenMai({ chay = chayXuatKhuyenMai, now = () => Date.now(), lanCuoi = _lanCuoi } = {}) {
+  const t = now()
+  if (t - lanCuoi.ms < CACH_NHAU_MS)
+    return chu(`Bảng khuyến mại vừa cập nhật lúc ${gioNgay(lanCuoi.ms)} — dùng bản đó (đọc lại du-lieu/khuyen-mai.md).`)
+  try {
+    await chay()
+    lanCuoi.ms = t
+    return chu(`Đã cập nhật bảng khuyến mại lúc ${gioNgay(t)}. Đọc lại du-lieu/khuyen-mai.md để trả lời.`)
+  } catch (e) {
+    return chu(`Không cập nhật được bảng khuyến mại (${che(e?.message ?? e)}). File hiện có là BẢN CŨ — trả lời theo bản cũ và nói rõ giờ cập nhật ghi ở đầu file.`, true)
+  }
+}
+
 export function taoServer(khach = taoKhach(), tuyChon = {}) {
-  const s = new McpServer({ name: 'shopee', version: '1.0.0' })
+  const s = new McpServer({ name: 'bap', version: '1.1.0' })
   const chatId = z.string().describe('chat_id của kênh Discord đang hỏi (lấy từ tin nhắn đến)')
   s.registerTool('tra_don', { description: 'Tra 1 đơn Shopee GWT theo mã đơn: trạng thái, sản phẩm, hạn giao, mã vận đơn. CHỈ ĐỌC.',
     inputSchema: { order_sn: z.string().describe('Mã đơn Shopee, vd 241005ABCD1234'), chat_id: chatId } },
@@ -91,6 +118,9 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
   s.registerTool('don_can_xu_ly', { description: 'Liệt kê đơn Shopee GWT đang chờ chuẩn bị/giao lại, xếp theo hạn giao. CHỈ ĐỌC.',
     inputSchema: { chat_id: chatId } },
   (a) => xuLyCanXuLy(khach, a, Date.now(), tuyChon))
+  s.registerTool('cap_nhat_khuyen_mai', { description: 'Đọc lại Google Sheet khuyến mại NGAY (khi người hỏi nói vừa sửa sheet / yêu cầu cập nhật). Không gọi cho câu hỏi thường.',
+    inputSchema: {} },
+  () => capNhatKhuyenMai())
   return s
 }
 

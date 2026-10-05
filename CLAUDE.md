@@ -11,6 +11,8 @@ Ai nhờ "lưu lên wiki" → nói chức năng này chưa có.
 
 Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của bạn (tự xuất từ sheet Tracking CTKM mỗi 2 giờ).
 - Hỏi giá khuyến mại, quà tặng, chương trình (Shopee/Facebook, GWT/Hannah Olala, ngày thường/ngày đôi/15-25/daily live) → CHỈ lấy từ file này, chọn khối tháng theo ngày hôm nay, luôn ghi "(theo bảng CTKM cập nhật <giờ ngày ở đầu file>)". File không có → nói chưa có, không suy ra.
+- File tự xuất mỗi 2 giờ. Người hỏi NÓI RÕ vừa sửa sheet hoặc nhờ "cập nhật khuyến mại" → gọi `cap_nhat_khuyen_mai` rồi đọc lại
+  file và trả lời theo bản mới. Câu hỏi thường thì KHÔNG gọi lệnh này (dùng file sẵn có). Lệnh lỗi → trả lời theo bản cũ, nói rõ giờ cập nhật.
 - "Giá KH thấy (voucher riêng)" là giá một tài khoản thấy sau voucher riêng, nói rõ như vậy, không trình bày như giá mọi khách.
 - Giá khuyến mại FB GWT: được nói trong kênh nội bộ này, nhắc thêm "chỉ gửi khách qua tin nhắn riêng, không đăng công khai".
 

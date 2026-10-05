@@ -40,8 +40,9 @@ test('CLAUDE.md trỏ kho tri thức bằng đường dẫn tương đối (ch�
 
 test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được nạp, lịch 7h/18h', () => {
   const allow = settings.permissions.allow
-  for (const t of ['mcp__shopee__tra_don', 'mcp__shopee__don_can_xu_ly']) assert.ok(allow.includes(t), `thiếu allow ${t}`)
-  assert.ok(!allow.some((t) => /^mcp__shopee__(?!tra_don$|don_can_xu_ly$)/.test(t)), 'không allow lệnh shopee nào khác')
+  for (const t of ['mcp__bap__tra_don', 'mcp__bap__don_can_xu_ly', 'mcp__bap__cap_nhat_khuyen_mai']) assert.ok(allow.includes(t), `thiếu allow ${t}`)
+  assert.ok(!allow.some((t) => /^mcp__bap__(?!tra_don$|don_can_xu_ly$|cap_nhat_khuyen_mai$)/.test(t)), 'không allow lệnh bap nào khác')
+  assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
   assert.match(doc('mac/start-bot.sh'), /--mcp-config "\$DIR\/shopee\/mcp\.json"/)
   const cai = doc('mac/cai-launchd.sh')
   assert.match(cai, /com\.gwt\.bap\.shopee\s+lich:7,18/)
@@ -52,4 +53,5 @@ test('CLAUDE.md có mục Đơn Shopee: dùng lệnh ở #e-com/#ai, kênh khác
   const c = doc('CLAUDE.md')
   assert.match(c, /## Đơn Shopee/)
   assert.match(c, /tra_don/); assert.match(c, /don_can_xu_ly/); assert.match(c, /#e-com/); assert.match(c, /#ai/)
+  assert.match(c, /cap_nhat_khuyen_mai/)
 })
