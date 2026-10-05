@@ -40,8 +40,9 @@ test('CLAUDE.md trỏ kho tri thức bằng đường dẫn tương đối (ch�
 
 test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được nạp, lịch 7h/18h', () => {
   const allow = settings.permissions.allow
-  for (const t of ['mcp__bap__tra_don', 'mcp__bap__don_can_xu_ly', 'mcp__bap__cap_nhat_khuyen_mai', 'mcp__bap__mo_thread']) assert.ok(allow.includes(t), `thiếu allow ${t}`)
-  assert.ok(!allow.some((t) => /^mcp__bap__(?!tra_don$|don_can_xu_ly$|cap_nhat_khuyen_mai$|mo_thread$)/.test(t)), 'không allow lệnh bap nào khác')
+  const BAP = ['tra_don', 'don_can_xu_ly', 'cap_nhat_khuyen_mai', 'mo_thread', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may']
+  for (const t of BAP) assert.ok(allow.includes(`mcp__bap__${t}`), `thiếu allow mcp__bap__${t}`)
+  assert.ok(!allow.some((t) => t.startsWith('mcp__bap__') && !BAP.includes(t.slice(10))), 'không allow lệnh bap nào khác')
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
   assert.match(doc('mac/start-bot.sh'), /--mcp-config "\$DIR\/shopee\/mcp\.json"/)
   const cai = doc('mac/cai-launchd.sh')
@@ -73,4 +74,11 @@ test('Thread trò chuyện: start-bot vá plugin TRƯỚC mỗi lần chạy cla
   assert.match(c, /## Thread trò chuyện/); assert.match(c, /mo_thread/)
   // Bản đầu viết "câu hỏi cần trao đổi qua lại → mở thread" → Bắp coi hỏi giá là hỏi một lần, không mở (thử thật 2026-10-05).
   assert.match(c, /LUÔN gọi\s+`mo_thread/); assert.doesNotMatch(c, /cần trao đổi qua lại → mở thread/)
+})
+
+test('Tri thức: CLAUDE.md dạy 3 lệnh đọc Masterdata, wiki là bản chuẩn; bí mật bap_doc ngoài tầm đọc của Bắp', () => {
+  const c = doc('CLAUDE.md')
+  for (const t of ['tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may']) assert.match(c, new RegExp(t))
+  assert.match(c, /wiki là bản chuẩn/i)
+  assert.ok(settings.permissions.deny.includes('Read(//Users/*/Bots/.secrets/**)'), 'bap-doc.env phải nằm trong vùng deny')
 })

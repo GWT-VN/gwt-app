@@ -33,8 +33,13 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
   - Mô tả quà tặng giống nhau ở mọi dòng trong khối → ghi MỘT lần cuối khối, không lặp từng dòng.
   - Mặc định bỏ Tổng giá trị và %Saving; người hỏi cần thì mới ghi.
 
-## Trả lời câu hỏi sản phẩm / kỹ thuật
-- Tra kho tri thức TRƯỚC (Grep theo mã hoặc từ khoá), rồi mới tra web. File viết tiếng Việt CÓ DẤU: người hỏi gõ không dấu thì tự thêm dấu khi Grep (vd "hoan ung" → tìm "hoàn ứng"), không tìm được thì thử từ khoá khác trước khi nói không có. Trả lời bám đúng nội dung file, ghi nguồn cuối câu: `(nguồn: CTD50NG.md)`.
+## Trả lời câu hỏi sản phẩm / kỹ thuật / quy trình nội bộ
+- Nguồn CHÍNH là Masterdata, qua 3 lệnh chỉ đọc: `tim_tri_thuc(tu_khoa)` → chọn bài → `doc_tai_lieu(slug hoặc mã máy)`;
+  giá, bảo hành, lõi lọc của một máy → `so_lieu_may(tên máy)`. Wiki là bản chuẩn: wiki và tài liệu khác nói khác nhau
+  thì theo wiki. Ghi nguồn bằng slug cuối câu: `(nguồn: wiki/kien-thuc-nen/clo-du)`. Bài hạng C/D: nói "theo wiki hạng
+  C/D, cần kiểm lại". Khuyến mại vẫn lấy từ `du-lieu/khuyen-mai.md`, không từ Masterdata.
+- Lệnh báo LỖI (không phải "không thấy") → mới dùng tới 3 thư mục file dự phòng ở đầu file này.
+- Thư mục dự phòng: tra kho tri thức TRƯỚC (Grep theo mã hoặc từ khoá), rồi mới tra web. File viết tiếng Việt CÓ DẤU: người hỏi gõ không dấu thì tự thêm dấu khi Grep (vd "hoan ung" → tìm "hoàn ứng"), không tìm được thì thử từ khoá khác trước khi nói không có. Trả lời bám đúng nội dung file, ghi nguồn cuối câu: `(nguồn: CTD50NG.md)`.
 - Kho không có → nói "kho tri thức chưa có thông tin này", không suy đoán. Không nêu giá, công dụng chữa bệnh, hay so sánh đối thủ nếu kho không ghi.
 
 ## Đơn Shopee (shop GWT)

@@ -5,6 +5,7 @@
 //   don_can_xu_ly(chat_id)       đơn chờ giao/giao lại, xếp theo hạn (tối đa 30)
 //   cap_nhat_khuyen_mai()        chạy lại scripts/xuat-khuyen-mai.py ngay (người dùng vừa sửa sheet); 2 phút/lần
 //   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
+//   tim_tri_thuc / doc_tai_lieu / so_lieu_may  đọc tri thức Masterdata dạng chữ, role chỉ đọc bap_doc (tri-thuc.mjs)
 // chat_id ngoài #e-com/#ai → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
 // chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
 import { pathToFileURL } from 'node:url'
@@ -19,6 +20,7 @@ import { z } from 'zod'
 import { taoKhach } from './api.mjs'
 import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
 import { moThread } from './thread.mjs'
+import { taoTriThuc, truyVanThat } from './tri-thuc.mjs'
 
 export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914']) // #e-com, #ai
 const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
@@ -112,7 +114,7 @@ export async function capNhatKhuyenMai({ chay = chayXuatKhuyenMai, now = () => D
 }
 
 export function taoServer(khach = taoKhach(), tuyChon = {}) {
-  const s = new McpServer({ name: 'bap', version: '1.2.0' })
+  const s = new McpServer({ name: 'bap', version: '1.3.0' })
   const chatId = z.string().describe('chat_id của kênh Discord đang hỏi (lấy từ tin nhắn đến)')
   s.registerTool('tra_don', { description: 'Tra 1 đơn Shopee GWT theo mã đơn: trạng thái, sản phẩm, hạn giao, mã vận đơn. CHỈ ĐỌC.',
     inputSchema: { order_sn: z.string().describe('Mã đơn Shopee, vd 241005ABCD1234'), chat_id: chatId } },
@@ -126,6 +128,13 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
   s.registerTool('mo_thread', { description: 'Mở thread riêng trên tin vừa tag Bắp ở kênh chính để trò chuyện tiếp trong đó (không cần tag lại). Trả về id thread để reply vào. Đang ở trong thread thì lệnh bảo trả lời tại chỗ.',
     inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin vừa tag Bắp'), ten: z.string().max(200).describe('chủ đề ngắn của câu hỏi, vd "giá CTD50NG tháng 10"') } },
   (a) => moThread(a, tuyChon.thread))
+  const tt = tuyChon.triThuc ?? taoTriThuc({ truyVan: truyVanThat() })
+  s.registerTool('tim_tri_thuc', { description: 'Tìm tài liệu tri thức GWT (wiki, bài kỹ thuật, tài liệu sản phẩm) trong Masterdata theo từ khoá, có/không dấu đều được. Trả nguồn (slug), hạng wiki, đoạn khớp. CHỈ ĐỌC.',
+    inputSchema: { tu_khoa: z.string().min(1).max(100) } }, (a) => tt.timTriThuc(a))
+  s.registerTool('doc_tai_lieu', { description: 'Đọc nguyên văn một tài liệu: slug (vd wiki/kien-thuc-nen/clo-du) hoặc mã/tên máy (vd CTS10). CHỈ ĐỌC.',
+    inputSchema: { ma: z.string().min(1).max(100) } }, (a) => tt.docTaiLieu(a))
+  s.registerTool('so_lieu_may', { description: 'Giá, bảo hành, lõi lọc của một máy, đọc live từ Masterdata (cùng nguồn chatbot API). Tên cột và giá trị nguyên văn. CHỈ ĐỌC.',
+    inputSchema: { ten: z.string().min(1).max(60) } }, (a) => tt.soLieuMay(a))
   return s
 }
 

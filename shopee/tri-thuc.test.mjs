@@ -1,0 +1,69 @@
+// node --test shopee/tri-thuc.test.mjs : Bắp đọc tri thức Masterdata dạng chữ (DB giả, không mạng).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { taoTriThuc, khongDau } from './tri-thuc.mjs'
+
+const DOCS = [
+  { slug: 'wiki/kien-thuc-nen/clo-du', title: 'Clo dư', hang: 'A', thay_boi: null, content_md: '# Clo dư\n\nClo dư trong nước máy thường 0,3 mg/l.' },
+  { slug: 'wiki/sales/quy-trinh', title: 'Quy trình bán', hang: 'C', thay_boi: null, content_md: 'Báo giá trong 24h.' },
+  { slug: 'clo-du', title: 'Clo dư cũ', hang: null, thay_boi: 'wiki/kien-thuc-nen/clo-du', content_md: 'bản cũ clo dư' },
+]
+const SP = [{ internal_code: 'CTS10', name_en: 'CTS10', chatbot_doc_md: '# Máy CTS10\n\nNặng 15 kg.' }]
+const ALIAS = [{ alias_norm: 'cts10', internal_code: 'CTS10' }, { alias_norm: 'may cts 10', internal_code: 'CTS10' }]
+// DB giả: lọc như SQL thật (thay_boi is null, slug = $1, alias_norm = $1) để test đúng hành vi, không chỉ đúng câu chữ.
+function truyVanGia() {
+  const goi = []
+  const f = async (sql, ts = []) => {
+    goi.push({ sql, ts })
+    if (/from chatbot\.knowledge_docs/.test(sql)) {
+      let ds = DOCS.filter((d) => !/thay_boi is null/.test(sql) || d.thay_boi == null)
+      if (/slug = \$1/.test(sql)) ds = ds.filter((d) => d.slug === ts[0])
+      return ds
+    }
+    if (/from public\.product_master/.test(sql)) return /any\(\$1\)/.test(sql) ? SP.filter((p) => ts[0].includes(p.internal_code)) : SP
+    if (/from public\.product_code_alias/.test(sql)) return ALIAS.filter((a) => a.alias_norm === ts[0] || a.internal_code.toUpperCase() === String(ts[1]).toUpperCase())
+    if (/api\.chatbot_price/.test(sql)) return [{ internal_code: 'CTS10', product_name: 'Máy CTS10', gia_ban: 30950000, kenh: 'GWT' }]
+    if (/api\.chatbot_warranty/.test(sql)) return [{ internal_code: 'CTS10', full_years: 2, core_years: 5, warranty_text: '2 năm toàn máy' }]
+    if (/api\.chatbot_machine_filter/.test(sql)) return [{ internal_code: 'CTS10', filter_name: 'Lõi PCF', chu_ky_raw: '12 tháng' }]
+    return []
+  }
+  return { f, goi }
+}
+
+test('khongDau: bỏ dấu, đ→d, chữ thường', () => assert.equal(khongDau('Clo Dư Đầu'), 'clo du dau'))
+
+test('tim_tri_thuc: tìm không dấu, có hạng, bỏ bài đã bị wiki thay', async () => {
+  const r = await taoTriThuc({ truyVan: truyVanGia().f }).timTriThuc({ tu_khoa: 'clo du' })
+  const t = r.content[0].text
+  assert.match(t, /wiki\/kien-thuc-nen\/clo-du/); assert.match(t, /hạng A/); assert.doesNotMatch(t, /bản cũ/)
+})
+
+test('tim_tri_thuc: không thấy → nói rõ, không bịa', async () => {
+  const r = await taoTriThuc({ truyVan: truyVanGia().f }).timTriThuc({ tu_khoa: 'mã lỗi E3' })
+  assert.match(r.content[0].text, /Không thấy/)
+})
+
+test('doc_tai_lieu: theo slug hoặc theo mã/alias máy, trả nguyên markdown', async () => {
+  const t = taoTriThuc({ truyVan: truyVanGia().f })
+  assert.match((await t.docTaiLieu({ ma: 'wiki/sales/quy-trinh' })).content[0].text, /Báo giá trong 24h/)
+  assert.match((await t.docTaiLieu({ ma: 'máy CTS 10' })).content[0].text, /Nặng 15 kg/)
+  assert.match((await t.docTaiLieu({ ma: 'clo-du' })).content[0].text, /Không thấy/) // bài đã bị thay
+})
+
+test('so_lieu_may: tên cột + giá trị nguyên văn từ view, không tính toán', async () => {
+  const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'cts10' })).content[0].text
+  assert.match(t, /gia_ban: 30950000/); assert.match(t, /warranty_text: 2 năm toàn máy/); assert.match(t, /filter_name: Lõi PCF/)
+})
+
+test('chỉ câu SELECT, tham số truyền rời (không ghép chuỗi người hỏi vào SQL)', async () => {
+  const g = truyVanGia()
+  const t = taoTriThuc({ truyVan: g.f })
+  await t.soLieuMay({ ten: "x'; drop table y; --" }); await t.docTaiLieu({ ma: "x'--" }); await t.timTriThuc({ tu_khoa: "x'; drop" })
+  for (const c of g.goi) { assert.match(c.sql.trim(), /^select /i); assert.doesNotMatch(c.sql, /drop table|x'/) }
+})
+
+test('lỗi DB → isError, không lộ chuỗi kết nối', async () => {
+  const t = taoTriThuc({ truyVan: async () => { throw new Error('connect fail postgresql://bap_doc.x:SECRETPW@host:6543/postgres') } })
+  const r = await t.timTriThuc({ tu_khoa: 'clo' })
+  assert.equal(r.isError, true); assert.doesNotMatch(r.content[0].text, /SECRETPW/)
+})

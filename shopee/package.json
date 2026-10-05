@@ -7,10 +7,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test ky.test.mjs token.test.mjs api.test.mjs ban-tin-logic.test.mjs ban-tin.test.mjs mcp.test.mjs cap-quyen.test.mjs thread.test.mjs"
+    "test": "node --test ky.test.mjs token.test.mjs api.test.mjs ban-tin-logic.test.mjs ban-tin.test.mjs mcp.test.mjs cap-quyen.test.mjs thread.test.mjs tri-thuc.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
+    "pg": "^8.23.1",
     "zod": "^4.0.0"
   }
 }

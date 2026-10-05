@@ -9,7 +9,10 @@
       "mcp__bap__tra_don",
       "mcp__bap__don_can_xu_ly",
       "mcp__bap__cap_nhat_khuyen_mai",
-      "mcp__bap__mo_thread"
+      "mcp__bap__mo_thread",
+      "mcp__bap__tim_tri_thuc",
+      "mcp__bap__doc_tai_lieu",
+      "mcp__bap__so_lieu_may"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",
