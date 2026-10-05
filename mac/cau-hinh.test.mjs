@@ -63,4 +63,6 @@ test('Thread trò chuyện: start-bot vá plugin TRƯỚC mỗi lần chạy cla
   assert.ok(sb.indexOf('while true') < va, 'vá trong vòng lặp: plugin tự cập nhật thì lần chạy lại vẫn được vá')
   const c = doc('CLAUDE.md')
   assert.match(c, /## Thread trò chuyện/); assert.match(c, /mo_thread/)
+  // Bản đầu viết "câu hỏi cần trao đổi qua lại → mở thread" → Bắp coi hỏi giá là hỏi một lần, không mở (thử thật 2026-10-05).
+  assert.match(c, /LUÔN gọi\s+`mo_thread/); assert.doesNotMatch(c, /cần trao đổi qua lại → mở thread/)
 })
