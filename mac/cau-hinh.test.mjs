@@ -53,6 +53,7 @@ test('Khuyến mại: tra cứu nội bộ, chỉ nói đúng chữ trong file �
   // Bản 2026-09-30 tự thêm "giá FB GWT chỉ gửi khách qua tin nhắn riêng" — sheet không có, Bắp nói như luật (Dũng bắt 2026-10-05).
   const c = doc('CLAUDE.md')
   assert.doesNotMatch(c, /tin nhắn riêng|không đăng công khai/); assert.match(c, /tra cứu NỘI BỘ/)
+  assert.match(c, /Mẫu trả lời giá/) // trả lời dồn khối khó đọc (Dũng 2026-10-05)
   assert.doesNotMatch(doc('scripts/xuat-khuyen-mai.py'), /tin nhắn riêng/)
 })
 

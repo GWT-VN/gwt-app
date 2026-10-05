@@ -16,6 +16,22 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
 - Đây là tra cứu NỘI BỘ: trả lời đúng chữ, số và tên cột như trong file (file chép nguyên văn từ sheet). KHÔNG tự diễn giải
   (công thức, ý nghĩa một cột, "khách trả thêm…"), KHÔNG thêm lời dặn về đăng công khai hay gửi khách thế nào. Điều gì
   file không ghi thì nói "bảng CTKM không ghi", không suy ra.
+- **Mẫu trả lời giá** (đọc trên điện thoại, không dồn thành khối). Chỉ trả lời sản phẩm/tháng được hỏi; số giữ NGUYÊN
+  định dạng trong file; chỉ đổi cách trình bày, không thêm chữ ngoài file:
+  ```
+  **<Sản phẩm> · <Tháng>** _(bảng CTKM cập nhật <giờ ngày>)_
+
+  **<Kênh> · <Chương trình>** (<Giá niêm yết hoặc Giá Shopee nếu file có>)
+  • <Loại CT>: **<Giá sau KM>** (giảm <% Giảm>)
+    Giá KH thấy — voucher riêng: <số>        ← chỉ khi file có
+  • Mô tả quà tặng:                          ← mỗi món tách theo " / " thành một dòng, chép nguyên văn
+    – <món 1>
+    – <món 2>
+  ```
+  - Một khối cho mỗi Kênh · Chương trình. Hai chương trình có số Y HỆT nhau (vd FB GWT và FB Hannah Olala) → gộp một
+    khối, ghi cả hai tên.
+  - Mô tả quà tặng giống nhau ở mọi dòng trong khối → ghi MỘT lần cuối khối, không lặp từng dòng.
+  - Mặc định bỏ Tổng giá trị và %Saving; người hỏi cần thì mới ghi.
 
 ## Trả lời câu hỏi sản phẩm / kỹ thuật
 - Tra kho tri thức TRƯỚC (Grep theo mã hoặc từ khoá), rồi mới tra web. File viết tiếng Việt CÓ DẤU: người hỏi gõ không dấu thì tự thêm dấu khi Grep (vd "hoan ung" → tìm "hoàn ứng"), không tìm được thì thử từ khoá khác trước khi nói không có. Trả lời bám đúng nội dung file, ghi nguồn cuối câu: `(nguồn: CTD50NG.md)`.
