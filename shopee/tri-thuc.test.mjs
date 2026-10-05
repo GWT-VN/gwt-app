@@ -9,7 +9,9 @@ const DOCS = [
   { slug: 'clo-du', title: 'Clo dư cũ', hang: null, thay_boi: 'wiki/kien-thuc-nen/clo-du', content_md: 'bản cũ clo dư' },
 ]
 const SP = [{ internal_code: 'CTS10', name_en: 'CTS10', chatbot_doc_md: '# Máy CTS10\n\nNặng 15 kg.' }]
-const ALIAS = [{ alias_norm: 'cts10', internal_code: 'CTS10' }, { alias_norm: 'may cts 10', internal_code: 'CTS10' }]
+// alias_norm thật là cột sinh: upper(regexp_replace(alias,'[^A-Za-z0-9]','','g')) (baseline_01) — review I2.
+const ALIAS = [{ alias_norm: 'CTS10', internal_code: 'CTS10' }, { alias_norm: 'MAYLOCCTS10', internal_code: 'CTS10' },
+  { alias_norm: 'CTS20NB', internal_code: 'CTS20NB' }, { alias_norm: 'CTS20NW', internal_code: 'CTS20NW' }] // live: không có 'CTS20' trơn
 // DB giả: lọc như SQL thật (thay_boi is null, slug = $1, alias_norm = $1) để test đúng hành vi, không chỉ đúng câu chữ.
 function truyVanGia() {
   const goi = []
@@ -21,7 +23,7 @@ function truyVanGia() {
       return ds
     }
     if (/from public\.product_master/.test(sql)) return /any\(\$1\)/.test(sql) ? SP.filter((p) => ts[0].includes(p.internal_code)) : SP
-    if (/from public\.product_code_alias/.test(sql)) return ALIAS.filter((a) => a.alias_norm === ts[0] || a.internal_code.toUpperCase() === String(ts[1]).toUpperCase())
+    if (/from public\.product_code_alias/.test(sql)) return /like/.test(sql) ? ALIAS.filter((a) => a.alias_norm.startsWith(ts[0])) : ALIAS.filter((a) => a.alias_norm === ts[0] || a.internal_code.toUpperCase() === ts[0])
     if (/api\.chatbot_price/.test(sql)) return [{ internal_code: 'CTS10', product_name: 'Máy CTS10', gia_ban: 30950000, kenh: 'GWT' }]
     if (/api\.chatbot_warranty/.test(sql)) return [{ internal_code: 'CTS10', full_years: 2, core_years: 5, warranty_text: '2 năm toàn máy' }]
     if (/api\.chatbot_machine_filter/.test(sql)) return [{ internal_code: 'CTS10', filter_name: 'Lõi PCF', chu_ky_raw: '12 tháng' }]
@@ -46,12 +48,15 @@ test('tim_tri_thuc: không thấy → nói rõ, không bịa', async () => {
 test('doc_tai_lieu: theo slug hoặc theo mã/alias máy, trả nguyên markdown', async () => {
   const t = taoTriThuc({ truyVan: truyVanGia().f })
   assert.match((await t.docTaiLieu({ ma: 'wiki/sales/quy-trinh' })).content[0].text, /Báo giá trong 24h/)
-  assert.match((await t.docTaiLieu({ ma: 'máy CTS 10' })).content[0].text, /Nặng 15 kg/)
+  assert.match((await t.docTaiLieu({ ma: 'CTS 10' })).content[0].text, /Nặng 15 kg/)
+  assert.match((await t.docTaiLieu({ ma: 'máy lọc CTS-10' })).content[0].text, /Nặng 15 kg/)
+  // [review I3] nguồn tim_tri_thuc trả cho tài liệu sản phẩm là 'san-pham/<MÃ>' — doc_tai_lieu phải nhận lại được
+  assert.match((await t.docTaiLieu({ ma: 'san-pham/CTS10' })).content[0].text, /Nặng 15 kg/)
   assert.match((await t.docTaiLieu({ ma: 'clo-du' })).content[0].text, /Không thấy/) // bài đã bị thay
 })
 
 test('so_lieu_may: tên cột + giá trị nguyên văn từ view, không tính toán', async () => {
-  const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'cts10' })).content[0].text
+  const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'cts 10' })).content[0].text
   assert.match(t, /gia_ban: 30950000/); assert.match(t, /warranty_text: 2 năm toàn máy/); assert.match(t, /filter_name: Lõi PCF/)
 })
 
@@ -66,4 +71,10 @@ test('lỗi DB → isError, không lộ chuỗi kết nối', async () => {
   const t = taoTriThuc({ truyVan: async () => { throw new Error('connect fail postgresql://bap_doc.x:SECRETPW@host:6543/postgres') } })
   const r = await t.timTriThuc({ tu_khoa: 'clo' })
   assert.equal(r.isError, true); assert.doesNotMatch(r.content[0].text, /SECRETPW/)
+})
+
+// Như maCuaTen của chatbot ERP: không có alias trùng khít thì khớp TIỀN TỐ (live có CTS10NB/CTS10NW, không có CTS10 trơn).
+test('so_lieu_may: không có alias trùng khít → khớp tiền tố ra các biến thể', async () => {
+  const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'CTS 20' })).content[0].text
+  assert.match(t, /Mã: CTS20NB, CTS20NW/)
 })

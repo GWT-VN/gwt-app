@@ -20,9 +20,15 @@ export function taoTriThuc({ truyVan }) {
   // Bài đã bị wiki thay (thay_boi khác null) không còn là nguồn — wiki là bản chuẩn.
   const docs = () => truyVan('select slug, title, hang, thay_boi, content_md from chatbot.knowledge_docs where thay_boi is null')
   const sanPham = () => truyVan('select internal_code, name_en, chatbot_doc_md from public.product_master where chatbot_doc_md is not null')
+  // alias_norm là cột sinh upper(regexp_replace(alias,'[^A-Za-z0-9]','','g')) → chuẩn hoá giống hệt (bỏ dấu TRƯỚC, kẻo
+  // "Máy" thành "MY"). Review I2: so chữ thường có dấu cách thì không bao giờ khớp dữ liệu thật.
   async function maCua(ten) {
-    const rows = await truyVan('select alias_norm, internal_code from public.product_code_alias where alias_norm = $1 or upper(internal_code) = upper($2)',
-      [khongDau(ten), String(ten ?? '').trim()])
+    const n = khongDau(ten).toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (!n) return []
+    let rows = await truyVan('select alias_norm, internal_code from public.product_code_alias where alias_norm = $1 or upper(internal_code) = $1', [n])
+    // Như maCuaTen (chatbot ERP): không trùng khít thì khớp tiền tố — khách gõ "CTS10", bảng chỉ có CTS10NB/CTS10NW.
+    // n chỉ gồm [A-Z0-9] nên không có ký tự đại diện của LIKE lọt vào.
+    if (!rows.length) rows = await truyVan("select alias_norm, internal_code from public.product_code_alias where alias_norm like $1 || '%'", [n])
     return [...new Set(rows.map((r) => r.internal_code))]
   }
 
@@ -49,7 +55,8 @@ export function taoTriThuc({ truyVan }) {
   }
 
   async function docTaiLieu({ ma }) {
-    const s = String(ma ?? '').trim()
+    // Review I3: tim_tri_thuc trả nguồn tài liệu sản phẩm dạng 'san-pham/<MÃ>' → nhận lại được.
+    const s = String(ma ?? '').trim().replace(/^san-pham\//i, '')
     const d = (await truyVan('select slug, title, hang, content_md from chatbot.knowledge_docs where slug = $1 and thay_boi is null', [s]))[0]
     if (d) return chu(`${d.slug}${d.hang ? ` (hạng ${d.hang})` : ''}\n\n${d.content_md}`)
     const ds = await maCua(s)
