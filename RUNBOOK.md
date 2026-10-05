@@ -35,7 +35,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
 - **Không** thêm WebFetch.
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
-- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`. Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
+- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
@@ -74,6 +74,8 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
   không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
+- Đã chạy thật 2026-10-05: token app GWT Sales Tracking lưu OK (key hết hạn 27/01/2027). Đo được: `package_list` của
+  get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
 - **Tra đơn:** MCP `shopee` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`) với 2 lệnh chỉ đọc `tra_don`,
