@@ -8,7 +8,8 @@
       "mcp__plugin_discord_discord__react",
       "mcp__bap__tra_don",
       "mcp__bap__don_can_xu_ly",
-      "mcp__bap__cap_nhat_khuyen_mai"
+      "mcp__bap__cap_nhat_khuyen_mai",
+      "mcp__bap__mo_thread"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

@@ -40,8 +40,8 @@ test('CLAUDE.md trỏ kho tri thức bằng đường dẫn tương đối (ch�
 
 test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được nạp, lịch 7h/18h', () => {
   const allow = settings.permissions.allow
-  for (const t of ['mcp__bap__tra_don', 'mcp__bap__don_can_xu_ly', 'mcp__bap__cap_nhat_khuyen_mai']) assert.ok(allow.includes(t), `thiếu allow ${t}`)
-  assert.ok(!allow.some((t) => /^mcp__bap__(?!tra_don$|don_can_xu_ly$|cap_nhat_khuyen_mai$)/.test(t)), 'không allow lệnh bap nào khác')
+  for (const t of ['mcp__bap__tra_don', 'mcp__bap__don_can_xu_ly', 'mcp__bap__cap_nhat_khuyen_mai', 'mcp__bap__mo_thread']) assert.ok(allow.includes(t), `thiếu allow ${t}`)
+  assert.ok(!allow.some((t) => /^mcp__bap__(?!tra_don$|don_can_xu_ly$|cap_nhat_khuyen_mai$|mo_thread$)/.test(t)), 'không allow lệnh bap nào khác')
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
   assert.match(doc('mac/start-bot.sh'), /--mcp-config "\$DIR\/shopee\/mcp\.json"/)
   const cai = doc('mac/cai-launchd.sh')
@@ -54,4 +54,13 @@ test('CLAUDE.md có mục Đơn Shopee: dùng lệnh ở #e-com/#ai, kênh khác
   assert.match(c, /## Đơn Shopee/)
   assert.match(c, /tra_don/); assert.match(c, /don_can_xu_ly/); assert.match(c, /#e-com/); assert.match(c, /#ai/)
   assert.match(c, /cap_nhat_khuyen_mai/)
+})
+
+test('Thread trò chuyện: start-bot vá plugin TRƯỚC mỗi lần chạy claude; CLAUDE.md dạy mo_thread', () => {
+  const sb = doc('mac/start-bot.sh')
+  const va = sb.indexOf('mac/va-plugin.mjs'), cl = sb.indexOf('claude --channels')
+  assert.ok(va > 0 && va < cl, 'phải vá plugin trước khi chạy claude')
+  assert.ok(sb.indexOf('while true') < va, 'vá trong vòng lặp: plugin tự cập nhật thì lần chạy lại vẫn được vá')
+  const c = doc('CLAUDE.md')
+  assert.match(c, /## Thread trò chuyện/); assert.match(c, /mo_thread/)
 })

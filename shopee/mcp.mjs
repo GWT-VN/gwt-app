@@ -4,6 +4,7 @@
 //   tra_don(order_sn, chat_id)   trạng thái, SP, hạn giao, vận đơn của 1 đơn
 //   don_can_xu_ly(chat_id)       đơn chờ giao/giao lại, xếp theo hạn (tối đa 30)
 //   cap_nhat_khuyen_mai()        chạy lại scripts/xuat-khuyen-mai.py ngay (người dùng vừa sửa sheet); 2 phút/lần
+//   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
 // chat_id ngoài #e-com/#ai → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
 // chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
 import { pathToFileURL } from 'node:url'
@@ -17,6 +18,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { taoKhach } from './api.mjs'
 import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
+import { moThread } from './thread.mjs'
 
 export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914']) // #e-com, #ai
 const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
@@ -110,7 +112,7 @@ export async function capNhatKhuyenMai({ chay = chayXuatKhuyenMai, now = () => D
 }
 
 export function taoServer(khach = taoKhach(), tuyChon = {}) {
-  const s = new McpServer({ name: 'bap', version: '1.1.0' })
+  const s = new McpServer({ name: 'bap', version: '1.2.0' })
   const chatId = z.string().describe('chat_id của kênh Discord đang hỏi (lấy từ tin nhắn đến)')
   s.registerTool('tra_don', { description: 'Tra 1 đơn Shopee GWT theo mã đơn: trạng thái, sản phẩm, hạn giao, mã vận đơn. CHỈ ĐỌC.',
     inputSchema: { order_sn: z.string().describe('Mã đơn Shopee, vd 241005ABCD1234'), chat_id: chatId } },
@@ -121,6 +123,9 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
   s.registerTool('cap_nhat_khuyen_mai', { description: 'Đọc lại Google Sheet khuyến mại NGAY (khi người hỏi nói vừa sửa sheet / yêu cầu cập nhật). Không gọi cho câu hỏi thường.',
     inputSchema: {} },
   () => capNhatKhuyenMai())
+  s.registerTool('mo_thread', { description: 'Mở thread riêng trên tin vừa tag Bắp ở kênh chính để trò chuyện tiếp trong đó (không cần tag lại). Trả về id thread để reply vào. Đang ở trong thread thì lệnh bảo trả lời tại chỗ.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin vừa tag Bắp'), ten: z.string().max(200).describe('chủ đề ngắn của câu hỏi, vd "giá CTD50NG tháng 10"') } },
+  (a) => moThread(a, tuyChon.thread))
   return s
 }
 

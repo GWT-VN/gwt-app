@@ -47,11 +47,11 @@ test('đơn cần xử lý: chỉ chờ giao/giao lại, xếp theo hạn', asyn
   assert.ok(t.indexOf('GAP') < t.indexOf('MUON')); assert.ok(!t.includes('XONG')); assert.ok(!t.includes('`DI`'))
 })
 
-test('server MCP liệt kê đúng 3 lệnh (2 tra Shopee chỉ đọc + làm mới khuyến mại)', async () => {
+test('server MCP liệt kê đúng 4 lệnh (2 tra Shopee chỉ đọc + làm mới khuyến mại + mở thread)', async () => {
   const [a, b] = InMemoryTransport.createLinkedPair()
   await taoServer(khachBao, { kenhCha: async () => null }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['cap_nhat_khuyen_mai', 'don_can_xu_ly', 'tra_don'])
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['cap_nhat_khuyen_mai', 'don_can_xu_ly', 'mo_thread', 'tra_don'])
   const r = await c.callTool({ name: 'tra_don', arguments: { order_sn: 'A', chat_id: TRAINING } })
   assert.match(r.content[0].text, /#e-com/)
 })

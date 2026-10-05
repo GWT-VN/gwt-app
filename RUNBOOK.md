@@ -39,7 +39,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
-- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
+- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs mac/va-plugin.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
 
 ## Thêm / bớt kênh hoặc người
 
@@ -87,6 +87,19 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   `don_can_xu_ly`, chỉ trả lời ở #e-com và #ai. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.
+
+## Thread trò chuyện (tag một lần, chat tiếp không cần tag)
+- Tag Bắp ở kênh chính → Bắp mở thread trên tin đó (lệnh `mo_thread`, `shopee/thread.mjs`) và trả lời trong thread.
+  Trong **thread do chính Bắp tạo** không cần tag; kênh chính vẫn bắt tag để Bắp không chen ngang.
+- Plugin Discord KHÔNG có sẵn chế độ này (mọi tin xét riêng, thread theo luật kênh cha) → `mac/va-plugin.mjs` vá
+  `server.ts` trong cache plugin: tin trong thread có `ownerId` = bot thì coi như đã tag. `start-bot.sh` vá **trước
+  mỗi lần chạy claude** vì plugin tự cập nhật sẽ ghi đè cache. Kết quả ghi ở `logs/va-plugin.log`:
+  `vua-va` / `da-va` là bình thường; `khong-khop` = plugin bản mới đổi code → Bắp vẫn chạy nhưng trong thread phải
+  tag; sửa chỗ neo `NEO` trong `va-plugin.mjs` theo code mới.
+- Vì sao vá plugin thay vì tắt bắt-tag cả kênh: tắt thì Bắp nhận MỌI tin kênh làm việc (tốn lượt, dễ chen ngang);
+  cách "theo người 10 phút" thì phải đoán ai đang nói với ai. Thread do Bắp mở là ranh giới rõ, không cần đoán.
+- Quyền cần cho vai trò Bắp ở các kênh: **Create Public Threads** + **Send Messages in Threads**. Thiếu quyền thì
+  lệnh báo lỗi và Bắp trả lời ngay trong kênh như cũ.
 
 ## Nhật ký
 

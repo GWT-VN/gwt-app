@@ -74,7 +74,7 @@ test('[review #3] nhiều bên cùng thấy khoá cũ → chỉ MỘT bên chạ
   mkdirSync(l); const cu = new Date(Date.now() - 120_000); utimesSync(l, cu, cu)
   let dangChay = 0, max = 0
   const viec = () => voiKhoa(l, async () => { dangChay++; max = Math.max(max, dangChay); await new Promise((r) => setTimeout(r, 30)); dangChay-- })
-  await Promise.all([viec(), viec(), viec()])
+  await Promise.all(Array.from({ length: 6 }, viec))
   assert.equal(max, 1)
 })
 

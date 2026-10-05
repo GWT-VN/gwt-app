@@ -3,7 +3,7 @@
 // mỗi lần làm mới: hai bên cùng làm mới thì một bên cầm refresh_token đã chết → kết nối hỏng, phải cấp quyền lại.
 // Luật: chỉ làm mới khi access còn < 10 phút; giữ khoá rồi ĐỌC LẠI file (bên kia có thể vừa làm mới xong).
 import { readFileSync, writeFileSync, renameSync, chmodSync } from 'node:fs'
-import { mkdir, rm, stat, rename, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, rm, stat, readFile, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 
 const DU_PHONG_S = 600            // làm mới khi access còn dưới 10 phút
@@ -32,7 +32,9 @@ const ngu = (ms) => new Promise((r) => setTimeout(r, ms))
 // Khoá = thư mục (mkdir nguyên tử giữa các tiến trình) + file "chu" chứa mã ngẫu nhiên của người giữ.
 //   - Gỡ khoá CHỈ khi "chu" còn là của mình: người giữ chậm quá 60s bị coi là chết và bị chiếm khoá → lúc nó xong,
 //     không được xoá khoá của người đang giữ thật (review 2026-10-05).
-//   - Chiếm khoá cũ bằng rename sang tên riêng rồi mới xoá: nhiều bên cùng thấy khoá cũ thì chỉ MỘT rename thắng.
+//   - Chiếm khoá cũ phải qua khoá phụ "<khoá>.chiem" (mkdir nguyên tử) rồi KIỂM LẠI còn cũ không mới xoá. Bản cũ
+//     (rename thẳng) có lỗ: B thấy khoá cũ, A chiếm xong và tạo khoá MỚI, rồi B mới rename → B xoá mất khoá mới của A,
+//     hai bên cùng làm mới token → Shopee vô hiệu một refresh_token (test đo được 10/30 lần, 2026-10-05).
 export async function voiKhoa(lockPath, fn, { cu = 60_000, choToiDa = 30_000 } = {}) {
   const toi = randomUUID()
   const batDau = Date.now()
@@ -41,8 +43,18 @@ export async function voiKhoa(lockPath, fn, { cu = 60_000, choToiDa = 30_000 } =
       if (e.code !== 'EEXIST') throw e
       const s = await stat(lockPath).catch(() => null)
       if (s && Date.now() - s.mtimeMs > cu) {
-        const bo = `${lockPath}.cu-${toi}`
-        if (await rename(lockPath, bo).then(() => true, () => false)) await rm(bo, { recursive: true, force: true })
+        const chiem = `${lockPath}.chiem`
+        if (await mkdir(chiem).then(() => true, () => false)) {
+          try {
+            const s2 = await stat(lockPath).catch(() => null) // kiểm LẠI dưới khoá phụ: có thể đã có người chiếm xong
+            if (s2 && Date.now() - s2.mtimeMs > cu) await rm(lockPath, { recursive: true, force: true })
+          } finally { await rm(chiem, { recursive: true, force: true }) }
+        } else {
+          // Khoá phụ chỉ giữ vài ms; còn sót > 10s nghĩa là người chiếm chết giữa chừng → dọn.
+          const sc = await stat(chiem).catch(() => null)
+          if (sc && Date.now() - sc.mtimeMs > 10_000) await rm(chiem, { recursive: true, force: true })
+          await ngu(20)
+        }
         continue
       }
       if (Date.now() - batDau > choToiDa) throw new Error('chờ khoá token Shopee quá lâu')
