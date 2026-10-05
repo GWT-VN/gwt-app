@@ -20,7 +20,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 | Việc | Lệnh (chạy trong `~/Bots/gwt-discord-bot`) |
 | --- | --- |
 | Tự bật | launchd `com.gwt.bap.watchdog` (lúc đăng nhập + mỗi 10 phút) chạy `mac/watchdog.sh`: chưa có tmux `bap` thì mở và chạy `mac/start-bot.sh` (vòng lặp: bot thoát thì 15s sau chạy lại). Máy phải **tự đăng nhập** user `gwtai` (System Settings → Users & Groups) |
-| Cài / cài lại lịch | `zsh mac/cai-launchd.sh` (3 lịch: watchdog, ERP mỗi giờ, khuyến mại mỗi 2 giờ). Gỡ hết: `zsh mac/cai-launchd.sh go` |
+| Cài / cài lại lịch | `zsh mac/cai-launchd.sh` (4 lịch: watchdog, ERP mỗi giờ, khuyến mại mỗi 2 giờ, bản tin Shopee 7h/18h). Gỡ hết: `zsh mac/cai-launchd.sh go` |
 | Xem bot đang làm gì | `tmux attach -t bap`; thoát mà bot vẫn chạy: **Ctrl+B rồi D** (đừng Ctrl+C: tắt bot) |
 | Bot hỏi "trust this folder" | `tmux attach -t bap`, chọn "Yes, I trust this folder". `logs/watchdog.log` có dòng `KẸT` là dấu hiệu đang chờ hộp thoại. Mac không tự mở lại như Windows: mở lại thì vẫn kẹt y vậy |
 | Tắt hẳn | `zsh mac/stop-bot.sh` (gỡ watchdog trước rồi đóng tmux). Bật lại: `zsh mac/cai-launchd.sh` |
@@ -59,6 +59,26 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
   tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
   cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
 - Có gồm deal Hannah Olala (Shopee + FB). Muốn bỏ: lọc theo cột Chương trình trong script.
+
+## Shopee: bản tin đơn 7h/18h + tra đơn
+
+Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` (test: `cd shopee && npm test`).
+
+- **App Shopee của Bắp = "GWT Sales Tracking"**, token RIÊNG. App "GWT ERP Integration" (partner_id 2031603) là của repo
+  GWT-Sales-Tracking, đừng dùng chung: Shopee xoay refresh_token mỗi lần làm mới, hai bên dùng chung là token chết.
+- Bí mật: `~/Bots/.secrets/shopee-bap.json` (chmod 600; partner key, token, ngày hết hạn key). Bắp bị chặn đọc thư mục này.
+- **Cấp quyền / cấp lại** (lần đầu, đổi Partner Key, hoặc bản tin báo lỗi token): Terminal **trên màn hình** Mac mini,
+  `cd ~/Bots/gwt-discord-bot && node shopee/cap-quyen.mjs`. Script hỏi Partner ID, Key (không hiện), ngày hết hạn key,
+  redirect; in link; đăng nhập shop GWT, Đồng ý; dán lại URL trang chuyển về.
+- **Bản tin:** launchd `com.gwt.bap.shopee` lúc 7:00 và 18:00 → `shopee/ban-tin.mjs` đăng vào #e-com bằng token Discord
+  của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
+  không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
+  (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
+- **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
+- **Tra đơn:** MCP `shopee` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`) với 2 lệnh chỉ đọc `tra_don`,
+  `don_can_xu_ly`, chỉ trả lời ở #e-com và #ai. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
+  nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
+- Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.
 
 ## Nhật ký
 

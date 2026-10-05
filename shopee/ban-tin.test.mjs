@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chayBanTin } from './ban-tin.mjs'
+import { trangThaiMoi } from './ban-tin-logic.mjs'
+
+const now = Date.UTC(2026, 9, 5, 0, 0) // 07:00 05/10 giờ VN
+const s = (ms) => Math.floor(ms / 1000)
+const don = { order_sn: 'A1', order_status: 'READY_TO_SHIP', pay_time: s(now - 3600e3), create_time: s(now - 3600e3),
+  ship_by_date: s(now + 3 * 86400e3), item_list: [{ item_name: 'CTD50', model_quantity_purchased: 1 }] }
+
+test('có đơn → đăng tin, lưu trạng thái mới', async () => {
+  const da = []
+  const r = await chayBanTin({ khach: { donGanDay: async () => [don] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
+  assert.equal(r.ok, true); assert.equal(da.length, 1); assert.match(da[0], /A1/)
+  assert.equal(r.trangThai.banTruoc, now); assert.ok(r.trangThai.daBao.moi.A1)
+})
+
+test('không có đơn → KHÔNG đăng gì, vẫn lưu mốc bản tin', async () => {
+  const da = []
+  const r = await chayBanTin({ khach: { donGanDay: async () => [] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now })
+  assert.equal(r.ok, true); assert.equal(da.length, 0); assert.equal(r.trangThai.banTruoc, now)
+})
+
+test('Shopee lỗi → đăng ĐÚNG 1 dòng lỗi, không đổi trạng thái, ok=false', async () => {
+  const da = [], tt = trangThaiMoi(now - 11 * 3600e3)
+  const r = await chayBanTin({ khach: { donGanDay: async () => { throw new Error('Shopee lỗi [error_server] busy') } }, dangTin: async (t) => da.push(t), trangThai: tt, nowMs: now })
+  assert.equal(r.ok, false); assert.equal(da.length, 1)
+  assert.match(da[0], /⚠️ Bản tin Shopee 7h chưa chạy được: .*error_server/)
+  assert.equal(r.trangThai, tt)
+})
+
+test('lỗi token → dòng lỗi kèm hướng dẫn cấp quyền lại', async () => {
+  const da = []
+  await chayBanTin({ khach: { donGanDay: async () => { throw new Error('Shopee lỗi [error_auth] Invalid refresh_token') } }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
+  assert.match(da[0], /cap-quyen\.mjs/)
+})
+
+test('lỗi không lộ token trong tin đăng', async () => {
+  const da = []
+  await chayBanTin({ khach: { donGanDay: async () => { throw new Error('fail https://h/x?access_token=SECRET123&sign=abc') } }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
+  assert.ok(!da[0].includes('SECRET123'))
+})

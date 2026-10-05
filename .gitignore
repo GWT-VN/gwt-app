@@ -4,3 +4,6 @@ du-lieu/
 *.key
 *.pem
 .venv/
+shopee/node_modules/
+shopee/.trang-thai.json
+shopee/mcp.json

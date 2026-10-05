@@ -5,7 +5,9 @@
       "WebSearch",
       "mcp__plugin_discord_discord__reply",
       "mcp__plugin_discord_discord__fetch_messages",
-      "mcp__plugin_discord_discord__react"
+      "mcp__plugin_discord_discord__react",
+      "mcp__shopee__tra_don",
+      "mcp__shopee__don_can_xu_ly"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

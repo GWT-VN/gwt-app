@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// MCP "shopee" cho Bắp — CHỈ ĐỌC (spec §5). Khai qua --mcp-config shopee/mcp.json trong mac/start-bot.sh.
+//   tra_don(order_sn, chat_id)   trạng thái, SP, hạn giao, vận đơn của 1 đơn
+//   don_can_xu_ly(chat_id)       đơn chờ giao/giao lại, xếp theo hạn (tối đa 30)
+// chat_id ngoài #e-com/#ai → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
+// chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
+import { pathToFileURL } from 'node:url'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
+import { taoKhach } from './api.mjs'
+import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
+
+export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914']) // #e-com, #ai
+const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
+const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
+const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
+const ms = (s) => Number(s || 0) * 1000
+
+// Chỉ các trường KHÔNG phải thông tin khách. Không bao giờ đọc recipient_address / buyer_*.
+function moTa(d, nowMs) {
+  const sp = (d.item_list || []).map((i) => `${i.item_name} ×${i.model_quantity_purchased ?? 1}`).join('; ') || '(không rõ)'
+  const vd = (d.package_list || []).map((p) => p.tracking_number).filter(Boolean).join(', ')
+  const han = ms(d.ship_by_date) ? `${gioNgay(ms(d.ship_by_date))}${CHO_XU_LY.has(d.order_status) && ms(d.ship_by_date) < nowMs ? ' (QUÁ HẠN)' : ''}` : '—'
+  return [`Mã đơn: ${d.order_sn}`, `Trạng thái: ${nhanTrangThai(d.order_status)}`, `Sản phẩm: ${sp}`,
+    `Hạn giao cho vận chuyển: ${han}`, `Mã vận đơn: ${vd || 'chưa có'}`,
+    `Cập nhật cuối: ${ms(d.update_time) ? gioNgay(ms(d.update_time)) : '—'}`].join('\n')
+}
+
+export async function xuLyTraDon(khach, { order_sn, chat_id }, nowMs = Date.now()) {
+  if (!KENH_DUOC_TRA.has(String(chat_id))) return chu(TU_CHOI)
+  const sn = String(order_sn || '').trim().toUpperCase()
+  if (!/^[0-9A-Z]{1,32}$/.test(sn)) return chu(`Mã đơn "${String(order_sn).slice(0, 40)}" không đúng dạng mã đơn Shopee.`)
+  try {
+    const ds = await khach.orderDetails([sn])
+    return ds.length ? chu(moTa(ds[0], nowMs)) : chu(`Không thấy đơn ${sn} trên shop GWT.`)
+  } catch (e) { return chu(`Lỗi khi tra Shopee: ${che(e?.message ?? e)}. Đừng đoán trạng thái — báo người hỏi thử lại sau.`, true) }
+}
+
+export async function xuLyCanXuLy(khach, { chat_id }, nowMs = Date.now()) {
+  if (!KENH_DUOC_TRA.has(String(chat_id))) return chu(TU_CHOI)
+  try {
+    const ds = (await khach.donGanDay(30)).filter((d) => CHO_XU_LY.has(d.order_status))
+      .sort((a, b) => (a.ship_by_date || Infinity) - (b.ship_by_date || Infinity))
+    if (!ds.length) return chu('Không có đơn nào đang chờ giao hay giao lại.')
+    const dong = ds.slice(0, 30).map((d) => {
+      const i = (d.item_list || [])[0]
+      const qua = ms(d.ship_by_date) && ms(d.ship_by_date) < nowMs ? ' QUÁ HẠN' : ''
+      return `• \`${d.order_sn}\` · ${i ? `${i.item_name} ×${i.model_quantity_purchased ?? 1}` : '?'} · ${nhanTrangThai(d.order_status)} · hạn ${ms(d.ship_by_date) ? gioNgay(ms(d.ship_by_date)) : '—'}${qua}`
+    })
+    return chu(`${ds.length} đơn cần xử lý${ds.length > 30 ? ' (hiện 30 đơn gấp nhất)' : ''}:\n${dong.join('\n')}`)
+  } catch (e) { return chu(`Lỗi khi tra Shopee: ${che(e?.message ?? e)}. Đừng đoán — báo người hỏi thử lại sau.`, true) }
+}
+
+export function taoServer(khach = taoKhach()) {
+  const s = new McpServer({ name: 'shopee', version: '1.0.0' })
+  const chatId = z.string().describe('chat_id của kênh Discord đang hỏi (lấy từ tin nhắn đến)')
+  s.registerTool('tra_don', { description: 'Tra 1 đơn Shopee GWT theo mã đơn: trạng thái, sản phẩm, hạn giao, mã vận đơn. CHỈ ĐỌC.',
+    inputSchema: { order_sn: z.string().describe('Mã đơn Shopee, vd 241005ABCD1234'), chat_id: chatId } },
+  (a) => xuLyTraDon(khach, a))
+  s.registerTool('don_can_xu_ly', { description: 'Liệt kê đơn Shopee GWT đang chờ chuẩn bị/giao lại, xếp theo hạn giao. CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId } },
+  (a) => xuLyCanXuLy(khach, a))
+  return s
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  await taoServer().connect(new StdioServerTransport())
+}

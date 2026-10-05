@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// Bản tin đơn Shopee 7h/18h vào #e-com (launchd com.gwt.bap.shopee gọi). Spec §4.
+//   node shopee/ban-tin.mjs         chạy thật: đăng vào #e-com bằng token Discord của Bắp
+//   node shopee/ban-tin.mjs --dry   in ra màn hình, không đăng, không lưu trạng thái
+// Lỗi → đăng ĐÚNG 1 dòng "⚠️ … chưa chạy được" (không im lặng: không có bản tin phải biết là do lỗi hay do hết đơn)
+// rồi thoát mã 1.
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { taoKhach, MAC_DINH } from './api.mjs'
+import { docBiMat } from './token.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi } from './ban-tin-logic.mjs'
+
+export const KENH_ECOM = '1484059123959205948'
+const DIR = dirname(fileURLToPath(import.meta.url))
+const TRANG_THAI = join(DIR, '.trang-thai.json')
+
+// Không bao giờ để token/chữ ký lọt vào tin đăng (thông báo lỗi fetch có thể chứa URL đầy đủ).
+const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
+const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
+
+export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null }) {
+  try {
+    const dons = await khach.donGanDay(30)
+    const muc = chonMuc(dons, { nowMs, trangThai })
+    for (const t of dinhDang(muc, { nowMs, canhBao })) await dangTin(t)
+    return { ok: true, trangThai: capNhatDaBao(trangThai, muc, nowMs) }
+  } catch (e) {
+    const lyDo = che(e?.message ?? e)
+    const goiY = laLoiToken(lyDo) ? '\nToken Shopee có vấn đề → chạy `node shopee/cap-quyen.mjs` trên Mac mini để cấp quyền lại.' : ''
+    await dangTin(`⚠️ Bản tin Shopee ${tenBanTin(nowMs)} chưa chạy được: ${lyDo}${goiY}`)
+    return { ok: false, trangThai, loi: lyDo }
+  }
+}
+
+function tokenDiscord() {
+  const f = readFileSync(join(homedir(), '.claude', 'channels', 'discord', '.env'), 'utf8')
+  const m = /^DISCORD_BOT_TOKEN=(.+)$/m.exec(f)
+  if (!m) throw new Error('thiếu DISCORD_BOT_TOKEN trong ~/.claude/channels/discord/.env')
+  return m[1].trim()
+}
+
+async function dangDiscord(text) {
+  for (let i = 0; i < 5; i++) {
+    const r = await fetch(`https://discord.com/api/v10/channels/${KENH_ECOM}/messages`, {
+      method: 'POST', headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+    })
+    if (r.status === 429) { const d = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, (d.retry_after ?? 1) * 1000 + 100)); continue }
+    if (!r.ok) throw new Error(`Discord ${r.status} khi đăng vào #e-com — Bắp đã có quyền View/Send ở #e-com chưa?`)
+    return
+  }
+  throw new Error('Discord 429 quá 5 lần')
+}
+
+const docTrangThai = () => { try { return JSON.parse(readFileSync(TRANG_THAI, 'utf8')) } catch { return trangThaiMoi(0) } }
+function ghiTrangThai(tt) { const tam = `${TRANG_THAI}.tam`; writeFileSync(tam, JSON.stringify(tt) + '\n'); renameSync(tam, TRANG_THAI) }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const dry = process.argv.includes('--dry')
+  const nowMs = Date.now()
+  let canhBao = null
+  try { if (existsSync(MAC_DINH.biMatPath)) canhBao = canhBaoKey(docBiMat(MAC_DINH.biMatPath).partner_key_het_han, nowMs) } catch {}
+  const dangTin = dry ? async (t) => console.log(t + '\n────') : dangDiscord
+  const r = await chayBanTin({ khach: taoKhach(), dangTin, trangThai: docTrangThai(), nowMs, canhBao })
+  if (!dry && r.ok) ghiTrangThai(r.trangThai)
+  console.log(`${new Date(nowMs).toISOString()} bản tin ${r.ok ? 'OK' : 'LỖI: ' + r.loi}${dry ? ' (dry)' : ''}`)
+  process.exitCode = r.ok ? 0 : 1
+}

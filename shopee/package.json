@@ -1,0 +1,16 @@
+{
+  "name": "bap-shopee",
+  "private": true,
+  "type": "module",
+  "description": "Bắp × Shopee: bản tin đơn 7h/18h + MCP tra đơn chỉ đọc",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test ky.test.mjs token.test.mjs api.test.mjs ban-tin-logic.test.mjs ban-tin.test.mjs mcp.test.mjs cap-quyen.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^4.0.0"
+  }
+}
