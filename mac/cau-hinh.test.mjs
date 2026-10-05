@@ -82,3 +82,14 @@ test('Tri thức: CLAUDE.md dạy 3 lệnh đọc Masterdata, wiki là bản chu
   assert.match(c, /wiki là bản chuẩn/i)
   assert.ok(settings.permissions.deny.includes('Read(//Users/*/Bots/.secrets/**)'), 'bap-doc.env phải nằm trong vùng deny')
 })
+
+test('Đồng bộ wiki: lịch com.gwt.wiki.dongbo mỗi giờ, chạy LUÔN (không lọc git diff — lần trước lỗi thì lần sau thử lại), env ngoài repo', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.wiki\.dongbo\s+3600\s/)
+  const chay = doc('mac/chay-dinh-ky.sh')
+  assert.match(chay, /wiki\)/)
+  const sh = doc('mac/dong-bo-wiki.sh')
+  assert.match(sh, /GWT-ERP-dong-bo/); assert.match(sh, /ENV_FILE="\$HOME\/Bots\/\.secrets\/erp-dong-bo\.env"/)
+  assert.match(sh, /git pull --ff-only/); assert.match(sh, /npm run --silent dong-bo-wiki/)
+  assert.doesNotMatch(sh, /git diff/, 'không được bỏ qua lần chạy chỉ vì git không đổi')
+})

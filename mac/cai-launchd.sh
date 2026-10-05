@@ -1,9 +1,10 @@
 #!/bin/zsh
-# Cài (hoặc cài lại) 4 lịch launchd của Bắp cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
+# Cài (hoặc cài lại) 5 lịch launchd của Bắp cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
 #   com.gwt.bap.watchdog  — lúc đăng nhập + mỗi 10 phút: giữ tmux "bap" sống (mac/watchdog.sh)
 #   com.gwt.bap.erp       — mỗi giờ: cập nhật bản sao chỉ đọc GWT-ERP
 #   com.gwt.bap.khuyenmai — mỗi 2 giờ: xuất bảng khuyến mại ra du-lieu/khuyen-mai.md
 #   com.gwt.bap.shopee    — 7:00 và 18:00: bản tin đơn Shopee vào #e-com (shopee/ban-tin.mjs)
+#   com.gwt.wiki.dongbo   — mỗi giờ: đồng bộ wiki → kho tri thức chatbot Masterdata (mac/dong-bo-wiki.sh)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
 DIR="${0:A:h:h}"
@@ -31,16 +32,17 @@ $(lich "$ky")
   <key>StandardErrorPath</key><string>$DIR/logs/$nhan.log</string>
 </dict></plist>" > "$LA/$nhan.plist"
 }
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo; do
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
 done
-if [[ $1 == go ]]; then echo "Đã gỡ 4 lịch của Bắp."; exit 0; fi
+if [[ $1 == go ]]; then echo "Đã gỡ 5 lịch của Bắp."; exit 0; fi
 viet com.gwt.bap.watchdog  600  true  /bin/zsh "$DIR/mac/watchdog.sh"
 viet com.gwt.bap.erp       3600 true  /bin/zsh "$DIR/mac/chay-dinh-ky.sh" erp
 viet com.gwt.bap.khuyenmai 7200 true  /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khuyenmai
 viet com.gwt.bap.shopee    lich:7,18 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" shopee
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee; do
+viet com.gwt.wiki.dongbo   3600 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" wiki
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo; do
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
 done
