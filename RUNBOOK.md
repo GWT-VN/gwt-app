@@ -52,6 +52,10 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 
 - launchd `com.gwt.bap.khuyenmai` chạy `mac/chay-dinh-ky.sh khuyenmai` mỗi 2 giờ → `scripts/xuat-khuyen-mai.py` bằng venv
   `.venv/` (gspread + google-auth; tạo: `/usr/bin/python3 -m venv .venv && .venv/bin/pip install gspread google-auth`).
+- **Tạo / cấp lại token Google** (chỉ đọc Sheet, `spreadsheets.readonly`): đặt OAuth client "Desktop app" (tải từ Google
+  Cloud Console) ở `~/Bots/.secrets/google-client.json`, rồi `/usr/bin/python3 scripts/google-dang-nhap.py`, đăng nhập
+  **ai@gwt.vn**, Cho phép, dán lại URL localhost. Token Bắp CỐ Ý chỉ đọc; bot NP (ghi Sheet/Drive) dùng token riêng.
+  Consent screen của project phải là **Internal** (Workspace gwt.vn): để Testing thì refresh token chết sau 7 ngày.
 - Token Google ai@gwt.vn (dạng authorized_user) ở **`~/Bots/.secrets/google-token-bap.json`**, ngoài thư mục bot nên Bắp
   KHÔNG đọc được (bot được đọc thư mục của chính nó). Đổi chỗ thì đặt biến `BAP_GOOGLE_TOKEN`. Chạy tay:
   `zsh mac/chay-dinh-ky.sh khuyenmai`. Log: `logs/xuat-khuyen-mai.jsonl` + `logs/com.gwt.bap.khuyenmai.log`.
