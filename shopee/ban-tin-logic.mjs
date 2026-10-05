@@ -67,7 +67,7 @@ function dongDon(d, { nowMs, kieu }) {
   const items = d.item_list || []
   const dau = items[0] ? `${String(items[0].item_name || '').slice(0, 40)} ×${items[0].model_quantity_purchased ?? 1}` : '(không rõ SP)'
   const them = items.length > 1 ? ` (+${items.length - 1} SP khác)` : ''
-  const vd = (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)[0]
+  const vd = (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)[0] || d._vanDon
   let moc
   if (kieu === 'ket') moc = `giao từ ${gioNgay(msS(d.update_time) || msS(d.ship_by_date))}`
   else if (msS(d.ship_by_date)) moc = msS(d.ship_by_date) < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(msS(d.ship_by_date))}` : `hạn ${gioNgay(msS(d.ship_by_date))}`

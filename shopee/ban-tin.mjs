@@ -24,6 +24,11 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
+    // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
+    for (const d of [...muc.ket, ...muc.giaoLai]) {
+      if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue
+      try { d._vanDon = await khach.trackingNumber(d.order_sn, (d.package_list || [])[0]?.package_number) } catch {}
+    }
     for (const t of dinhDang(muc, { nowMs, canhBao })) await dangTin(t)
     return { ok: true, trangThai: capNhatDaBao(trangThai, muc, nowMs) }
   } catch (e) {
@@ -44,7 +49,7 @@ function tokenDiscord() {
 async function dangDiscord(text) {
   for (let i = 0; i < 5; i++) {
     const r = await fetch(`https://discord.com/api/v10/channels/${KENH_ECOM}/messages`, {
-      method: 'POST', headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
+      method: 'POST', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
     })
     if (r.status === 429) { const d = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, (d.retry_after ?? 1) * 1000 + 100)); continue }

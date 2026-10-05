@@ -40,3 +40,13 @@ test('lỗi không lộ token trong tin đăng', async () => {
   await chayBanTin({ khach: { donGanDay: async () => { throw new Error('fail https://h/x?access_token=SECRET123&sign=abc') } }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
   assert.ok(!da[0].includes('SECRET123'))
 })
+
+test('[review #2] bản tin: đơn 🐢/🔁 thiếu mã vận đơn → hỏi logistics, lỗi thì bỏ qua', async () => {
+  const ket = { order_sn: 'K1', order_status: 'SHIPPED', update_time: s(now - 8 * 86400e3), create_time: s(now - 9 * 86400e3),
+    item_list: [{ item_name: 'CTD50', model_quantity_purchased: 1 }], package_list: [{ package_number: 'P9' }] }
+  const gl = { order_sn: 'G1', order_status: 'RETRY_SHIP', ship_by_date: s(now + 5 * 86400e3), create_time: s(now - 9 * 86400e3), item_list: [] }
+  const da = []
+  await chayBanTin({ khach: { donGanDay: async () => [ket, gl], trackingNumber: async (sn, pk) => { if (sn === 'G1') throw new Error('x'); return `VD-${pk}` } },
+    dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now })
+  assert.match(da[0], /K1.*VĐ VD-P9/); assert.match(da[0], /G1/)
+})

@@ -74,6 +74,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
   không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
+- Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
 - **Tra đơn:** MCP `shopee` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`) với 2 lệnh chỉ đọc `tra_don`,
   `don_can_xu_ly`, chỉ trả lời ở #e-com và #ai. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp

@@ -59,3 +59,28 @@ test('access hết hạn → tự làm mới bằng access_token/get ký PUBLIC,
   assert.equal(r.q.access_token, undefined)
   assert.equal(goi.at(-1).q.access_token, 'AT2'); assert.equal(docBiMat(p).refresh_token, 'RT2')
 })
+
+test('[review #2] mã vận đơn qua logistics/get_tracking_number (GET, cấp shop)', async () => {
+  const { khach, goi } = dung({ router: (path, q) => path === '/api/v2/logistics/get_tracking_number'
+    ? { error: '', response: { tracking_number: q.package_number ? 'VD-GOI' : 'VD123' } } : { error: '' } })
+  assert.equal(await khach.trackingNumber('SN1'), 'VD123')
+  assert.equal(await khach.trackingNumber('SN1', 'PKG1'), 'VD-GOI')
+  const g = goi.find((x) => x.path === '/api/v2/logistics/get_tracking_number')
+  assert.equal(g.method, 'GET'); assert.equal(g.q.order_sn, 'SN1'); assert.equal(g.q.access_token, 'AT')
+})
+
+test('[review #5] goiVoi: gọi public bằng bí mật trong bộ nhớ, không đọc file', async () => {
+  const { khach } = dung({ router: () => ({ error: '', access_token: 'X', refresh_token: 'Y' }) })
+  const r = await khach.goiVoi({ partner_id: '55', partner_key: 'K2', shop_id: '9' }, '/api/v2/auth/token/get', { body: { code: 'c' } })
+  assert.equal(r.access_token, 'X')
+})
+
+test('[review #3] mọi lời gọi Shopee có hạn giờ (AbortSignal)', async () => {
+  let sig
+  const d = mkdtempSync(join(tmpdir(), 'shopee-api-')), p = join(d, 'bm.json')
+  ghiBiMat(p, { partner_id: '7', partner_key: 'K', shop_id: '9', access_token: 'AT', refresh_token: 'RT', access_het_han: NOW / 1000 + 3600 })
+  const khach = taoKhach({ biMatPath: p, lockPath: join(d, 'l'), now: () => NOW, host: 'https://h',
+    fetch: async (u, init) => { sig = init.signal; return new Response('{"error":""}') } })
+  await khach.goi('/api/v2/shop/get_shop_info')
+  assert.ok(sig instanceof AbortSignal)
+})

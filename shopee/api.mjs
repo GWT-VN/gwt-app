@@ -12,6 +12,9 @@ export const MAC_DINH = {
 }
 const CUA_SO_S = 15 * 86400 // Shopee: khoảng create_time mỗi lần gọi ≤ 15 ngày
 const LO_CHI_TIET = 50      // get_order_detail nhận tối đa 50 mã
+// Hạn giờ mỗi lời gọi — PHẢI ngắn hơn 60s (ngưỡng coi khoá token là của tiến trình chết, token.mjs). Không có hạn
+// giờ thì một lần làm mới treo > 60s bị bên kia chiếm khoá và làm mới chồng → token chết (review 2026-10-05).
+const HAN_GIO_MS = 15_000
 
 export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.lockPath, fetch = globalThis.fetch,
   now = () => Date.now(), host = MAC_DINH.host } = {}) {
@@ -19,7 +22,8 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
   async function goiTho(path, { query = {}, body, bm, token }) {
     const url = dungUrl({ host, path, partnerId: bm.partner_id, partnerKey: bm.partner_key, ts: Math.floor(now() / 1000),
       query, token, shopId: bm.shop_id })
-    const init = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method: 'GET' }
+    const signal = AbortSignal.timeout(HAN_GIO_MS)
+    const init = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal } : { method: 'GET', signal }
     const res = await fetch(url, init)
     const text = await res.text()
     let json
@@ -40,6 +44,15 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     if (congKhai) return goiTho(path, { query, body, bm: docBiMat(biMatPath) })
     const bm = await layAccessToken({ path: biMatPath, lockPath, now, lamMoi })
     return goiTho(path, { query, body, bm, token: bm.access_token })
+  }
+
+  // Gọi public bằng bí mật TRONG BỘ NHỚ (cap-quyen: chưa được ghi file trước khi đổi code lấy token thành công).
+  const goiVoi = (bm, path, { query, body } = {}) => goiTho(path, { query, body, bm })
+
+  // Mã vận đơn: package_list của get_order_detail thường KHÔNG có (research §9/§11) → hỏi logistics (CHỈ ĐỌC).
+  async function trackingNumber(orderSn, packageNumber) {
+    const r = await goi('/api/v2/logistics/get_tracking_number', { query: { order_sn: orderSn, package_number: packageNumber } })
+    return r.response?.tracking_number || ''
   }
 
   async function listOrderSns(fromS, toS) {
@@ -73,5 +86,5 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return sns.length ? orderDetails(sns) : []
   }
 
-  return { goi, listOrderSns, orderDetails, donGanDay }
+  return { goi, goiVoi, trackingNumber, listOrderSns, orderDetails, donGanDay }
 }

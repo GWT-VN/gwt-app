@@ -15,7 +15,8 @@ const khachBao = { orderDetails: async () => { throw new Error('KHÔNG được 
 test('chỉ #e-com và #ai được tra', () => assert.deepEqual([...KENH_DUOC_TRA].sort(), [AI, ECOM].sort()))
 
 test('kênh khác → từ chối, KHÔNG gọi Shopee', async () => {
-  for (const f of [() => xuLyTraDon(khachBao, { order_sn: 'X', chat_id: TRAINING }, now), () => xuLyCanXuLy(khachBao, { chat_id: TRAINING }, now)]) {
+  const khongCha = { kenhCha: async () => null } // test không được gọi Discord thật
+  for (const f of [() => xuLyTraDon(khachBao, { order_sn: 'X', chat_id: TRAINING }, now, khongCha), () => xuLyCanXuLy(khachBao, { chat_id: TRAINING }, now, khongCha)]) {
     const r = await f()
     assert.match(r.content[0].text, /#e-com/)
   }
@@ -48,9 +49,36 @@ test('đơn cần xử lý: chỉ chờ giao/giao lại, xếp theo hạn', asyn
 
 test('server MCP liệt kê đúng 2 lệnh chỉ đọc', async () => {
   const [a, b] = InMemoryTransport.createLinkedPair()
-  await taoServer(khachBao).connect(a)
+  await taoServer(khachBao, { kenhCha: async () => null }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['don_can_xu_ly', 'tra_don'])
   const r = await c.callTool({ name: 'tra_don', arguments: { order_sn: 'A', chat_id: TRAINING } })
   assert.match(r.content[0].text, /#e-com/)
+})
+
+const THREAD = '1600000000000000001'
+test('[review #1] hỏi trong THREAD của #e-com → được tra (xét kênh cha)', async () => {
+  let goiShopee = 0
+  const khach = { orderDetails: async () => { goiShopee++; return [don('A', 'READY_TO_SHIP')] } }
+  const r = await xuLyTraDon(khach, { order_sn: 'A', chat_id: THREAD }, now, { kenhCha: async (id) => (id === THREAD ? ECOM : null) })
+  assert.equal(goiShopee, 1); assert.match(r.content[0].text, /Mã đơn: A/)
+})
+
+test('[review #1] thread của kênh khác, hoặc không tra được kênh cha → từ chối, không gọi Shopee', async () => {
+  for (const kenhCha of [async () => TRAINING, async () => { throw new Error('404') }]) {
+    const r = await xuLyTraDon(khachBao, { order_sn: 'A', chat_id: THREAD }, now, { kenhCha })
+    assert.match(r.content[0].text, /#e-com/)
+  }
+})
+
+test('[review #2] đơn đã giao cho vận chuyển, package_list không có mã → hỏi logistics', async () => {
+  const khach = { orderDetails: async () => [don('A', 'SHIPPED', { package_list: [{ package_number: 'P1' }] })], trackingNumber: async (sn, pk) => `VD-${sn}-${pk}` }
+  assert.match((await xuLyTraDon(khach, { order_sn: 'A', chat_id: ECOM }, now)).content[0].text, /Mã vận đơn: VD-A-P1/)
+})
+
+test('[review #2] logistics lỗi → "chưa lấy được" (không khẳng định "chưa có"); chưa giao → "chưa có", không gọi logistics', async () => {
+  const loi = { orderDetails: async () => [don('A', 'SHIPPED', { package_list: [] })], trackingNumber: async () => { throw new Error('x') } }
+  assert.match((await xuLyTraDon(loi, { order_sn: 'A', chat_id: ECOM }, now)).content[0].text, /Mã vận đơn: chưa lấy được/)
+  const chua = { orderDetails: async () => [don('A', 'READY_TO_SHIP', { package_list: [] })], trackingNumber: async () => { throw new Error('KHÔNG được gọi') } }
+  assert.match((await xuLyTraDon(chua, { order_sn: 'A', chat_id: ECOM }, now)).content[0].text, /Mã vận đơn: chưa có/)
 })

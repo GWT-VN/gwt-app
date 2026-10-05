@@ -9,7 +9,7 @@ import { dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
 import { dungUrl } from './ky.mjs'
-import { ghiBiMat } from './token.mjs'
+import { ghiBiMat, voiKhoa } from './token.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 
 const SHOP_GWT = '1254020613'
@@ -26,6 +26,24 @@ export function tachCodeTuUrl(s) {
   return { code, shop_id }
 }
 
+// Đổi code lấy token rồi MỚI ghi file, một lần, trong khoá (review 2026-10-05):
+//   - đổi lỗi (code hết hạn/đã dùng, mạng) thì token ĐANG CHẠY không bị xoá;
+//   - bản tin/MCP đang làm mới cùng lúc không ghi đè được file mới bằng token cũ.
+//   - shop khác GWT thì dừng hẳn (spec: chỉ shop GWT), không lưu gì.
+export async function capQuyen({ partner_id, partner_key, partner_key_het_han, code, shop_id, khach,
+  biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.lockPath, now = () => Date.now() }) {
+  if (String(shop_id) !== SHOP_GWT) throw new Error(`shop_id ${shop_id} KHÔNG phải shop GWT (${SHOP_GWT}) — đăng nhập đúng shop GWT rồi chạy lại`)
+  const tk = await khach.goiVoi({ partner_id, partner_key, shop_id }, '/api/v2/auth/token/get',
+    { body: { code, shop_id: Number(shop_id), partner_id: Number(partner_id) } })
+  if (!tk?.access_token || !tk?.refresh_token) throw new Error('Shopee không trả token — code có thể đã dùng rồi, chạy lại từ đầu')
+  const nowS = Math.floor(now() / 1000)
+  const bm = { partner_id, partner_key, partner_key_het_han, shop_id: String(shop_id), access_token: tk.access_token,
+    refresh_token: tk.refresh_token, access_het_han: nowS + (Number(tk.expire_in) || 14400), refresh_het_han: nowS + 30 * 86400 }
+  mkdirSync(dirname(biMatPath), { recursive: true, mode: 0o700 })
+  await voiKhoa(lockPath, async () => ghiBiMat(biMatPath, bm))
+  return { shop_id: bm.shop_id }
+}
+
 function hoi(rl, cau, { an = false } = {}) {
   return new Promise((ok) => {
     if (an) { rl.stdoutMuted = true; process.stdout.write(cau) }
@@ -34,7 +52,8 @@ function hoi(rl, cau, { an = false } = {}) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
+  // historySize 0: không thì bấm ↑ ở câu hỏi sau là hiện lại Partner Key vừa gõ ẩn (review 2026-10-05).
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true, historySize: 0 })
   rl._writeToOutput = function (s) { if (!rl.stdoutMuted) rl.output.write(s) }
   try {
     const partner_id = await hoi(rl, 'Partner ID (app "GWT Sales Tracking"): ')
@@ -46,16 +65,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 
     console.log('\n1) Mở link dưới, đăng nhập ĐÚNG shop GWT, bấm Đồng ý:\n\n' + linkCapQuyen({ partnerId: partner_id, partnerKey: partner_key, redirect }) + '\n')
     const { code, shop_id } = tachCodeTuUrl(await hoi(rl, '2) Dán NGUYÊN địa chỉ trang Shopee chuyển về rồi Enter:\n'))
-    if (shop_id !== SHOP_GWT) console.log(`⚠️  shop_id ${shop_id} KHÁC shop GWT (${SHOP_GWT}) — kiểm lại đã đăng nhập đúng shop chưa.`)
-
-    mkdirSync(dirname(MAC_DINH.biMatPath), { recursive: true, mode: 0o700 })
-    ghiBiMat(MAC_DINH.biMatPath, { partner_id, partner_key, partner_key_het_han, shop_id })
     const khach = taoKhach()
-    const tk = await khach.goi('/api/v2/auth/token/get', { public: true, body: { code, shop_id: Number(shop_id), partner_id: Number(partner_id) } })
-    if (!tk.access_token || !tk.refresh_token) throw new Error('Shopee không trả token — code có thể đã dùng rồi, chạy lại từ đầu')
-    const nowS = Math.floor(Date.now() / 1000)
-    ghiBiMat(MAC_DINH.biMatPath, { partner_id, partner_key, partner_key_het_han, shop_id,
-      access_token: tk.access_token, refresh_token: tk.refresh_token, access_het_han: nowS + (Number(tk.expire_in) || 14400), refresh_het_han: nowS + 30 * 86400 })
+    await capQuyen({ partner_id, partner_key, partner_key_het_han, code, shop_id, khach })
     const info = await khach.goi('/api/v2/shop/get_shop_info')
     console.log(`\n✅ Kết nối OK — shop: ${info.shop_name ?? info.response?.shop_name ?? '?'} (shop_id ${shop_id}). Token đã lưu.`)
     console.log('   Thử bản tin: node shopee/ban-tin.mjs --dry')

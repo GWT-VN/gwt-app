@@ -60,3 +60,30 @@ test('làm mới lỗi → khoá vẫn được trả, lỗi nổi lên', async 
   await assert.rejects(layAccessToken({ path: p, lockPath: l, now: () => NOW, lamMoi: async () => { throw new Error('error_auth') } }), /error_auth/)
   assert.equal(existsSync(l), false)
 })
+
+test('[review #3] khoá chỉ được gỡ bởi đúng chủ: chủ cũ không xoá khoá của người khác', async () => {
+  const d = thuMuc(), l = join(d, 'l')
+  const { writeFileSync, readFileSync } = await import('node:fs')
+  await voiKhoa(l, async () => { writeFileSync(join(l, 'chu'), 'NGUOI-KHAC') }) // khoá bị người khác chiếm giữa chừng
+  assert.equal(existsSync(l), true, 'khoá của người khác phải còn')
+  assert.equal(readFileSync(join(l, 'chu'), 'utf8'), 'NGUOI-KHAC')
+})
+
+test('[review #3] nhiều bên cùng thấy khoá cũ → chỉ MỘT bên chạy trong khoá tại một thời điểm', async () => {
+  const d = thuMuc(), l = join(d, 'l')
+  mkdirSync(l); const cu = new Date(Date.now() - 120_000); utimesSync(l, cu, cu)
+  let dangChay = 0, max = 0
+  const viec = () => voiKhoa(l, async () => { dangChay++; max = Math.max(max, dangChay); await new Promise((r) => setTimeout(r, 30)); dangChay-- })
+  await Promise.all([viec(), viec(), viec()])
+  assert.equal(max, 1)
+})
+
+test('[review #8/#9] file bí mật hỏng hoặc chưa có → lỗi rõ, KHÔNG lộ nội dung file', () => {
+  const d = thuMuc(), p = join(d, 'bm.json')
+  assert.throws(() => docBiMat(p), (e) => /cap-quyen/.test(e.message))
+  const { writeFileSync } = require_fs()
+  writeFileSync(p, '{"partner_key":SECRETKEY123')
+  assert.throws(() => docBiMat(p), (e) => /hỏng.*cap-quyen/.test(e.message) && !e.message.includes('SECRETKEY'))
+})
+function require_fs() { return { writeFileSync: (p, s) => ghiBiMatTho(p, s) } }
+import { writeFileSync as ghiBiMatTho } from 'node:fs'
