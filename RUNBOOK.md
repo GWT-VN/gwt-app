@@ -35,6 +35,8 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
 - **Không** thêm WebFetch.
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
+- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`. Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
+- Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
 - Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
