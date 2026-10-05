@@ -76,8 +76,8 @@ def tach(v):
 
 
 # Tra cứu NỘI BỘ: file CHỈ mang chữ/số có trong sheet (Dũng chốt 2026-10-05). Nhãn = đúng tên cột ở hàng 4/5, giá trị =
-# nguyên văn ô; ô trống thì bỏ, KHÔNG tự tính, KHÔNG tự đổi nhãn, KHÔNG thêm câu dặn dò. Bản trước tự thêm "giá FB chỉ
-# gửi khách qua tin nhắn riêng" (sheet không có) → Bắp nói như luật thật.
+# nguyên văn ô; ô trống thì bỏ, KHÔNG tự tính, KHÔNG tự đổi nhãn, KHÔNG thêm câu dặn dò. Bản trước tự thêm một câu dặn
+# về cách gửi giá FB cho khách (sheet không có) → Bắp nói như luật thật.
 THU_TU = ["giam", "gia_sau", "gia_kh_thay", "qua", "gia_tri_qua", "tong", "saving"]
 
 
