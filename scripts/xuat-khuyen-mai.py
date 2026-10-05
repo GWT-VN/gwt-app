@@ -75,18 +75,25 @@ def tach(v):
     return chung, khoi, bo
 
 
+# Tra cứu NỘI BỘ: file CHỈ mang chữ/số có trong sheet (Dũng chốt 2026-10-05). Nhãn = đúng tên cột ở hàng 4/5, giá trị =
+# nguyên văn ô; ô trống thì bỏ, KHÔNG tự tính, KHÔNG tự đổi nhãn, KHÔNG thêm câu dặn dò. Bản trước tự thêm "giá FB chỉ
+# gửi khách qua tin nhắn riêng" (sheet không có) → Bắp nói như luật thật.
+THU_TU = ["giam", "gia_sau", "gia_kh_thay", "qua", "gia_tri_qua", "tong", "saving"]
+
+
 def dung_md(v, chung, khoi):
     luc = datetime.now().strftime("%H:%M %d/%m/%Y")
+    h4, h5 = v[3], v[4]
+    rong = max(len(x) for x in v)
     ra = [f"# Khuyến mại GWT (cập nhật {luc})", "",
-          f"Nguồn: Google Sheet tab \"{TAB}\", tự xuất mỗi 2 giờ. Chỉ {SO_THANG} tháng mới nhất, chỉ cột khách thấy.",
-          "Giá Shopee = niêm yết × 1,15 × (1 − % giảm). \"Giá KH thấy\" là giá một tài khoản cụ thể thấy SAU voucher riêng, không phải giá chung mọi khách.",
-          "Giá khuyến mại FB GWT: chỉ gửi khách qua tin nhắn riêng, KHÔNG đăng công khai.", ""]
+          f"Nguồn: Google Sheet tab \"{TAB}\", tự xuất mỗi 2 giờ. Chỉ {SO_THANG} tháng mới nhất. Mỗi dòng ghi đúng tên cột và"
+          " giá trị ô trong sheet; ô trống thì không ghi.", ""]
     for ten, cot in khoi:
         ra.append(f"## {ten}")
         kenh = ct = ""
         nhom = None
         for r in v[6:]:
-            r = r + [""] * (max(len(x) for x in v) - len(r))
+            r = r + [""] * (rong - len(r))
             if r[chung["kenh"]].strip():
                 kenh = r[chung["kenh"]].strip()
             if r[chung["chuong_trinh"]].strip():
@@ -99,24 +106,10 @@ def dung_md(v, chung, khoi):
             if (kenh, ct, loai) != nhom:
                 nhom = (kenh, ct, loai)
                 ra += ["", f"### {kenh} · {ct}" + (f" · {loai}" if loai else "")]
-            # Giá gốc để so: Shopee tính trên giá Shopee (niêm yết × 1,15), kênh khác trên giá niêm yết.
-            if kenh.lower().startswith("shopee"):
-                goc = gon(r[chung["gia_shopee"]])
-                goc = f"giá gốc Shopee {goc}" if goc else f"giá gốc Shopee = niêm yết {gon(r[chung['niem_yet']])} × 1,15"
-            else:
-                goc = f"niêm yết {gon(r[chung['niem_yet']])}" if gon(r[chung["niem_yet"]]) else ""
-            dong = f"- **{sp}**: giảm {o.get('giam') or '?'} → {o.get('gia_sau') or '?'}" + (f" ({goc})" if goc else "")
-            if o.get("gia_kh_thay"):
-                dong += f"; giá KH thấy (voucher riêng): {o['gia_kh_thay']}"
-            if o.get("qua"):
-                # Cột "Mô tả quà tặng" đôi khi ghi khoản KHÁCH PHẢI TRẢ ("Thu phí lắp đặt 500.000đ"), không phải quà.
-                nhan = "lưu ý (khách trả)" if re.match(r"(?i)^\s*thu phí", o["qua"]) else "quà"
-                dong += f"; {nhan}: {o['qua']}" + (f" (trị giá {o['gia_tri_qua']})" if o.get("gia_tri_qua") else "")
-            if o.get("tong"):
-                dong += f"; tổng giá trị {o['tong']}"
-            if o.get("saving"):
-                dong += f"; %Saving {o['saving']}"
-            ra.append(dong)
+            phan = [f"{h5[cot[m]].strip()}: {o[m]}" for m in THU_TU[:3] if o.get(m)]
+            phan += [f"{h4[chung[m]].strip()}: {gon(r[chung[m]])}" for m in ("niem_yet", "gia_shopee") if gon(r[chung[m]])]
+            phan += [f"{h5[cot[m]].strip()}: {o[m]}" for m in THU_TU[3:] if o.get(m)]
+            ra.append(f"- **{sp}**: " + " · ".join(phan))
         ra.append("")
     return "\n".join(ra) + "\n"
 

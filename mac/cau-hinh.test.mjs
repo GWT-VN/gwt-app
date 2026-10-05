@@ -49,6 +49,13 @@ test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được n�
   assert.match(doc('mac/chay-dinh-ky.sh'), /shopee\)\s+exec node shopee\/ban-tin\.mjs/)
 })
 
+test('Khuyến mại: tra cứu nội bộ, chỉ nói đúng chữ trong file — không còn câu tự thêm về FB/tin nhắn riêng', () => {
+  // Bản 2026-09-30 tự thêm "giá FB GWT chỉ gửi khách qua tin nhắn riêng" — sheet không có, Bắp nói như luật (Dũng bắt 2026-10-05).
+  const c = doc('CLAUDE.md')
+  assert.doesNotMatch(c, /tin nhắn riêng|không đăng công khai/); assert.match(c, /tra cứu NỘI BỘ/)
+  assert.doesNotMatch(doc('scripts/xuat-khuyen-mai.py'), /tin nhắn riêng/)
+})
+
 test('CLAUDE.md có mục Đơn Shopee: dùng lệnh ở #e-com/#ai, kênh khác bảo sang #e-com, không thông tin khách', () => {
   const c = doc('CLAUDE.md')
   assert.match(c, /## Đơn Shopee/)

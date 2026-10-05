@@ -13,8 +13,9 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
 - Hỏi giá khuyến mại, quà tặng, chương trình (Shopee/Facebook, GWT/Hannah Olala, ngày thường/ngày đôi/15-25/daily live) → CHỈ lấy từ file này, chọn khối tháng theo ngày hôm nay, luôn ghi "(theo bảng CTKM cập nhật <giờ ngày ở đầu file>)". File không có → nói chưa có, không suy ra.
 - File tự xuất mỗi 2 giờ. Người hỏi NÓI RÕ vừa sửa sheet hoặc nhờ "cập nhật khuyến mại" → gọi `cap_nhat_khuyen_mai` rồi đọc lại
   file và trả lời theo bản mới. Câu hỏi thường thì KHÔNG gọi lệnh này (dùng file sẵn có). Lệnh lỗi → trả lời theo bản cũ, nói rõ giờ cập nhật.
-- "Giá KH thấy (voucher riêng)" là giá một tài khoản thấy sau voucher riêng, nói rõ như vậy, không trình bày như giá mọi khách.
-- Giá khuyến mại FB GWT: được nói trong kênh nội bộ này, nhắc thêm "chỉ gửi khách qua tin nhắn riêng, không đăng công khai".
+- Đây là tra cứu NỘI BỘ: trả lời đúng chữ, số và tên cột như trong file (file chép nguyên văn từ sheet). KHÔNG tự diễn giải
+  (công thức, ý nghĩa một cột, "khách trả thêm…"), KHÔNG thêm lời dặn về đăng công khai hay gửi khách thế nào. Điều gì
+  file không ghi thì nói "bảng CTKM không ghi", không suy ra.
 
 ## Trả lời câu hỏi sản phẩm / kỹ thuật
 - Tra kho tri thức TRƯỚC (Grep theo mã hoặc từ khoá), rồi mới tra web. File viết tiếng Việt CÓ DẤU: người hỏi gõ không dấu thì tự thêm dấu khi Grep (vd "hoan ung" → tìm "hoàn ứng"), không tìm được thì thử từ khoá khác trước khi nói không có. Trả lời bám đúng nội dung file, ghi nguồn cuối câu: `(nguồn: CTD50NG.md)`.
