@@ -6,7 +6,7 @@
 //   cap_nhat_khuyen_mai()        chạy lại scripts/xuat-khuyen-mai.py ngay (người dùng vừa sửa sheet); 2 phút/lần
 //   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
 //   tim_tri_thuc / doc_tai_lieu / so_lieu_may  đọc tri thức Masterdata dạng chữ, role chỉ đọc bap_doc (tri-thuc.mjs)
-// chat_id ngoài #e-com/#ai → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
+// chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
 // chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
@@ -22,7 +22,8 @@ import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
 import { moThread } from './thread.mjs'
 import { taoTriThuc, truyVanThat } from './tri-thuc.mjs'
 
-export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914']) // #e-com, #ai
+// #bắp-mkt thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, cần test tra đơn) — ai được thêm vào kênh là tra được đơn.
+export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914', '1556863437219430491']) // #e-com, #ai, #bắp-mkt
 const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })

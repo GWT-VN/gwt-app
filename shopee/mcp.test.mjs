@@ -12,7 +12,9 @@ const don = (sn, st, o = {}) => ({ order_sn: sn, order_status: st, ship_by_date:
   recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567', full_address: '12 Láng Hạ' }, buyer_username: 'khach123', ...o })
 const khachBao = { orderDetails: async () => { throw new Error('KHÔNG được gọi Shopee') }, donGanDay: async () => { throw new Error('KHÔNG được gọi Shopee') } }
 
-test('chỉ #e-com và #ai được tra', () => assert.deepEqual([...KENH_DUOC_TRA].sort(), [AI, ECOM].sort()))
+// #bắp-mkt thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, đang cần test tra đơn).
+const BAP_MKT = '1556863437219430491'
+test('chỉ #e-com, #ai, #bắp-mkt được tra', () => assert.deepEqual([...KENH_DUOC_TRA].sort(), [AI, ECOM, BAP_MKT].sort()))
 
 test('kênh khác → từ chối, KHÔNG gọi Shopee', async () => {
   const khongCha = { kenhCha: async () => null } // test không được gọi Discord thật
