@@ -5,9 +5,9 @@ import { chonTon, vietTon, tuanTruoc, soKy, vietTuan, chayTon, chayTuan, KENH_DI
 
 const NOW = Date.UTC(2026, 9, 12, 1, 0) // 08:00 thứ Hai 12/10/2026 giờ VN
 const sp = [
-  { item_id: 1, ten: 'Máy lọc CTD50', trang_thai: 'NORMAL', phan_loai: [{ model_id: 0, ten: '', ton: 0 }] },
-  { item_id: 2, ten: 'Lõi B04', trang_thai: 'NORMAL', phan_loai: [{ model_id: 21, ten: 'NF', ton: 4 }, { model_id: 22, ten: 'PCF', ton: 50 }] },
-  { item_id: 3, ten: 'Vòi sen Aroma', trang_thai: 'NORMAL', phan_loai: [{ model_id: 0, ten: '', ton: 2 }] },
+  { item_id: 1, ten: 'Máy lọc CTD50', sku: 'CTD50NG', trang_thai: 'NORMAL', phan_loai: [{ model_id: 0, ten: '', sku: 'CTD50NG', ton: 0 }] },
+  { item_id: 2, ten: 'Lõi B04', sku: '', trang_thai: 'NORMAL', phan_loai: [{ model_id: 21, ten: 'NF', sku: 'GT-NF50-G01G', ton: 4 }, { model_id: 22, ten: 'PCF', sku: 'LX-CPF-005-G', ton: 50 }] },
+  { item_id: 3, ten: 'Vòi sen Aroma', sku: '', trang_thai: 'NORMAL', phan_loai: [{ model_id: 0, ten: '', sku: '', ton: 2 }] },
   { item_id: 4, ten: 'Máy cũ đã ẩn', trang_thai: 'UNLIST', phan_loai: [{ model_id: 0, ten: '', ton: 0 }] },
 ]
 const ban30 = { '2/21': 30, '2/22': 10 } // NF bán 30 cái/30 ngày → 4 cái đủ ~4 ngày
@@ -22,17 +22,20 @@ test('chonTon: hết hàng (đang hiện) + sắp hết (< 14 ngày bán hoặc 
 test('vietTon: chỉ đăng khi có món MỚI; món đã báo hôm trước ghi gọn', () => {
   const r = chonTon(sp, ban30)
   const lan1 = vietTon(r, new Set())
-  assert.match(lan1.text, /⛔/); assert.match(lan1.text, /Lõi B04 · NF/); assert.equal(lan1.dang, true)
+  assert.match(lan1.text, /⛔/); assert.equal(lan1.dang, true)
+  // Chỉ mã SKU (= mã nội bộ GWT), không tên dài (Dũng 2026-10-06); thiếu SKU mới dùng tên gọn. Bảng đều cột trong ```.
+  assert.match(lan1.text, /^CTD50NG\s+0\s+0$/m); assert.match(lan1.text, /^GT-NF50-G01G\s+4\s+30\s+4$/m); assert.match(lan1.text, /^Vòi sen Aroma\s+2\s+0\s+—$/m)
+  assert.ok(!/Lõi B04/.test(lan1.text))
   const lan2 = vietTon(r, new Set(lan1.daBao))
   assert.equal(lan2.dang, false) // không có gì mới → không đăng
   const lan3 = vietTon([...r, { key: '9/0', ten: 'Mới hết', muc: 'het', ton: 0 }], new Set(lan1.daBao))
   assert.equal(lan3.dang, true); assert.match(lan3.text, /Mới hết/); assert.match(lan3.text, /3 món đã báo trước vẫn/)
 })
 
-test('vietTon: tên Shopee dài → cắt gọn ≤ 60 ký tự + phân loại giữ nguyên', () => {
-  const dai = 'Lõi lọc máy lọc nước âm tủ bếp 2in1 GE DN810 Giữ 8 khoáng tự nhiên/ Thương hiệu Mỹ/ Chính hãng/ DIY'
-  const t = vietTon(chonTon([{ item_id: 7, ten: dai, trang_thai: 'NORMAL', phan_loai: [{ model_id: 1, ten: 'GE PCFF', ton: 0 }] }], {}), new Set()).text
-  assert.match(t, /• Lõi lọc máy lọc nước âm tủ bếp 2in1 GE DN810 Giữ 8 khoáng tự… · GE PCFF — còn/)
+test('vietTon: món không có SKU, tên dài → tên gọn ≤ 24 ký tự', () => {
+  const dai = '[Quà tặng không bán] Ưu đãi máy lọc nước để bàn GE CTS20'
+  const t = vietTon(chonTon([{ item_id: 7, ten: dai, sku: '', trang_thai: 'NORMAL', phan_loai: [{ model_id: 0, ten: '', sku: '', ton: 0 }] }], {}), new Set()).text
+  assert.ok(t.split('\n').some((l) => /^\[Quà tặng không bán\] Ư…\s+0\s+0$/.test(l)), t)
 })
 test('tuanTruoc: thứ Hai 08:00 → tuần trước (T2 05/10 00:00 → T2 12/10 00:00 giờ VN) + tuần trước nữa', () => {
   const k = tuanTruoc(NOW)
@@ -47,6 +50,7 @@ test('soKy + vietTuan: bảng tuần này / tuần trước / ±%, thực nhận
   assert.deepEqual([nay.don, nay.huy, nay.gia_tri, nay.thuc_nhan], [3, 1, 3000, 900])
   const t = vietTuan({ nay, truoc, nhan: '05/10–11/10', coTaiChinh: true })
   assert.match(t, /```/); assert.match(t, /Thực nhận/); assert.match(t, /\+100%/) // giá trị 1500 → 3000
+  assert.match(t, /Khác \/ đổi ý|Đổi ý/) // lý do huỷ tiếng Việt
   assert.ok(!/Thực nhận/.test(vietTuan({ nay, truoc, nhan: 'x', coTaiChinh: false })))
 })
 

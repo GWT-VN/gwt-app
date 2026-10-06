@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { lyDoVN, gon } from './bao-cao.mjs'
 
 // Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
 // (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem NGUOI_SUA trong sua.mjs).
@@ -20,8 +21,6 @@ const che = (s) => String(s?.message ?? s).replace(/(access_token|refresh_token|
 const tr = (n) => (Number(n || 0) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const gioVN = (ms) => new Date(ms).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
 
-// Tên Shopee nhồi từ khoá (> 100 ký tự) → cắt gọn để tin đọc được; phân loại giữ nguyên.
-const gon = (t) => { const s = String(t || '').trim(); return s.length > 60 ? `${s.slice(0, 60).trimEnd()}…` : s }
 
 // ── Tồn kho ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // ban30: { "item_id/model_id": số cái bán 30 ngày qua (không tính đơn huỷ) }. Sản phẩm đang ẨN thì bỏ qua.
@@ -33,7 +32,8 @@ export function chonTon(dsSp, ban30) {
       const key = `${p.item_id}/${x.model_id || 0}`, ban = ban30[key] || 0, ton = Number(x.ton) || 0
       const ngay = ban > 0 ? Math.floor(ton / (ban / 30)) : null
       const muc = ton === 0 ? 'het' : (ton <= TON_TOI_THIEU || (ngay != null && ngay < NGAY_DU_BAN)) ? 'sap' : null
-      if (muc) out.push({ key, ten: x.ten ? `${gon(p.ten)} · ${x.ten}` : gon(p.ten), muc, ton, ban30: ban, ngay })
+      // Mã SKU (= mã nội bộ GWT) thay tên Shopee dài (Dũng 2026-10-06); thiếu SKU → tên gọn.
+      if (muc) out.push({ key, ten: x.sku || p.sku || gon(x.ten ? `${p.ten} · ${x.ten}` : p.ten), muc, ton, ban30: ban, ngay })
     }
   }
   return out
@@ -41,12 +41,15 @@ export function chonTon(dsSp, ban30) {
 // Chỉ đăng khi có món MỚI vào danh sách (so với lần báo trước) — tránh lặp lại mỗi sáng những món đã biết.
 export function vietTon(ds, daBao, nowMs = Date.now()) {
   const moi = ds.filter((x) => !daBao.has(x.key)), cu = ds.filter((x) => daBao.has(x.key))
-  const dong = (x) => `• ${x.ten} — còn **${x.ton}**${x.ban30 ? ` · bán 30 ngày: ${x.ban30}${x.ngay != null && x.ton ? ` · đủ ~${x.ngay} ngày` : ''}` : ' · 30 ngày chưa bán'}`
+  // Bảng đều cột trong ``` (Dũng: dòng chữ dài "rất khó hiểu"): Mã SP · Tồn · Bán 30 ngày (· Đủ ~ngày cho món sắp hết).
+  const w = Math.max(6, ...ds.map((x) => x.ten.length))
+  const bang = (xs, coNgay) => ['```', `${'Mã SP'.padEnd(w)} ${'Tồn'.padStart(4)} ${'Bán 30n'.padStart(7)}${coNgay ? ` ${'Đủ ~ngày'.padStart(8)}` : ''}`,
+    ...xs.map((x) => `${x.ten.padEnd(w)} ${String(x.ton).padStart(4)} ${String(x.ban30).padStart(7)}${coNgay ? ` ${x.ngay != null ? String(x.ngay).padStart(8) : '—'.padStart(8)}` : ''}`), '```']
   const het = moi.filter((x) => x.muc === 'het'), sap = moi.filter((x) => x.muc === 'sap')
-  const text = [`📦 **Tồn kho Shopee GWT** (${gioVN(nowMs)})`,
-    het.length ? `⛔ **Hết hàng** (mới):\n${het.map(dong).join('\n')}` : '',
-    sap.length ? `⚠️ **Sắp hết** (mới, không đủ bán ${NGAY_DU_BAN} ngày hoặc còn ≤ ${TON_TOI_THIEU}):\n${sap.map(dong).join('\n')}` : '',
-    cu.length ? `… và ${cu.length} món đã báo trước vẫn hết/sắp hết: ${cu.map((x) => x.ten).join('; ').slice(0, 600)}` : '',
+  const text = [`📦 **Tồn kho Shopee GWT** · ${gioVN(nowMs)}`,
+    het.length ? `⛔ **Hết hàng** — ${het.length} mã mới (sản phẩm đang hiện trên shop):` : '', ...(het.length ? bang(het, false) : []),
+    sap.length ? `⚠️ **Sắp hết** — ${sap.length} mã mới (không đủ bán ${NGAY_DU_BAN} ngày hoặc còn ≤ ${TON_TOI_THIEU}):` : '', ...(sap.length ? bang(sap, true) : []),
+    cu.length ? `… và ${cu.length} món đã báo trước vẫn hết/sắp hết: ${cu.map((x) => x.ten).join(', ').slice(0, 500)}` : '',
   ].filter(Boolean).join('\n')
   return { dang: moi.length > 0, text: text.slice(0, 1990), daBao: ds.map((x) => x.key) }
 }
@@ -78,9 +81,9 @@ export function soKy(dsDon, tai, coTaiChinh) {
   const o = { don: 0, huy: 0, gia_tri: 0, thuc_nhan: 0, phi: 0, sp: new Map(), ly_do: new Map() }
   for (const d of dsDon) {
     o.don++
-    if (d.tt === 'CANCELLED') { o.huy++; o.ly_do.set(d.ly_do_huy || '(không rõ)', (o.ly_do.get(d.ly_do_huy || '(không rõ)') || 0) + 1); continue }
+    if (d.tt === 'CANCELLED') { const l = lyDoVN(d.ly_do_huy); o.huy++; o.ly_do.set(l, (o.ly_do.get(l) || 0) + 1); continue }
     o.gia_tri += d.tong
-    for (const x of d.sp) { const k = x.pl ? `${x.ten} · ${x.pl}` : x.ten; o.sp.set(k, (o.sp.get(k) || 0) + x.sl) }
+    for (const x of d.sp) { const k = x.sku || gon(x.pl ? `${x.ten} · ${x.pl}` : x.ten); o.sp.set(k, (o.sp.get(k) || 0) + x.sl) }
     if (coTaiChinh && d.tt === 'COMPLETED' && tai[d.sn]) { o.thuc_nhan += tai[d.sn].thuc_nhan; o.phi += tai[d.sn].phi }
   }
   return o
@@ -94,8 +97,10 @@ export function vietTuan({ nay, truoc, nhan, coTaiChinh }) {
   const rong = [14, 10, 11, 6]
   const bang = hang.map((h) => h.map((v, i) => (i === 0 ? String(v).padEnd(rong[i]) : String(v).padStart(rong[i]))).join(' '))
   const top = [...nay.sp].sort((a, b) => b[1] - a[1]).slice(0, 5), lyDo = [...nay.ly_do].sort((a, b) => b[1] - a[1]).slice(0, 3)
-  return [`📊 **Shopee GWT · Tuần ${nhan}** (so với tuần trước)`, '```', ...bang, '```',
-    top.length ? `🏆 Bán chạy: ${top.map(([t, n]) => `${t.slice(0, 60)} (${n})`).join(' · ')}` : '🏆 Tuần này chưa có đơn thành công',
+  const tomTat = `${nay.don} đơn, huỷ ${nay.huy}${nay.don ? ` (${Math.round(nay.huy / nay.don * 100)}%)` : ''}, giá trị ${tr(nay.gia_tri)}tr` +
+    (truoc.don ? ` — tuần trước ${truoc.don} đơn, ${tr(truoc.gia_tri)}tr` : '')
+  return [`📊 **Shopee GWT · Tuần ${nhan}**`, `**Tóm tắt:** ${tomTat}`, '```', ...bang, '```',
+    top.length ? `🏆 Bán chạy (mã SP · số cái): ${top.map(([t, n]) => `${t} (${n})`).join(' · ')}` : '🏆 Tuần này chưa có đơn thành công',
     lyDo.length ? `❌ Lý do huỷ: ${lyDo.map(([t, n]) => `${t} (${n})`).join(' · ')}` : '',
     coTaiChinh ? '_Thực nhận/phí: chỉ đơn đã hoàn thành trong tuần — đơn đang giao chưa có số._' : '',
   ].filter(Boolean).join('\n').slice(0, 1990)

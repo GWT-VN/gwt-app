@@ -8,7 +8,7 @@ const NOW = Date.UTC(2026, 9, 6, 3, 0)
 const SF = (ms) => String((BigInt(ms) - 1420070400000n) << 22n)
 const s = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d, 5) / 1000)
 const don = (sn, tao, st, tong, o = {}) => ({ order_sn: sn, create_time: tao, order_status: st, total_amount: tong,
-  item_list: [{ item_id: 1, model_id: 0, item_name: 'Máy lọc CTS10', model_quantity_purchased: 1, model_discounted_price: tong }],
+  item_list: [{ item_id: 1, model_id: 0, item_name: 'Máy lọc CTS10', item_sku: 'CTS10NW', model_sku: '', model_quantity_purchased: 1, model_discounted_price: tong }],
   recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567' }, buyer_username: 'khach123', ...o })
 const DON = [
   don('A1', s(2026, 7, 3), 'COMPLETED', 6000000),
@@ -37,11 +37,13 @@ test('donGon / taiGon: chỉ giữ trường bán hàng — KHÔNG giữ tên, S
   assert.equal(taiGon(TAI.A1).shopee_bu, 60000) // voucher Shopee + xu, KHÔNG cộng hỗ trợ ship (đã triệt tiêu với phí ship)
 })
 
-test('tongHop mức 1: theo tháng — đơn, huỷ, giá trị đơn KHÔNG tính đơn huỷ, lý do huỷ, sản phẩm', () => {
+test('tongHop mức 1: theo tháng — đơn, huỷ, giá trị đơn KHÔNG tính đơn huỷ, lý do huỷ, sản phẩm', async () => {
   const r = tongHop(DON.map(donGon), {}, { coTaiChinh: false })
   assert.deepEqual(r.thang.map((x) => [x.thang, x.don, x.huy, x.gia_tri]), [['07/2026', 2, 1, 6000000], ['08/2026', 2, 0, 5000000]])
   assert.equal(r.ly_do_huy[0].ly_do, 'Thay đổi ý')
-  assert.equal(r.san_pham[0].ten, 'Máy lọc CTS10'); assert.equal(r.san_pham[0].sl, 3)
+  const { lyDoVN } = await import('./bao-cao.mjs')
+  assert.equal(lyDoVN('Seller did not Ship'), 'Shop không giao kịp'); assert.equal(lyDoVN('Lý do lạ'), 'Lý do lạ')
+  assert.equal(r.san_pham[0].ten, 'CTS10NW'); assert.equal(r.san_pham[0].sl, 3) // mã SKU, không tên dài
   assert.equal(r.thang[0].thuc_nhan, undefined) // mức 1 không có số tài chính
 })
 test('tongHop mức 2: thực nhận + phí của đơn đã hoàn thành; đơn chưa hoàn thành đếm riêng là chờ đối soát', () => {
@@ -127,7 +129,8 @@ test('xuất .xlsx: mỗi dòng 1 mặt hàng, giá trị đơn chỉ ở dòng 
   assert.ok(f.startsWith(thuMuc) && f.endsWith('.xlsx') && existsSync(f))
   const the = JSON.parse(docFile(f.replace(/\.xlsx$/, '.json'), 'utf8')); assert.equal(the.chat_id, BAP_MKT); assert.ok(the.het_han > NOW)
   const wb = await docXlsx(f), ds = hang(wb.getWorksheet('Đơn hàng'))
-  assert.deepEqual(ds[0].slice(0, 4), ['Mã đơn', 'Ngày đặt', 'Trạng thái', 'Lý do huỷ'])
+  assert.deepEqual(ds[0].slice(0, 5), ['Mã đơn', 'Ngày đặt', 'Trạng thái', 'Lý do huỷ', 'Mã SP'])
+  assert.equal(ds[1][4], 'CTS10NW')
   assert.ok(ds[0].includes('Thực nhận') && ds[0].includes('Phí') && ds[0].includes('Shopee bù'))
   assert.equal(ds.length, 1 + 4) // 4 đơn × 1 mặt hàng
   const a1 = ds.find((x) => x[0] === 'A1'); assert.equal(a1[ds[0].indexOf('Thực nhận')], 5400000)

@@ -19,6 +19,20 @@ export const THU_MUC_XUAT = join(GOC, 'shopee', 'xuat')
 const FILE_SONG_MS = 30 * 60e3
 const XONG = new Set(['COMPLETED', 'CANCELLED'])
 const PHIEN = 2 // đổi cách tính tài chính → tăng số này để bộ đệm cũ tự bỏ
+const PHIEN_DON = 2 // 2026-10-06: đơn lưu thêm mã SKU → bộ đệm đơn cũ (không có SKU) tự bỏ, kéo lại một lần
+
+// Lý do huỷ Shopee trả tiếng Anh → tiếng Việt cho người đọc (Dũng: báo cáo "rất khó hiểu"). Lạ thì giữ nguyên.
+const LY_DO_VN = {
+  'Modify existing order (colour, size, address, voucher, etc.)': 'Khách sửa đơn (màu, size, địa chỉ, voucher)',
+  'Need to Modify Order': 'Khách cần sửa đơn', 'Others / change of mind': 'Khác / đổi ý', 'Unpaid Order': 'Không thanh toán',
+  "Don't Want to Buy Anymore": 'Không muốn mua nữa', 'Need to input / Change Voucher Code': 'Cần nhập/đổi voucher',
+  'Seller did not Ship': 'Shop không giao kịp', 'Found Cheaper Elsewhere': 'Tìm được nơi rẻ hơn', 'Out of Stock': 'Hết hàng',
+  'Failed Delivery': 'Giao không thành công', 'Customer request': 'Khách yêu cầu', 'Undeliverable area': 'Khu vực không giao được',
+}
+export const lyDoVN = (s) => LY_DO_VN[String(s || '').trim()] || String(s || '').trim() || '(không rõ)'
+// Hiện sản phẩm bằng MÃ SKU (= mã nội bộ GWT), không tên Shopee dài (Dũng 2026-10-06). Thiếu SKU → tên gọn.
+export const gon = (t, n = 24) => { const s = String(t || '').trim(); return s.length > n ? `${s.slice(0, n - 2).trimEnd()}…` : s }
+export const maSp = (x) => x.sku || gon(x.pl ? `${x.ten} · ${x.pl}` : x.ten, 40)
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 const tien = (n) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}đ`
 const che = (e) => String(e?.message ?? e).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 200)
@@ -40,7 +54,7 @@ export function khoangThang(tuThang, denThang) {
 export function donGon(d) {
   return { sn: String(d.order_sn), tao: Number(d.create_time) || 0, tt: d.order_status, tong: Number(d.total_amount) || 0,
     huy_boi: d.cancel_by || '', ly_do_huy: d.cancel_reason || '',
-    sp: (d.item_list || []).map((i) => ({ item_id: i.item_id, model_id: i.model_id || 0, ten: i.item_name || '', pl: i.model_name || '',
+    sp: (d.item_list || []).map((i) => ({ item_id: i.item_id, model_id: i.model_id || 0, ten: i.item_name || '', pl: i.model_name || '', sku: i.model_sku || i.item_sku || '',
       sl: Number(i.model_quantity_purchased) || 1, gia: Number(i.model_discounted_price ?? i.model_original_price) || 0 })) }
 }
 export function taiGon(e) {
@@ -63,7 +77,7 @@ export function tongHop(dsDon, tai, { coTaiChinh }) {
     o.don++
     if (d.tt === 'CANCELLED') { o.huy++; const l = d.ly_do_huy || '(không rõ)'; lyDo.set(l, (lyDo.get(l) || 0) + 1) } else {
       o.gia_tri += d.tong
-      for (const x of d.sp) { const key = `${x.item_id}/${x.model_id}`; const s = sp.get(key) || { ten: x.pl ? `${x.ten} · ${x.pl}` : x.ten, sl: 0, doanh_so: 0 }
+      for (const x of d.sp) { const key = `${x.item_id}/${x.model_id}`; const s = sp.get(key) || { ten: maSp(x), sl: 0, doanh_so: 0 }
         s.sl += x.sl; s.doanh_so += x.gia * x.sl; sp.set(key, s) }
       if (coTaiChinh) { const t = tai[d.sn]; if (d.tt === 'COMPLETED' && t) { o.thuc_nhan += t.thuc_nhan; o.phi += t.phi; o.shopee_bu += t.shopee_bu || 0 } else o.cho_doi_soat++ }
     }
@@ -93,6 +107,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     const b = kho.doc(); b.don ??= {}; b.tai ??= {}
     // Phiên 2 (2026-10-06): phí = giá bán − thực nhận, Shopee bù không gồm hỗ trợ ship. Bộ đệm công thức cũ → bỏ tài chính.
     if (b.phien !== PHIEN) { b.tai = {}; b.phien = PHIEN }
+    if (b.phienDon !== PHIEN_DON) { b.don = {}; b.phienDon = PHIEN_DON }
     const sns = await khach.listOrderSns(k.tu, Math.min(k.den, Math.floor(now() / 1000)))
     const can = sns.filter((sn) => !b.don[sn] || !XONG.has(b.don[sn].tt))
     if (can.length) for (const d of await khach.chiTietDon(can)) b.don[String(d.order_sn)] = donGon(d)
@@ -134,8 +149,8 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       `📊 **Shopee GWT · ${tu_thang} → ${den_thang}** (triệu đồng)`, '```', ...hang, '```',
       `Dữ liệu cho gạch đầu dòng (chọn ý chính, gộp lý do giống nhau, dịch tiếng Việt):`,
       coTaiChinh ? `- Shopee bù: ${tr(tong.bu)}tr` : '',
-      r.ly_do_huy.length ? `- Lý do huỷ: ${r.ly_do_huy.slice(0, 8).map((x) => `${x.ly_do} (${x.so})`).join('; ')}` : '',
-      r.san_pham.length ? `- Sản phẩm bán (không tính đơn huỷ, theo số cái): ${r.san_pham.slice(0, 8).map((x) => `${x.ten} — ${x.sl} cái, ${tr(x.doanh_so)}tr`).join(' | ')}` : '',
+      r.ly_do_huy.length ? `- Lý do huỷ: ${r.ly_do_huy.slice(0, 8).map((x) => `${lyDoVN(x.ly_do)} (${x.so})`).join('; ')}` : '',
+      r.san_pham.length ? `- Sản phẩm bán theo MÃ SP (không tính đơn huỷ, theo số cái — ghi đúng mã, không thêm tên): ${r.san_pham.slice(0, 8).map((x) => `${x.ten} — ${x.sl} cái, ${tr(x.doanh_so)}tr`).join(' | ')}` : '',
       `- Ghi chú số liệu: ${ghiChu}`,
       `(đọc Shopee lúc ${new Date(now()).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})`,
     ].filter(Boolean).join('\n')
@@ -153,7 +168,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       const ws = wb.addWorksheet('Đơn hàng', { views: [{ state: 'frozen', ySplit: 1 }] })
       ws.columns = [
         { header: 'Mã đơn', key: 'sn', width: 18 }, { header: 'Ngày đặt', key: 'ngay', width: 12, style: { numFmt: 'dd/mm/yyyy' } },
-        { header: 'Trạng thái', key: 'tt', width: 16 }, { header: 'Lý do huỷ', key: 'ly_do', width: 30 },
+        { header: 'Trạng thái', key: 'tt', width: 16 }, { header: 'Lý do huỷ', key: 'ly_do', width: 30 }, { header: 'Mã SP', key: 'sku', width: 18 },
         { header: 'Sản phẩm', key: 'ten', width: 50 }, { header: 'Phân loại', key: 'pl', width: 20 },
         { header: 'SL', key: 'sl', width: 6 }, { header: 'Đơn giá', key: 'gia', width: 13, style: { numFmt: '#,##0' } },
         { header: 'Thành tiền', key: 'tien', width: 14, style: { numFmt: '#,##0' } },
@@ -165,7 +180,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
         const t = coTaiChinh && d.tt === 'COMPLETED' ? tai[d.sn] : null
         const ngay = new Date(d.tao * 1000 + 7 * 3600e3); const ngayVN = new Date(Date.UTC(ngay.getUTCFullYear(), ngay.getUTCMonth(), ngay.getUTCDate()))
         const sp = d.sp.length ? d.sp : [{ ten: '', pl: '', sl: '', gia: '' }]
-        sp.forEach((x, i) => ws.addRow({ sn: d.sn, ngay: ngayVN, tt: nhanTrangThai(d.tt), ly_do: d.ly_do_huy, ten: x.ten, pl: x.pl, sl: x.sl, gia: x.gia,
+        sp.forEach((x, i) => ws.addRow({ sn: d.sn, ngay: ngayVN, tt: nhanTrangThai(d.tt), ly_do: d.ly_do_huy ? lyDoVN(d.ly_do_huy) : '', sku: x.sku || '', ten: x.ten, pl: x.pl, sl: x.sl, gia: x.gia,
           tien: x.gia && x.sl ? x.gia * x.sl : '', gt: i === 0 && d.tt !== 'CANCELLED' ? d.tong : '',
           ...(coTaiChinh && i === 0 && t ? { tn: t.thuc_nhan, phi: t.phi, bu: t.shopee_bu } : {}) }))
       }
