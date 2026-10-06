@@ -112,6 +112,8 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
   Masterdata bằng role **`bap_doc`** (chỉ SELECT; rào ở DB: ghi, `customers`, `tickets` đều bị từ chối).
   Chuỗi kết nối ở `~/Bots/.secrets/bap-doc.env` (600; pooler `aws-1-ap-northeast-1`, cổng 6543). Bắp bị deny đọc `.secrets`.
   Đổi mật khẩu: `alter role bap_doc with login password '…'` trên SQL Editor rồi ghi lại file env (lệnh `read -rs` như lúc cài).
+  Kết nối XÁC MINH chứng chỉ bằng `~/Bots/.secrets/supabase-ca.crt` (Supabase Root 2021 CA, hết hạn 26/04/2031; tải công khai
+  `supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt`). Thiếu file → vẫn chạy nhưng không xác minh + cảnh báo.
 - **Wiki là bản chuẩn**: lịch `com.gwt.wiki.dongbo` mỗi giờ chạy `mac/dong-bo-wiki.sh` (chế độ **chữ**) → checkout riêng
   `~/Bots/GWT-ERP-dong-bo` → `npm run dong-bo-wiki -- --chi-chu` (env `~/Bots/.secrets/erp-dong-bo.env`, có service_role).
   Mọi bài wiki vào `chatbot.knowledge_docs` (Bắp đọc ngay); bài không còn cho khách bị gỡ chunk ngay. Nhật ký
