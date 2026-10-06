@@ -7,7 +7,7 @@
 //   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
 //   tim_tri_thuc / doc_tai_lieu / so_lieu_may  đọc tri thức Masterdata dạng chữ, role chỉ đọc bap_doc (tri-thuc.mjs)
 //   tim_san_pham / xem_giam_gia / xem_cach_giao   đọc sản phẩm, giảm giá, cách giao đơn (sua.mjs)
-//   bao_cao_ban_hang   số liệu bán hàng nhiều tháng; thực nhận/phí chỉ cho 3 người có quyền (bao-cao.mjs)
+//   bao_cao_ban_hang / xuat_don_hang   số liệu + file Excel đơn theo tháng; cột tiền chỉ cho 3 người có quyền (bao-cao.mjs)
 //   de_xuat_sua_shop → thuc_hien_sua_shop   SỬA shop có rào người + Reply xác nhận (sua.mjs, spec 2026-10-06); kể cả
 //      in phiếu vận đơn (thao_tac in_phieu) → PDF vào shopee/van-don/ (hook chỉ cho gửi đúng file đó, đúng kênh, 30 phút)
 // chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Với lệnh ĐỌC đây KHÔNG phải rào cứng (Claude tự khai
@@ -180,6 +180,9 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
     inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn (để kiểm quyền xem tài chính)'),
       tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
   (a) => bc.baoCao(a))
+  s.registerTool('xuat_don_hang', { description: 'Xuất file Excel (.xlsx) đơn Shopee GWT theo tháng (tối đa 24 tháng): mỗi dòng 1 mặt hàng — mã đơn, ngày, trạng thái, lý do huỷ, sản phẩm, SL, giá, giá trị đơn; cột thực nhận/phí/Shopee bù chỉ khi người hỏi có quyền. Không có thông tin khách. Trả đường dẫn để gửi bằng reply files:[…] trong 30 phút.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn'), tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+  (a) => bc.xuatDon(a))
   return s
 }
 

@@ -3,7 +3,10 @@
 //   Mức 2 (CHỈ 3 người NGUOI_SUA — lệnh tự đọc tác giả tin từ Discord): thực nhận + phí sàn/thanh toán/voucher shop của đơn
 //   đã hoàn thành (escrow). Trước đây tài chính cố ý không cho Bắp đọc — nay mở có rào người.
 // Bộ đệm `shopee/.bao-cao.json` (KHÔNG có thông tin khách): đơn đã hoàn thành/huỷ + tài chính đã chốt thì không kéo lại.
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import ExcelJS from 'exceljs'
+import { nhanTrangThai } from './ban-tin-logic.mjs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duocTra } from './kenh.mjs'
@@ -11,6 +14,9 @@ import { NGUOI_SUA, TUOI_YEU_CAU_MS } from './sua.mjs'
 
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KHO_PATH = join(GOC, 'shopee', '.bao-cao.json')
+// File xuất: hook chan-discord.mjs chỉ cho đính kèm file .xlsx ở ĐÚNG thư mục này, có thẻ {kênh, hạn} cạnh file.
+export const THU_MUC_XUAT = join(GOC, 'shopee', 'xuat')
+const FILE_SONG_MS = 30 * 60e3
 const XONG = new Set(['COMPLETED', 'CANCELLED'])
 const PHIEN = 2 // đổi cách tính tài chính → tăng số này để bộ đệm cũ tự bỏ
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
@@ -26,7 +32,8 @@ export function khoangThang(tuThang, denThang) {
   const soThang = (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1
   if (soThang < 1) return { loi: 'Tháng bắt đầu phải trước hoặc bằng tháng kết thúc.' }
   if (soThang > 24) return { loi: 'Tối đa 24 tháng mỗi lần.' }
-  return { tu: Date.UTC(a[0], a[1] - 1, 1, -7) / 1000, den: Date.UTC(b[0], b[1], 1, -7) / 1000, soThang }
+  const nhan = (x) => `${x[0]}-${String(x[1]).padStart(2, '0')}`
+  return { tu: Date.UTC(a[0], a[1] - 1, 1, -7) / 1000, den: Date.UTC(b[0], b[1], 1, -7) / 1000, soThang, tuNhan: nhan(a), denNhan: nhan(b) }
 }
 
 // Chỉ trường bán hàng — KHÔNG lưu tên/SĐT/địa chỉ/username người mua.
@@ -71,7 +78,7 @@ export function khoBaoCao(p = KHO_PATH) {
     ghi: (o) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(`${p}.tmp`, JSON.stringify(o)); renameSync(`${p}.tmp`, p) } }
 }
 
-export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = () => Date.now() }) {
+export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = () => Date.now(), thuMucXuat = THU_MUC_XUAT }) {
   // Mức 2 chỉ cho người có quyền: đọc tác giả tin yêu cầu (mới ≤ 10 phút) từ Discord — Claude không khai người được.
   async function coQuyenTaiChinh(chat_id, message_id) {
     if (!message_id) return false
@@ -81,24 +88,29 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     return !!m && !m.author?.bot && NGUOI_SUA.has(String(m.author?.id))
   }
 
+  // Kéo đơn (+ tài chính nếu có quyền) của khoảng tháng về bộ đệm; dùng chung cho báo cáo và xuất file.
+  async function dongBo(k, coTaiChinh) {
+    const b = kho.doc(); b.don ??= {}; b.tai ??= {}
+    // Phiên 2 (2026-10-06): phí = giá bán − thực nhận, Shopee bù không gồm hỗ trợ ship. Bộ đệm công thức cũ → bỏ tài chính.
+    if (b.phien !== PHIEN) { b.tai = {}; b.phien = PHIEN }
+    const sns = await khach.listOrderSns(k.tu, Math.min(k.den, Math.floor(now() / 1000)))
+    const can = sns.filter((sn) => !b.don[sn] || !XONG.has(b.don[sn].tt))
+    if (can.length) for (const d of await khach.chiTietDon(can)) b.don[String(d.order_sn)] = donGon(d)
+    if (coTaiChinh) {
+      const canTai = sns.filter((sn) => b.don[sn]?.tt === 'COMPLETED' && !b.tai[sn])
+      if (canTai.length) for (const e of await khach.escrowLo(canTai)) { const sn = String(e.order_sn || e.escrow_detail?.order_sn || ''); if (sn) b.tai[sn] = taiGon(e) }
+    }
+    kho.ghi(b)
+    return { dsDon: sns.map((sn) => b.don[sn]).filter((d) => d && d.tao >= k.tu && d.tao < k.den).sort((x, y) => x.tao - y.tao), tai: b.tai }
+  }
+
   async function baoCao({ chat_id, message_id, tu_thang, den_thang }) {
     if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
     try {
       const coTaiChinh = await coQuyenTaiChinh(chat_id, message_id)
-      const b = kho.doc(); b.don ??= {}; b.tai ??= {}
-      // Phiên 2 (2026-10-06): phí = giá bán − thực nhận, Shopee bù không gồm hỗ trợ ship. Bộ đệm công thức cũ → bỏ tài chính.
-      if (b.phien !== PHIEN) { b.tai = {}; b.phien = PHIEN }
-      const sns = (await khach.listOrderSns(k.tu, Math.min(k.den, Math.floor(now() / 1000))))
-      const can = sns.filter((sn) => !b.don[sn] || !XONG.has(b.don[sn].tt))
-      if (can.length) for (const d of await khach.chiTietDon(can)) b.don[String(d.order_sn)] = donGon(d)
-      if (coTaiChinh) {
-        const canTai = sns.filter((sn) => b.don[sn]?.tt === 'COMPLETED' && !b.tai[sn])
-        if (canTai.length) for (const e of await khach.escrowLo(canTai)) { const sn = String(e.order_sn || e.escrow_detail?.order_sn || ''); if (sn) b.tai[sn] = taiGon(e) }
-      }
-      kho.ghi(b)
-      const r = tongHop(sns.map((sn) => b.don[sn]).filter((d) => d && d.tao >= k.tu && d.tao < k.den), b.tai, { coTaiChinh })
-      return chu(viet(r, { tu_thang, den_thang, coTaiChinh }))
+      const { dsDon, tai } = await dongBo(k, coTaiChinh)
+      return chu(viet(tongHop(dsDon, tai, { coTaiChinh }), { tu_thang, den_thang, coTaiChinh }))
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}. Không đoán số — báo người hỏi thử lại sau.`, true) }
   }
 
@@ -129,5 +141,53 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     ].filter(Boolean).join('\n')
   }
 
-  return { baoCao }
+  // Xuất .xlsx: sheet "Đơn hàng" (1 dòng / mặt hàng; tiền theo ĐƠN chỉ ở dòng đầu để cộng cột không đếm trùng) +
+  // "Tổng hợp tháng". Cột tiền (thực nhận, phí, Shopee bù) chỉ khi người yêu cầu có quyền. File + thẻ {kênh, 30 phút}.
+  async function xuatDon({ chat_id, message_id, tu_thang, den_thang }) {
+    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
+    try {
+      const coTaiChinh = await coQuyenTaiChinh(chat_id, message_id)
+      const { dsDon, tai } = await dongBo(k, coTaiChinh)
+      const wb = new ExcelJS.Workbook()
+      const ws = wb.addWorksheet('Đơn hàng', { views: [{ state: 'frozen', ySplit: 1 }] })
+      ws.columns = [
+        { header: 'Mã đơn', key: 'sn', width: 18 }, { header: 'Ngày đặt', key: 'ngay', width: 12, style: { numFmt: 'dd/mm/yyyy' } },
+        { header: 'Trạng thái', key: 'tt', width: 16 }, { header: 'Lý do huỷ', key: 'ly_do', width: 30 },
+        { header: 'Sản phẩm', key: 'ten', width: 50 }, { header: 'Phân loại', key: 'pl', width: 20 },
+        { header: 'SL', key: 'sl', width: 6 }, { header: 'Đơn giá', key: 'gia', width: 13, style: { numFmt: '#,##0' } },
+        { header: 'Thành tiền', key: 'tien', width: 14, style: { numFmt: '#,##0' } },
+        { header: 'Giá trị đơn', key: 'gt', width: 14, style: { numFmt: '#,##0' } },
+        ...(coTaiChinh ? [{ header: 'Thực nhận', key: 'tn', width: 14, style: { numFmt: '#,##0' } }, { header: 'Phí', key: 'phi', width: 13, style: { numFmt: '#,##0' } },
+          { header: 'Shopee bù', key: 'bu', width: 13, style: { numFmt: '#,##0' } }] : []),
+      ]
+      for (const d of dsDon) {
+        const t = coTaiChinh && d.tt === 'COMPLETED' ? tai[d.sn] : null
+        const ngay = new Date(d.tao * 1000 + 7 * 3600e3); const ngayVN = new Date(Date.UTC(ngay.getUTCFullYear(), ngay.getUTCMonth(), ngay.getUTCDate()))
+        const sp = d.sp.length ? d.sp : [{ ten: '', pl: '', sl: '', gia: '' }]
+        sp.forEach((x, i) => ws.addRow({ sn: d.sn, ngay: ngayVN, tt: nhanTrangThai(d.tt), ly_do: d.ly_do_huy, ten: x.ten, pl: x.pl, sl: x.sl, gia: x.gia,
+          tien: x.gia && x.sl ? x.gia * x.sl : '', gt: i === 0 && d.tt !== 'CANCELLED' ? d.tong : '',
+          ...(coTaiChinh && i === 0 && t ? { tn: t.thuc_nhan, phi: t.phi, bu: t.shopee_bu } : {}) }))
+      }
+      ws.getRow(1).font = { bold: true }; ws.autoFilter = { from: 'A1', to: { row: 1, column: ws.columns.length } }
+      const r = tongHop(dsDon, tai, { coTaiChinh })
+      const wt = wb.addWorksheet('Tổng hợp tháng', { views: [{ state: 'frozen', ySplit: 1 }] })
+      wt.columns = [{ header: 'Tháng', key: 'thang', width: 10 }, { header: 'Đơn', key: 'don', width: 8 }, { header: 'Huỷ', key: 'huy', width: 8 },
+        { header: 'Giá trị đơn', key: 'gia_tri', width: 16, style: { numFmt: '#,##0' } },
+        ...(coTaiChinh ? [{ header: 'Thực nhận', key: 'thuc_nhan', width: 16, style: { numFmt: '#,##0' } }, { header: 'Phí', key: 'phi', width: 14, style: { numFmt: '#,##0' } },
+          { header: 'Shopee bù', key: 'shopee_bu', width: 14, style: { numFmt: '#,##0' } }, { header: 'Chờ đối soát', key: 'cho_doi_soat', width: 12 }] : [])]
+      for (const x of r.thang) wt.addRow(x)
+      wt.getRow(1).font = { bold: true }
+      mkdirSync(thuMucXuat, { recursive: true })
+      for (const f of readdirSync(thuMucXuat)) { try { if (statSync(join(thuMucXuat, f)).mtimeMs < now() - 86400e3) unlinkSync(join(thuMucXuat, f)) } catch {} }
+      const ten = `don-hang-${k.tuNhan}-${k.denNhan}-${randomBytes(2).toString('hex')}`
+      const f = join(thuMucXuat, `${ten}.xlsx`)
+      await wb.xlsx.writeFile(f)
+      writeFileSync(join(thuMucXuat, `${ten}.json`), JSON.stringify({ chat_id: String(chat_id), het_han: now() + FILE_SONG_MS }))
+      return chu(`File Excel ${dsDon.length} đơn (${r.thang.length} tháng)${coTaiChinh ? ', có cột thực nhận/phí' : ', KHÔNG có cột tiền (chỉ 3 người có quyền)'} đã sẵn sàng. ` +
+        `Gửi NGAY bằng reply với chat_id ${chat_id} và files: ["${f}"] — gửi được trong 30 phút, chỉ ở kênh này.`)
+    } catch (e) { return chu(`Không xuất được file: ${che(e)}`, true) }
+  }
+
+  return { baoCao, xuatDon }
 }

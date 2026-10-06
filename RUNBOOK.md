@@ -99,6 +99,11 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - Vì sao không đọc từ Sales-Tracking: kiểm 2026-10-06, repo GWT-Sales-Tracking mới xong slice kết nối Shopee, chưa ghi đơn
   vào bảng nào (slice map chờ duyệt). Khi bên đó có bảng đơn Shopee thì cân nhắc đọc từ đó cho một nguồn số.
 
+- **Xuất Excel** `xuat_don_hang` (Dũng chốt 2026-10-06: ai trong kênh xuất được, cột tiền chỉ 3 người): `.xlsx` (exceljs —
+  sau khi pull lần đầu phải `cd shopee && npm ci`) vào `shopee/xuat/` + thẻ `{kênh, hạn 30 phút}`. Sheet "Đơn hàng" 1 dòng /
+  mặt hàng, tiền theo đơn chỉ ở dòng đầu (cộng cột không trùng) + sheet "Tổng hợp tháng". Hook chỉ cho đính kèm `.xlsx` đúng
+  thư mục đó, đúng kênh, còn hạn; Bắp bị deny Read/Grep thư mục. File > 1 ngày tự xoá ở lần xuất sau.
+
 ### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
 
 - Lệnh: `de_xuat_sua_shop` → `thuc_hien_sua_shop` (giá, tồn, tên, mô tả toàn chữ, ẩn/hiện, giảm giá, chuẩn bị đơn, in

@@ -18,7 +18,8 @@
       "mcp__bap__xem_cach_giao",
       "mcp__bap__de_xuat_sua_shop",
       "mcp__bap__thuc_hien_sua_shop",
-      "mcp__bap__bao_cao_ban_hang"
+      "mcp__bap__bao_cao_ban_hang",
+      "mcp__bap__xuat_don_hang"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",
@@ -49,6 +50,8 @@
       "Read(//Users/*/.ssh/**)",
       "Read(//Users/*/Bots/gwt-discord-bot/shopee/van-don/**)",
       "Grep(//Users/*/Bots/gwt-discord-bot/shopee/van-don/**)",
+      "Read(//Users/*/Bots/gwt-discord-bot/shopee/xuat/**)",
+      "Grep(//Users/*/Bots/gwt-discord-bot/shopee/xuat/**)",
       "Read(//c:/Users/**)",
       "Read(//C:/Users/**)",
       "Grep(//c:/Users/**)",

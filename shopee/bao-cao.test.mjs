@@ -103,3 +103,41 @@ test('bộ đệm tài chính công thức cũ (chưa có phiên) → bỏ, kéo
   const r = (await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
   assert.deepEqual(t.goi.tai.flat().sort(), ['A1', 'A3']); assert.match(r, /^07\s+2\s+50%\s+6,0\s+5,4\s+0,6$/m)
 })
+
+// ── Xuất file đơn hàng .xlsx (Dũng chốt 2026-10-06: ai trong kênh cũng xuất, cột tiền chỉ 3 người) ─────────────────
+import { mkdtempSync, existsSync, readFileSync as docFile } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import ExcelJS from 'exceljs'
+async function docXlsx(f) { const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(f); return wb }
+const hang = (ws) => { const r = []; ws.eachRow((row) => r.push(row.values.slice(1))); return r }
+function dungXuat(author) {
+  const thuMuc = mkdtempSync(join(tmpdir(), 'xuat-'))
+  const t = dung({ tin: yc(author) })
+  const b = taoBaoCao({ khach: { listOrderSns: async () => DON.map((d) => d.order_sn), chiTietDon: async (sns) => DON.filter((d) => sns.includes(d.order_sn)),
+    escrowLo: async (sns) => sns.map((x) => TAI[x]).filter(Boolean) }, discord: { layTin: async (ch, id) => yc(author)[`${ch}/${id}`] ?? null },
+  kenhCha: async () => null, now: () => NOW, kho: { doc: () => ({}), ghi: () => {} }, thuMucXuat: thuMuc })
+  return { b, thuMuc, t }
+}
+test('xuất .xlsx: mỗi dòng 1 mặt hàng, giá trị đơn chỉ ở dòng đầu của đơn; thẻ ghim kênh + hạn; không có thông tin khách', async () => {
+  const { b, thuMuc } = dungXuat(DUNG)
+  const r = await b.xuatDon({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })
+  assert.ok(!r.isError, r.content[0].text)
+  const f = /files: \["([^"]+)"\]/.exec(r.content[0].text)[1]
+  assert.ok(f.startsWith(thuMuc) && f.endsWith('.xlsx') && existsSync(f))
+  const the = JSON.parse(docFile(f.replace(/\.xlsx$/, '.json'), 'utf8')); assert.equal(the.chat_id, BAP_MKT); assert.ok(the.het_han > NOW)
+  const wb = await docXlsx(f), ds = hang(wb.getWorksheet('Đơn hàng'))
+  assert.deepEqual(ds[0].slice(0, 4), ['Mã đơn', 'Ngày đặt', 'Trạng thái', 'Lý do huỷ'])
+  assert.ok(ds[0].includes('Thực nhận') && ds[0].includes('Phí') && ds[0].includes('Shopee bù'))
+  assert.equal(ds.length, 1 + 4) // 4 đơn × 1 mặt hàng
+  const a1 = ds.find((x) => x[0] === 'A1'); assert.equal(a1[ds[0].indexOf('Thực nhận')], 5400000)
+  const txt = JSON.stringify(ds); for (const lo of ['Nguyễn Văn A', '0901234567', 'khach123']) assert.ok(!txt.includes(lo), lo)
+  assert.ok(wb.getWorksheet('Tổng hợp tháng'))
+})
+test('xuất bởi người KHÔNG có quyền → có file nhưng KHÔNG có cột tiền', async () => {
+  const { b } = dungXuat(LA)
+  const r = await b.xuatDon({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })
+  const f = /files: \["([^"]+)"\]/.exec(r.content[0].text)[1]
+  const head = hang((await docXlsx(f)).getWorksheet('Đơn hàng'))[0]
+  assert.ok(!head.includes('Thực nhận') && !head.includes('Phí'))
+})

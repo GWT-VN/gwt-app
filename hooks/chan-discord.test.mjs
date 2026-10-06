@@ -25,6 +25,17 @@ symlinkSync(join(GOC_TMP, 'bi-mat.pdf'), join(VD, '2410059ZZZZZZ.pdf'))
 test('phiếu vận đơn PDF trong thư mục phiếu → được gửi', () => {
   assert.equal(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'phiếu đây', files: [join(VD, '2410059ABCDEF.pdf')] } }, { thuMucVanDon: VD }), null)
 })
+// File xuất (xlsx) do lệnh xuat_don_hang tạo: cùng luật thẻ kênh + hạn, thư mục riêng (2026-10-06).
+const XU = join(GOC_TMP, 'xuat'); mkdirSync(XU)
+writeFileSync(join(XU, 'don-hang-2026-07-2026-08-ab12.xlsx'), 'PK'); writeFileSync(join(XU, 'don-hang-2026-07-2026-08-ab12.json'), JSON.stringify({ chat_id: '1', het_han: Date.now() + 600e3 }))
+writeFileSync(join(XU, 'bi-mat.env'), 'x'); writeFileSync(join(XU, 'bi-mat.json'), JSON.stringify({ chat_id: '1', het_han: Date.now() + 600e3 }))
+test('file xuất .xlsx trong thư mục xuất, đúng kênh, còn hạn → gửi được; sai kênh / sai đuôi → chặn', () => {
+  const o = { thuMucVanDon: VD, thuMucXuat: XU }
+  assert.equal(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'file', files: [join(XU, 'don-hang-2026-07-2026-08-ab12.xlsx')] } }, o), null)
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '2', text: 'file', files: [join(XU, 'don-hang-2026-07-2026-08-ab12.xlsx')] } }, o))
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'file', files: [join(XU, 'bi-mat.env')] } }, o))
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'file', files: [join(VD, '..', 'xuat', 'don-hang-2026-07-2026-08-ab12.xlsx')] } }, { thuMucVanDon: VD }))
+})
 test('[I3] phiếu gửi sang kênh khác / quá hạn / không có thẻ → chặn', () => {
   assert.ok(xet({ tool_name: R, tool_input: { chat_id: '2', text: 'x', files: [join(VD, '2410059ABCDEF.pdf')] } }, { thuMucVanDon: VD }))
   assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'x', files: [join(VD, '2410059CUCU00.pdf')] } }, { thuMucVanDon: VD }))

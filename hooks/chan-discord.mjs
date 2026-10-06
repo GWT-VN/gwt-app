@@ -1,5 +1,5 @@
 // Hook PreToolUse cho công cụ Discord của bot (nạp qua bot-settings.json).
-// Chặn: đính kèm file (plugin tự đọc file trên máy, lách deny Read) — trừ phiếu vận đơn PDF (xem laPhieuVanDon), mention (ping người/role/@everyone),
+// Chặn: đính kèm file (plugin tự đọc file trên máy, lách deny Read) — trừ file do lệnh Bắp tạo (xem laFileDuocGui), mention (ping người/role/@everyone),
 // tự viết theo khuôn câu trả lời ERP (giả mạo nguồn), sửa tin, tải tệp đính kèm.
 // FAIL-CLOSED: input hỏng hay hook tự lỗi đều exit 2 (hook mặc định không fail-closed).
 import { pathToFileURL, fileURLToPath } from 'node:url'
@@ -13,21 +13,30 @@ import { ghiNhatKy } from './nhat-ky.mjs'
 // (lệnh MCP ghi lúc in) ghim KÊNH được gửi + HẠN 30 phút — phiếu có thông tin người nhận, không gửi sang kênh khác hay
 // gửi lại phiếu cũ (review I3, 2026-10-06).
 export const THU_MUC_VAN_DON = join(dirname(dirname(fileURLToPath(import.meta.url))), 'shopee', 'van-don')
+// File xuất đơn hàng .xlsx (lệnh xuat_don_hang, Dũng cho phép 2026-10-06) — cùng luật thẻ kênh + hạn, thư mục riêng.
+export const THU_MUC_XUAT = join(dirname(dirname(fileURLToPath(import.meta.url))), 'shopee', 'xuat')
 const TEN_PHIEU = /^[0-9A-Z]{6,32}\.pdf$/
-export function laPhieuVanDon(f, thuMuc = THU_MUC_VAN_DON, chatId = null, now = Date.now()) {
-  if (typeof f !== 'string' || !isAbsolute(f) || !TEN_PHIEU.test(basename(f))) return false
+const TEN_XUAT = /^[a-z0-9-]{3,80}\.xlsx$/
+function trongThuMuc(f, thuMuc, ten, chatId, now) {
+  if (typeof f !== 'string' || !isAbsolute(f) || !ten.test(basename(f))) return false
   try {
     const that = realpathSync(f), goc = realpathSync(thuMuc)
-    if (dirname(that) !== goc || !TEN_PHIEU.test(basename(that))) return false
-    const the = JSON.parse(readFileSync(that.replace(/\.pdf$/, '.json'), 'utf8'))
+    if (dirname(that) !== goc || !ten.test(basename(that))) return false
+    const the = JSON.parse(readFileSync(that.replace(/\.[a-z]+$/, '.json'), 'utf8'))
     return String(the.chat_id) === String(chatId) && Number(the.het_han) > now
   } catch { return false }
+}
+export function laPhieuVanDon(f, thuMuc = THU_MUC_VAN_DON, chatId = null, now = Date.now()) {
+  return trongThuMuc(f, thuMuc, TEN_PHIEU, chatId, now)
+}
+export function laFileDuocGui(f, { thuMucVanDon = THU_MUC_VAN_DON, thuMucXuat = THU_MUC_XUAT } = {}, chatId = null, now = Date.now()) {
+  return trongThuMuc(f, thuMucVanDon, TEN_PHIEU, chatId, now) || trongThuMuc(f, thuMucXuat, TEN_XUAT, chatId, now)
 }
 
 const KHUON_ERP = [/m[aã]\s*:\s*L-\d+/i, /·\s*H[aạ]ng\s+[A-D]\b/i, /T[aà]i li[eệ]u đ[aã] duy[eệ]t/i, /\bGWT ERP\b/i]
 const MENTION = /<@|@everyone|@here/i
 
-export function xet(e, { thuMucVanDon = THU_MUC_VAN_DON } = {}) {
+export function xet(e, { thuMucVanDon = THU_MUC_VAN_DON, thuMucXuat = THU_MUC_XUAT } = {}) {
   if (!e || typeof e !== 'object' || typeof e.tool_name !== 'string') return 'input hook không hợp lệ'
   const t = e.tool_name
   if (t.endsWith('__edit_message')) return 'bot không được sửa tin đã gửi'
@@ -35,8 +44,8 @@ export function xet(e, { thuMucVanDon = THU_MUC_VAN_DON } = {}) {
   if (t.endsWith('__reply')) {
     const i = e.tool_input
     if (!i || typeof i !== 'object') return 'input reply không hợp lệ'
-    if (i.files != null && !(Array.isArray(i.files) && i.files.every((f) => laPhieuVanDon(f, thuMucVanDon, i.chat_id))))
-      return 'không được đính kèm file (chỉ phiếu vận đơn PDF do lệnh in_phieu_van_don tạo)'
+    if (i.files != null && !(Array.isArray(i.files) && i.files.every((f) => laFileDuocGui(f, { thuMucVanDon, thuMucXuat }, i.chat_id))))
+      return 'không được đính kèm file (chỉ phiếu vận đơn PDF / file xuất .xlsx do lệnh của Bắp tạo, đúng kênh, trong 30 phút)'
     const text = String(i.text ?? '')
     if (MENTION.test(text)) return 'không được mention người, role, @everyone hay @here'
     if (KHUON_ERP.some((r) => r.test(text))) return 'không được tự viết theo khuôn câu trả lời ERP'
