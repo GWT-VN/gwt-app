@@ -96,6 +96,10 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   mỗi lần chạy claude** vì plugin tự cập nhật sẽ ghi đè cache. Kết quả ghi ở `logs/va-plugin.log`:
   `vua-va` / `da-va` là bình thường; `khong-khop` = plugin bản mới đổi code → Bắp vẫn chạy nhưng trong thread phải
   tag; sửa chỗ neo `NEO` trong `va-plugin.mjs` theo code mới.
+- Bản vá thứ 2 (2026-10-06, cùng script): plugin chỉ đọc chữ (`content`) nên tin bot khác đăng bằng **embed** ("Bản tin AI"
+  ở #ai: chữ rỗng, nội dung trong 5 embed) hiện TRỐNG với Bắp. Vá: ghép tiêu đề/mô tả/trường/link embed vào nội dung ở cả
+  `fetch_messages` lẫn tin mới. Log `va-plugin[embed]: khong-khop` = plugin đổi code → sửa `THAY_EMBED` trong `va-plugin.mjs`.
+  Plugin dùng chung cache với bot NP nên NP cũng đọc được embed.
 - Vì sao vá plugin thay vì tắt bắt-tag cả kênh: tắt thì Bắp nhận MỌI tin kênh làm việc (tốn lượt, dễ chen ngang);
   cách "theo người 10 phút" thì phải đoán ai đang nói với ai. Thread do Bắp mở là ranh giới rõ, không cần đoán.
 - Quyền cần cho vai trò Bắp ở các kênh: **Create Public Threads** + **Send Messages in Threads**. Thiếu quyền thì

@@ -26,13 +26,46 @@ export function vaServer(text) {
   return { trangThai: 'vua-va', text: text.slice(0, j) + VA + text.slice(j) }
 }
 
+// ── Vá 2: đọc EMBED (2026-10-06) ─────────────────────────────────────────────────────────────────────────────
+// Plugin chỉ đọc m.content → tin bot khác đăng bằng embed ("Bản tin AI" ở #ai: content rỗng, 5 embed) hiện TRỐNG.
+// Ghép tiêu đề/mô tả/trường/link/chân embed vào nội dung ở cả fetch_messages lẫn tin mới. Thiếu chỗ neo nào thì
+// không sửa gì (không vá nửa vời).
+export const DAU_EMBED = '[GWT-bap-embed]'
+const HAM_EMBED = `// ${DAU_EMBED} Nội dung đầy đủ = chữ + embed (vá bởi gwt-discord-bot/mac/va-plugin.mjs).
+function noiDungDayDu(m: Message): string {
+  const phan: string[] = [m.content || '']
+  for (const e of m.embeds ?? []) {
+    phan.push([e.title, e.description, ...(e.fields ?? []).map((f) => \`\${f.name}: \${f.value}\`), e.url, e.footer?.text]
+      .filter(Boolean).join('\\n'))
+  }
+  return phan.filter(Boolean).join('\\n')
+}
+
+`
+const NEO_HAM = 'async function isMentioned('
+const THAY_EMBED = [
+  ["const text = m.content.replace(", "const text = noiDungDayDu(m).replace("],
+  ["const content = msg.content || (atts.length > 0 ? '(attachment)' : '')", "const content = noiDungDayDu(msg) || (atts.length > 0 ? '(attachment)' : '')"],
+]
+export function vaEmbed(text) {
+  if (text.includes(DAU_EMBED)) return { trangThai: 'da-va', text }
+  if (!text.includes(NEO_HAM) || THAY_EMBED.some(([cu]) => text.split(cu).length !== 2)) return { trangThai: 'khong-khop', text }
+  let ra = text.replace(NEO_HAM, HAM_EMBED + NEO_HAM)
+  for (const [cu, moi] of THAY_EMBED) ra = ra.replace(cu, moi)
+  return { trangThai: 'vua-va', text: ra }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const goc = join(homedir(), '.claude', 'plugins', 'cache', 'claude-plugins-official', 'discord')
   const bans = existsSync(goc) ? readdirSync(goc).map((v) => join(goc, v, 'server.ts')).filter(existsSync) : []
   if (!bans.length) console.log(`${new Date().toISOString()} va-plugin: CHƯA thấy plugin Discord ở ${goc}`)
   for (const f of bans) {
-    const r = vaServer(readFileSync(f, 'utf8'))
-    if (r.trangThai === 'vua-va') writeFileSync(f, r.text)
-    console.log(`${new Date().toISOString()} va-plugin: ${r.trangThai} ${f}${r.trangThai === 'khong-khop' ? ' — CẢNH BÁO: plugin đổi code, thread vẫn phải tag; sửa NEO trong mac/va-plugin.mjs' : ''}`)
+    let text = readFileSync(f, 'utf8'), doi = false
+    for (const [ten, va, canhBao] of [['thread', vaServer, 'thread vẫn phải tag; sửa NEO'], ['embed', vaEmbed, 'tin embed vẫn hiện trống; sửa THAY_EMBED']]) {
+      const r = va(text)
+      if (r.trangThai === 'vua-va') { text = r.text; doi = true }
+      console.log(`${new Date().toISOString()} va-plugin[${ten}]: ${r.trangThai} ${f}${r.trangThai === 'khong-khop' ? ` — CẢNH BÁO: plugin đổi code, ${canhBao} trong mac/va-plugin.mjs` : ''}`)
+    }
+    if (doi) writeFileSync(f, text)
   }
 }

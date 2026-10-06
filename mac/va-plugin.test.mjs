@@ -33,3 +33,29 @@ test('plugin bản mới đổi code (không thấy chỗ neo) → KHÔNG đụn
   const r = vaServer(khac)
   assert.equal(r.trangThai, 'khong-khop'); assert.equal(r.text, khac)
 })
+
+// Vá 2 (2026-10-06): plugin chỉ đọc m.content → tin của bot khác đăng bằng EMBED ("Bản tin AI" ở #ai: content rỗng,
+// 5 embed) hiện ra TRỐNG với Bắp. Ghép tiêu đề/mô tả/trường/link của embed vào nội dung, cả khi tra lịch sử
+// (fetch_messages) lẫn khi nhận tin mới.
+const GOC_EMBED = `async function isMentioned(msg: Message, extraPatterns?: string[]): Promise<boolean> {
+  return false
+}
+      case 'fetch_messages': {
+                  const text = m.content.replace(/[\\r\\n]+/g, ' ⏎ ')
+  const content = msg.content || (atts.length > 0 ? '(attachment)' : '')
+`
+test('vaEmbed: thêm hàm ghép embed, fetch_messages + tin mới đều dùng nó', async () => {
+  const { vaEmbed, DAU_EMBED } = await import('./va-plugin.mjs')
+  const r = vaEmbed(GOC_EMBED)
+  assert.equal(r.trangThai, 'vua-va')
+  assert.match(r.text, /function noiDungDayDu\(m: Message\): string/)
+  assert.match(r.text, /const text = noiDungDayDu\(m\)\.replace/)
+  assert.match(r.text, /const content = noiDungDayDu\(msg\) \|\|/)
+  assert.ok(r.text.indexOf(DAU_EMBED) < r.text.indexOf('async function isMentioned'), 'hàm phải khai trước isMentioned (cấp module)')
+  const lai = vaEmbed(r.text); assert.equal(lai.trangThai, 'da-va'); assert.equal(lai.text, r.text)
+})
+test('vaEmbed: thiếu một chỗ neo → không sửa gì (không vá nửa vời)', async () => {
+  const { vaEmbed } = await import('./va-plugin.mjs')
+  const thieu = GOC_EMBED.replace("const content = msg.content ||", "const content = msg.text ||")
+  const r = vaEmbed(thieu); assert.equal(r.trangThai, 'khong-khop'); assert.equal(r.text, thieu)
+})
