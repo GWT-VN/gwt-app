@@ -16,6 +16,40 @@ const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...
 const TRAN = 8 // tối đa số tài liệu trả về mỗi lần tìm
 const DOAN = 300 // độ dài đoạn trích quanh chỗ khớp
 
+// ── Trình bày số liệu máy ───────────────────────────────────────────────────────────────────────────────────────
+// Nhãn tiếng Việt CỐ ĐỊNH thay tên cột kỹ thuật (2026-10-06: Bắp trả lời lộ 'gia_ban', 'vat_pct', 'NIEM_YET'). Giá trị
+// vẫn NGUYÊN VĂN từ view — chỉ đổi nhãn, định dạng số/ngày; không tính toán. Cột chỉ để máy dùng (internal_code,
+// source_model, cach_khop, thang_min/max) bị ẩn. View thêm cột mới → hiện kèm tên cột gốc để không mất dữ liệu.
+const LOAI_GIA = { NIEM_YET: 'niêm yết' }
+const tien = (v) => (Number.isFinite(Number(v)) && v !== '' && v != null ? `${Number(v).toLocaleString('vi-VN')}đ` : String(v))
+const ngay = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v) }
+const co = (v) => v != null && v !== ''
+const conLai = (r, daDung) => Object.entries(r).filter(([k, v]) => !daDung.includes(k) && co(v)).map(([k, v]) => `${k}: ${v}`)
+
+function dongGia(r) {
+  const p = []
+  if (co(r.gia_ban)) p.push(`Giá bán: ${tien(r.gia_ban)}`)
+  if (co(r.vat_pct)) p.push(`VAT: ${r.vat_pct}%`)
+  if (co(r.kenh)) p.push(`Loại giá: ${LOAI_GIA[r.kenh] ?? r.kenh}`)
+  if (co(r.hieu_luc_tu)) p.push(`Hiệu lực từ: ${ngay(r.hieu_luc_tu)}`)
+  p.push(...conLai(r, ['internal_code', 'product_name', 'gia_ban', 'vat_pct', 'kenh', 'hieu_luc_tu']))
+  return `- ${r.product_name || r.internal_code} (${r.internal_code}): ${p.join(' · ')}`
+}
+function dongBaoHanh(r) {
+  const p = []
+  if (co(r.full_years)) p.push(`Bảo hành toàn máy: ${r.full_years} năm`)
+  if (co(r.core_years)) p.push(`Bảo hành linh kiện chính: ${r.core_years} năm${co(r.core_scope) ? ` (${r.core_scope})` : ''}`)
+  if (co(r.warranty_text)) p.push(`Ghi chú bảo hành: ${r.warranty_text}`)
+  p.push(...conLai(r, ['internal_code', 'product_name', 'full_years', 'core_years', 'core_scope', 'warranty_text']))
+  return `- ${r.product_name || r.internal_code} (${r.internal_code}): ${p.join(' · ')}`
+}
+function dongLoi(r) {
+  const ten = `${r.filter_name || r.filter_code}${co(r.filter_code) && co(r.filter_name) ? ` (${r.filter_code})` : ''}`
+  const p = co(r.chu_ky_raw) ? [`thay mỗi ${r.chu_ky_raw}`] : []
+  p.push(...conLai(r, ['internal_code', 'filter_code', 'filter_name', 'chu_ky_raw', 'thang_min', 'thang_max', 'source_model', 'cach_khop']))
+  return `- ${ten}: ${p.join(' · ') || '(chưa có chu kỳ thay)'} — máy ${r.internal_code}`
+}
+
 export function taoTriThuc({ truyVan }) {
   // Bài đã bị wiki thay (thay_boi khác null) không còn là nguồn — wiki là bản chuẩn.
   const docs = () => truyVan('select slug, title, hang, thay_boi, content_md from chatbot.knowledge_docs where thay_boi is null')
@@ -70,19 +104,16 @@ export function taoTriThuc({ truyVan }) {
   async function soLieuMay({ ten }) {
     const ds = await maCua(ten)
     if (!ds.length) return chu(`Không nhận ra máy "${String(ten ?? '').slice(0, 40)}".`)
-    const bang = [
-      ['Giá', 'select * from api.chatbot_price where internal_code = any($1)'],
-      ['Bảo hành', 'select * from api.chatbot_warranty where internal_code = any($1)'],
-      ['Lõi lọc', 'select * from api.chatbot_machine_filter where internal_code = any($1)'],
+    const [gia, bh, loi] = await Promise.all([
+      truyVan('select * from api.chatbot_price where internal_code = any($1)', [ds]),
+      truyVan('select * from api.chatbot_warranty where internal_code = any($1)', [ds]),
+      truyVan('select * from api.chatbot_machine_filter where internal_code = any($1)', [ds]),
+    ])
+    const phan = [
+      `## Giá\n${gia.length ? gia.map(dongGia).join('\n') : '(Masterdata chưa có giá)'}`,
+      `## Bảo hành\n${bh.length ? bh.map(dongBaoHanh).join('\n') : '(Masterdata chưa có bảo hành)'}`,
+      `## Lõi lọc\n${loi.length ? loi.map(dongLoi).join('\n') : '(Masterdata chưa có lõi lọc)'}`,
     ]
-    const phan = []
-    for (const [tieuDe, sql] of bang) {
-      const rows = await truyVan(sql, [ds])
-      // Tên cột + giá trị NGUYÊN VĂN từ view: không đổi nhãn, không tính toán (tra cứu nội bộ, chống bịa).
-      phan.push(`## ${tieuDe}\n` + (rows.length
-        ? rows.map((r) => '- ' + Object.entries(r).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}: ${v}`).join(' · ')).join('\n')
-        : '(view không có dòng)'))
-    }
     return chu(`Mã: ${ds.join(', ')}\n\n${phan.join('\n\n')}`)
   }
 

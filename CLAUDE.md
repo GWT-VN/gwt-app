@@ -38,6 +38,8 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
   giá, bảo hành, lõi lọc của một máy → `so_lieu_may(tên máy)`. Wiki là bản chuẩn: wiki và tài liệu khác nói khác nhau
   thì theo wiki. Ghi nguồn bằng slug cuối câu: `(nguồn: wiki/kien-thuc-nen/clo-du)`. Bài hạng C/D: nói "theo wiki hạng
   C/D, cần kiểm lại". Khuyến mại vẫn lấy từ `du-lieu/khuyen-mai.md`, không từ Masterdata.
+- `so_lieu_may` trả sẵn nhãn tiếng Việt (Giá bán, VAT, Bảo hành toàn máy…): trình bày đúng các nhãn đó, KHÔNG đưa tên cột
+  hay mã kỹ thuật kiểu `gia_ban`, `vat_pct`, `NIEM_YET` vào câu trả lời.
 - Lệnh báo LỖI (không phải "không thấy") → mới dùng tới 3 thư mục file dự phòng ở đầu file này.
 - Thư mục dự phòng: tra kho tri thức TRƯỚC (Grep theo mã hoặc từ khoá), rồi mới tra web. File viết tiếng Việt CÓ DẤU: người hỏi gõ không dấu thì tự thêm dấu khi Grep (vd "hoan ung" → tìm "hoàn ứng"), không tìm được thì thử từ khoá khác trước khi nói không có. Trả lời bám đúng nội dung file, ghi nguồn cuối câu: `(nguồn: CTD50NG.md)`.
 - Kho không có → nói "kho tri thức chưa có thông tin này", không suy đoán. Không nêu giá, công dụng chữa bệnh, hay so sánh đối thủ nếu kho không ghi.

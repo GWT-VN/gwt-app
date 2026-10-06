@@ -24,9 +24,9 @@ function truyVanGia() {
     }
     if (/from public\.product_master/.test(sql)) return /any\(\$1\)/.test(sql) ? SP.filter((p) => ts[0].includes(p.internal_code)) : SP
     if (/from public\.product_code_alias/.test(sql)) return /like/.test(sql) ? ALIAS.filter((a) => a.alias_norm.startsWith(ts[0])) : ALIAS.filter((a) => a.alias_norm === ts[0] || a.internal_code.toUpperCase() === ts[0])
-    if (/api\.chatbot_price/.test(sql)) return [{ internal_code: 'CTS10', product_name: 'Máy CTS10', gia_ban: 30950000, kenh: 'GWT' }]
-    if (/api\.chatbot_warranty/.test(sql)) return [{ internal_code: 'CTS10', full_years: 2, core_years: 5, warranty_text: '2 năm toàn máy' }]
-    if (/api\.chatbot_machine_filter/.test(sql)) return [{ internal_code: 'CTS10', filter_name: 'Lõi PCF', chu_ky_raw: '12 tháng' }]
+    if (/api\.chatbot_price/.test(sql)) return [{ internal_code: 'CTS10', product_name: 'Máy CTS10', gia_ban: 30950000, vat_pct: 8, kenh: 'NIEM_YET', hieu_luc_tu: '2026-07-29' }]
+    if (/api\.chatbot_warranty/.test(sql)) return [{ internal_code: 'CTS10', product_name: 'Máy CTS10', full_years: 2, core_years: 5, core_scope: 'bơm và bo mạch điều khiển', warranty_text: '2 năm toàn máy' }]
+    if (/api\.chatbot_machine_filter/.test(sql)) return [{ internal_code: 'CTS10', filter_code: 'LX-PCF', filter_name: 'Lõi PCF', chu_ky_raw: '12 tháng', thang_min: 12, thang_max: 12, source_model: 'CTS10', cach_khop: 'mã nội bộ' }]
     return []
   }
   return { f, goi }
@@ -55,9 +55,14 @@ test('doc_tai_lieu: theo slug hoặc theo mã/alias máy, trả nguyên markdown
   assert.match((await t.docTaiLieu({ ma: 'clo-du' })).content[0].text, /Không thấy/) // bài đã bị thay
 })
 
-test('so_lieu_may: tên cột + giá trị nguyên văn từ view, không tính toán', async () => {
+// Nhãn tiếng Việt cố định thay tên cột kỹ thuật (Dũng 2026-10-06: Bắp trả lời lộ 'gia_ban', 'vat_pct', 'NIEM_YET').
+// Giá trị vẫn nguyên văn từ view — chỉ đổi nhãn và định dạng số, không tính toán.
+test('so_lieu_may: nhãn tiếng Việt, số tiền định dạng, ẩn cột kỹ thuật', async () => {
   const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'cts 10' })).content[0].text
-  assert.match(t, /gia_ban: 30950000/); assert.match(t, /warranty_text: 2 năm toàn máy/); assert.match(t, /filter_name: Lõi PCF/)
+  assert.match(t, /Giá bán: 30\.950\.000đ/); assert.match(t, /VAT: 8%/); assert.match(t, /Loại giá: niêm yết/); assert.match(t, /Hiệu lực từ: 29\/07\/2026/)
+  assert.match(t, /Bảo hành toàn máy: 2 năm/); assert.match(t, /Bảo hành linh kiện chính: 5 năm \(bơm và bo mạch điều khiển\)/); assert.match(t, /Ghi chú bảo hành: 2 năm toàn máy/)
+  assert.match(t, /Lõi PCF \(LX-PCF\): thay mỗi 12 tháng/)
+  for (const ky of ['gia_ban', 'vat_pct', 'NIEM_YET', 'internal_code', 'cach_khop', 'thang_min', 'source_model', 'warranty_text', 'chu_ky_raw']) assert.doesNotMatch(t, new RegExp(ky))
 })
 
 test('chỉ câu SELECT, tham số truyền rời (không ghép chuỗi người hỏi vào SQL)', async () => {
