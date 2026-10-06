@@ -32,10 +32,13 @@ test('chặn đọc chỗ chứa bí mật trên Mac', () => {
     assert.ok(deny.includes(d), `thiếu deny ${d}`)
 })
 
-test('CLAUDE.md trỏ kho tri thức bằng đường dẫn tương đối (chạy được cả Windows lẫn Mac)', () => {
+// Chuyển hẳn sang Masterdata (2026-10-06): tri thức chỉ qua 3 lệnh bap_doc; bản sao file ERP không còn là nguồn của Bắp.
+test('Tri thức chỉ từ Masterdata: không còn --add-dir bản sao ERP, không còn lịch com.gwt.bap.erp, CLAUDE.md không trỏ thư mục file', () => {
+  assert.doesNotMatch(doc('mac/start-bot.sh'), /--add-dir|gwt-discord-bot-erp/)
+  assert.doesNotMatch(doc('mac/cai-launchd.sh'), /viet com\.gwt\.bap\.erp\b/)
   const c = doc('CLAUDE.md')
-  for (const p of ['../gwt-discord-bot-erp/docs/chatbot-knowledge', '../gwt-discord-bot-erp/docs/chatbot-product-docs', '../gwt-discord-bot-erp/lib/wiki/noi-dung'])
-    assert.ok(c.includes(p), `thiếu ${p}`)
+  assert.doesNotMatch(c, /gwt-discord-bot-erp|dự phòng/)
+  assert.match(c, /tim_tri_thuc/)
 })
 
 test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được nạp, lịch 7h/18h', () => {

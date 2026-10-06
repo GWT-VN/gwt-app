@@ -105,11 +105,21 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 
 `logs/` (gitignore): mỗi lần gọi công cụ một dòng `{ts, pha, tool, chat_id, message_id, ok}` hoặc `{chan: lý do}` khi bị chặn. Không có nội dung tin.
 
-## Nguồn tri thức ERP (bản sao chỉ đọc)
+## Nguồn tri thức: Masterdata (từ 2026-10-06)
 
-- Bot đọc `../gwt-discord-bot-erp` (= `~/Bots/gwt-discord-bot-erp`; clone riêng GWT-ERP, sparse 3 thư mục:
-  `docs/chatbot-knowledge`, `docs/chatbot-product-docs`, `lib/wiki/noi-dung`; depth 1). KHÔNG đọc repo GWT-ERP dùng chung.
-- launchd `com.gwt.bap.erp` chạy `scripts/cap-nhat-erp.py` mỗi giờ: fetch origin/main rồi reset --hard (bản sao chỉ đọc).
-  Nhật ký `logs/cap-nhat-erp.jsonl` (file đổi). Wiki mới chỉ tới Bắp khi đã MERGE vào main trên GitHub.
-- Dựng bản sao lần đầu (Terminal **trên màn hình** Mac mini, cần đăng nhập GitHub qua `gh`):
-  `cd ~/Bots && git clone --depth 1 --filter=blob:none --sparse https://github.com/GWT-VN/GWT-ERP.git gwt-discord-bot-erp && cd gwt-discord-bot-erp && git sparse-checkout set docs/chatbot-knowledge docs/chatbot-product-docs lib/wiki/noi-dung`
+Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri-thuc*`.
+- Bắp đọc tri thức CHỈ qua 3 lệnh MCP `tim_tri_thuc` / `doc_tai_lieu` / `so_lieu_may` (`shopee/tri-thuc.mjs`), kết nối
+  Masterdata bằng role **`bap_doc`** (chỉ SELECT; rào ở DB: ghi, `customers`, `tickets` đều bị từ chối).
+  Chuỗi kết nối ở `~/Bots/.secrets/bap-doc.env` (600; pooler `aws-1-ap-northeast-1`, cổng 6543). Bắp bị deny đọc `.secrets`.
+  Đổi mật khẩu: `alter role bap_doc with login password '…'` trên SQL Editor rồi ghi lại file env (lệnh `read -rs` như lúc cài).
+- **Wiki là bản chuẩn**: lịch `com.gwt.wiki.dongbo` mỗi giờ chạy `mac/dong-bo-wiki.sh` → checkout riêng
+  `~/Bots/GWT-ERP-dong-bo` → `npm run dong-bo-wiki` (env `~/Bots/.secrets/erp-dong-bo.env`, có service_role).
+  Mọi bài wiki vào `chatbot.knowledge_docs` (Bắp đọc); CHỈ bài **hạng A** khu `san-pham`/`kien-thuc-nen` được nhúng cho
+  chatbot khách. Nhật ký `logs/com.gwt.wiki.dongbo.log` (mỗi việc 1 dòng JSON; `loi` > 0 là có bài lỗi, giờ sau tự thử lại).
+- Nhúng bằng **Ollama + bge-m3** chạy nền (`brew services`, nhãn `sh.brew.ollama`). Cập nhật Ollama/model xong PHẢI chạy
+  `cd ~/Bots/GWT-ERP-dong-bo && ENV_FILE=$HOME/Bots/.secrets/erp-dong-bo.env node --import tsx --import ./scripts/chatbot/_no-server-only.mjs scripts/chatbot/kiem-embed.mjs`
+  → cosine ≥ 0,999 (lệch = vector khác hệ, truy hồi tệ dần mà không báo lỗi).
+- Bài trùng: `npm run dong-bo-wiki -- --de-xuat` ghi cặp vào `docs/chatbot-knowledge/wiki-thay-the.json` (ERP); người đổi
+  `trang_thai` thành `duyet` rồi commit. Lần đầu (2026-10-06): 0 cặp ≥ 0,85.
+- Bản sao file cũ `~/Bots/gwt-discord-bot-erp` + `scripts/cap-nhat-erp.py` KHÔNG còn dùng (lịch `com.gwt.bap.erp` đã gỡ);
+  thư mục để lại trên đĩa, xoá tay được.
