@@ -112,3 +112,11 @@ test('Ollama + nhúng chỉ khi cần: mặc định --chi-chu; --nhung bật/t�
   assert.doesNotMatch(sh, /exec npm run/, 'không exec — phải quay lại để tắt Ollama')
   assert.match(doc('RUNBOOK.md'), /không chạy thường trực/i)
 })
+
+test('Shopee định kỳ (2026-10-06): tồn kho 8:00 mỗi ngày, báo cáo tuần 8:00 thứ Hai, đang thử ở #bắp-mkt', async () => {
+  const cai = doc('mac/cai-launchd.sh'), chay = doc('mac/chay-dinh-ky.sh')
+  assert.match(cai, /com\.gwt\.bap\.ton\s+lich:8\s/); assert.match(cai, /com\.gwt\.bap\.tuan\s+thu:1:8\s/)
+  assert.match(chay, /ton\)\s+exec node shopee\/dinh-ky\.mjs ton/); assert.match(chay, /tuan\)\s+exec node shopee\/dinh-ky\.mjs tuan/)
+  const { KENH_DICH } = await import('../shopee/dinh-ky.mjs')
+  assert.equal(KENH_DICH, '1556863437219430491')
+})

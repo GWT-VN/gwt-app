@@ -189,5 +189,5 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     } catch (e) { return chu(`Không xuất được file: ${che(e)}`, true) }
   }
 
-  return { baoCao, xuatDon }
+  return { baoCao, xuatDon, dongBoKhoang: dongBo }
 }

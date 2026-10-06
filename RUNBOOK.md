@@ -104,6 +104,17 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   mặt hàng, tiền theo đơn chỉ ở dòng đầu (cộng cột không trùng) + sheet "Tổng hợp tháng". Hook chỉ cho đính kèm `.xlsx` đúng
   thư mục đó, đúng kênh, còn hạn; Bắp bị deny Read/Grep thư mục. File > 1 ngày tự xoá ở lần xuất sau.
 
+### Cảnh báo tồn kho + báo cáo tuần tự động (từ 2026-10-06, đang thử ở #bắp-mkt)
+
+- `shopee/dinh-ky.mjs` (launchd `com.gwt.bap.ton` 8:00 mỗi ngày, `com.gwt.bap.tuan` 8:00 thứ Hai; cài bằng
+  `zsh mac/cai-launchd.sh`). Thử tay không đăng: `node shopee/dinh-ky.mjs ton --dry` / `tuan --dry`.
+- **Tồn kho**: sản phẩm đang hiện; ⛔ hết (tồn 0), ⚠️ sắp hết (không đủ bán 14 ngày theo tốc độ 30 ngày qua, hoặc ≤ 3).
+  CHỈ đăng khi có món MỚI vào danh sách (nhớ ở `shopee/.dinh-ky.json`) — không lặp lại mỗi sáng món đã báo.
+- **Báo cáo tuần**: tuần trước (T2–CN) so tuần trước nữa, bảng ``` + bán chạy + lý do huỷ; dùng chung bộ đệm báo cáo.
+  Có cột thực nhận/phí vì #bắp-mkt riêng tư.
+- **Chuyển sang #e-com**: đổi `KENH_DICH` trong `shopee/dinh-ky.mjs` (+ test `cau-hinh`) và đặt `TAI_CHINH_TUAN = false`
+  (#e-com nhiều người; số tài chính chỉ dành cho 3 người). Lỗi → đăng đúng 1 dòng ⚠️.
+
 ### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
 
 - Lệnh: `de_xuat_sua_shop` → `thuc_hien_sua_shop` (giá, tồn, tên, mô tả toàn chữ, ẩn/hiện, giảm giá, chuẩn bị đơn, in
