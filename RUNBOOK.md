@@ -83,10 +83,26 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
-- **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh chỉ đọc `tra_don`,
+- **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh đọc `tra_don`,
   `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai và #bắp-mkt. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.
+
+### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
+
+- Lệnh: `de_xuat_sua_shop` → `thuc_hien_sua_shop` (giá, tồn, tên, mô tả toàn chữ, ẩn/hiện, giảm giá, chuẩn bị đơn, in
+  phiếu vận đơn); đọc kèm `tim_san_pham`, `xem_giam_gia`, `xem_cach_giao`. Lõi + mọi rào: `shopee/sua.mjs`.
+- **Ai được sửa**: `NGUOI_SUA` trong `shopee/sua.mjs` — Dũng, chị Tuyết Trang, Thanh Hiền (Dũng xác nhận từng ID). Thêm/bớt
+  người = sửa map đó + test `sua.test.mjs` (test khoá đúng danh sách), pull, khởi động lại Bắp.
+- Vì sao rào nằm trong lệnh chứ không trong CLAUDE.md: ghi lên Shopee là đụng shop thật, Claude có thể đọc nhầm số hoặc bị dụ.
+  Lệnh tự đọc tác giả tin từ Discord (tin phải mới ≤ 10 phút), MCP TỰ ĐĂNG bản xem trước, chỉ ghi khi CHÍNH người đó Reply
+  đúng "xác nhận" vào đúng tin xem trước (30 phút, mã + tin xác nhận dùng 1 lần), và đọc lại Shopee trước khi ghi.
+- Bản chờ: `shopee/.cho-sua.json`. **Nhật ký mọi lần ghi**: `logs/shopee-sua.jsonl` (ai, mã, trước/sau, kết quả).
+- **Phiếu vận đơn PDF**: ghi vào `shopee/van-don/<mã đơn>.pdf` + thẻ `<mã>.json` (kênh + hạn 30 phút). Hook `chan-discord.mjs`
+  chỉ mở ngoại lệ đính kèm cho đúng file đó, đúng kênh, còn hạn (so realpath — `..`/symlink không lách được). Phiếu có
+  tên/SĐT/địa chỉ người nhận → đi 2 bước xác nhận như sửa shop; Bắp bị deny Read/Grep thư mục này. File > 1 ngày tự xoá.
+- Chưa làm: voucher, thêm sản phẩm mới. Lúc làm (2026-10-06) shop không có giảm giá đang chạy, không có đơn chờ lấy hàng →
+  giảm giá và chuẩn bị đơn mới thử theo tài liệu API, lần chạy thật đầu tiên cần người theo dõi.
 
 ## Thread trò chuyện (tag một lần, chat tiếp không cần tag)
 - Tag Bắp ở kênh chính → Bắp mở thread trên tin đó (lệnh `mo_thread`, `shopee/thread.mjs`) và trả lời trong thread.

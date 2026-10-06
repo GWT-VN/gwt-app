@@ -12,7 +12,12 @@
       "mcp__bap__mo_thread",
       "mcp__bap__tim_tri_thuc",
       "mcp__bap__doc_tai_lieu",
-      "mcp__bap__so_lieu_may"
+      "mcp__bap__so_lieu_may",
+      "mcp__bap__tim_san_pham",
+      "mcp__bap__xem_giam_gia",
+      "mcp__bap__xem_cach_giao",
+      "mcp__bap__de_xuat_sua_shop",
+      "mcp__bap__thuc_hien_sua_shop"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",
@@ -41,6 +46,8 @@
       "Read(//Users/*/Bots/.secrets/**)",
       "Grep(//Users/*/.ssh/**)",
       "Read(//Users/*/.ssh/**)",
+      "Read(//Users/*/Bots/gwt-discord-bot/shopee/van-don/**)",
+      "Grep(//Users/*/Bots/gwt-discord-bot/shopee/van-don/**)",
       "Read(//c:/Users/**)",
       "Read(//C:/Users/**)",
       "Grep(//c:/Users/**)",

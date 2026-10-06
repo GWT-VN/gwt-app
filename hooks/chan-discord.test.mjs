@@ -9,6 +9,33 @@ const R = 'mcp__plugin_discord_discord__reply'
 const HOOK = fileURLToPath(new URL('./chan-discord.mjs', import.meta.url))
 const chay = (stdin) => spawnSync(process.execPath, [HOOK], { input: stdin, encoding: 'utf8' }).status
 
+// Phiếu vận đơn PDF (Dũng cho phép 2026-10-06): CHỈ file .pdf đặt tên theo mã đơn, nằm ĐÚNG thư mục phiếu do lệnh MCP tạo.
+// Mọi file khác vẫn chặn — plugin tự đọc file trên máy, mở rộng là Bắp gửi được .env / bí mật ra kênh.
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const GOC_TMP = mkdtempSync(join(tmpdir(), 'van-don-'))
+const VD = join(GOC_TMP, 'van-don'); mkdirSync(VD)
+writeFileSync(join(VD, '2410059ABCDEF.pdf'), '%PDF'); writeFileSync(join(GOC_TMP, 'bi-mat.pdf'), '%PDF')
+// Thẻ đi kèm phiếu (do lệnh MCP ghi): kênh được gửi + hạn — review I3: không gửi sang kênh khác, không gửi lại phiếu cũ.
+writeFileSync(join(VD, '2410059ABCDEF.json'), JSON.stringify({ chat_id: '1', het_han: Date.now() + 600e3 }))
+writeFileSync(join(VD, '2410059CUCU00.pdf'), '%PDF'); writeFileSync(join(VD, '2410059CUCU00.json'), JSON.stringify({ chat_id: '1', het_han: Date.now() - 1 }))
+writeFileSync(join(VD, '2410059KHONGT.pdf'), '%PDF')
+symlinkSync(join(GOC_TMP, 'bi-mat.pdf'), join(VD, '2410059ZZZZZZ.pdf'))
+test('phiếu vận đơn PDF trong thư mục phiếu → được gửi', () => {
+  assert.equal(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'phiếu đây', files: [join(VD, '2410059ABCDEF.pdf')] } }, { thuMucVanDon: VD }), null)
+})
+test('[I3] phiếu gửi sang kênh khác / quá hạn / không có thẻ → chặn', () => {
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '2', text: 'x', files: [join(VD, '2410059ABCDEF.pdf')] } }, { thuMucVanDon: VD }))
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'x', files: [join(VD, '2410059CUCU00.pdf')] } }, { thuMucVanDon: VD }))
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'x', files: [join(VD, '2410059KHONGT.pdf')] } }, { thuMucVanDon: VD }))
+})
+test('file ngoài thư mục phiếu / không phải PDF / lách bằng .. hay symlink → vẫn chặn', () => {
+  for (const f of [join(GOC_TMP, 'bi-mat.pdf'), join(VD, '..', 'bi-mat.pdf'), join(VD, '2410059ZZZZZZ.pdf'), join(VD, 'x.env'),
+    join(VD, 'ten lạ.pdf'), 'van-don/2410059ABCDEF.pdf', join(VD, 'khong-co.pdf')])
+    assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'x', files: [f] } }, { thuMucVanDon: VD }), f)
+  assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'x', files: [join(VD, '2410059ABCDEF.pdf'), '/etc/passwd'] } }, { thuMucVanDon: VD }))
+})
 test('đính kèm file bị chặn', () => {
   assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'đây', files: ['D:/x/.env.local'] } }))
   assert.ok(xet({ tool_name: R, tool_input: { chat_id: '1', text: 'đây', files: 'D:/x/.env.local' } }))

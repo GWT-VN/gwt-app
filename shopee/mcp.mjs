@@ -6,8 +6,12 @@
 //   cap_nhat_khuyen_mai()        chạy lại scripts/xuat-khuyen-mai.py ngay (người dùng vừa sửa sheet); 2 phút/lần
 //   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
 //   tim_tri_thuc / doc_tai_lieu / so_lieu_may  đọc tri thức Masterdata dạng chữ, role chỉ đọc bap_doc (tri-thuc.mjs)
-// chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Đây KHÔNG phải rào cứng (Claude tự khai chat_id) — giới hạn đã
-// chấp nhận ở spec: người cố "dụ" Bắp vẫn có thể moi trạng thái đơn, nhưng không bao giờ có thông tin khách.
+//   tim_san_pham / xem_giam_gia / xem_cach_giao   đọc sản phẩm, giảm giá, cách giao đơn (sua.mjs)
+//   de_xuat_sua_shop → thuc_hien_sua_shop   SỬA shop có rào người + Reply xác nhận (sua.mjs, spec 2026-10-06); kể cả
+//      in phiếu vận đơn (thao_tac in_phieu) → PDF vào shopee/van-don/ (hook chỉ cho gửi đúng file đó, đúng kênh, 30 phút)
+// chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Với lệnh ĐỌC đây KHÔNG phải rào cứng (Claude tự khai
+// chat_id) — đã chấp nhận: người cố "dụ" Bắp moi được trạng thái đơn, không có thông tin khách. Thông tin người nhận chỉ
+// có trong PHIẾU VẬN ĐƠN, đi qua rào cứng của sua.mjs (người có quyền + Reply xác nhận) — spec 2026-10-06.
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -21,9 +25,11 @@ import { taoKhach } from './api.mjs'
 import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
 import { moThread } from './thread.mjs'
 import { taoTriThuc, truyVanThat } from './tri-thuc.mjs'
+import { taoSua } from './sua.mjs'
+import { apiThat } from './thread.mjs'
 
-// #bắp-mkt thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, cần test tra đơn) — ai được thêm vào kênh là tra được đơn.
-export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914', '1556863437219430491']) // #e-com, #ai, #bắp-mkt
+import { KENH_DUOC_TRA, duocTra as duocTraKenh } from './kenh.mjs'
+export { KENH_DUOC_TRA }
 const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
@@ -43,12 +49,7 @@ async function kenhChaMacDinh(id) {
   _cha.set(id, cha)
   return cha
 }
-async function duocTra(chatId, kenhCha) {
-  const id = String(chatId || '')
-  if (KENH_DUOC_TRA.has(id)) return true
-  if (!/^\d{5,25}$/.test(id)) return false
-  try { return KENH_DUOC_TRA.has(String(await kenhCha(id))) } catch { return false }
-}
+const duocTra = duocTraKenh
 
 async function vanDon(khach, d) {
   const co = (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)
@@ -115,7 +116,7 @@ export async function capNhatKhuyenMai({ chay = chayXuatKhuyenMai, now = () => D
 }
 
 export function taoServer(khach = taoKhach(), tuyChon = {}) {
-  const s = new McpServer({ name: 'bap', version: '1.3.0' })
+  const s = new McpServer({ name: 'bap', version: '1.4.0' })
   const chatId = z.string().describe('chat_id của kênh Discord đang hỏi (lấy từ tin nhắn đến)')
   s.registerTool('tra_don', { description: 'Tra 1 đơn Shopee GWT theo mã đơn: trạng thái, sản phẩm, hạn giao, mã vận đơn. CHỈ ĐỌC.',
     inputSchema: { order_sn: z.string().describe('Mã đơn Shopee, vd 241005ABCD1234'), chat_id: chatId } },
@@ -136,6 +137,42 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
     inputSchema: { ma: z.string().min(1).max(100) } }, (a) => tt.docTaiLieu(a))
   s.registerTool('so_lieu_may', { description: 'Giá, bảo hành, lõi lọc của một máy, đọc live từ Masterdata (cùng nguồn chatbot API). Tên cột và giá trị nguyên văn. CHỈ ĐỌC.',
     inputSchema: { ten: z.string().min(1).max(60) } }, (a) => tt.soLieuMay(a))
+  // ── Sửa shop (spec 2026-10-06-bap-shopee-sua-design.md): rào nằm trong sua.mjs ─────────────────────────────────
+  const discord = tuyChon.discord ?? (() => {
+    let toi = null
+    return { layTin: async (ch, id) => { const r = await apiThat('GET', `/channels/${ch}/messages/${id}`); return r.status === 200 ? r.json : null },
+      botId: async () => (toi ??= (await apiThat('GET', '/users/@me')).json.id),
+      // Bản xem trước do MCP TỰ đăng (review C1): nội dung do code dựng, không mention ai, reply vào tin yêu cầu nếu cùng kênh.
+      guiTin: async (ch, noiDung, traLoi) => {
+        const r = await apiThat('POST', `/channels/${ch}/messages`, { content: noiDung, allowed_mentions: { parse: [] },
+          ...(traLoi ? { message_reference: { message_id: traLoi, fail_if_not_exists: false } } : {}) })
+        if (r.status !== 200 && r.status !== 201) throw new Error(`Discord ${r.status} khi đăng bản xem trước`)
+        return r.json.id
+      } }
+  })()
+  const sua = tuyChon.sua ?? taoSua({ khach, discord, kenhCha: tuyChon.kenhCha ?? kenhChaMacDinh })
+  const so = z.number().int()
+  s.registerTool('tim_san_pham', { description: 'Tìm sản phẩm trên shop Shopee GWT theo tên/SKU: item_id, phân loại (model_id), giá gốc, giá đang bán, tồn. CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, tu_khoa: z.string().min(1).max(100) } }, (a) => sua.timSanPham(a))
+  s.registerTool('xem_giam_gia', { description: 'Liệt kê chương trình giảm giá Shopee đang/sắp chạy, hoặc chi tiết 1 chương trình (discount_id). CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, discount_id: so.optional() } }, (a) => sua.xemGiamGia(a))
+  s.registerTool('xem_cach_giao', { description: 'Xem cách giao Shopee cho phép với 1 đơn chờ lấy hàng (lấy tại shop: địa chỉ + khung giờ; mang ra bưu cục). CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, order_sn: z.string().max(40) } }, (a) => sua.xemCachGiao(a))
+  s.registerTool('de_xuat_sua_shop', { description: 'BƯỚC 1 sửa shop Shopee: kiểm quyền người hỏi, đọc giá trị hiện tại, LỆNH TỰ ĐĂNG bản xem trước có MÃ vào kênh (bạn KHÔNG đăng lại). CHƯA đổi gì. ' +
+    'thao_tac.loai: gia{item_id,model_id?,gia} · ton{item_id,model_id?,ton} · ten{item_id,ten} · mo_ta{item_id,mo_ta} · an_hien{item_id,an} · ' +
+    'giam_gia_tao{ten,tu,den ("dd/mm/yyyy hh:mm"),san_pham[{item_id,model_id?,gia_giam}]} · giam_gia_sua{discount_id,san_pham[…]} · giam_gia_bo_sp{discount_id,item_id,model_id?} · ' +
+    'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF).',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin YÊU CẦU của người hỏi (lệnh tự đọc tác giả để kiểm quyền)'),
+      thao_tac: z.object({ loai: z.enum(['gia', 'ton', 'ten', 'mo_ta', 'an_hien', 'giam_gia_tao', 'giam_gia_sua', 'giam_gia_bo_sp', 'giam_gia_ket_thuc', 'chuan_bi_don', 'in_phieu']),
+        item_id: so.optional(), model_id: so.optional(), gia: so.optional(), ton: so.optional(), ten: z.string().max(200).optional(), mo_ta: z.string().max(6000).optional(),
+        an: z.boolean().optional(), discount_id: so.optional(), tu: z.string().max(20).optional(), den: z.string().max(20).optional(),
+        san_pham: z.array(z.object({ item_id: so, model_id: so.optional(), gia_giam: so })).max(50).optional(),
+        order_sn: z.string().max(40).optional(), cach: z.enum(['lay_tai_shop', 'mang_ra_buu_cuc']).optional(),
+        address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional() }) } },
+  (a) => sua.deXuat(a))
+  s.registerTool('thuc_hien_sua_shop', { description: 'BƯỚC 2: thực hiện bản xem trước có MÃ — CHỈ gọi khi người yêu cầu đã bấm Trả lời vào tin xem trước của bạn và gõ "xác nhận". Lệnh tự kiểm người, Reply, hạn 30 phút, và đọc lại Shopee trước khi ghi.',
+    inputSchema: { chat_id: chatId, ma: z.string().max(10), xac_nhan_message_id: z.string().describe('id tin "xác nhận" (Reply) của người yêu cầu') } },
+  (a) => sua.thucHien(a))
   return s
 }
 

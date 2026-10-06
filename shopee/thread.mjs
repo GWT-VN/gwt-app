@@ -13,7 +13,7 @@ const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...
 function docToken() {
   return /^DISCORD_BOT_TOKEN=(.+)$/m.exec(readFileSync(join(THU_MUC, '.env'), 'utf8'))?.[1]?.trim()
 }
-async function apiThat(method, path, body) {
+export async function apiThat(method, path, body) {
   const r = await fetch(`https://discord.com/api/v10${path}`, {
     method, signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bot ${docToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },

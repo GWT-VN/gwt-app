@@ -84,3 +84,36 @@ test('[review #3] mọi lời gọi Shopee có hạn giờ (AbortSignal)', async
   await khach.goi('/api/v2/shop/get_shop_info')
   assert.ok(sig instanceof AbortSignal)
 })
+
+// ── Ghi (2026-10-06): đúng đường dẫn + body; lỗi TỪNG PHẦN (failure_list/error_list) phải ném, không coi là thành công ──
+import { khongLoi, chuanSanPham } from './api.mjs'
+test('ghiGia / ghiTon: POST đúng API, body theo model_id + kho', async () => {
+  const { khach, goi } = dung({ router: () => ({ error: '', response: { success_list: [], failure_list: [] } }) })
+  await khach.ghiGia(5, [{ model_id: 0, gia: 5990000 }])
+  await khach.ghiTon(5, [{ model_id: 21, ton: 10, location_id: 'VNZ' }])
+  assert.deepEqual(goi.map((g) => [g.method, g.path]), [['POST', '/api/v2/product/update_price'], ['POST', '/api/v2/product/update_stock']])
+  assert.deepEqual(goi[0].body, { item_id: 5, price_list: [{ model_id: 0, original_price: 5990000 }] })
+  assert.deepEqual(goi[1].body, { item_id: 5, stock_list: [{ model_id: 21, seller_stock: [{ location_id: 'VNZ', stock: 10 }] }] })
+})
+test('khongLoi: failure_list / error_list có mục → ném lỗi kèm lý do', () => {
+  assert.throws(() => khongLoi({ response: { failure_list: [{ model_id: 1, failed_reason: 'price too low' }] } }), /price too low/)
+  assert.throws(() => khongLoi({ response: { error_list: [{ item_id: 1, fail_message: 'item in other promotion' }] } }), /other promotion/)
+  assert.deepEqual(khongLoi({ response: { failure_list: [] } }), { failure_list: [] })
+})
+test('chuanSanPham: không phân loại → model_id 0; mô tả có ảnh → chiChu false', () => {
+  const p = chuanSanPham({ item_id: 1, item_name: 'A', has_model: false, price_info: [{ original_price: 100000, current_price: 90000 }],
+    stock_info_v2: { seller_stock: [{ location_id: 'VNZ', stock: 3 }] }, description_info: { extended_description: { field_list: [{ field_type: 'text', text: 'x' }, { field_type: 'image' }] } } })
+  assert.deepEqual(p.phan_loai, [{ model_id: 0, ten: '', sku: '', gia: 100000, gia_hien: 90000, ton: 3, kho: 'VNZ' }])
+  assert.equal(p.mo_ta.chiChu, false)
+})
+
+test('[M1] giảm giá: nhiều phân loại cùng sản phẩm gộp vào MỘT item_id', async () => {
+  const { khach, goi } = dung({ router: () => ({ error: '', response: { error_list: [] } }) })
+  await khach.ghiThemSpGiamGia(9, [{ item_id: 2, model_id: 21, gia_giam: 4000000 }, { item_id: 2, model_id: 22, gia_giam: 2500000 }, { item_id: 1, model_id: 0, gia_giam: 5990000 }])
+  assert.deepEqual(goi[0].body.item_list, [
+    { item_id: 2, purchase_limit: 0, model_list: [{ model_id: 21, model_promotion_price: 4000000 }, { model_id: 22, model_promotion_price: 2500000 }] },
+    { item_id: 1, purchase_limit: 0, item_promotion_price: 5990000 }])
+})
+test('[M2] lỗi từng đơn của API phiếu (result_list[].fail_error) → ném', () => {
+  assert.throws(() => khongLoi({ response: { result_list: [{ order_sn: 'A', fail_error: 'logistics.order_status_error', fail_message: 'not shipped' }] } }), /not shipped/)
+})

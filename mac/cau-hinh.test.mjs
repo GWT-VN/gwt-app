@@ -41,9 +41,12 @@ test('Tri thức chỉ từ Masterdata: không còn --add-dir bản sao ERP, kh�
   assert.match(c, /tim_tri_thuc/)
 })
 
-test('Shopee: Bắp được gọi đúng 2 lệnh chỉ đọc, MCP được nạp, lịch 7h/18h', () => {
+test('Shopee: Bắp gọi đúng các lệnh đã duyệt (sửa shop từ 2026-10-06), MCP được nạp, lịch 7h/18h', () => {
   const allow = settings.permissions.allow
-  const BAP = ['tra_don', 'don_can_xu_ly', 'cap_nhat_khuyen_mai', 'mo_thread', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may']
+  const BAP = ['tra_don', 'don_can_xu_ly', 'cap_nhat_khuyen_mai', 'mo_thread', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may',
+    'tim_san_pham', 'xem_giam_gia', 'xem_cach_giao', 'de_xuat_sua_shop', 'thuc_hien_sua_shop']
+  // Phiếu vận đơn có thông tin người nhận: Bắp chỉ GỬI file qua hook, không được đọc nội dung ra chữ (review I3).
+  for (const t of ['Read', 'Grep']) assert.ok(settings.permissions.deny.includes(`${t}(//Users/*/Bots/gwt-discord-bot/shopee/van-don/**)`), `thiếu deny ${t} van-don`)
   for (const t of BAP) assert.ok(allow.includes(`mcp__bap__${t}`), `thiếu allow mcp__bap__${t}`)
   assert.ok(!allow.some((t) => t.startsWith('mcp__bap__') && !BAP.includes(t.slice(10))), 'không allow lệnh bap nào khác')
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
