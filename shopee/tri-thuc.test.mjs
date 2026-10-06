@@ -91,3 +91,12 @@ test('so_lieu_may: ngày hiệu lực là Date (như pg trả) vẫn ra dd/mm/yy
   const t = (await taoTriThuc({ truyVan: f }).soLieuMay({ ten: 'X1' })).content[0].text
   assert.match(t, /Hiệu lực từ: 29\/07\/2026/); assert.doesNotMatch(t, /GMT/)
 })
+
+// [review M13] kết nối Masterdata phải KIỂM chứng chỉ khi có CA của Supabase; chưa có file CA thì chạy nhưng cảnh báo.
+test('cauHinhSsl: có file CA → xác minh chứng chỉ; không có → không xác minh + cảnh báo', async () => {
+  const { cauHinhSsl } = await import('./tri-thuc.mjs')
+  const co = cauHinhSsl(() => '-----BEGIN CERTIFICATE-----\nX\n-----END CERTIFICATE-----')
+  assert.equal(co.ssl.rejectUnauthorized, true); assert.match(co.ssl.ca, /BEGIN CERTIFICATE/); assert.equal(co.canhBao, null)
+  const khong = cauHinhSsl(() => { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e })
+  assert.equal(khong.ssl.rejectUnauthorized, false); assert.match(khong.canhBao, /supabase-ca\.crt/)
+})

@@ -129,6 +129,16 @@ export function taoTriThuc({ truyVan }) {
   return { timTriThuc: boc(timTriThuc), docTaiLieu: boc(docTaiLieu), soLieuMay: boc(soLieuMay) }
 }
 
+// [review M13] Xác minh chứng chỉ máy chủ bằng CA của Supabase (Dashboard → Database → SSL Configuration → Download
+// certificate, lưu ~/Bots/.secrets/supabase-ca.crt). Chưa có file thì vẫn chạy (không xác minh) và cảnh báo một lần.
+const FILE_CA = join(homedir(), 'Bots', '.secrets', 'supabase-ca.crt')
+export function cauHinhSsl(docCa = () => readFileSync(FILE_CA, 'utf8')) {
+  try { return { ssl: { ca: docCa(), rejectUnauthorized: true }, canhBao: null } } catch (e) {
+    if (e?.code !== 'ENOENT') throw e
+    return { ssl: { rejectUnauthorized: false }, canhBao: `chưa có ${FILE_CA}: kết nối Masterdata KHÔNG xác minh chứng chỉ máy chủ` }
+  }
+}
+
 // Kết nối thật, mở lười ở lệnh đầu tiên (Bắp khởi động không cần DB; thiếu file bí mật thì chỉ lệnh này báo lỗi).
 export function truyVanThat() {
   let pool
@@ -138,7 +148,10 @@ export function truyVanThat() {
       const url = /^BAP_DOC_URL=(.+)$/m.exec(env)?.[1]?.trim()
       if (!url) throw new Error('thiếu BAP_DOC_URL trong ~/Bots/.secrets/bap-doc.env')
       const { default: pg } = await import('pg')
-      pool = new pg.Pool({ connectionString: url, max: 2, statement_timeout: 10_000, connectionTimeoutMillis: 10_000, ssl: { rejectUnauthorized: false } })
+      const { ssl, canhBao } = cauHinhSsl()
+      if (canhBao) process.stderr.write(`[tri-thuc] ${canhBao}\n`)
+      // URL có sslmode thì pg ghi đè cấu hình ssl → bỏ tham số đó, dùng cấu hình ở trên.
+      pool = new pg.Pool({ connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''), max: 2, statement_timeout: 10_000, connectionTimeoutMillis: 10_000, ssl })
     }
     return (await pool.query(sql, ts)).rows
   }
