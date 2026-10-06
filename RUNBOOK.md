@@ -88,6 +88,17 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.
 
+### Báo cáo bán hàng (từ 2026-10-06)
+
+- Lệnh `bao_cao_ban_hang` (`shopee/bao-cao.mjs`): theo tháng, tối đa 24 tháng. Mức 1 (số đơn, huỷ + lý do, giá trị đơn
+  không tính huỷ, sản phẩm) cho ai trong kênh Shopee; **mức 2 thực nhận + phí** (escrow, `get_escrow_detail_batch` lô 50)
+  chỉ cho 3 người `NGUOI_SUA` — lệnh đọc tác giả tin (≤ 10 phút) từ Discord. Dũng chốt mở tài chính cho Bắp 2026-10-06
+  (trước đó cố ý không cho).
+- Bộ đệm `shopee/.bao-cao.json` (không có thông tin khách): đơn đã hoàn thành/huỷ + tài chính đã chốt không kéo lại;
+  đơn đang giao kéo lại mỗi lần. Xoá file = kéo lại từ đầu (12 tháng ≈ 1 phút).
+- Vì sao không đọc từ Sales-Tracking: kiểm 2026-10-06, repo GWT-Sales-Tracking mới xong slice kết nối Shopee, chưa ghi đơn
+  vào bảng nào (slice map chờ duyệt). Khi bên đó có bảng đơn Shopee thì cân nhắc đọc từ đó cho một nguồn số.
+
 ### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
 
 - Lệnh: `de_xuat_sua_shop` → `thuc_hien_sua_shop` (giá, tồn, tên, mô tả toàn chữ, ẩn/hiện, giảm giá, chuẩn bị đơn, in

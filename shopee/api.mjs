@@ -76,11 +76,11 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return [...thay]
   }
 
-  async function orderDetails(sns) {
+  async function orderDetails(sns, truong = 'item_list,package_list,pay_time') {
     const out = []
     for (let i = 0; i < sns.length; i += LO_CHI_TIET) {
       const r = await goi('/api/v2/order/get_order_detail', { query: { order_sn_list: sns.slice(i, i + LO_CHI_TIET).join(','),
-        response_optional_fields: 'item_list,package_list,pay_time' } })
+        response_optional_fields: truong } })
       out.push(...(r.response?.order_list || []))
     }
     return out
@@ -90,6 +90,19 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     const den = Math.floor(now() / 1000)
     const sns = await listOrderSns(den - ngay * 86400, den)
     return sns.length ? orderDetails(sns) : []
+  }
+
+  // ── Báo cáo bán hàng (đọc) ──────────────────────────────────────────────────
+  const chiTietDon = (sns) => orderDetails(sns, 'item_list,total_amount,cancel_by,cancel_reason,pay_time')
+  // Tài chính theo lô ≤ 50 (POST, order_sn_list là MẢNG — theo Sales-Tracking đã chạy thật). Phản hồi parse phòng thủ.
+  async function escrowLo(sns) {
+    const out = []
+    for (let i = 0; i < sns.length; i += LO_CHI_TIET) {
+      const resp = (await goi('/api/v2/payment/get_escrow_detail_batch', { body: { order_sn_list: sns.slice(i, i + LO_CHI_TIET) } })).response
+      const ds = Array.isArray(resp) ? resp : (resp?.order_income_list || resp?.escrow_detail_list || resp?.list || [])
+      for (const d of ds) if (d) { const det = d.escrow_detail || d; if (!det.order_sn && d.order_sn) det.order_sn = d.order_sn; out.push(det) }
+    }
+    return out
   }
 
   // ── Sản phẩm (đọc) ────────────────────────────────────────────────────────
@@ -186,7 +199,7 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return pdf
   }
 
-  return { goi, goiVoi, trackingNumber, listOrderSns, orderDetails, donGanDay, danhSachSanPham, sanPham, dsGiamGia, giamGia, thongSoGiao,
+  return { goi, goiVoi, trackingNumber, listOrderSns, orderDetails, donGanDay, chiTietDon, escrowLo, danhSachSanPham, sanPham, dsGiamGia, giamGia, thongSoGiao,
     ghiGia, ghiTon, ghiItem, ghiAnHien, ghiTaoGiamGia, ghiThemSpGiamGia, ghiSuaSpGiamGia, ghiBoSpGiamGia, ghiKetThucGiamGia, ghiXoaGiamGia,
     ghiChuanBiDon, phieuVanDon }
 }

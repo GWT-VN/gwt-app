@@ -7,6 +7,7 @@
 //   mo_thread(chat_id, message_id, ten)  mở thread riêng trên tin được tag để chat tiếp không cần tag (thread.mjs)
 //   tim_tri_thuc / doc_tai_lieu / so_lieu_may  đọc tri thức Masterdata dạng chữ, role chỉ đọc bap_doc (tri-thuc.mjs)
 //   tim_san_pham / xem_giam_gia / xem_cach_giao   đọc sản phẩm, giảm giá, cách giao đơn (sua.mjs)
+//   bao_cao_ban_hang   số liệu bán hàng nhiều tháng; thực nhận/phí chỉ cho 3 người có quyền (bao-cao.mjs)
 //   de_xuat_sua_shop → thuc_hien_sua_shop   SỬA shop có rào người + Reply xác nhận (sua.mjs, spec 2026-10-06); kể cả
 //      in phiếu vận đơn (thao_tac in_phieu) → PDF vào shopee/van-don/ (hook chỉ cho gửi đúng file đó, đúng kênh, 30 phút)
 // chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Với lệnh ĐỌC đây KHÔNG phải rào cứng (Claude tự khai
@@ -26,6 +27,7 @@ import { CHO_XU_LY, nhanTrangThai, gioNgay } from './ban-tin-logic.mjs'
 import { moThread } from './thread.mjs'
 import { taoTriThuc, truyVanThat } from './tri-thuc.mjs'
 import { taoSua } from './sua.mjs'
+import { taoBaoCao } from './bao-cao.mjs'
 import { apiThat } from './thread.mjs'
 
 import { KENH_DUOC_TRA, duocTra as duocTraKenh } from './kenh.mjs'
@@ -173,6 +175,11 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
   s.registerTool('thuc_hien_sua_shop', { description: 'BƯỚC 2: thực hiện bản xem trước có MÃ — CHỈ gọi khi người yêu cầu đã bấm Trả lời vào tin xem trước của bạn và gõ "xác nhận". Lệnh tự kiểm người, Reply, hạn 30 phút, và đọc lại Shopee trước khi ghi.',
     inputSchema: { chat_id: chatId, ma: z.string().max(10), xac_nhan_message_id: z.string().describe('id tin "xác nhận" (Reply) của người yêu cầu') } },
   (a) => sua.thucHien(a))
+  const bc = tuyChon.baoCao ?? taoBaoCao({ khach, discord, kenhCha: tuyChon.kenhCha ?? kenhChaMacDinh })
+  s.registerTool('bao_cao_ban_hang', { description: 'Số liệu bán hàng Shopee GWT theo tháng (tối đa 24 tháng): số đơn, huỷ + lý do, giá trị đơn, sản phẩm bán; THỰC NHẬN + phí sàn chỉ khi người hỏi là anh Dũng/chị Tuyết Trang/Thanh Hiền (lệnh tự kiểm). Lần đầu một khoảng dài có thể chậm ~1 phút. CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn (để kiểm quyền xem tài chính)'),
+      tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+  (a) => bc.baoCao(a))
   return s
 }
 

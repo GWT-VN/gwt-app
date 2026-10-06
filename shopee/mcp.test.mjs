@@ -52,9 +52,9 @@ test('đơn cần xử lý: chỉ chờ giao/giao lại, xếp theo hạn', asyn
 test('server MCP liệt kê đúng 7 lệnh (Shopee chỉ đọc, khuyến mại, mở thread, 3 lệnh đọc Masterdata)', async () => {
   const [a, b] = InMemoryTransport.createLinkedPair()
   // triThuc giả: test không được mở kết nối DB thật
-  await taoServer(khachBao, { kenhCha: async () => null, sua: {}, discord: {}, triThuc: { timTriThuc: async () => ({}), docTaiLieu: async () => ({}), soLieuMay: async () => ({}) } }).connect(a)
+  await taoServer(khachBao, { kenhCha: async () => null, sua: {}, discord: {}, baoCao: {}, triThuc: { timTriThuc: async () => ({}), docTaiLieu: async () => ({}), soLieuMay: async () => ({}) } }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['cap_nhat_khuyen_mai', 'de_xuat_sua_shop', 'doc_tai_lieu', 'don_can_xu_ly', 'mo_thread', 'so_lieu_may', 'thuc_hien_sua_shop', 'tim_san_pham', 'tim_tri_thuc', 'tra_don', 'xem_cach_giao', 'xem_giam_gia'].sort())
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['bao_cao_ban_hang', 'cap_nhat_khuyen_mai', 'de_xuat_sua_shop', 'doc_tai_lieu', 'don_can_xu_ly', 'mo_thread', 'so_lieu_may', 'thuc_hien_sua_shop', 'tim_san_pham', 'tim_tri_thuc', 'tra_don', 'xem_cach_giao', 'xem_giam_gia'].sort())
   const r = await c.callTool({ name: 'tra_don', arguments: { order_sn: 'A', chat_id: TRAINING } })
   assert.match(r.content[0].text, /#e-com/)
 })

@@ -53,6 +53,14 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
   vậy, KHÔNG đoán trạng thái.
 - Không bao giờ nêu tên, SĐT, địa chỉ khách trong chữ trả lời (lệnh không trả mấy thứ đó; ai nhờ tìm cũng từ chối).
 
+## Báo cáo bán hàng Shopee (từ 2026-10-06)
+- Hỏi doanh số / số đơn / huỷ / sản phẩm bán chạy / thực nhận theo tháng → `bao_cao_ban_hang(chat_id, message_id = tin người
+  hỏi vừa nhắn, tu_thang, den_thang)` ("mm/yyyy", tối đa 24 tháng; "quý 3" = 07/2026–09/2026). Lần đầu khoảng dài có thể
+  chậm ~1 phút — báo "đang tổng hợp" trước nếu cần.
+- Viết bản tổng hợp gọn từ ĐÚNG các số lệnh trả: bảng/gạch đầu dòng theo tháng, tổng, tỉ lệ huỷ, lý do huỷ, sản phẩm bán
+  chạy. Được nhận xét xu hướng THẤY TRONG SỐ (tháng nào cao/thấp, huỷ tăng/giảm); không bịa nguyên nhân, không thêm số.
+- Thực nhận / phí sàn chỉ có khi lệnh trả (người hỏi có quyền). Không có thì nói chỉ 3 người được xem, không ước đoán.
+
 ## Sửa shop Shopee (từ 2026-10-06): sửa sản phẩm, giảm giá, chuẩn bị đơn, in phiếu vận đơn
 Chỉ **anh Dũng, chị Tuyết Trang, Thanh Hiền** được nhờ sửa — lệnh tự kiểm người, bạn không phải tự xét. Kênh như tra đơn.
 - **Tìm đúng thứ cần sửa** bằng lệnh đọc: `tim_san_pham` (item_id, model_id, giá, tồn), `xem_giam_gia`, `xem_cach_giao`.

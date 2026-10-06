@@ -1,0 +1,84 @@
+// node --test shopee/bao-cao.test.mjs : báo cáo bán hàng Shopee nhiều tháng (mức 1 doanh số đơn, mức 2 thực nhận sau phí).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { taoBaoCao, tongHop, donGon, taiGon, khoangThang } from './bao-cao.mjs'
+
+const BAP_MKT = '1556863437219430491', DUNG = '1199368921485164674', LA = '9999'
+const NOW = Date.UTC(2026, 9, 6, 3, 0)
+const SF = (ms) => String((BigInt(ms) - 1420070400000n) << 22n)
+const s = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d, 5) / 1000)
+const don = (sn, tao, st, tong, o = {}) => ({ order_sn: sn, create_time: tao, order_status: st, total_amount: tong,
+  item_list: [{ item_id: 1, model_id: 0, item_name: 'Máy lọc CTS10', model_quantity_purchased: 1, model_discounted_price: tong }],
+  recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567' }, buyer_username: 'khach123', ...o })
+const DON = [
+  don('A1', s(2026, 7, 3), 'COMPLETED', 6000000),
+  don('A2', s(2026, 7, 20), 'CANCELLED', 5000000, { cancel_by: 'buyer', cancel_reason: 'Thay đổi ý' }),
+  don('A3', s(2026, 8, 5), 'COMPLETED', 3000000),
+  don('A4', s(2026, 8, 9), 'SHIPPED', 2000000),
+]
+const TAI = { A1: { order_sn: 'A1', order_income: { escrow_amount: 5400000, commission_fee: 300000, service_fee: 200000, seller_transaction_fee: 100000, voucher_from_seller: 0, voucher_from_shopee: 50000, coins: 10000 } },
+  A3: { order_sn: 'A3', order_income: { escrow_amount: 2700000, commission_fee: 150000, service_fee: 100000, seller_transaction_fee: 50000, voucher_from_seller: 0 } } }
+
+test('khoangThang: "07/2026"–"08/2026" → giây đầu tháng 7 đến hết tháng 8 (giờ VN); sai dạng / quá 24 tháng → lỗi', () => {
+  const k = khoangThang('07/2026', '08/2026')
+  assert.equal(k.tu, Date.UTC(2026, 5, 30, 17) / 1000); assert.equal(k.den, Date.UTC(2026, 7, 31, 17) / 1000)
+  assert.ok(khoangThang('13/2026', '08/2026').loi); assert.ok(khoangThang('01/2024', '08/2026').loi); assert.ok(khoangThang('09/2026', '08/2026').loi)
+})
+
+test('donGon / taiGon: chỉ giữ trường bán hàng — KHÔNG giữ tên, SĐT, địa chỉ, username khách', () => {
+  const g = JSON.stringify(donGon(DON[1]))
+  for (const lo of ['Nguyễn Văn A', '0901234567', 'khach123']) assert.ok(!g.includes(lo), lo)
+  assert.match(g, /Thay đổi ý/)
+  assert.equal(taiGon(TAI.A1).thuc_nhan, 5400000)
+  assert.equal(taiGon(TAI.A1).shopee_bu, 60000) // voucher Shopee + xu: Shopee trả shop → giải thích vì sao thực nhận có thể > giá trị đơn
+})
+
+test('tongHop mức 1: theo tháng — đơn, huỷ, giá trị đơn KHÔNG tính đơn huỷ, lý do huỷ, sản phẩm', () => {
+  const r = tongHop(DON.map(donGon), {}, { coTaiChinh: false })
+  assert.deepEqual(r.thang.map((x) => [x.thang, x.don, x.huy, x.gia_tri]), [['07/2026', 2, 1, 6000000], ['08/2026', 2, 0, 5000000]])
+  assert.equal(r.ly_do_huy[0].ly_do, 'Thay đổi ý')
+  assert.equal(r.san_pham[0].ten, 'Máy lọc CTS10'); assert.equal(r.san_pham[0].sl, 3)
+  assert.equal(r.thang[0].thuc_nhan, undefined) // mức 1 không có số tài chính
+})
+test('tongHop mức 2: thực nhận + phí của đơn đã hoàn thành; đơn chưa hoàn thành đếm riêng là chờ đối soát', () => {
+  const tai = Object.fromEntries(Object.entries(TAI).map(([k, v]) => [k, taiGon(v)]))
+  const r = tongHop(DON.map(donGon), tai, { coTaiChinh: true })
+  assert.deepEqual(r.thang.map((x) => [x.thang, x.thuc_nhan, x.phi, x.cho_doi_soat]), [['07/2026', 5400000, 600000, 0], ['08/2026', 2700000, 300000, 1]])
+})
+
+function dung({ tin = {}, now = () => NOW } = {}) {
+  const goi = { list: 0, chiTiet: [], tai: [] }
+  let kho = {}
+  const khach = {
+    listOrderSns: async () => { goi.list++; return DON.map((d) => d.order_sn) },
+    chiTietDon: async (sns) => { goi.chiTiet.push([...sns]); return DON.filter((d) => sns.includes(d.order_sn)) },
+    escrowLo: async (sns) => { goi.tai.push([...sns]); return sns.map((x) => TAI[x]).filter(Boolean) },
+  }
+  const discord = { layTin: async (ch, id) => tin[`${ch}/${id}`] ?? null }
+  const b = taoBaoCao({ khach, discord, kenhCha: async () => null, now, kho: { doc: () => structuredClone(kho), ghi: (o) => { kho = structuredClone(o) } } })
+  return { b, goi }
+}
+const YC = SF(NOW - 60e3)
+const yc = (author) => ({ [`${BAP_MKT}/${YC}`]: { id: YC, content: 'báo cáo tháng 7-8', author: { id: author } } })
+
+test('bộ đệm: đơn đã xong (hoàn thành/huỷ) + tài chính đã có thì lần sau KHÔNG kéo lại; đơn đang giao kéo lại', async () => {
+  const t = dung({ tin: yc(DUNG) })
+  await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })
+  await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })
+  assert.deepEqual(t.goi.chiTiet[1], ['A4'])
+  assert.deepEqual(t.goi.tai.flat().sort(), ['A1', 'A3'])
+})
+test('người có quyền → có mức 2 (thực nhận); người khác → chỉ mức 1, không lộ số tài chính', async () => {
+  const a = dung({ tin: yc(DUNG) })
+  const ra = (await a.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
+  assert.match(ra, /Thực nhận/); assert.match(ra, /5\.400\.000/); assert.match(ra, /Shopee bù 60\.000đ/)
+  const b = dung({ tin: yc(LA) })
+  const rb = (await b.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
+  assert.ok(!/5\.400\.000|Thực nhận/.test(rb), rb); assert.match(rb, /6\.000\.000/)
+  assert.equal(b.goi.tai.length, 0) // không kéo tài chính cho người không có quyền
+})
+test('kênh ngoài danh sách → từ chối, không gọi Shopee', async () => {
+  const t = dung({ tin: yc(DUNG) })
+  assert.equal((await t.b.baoCao({ chat_id: '1506844985436274808', message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).isError, true)
+  assert.equal(t.goi.list, 0)
+})
