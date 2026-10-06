@@ -112,13 +112,17 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
   Masterdata bằng role **`bap_doc`** (chỉ SELECT; rào ở DB: ghi, `customers`, `tickets` đều bị từ chối).
   Chuỗi kết nối ở `~/Bots/.secrets/bap-doc.env` (600; pooler `aws-1-ap-northeast-1`, cổng 6543). Bắp bị deny đọc `.secrets`.
   Đổi mật khẩu: `alter role bap_doc with login password '…'` trên SQL Editor rồi ghi lại file env (lệnh `read -rs` như lúc cài).
-- **Wiki là bản chuẩn**: lịch `com.gwt.wiki.dongbo` mỗi giờ chạy `mac/dong-bo-wiki.sh` → checkout riêng
-  `~/Bots/GWT-ERP-dong-bo` → `npm run dong-bo-wiki` (env `~/Bots/.secrets/erp-dong-bo.env`, có service_role).
-  Mọi bài wiki vào `chatbot.knowledge_docs` (Bắp đọc); CHỈ bài **hạng A** khu `san-pham`/`kien-thuc-nen` được nhúng cho
-  chatbot khách. Nhật ký `logs/com.gwt.wiki.dongbo.log` (mỗi việc 1 dòng JSON; `loi` > 0 là có bài lỗi, giờ sau tự thử lại).
-- Nhúng bằng **Ollama + bge-m3** chạy nền (`brew services`, nhãn `sh.brew.ollama`). Cập nhật Ollama/model xong PHẢI chạy
+- **Wiki là bản chuẩn**: lịch `com.gwt.wiki.dongbo` mỗi giờ chạy `mac/dong-bo-wiki.sh` (chế độ **chữ**) → checkout riêng
+  `~/Bots/GWT-ERP-dong-bo` → `npm run dong-bo-wiki -- --chi-chu` (env `~/Bots/.secrets/erp-dong-bo.env`, có service_role).
+  Mọi bài wiki vào `chatbot.knowledge_docs` (Bắp đọc ngay); bài không còn cho khách bị gỡ chunk ngay. Nhật ký
+  `logs/com.gwt.wiki.dongbo.log` (mỗi việc 1 dòng JSON).
+- **Nhúng cho chatbot khách CHẠY TAY khi cần** (chủ dự án 2026-10-06): CHỈ bài **hạng A** khu `san-pham`/`kien-thuc-nen`.
+  Log giờ có dòng `"viec":"cho_nhung"` (kèm slug) = có bài hạng A đổi mà chatbot khách còn bản cũ → trên Mac mini chạy
+  `zsh ~/Bots/gwt-discord-bot/mac/dong-bo-wiki.sh --nhung` (tự bật Ollama, nhúng, tự tắt; `"loi":0` là xong).
+- **Ollama + bge-m3 không chạy thường trực** (đã `brew services stop ollama`; model vẫn ở `~/.ollama`). Chỉ `--nhung` bật nó.
+  Cập nhật Ollama/model xong PHẢI kiểm: `ollama serve &` rồi
   `cd ~/Bots/GWT-ERP-dong-bo && ENV_FILE=$HOME/Bots/.secrets/erp-dong-bo.env node --import tsx --import ./scripts/chatbot/_no-server-only.mjs scripts/chatbot/kiem-embed.mjs`
-  → cosine ≥ 0,999 (lệch = vector khác hệ, truy hồi tệ dần mà không báo lỗi).
+  → cosine ≥ 0,999 (lệch = vector khác hệ, truy hồi tệ dần mà không báo lỗi); xong `kill %1`.
 - Bài trùng: `npm run dong-bo-wiki -- --de-xuat` ghi cặp vào `docs/chatbot-knowledge/wiki-thay-the.json` (ERP); người đổi
   `trang_thai` thành `duyet` rồi commit. Lần đầu (2026-10-06): 0 cặp ≥ 0,85.
 - Bản sao file cũ `~/Bots/gwt-discord-bot-erp` + `scripts/cap-nhat-erp.py` KHÔNG còn dùng (lịch `com.gwt.bap.erp` đã gỡ);

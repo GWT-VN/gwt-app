@@ -96,3 +96,15 @@ test('Đồng bộ wiki: lịch com.gwt.wiki.dongbo mỗi giờ, chạy LUÔN (k
   assert.match(sh, /git pull --ff-only/); assert.match(sh, /npm run --silent dong-bo-wiki/)
   assert.doesNotMatch(sh, /git diff/, 'không được bỏ qua lần chạy chỉ vì git không đổi')
 })
+
+// Chủ dự án 2026-10-06: Ollama và việc NHÚNG chỉ chạy khi cần. Lịch mỗi giờ: chỉ đồng bộ chữ (--chi-chu), không đụng Ollama.
+// Chạy tay `zsh mac/dong-bo-wiki.sh --nhung`: tự bật ollama serve, nhúng, tắt (chỉ tắt cái chính nó bật, kể cả khi lỗi).
+test('Ollama + nhúng chỉ khi cần: mặc định --chi-chu; --nhung bật/tắt ollama serve', () => {
+  const sh = doc('mac/dong-bo-wiki.sh')
+  assert.match(sh, /--chi-chu/)
+  assert.match(sh, /--nhung/)
+  assert.match(sh, /ollama serve/)
+  assert.match(sh, /trap /, 'phải tắt Ollama kể cả khi đồng bộ lỗi')
+  assert.doesNotMatch(sh, /exec npm run/, 'không exec — phải quay lại để tắt Ollama')
+  assert.match(doc('RUNBOOK.md'), /không chạy thường trực/i)
+})
