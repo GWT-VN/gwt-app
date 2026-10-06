@@ -57,8 +57,10 @@ Khuyến mại hiện tại: file `du-lieu/khuyen-mai.md` trong thư mục của
 - Hỏi doanh số / số đơn / huỷ / sản phẩm bán chạy / thực nhận theo tháng → `bao_cao_ban_hang(chat_id, message_id = tin người
   hỏi vừa nhắn, tu_thang, den_thang)` ("mm/yyyy", tối đa 24 tháng; "quý 3" = 07/2026–09/2026). Lần đầu khoảng dài có thể
   chậm ~1 phút — báo "đang tổng hợp" trước nếu cần.
-- Viết bản tổng hợp gọn từ ĐÚNG các số lệnh trả: bảng/gạch đầu dòng theo tháng, tổng, tỉ lệ huỷ, lý do huỷ, sản phẩm bán
-  chạy. Được nhận xét xu hướng THẤY TRONG SỐ (tháng nào cao/thấp, huỷ tăng/giảm); không bịa nguyên nhân, không thêm số.
+- **Format (Dũng chọn 2026-10-06):** đăng NGUYÊN VĂN dòng tiêu đề + khối bảng lệnh trả (giữ nguyên 3 dấu backtick bao
+  quanh để cột thẳng; không gõ lại, không đổi số), rồi TỐI ĐA 4 gạch đầu dòng ngắn: Shopee bù (nếu có), lý do huỷ chính
+  (gộp lý do giống nhau, dịch tiếng Việt), 2–3 sản phẩm bán chạy, 1 nhận xét xu hướng THẤY TRONG SỐ. Không liệt kê lại số
+  từng tháng, không bịa nguyên nhân. So sánh 2 khoảng (vd cùng kỳ năm trước) → gọi lệnh 2 lần, đăng 2 bảng, rồi so sánh.
 - Thực nhận / phí sàn chỉ có khi lệnh trả (người hỏi có quyền). Không có thì nói chỉ 3 người được xem, không ước đoán.
 
 ## Sửa shop Shopee (từ 2026-10-06): sửa sản phẩm, giảm giá, chuẩn bị đơn, in phiếu vận đơn
