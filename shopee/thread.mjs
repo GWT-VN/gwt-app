@@ -8,6 +8,8 @@ import { join } from 'node:path'
 const THU_MUC = join(homedir(), '.claude', 'channels', 'discord')
 const ID = /^\d{5,25}$/
 const DA_CO_THREAD = 160004 // "A thread has already been created for this message"
+// Kênh riêng hỏi Bắp (#bắp-mkt): trả lời thẳng trong kênh, không mở thread (Dũng 2026-10-06 — kênh đã là chỗ riêng).
+export const KENH_KHONG_THREAD = new Set(['1556863437219430491'])
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 
 function docToken() {
@@ -32,6 +34,7 @@ export function tenThread(ten) {
 export async function moThread({ chat_id, message_id, ten }, { api = apiThat, kenhBap = kenhBapThat } = {}) {
   const ch = String(chat_id ?? ''), tin = String(message_id ?? '')
   if (!ID.test(ch) || !ID.test(tin)) return chu('chat_id / message_id không đúng dạng id Discord.', true)
+  if (KENH_KHONG_THREAD.has(ch)) return chu(`Kênh này không mở thread — trả lời thẳng trong kênh bằng reply với chat_id ${ch}.`)
   try {
     const ds = kenhBap()
     if (!ds.has(ch)) {

@@ -63,3 +63,11 @@ test('id sai dạng → từ chối, không gọi Discord', async () => {
   const r = await moThread({ chat_id: '../x', message_id: TIN, ten: 'x' }, { api: d.api, kenhBap })
   assert.equal(r.isError, true); assert.equal(d.goi.length, 0)
 })
+
+// #bắp-mkt (Dũng 2026-10-06): kênh riêng hỏi Bắp → trả lời thẳng trong kênh, KHÔNG mở thread.
+test('#bắp-mkt: không mở thread, bảo trả lời tại chỗ, không gọi Discord', async () => {
+  const BAP_MKT = '1556863437219430491'
+  const d = discordGia({})
+  const r = await moThread({ chat_id: BAP_MKT, message_id: TIN, ten: 'báo cáo' }, { api: d.api, kenhBap: () => new Set([KENH, BAP_MKT]) })
+  assert.ok(!r.isError); assert.match(r.content[0].text, /trả lời (thẳng|tại chỗ)/); assert.equal(d.goi.length, 0)
+})
