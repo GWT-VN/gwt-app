@@ -75,10 +75,18 @@ test('bộ đệm: đơn đã xong (hoàn thành/huỷ) + tài chính đã có t
 test('người có quyền → có mức 2 (thực nhận); người khác → chỉ mức 1, không lộ số tài chính', async () => {
   const a = dung({ tin: yc(DUNG) })
   const ra = (await a.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
-  assert.match(ra, /Thực nhận/); assert.match(ra, /5\.400\.000/); assert.match(ra, /Shopee bù 60\.000đ/)
+  assert.match(ra, /Thực nhận/); assert.match(ra, /Shopee bù/)
+  // Bảng đều cột (Dũng chọn 2026-10-06): khối ``` dựng sẵn, số theo triệu 1 chữ số lẻ, cột thẳng hàng.
+  const bang = /```\n([\s\S]*?)```/.exec(ra)[1].split('\n').filter(Boolean)
+  assert.match(bang[0], /^Tháng\s+Đơn\s+Huỷ\s+Giá trị\s+Thực nhận\s+Phí$/)
+  assert.match(bang.find((l) => l.startsWith('07')), /^07\s+2\s+50%\s+6,0\s+5,4\s+0,6$/)
+  assert.match(bang.at(-1), /^Tổng\s+4\s+25%\s+11,0\s+8,1\s+0,9$/)
+  const doDai = bang.filter((l) => !/^─/.test(l)).map((l) => l.length)
+  assert.equal(new Set(doDai).size, 1, 'mọi dòng bảng cùng độ dài → cột thẳng')
   const b = dung({ tin: yc(LA) })
   const rb = (await b.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
-  assert.ok(!/5\.400\.000|Thực nhận/.test(rb), rb); assert.match(rb, /6\.000\.000/)
+  assert.ok(!/Thực nhận|5,4/.test(rb), rb)
+  assert.match(/```\n([\s\S]*?)```/.exec(rb)[1], /^07\s+2\s+50%\s+6,0$/m)
   assert.equal(b.goi.tai.length, 0) // không kéo tài chính cho người không có quyền
 })
 test('kênh ngoài danh sách → từ chối, không gọi Shopee', async () => {
@@ -93,5 +101,5 @@ test('bộ đệm tài chính công thức cũ (chưa có phiên) → bỏ, kéo
   t.goi.tai.length = 0
   t.datKho((k) => { delete k.phien; k.tai.A1 = { thuc_nhan: 1, phi: 999 } }) // giả lập file cũ
   const r = (await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
-  assert.deepEqual(t.goi.tai.flat().sort(), ['A1', 'A3']); assert.match(r, /5\.400\.000/)
+  assert.deepEqual(t.goi.tai.flat().sort(), ['A1', 'A3']); assert.match(r, /^07\s+2\s+50%\s+6,0\s+5,4\s+0,6$/m)
 })

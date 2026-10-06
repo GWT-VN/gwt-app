@@ -102,18 +102,30 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}. Không đoán số — báo người hỏi thử lại sau.`, true) }
   }
 
+  // Bảng đều cột (Dũng chọn 2026-10-06 — dồn 5 số một dòng "rất khó xem"): khối ``` dựng SẴN ở đây để cột luôn thẳng và
+  // Bắp không tự gõ lại số. Số theo triệu, 1 chữ số lẻ. Discord không vẽ bảng markdown, chỉ giữ đều cột trong ```.
   function viet(r, { tu_thang, den_thang, coTaiChinh }) {
+    const tr = (n) => (Number(n || 0) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    const pt = (a, b) => `${b ? Math.round(a / b * 100) : 0}%`
+    const nhieuNam = new Set(r.thang.map((x) => x.thang.slice(3))).size > 1
+    const nhan = (t) => (nhieuNam ? `${t.slice(0, 2)}/${t.slice(5)}` : t.slice(0, 2))
     const tong = r.thang.reduce((a, x) => ({ don: a.don + x.don, huy: a.huy + x.huy, gia_tri: a.gia_tri + x.gia_tri,
       thuc_nhan: a.thuc_nhan + (x.thuc_nhan || 0), phi: a.phi + (x.phi || 0), bu: a.bu + (x.shopee_bu || 0), cho: a.cho + (x.cho_doi_soat || 0) }), { don: 0, huy: 0, gia_tri: 0, thuc_nhan: 0, phi: 0, bu: 0, cho: 0 })
-    const dong = r.thang.map((x) => `• ${x.thang}: ${x.don} đơn · huỷ ${x.huy} (${x.don ? Math.round(x.huy / x.don * 100) : 0}%) · giá trị đơn ${tien(x.gia_tri)}` +
-      (coTaiChinh ? ` · Thực nhận ${tien(x.thuc_nhan)} · phí ${tien(x.phi)} · Shopee bù ${tien(x.shopee_bu)}${x.cho_doi_soat ? ` · ${x.cho_doi_soat} đơn chờ đối soát` : ''}` : ''))
-    return [`SỐ LIỆU SHOPEE GWT ${tu_thang} → ${den_thang} (đọc lúc ${new Date(now()).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}). Tổng hợp cho người hỏi từ đúng các số dưới đây, không thêm số khác.`,
-      `Theo tháng (giá trị đơn = tổng tiền đơn KHÔNG tính đơn huỷ):`, ...(dong.length ? dong : ['• không có đơn nào']),
-      `Tổng: ${tong.don} đơn · huỷ ${tong.huy} · giá trị đơn ${tien(tong.gia_tri)}` + (coTaiChinh ? ` · Thực nhận ${tien(tong.thuc_nhan)} · phí ${tien(tong.phi)} · Shopee bù ${tien(tong.bu)}${tong.cho ? ` · ${tong.cho} đơn chờ đối soát (chưa có số thực nhận)` : ''}` : ''),
-      r.ly_do_huy.length ? `Lý do huỷ: ${r.ly_do_huy.slice(0, 6).map((x) => `${x.ly_do} (${x.so})`).join('; ')}` : '',
-      r.san_pham.length ? `Sản phẩm bán (không tính đơn huỷ):\n${r.san_pham.slice(0, 10).map((x) => `  • ${x.ten}: ${x.sl} cái · ${tien(x.doanh_so)}`).join('\n')}` : '',
-      coTaiChinh ? 'Thực nhận/phí: chỉ đơn đã HOÀN THÀNH (Shopee đã chốt tiền). Phí = giá bán của shop − thực nhận (gồm phí cố định, dịch vụ, thanh toán, bảo vệ ship, hoa hồng affiliate…). Giá trị đơn = tiền NGƯỜI MUA trả; "Shopee bù" = voucher Shopee + xu (người mua trả ít hơn, Shopee trả shop) — vì vậy thực nhận có thể cao hơn giá trị đơn.'
-        : 'Số tài chính (thực nhận, phí sàn) chỉ dành cho anh Dũng, chị Tuyết Trang, Thanh Hiền — người khác hỏi thì nói vậy.',
+    const cot = coTaiChinh ? [['Tháng', 5, 'l'], ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8], ['Thực nhận', 10], ['Phí', 7]] : [['Tháng', 5, 'l'], ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8]]
+    const dong = (gt) => gt.map((v, k) => (cot[k][2] === 'l' ? String(v).padEnd(cot[k][1]) : String(v).padStart(cot[k][1]))).join(' ')
+    const so = (x) => [x.don, pt(x.huy, x.don), tr(x.gia_tri), ...(coTaiChinh ? [tr(x.thuc_nhan), tr(x.phi)] : [])]
+    const hang = [dong(cot.map((c) => c[0])), ...r.thang.map((x) => dong([nhan(x.thang), ...so(x)])), '─'.repeat(dong(cot.map((c) => c[0])).length), dong(['Tổng', ...so(tong)])]
+    const ghiChu = coTaiChinh
+      ? `Thực nhận/phí chỉ tính đơn đã HOÀN THÀNH${tong.cho ? ` (${tong.cho} đơn còn chờ đối soát)` : ''}. Phí = giá bán − thực nhận (phí cố định, dịch vụ, thanh toán, bảo vệ ship, affiliate…). Giá trị = tiền NGƯỜI MUA trả; Shopee bù = voucher Shopee + xu → thực nhận có thể cao hơn giá trị.`
+      : 'Số tài chính (thực nhận, phí) chỉ dành cho anh Dũng, chị Tuyết Trang, Thanh Hiền — người khác hỏi thì nói vậy.'
+    return [`ĐĂNG NGUYÊN VĂN khối sau (giữ nguyên dấu \`\`\` để cột thẳng), rồi tối đa 4 gạch đầu dòng ngắn bên dưới — không viết lại số từng tháng:`,
+      `📊 **Shopee GWT · ${tu_thang} → ${den_thang}** (triệu đồng)`, '```', ...hang, '```',
+      `Dữ liệu cho gạch đầu dòng (chọn ý chính, gộp lý do giống nhau, dịch tiếng Việt):`,
+      coTaiChinh ? `- Shopee bù: ${tr(tong.bu)}tr` : '',
+      r.ly_do_huy.length ? `- Lý do huỷ: ${r.ly_do_huy.slice(0, 8).map((x) => `${x.ly_do} (${x.so})`).join('; ')}` : '',
+      r.san_pham.length ? `- Sản phẩm bán (không tính đơn huỷ, theo số cái): ${r.san_pham.slice(0, 8).map((x) => `${x.ten} — ${x.sl} cái, ${tr(x.doanh_so)}tr`).join(' | ')}` : '',
+      `- Ghi chú số liệu: ${ghiChu}`,
+      `(đọc Shopee lúc ${new Date(now()).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })})`,
     ].filter(Boolean).join('\n')
   }
 
