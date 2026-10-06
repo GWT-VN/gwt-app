@@ -16,8 +16,11 @@ const DON = [
   don('A3', s(2026, 8, 5), 'COMPLETED', 3000000),
   don('A4', s(2026, 8, 9), 'SHIPPED', 2000000),
 ]
-const TAI = { A1: { order_sn: 'A1', order_income: { escrow_amount: 5400000, commission_fee: 300000, service_fee: 200000, seller_transaction_fee: 100000, voucher_from_seller: 0, voucher_from_shopee: 50000, coins: 10000 } },
-  A3: { order_sn: 'A3', order_income: { escrow_amount: 2700000, commission_fee: 150000, service_fee: 100000, seller_transaction_fee: 50000, voucher_from_seller: 0 } } }
+// Đo thật 2026-10-06: escrow_amount = order_discounted_price − mọi khấu trừ (phí cố định, dịch vụ, thanh toán, bảo vệ ship,
+// hoa hồng affiliate…); hỗ trợ ship Shopee bằng phí ship thực tế (triệt tiêu) → KHÔNG tính là "Shopee bù".
+const TAI = { A1: { order_sn: 'A1', order_income: { order_discounted_price: 6000000, escrow_amount: 5400000, commission_fee: 300000, order_ams_commission_fee: 200000,
+    voucher_from_shopee: 50000, coins: 10000, actual_shipping_fee: 30000, shopee_shipping_rebate: 30000 } },
+  A3: { order_sn: 'A3', order_income: { order_discounted_price: 3000000, escrow_amount: 2700000, commission_fee: 150000 } } }
 
 test('khoangThang: "07/2026"–"08/2026" → giây đầu tháng 7 đến hết tháng 8 (giờ VN); sai dạng / quá 24 tháng → lỗi', () => {
   const k = khoangThang('07/2026', '08/2026')
@@ -30,7 +33,8 @@ test('donGon / taiGon: chỉ giữ trường bán hàng — KHÔNG giữ tên, S
   for (const lo of ['Nguyễn Văn A', '0901234567', 'khach123']) assert.ok(!g.includes(lo), lo)
   assert.match(g, /Thay đổi ý/)
   assert.equal(taiGon(TAI.A1).thuc_nhan, 5400000)
-  assert.equal(taiGon(TAI.A1).shopee_bu, 60000) // voucher Shopee + xu: Shopee trả shop → giải thích vì sao thực nhận có thể > giá trị đơn
+  assert.equal(taiGon(TAI.A1).phi, 600000) // = giá bán − thực nhận: không sót khoản nào (affiliate, bảo vệ ship…)
+  assert.equal(taiGon(TAI.A1).shopee_bu, 60000) // voucher Shopee + xu, KHÔNG cộng hỗ trợ ship (đã triệt tiêu với phí ship)
 })
 
 test('tongHop mức 1: theo tháng — đơn, huỷ, giá trị đơn KHÔNG tính đơn huỷ, lý do huỷ, sản phẩm', () => {
@@ -56,7 +60,7 @@ function dung({ tin = {}, now = () => NOW } = {}) {
   }
   const discord = { layTin: async (ch, id) => tin[`${ch}/${id}`] ?? null }
   const b = taoBaoCao({ khach, discord, kenhCha: async () => null, now, kho: { doc: () => structuredClone(kho), ghi: (o) => { kho = structuredClone(o) } } })
-  return { b, goi }
+  return { b, goi, datKho: (f) => { f(kho) } }
 }
 const YC = SF(NOW - 60e3)
 const yc = (author) => ({ [`${BAP_MKT}/${YC}`]: { id: YC, content: 'báo cáo tháng 7-8', author: { id: author } } })
@@ -81,4 +85,13 @@ test('kênh ngoài danh sách → từ chối, không gọi Shopee', async () =>
   const t = dung({ tin: yc(DUNG) })
   assert.equal((await t.b.baoCao({ chat_id: '1506844985436274808', message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).isError, true)
   assert.equal(t.goi.list, 0)
+})
+
+test('bộ đệm tài chính công thức cũ (chưa có phiên) → bỏ, kéo lại theo công thức mới', async () => {
+  const t = dung({ tin: yc(DUNG) })
+  await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })
+  t.goi.tai.length = 0
+  t.datKho((k) => { delete k.phien; k.tai.A1 = { thuc_nhan: 1, phi: 999 } }) // giả lập file cũ
+  const r = (await t.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_thang: '07/2026', den_thang: '08/2026' })).content[0].text
+  assert.deepEqual(t.goi.tai.flat().sort(), ['A1', 'A3']); assert.match(r, /5\.400\.000/)
 })

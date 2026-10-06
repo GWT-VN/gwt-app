@@ -12,6 +12,7 @@ import { NGUOI_SUA, TUOI_YEU_CAU_MS } from './sua.mjs'
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KHO_PATH = join(GOC, 'shopee', '.bao-cao.json')
 const XONG = new Set(['COMPLETED', 'CANCELLED'])
+const PHIEN = 2 // đổi cách tính tài chính → tăng số này để bộ đệm cũ tự bỏ
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 const tien = (n) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}đ`
 const che = (e) => String(e?.message ?? e).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 200)
@@ -38,13 +39,14 @@ export function donGon(d) {
 export function taiGon(e) {
   const i = e?.order_income || e?.escrow_detail?.order_income || {}
   const n = (k) => Number(i[k]) || 0
-  return { thuc_nhan: n('escrow_amount'), phi_co_dinh: n('commission_fee'), phi_dich_vu: n('service_fee'), phi_thanh_toan: n('seller_transaction_fee'),
-    voucher_shop: n('voucher_from_seller'), khac: n('campaign_fee') + n('escrow_tax') + n('cross_border_tax') + n('payment_promotion'),
-    // Phần SHOPEE trả thay người mua (voucher Shopee, xu, hỗ trợ ship) — người mua không trả nhưng shop được nhận → thực nhận
-    // có thể cao hơn "giá trị đơn" (tiền người mua trả). Đo thật 2026-10-06: tháng 06, 07/2026 thực nhận > giá trị đơn.
-    shopee_bu: n('voucher_from_shopee') + n('coins') + n('shopee_shipping_rebate') }
+  // Đo thật 2026-10-06 (6 đơn): escrow_amount = order_discounted_price − phí cố định − dịch vụ − thanh toán − bảo vệ ship −
+  // hoa hồng affiliate (order_ams_commission_fee)… Cộng từng khoản là dễ sót (bản đầu sót affiliate) → phí = giá bán − thực nhận.
+  // Hỗ trợ ship Shopee bằng phí ship thực tế (triệt tiêu) nên KHÔNG tính vào "Shopee bù" (bản đầu cộng vào → thổi phồng).
+  const giaBan = n('order_discounted_price'), thucNhan = n('escrow_amount')
+  return { gia_ban: giaBan, thuc_nhan: thucNhan, phi: giaBan ? giaBan - thucNhan : 0, hoa_hong_affiliate: n('order_ams_commission_fee'),
+    // Voucher Shopee + xu: người mua trả ít hơn giá bán, phần đó Shopee trả shop → thực nhận có thể cao hơn "giá trị đơn".
+    shopee_bu: n('voucher_from_shopee') + n('coins') }
 }
-const tongPhi = (t) => t.phi_co_dinh + t.phi_dich_vu + t.phi_thanh_toan + t.voucher_shop + t.khac
 
 export function tongHop(dsDon, tai, { coTaiChinh }) {
   const thang = new Map(), lyDo = new Map(), sp = new Map()
@@ -56,7 +58,7 @@ export function tongHop(dsDon, tai, { coTaiChinh }) {
       o.gia_tri += d.tong
       for (const x of d.sp) { const key = `${x.item_id}/${x.model_id}`; const s = sp.get(key) || { ten: x.pl ? `${x.ten} · ${x.pl}` : x.ten, sl: 0, doanh_so: 0 }
         s.sl += x.sl; s.doanh_so += x.gia * x.sl; sp.set(key, s) }
-      if (coTaiChinh) { const t = tai[d.sn]; if (d.tt === 'COMPLETED' && t) { o.thuc_nhan += t.thuc_nhan; o.phi += tongPhi(t); o.shopee_bu += t.shopee_bu || 0 } else o.cho_doi_soat++ }
+      if (coTaiChinh) { const t = tai[d.sn]; if (d.tt === 'COMPLETED' && t) { o.thuc_nhan += t.thuc_nhan; o.phi += t.phi; o.shopee_bu += t.shopee_bu || 0 } else o.cho_doi_soat++ }
     }
     thang.set(k, o)
   }
@@ -85,6 +87,8 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     try {
       const coTaiChinh = await coQuyenTaiChinh(chat_id, message_id)
       const b = kho.doc(); b.don ??= {}; b.tai ??= {}
+      // Phiên 2 (2026-10-06): phí = giá bán − thực nhận, Shopee bù không gồm hỗ trợ ship. Bộ đệm công thức cũ → bỏ tài chính.
+      if (b.phien !== PHIEN) { b.tai = {}; b.phien = PHIEN }
       const sns = (await khach.listOrderSns(k.tu, Math.min(k.den, Math.floor(now() / 1000))))
       const can = sns.filter((sn) => !b.don[sn] || !XONG.has(b.don[sn].tt))
       if (can.length) for (const d of await khach.chiTietDon(can)) b.don[String(d.order_sn)] = donGon(d)
@@ -108,7 +112,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       `Tổng: ${tong.don} đơn · huỷ ${tong.huy} · giá trị đơn ${tien(tong.gia_tri)}` + (coTaiChinh ? ` · Thực nhận ${tien(tong.thuc_nhan)} · phí ${tien(tong.phi)} · Shopee bù ${tien(tong.bu)}${tong.cho ? ` · ${tong.cho} đơn chờ đối soát (chưa có số thực nhận)` : ''}` : ''),
       r.ly_do_huy.length ? `Lý do huỷ: ${r.ly_do_huy.slice(0, 6).map((x) => `${x.ly_do} (${x.so})`).join('; ')}` : '',
       r.san_pham.length ? `Sản phẩm bán (không tính đơn huỷ):\n${r.san_pham.slice(0, 10).map((x) => `  • ${x.ten}: ${x.sl} cái · ${tien(x.doanh_so)}`).join('\n')}` : '',
-      coTaiChinh ? 'Thực nhận/phí: chỉ đơn đã HOÀN THÀNH (Shopee đã chốt tiền); phí = phí cố định + dịch vụ + thanh toán + voucher shop + khác. Giá trị đơn = tiền NGƯỜI MUA trả; "Shopee bù" = voucher Shopee + xu + hỗ trợ ship Shopee trả thay người mua — vì vậy thực nhận có thể cao hơn giá trị đơn.'
+      coTaiChinh ? 'Thực nhận/phí: chỉ đơn đã HOÀN THÀNH (Shopee đã chốt tiền). Phí = giá bán của shop − thực nhận (gồm phí cố định, dịch vụ, thanh toán, bảo vệ ship, hoa hồng affiliate…). Giá trị đơn = tiền NGƯỜI MUA trả; "Shopee bù" = voucher Shopee + xu (người mua trả ít hơn, Shopee trả shop) — vì vậy thực nhận có thể cao hơn giá trị đơn.'
         : 'Số tài chính (thực nhận, phí sàn) chỉ dành cho anh Dũng, chị Tuyết Trang, Thanh Hiền — người khác hỏi thì nói vậy.',
     ].filter(Boolean).join('\n')
   }
