@@ -83,3 +83,11 @@ test('so_lieu_may: không có alias trùng khít → khớp tiền tố ra các 
   const t = (await taoTriThuc({ truyVan: truyVanGia().f }).soLieuMay({ ten: 'CTS 20' })).content[0].text
   assert.match(t, /Mã: CTS20NB, CTS20NW/)
 })
+
+// Chạy thật 2026-10-06: pg trả cột date thành đối tượng Date → hiện "Wed Jul 29 2026 …" thay vì 29/07/2026.
+test('so_lieu_may: ngày hiệu lực là Date (như pg trả) vẫn ra dd/mm/yyyy giờ VN', async () => {
+  const gia = [{ internal_code: 'X1', product_name: 'Máy X1', gia_ban: 1000, hieu_luc_tu: new Date('2026-07-28T17:00:00.000Z') }]
+  const f = async (sql, ts) => (/product_code_alias/.test(sql) ? [{ alias_norm: 'X1', internal_code: 'X1' }] : /chatbot_price/.test(sql) ? gia : [])
+  const t = (await taoTriThuc({ truyVan: f }).soLieuMay({ ten: 'X1' })).content[0].text
+  assert.match(t, /Hiệu lực từ: 29\/07\/2026/); assert.doesNotMatch(t, /GMT/)
+})

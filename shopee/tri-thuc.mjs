@@ -22,7 +22,11 @@ const DOAN = 300 // độ dài đoạn trích quanh chỗ khớp
 // source_model, cach_khop, thang_min/max) bị ẩn. View thêm cột mới → hiện kèm tên cột gốc để không mất dữ liệu.
 const LOAI_GIA = { NIEM_YET: 'niêm yết' }
 const tien = (v) => (Number.isFinite(Number(v)) && v !== '' && v != null ? `${Number(v).toLocaleString('vi-VN')}đ` : String(v))
-const ngay = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v) }
+// pg trả cột date thành Date (nửa đêm giờ máy) → định dạng theo giờ VN; chuỗi 'YYYY-MM-DD' thì tách thẳng.
+const ngay = (v) => {
+  if (v instanceof Date) return v.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' })
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v)
+}
 const co = (v) => v != null && v !== ''
 const conLai = (r, daDung) => Object.entries(r).filter(([k, v]) => !daDung.includes(k) && co(v)).map(([k, v]) => `${k}: ${v}`)
 
