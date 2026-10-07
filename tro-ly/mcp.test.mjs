@@ -25,6 +25,18 @@ async function noi(o) {
   const c = new Client({ name: 't', version: '1' }); await c.connect(b); return c
 }
 const goi = async (c, name, args = {}) => (await c.callTool({ name, arguments: args })).content[0].text
+const taoKhachCoGhiDau = () => {
+  const escrowLoCalls = []
+  const k = {
+    ...khach,
+    escrowLo: async (...args) => { escrowLoCalls.push(args); return await khach.escrowLo(...args) }
+  }
+  return [k, escrowLoCalls]
+}
+const goiVaDocLoi = async (c, name, args = {}) => {
+  const r = await c.callTool({ name, arguments: args })
+  return { text: r.content[0].text, isError: r.isError || false }
+}
 
 test('chỉ lệnh ĐỌC — không có lệnh sửa shop / chuẩn bị đơn / in phiếu / làm mới khuyến mại', async () => {
   const c = await noi({ taiChinh: false, ra: mkdtempSync(join(tmpdir(), 'ra-')) })
@@ -46,4 +58,57 @@ test('khuyến mại + tri thức đi qua đúng nguồn', async () => {
   const c = await noi({ taiChinh: false, ra: mkdtempSync(join(tmpdir(), 'ra-')) })
   assert.equal(await goi(c, 'doc_khuyen_mai'), 'Bảng khuyến mại')
   assert.equal(await goi(c, 'tim_tri_thuc', { tu_khoa: 'CTD50' }), 'tri thức')
+})
+test('xuat_don_hang: TRO_LY_RA rỗng → từ chối xuất (không ghi tmp chung)', async () => {
+  const c = await noi({ taiChinh: false, ra: '' })
+  const r = await goiVaDocLoi(c, 'xuat_don_hang', { tu_thang: '07/2026', den_thang: '07/2026' })
+  assert.equal(r.isError, true)
+  assert.match(r.text, /thư mục xuất/)
+})
+test('TRO_LY_TAI_CHINH: unset, "0", "true" → không Thực nhận + escrowLo không gọi', async () => {
+  for (const val of [undefined, '0', 'true']) {
+    const oldVal = process.env.TRO_LY_TAI_CHINH
+    try {
+      if (val === undefined) delete process.env.TRO_LY_TAI_CHINH
+      else process.env.TRO_LY_TAI_CHINH = val
+
+      const [kCoGhi, ghi] = taoKhachCoGhiDau()
+      const c = await noi({ khach: kCoGhi, kho: KHO() })
+      const t = await goi(c, 'bao_cao_ban_hang', { tu_thang: '07/2026', den_thang: '07/2026' })
+      assert.ok(!/Thực nhận/.test(t), `với TRO_LY_TAI_CHINH=${val}`)
+      assert.equal(ghi.length, 0, `escrowLo không gọi với TRO_LY_TAI_CHINH=${val}`)
+    } finally {
+      if (oldVal === undefined) delete process.env.TRO_LY_TAI_CHINH
+      else process.env.TRO_LY_TAI_CHINH = oldVal
+    }
+  }
+})
+test('TRO_LY_TAI_CHINH = "1" → có Thực nhận + escrowLo gọi', async () => {
+  const oldVal = process.env.TRO_LY_TAI_CHINH
+  try {
+    process.env.TRO_LY_TAI_CHINH = '1'
+    const [kCoGhi, ghi] = taoKhachCoGhiDau()
+    const c = await noi({ khach: kCoGhi, kho: KHO() })
+    const t = await goi(c, 'bao_cao_ban_hang', { tu_thang: '07/2026', den_thang: '07/2026' })
+    assert.match(t, /Thực nhận/)
+    assert.ok(ghi.length > 0, 'escrowLo được gọi')
+  } finally {
+    if (oldVal === undefined) delete process.env.TRO_LY_TAI_CHINH
+    else process.env.TRO_LY_TAI_CHINH = oldVal
+  }
+})
+test('TRO_LY_RA: env set → file .xlsx vào thư mục đó', async () => {
+  const ra = mkdtempSync(join(tmpdir(), 'ra-'))
+  const oldVal = process.env.TRO_LY_RA
+  try {
+    process.env.TRO_LY_RA = ra
+    const c = await noi({ kho: KHO() })
+    const t = await goi(c, 'xuat_don_hang', { tu_thang: '07/2026', den_thang: '07/2026' })
+    assert.match(t, /đã tạo xong/)
+    const files = readdirSync(ra)
+    assert.ok(files.some((f) => /^don-hang-2026-07-2026-07-[0-9a-f]{4}\.xlsx$/.test(f)), `file nằm trong ${ra}: ${files.join(',')}`)
+  } finally {
+    if (oldVal === undefined) delete process.env.TRO_LY_RA
+    else process.env.TRO_LY_RA = oldVal
+  }
 })

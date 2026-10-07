@@ -4,8 +4,7 @@
 //   TRO_LY_TAI_CHINH ("1" = người hỏi có vai tai_chinh) · TRO_LY_RA (thư mục file xuất của lần chạy).
 // Kênh đã gác ở ERP (requireStaff work_user + RLS) → lệnh Shopee nhận duocKenh luôn đúng. KHÔNG có lệnh sửa shop.
 import { readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { join, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -24,7 +23,7 @@ const luonDuoc = async () => true
 const khongDiscord = { layTin: async () => null, botId: async () => '' }
 
 export function taoServerTroLy({ khach = taoKhach(), triThuc = taoTriThuc({ truyVan: truyVanThat() }),
-  taiChinh = process.env.TRO_LY_TAI_CHINH === '1', ra = process.env.TRO_LY_RA || join(tmpdir(), 'tro-ly-ra'),
+  taiChinh = process.env.TRO_LY_TAI_CHINH === '1', ra = process.env.TRO_LY_RA || '',
   docKhuyenMai = docKhuyenMaiThat, kho } = {}) {
   const s = new McpServer({ name: 'troly', version: '1.0.0' })
   const bc = taoBaoCao({ khach, discord: khongDiscord, kenhCha: async () => null, kho, duocKenh: luonDuoc,
@@ -53,6 +52,7 @@ export function taoServerTroLy({ khach = taoKhach(), triThuc = taoTriThuc({ truy
     inputSchema: { tu_thang: thang, den_thang: thang } }, (a) => bc.baoCao({ chat_id: KENH, message_id: '', ...a }))
   s.registerTool('xuat_don_hang', { description: 'Tạo file Excel đơn Shopee theo tháng (tối đa 24 tháng). File tự hiện thành nút "Tải về" dưới câu trả lời.',
     inputSchema: { tu_thang: thang, den_thang: thang } }, async (a) => {
+    if (!ra || !isAbsolute(ra)) return chu('Máy chủ trợ lý chưa cấu hình thư mục xuất file — báo quản trị, không xuất được.', true)
     const r = await bc.xuatDon({ chat_id: KENH, message_id: '', ...a })
     if (r.isError) return r
     const dau = String(r.content[0].text).split(' đã sẵn sàng')[0]
