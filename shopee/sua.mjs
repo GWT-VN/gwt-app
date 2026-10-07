@@ -53,8 +53,9 @@ export function khoFile(p = MAC_DINH_SUA.khoPath) {
 }
 export const nhatKyFile = (p = MAC_DINH_SUA.nhatKyPath) => (e) => { mkdirSync(dirname(p), { recursive: true }); appendFileSync(p, JSON.stringify(e) + '\n') }
 
-export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nhatKyFile(), now = () => Date.now(), kenhCha, thuMucVanDon = MAC_DINH_SUA.thuMucVanDon }) {
+export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nhatKyFile(), now = () => Date.now(), kenhCha, thuMucVanDon = MAC_DINH_SUA.thuMucVanDon, duocKenh = null }) {
   const nhatKy = (e) => { try { nhatKyGoc(e) } catch {} } // ghi nhật ký lỗi không được biến lần ghi thành công thành "thất bại" (M7)
+  const docOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha)) // chỉ lệnh ĐỌC; đường ghi giữ rào Discord
   // ── Rào người + kênh: đọc lại tin yêu cầu từ Discord, KHÔNG tin lời Claude khai ─────────────────────────────────
   async function nguoiYeuCau(chat_id, message_id) {
     if (!(await duocTra(chat_id, kenhCha))) return { loi: 'Chỉ sửa shop ở #e-com, #ai hoặc #bắp-mkt.' }
@@ -317,7 +318,7 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
   // ── Đọc (không cần quyền sửa, chỉ cần đúng kênh) ────────────────────────────────────────────────────────────────
   let _ds = null
   async function timSanPham({ chat_id, tu_khoa }) {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem sản phẩm Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await docOk(chat_id))) return chu('Chỉ xem sản phẩm Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     try {
       if (!_ds || _ds.luc < now() - 5 * 60e3) _ds = { luc: now(), ds: await khach.danhSachSanPham() }
       const tk = boDau(tu_khoa).split(/\s+/).filter(Boolean)
@@ -328,7 +329,7 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}`, true) }
   }
   async function xemGiamGia({ chat_id, discount_id }) {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem giảm giá Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await docOk(chat_id))) return chu('Chỉ xem giảm giá Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     try {
       if (discount_id) {
         const g = await khach.giamGia(discount_id); if (!g) return chu(`Không thấy chương trình ${discount_id}.`)
@@ -341,7 +342,7 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}`, true) }
   }
   async function xemCachGiao({ chat_id, order_sn }) {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await docOk(chat_id))) return chu('Chỉ xem đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     const sn = String(order_sn || '').trim().toUpperCase()
     if (!MA_DON.test(sn)) return chu('Mã đơn không đúng dạng.', true)
     try {

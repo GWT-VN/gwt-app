@@ -102,3 +102,12 @@ test('cập nhật khuyến mại lỗi → isError, nói rõ vẫn dùng bản 
   const r = await capNhatKhuyenMai({ chay: async () => { throw new Error('invalid_grant refresh_token=ABCSECRET') }, now: () => now, lanCuoi: { ms: 0 } })
   assert.equal(r.isError, true); assert.match(r.content[0].text, /bản cũ/); assert.ok(!r.content[0].text.includes('ABCSECRET'))
 })
+
+test('tra đơn / đơn cần xử lý: hàm duoc tiêm từ ngoài (trợ lý ERP) thay kiểm kênh Discord', async () => {
+  const r = await xuLyTraDon({ orderDetails: async () => [don('2410A', 'SHIPPED')] }, { order_sn: '2410A', chat_id: 'tro-ly' }, now, { duoc: async () => true })
+  assert.match(r.content[0].text, /2410A/)
+  const r2 = await xuLyCanXuLy({ donGanDay: async () => [] }, { chat_id: 'tro-ly' }, now, { duoc: async () => true })
+  assert.match(r2.content[0].text, /Không có đơn/)
+  const r3 = await xuLyTraDon(khachBao, { order_sn: '2410A', chat_id: 'tro-ly' }, now, { duoc: async () => false })
+  assert.match(r3.content[0].text, /#e-com/)
+})

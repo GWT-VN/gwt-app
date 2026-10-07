@@ -69,8 +69,8 @@ function moTa(d, nowMs, vd) {
     `Cập nhật cuối: ${ms(d.update_time) ? gioNgay(ms(d.update_time)) : '—'}`].join('\n')
 }
 
-export async function xuLyTraDon(khach, { order_sn, chat_id }, nowMs = Date.now(), { kenhCha = kenhChaMacDinh } = {}) {
-  if (!(await duocTra(chat_id, kenhCha))) return chu(TU_CHOI)
+export async function xuLyTraDon(khach, { order_sn, chat_id }, nowMs = Date.now(), { kenhCha = kenhChaMacDinh, duoc = null } = {}) {
+  if (!(await (duoc ? duoc(chat_id) : duocTra(chat_id, kenhCha)))) return chu(TU_CHOI)
   const sn = String(order_sn || '').trim().toUpperCase()
   if (!/^[0-9A-Z]{1,32}$/.test(sn)) return chu(`Mã đơn "${String(order_sn).slice(0, 40)}" không đúng dạng mã đơn Shopee.`)
   try {
@@ -79,8 +79,8 @@ export async function xuLyTraDon(khach, { order_sn, chat_id }, nowMs = Date.now(
   } catch (e) { return chu(`Lỗi khi tra Shopee: ${che(e?.message ?? e)}. Đừng đoán trạng thái — báo người hỏi thử lại sau.`, true) }
 }
 
-export async function xuLyCanXuLy(khach, { chat_id }, nowMs = Date.now(), { kenhCha = kenhChaMacDinh } = {}) {
-  if (!(await duocTra(chat_id, kenhCha))) return chu(TU_CHOI)
+export async function xuLyCanXuLy(khach, { chat_id }, nowMs = Date.now(), { kenhCha = kenhChaMacDinh, duoc = null } = {}) {
+  if (!(await (duoc ? duoc(chat_id) : duocTra(chat_id, kenhCha)))) return chu(TU_CHOI)
   try {
     const ds = (await khach.donGanDay(30)).filter((d) => CHO_XU_LY.has(d.order_status))
       .sort((a, b) => (a.ship_by_date || Infinity) - (b.ship_by_date || Infinity))

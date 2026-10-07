@@ -226,3 +226,11 @@ test('[I2/I3] in phiếu đi qua 2 bước xác nhận; file kèm thẻ kênh + 
   const the = JSON.parse(readFileSync(join(t.thuMuc, 'DON123456.json'), 'utf8'))
   assert.equal(the.chat_id, BAP_MKT); assert.ok(the.het_han > NOW)
 })
+
+test('lệnh đọc (tìm sản phẩm): duocKenh tiêm từ ngoài (trợ lý ERP) thay kiểm kênh Discord', async () => {
+  const { khach } = dung()
+  const s2 = taoSua({ khach, discord: { layTin: async () => null, botId: async () => BOT }, kho: { doc: () => ({}), ghi: () => {} },
+    nhatKy: () => {}, now: () => NOW, kenhCha: async () => null, duocKenh: async () => true })
+  const r = await s2.timSanPham({ chat_id: 'tro-ly', tu_khoa: 'CTS10' })
+  assert.ok(!r.isError, r.content[0].text); assert.match(r.content[0].text, /item_id 1/)
+})

@@ -92,7 +92,8 @@ export function khoBaoCao(p = KHO_PATH) {
     ghi: (o) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(`${p}.tmp`, JSON.stringify(o)); renameSync(`${p}.tmp`, p) } }
 }
 
-export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = () => Date.now(), thuMucXuat = THU_MUC_XUAT }) {
+export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = () => Date.now(), thuMucXuat = THU_MUC_XUAT,
+  duocKenh = null, coQuyenTaiChinh: quyenTaiChinhNgoai = null }) {
   // Mức 2 chỉ cho người có quyền: đọc tác giả tin yêu cầu (mới ≤ 10 phút) từ Discord — Claude không khai người được.
   async function coQuyenTaiChinh(chat_id, message_id) {
     if (!message_id) return false
@@ -101,6 +102,10 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     if (!m) { const cha = await kenhCha(String(chat_id)).catch(() => null); if (cha) m = await discord.layTin(String(cha), String(message_id)) }
     return !!m && !m.author?.bot && NGUOI_SUA.has(String(m.author?.id))
   }
+
+  // Trợ lý ERP (tro-ly/mcp.mjs) gác kênh/quyền ở ERP + env của lần chạy → truyền hàm vào; không truyền = luật Discord.
+  const kenhOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha))
+  const taiChinhOk = (ch, id) => (quyenTaiChinhNgoai ? quyenTaiChinhNgoai(ch, id) : coQuyenTaiChinh(ch, id))
 
   // Kéo đơn (+ tài chính nếu có quyền) của khoảng tháng về bộ đệm; dùng chung cho báo cáo và xuất file.
   async function dongBo(k, coTaiChinh) {
@@ -120,10 +125,10 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
   }
 
   async function baoCao({ chat_id, message_id, tu_thang, den_thang }) {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await kenhOk(chat_id))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
     try {
-      const coTaiChinh = await coQuyenTaiChinh(chat_id, message_id)
+      const coTaiChinh = await taiChinhOk(chat_id, message_id)
       const { dsDon, tai } = await dongBo(k, coTaiChinh)
       return chu(viet(tongHop(dsDon, tai, { coTaiChinh }), { tu_thang, den_thang, coTaiChinh }))
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}. Không đoán số — báo người hỏi thử lại sau.`, true) }
@@ -159,10 +164,10 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
   // Xuất .xlsx: sheet "Đơn hàng" (1 dòng / mặt hàng; tiền theo ĐƠN chỉ ở dòng đầu để cộng cột không đếm trùng) +
   // "Tổng hợp tháng". Cột tiền (thực nhận, phí, Shopee bù) chỉ khi người yêu cầu có quyền. File + thẻ {kênh, 30 phút}.
   async function xuatDon({ chat_id, message_id, tu_thang, den_thang }) {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await kenhOk(chat_id))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
     const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
     try {
-      const coTaiChinh = await coQuyenTaiChinh(chat_id, message_id)
+      const coTaiChinh = await taiChinhOk(chat_id, message_id)
       const { dsDon, tai } = await dongBo(k, coTaiChinh)
       const wb = new ExcelJS.Workbook()
       const ws = wb.addWorksheet('Đơn hàng', { views: [{ state: 'frozen', ySplit: 1 }] })

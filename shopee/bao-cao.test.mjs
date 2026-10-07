@@ -144,3 +144,14 @@ test('xuất bởi người KHÔNG có quyền → có file nhưng KHÔNG có c�
   const head = hang((await docXlsx(f)).getWorksheet('Đơn hàng'))[0]
   assert.ok(!head.includes('Thực nhận') && !head.includes('Phí'))
 })
+
+test('kênh + quyền tài chính tiêm từ ngoài (trợ lý ERP): không hỏi Discord, tài chính theo hàm truyền vào', async () => {
+  const tai = []
+  const cam = async () => { throw new Error('KHÔNG được hỏi Discord') }
+  const b = taoBaoCao({ khach: { listOrderSns: async () => DON.map((d) => d.order_sn), chiTietDon: async (sns) => DON.filter((d) => sns.includes(d.order_sn)),
+    escrowLo: async (sns) => { tai.push(...sns); return sns.map((x) => TAI[x]).filter(Boolean) } },
+  discord: { layTin: cam }, kenhCha: cam, now: () => NOW, kho: { doc: () => ({}), ghi: () => {} },
+  duocKenh: async () => true, coQuyenTaiChinh: async () => true })
+  const r = await b.baoCao({ chat_id: 'tro-ly', message_id: '', tu_thang: '07/2026', den_thang: '08/2026' })
+  assert.ok(!r.isError, r.content[0].text); assert.match(r.content[0].text, /Thực nhận/); assert.deepEqual(tai.sort(), ['A1', 'A3'])
+})
