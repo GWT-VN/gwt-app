@@ -176,3 +176,26 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
   `trang_thai` thành `duyet` rồi commit. Lần đầu (2026-10-06): 0 cặp ≥ 0,85.
 - Bản sao file cũ `~/Bots/gwt-discord-bot-erp` + `scripts/cap-nhat-erp.py` KHÔNG còn dùng (lịch `com.gwt.bap.erp` đã gỡ);
   thư mục để lại trên đĩa, xoá tay được.
+
+## Trợ lý nội bộ ERP (từ 2026-10-07) — spec GWT-ERP `docs/superpowers/specs/2026-10-07-tro-ly-noi-bo-session-design.md`
+
+- Luồng: ERP `/work/agent` → Supabase schema `assistant` → launchd `com.gwt.troly` (KeepAlive) chạy `tro-ly/worker.mjs` →
+  `claude -p` (gói Max) với MCP `troly` CHỈ ĐỌC. Mỗi hội thoại một phiên Claude (`--session-id` lần đầu, `--resume` sau);
+  bản ghi phiên nằm trong `~/.claude/projects/` (thư mục ứng với `tro-ly/phien`).
+- Vì sao session thay API: chi phí cố định của gói Max (startup, 3–4 người, không đồng thời). Rủi ro đã chấp nhận: điều
+  khoản gói cá nhân, chung hạn mức với Bắp/NP, 10–60 giây/câu, phụ thuộc Mac mini.
+- Bí mật: `~/Bots/.secrets/tro-ly-worker.env` (`TRO_LY_DB_URL`, role `assistant_worker` chỉ EXECUTE 6 hàm).
+- Cài lần đầu / sau khi pull: `cd tro-ly && npm ci && cd .. && zsh mac/cai-launchd.sh`. Log: `logs/com.gwt.troly.log`.
+  Tắt riêng trợ lý: `launchctl bootout gui/$(id -u)/com.gwt.troly`.
+- tro-ly dùng lại thư viện của shopee/node_modules (exceljs cho xuất Excel, pg cho tri thức) — trên máy mới phải `cd shopee && npm ci` trước `cd tro-ly && npm ci`.
+- Cờ phiên (đo 2026-10-07): hướng dẫn qua `--append-system-prompt-file tro-ly/huong-dan.md` (deny Read chặn nạp
+  CLAUDE.md); câu hỏi qua stdin; `--setting-sources project --strict-mcp-config --disable-slash-commands` để không nạp
+  hook/plugin/skill/MCP của máy.
+- Bẫy đã đo (2026-10-07): thư mục nhà `/Users/gwtai` của Mac mini là một git repo rỗng (nhánh develop, 0 commit). Chạy
+  `claude` từ thư mục không thuộc repo con nào (vd `~/Bots/<thư mục lạ>`) → treo ở "requesting" vì chờ git status cả thư
+  mục nhà. Phiên trợ lý chạy ở `tro-ly/phien` (trong repo bot) nên an toàn; worker kiểm lúc khởi động và dừng nếu sai.
+- Giới hạn: 2 câu cùng lúc, 3 phút/câu; hết hạn mức gói Max → nghỉ nhận việc 10 phút. Câu kẹt (tiến trình chết giữa câu)
+  → lúc khởi động `release_stuck(0)` đổi thành lỗi "Bị ngắt giữa chừng — hỏi lại" (chỉ một tiến trình worker, nên câu
+  `answering` lúc khởi động chắc chắn mồ côi). KHÔNG chạy hai worker cùng lúc.
+- Quyền: vào màn = vai `work_user`; thực nhận/phí Shopee = vai `tai_chinh` (worker đọc `staff.roles` lúc nhận việc, truyền
+  env `TRO_LY_TAI_CHINH` cho MCP — Claude không đổi được).

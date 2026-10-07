@@ -7,12 +7,14 @@
 #   com.gwt.wiki.dongbo   — mỗi giờ: đồng bộ wiki → kho tri thức chatbot Masterdata (mac/dong-bo-wiki.sh)
 #   com.gwt.bap.ton       — 8:00 mỗi ngày: cảnh báo tồn kho Shopee (shopee/dinh-ky.mjs ton; thử ở #bắp-mkt)
 #   com.gwt.bap.tuan      — 8:00 thứ Hai: báo cáo tuần Shopee (shopee/dinh-ky.mjs tuan; thử ở #bắp-mkt)
+#   com.gwt.troly         — luôn chạy (KeepAlive): trợ lý nội bộ ERP (tro-ly/worker.mjs)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
 DIR="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 mkdir -p "$LA" "$DIR/logs"
-lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN)
+lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "luon" → KeepAlive
+  if [[ $1 == luon ]]; then print -r -- "  <key>KeepAlive</key><true/>"; return; fi
   if [[ $1 == thu:* ]]; then
     local p=(${(s.:.)1})
     print -r -- "  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>${p[2]}</integer><key>Hour</key><integer>${p[3]}</integer><key>Minute</key><integer>0</integer></dict>"
@@ -37,7 +39,7 @@ $(lich "$ky")
   <key>StandardErrorPath</key><string>$DIR/logs/$nhan.log</string>
 </dict></plist>" > "$LA/$nhan.plist"
 }
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly; do
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
 done
@@ -48,7 +50,8 @@ viet com.gwt.bap.shopee    lich:7,18 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" s
 viet com.gwt.wiki.dongbo   3600 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" wiki
 viet com.gwt.bap.ton       lich:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" ton
 viet com.gwt.bap.tuan      thu:1:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tuan
-for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan; do
+viet com.gwt.troly       luon true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" troly
+for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly; do
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
 done

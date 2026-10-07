@@ -120,3 +120,14 @@ test('Shopee định kỳ (2026-10-06): tồn kho 8:00 mỗi ngày, báo cáo tu
   const { KENH_DICH } = await import('../shopee/dinh-ky.mjs')
   assert.equal(KENH_DICH, '1556863437219430491')
 })
+
+test('Trợ lý ERP (2026-10-07): launchd com.gwt.troly luôn chạy; phiên chỉ được lệnh đọc troly + WebSearch', () => {
+  assert.match(doc('mac/cai-launchd.sh'), /viet com\.gwt\.troly\s+luon\s+true\s/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /troly\)\s+exec node tro-ly\/worker\.mjs/)
+  const st = JSON.parse(doc('tro-ly/settings.json'))
+  const TL = ['tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may', 'doc_khuyen_mai', 'tra_don', 'don_can_xu_ly', 'tim_san_pham', 'xem_giam_gia', 'bao_cao_ban_hang', 'xuat_don_hang']
+  assert.deepEqual([...st.permissions.allow].sort(), ['WebSearch', ...TL.map((t) => `mcp__troly__${t}`)].sort())
+  for (const t of ['Bash', 'Edit', 'Write', 'Read', 'Grep', 'Glob', 'WebFetch', 'Agent']) assert.ok(st.permissions.deny.includes(t), t)
+  assert.ok(!/sua_shop|chuan_bi|in_phieu/.test(doc('tro-ly/settings.json')), 'không lệnh sửa shop')
+  assert.match(doc('tro-ly/huong-dan.md'), /CHỈ ĐỌC/)
+})
