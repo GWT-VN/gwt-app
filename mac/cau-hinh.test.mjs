@@ -131,3 +131,30 @@ test('Trợ lý ERP (2026-10-07): launchd com.gwt.troly luôn chạy; phiên ch�
   assert.ok(!/sua_shop|chuan_bi|in_phieu/.test(doc('tro-ly/settings.json')), 'không lệnh sửa shop')
   assert.match(doc('tro-ly/huong-dan.md'), /CHỈ ĐỌC/)
 })
+
+test('Trợ lý ERP: khuyến mại — Shopee đọc trực tiếp TRƯỚC, bảng CTKM xếp thứ 2, có mục lõi Facebook, không lẫn lệnh của Bắp (Dũng chốt 2026-10-07)', () => {
+  // Cùng quyết định với test "Khuyến mại: Shopee đọc trực tiếp TRƯỚC…" của CLAUDE.md: hai bot nội bộ đọc cùng dữ liệu nên không được trả lời ngược nhau
+  // (bản đầu huong-dan.md đẩy mọi câu khuyến mại sang doc_khuyen_mai và liệt kê lệnh Shopee không thứ tự).
+  const h = doc('tro-ly/huong-dan.md').replace(/\s+/g, ' ') // gộp xuống dòng: câu bị bẻ dòng trong markdown vẫn khớp
+  assert.ok(h.indexOf('tim_san_pham') > 0 && h.indexOf('tim_san_pham') < h.indexOf('doc_khuyen_mai'), 'trong cả file, lệnh Shopee đọc trực tiếp nêu trước doc_khuyen_mai')
+  const dau = h.indexOf('## Khuyến mại'), cuoi = h.indexOf('## Giới hạn')
+  assert.ok(dau > 0 && cuoi > dau, 'thiếu mục ## Khuyến mại đứng trước mục ## Giới hạn')
+  const muc = h.slice(dau, cuoi)
+  const shopee = muc.indexOf('tim_san_pham'), ctkm = muc.indexOf('doc_khuyen_mai')
+  assert.ok(shopee > 0 && ctkm > shopee, 'trong mục khuyến mại, Shopee đọc trực tiếp phải đứng trước bảng CTKM')
+  assert.match(muc, /xem_giam_gia/)
+  assert.match(muc, /Chương trình lõi Facebook/); assert.match(muc, /Chưa đọc được tab lõi/)
+  assert.match(muc, /Dũng chốt 2026-10-07/)
+  assert.match(muc, /chưa đọc được Shopee trực tiếp/) // lệnh Shopee lỗi → trả theo bảng CTKM, nói rõ
+  assert.match(muc, /KHÔNG giải thích vì sao lệch/) // số Shopee ≠ số CTKM → ghi cả hai kèm nguồn
+  // Lệnh troly không có chat_id và không có lệnh cập nhật khuyến mại (đó là của Bắp): không được dạy nhầm.
+  assert.doesNotMatch(h, /cap_nhat_khuyen_mai|chat_id/)
+})
+
+test('Trợ lý ERP: tri thức nội bộ ghi nguồn bằng slug, bài hạng C/D nói cần kiểm lại, thử từ khoá khác trước khi nói kho không có (như Bắp)', () => {
+  const h = doc('tro-ly/huong-dan.md').replace(/\s+/g, ' ')
+  assert.match(h, /\(nguồn: wiki\/kien-thuc-nen\/clo-du\)/)
+  assert.match(h, /theo wiki hạng C\/D, cần kiểm lại/)
+  assert.match(h, /thử từ khoá khác/)
+  assert.match(h, /kho tri thức chưa có thông tin này/)
+})
