@@ -1,10 +1,11 @@
-// node --test tro-ly/worker.test.mjs : vòng nhận việc của trợ lý — DB giả + claude giả (không mạng, không spawn).
+// node --test tro-ly/worker.test.mjs : vòng nhận việc của trợ lý — DB giả + claude giả (không mạng). Vài test cuối spawn THẬT
+// nhưng PATH luôn là thư mục rỗng/giả (spawn tra lệnh theo PATH của tiến trình con) nên không bao giờ chạy claude thật.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { taoWorker } from './worker.mjs'
+import { taoWorker, chayClaudeThat } from './worker.mjs'
 
 const L = (o) => JSON.stringify(o)
 const KQ = (o) => L({ type: 'result', ...o })
@@ -22,7 +23,7 @@ const lanGia = (dong, { chan = false, truoc } = {}) => (ban) => {
     xong: Promise.resolve({ code: 0, loi: '' }),
   }
 }
-function dung({ viecs = [viec()], chayClaude = lanGia(XONG), db: dbThem = {} } = {}) {
+function dung({ viecs = [viec()], chayClaude = lanGia(XONG), db: dbThem = {}, tuyChon = {} } = {}) {
   const goi = { ghi: [], phien: [], tep: [], nhan: [], chay: [], thuTu: [] }
   const db = {
     claimJobs: async (n) => { goi.thuTu.push('claim'); goi.nhan.push(n); return viecs.splice(0, n) },
@@ -40,7 +41,7 @@ function dung({ viecs = [viec()], chayClaude = lanGia(XONG), db: dbThem = {} } =
   }
   const goc = mkdtempSync(join(tmpdir(), 'tl-')); mkdirSync(join(goc, 'phien'))
   const w = taoWorker({ db, chayClaude: chay, toiDa: 2, hanMs: 50, ghiMoiMs: 0, nghiHanMucMs: 60_000, taoUuid: () => 'UUID-MOI',
-    thuMuc: { phien: join(goc, 'phien'), mcp: '/x/tro-ly/mcp.mjs', settings: '/x/settings.json', huongDan: '/x/huong-dan.md' } })
+    thuMuc: { phien: join(goc, 'phien'), mcp: '/x/tro-ly/mcp.mjs', settings: '/x/settings.json', huongDan: '/x/huong-dan.md' }, ...tuyChon })
   return { w, goi }
 }
 
@@ -107,4 +108,66 @@ test('khởi động: gỡ câu kẹt TRƯỚC khi nhận việc; mỗi vòng ch
   assert.deepEqual(goi.thuTu, ['release', 'claim']); assert.deepEqual(goi.nhan, [2]); assert.equal(w.dangChay(), 2)
   assert.equal(goi.phutGo, 0, 'một tiến trình duy nhất → mọi câu answering lúc khởi động đều mồ côi, gỡ hết (KeepAlive khởi động lại sau vài giây)')
   await w.buocVong(); assert.deepEqual(goi.nhan, [2], 'đầy chỗ → không gọi claimJobs')
+})
+
+// ── Vá sau review Task 6: lỗi giữa luồng · ghi dần có giới hạn · spawn hỏng · EPIPE ──
+const dongChu = (text) => L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+const thuMucTam = (tien) => mkdtempSync(join(tmpdir(), tien))
+
+test('lỗi giữa luồng (ghi dần ném lỗi) → dừng claude ngay, không để chạy mồ côi; câu trả lời kết thúc error', async () => {
+  const ghi = []
+  // claude giả: phát một đoạn chữ rồi treo như đang chạy tiếp (không tự kết thúc — chỉ dung() mới thả).
+  const treoSauMotDoan = (ban) => { let mo = null
+    return { dong: (async function* () { yield XONG[1]; await new Promise((ok) => { mo = ok }) })(),
+      dung: () => { ban.daDung = true; mo?.() }, xong: Promise.resolve({ code: 0, loi: '' }) } }
+  const { w, goi } = dung({ chayClaude: treoSauMotDoan,
+    db: { writeReply: async (...a) => { ghi.push(a); if (a[2] === 'answering') throw new Error('mất kết nối DB'); return true } } })
+  await w.xuLy(viec())
+  assert.equal(goi.chay[0].daDung, true, 'claude phải bị dừng, không chạy không giới hạn')
+  assert.deepEqual(ghi.at(-1), ['D1', '', 'error', 'Lỗi máy chủ trợ lý: mất kết nối DB'])
+})
+test('ghi dần ≤ 1 lần/giây: nhiều đoạn chữ trong cùng 1 giây chỉ ghi 1 lần; qua 1 giây mới ghi tiếp', async () => {
+  let t = 1_000_000 // đồng hồ giả: chỉ tiến khi luồng giả cho tiến
+  const ghi = []
+  const chayClaude = (ban) => ({
+    dong: (async function* () {
+      yield dongChu('Một')                 // +0 ms    → ghi (lần đầu)
+      t += 300; yield dongChu(' hai')      // +300 ms  → bỏ qua
+      t += 300; yield dongChu(' ba')       // +600 ms  → bỏ qua
+      t += 500; yield dongChu(' bốn')      // +1100 ms → ghi lần 2 (đã qua 1 giây kể từ lần ghi đầu)
+      t += 100; yield dongChu(' năm')      // +1200 ms → bỏ qua (mới 100 ms sau lần ghi 2)
+      yield KQ({ subtype: 'success', is_error: false, result: 'Một hai ba bốn năm.', session_id: 'S' })
+    })(), dung: () => { ban.daDung = true }, xong: Promise.resolve({ code: 0, loi: '' }) })
+  const { w } = dung({ chayClaude, tuyChon: { now: () => t, ghiMoiMs: 1000, hanMs: 5000 },
+    db: { writeReply: async (id, chu, trangThai) => { ghi.push([t - 1_000_000, chu, trangThai]); return true } } })
+  await w.xuLy(viec())
+  assert.deepEqual(ghi, [[0, 'Một', 'answering'], [1100, 'Một hai ba bốn', 'answering'], [1200, 'Một hai ba bốn năm.', 'done']])
+})
+test('spawn thật: claude không có trong PATH → xong báo ENOENT, luồng dòng vẫn kết thúc, tiến trình không sập', { timeout: 10_000 }, async () => {
+  const tam = thuMucTam('tl-enoent-'); const rong = join(tam, 'rong'); mkdirSync(rong)
+  try {
+    const lan = chayClaudeThat({ args: ['-p'], stdin: 'x', cwd: tam, env: { PATH: rong } })
+    for await (const _ of lan.dong) { /* spawn hỏng: không có dòng nào */ }
+    const kq = await lan.xong
+    assert.equal(kq.code, 'ENOENT'); assert.match(kq.loi, /ENOENT/)
+  } finally { rmSync(tam, { recursive: true, force: true }) }
+})
+test('spawn thật: claude chết ngay khi stdin dài chưa ghi hết (EPIPE) → không sập, xong báo mã thoát thật', { timeout: 10_000 }, async () => {
+  // "claude" giả = liên kết tới node, chạy với cờ không tồn tại → node in lỗi rồi thoát ngay (mã 9) mà không đọc stdin.
+  // (Đừng dùng `-p` trần: node đọc script từ stdin nên nuốt hết chữ, không bao giờ EPIPE.)
+  const tam = thuMucTam('tl-epipe-'); symlinkSync(process.execPath, join(tam, 'claude'))
+  try {
+    const lan = chayClaudeThat({ args: ['--co-khong-ton-tai'], stdin: 'x'.repeat(2_000_000), cwd: tam, env: { PATH: tam } })
+    for await (const _ of lan.dong) { /* không có dòng nào */ }
+    const kq = await lan.xong
+    assert.equal(typeof kq.code, 'number'); assert.notEqual(kq.code, 0)
+  } finally { rmSync(tam, { recursive: true, force: true }) }
+})
+test('worker + spawn thật hỏng (PATH rỗng): câu trả lời kết thúc error có chữ ENOENT, worker không sập', { timeout: 10_000 }, async () => {
+  const rong = thuMucTam('tl-path-')
+  try {
+    const { w, goi } = dung({ chayClaude: (ban) => chayClaudeThat({ ...ban, env: { PATH: rong } }), tuyChon: { hanMs: 5000 } })
+    await w.xuLy(viec())
+    const g = goi.ghi.at(-1); assert.equal(g[2], 'error'); assert.match(g[3], /ENOENT/)
+  } finally { rmSync(rong, { recursive: true, force: true }) }
 })

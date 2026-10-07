@@ -18,14 +18,30 @@ const MIME = { '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadshe
 const TEN_FILE = /^[A-Za-z0-9._-]{1,120}$/ // khớp CHECK của assistant.files.name
 const ngu = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
+const HAN_SIGKILL_MS = 5000 // SIGTERM mà claude không chịu thoát → SIGKILL, để một câu kẹt không giữ chỗ mãi
+
 // Câu hỏi đi qua stdin (không argv). Giữ 2000 ký tự cuối của stderr để báo lỗi khi luồng không có sự kiện `result`.
+// Không bao giờ ném lỗi chưa bắt (sự kiện 'error' không ai nghe làm sập cả worker): claude không chạy được (ENOENT khi không có
+// trong PATH hay thiếu cwd) → `xong` báo { code: 'ENOENT', loi }; EPIPE trên stdin bỏ qua vì kết cục thật do 'close' báo.
+// `xong` chốt đúng một lần và đóng luôn luồng dòng, nên `for await` trên `dong` luôn kết thúc.
+// dung(): SIGTERM; quá HAN_SIGKILL_MS mà tiến trình chưa đóng thì SIGKILL (hẹn giờ unref, xoá khi đóng).
 export function chayClaudeThat({ args, stdin, cwd, env }) {
   const p = spawn('claude', args, { cwd, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
+  const dong = createInterface({ input: p.stdout })
+  let loi = '', daXong = false, henKill = null, chot
+  const xong = new Promise((ok) => {
+    chot = (kq) => { if (daXong) return; daXong = true; clearTimeout(henKill); dong.close(); ok(kq) }
+  })
+  p.stdin.on('error', () => {})
   p.stdin.end(stdin)
-  let loi = ''
   p.stderr.on('data', (d) => { loi = (loi + d).slice(-2000) })
-  return { dong: createInterface({ input: p.stdout }), dung: () => p.kill('SIGTERM'),
-    xong: new Promise((ok) => p.on('close', (code, signal) => ok({ code: code ?? signal, loi }))) }
+  p.on('error', (e) => chot({ code: e.code ?? 'error', loi: String(e.message) }))
+  p.on('close', (code, signal) => chot({ code: code ?? signal, loi }))
+  return { dong, xong, dung: () => {
+    if (daXong) return
+    p.kill('SIGTERM')
+    henKill ??= setTimeout(() => { if (!daXong) p.kill('SIGKILL') }, HAN_SIGKILL_MS).unref()
+  } }
 }
 
 export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, hanMs = 180_000, ghiMoiMs = 1000,
@@ -54,6 +70,8 @@ export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, h
             await db.writeReply(v.reply_id, chu, 'answering', null)
           }
         }
+      } catch (e) { // lỗi giữa luồng (vd ghi dần ném lỗi): hẹn giờ bị xoá ở finally nên PHẢI dừng claude tại đây, không để chạy mồ côi
+        lan.dung(); throw e
       } finally { clearTimeout(hen) }
       ketThucLuong(doc.trangThai(), await lan.xong)
       const tep = readdirSync(ra).filter((f) => MIME[extname(f)] && TEN_FILE.test(f))
