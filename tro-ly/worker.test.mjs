@@ -1,0 +1,110 @@
+// node --test tro-ly/worker.test.mjs : vòng nhận việc của trợ lý — DB giả + claude giả (không mạng, không spawn).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { taoWorker } from './worker.mjs'
+
+const L = (o) => JSON.stringify(o)
+const KQ = (o) => L({ type: 'result', ...o })
+const XONG = [L({ type: 'system', subtype: 'init', session_id: 'S' }),
+  L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Đang tra…' } } }),
+  KQ({ subtype: 'success', is_error: false, result: 'Tháng 9 có 34 đơn.', session_id: 'S' })]
+const viec = (o = {}) => ({ reply_id: 'D1', conversation_id: 'C1', staff_email: 'a@gwt.vn', full_name: 'A', roles: ['work_user'],
+  question: '-- tháng 9 bao nhiêu đơn?', claude_session_id: null, ...o })
+// claude giả: phát các dòng `dong`; chan = treo tới khi bị dừng; truoc(ban) chạy trước khi phát (vd ghi file vào thư mục RA).
+const lanGia = (dong, { chan = false, truoc } = {}) => (ban) => {
+  let mo = null
+  return {
+    dong: (async function* () { if (truoc) truoc(ban); if (chan) { await new Promise((ok) => { mo = ok }); return } yield* dong })(),
+    dung: () => { ban.daDung = true; mo?.() },
+    xong: Promise.resolve({ code: 0, loi: '' }),
+  }
+}
+function dung({ viecs = [viec()], chayClaude = lanGia(XONG), db: dbThem = {} } = {}) {
+  const goi = { ghi: [], phien: [], tep: [], nhan: [], chay: [], thuTu: [] }
+  const db = {
+    claimJobs: async (n) => { goi.thuTu.push('claim'); goi.nhan.push(n); return viecs.splice(0, n) },
+    writeReply: async (...a) => { goi.ghi.push(a); return true },
+    setSession: async (...a) => { goi.phien.push(a) },
+    attachFile: async (...a) => { goi.tep.push(a); return 'F1' },
+    heartbeat: async () => {},
+    releaseStuck: async (phut) => { goi.thuTu.push('release'); goi.phutGo = phut; return 0 },
+    ...dbThem,
+  }
+  const chay = (o) => {
+    const ban = { ...o, mcp: JSON.parse(readFileSync(o.args[o.args.indexOf('--mcp-config') + 1], 'utf8')) }
+    goi.chay.push(ban)
+    return chayClaude(ban)
+  }
+  const goc = mkdtempSync(join(tmpdir(), 'tl-')); mkdirSync(join(goc, 'phien'))
+  const w = taoWorker({ db, chayClaude: chay, toiDa: 2, hanMs: 50, ghiMoiMs: 0, nghiHanMucMs: 60_000, taoUuid: () => 'UUID-MOI',
+    thuMuc: { phien: join(goc, 'phien'), mcp: '/x/tro-ly/mcp.mjs', settings: '/x/settings.json', huongDan: '/x/huong-dan.md' } })
+  return { w, goi }
+}
+
+test('hội thoại mới: tạo phiên (--session-id + setSession), câu hỏi qua STDIN, quyền tài chính theo vai, ghi xong chữ cuối', async () => {
+  const { w, goi } = dung()
+  await w.xuLy(viec())
+  const c = goi.chay[0]
+  assert.deepEqual(goi.phien, [['C1', 'UUID-MOI']]); assert.deepEqual(c.args.slice(1, 3), ['--session-id', 'UUID-MOI'])
+  assert.ok(!c.args.some((a) => a.includes('tháng 9')), 'câu hỏi không nằm trong argv'); assert.ok(c.stdin.endsWith('-- tháng 9 bao nhiêu đơn?'))
+  assert.equal(c.mcp.mcpServers.troly.env.TRO_LY_TAI_CHINH, '0'); assert.deepEqual(c.mcp.mcpServers.troly.args, ['/x/tro-ly/mcp.mjs'])
+  assert.ok(c.cwd.endsWith('phien'))
+  assert.deepEqual(goi.ghi.at(-1), ['D1', 'Tháng 9 có 34 đơn.', 'done', null])
+})
+test('hội thoại cũ → --resume đúng phiên; người có vai tai_chinh → TRO_LY_TAI_CHINH=1', async () => {
+  const { w, goi } = dung()
+  await w.xuLy(viec({ claude_session_id: 'S-CU', roles: ['work_user', 'tai_chinh'] }))
+  assert.deepEqual(goi.chay[0].args.slice(1, 3), ['--resume', 'S-CU']); assert.equal(goi.phien.length, 0)
+  assert.equal(goi.chay[0].mcp.mcpServers.troly.env.TRO_LY_TAI_CHINH, '1')
+})
+test('chữ ghi dần (status answering) trước khi ghi xong', async () => {
+  const { w, goi } = dung()
+  await w.xuLy(viec())
+  assert.deepEqual(goi.ghi[0], ['D1', 'Đang tra…', 'answering', null])
+})
+test('quá hạn giờ (3 phút; ở test 50ms) → dừng claude, ghi error "Quá thời gian"', async () => {
+  const { w, goi } = dung({ chayClaude: lanGia([], { chan: true }) })
+  await w.xuLy(viec())
+  assert.equal(goi.chay[0].daDung, true); const g = goi.ghi.at(-1); assert.equal(g[2], 'error'); assert.match(g[3], /Quá thời gian/)
+})
+test('hết hạn mức gói → error có giờ mở lại + tạm ngừng nhận việc', async () => {
+  const { w, goi } = dung({ chayClaude: lanGia([KQ({ subtype: 'error_during_execution', is_error: true, result: "You've hit your usage limit · resets 3pm" })]) })
+  await w.xuLy(viec())
+  assert.match(goi.ghi.at(-1)[3], /hết lượt/); assert.match(goi.ghi.at(-1)[3], /3pm/)
+  await w.buocVong(); assert.equal(goi.nhan.length, 0, 'đang nghỉ hạn mức → không nhận việc')
+})
+test('mất phiên khi --resume → chạy lại 1 lần với phiên mới, báo "bắt đầu lại ngữ cảnh"', async () => {
+  let lan = 0
+  const matPhien = [KQ({ subtype: 'error_during_execution', is_error: true, result: 'No conversation found with session ID: S-CU' })]
+  const { w, goi } = dung({ chayClaude: (ban) => lanGia(++lan === 1 ? matPhien : XONG)(ban) })
+  await w.xuLy(viec({ claude_session_id: 'S-CU' }))
+  assert.equal(lan, 2); assert.deepEqual(goi.chay[1].args.slice(1, 3), ['--session-id', 'UUID-MOI'])
+  assert.deepEqual(goi.phien, [['C1', 'UUID-MOI']])
+  assert.match(goi.ghi.at(-1)[1], /bắt đầu lại ngữ cảnh/); assert.equal(goi.ghi.at(-1)[2], 'done')
+})
+test('file .xlsx trong thư mục RA → gắn vào câu trả lời; file .json đi kèm bỏ qua', async () => {
+  const truoc = (b) => { const ra = b.mcp.mcpServers.troly.env.TRO_LY_RA
+    writeFileSync(join(ra, 'don-hang-2026-09-2026-09-ab12.xlsx'), 'PK'); writeFileSync(join(ra, 'don-hang-2026-09-2026-09-ab12.json'), '{}') }
+  const { w, goi } = dung({ chayClaude: lanGia(XONG, { truoc }) })
+  await w.xuLy(viec())
+  assert.equal(goi.tep.length, 1)
+  assert.deepEqual(goi.tep[0].slice(0, 3), ['D1', 'don-hang-2026-09-2026-09-ab12.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+  assert.equal(String(goi.tep[0][3]), 'PK')
+})
+test('gắn file lỗi (vd quá 5 MB) → câu trả lời vẫn xong, kèm ghi chú', async () => {
+  const truoc = (b) => writeFileSync(join(b.mcp.mcpServers.troly.env.TRO_LY_RA, 'to.xlsx'), 'PK')
+  const { w, goi } = dung({ chayClaude: lanGia(XONG, { truoc }), db: { attachFile: async () => { throw new Error('value too long') } } })
+  await w.xuLy(viec())
+  const g = goi.ghi.at(-1); assert.equal(g[2], 'done'); assert.match(g[1], /Không gắn được file to\.xlsx/)
+})
+test('khởi động: gỡ câu kẹt TRƯỚC khi nhận việc; mỗi vòng chỉ nhận đủ chỗ trống (tối đa 2)', async () => {
+  const { w, goi } = dung({ chayClaude: lanGia([], { chan: true }),
+    viecs: [viec({ reply_id: 'D1', conversation_id: 'C1' }), viec({ reply_id: 'D2', conversation_id: 'C2' }), viec({ reply_id: 'D3', conversation_id: 'C3' })] })
+  await w.batDau({ lap: false })
+  assert.deepEqual(goi.thuTu, ['release', 'claim']); assert.deepEqual(goi.nhan, [2]); assert.equal(w.dangChay(), 2)
+  assert.equal(goi.phutGo, 0, 'một tiến trình duy nhất → mọi câu answering lúc khởi động đều mồ côi, gỡ hết (KeepAlive khởi động lại sau vài giây)')
+  await w.buocVong(); assert.deepEqual(goi.nhan, [2], 'đầy chỗ → không gọi claimJobs')
+})
