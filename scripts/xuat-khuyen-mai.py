@@ -2,6 +2,8 @@
 
 Bot KHÔNG cầm quyền Google: script này chạy theo lịch (launchd trên Mac mini), đọc sheet CHỈ ĐỌC bằng token ai@gwt.vn, chỉ giữ cột KHÁCH THẤY theo DANH SÁCH TRẮNG (cột lạ/mới, phí sàn, thực nhận, hoa hồng đều bị bỏ).
 Tìm khối tháng theo tiêu đề hàng 4 và cột theo tên hàng 5 (người dùng hay sắp lại cột). Lỗi → giữ file cũ, ghi logs/.
+Cuối file thêm mục "Chương trình lõi Facebook" từ tab "Lõi POU" của sheet "GE - Filter Promotion" (Dũng chốt 2026-10-07).
+Tab đó nằm ở FILE KHÁC: đọc hỏng thì mục lõi ghi "chưa đọc được", bảng CTKM vẫn cập nhật.
 
 Chạy (Mac mini): .venv/bin/python scripts/xuat-khuyen-mai.py   (launchd gọi mỗi 2 giờ, xem mac/cai-launchd.sh)
 Chạy (Windows cũ): <GWT-Marketing-kit>/crawl-data/.venv/Scripts/python.exe scripts/xuat-khuyen-mai.py
@@ -31,6 +33,16 @@ TAB = "Tracking CTKM"
 RA = GOC / "du-lieu" / "khuyen-mai.md"
 SO_THANG = 2  # ponytail: chỉ 2 tháng mới nhất (khối bên trái); tháng cũ hơn không phải "hiện tại"
 
+# Chương trình lõi Facebook: Dũng chốt 2026-10-07 — tab "Lõi POU" (gid dưới đây) của sheet "GE - Filter Promotion" là
+# chương trình lõi trên Facebook. Tab dạng báo giá: hàng tiêu đề có "TÊN LÕI LỌC"…"GIÁ BÁN"; dòng có tên mà không có số là
+# tên máy (mở nhóm); bảng hết ở ô "Ghi chú:" (ô ngay dưới chép nguyên văn); đầu trang báo giá + giới thiệu công ty bỏ.
+# Mở tab theo gid để đổi tên tab không gãy; cột tìm theo tiền tố tiêu đề như bảng CTKM.
+SHEET_LOI = "1R7hV86EW4nUaAQb6Eerz4C_QNKXgEeY6_Ev9h7Tn8M0"
+TAB_LOI_GID = 381671627
+MUC_LOI = "Chương trình lõi Facebook"
+COT_LOI = [("TÊN LÕI LỌC", "ten"), ("TUỔI THỌ", "tuoi_tho"), ("ĐVT", "dvt"), ("GIÁ NIÊM YẾT", "niem_yet"),
+           ("KHUYẾN MÃI", "km"), ("GIÁ BÁN", "gia_ban")]
+
 COT_CHUNG = {"Giá niêm yết": "niem_yet", "Giá Shopee": "gia_shopee", "Kênh": "kenh",
              "Chương trình": "chuong_trinh", "Sản phẩm": "san_pham", "Loại CT": "loai"}
 # Danh sách trắng cột trong khối tháng (so theo tiền tố tên, hàng 5)
@@ -47,6 +59,65 @@ def doc_sheet():
     from google.oauth2.credentials import Credentials
     gc = gspread.authorize(Credentials.from_authorized_user_file(str(duong_token())))
     return gc.open_by_key(SHEET).worksheet(TAB).get_all_values()
+
+
+def doc_loi():
+    import gspread
+    from google.oauth2.credentials import Credentials
+    gc = gspread.authorize(Credentials.from_authorized_user_file(str(duong_token())))
+    sh = gc.open_by_key(SHEET_LOI)
+    ws = sh.get_worksheet_by_id(TAB_LOI_GID)
+    return sh.title, ws.title, ws.get_all_values()
+
+
+def dung_md_loi(v, ten_file, ten_tab):
+    hang = next((i for i, r in enumerate(v[:30]) if any(c.strip().startswith("TÊN LÕI LỌC") for c in r)), None)
+    if hang is None:
+        raise ValueError("tab lõi: không thấy hàng tiêu đề 'TÊN LÕI LỌC'")
+    h = v[hang]
+    cot = {}
+    for j, t in enumerate(h):
+        khop = [m for p, m in COT_LOI if t.strip().startswith(p)]
+        if khop and khop[0] not in cot:
+            cot[khop[0]] = j
+    if not {"ten", "gia_ban"} <= set(cot):
+        raise ValueError(f"tab lõi: hàng tiêu đề thiếu cột {sorted({'ten', 'gia_ban'} - set(cot))}")
+    so = [m for _, m in COT_LOI if m != "ten" and m in cot]
+    ra = [f'## {MUC_LOI} (sheet "{ten_file}", tab "{ten_tab}")', "",
+          "Dũng chốt 2026-10-07: tab này là chương trình lõi trên Facebook. Mỗi dòng ghi đúng tên cột và giá trị ô trong"
+          " sheet; ô trống thì không ghi.", ""]
+    dong_gia = 0
+    for i in range(hang + 1, len(v)):
+        r = v[i]
+        o = {m: gon(r[j]) if j < len(r) else "" for m, j in cot.items()}
+        dau = next((gon(c) for c in r if c.strip()), "")
+        if dau.startswith("Ghi chú"):
+            ghi = [dau]
+            for rr in v[i + 1:]:
+                if not any(c.strip() for c in rr):
+                    break
+                ghi += [gon(c) for c in rr if c.strip()]
+            ra += ["", " ".join(ghi)]
+            break
+        gia = [m for m in so if o[m]]
+        if gia and o["ten"]:
+            ra.append(f"- **{o['ten']}**: " + " · ".join(f"{h[cot[m]].strip()}: {o[m]}" for m in gia))
+            dong_gia += 1
+        elif dau and not gia:
+            ra += ([""] if ra[-1] else []) + [f"### {dau}"]
+    if not dong_gia:
+        raise ValueError("tab lõi: không có dòng giá nào dưới hàng tiêu đề")
+    return "\n".join(ra) + "\n"
+
+
+def phan_loi():
+    """Mục lõi Facebook + lỗi (None nếu ổn). Hỏng thì chỉ mục này báo chưa đọc được — KHÔNG chặn bảng CTKM."""
+    try:
+        ten_file, ten_tab, v = doc_loi()
+        return dung_md_loi(v, ten_file, ten_tab), None
+    except Exception as e:
+        luc = datetime.now().strftime("%H:%M %d/%m/%Y")
+        return f"## {MUC_LOI}\n\nChưa đọc được tab lõi lúc {luc}; bản này không có bảng lõi.\n", f"{type(e).__name__}: {e}"
 
 
 def tach(v):
@@ -124,13 +195,15 @@ def main():
     try:
         v = doc_sheet()
         chung, khoi, bo = tach(v)
-        md = dung_md(v, chung, khoi)
+        loi_md, loi_tab = phan_loi()
+        md = dung_md(v, chung, khoi) + "\n" + loi_md
         RA.parent.mkdir(exist_ok=True)
         tam = RA.with_suffix(".tmp")
         tam.write_text(md, encoding="utf-8")
         os.replace(tam, RA)
-        ghi_log({"ok": True, "thang": [t for t, _ in khoi], "cot_bo": sorted(bo), "dong": md.count("\n- ")})
-        print(f"OK: {RA} | tháng {[t for t, _ in khoi]} | bỏ cột {sorted(bo)}")
+        ghi_log({"ok": True, "thang": [t for t, _ in khoi], "cot_bo": sorted(bo), "dong": md.count("\n- "),
+                 "tab_loi": loi_tab or "ok"})
+        print(f"OK: {RA} | tháng {[t for t, _ in khoi]} | bỏ cột {sorted(bo)} | tab lõi: {loi_tab or 'ok'}")
     except Exception as e:  # giữ file cũ, bot vẫn đọc bản trước + thấy giờ cập nhật cũ
         ghi_log({"ok": False, "loi": f"{type(e).__name__}: {e}"})
         print(f"LỖI: {e}", file=sys.stderr)
