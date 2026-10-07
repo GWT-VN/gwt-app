@@ -65,6 +65,20 @@ test('Khuyến mại: tra cứu nội bộ, chỉ nói đúng chữ trong file �
   assert.doesNotMatch(doc('scripts/xuat-khuyen-mai.py'), /tin nhắn riêng/)
 })
 
+test('Khuyến mại: Shopee đọc trực tiếp TRƯỚC, bảng CTKM xếp thứ 2, có mục lõi Facebook (Dũng chốt 2026-10-07)', () => {
+  // Bản cũ "CHỈ lấy từ file này" → Bắp báo giá ngày thường theo bảng CTKM trong khi Shopee đang bán rẻ hơn (2026-10-07).
+  const c = doc('CLAUDE.md')
+  const dau = c.indexOf('## Khuyến mại'), cuoi = c.indexOf('## Trả lời câu hỏi sản phẩm')
+  assert.ok(dau > 0 && cuoi > dau, 'thiếu mục ## Khuyến mại đứng trước mục sản phẩm')
+  const muc = c.slice(dau, cuoi)
+  const shopee = muc.indexOf('tim_san_pham'), ctkm = muc.indexOf('du-lieu/khuyen-mai.md')
+  assert.ok(shopee > 0 && ctkm > shopee, 'Shopee đọc trực tiếp phải đứng trước bảng CTKM')
+  assert.match(muc, /xem_giam_gia/)
+  assert.doesNotMatch(muc, /CHỈ lấy từ file này/)
+  assert.match(muc, /Lõi POU/)
+  assert.match(doc('scripts/xuat-khuyen-mai.py'), /TAB_LOI_GID = 381671627/)
+})
+
 test('CLAUDE.md có mục Đơn Shopee: dùng lệnh ở #e-com/#ai, kênh khác bảo sang #e-com, không thông tin khách', () => {
   const c = doc('CLAUDE.md')
   assert.match(c, /## Đơn Shopee/)

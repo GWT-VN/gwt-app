@@ -64,6 +64,13 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
   tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
   cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
 - Có gồm deal Hannah Olala (Shopee + FB). Muốn bỏ: lọc theo cột Chương trình trong script.
+- Cuối file thêm mục **Chương trình lõi Facebook**: tab "Lõi POU" (gid 381671627, mở theo gid nên đổi tên tab không gãy)
+  của sheet "GE - Filter Promotion" — Dũng chốt 2026-10-07 tab này là chương trình lõi trên Facebook. Cùng token, cùng lần
+  chạy; ai@gwt.vn phải còn quyền xem sheet đó. Tab hỏng (mất quyền, đổi bố cục) → mục lõi ghi "Chưa đọc được tab lõi",
+  bảng CTKM VẪN cập nhật; lỗi nằm ở trường `tab_loi` của `logs/xuat-khuyen-mai.jsonl`.
+- **Thứ tự nguồn khi Bắp trả lời giá (Dũng chốt 2026-10-07):** Shopee đọc trực tiếp (`tim_san_pham`, `xem_giam_gia`)
+  TRƯỚC, bảng CTKM thứ 2 (quà, voucher riêng, chương trình Shopee lệnh không trả, toàn bộ giá Facebook). Vì: bảng CTKM có
+  lúc chậm hơn giá thật — 07/10/2026 bảng ghi CTD50 ngày thường 20.648.250đ trong khi Shopee đang bán 17.436.300đ.
 
 ## Shopee: bản tin đơn 7h/18h + tra đơn
 
