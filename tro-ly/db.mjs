@@ -13,12 +13,21 @@ export function docUrl() {
   return url
 }
 
-export function taoDb({ url = docUrl() } = {}) {
+// `Pool` chỉ để test thay lớp (mặc định pg.Pool thật) — chạy thật không truyền.
+export function taoDb({ url = docUrl(), Pool = pg.Pool } = {}) {
   const { ssl, canhBao } = cauHinhSsl()
   if (canhBao) process.stderr.write(`[tro-ly] ${canhBao}\n`)
   // URL có sslmode thì pg ghi đè cấu hình ssl → bỏ tham số đó (khuôn truyVanThat của shopee/tri-thuc.mjs).
-  const pool = new pg.Pool({ connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''), max: 3, statement_timeout: 15_000,
-    connectionTimeoutMillis: 10_000, ssl })
+  // query_timeout + keepAlive: TCP nửa mở (mạng chớp, pooler chết im) mà không có giới hạn phía client thì claimJobs treo mãi trong
+  // khi heartbeat (client khác trong pool) vẫn báo "sống" → trợ lý chết lặng. 20 s > statement_timeout 15 s của máy chủ; quá hạn
+  // thì truy vấn báo lỗi và pg-pool bỏ client đó (vòng nhận việc bắt lỗi, 2 giây sau thử lại bằng kết nối mới).
+  const pool = new Pool({ connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''), max: 3, statement_timeout: 15_000,
+    query_timeout: 20_000, keepAlive: true, connectionTimeoutMillis: 10_000, ssl })
+  // Kết nối RẢNH bị đứt (pooler khởi động lại, mạng chớp): pg-pool đã bỏ client hỏng rồi phát 'error' trên pool. Không có người
+  // nghe thì EventEmitter ném lỗi ra khỏi callback socket → CẢ worker chết (launchd bật lại, release_stuck(0) giết các câu đang trả
+  // lời). Chỉ ghi 1 dòng; KHÔNG in client (nó giữ chuỗi kết nối + mật khẩu).
+  pool.on('error', (e) => process.stderr.write(`[tro-ly] ${new Date().toISOString()} kết nối DB rảnh bị đứt (pool đã bỏ nó): ${
+    [e?.code, String(e?.message ?? e)].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 200)}\n`))
   const q = async (sql, ts) => (await pool.query(sql, ts)).rows
   return {
     claimJobs: (n) => q('select * from assistant.claim_jobs($1)', [n]),

@@ -24,14 +24,14 @@ const lanGia = (dong, { chan = false, truoc } = {}) => (ban) => {
   }
 }
 function dung({ viecs = [viec()], chayClaude = lanGia(XONG), db: dbThem = {}, tuyChon = {} } = {}) {
-  const goi = { ghi: [], phien: [], tep: [], nhan: [], chay: [], thuTu: [] }
+  const goi = { ghi: [], phien: [], tep: [], nhan: [], chay: [], thuTu: [], goKet: [] } // goKet = số phút của MỖI lần gọi releaseStuck
   const db = {
     claimJobs: async (n) => { goi.thuTu.push('claim'); goi.nhan.push(n); return viecs.splice(0, n) },
     writeReply: async (...a) => { goi.ghi.push(a); return true },
     setSession: async (...a) => { goi.phien.push(a) },
     attachFile: async (...a) => { goi.tep.push(a); return 'F1' },
-    heartbeat: async () => {},
-    releaseStuck: async (phut) => { goi.thuTu.push('release'); goi.phutGo = phut; return 0 },
+    heartbeat: async () => { goi.thuTu.push('heartbeat') },
+    releaseStuck: async (phut) => { goi.thuTu.push('release'); goi.phutGo = phut; goi.goKet.push(phut); return 0 },
     ...dbThem,
   }
   const chay = (o) => {
@@ -105,7 +105,7 @@ test('khởi động: gỡ câu kẹt TRƯỚC khi nhận việc; mỗi vòng ch
   const { w, goi } = dung({ chayClaude: lanGia([], { chan: true }),
     viecs: [viec({ reply_id: 'D1', conversation_id: 'C1' }), viec({ reply_id: 'D2', conversation_id: 'C2' }), viec({ reply_id: 'D3', conversation_id: 'C3' })] })
   await w.batDau({ lap: false })
-  assert.deepEqual(goi.thuTu, ['release', 'claim']); assert.deepEqual(goi.nhan, [2]); assert.equal(w.dangChay(), 2)
+  assert.deepEqual(goi.thuTu, ['release', 'heartbeat', 'claim']); assert.deepEqual(goi.nhan, [2]); assert.equal(w.dangChay(), 2)
   assert.equal(goi.phutGo, 0, 'một tiến trình duy nhất → mọi câu answering lúc khởi động đều mồ côi, gỡ hết (KeepAlive khởi động lại sau vài giây)')
   await w.buocVong(); assert.deepEqual(goi.nhan, [2], 'đầy chỗ → không gọi claimJobs')
 })
@@ -170,4 +170,53 @@ test('worker + spawn thật hỏng (PATH rỗng): câu trả lời kết thúc e
     await w.xuLy(viec())
     const g = goi.ghi.at(-1); assert.equal(g[2], 'error'); assert.match(g[3], /ENOENT/)
   } finally { rmSync(rong, { recursive: true, force: true }) }
+})
+
+// ── Vá vòng 1 sau review (I2): gỡ câu `answering` bị bỏ rơi ĐỊNH KỲ khi worker vẫn sống — đồng hồ giả, không đợi thật ──
+// Bắt chữ ghi ra stderr cho tới khi gọi tra() (luôn gọi trong finally để không nuốt lỗi của test).
+const batStderr = () => {
+  const goc = process.stderr.write, dong = []
+  process.stderr.write = (s) => { dong.push(String(s)); return true }
+  return { dong, tra: () => { process.stderr.write = goc } }
+}
+const doiHetViec = async (w) => { while (w.dangChay() > 0) await new Promise((ok) => setTimeout(ok, 2)) }
+
+test('gỡ câu kẹt định kỳ: khởi động release(0) → heartbeat → claim; sau đó releaseStuck(10) tối đa 1 lần/60 s, không phải mỗi nhịp 2 s', async () => {
+  let t = 5_000_000
+  const { w, goi } = dung({ viecs: [], tuyChon: { now: () => t, goKetMoiMs: 60_000, goKetPhut: 10 } })
+  t += 90_000 // dựng worker xong mới khởi động chậm 90 s: lần gỡ lúc khởi động phải tính là lần gỡ đầu, không gỡ thêm ngay sau đó
+  await w.batDau({ lap: false })
+  assert.deepEqual(goi.thuTu, ['release', 'heartbeat', 'claim']); assert.deepEqual(goi.goKet, [0])
+  for (const buoc of [2_000, 2_000, 26_000, 29_999]) { t += buoc; await w.buocVong() } // +2 s, +4 s, +30 s, +59,999 s
+  assert.deepEqual(goi.goKet, [0], 'chưa đủ 60 s kể từ lần gỡ lúc khởi động → không gỡ')
+  t += 1; await w.buocVong() // đúng +60 s
+  assert.deepEqual(goi.goKet, [0, 10])
+  for (const buoc of [2_000, 57_999]) { t += buoc; await w.buocVong() } // +62 s, +119,999 s
+  assert.deepEqual(goi.goKet, [0, 10], 'vừa gỡ xong → 60 s sau mới gỡ tiếp')
+  t += 1; await w.buocVong() // +120 s
+  assert.deepEqual(goi.goKet, [0, 10, 10])
+  assert.equal(goi.nhan.length, 1 + 8, 'mọi nhịp (và lúc khởi động) vẫn nhận việc — gỡ không thay cho nhận')
+})
+test('gỡ câu kẹt định kỳ ném lỗi → ghi 1 dòng stderr, VẪN nhận việc, không thử lại mỗi nhịp, buocVong không ném', async () => {
+  let t = 5_000_000; const viecs = [], goiGo = []
+  const { w, goi } = dung({ viecs, tuyChon: { now: () => t, goKetMoiMs: 60_000, goKetPhut: 10, hanMs: 5000 },
+    db: { releaseStuck: async (phut) => { goiGo.push(phut); if (phut !== 0) throw new Error('pooler không trả lời'); return 0 } } })
+  await w.batDau({ lap: false }) // release(0) lúc khởi động chạy bình thường
+  t += 60_000; viecs.push(viec())
+  const bat = batStderr()
+  try { await w.buocVong() } finally { bat.tra() } // không ném
+  assert.deepEqual(goiGo, [0, 10]); assert.equal(goi.nhan.length, 2, 'lỗi gỡ không chặn nhận việc'); assert.equal(w.dangChay(), 1, 'việc vừa nhận đang chạy')
+  const dong = bat.dong.join('').split('\n').filter(Boolean)
+  assert.equal(dong.length, 1, 'đúng 1 dòng stderr'); assert.match(dong[0], /gỡ câu kẹt/); assert.match(dong[0], /pooler không trả lời/)
+  t += 2_000; await w.buocVong()
+  assert.deepEqual(goiGo, [0, 10], 'đã thử ở nhịp trước → 60 s sau mới thử lại, không dội mỗi nhịp 2 s')
+  await doiHetViec(w); assert.equal(goi.ghi.at(-1)[2], 'done', 'việc nhận được vẫn trả lời xong')
+})
+test('gỡ câu kẹt định kỳ vẫn chạy khi đang nghỉ vì hết hạn mức (không nằm sau lối thoát sớm của buocVong)', async () => {
+  let t = 5_000_000
+  const { w, goi } = dung({ chayClaude: lanGia([KQ({ subtype: 'error_during_execution', is_error: true, result: "You've hit your usage limit · resets 3pm" })]),
+    tuyChon: { now: () => t, goKetMoiMs: 60_000, goKetPhut: 10, nghiHanMucMs: 600_000, hanMs: 5000 } })
+  await w.xuLy(viec()) // chạm hạn mức → nghỉ nhận việc 10 phút
+  t += 60_000; await w.buocVong()
+  assert.deepEqual(goi.goKet, [10], 'đang nghỉ vẫn phải gỡ câu kẹt'); assert.equal(goi.nhan.length, 0, 'nhưng vẫn không nhận việc trong lúc nghỉ')
 })

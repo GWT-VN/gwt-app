@@ -4,6 +4,6 @@
   "type": "module",
   "description": "Trợ lý nội bộ ERP: worker gọi claude -p trên Mac mini + MCP chỉ đọc (spec GWT-ERP 2026-10-07)",
   "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test mcp.test.mjs lenh.test.mjs worker.test.mjs" },
+  "scripts": { "test": "node --test mcp.test.mjs lenh.test.mjs worker.test.mjs db.test.mjs" },
   "dependencies": { "@modelcontextprotocol/sdk": "^1.32.0", "pg": "^8.23.1", "zod": "^4.0.0" }
 }

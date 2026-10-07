@@ -3,7 +3,8 @@
 // Mỗi 2 giây nhận việc (tối đa 2 câu cùng lúc). Mỗi câu: claude -p trong phiên riêng của hội thoại, MCP troly chỉ đọc với
 // quyền tài chính của người hỏi trong env, ghi chữ dần ≤ 1 lần/giây, gắn file Excel, quá 3 phút thì dừng. Hết hạn mức gói
 // Max → nghỉ nhận việc 10 phút (không dội liên tục). Khởi động: gỡ câu kẹt từ lần chết trước — release_stuck(0), vì launchd
-// chỉ chạy MỘT tiến trình nên mọi câu answering lúc khởi động đều mồ côi (KeepAlive khởi động lại sau vài giây).
+// chỉ chạy MỘT tiến trình nên mọi câu answering lúc khởi động đều mồ côi (KeepAlive khởi động lại sau vài giây). Khi đang chạy:
+// mỗi 60 giây gọi release_stuck(10) — câu answering quá 10 phút không ai ghi (ghi kết quả lỗi cũng đứt) thì đổi thành lỗi.
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -45,8 +46,8 @@ export function chayClaudeThat({ args, stdin, cwd, env }) {
 }
 
 export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, hanMs = 180_000, ghiMoiMs = 1000,
-  nghiHanMucMs = 600_000, thuMuc, taoUuid = randomUUID, phienBan = '?' }) {
-  let chay = 0, nghiDen = 0
+  nghiHanMucMs = 600_000, goKetMoiMs = 60_000, goKetPhut = 10, thuMuc, taoUuid = randomUUID, phienBan = '?' }) {
+  let chay = 0, nghiDen = 0, lanGoKet = now()
 
   // Một lần chạy claude cho một câu. Thư mục tạm riêng: mcp.json (env quyền của người hỏi) + RA (file xuất).
   async function mot(v, sid, moi) {
@@ -111,7 +112,20 @@ export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, h
     }
   }
 
+  // Câu `answering` bị bỏ rơi KHI worker vẫn sống (ghi kết quả — kể cả ghi lỗi — đứt vì DB/pooler không với tới) thì hội thoại kẹt
+  // BUSY và claim_jobs bỏ qua nó tới lần khởi động sau → gỡ định kỳ. 10 phút vì mỗi lần nhận/ghi đều tăng updated_at (trigger) và việc
+  // đang chạy bị cắt ở hanMs 3 phút (+5 giây SIGKILL): quá 10 phút không động đậy = chắc chắn bị bỏ rơi. Tối đa 1 lần/goKetMoiMs;
+  // đóng dấu giờ TRƯỚC khi gọi nên lỗi cũng không bị thử lại mỗi nhịp 2 giây; lỗi chỉ ghi 1 dòng, không ném, không chặn nhận việc.
+  async function goKetDinhKy() {
+    if (now() - lanGoKet < goKetMoiMs) return
+    lanGoKet = now()
+    try { await db.releaseStuck(goKetPhut) } catch (e) {
+      process.stderr.write(`[tro-ly] ${new Date().toISOString()} gỡ câu kẹt định kỳ lỗi (vẫn nhận việc): ${String(e?.message ?? e).replace(/\s+/g, ' ').slice(0, 200)}\n`)
+    }
+  }
+
   async function buocVong() {
+    await goKetDinhKy() // TRƯỚC lối thoát sớm: đang nghỉ hạn mức hay đầy chỗ vẫn phải gỡ câu kẹt
     if (now() < nghiDen || chay >= toiDa) return
     for (const v of await db.claimJobs(toiDa - chay)) {
       chay++
@@ -121,6 +135,7 @@ export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, h
 
   async function batDau({ lap = true } = {}) {
     await db.releaseStuck(0)
+    lanGoKet = now() // lần gỡ lúc khởi động tính là lần gỡ đầu: gỡ định kỳ đầu tiên sau goKetMoiMs, không gỡ thêm ngay
     await db.heartbeat(phienBan)
     await buocVong()
     if (!lap) return

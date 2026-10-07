@@ -197,5 +197,9 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
 - Giới hạn: 2 câu cùng lúc, 3 phút/câu; hết hạn mức gói Max → nghỉ nhận việc 10 phút. Câu kẹt (tiến trình chết giữa câu)
   → lúc khởi động `release_stuck(0)` đổi thành lỗi "Bị ngắt giữa chừng — hỏi lại" (chỉ một tiến trình worker, nên câu
   `answering` lúc khởi động chắc chắn mồ côi). KHÔNG chạy hai worker cùng lúc.
+- Khi đang chạy, worker gọi thêm `release_stuck(10)` mỗi 60 giây: câu `answering` quá 10 phút không được ghi gì (vd ghi kết quả,
+  kể cả ghi lỗi, đứt vì DB/pooler không với tới) cũng đổi thành lỗi ấy, để hội thoại khỏi kẹt "BUSY" tới lần khởi động sau.
+  Gỡ lỗi chỉ ghi 1 dòng log `gỡ câu kẹt định kỳ lỗi`, không chặn nhận việc. Dòng log `kết nối DB rảnh bị đứt` = pooler/mạng
+  chớp: pool tự bỏ kết nối hỏng và dùng kết nối mới, không cần làm gì. Truy vấn quá 20 giây (TCP nửa mở) bị cắt, 2 giây sau thử lại.
 - Quyền: vào màn = vai `work_user`; thực nhận/phí Shopee = vai `tai_chinh` (worker đọc `staff.roles` lúc nhận việc, truyền
   env `TRO_LY_TAI_CHINH` cho MCP — Claude không đổi được).
