@@ -23,7 +23,8 @@ function danhDauLoi(st, loi) {
 }
 
 export function taoDocLuong() {
-  const st = { chu: '', chuCuoi: null, sessionId: null, xong: false, loi: null, hetHanMuc: false, matPhien: false, moLai: null }
+  // chuTruocTin = chữ trước tin nhắn đang stream; tinCoCongCu = tin đó có gọi công cụ (client) → dùng khi đối chiếu result lúc xong.
+  const st = { chu: '', chuTruocTin: '', tinCoCongCu: false, chuCuoi: null, sessionId: null, xong: false, loi: null, hetHanMuc: false, matPhien: false, moLai: null }
   // Mỗi khối chữ mới (tin nhắn kế tiếp sau lần gọi công cụ, hoặc khối chữ thứ hai trong cùng tin) cách khối trước đúng MỘT dòng trống.
   // Ghi dần và ghi xong cùng đọc `st.chu` này nên chữ người dùng đã thấy lúc stream không bị dàn lại khi xong.
   const tachKhoi = () => { if (st.chu && !st.chu.endsWith('\n\n')) st.chu = `${st.chu.trimEnd()}\n\n` }
@@ -35,7 +36,9 @@ export function taoDocLuong() {
     if (e.type === 'stream_event') {
       const ev = e.event || {}
       if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') st.chu += String(ev.delta.text ?? '')
-      else if (ev.type === 'message_start' || (ev.type === 'content_block_start' && ev.content_block?.type === 'text')) tachKhoi()
+      else if (ev.type === 'message_start') { tachKhoi(); st.chuTruocTin = st.chu; st.tinCoCongCu = false }
+      else if (ev.type === 'content_block_start' && ev.content_block?.type === 'text') tachKhoi()
+      else if (ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use') st.tinCoCongCu = true
     } else if (e.type === 'result') {
       st.xong = true
       st.chuCuoi = typeof e.result === 'string' ? e.result : null
@@ -58,7 +61,17 @@ export function ketThucLuong(st, { code, loi }) {
 // đều dùng chữ này. KHÔNG lấy `result.result` làm chữ xong: đo thật (Task 0 + review cuối 2026-10-07) nó chỉ là chữ của tin nhắn CUỐI →
 // bảng đã chạy ra màn hình biến mất khi xong và mỗi lần tải lại. Chỉ khi không có text_delta nào (luồng không phát từng phần) mới rơi về
 // `result.result`, và chỉ khi xong không lỗi (lỗi: `result` là chữ lỗi, đã vào st.loi).
-export const chuHienThi = (st) => st.chu.trim() || (st.xong && !st.loi && st.chuCuoi ? st.chuCuoi : '')
+// Đối chiếu lúc xong: Claude Code tự rơi sang gọi KHÔNG stream khi luồng lỗi/treo → tin đó không có text_delta. Chữ đã stream không kết
+// thúc bằng `result.result` thì: tin stream cuối dừng ở lần gọi công cụ → tin cuối chưa hề stream → nối vào; ngược lại tin cuối stream
+// dở → thay đoạn dở bằng bản đủ. Bình thường (kết thúc khớp) chữ giữ nguyên như đã stream.
+export function chuHienThi(st) {
+  const chu = st.chu.trim()
+  const cuoi = st.xong && !st.loi && st.chuCuoi ? st.chuCuoi.trim() : ''
+  if (!cuoi || chu.endsWith(cuoi)) return chu || cuoi
+  if (st.tinCoCongCu) return chu ? `${chu}\n\n${cuoi}` : cuoi
+  const truoc = st.chuTruocTin.trim()
+  return truoc ? `${truoc}\n\n${cuoi}` : cuoi
+}
 
 const p2 = (n) => String(n).padStart(2, '0')
 const gioVN = (ms) => { // tự định dạng, không phụ thuộc ICU; Việt Nam không đổi giờ mùa hè

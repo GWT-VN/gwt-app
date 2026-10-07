@@ -64,6 +64,22 @@ test('hai khối chữ trong CÙNG một tin nhắn (chữ → công cụ → ch
   d.dong(L({ type: 'result', subtype: 'success', is_error: false, result: 'Kết quả: 3 đơn.' }))
   assert.equal(chuHienThi(d.trangThai()), 'Để mình tra.\n\nKết quả: 3 đơn.')
 })
+test('claude rơi sang chế độ KHÔNG stream giữa lượt: tin cuối không về qua text_delta → xong lấy bản đủ trong result, không lưu cụt', () => {
+  // Claude Code tự rơi sang gọi không stream khi luồng lỗi/treo ("Error streaming, falling back to non-streaming mode"): tin đó chỉ về
+  // dưới dạng sự kiện `assistant` trọn vẹn, KHÔNG có text_delta — mà `result.result` vẫn là chữ đủ của tin cuối (review cuối, vòng sửa).
+  const tinKhongStream = (text) => L({ type: 'assistant', message: { id: 'msg_2', role: 'assistant', content: [{ type: 'text', text }] } })
+  const xong = (text) => L({ type: 'result', subtype: 'success', is_error: false, result: text })
+  // (B) tin cuối CHỈ về qua đường không stream, sau lần gọi công cụ → nối sau khối đã stream
+  const b = docDong([...tinNhan(khoiChu(0, 'Để mình tra.'), khoiCongCu(1, 'mcp__troly__bao_cao_ban_hang')), ketQuaCongCu,
+    tinKhongStream('Tháng 9 có 34 đơn.'), xong('Tháng 9 có 34 đơn.')])
+  assert.equal(chuHienThi(b.trangThai()), 'Để mình tra.\n\nTháng 9 có 34 đơn.')
+  // (A) tin cuối stream DỞ rồi rơi sang không stream → thay đoạn dở bằng bản đủ, giữ các khối trước
+  const a = docDong([...tinNhan(khoiChu(0, 'Để mình tra.'), khoiCongCu(1, 'mcp__troly__bao_cao_ban_hang')), ketQuaCongCu,
+    SE({ type: 'message_start', message: { role: 'assistant', content: [] } }),
+    SE({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }), chuDelta('Tháng 9 có 3'),
+    tinKhongStream('Tháng 9 có 34 đơn.'), xong('Tháng 9 có 34 đơn.')])
+  assert.equal(chuHienThi(a.trangThai()), 'Để mình tra.\n\nTháng 9 có 34 đơn.')
+})
 test('không có text_delta nào → xong rơi về result.result; lỗi thì không lấy chữ lỗi làm câu trả lời', () => {
   const ok = docDong([L({ type: 'result', subtype: 'success', is_error: false, result: 'Tháng 9 có 34 đơn.' })]).trangThai()
   assert.equal(chuHienThi(ok), 'Tháng 9 có 34 đơn.')
