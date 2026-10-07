@@ -24,6 +24,9 @@ function danhDauLoi(st, loi) {
 
 export function taoDocLuong() {
   const st = { chu: '', chuCuoi: null, sessionId: null, xong: false, loi: null, hetHanMuc: false, matPhien: false, moLai: null }
+  // Mỗi khối chữ mới (tin nhắn kế tiếp sau lần gọi công cụ, hoặc khối chữ thứ hai trong cùng tin) cách khối trước đúng MỘT dòng trống.
+  // Ghi dần và ghi xong cùng đọc `st.chu` này nên chữ người dùng đã thấy lúc stream không bị dàn lại khi xong.
+  const tachKhoi = () => { if (st.chu && !st.chu.endsWith('\n\n')) st.chu = `${st.chu.trimEnd()}\n\n` }
   function dong(line) {
     let e
     try { e = JSON.parse(line) } catch { return st }
@@ -32,7 +35,7 @@ export function taoDocLuong() {
     if (e.type === 'stream_event') {
       const ev = e.event || {}
       if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') st.chu += String(ev.delta.text ?? '')
-      else if (ev.type === 'message_start' && st.chu && !st.chu.endsWith('\n\n')) st.chu = `${st.chu.trimEnd()}\n\n`
+      else if (ev.type === 'message_start' || (ev.type === 'content_block_start' && ev.content_block?.type === 'text')) tachKhoi()
     } else if (e.type === 'result') {
       st.xong = true
       st.chuCuoi = typeof e.result === 'string' ? e.result : null
@@ -51,8 +54,11 @@ export function ketThucLuong(st, { code, loi }) {
   return st
 }
 
-// Đang chạy: chữ gom dần (gồm câu dẫn trước khi gọi công cụ). Xong không lỗi: chữ cuối (`result`) gọn hơn.
-export const chuHienThi = (st) => (st.xong && !st.loi && st.chuCuoi ? st.chuCuoi : st.chu.trim())
+// Chữ người hỏi thấy = MỌI khối chữ của trợ lý đã stream (gồm bảng/câu dẫn trước lần gọi công cụ), theo thứ tự, trim. Đang chạy lẫn lúc xong
+// đều dùng chữ này. KHÔNG lấy `result.result` làm chữ xong: đo thật (Task 0 + review cuối 2026-10-07) nó chỉ là chữ của tin nhắn CUỐI →
+// bảng đã chạy ra màn hình biến mất khi xong và mỗi lần tải lại. Chỉ khi không có text_delta nào (luồng không phát từng phần) mới rơi về
+// `result.result`, và chỉ khi xong không lỗi (lỗi: `result` là chữ lỗi, đã vào st.loi).
+export const chuHienThi = (st) => st.chu.trim() || (st.xong && !st.loi && st.chuCuoi ? st.chuCuoi : '')
 
 const p2 = (n) => String(n).padStart(2, '0')
 const gioVN = (ms) => { // tự định dạng, không phụ thuộc ICU; Việt Nam không đổi giờ mùa hè

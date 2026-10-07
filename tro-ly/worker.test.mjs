@@ -9,8 +9,9 @@ import { taoWorker, chayClaudeThat } from './worker.mjs'
 
 const L = (o) => JSON.stringify(o)
 const KQ = (o) => L({ type: 'result', ...o })
+// Luồng THẬT (fixtures/stream-mau.jsonl): chữ của tin cuối VỪA đi qua text_delta VỪA nằm trong result.result.
 const XONG = [L({ type: 'system', subtype: 'init', session_id: 'S' }),
-  L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Đang tra…' } } }),
+  L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Tháng 9 có 34 đơn.' } } }),
   KQ({ subtype: 'success', is_error: false, result: 'Tháng 9 có 34 đơn.', session_id: 'S' })]
 const viec = (o = {}) => ({ reply_id: 'D1', conversation_id: 'C1', staff_email: 'a@gwt.vn', full_name: 'A', roles: ['work_user'],
   question: '-- tháng 9 bao nhiêu đơn?', claude_session_id: null, ...o })
@@ -64,7 +65,8 @@ test('hội thoại cũ → --resume đúng phiên; người có vai tai_chinh �
 test('chữ ghi dần (status answering) trước khi ghi xong', async () => {
   const { w, goi } = dung()
   await w.xuLy(viec())
-  assert.deepEqual(goi.ghi[0], ['D1', 'Đang tra…', 'answering', null])
+  assert.deepEqual(goi.ghi[0], ['D1', 'Tháng 9 có 34 đơn.', 'answering', null])
+  assert.deepEqual(goi.ghi.map((g) => g[2]), ['answering', 'done'])
 })
 test('quá hạn giờ (3 phút; ở test 50ms) → dừng claude, ghi error "Quá thời gian"', async () => {
   const { w, goi } = dung({ chayClaude: lanGia([], { chan: true }) })
@@ -135,13 +137,46 @@ test('ghi dần ≤ 1 lần/giây: nhiều đoạn chữ trong cùng 1 giây ch�
       t += 300; yield dongChu(' hai')      // +300 ms  → bỏ qua
       t += 300; yield dongChu(' ba')       // +600 ms  → bỏ qua
       t += 500; yield dongChu(' bốn')      // +1100 ms → ghi lần 2 (đã qua 1 giây kể từ lần ghi đầu)
-      t += 100; yield dongChu(' năm')      // +1200 ms → bỏ qua (mới 100 ms sau lần ghi 2)
-      yield KQ({ subtype: 'success', is_error: false, result: 'Một hai ba bốn năm.', session_id: 'S' })
+      t += 100; yield dongChu(' năm.')     // +1200 ms → bỏ qua (mới 100 ms sau lần ghi 2)
+      yield KQ({ subtype: 'success', is_error: false, result: 'Một hai ba bốn năm.', session_id: 'S' }) // luồng thật: result = đúng chữ đã stream
     })(), dung: () => { ban.daDung = true }, xong: Promise.resolve({ code: 0, loi: '' }) })
   const { w } = dung({ chayClaude, tuyChon: { now: () => t, ghiMoiMs: 1000, hanMs: 5000 },
     db: { writeReply: async (id, chu, trangThai) => { ghi.push([t - 1_000_000, chu, trangThai]); return true } } })
   await w.xuLy(viec())
   assert.deepEqual(ghi, [[0, 'Một', 'answering'], [1100, 'Một hai ba bốn', 'answering'], [1200, 'Một hai ba bốn năm.', 'done']])
+})
+// ── Vá review cuối (I1): chữ lưu cuối = MỌI khối chữ đã stream (người dùng đã thấy chúng), không phải result.result (= chỉ tin CUỐI) ──
+const SE = (event) => L({ type: 'stream_event', event })
+const tinMoi = () => SE({ type: 'message_start', message: { role: 'assistant', content: [] } })
+const hetTin = () => SE({ type: 'message_stop' })
+const khoiChu = (index, ...doan) => [SE({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } }), ...doan.map(dongChu), SE({ type: 'content_block_stop', index })]
+const khoiCongCu = (index, name) => [SE({ type: 'content_block_start', index, content_block: { type: 'tool_use', id: 'toolu_1', name, input: {} } }),
+  SE({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: '{"tu_thang":"09/2026"}' } }), SE({ type: 'content_block_stop', index })]
+const ketQuaCongCu = L({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' }] } })
+const BANG = '| Tháng | Đơn |\n|---|---|\n| 09/2026 | 34 |'
+
+test('chữ → gọi công cụ → chữ: ghi dần luôn là tiền tố của chữ xong (không giật lại), chữ xong giữ CẢ HAI khối (result chỉ là tin cuối)', async () => {
+  const dong = [L({ type: 'system', subtype: 'init', session_id: 'S' }),
+    tinMoi(), ...khoiChu(0, BANG, '\n\nMình xuất thêm ', 'file Excel.'), ...khoiCongCu(1, 'mcp__troly__xuat_don_hang'), hetTin(),
+    ketQuaCongCu, L({ type: 'system', subtype: 'status', status: 'requesting' }),
+    tinMoi(), ...khoiChu(0, 'Đã tạo file — ', 'bấm Tải về bên dưới.'), hetTin(),
+    KQ({ subtype: 'success', is_error: false, result: 'Đã tạo file — bấm Tải về bên dưới.', session_id: 'S' })]
+  const { w, goi } = dung({ chayClaude: lanGia(dong) })
+  await w.xuLy(viec())
+  const day = `${BANG}\n\nMình xuất thêm file Excel.\n\nĐã tạo file — bấm Tải về bên dưới.`
+  assert.deepEqual(goi.ghi.at(-1), ['D1', day, 'done', null])
+  const dan = goi.ghi.slice(0, -1)
+  assert.ok(dan.length >= 2 && dan.every((g) => g[2] === 'answering'), 'có ghi dần trước khi ghi xong')
+  for (const g of dan) assert.ok(day.startsWith(g[1]), `ghi dần phải là tiền tố của chữ xong: ${JSON.stringify(g[1])}`)
+  assert.equal(dan.at(-1)[1], day, 'khối sau đã ghi dần kèm đúng dòng trống ngăn cách — ghi xong không đổi một ký tự nào')
+})
+test('quá hạn giờ sau khi đã stream chữ → câu error vẫn giữ chữ đã stream (đường lỗi không tệ đi)', async () => {
+  const treoSauChu = (ban) => { let mo = null
+    return { dong: (async function* () { yield tinMoi(); yield* khoiChu(0, 'Đang tra số liệu'); await new Promise((ok) => { mo = ok }) })(),
+      dung: () => { ban.daDung = true; mo?.() }, xong: Promise.resolve({ code: 0, loi: '' }) } }
+  const { w, goi } = dung({ chayClaude: treoSauChu })
+  await w.xuLy(viec())
+  assert.deepEqual(goi.ghi.at(-1).slice(0, 3), ['D1', 'Đang tra số liệu', 'error']); assert.match(goi.ghi.at(-1)[3], /Quá thời gian/)
 })
 test('spawn thật: claude không có trong PATH → xong báo ENOENT, luồng dòng vẫn kết thúc, tiến trình không sập', { timeout: 10_000 }, async () => {
   const tam = thuMucTam('tl-enoent-'); const rong = join(tam, 'rong'); mkdirSync(rong)

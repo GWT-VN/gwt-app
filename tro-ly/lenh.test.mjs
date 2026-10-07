@@ -8,7 +8,17 @@ const O = { sessionId: '11111111-1111-4111-8111-111111111111', mcpPath: '/r/mcp.
 const L = (o) => JSON.stringify(o)
 const FX = (f) => new URL(`./fixtures/${f}`, import.meta.url)
 const docFixture = (f) => { const d = taoDocLuong(); for (const dong of readFileSync(FX(f), 'utf8').split('\n').filter(Boolean)) d.dong(dong); return d.trangThai() }
-const chuDelta = (text) => L({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+const SE = (event) => L({ type: 'stream_event', event })
+const chuDelta = (text) => SE({ type: 'content_block_delta', delta: { type: 'text_delta', text } })
+// Luồng THẬT (đo Task 0, xem fixtures/): mỗi tin nhắn trợ lý = message_start → khối chữ (content_block_start text → text_delta… → stop)
+// → [khối công cụ] → message_stop; kết quả công cụ về là sự kiện `user`; tin kế tiếp lại message_start. text_delta của tin CUỐI vẫn đi
+// qua luồng, còn `result.result` chỉ là chữ của tin CUỐI.
+const khoiChu = (index, ...doan) => [SE({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } }), ...doan.map(chuDelta), SE({ type: 'content_block_stop', index })]
+const khoiCongCu = (index, name) => [SE({ type: 'content_block_start', index, content_block: { type: 'tool_use', id: 'toolu_1', name, input: {} } }),
+  SE({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: '{"tu_thang":"09/2026"}' } }), SE({ type: 'content_block_stop', index })]
+const tinNhan = (...khoi) => [SE({ type: 'message_start', message: { role: 'assistant', content: [] } }), ...khoi.flat(), SE({ type: 'message_stop' })]
+const ketQuaCongCu = L({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' }] } })
+const docDong = (dong) => { const d = taoDocLuong(); for (const l of dong) d.dong(l); return d }
 
 test('hội thoại mới → --session-id, cũ → --resume; khoá cờ an toàn; câu hỏi KHÔNG nằm trong argv', () => {
   const moi = thamSoClaude({ ...O, moi: true }), cu = thamSoClaude({ ...O, moi: false })
@@ -20,10 +30,10 @@ test('hội thoại mới → --session-id, cũ → --resume; khoá cờ an toà
   assert.equal(v('--append-system-prompt-file'), O.huongDanPath); assert.equal(v('--mcp-config'), O.mcpPath); assert.equal(v('--settings'), O.settingsPath)
   assert.equal(moi.length, 23) // không có phần tử thừa (vd câu hỏi lọt vào argv)
 })
-test('đọc luồng: gom text_delta, lấy session_id; result success → chữ cuối', () => {
+test('đọc luồng: gom text_delta, lấy session_id; result success KHÔNG đổi chữ người dùng đã thấy', () => {
   const d = taoDocLuong()
-  d.dong(L({ type: 'system', subtype: 'init', session_id: 'S1' })); d.dong(chuDelta('Chào ')); d.dong(chuDelta('bạn'))
-  assert.equal(chuHienThi(d.trangThai()), 'Chào bạn')
+  d.dong(L({ type: 'system', subtype: 'init', session_id: 'S1' })); d.dong(chuDelta('Chào ')); d.dong(chuDelta('bạn!'))
+  assert.equal(chuHienThi(d.trangThai()), 'Chào bạn!')
   d.dong(L({ type: 'result', subtype: 'success', is_error: false, result: 'Chào bạn!', session_id: 'S1' }))
   const st = d.trangThai()
   assert.equal(st.sessionId, 'S1'); assert.equal(st.xong, true); assert.equal(st.loi, null); assert.equal(chuHienThi(st), 'Chào bạn!')
@@ -34,6 +44,37 @@ test('dòng hỏng / sự kiện lạ không làm vỡ; lượt mới sau khi g�
   d.dong(L({ type: 'stream_event', event: { type: 'message_start' } })); d.dong(chuDelta('Để mình tra.'))
   d.dong(L({ type: 'stream_event', event: { type: 'message_start' } })); d.dong(chuDelta('Kết quả: 3 đơn.'))
   assert.equal(chuHienThi(d.trangThai()), 'Để mình tra.\n\nKết quả: 3 đơn.')
+})
+// Vá review cuối (I1): chữ lưu cuối từng là `result.result` = chỉ tin CUỐI → bảng đã stream ra màn hình biến mất khi xong / tải lại.
+test('chữ → gọi công cụ → chữ: xong giữ CẢ HAI khối, cách nhau dòng trống, giống hệt chữ đã stream (result chỉ là tin cuối)', () => {
+  const bang = '| Tháng | Đơn |\n|---|---|\n| 09/2026 | 34 |'
+  const d = docDong([L({ type: 'system', subtype: 'init', session_id: 'S1' }),
+    ...tinNhan(khoiChu(0, bang, '\n\nMình xuất thêm ', 'file Excel.'), khoiCongCu(1, 'mcp__troly__xuat_don_hang')),
+    ketQuaCongCu, L({ type: 'system', subtype: 'status', status: 'requesting' }),
+    ...tinNhan(khoiChu(0, 'Đã tạo file — ', 'bấm Tải về bên dưới.'))])
+  const dangChay = chuHienThi(d.trangThai())
+  assert.equal(dangChay, `${bang}\n\nMình xuất thêm file Excel.\n\nĐã tạo file — bấm Tải về bên dưới.`)
+  d.dong(L({ type: 'result', subtype: 'success', is_error: false, result: 'Đã tạo file — bấm Tải về bên dưới.', session_id: 'S1' }))
+  assert.equal(d.trangThai().xong, true); assert.equal(d.trangThai().loi, null)
+  assert.equal(chuHienThi(d.trangThai()), dangChay, 'xong không được đổi chữ người dùng đã thấy lúc stream')
+})
+test('hai khối chữ trong CÙNG một tin nhắn (chữ → công cụ → chữ, không có message_start giữa) vẫn cách nhau dòng trống', () => {
+  const d = docDong(tinNhan(khoiChu(0, 'Để mình tra.'), khoiCongCu(1, 'WebSearch'), khoiChu(2, 'Kết quả: 3 đơn.')))
+  assert.equal(chuHienThi(d.trangThai()), 'Để mình tra.\n\nKết quả: 3 đơn.')
+  d.dong(L({ type: 'result', subtype: 'success', is_error: false, result: 'Kết quả: 3 đơn.' }))
+  assert.equal(chuHienThi(d.trangThai()), 'Để mình tra.\n\nKết quả: 3 đơn.')
+})
+test('không có text_delta nào → xong rơi về result.result; lỗi thì không lấy chữ lỗi làm câu trả lời', () => {
+  const ok = docDong([L({ type: 'result', subtype: 'success', is_error: false, result: 'Tháng 9 có 34 đơn.' })]).trangThai()
+  assert.equal(chuHienThi(ok), 'Tháng 9 có 34 đơn.')
+  const loi = docDong([L({ type: 'result', subtype: 'error_during_execution', is_error: true, result: "You've hit your usage limit · resets 3pm" })]).trangThai()
+  assert.equal(chuHienThi(loi), '')
+})
+test('result lỗi sau khi đã stream: vẫn giữ chữ đã stream (đường lỗi không tệ đi)', () => {
+  const st = docDong([...tinNhan(khoiChu(0, 'Đang tra…'), khoiCongCu(1, 'mcp__troly__tra_don')), ketQuaCongCu,
+    ...tinNhan(khoiChu(0, 'Số liệu tháng 9:')),
+    L({ type: 'result', subtype: 'error_during_execution', is_error: true, result: "You've hit your usage limit · resets 3pm" })]).trangThai()
+  assert.equal(st.hetHanMuc, true); assert.equal(chuHienThi(st), 'Đang tra…\n\nSố liệu tháng 9:')
 })
 test('result lỗi: nhận ra hết hạn mức (+ giờ mở lại) và mất phiên', () => {
   const a = taoDocLuong(); a.dong(L({ type: 'result', subtype: 'error_during_execution', is_error: true, result: "You've hit your usage limit · resets 3pm" }))
@@ -53,6 +94,8 @@ test('fixture thật (Task 0): lượt 1 trả lời, lượt resume nhớ ngữ
   const a = docFixture('stream-mau.jsonl'), b = docFixture('stream-mau-resume.jsonl')
   for (const st of [a, b]) { assert.equal(st.xong, true); assert.equal(st.loi, null); assert.ok(st.sessionId) }
   assert.match(chuHienThi(a), /42/); assert.match(chuHienThi(b), /17|25|cộng/)
+  // Luồng thật: chữ tin cuối VỪA đi qua text_delta VỪA nằm trong result → chữ hiển thị = đúng chữ đã stream, từng ký tự.
+  assert.equal(chuHienThi(a), a.chuCuoi); assert.equal(chuHienThi(b), b.chuCuoi)
 })
 test('fixture thật (Task 0): --resume phiên không tồn tại → nhận ra mất phiên', { skip: !existsSync(FX('stream-mat-phien.err')) }, () => {
   const st = ketThucLuong(docFixture('stream-mat-phien.jsonl'), { code: 1, loi: readFileSync(FX('stream-mat-phien.err'), 'utf8') })
