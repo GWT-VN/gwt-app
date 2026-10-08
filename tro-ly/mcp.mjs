@@ -25,7 +25,7 @@ const luonDuoc = async () => true
 const khongDiscord = { layTin: async () => null, botId: async () => '' }
 
 export function taoServerTroLy({ khach = taoKhach(), coWiki = process.env.TRO_LY_WIKI === '1',
-  triThuc = taoTriThuc({ truyVan: truyVanThat(), coWiki }), shopee = process.env.TRO_LY_SHOPEE === '1',
+  truyVan = truyVanThat(), triThuc = taoTriThuc({ truyVan, coWiki }), shopee = process.env.TRO_LY_SHOPEE === '1',
   taiChinh = process.env.TRO_LY_TAI_CHINH === '1', ra = process.env.TRO_LY_RA || '',
   docKhuyenMai = docKhuyenMaiThat, kho } = {}) {
   const s = new McpServer({ name: 'troly', version: '1.0.0' })

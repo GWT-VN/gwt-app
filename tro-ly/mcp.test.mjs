@@ -54,6 +54,26 @@ test('xuất Excel: file .xlsx nằm trong thư mục RA của lần chạy; kh�
   assert.ok(readdirSync(ra).some((f) => /^don-hang-2026-07-2026-07-[0-9a-f]{4}\.xlsx$/.test(f)), readdirSync(ra).join(','))
   assert.match(t, /KHÔNG có cột tiền/); assert.match(t, /Tải về/); assert.ok(!/reply|chat_id|Discord|\/xuat\//i.test(t), t)
 })
+// DB giả tối thiểu cho taoTriThuc THẬT (không mock triThuc) — 1 bài wiki + 1 bài thường; lọc slug như SQL thật.
+const DOCS_GIA = [{ slug: 'wiki/kien-thuc-nen/clo-du', title: 'Clo dư', hang: 'A', thay_boi: null, content_md: 'clo du wiki' },
+  { slug: 'ky-thuat/loi-loc', title: 'Lõi lọc', hang: null, thay_boi: null, content_md: 'clo du ky thuat' }]
+const truyVanGia = async (sql, ts = []) =>
+  /from chatbot\.knowledge_docs/.test(sql) ? DOCS_GIA.filter((d) => !/slug = \$1/.test(sql) || d.slug === ts[0]) : []
+test('env TRO_LY_WIKI → triThuc mặc định (THẬT): chưa đặt → không đọc/không tìm thấy bài wiki; "1" → được', async () => {
+  const cu = process.env.TRO_LY_WIKI
+  try {
+    delete process.env.TRO_LY_WIKI
+    const cam = await noi({ triThuc: undefined, truyVan: truyVanGia })
+    assert.match(await goi(cam, 'doc_tai_lieu', { ma: 'wiki/kien-thuc-nen/clo-du' }), /chưa có quyền đọc bài Wiki/)
+    const t = await goi(cam, 'tim_tri_thuc', { tu_khoa: 'clo du' })
+    assert.match(t, /ky-thuat\/loi-loc/); assert.doesNotMatch(t, /wiki\//)
+    process.env.TRO_LY_WIKI = '1'
+    const duoc = await noi({ triThuc: undefined, truyVan: truyVanGia })
+    assert.match(await goi(duoc, 'doc_tai_lieu', { ma: 'wiki/kien-thuc-nen/clo-du' }), /clo du wiki/)
+  } finally {
+    if (cu === undefined) delete process.env.TRO_LY_WIKI; else process.env.TRO_LY_WIKI = cu
+  }
+})
 test('khuyến mại + tri thức đi qua đúng nguồn', async () => {
   const c = await noi({ taiChinh: false, ra: mkdtempSync(join(tmpdir(), 'ra-')) })
   assert.equal(await goi(c, 'doc_khuyen_mai'), 'Bảng khuyến mại')
