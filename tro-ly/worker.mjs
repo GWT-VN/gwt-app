@@ -55,8 +55,11 @@ export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, h
     try {
       const ra = join(lanDir, 'ra'); mkdirSync(ra)
       const mcpPath = join(lanDir, 'mcp.json')
+      // Quyền của NGƯỜI HỎI theo staff.roles (claim_jobs) — không bao giờ lấy từ lời nhắn. Home của ERP mở cho mọi staff đang
+      // hoạt động (spec GWT-ERP 2026-10-08 §4): mcp.mjs gác bài Wiki theo TRO_LY_WIKI, đơn/báo cáo Shopee theo TRO_LY_SHOPEE.
+      const co = (vai) => ((v.roles || []).includes(vai) ? '1' : '0')
       writeFileSync(mcpPath, JSON.stringify({ mcpServers: { troly: { command: 'node', args: [thuMuc.mcp], // 'node' qua PATH: brew nâng node thì execPath cũ mất (2026-10-08)
-        env: { TRO_LY_TAI_CHINH: (v.roles || []).includes('tai_chinh') ? '1' : '0', TRO_LY_RA: ra } } } }))
+        env: { TRO_LY_TAI_CHINH: co('tai_chinh'), TRO_LY_WIKI: co('wiki_reader'), TRO_LY_SHOPEE: co('work_user'), TRO_LY_RA: ra } } } }))
       const lan = chayClaude({ args: thamSoClaude({ sessionId: sid, moi, mcpPath, settingsPath: thuMuc.settings, huongDanPath: thuMuc.huongDan }),
         stdin: cauHoiCoNguCanh(v, now()), cwd: thuMuc.phien, env: {} })
       const doc = taoDocLuong()

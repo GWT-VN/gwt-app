@@ -65,6 +65,17 @@ test('hội thoại cũ → --resume đúng phiên; người có vai tai_chinh �
   assert.deepEqual(goi.chay[0].args.slice(1, 3), ['--resume', 'S-CU']); assert.equal(goi.phien.length, 0)
   assert.equal(goi.chay[0].mcp.mcpServers.troly.env.TRO_LY_TAI_CHINH, '1')
 })
+test('cờ quyền theo vai của người hỏi (spec ERP 2026-10-08 §4): không vai → cả ba "0"; wiki_reader → TRO_LY_WIKI; work_user → TRO_LY_SHOPEE', async () => {
+  const co = async (roles) => {
+    const { w, goi } = dung(); await w.xuLy(viec({ roles }))
+    const e = goi.chay[0].mcp.mcpServers.troly.env
+    return [e.TRO_LY_TAI_CHINH, e.TRO_LY_WIKI, e.TRO_LY_SHOPEE]
+  }
+  assert.deepEqual(await co([]), ['0', '0', '0'])
+  assert.deepEqual(await co(null), ['0', '0', '0']) // staff.roles NULL từ DB
+  assert.deepEqual(await co(['wiki_reader']), ['0', '1', '0'])
+  assert.deepEqual(await co(['work_user', 'tai_chinh']), ['1', '0', '1'])
+})
 test('chữ ghi dần (status answering) trước khi ghi xong', async () => {
   const { w, goi } = dung()
   await w.xuLy(viec())
