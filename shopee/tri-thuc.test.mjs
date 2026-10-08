@@ -100,3 +100,21 @@ test('cauHinhSsl: có file CA → xác minh chứng chỉ; không có → không
   const khong = cauHinhSsl(() => { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e })
   assert.equal(khong.ssl.rejectUnauthorized, false); assert.match(khong.canhBao, /supabase-ca\.crt/)
 })
+
+test('coWiki = false (người hỏi trợ lý ERP thiếu wiki_reader): tìm bỏ bài wiki/*, đọc wiki/* bị từ chối kể cả hoa/thường và khoảng trắng; tài liệu sản phẩm vẫn đọc được', async () => {
+  const t = taoTriThuc({ truyVan: truyVanGia().f, coWiki: false })
+  const tim = (await t.timTriThuc({ tu_khoa: 'clo du' })).content[0].text
+  assert.ok(!tim.includes('wiki/'), tim)
+  for (const ma of ['wiki/kien-thuc-nen/clo-du', 'WIKI/kien-thuc-nen/clo-du', '  Wiki/sales/quy-trinh ']) {
+    const doc = (await t.docTaiLieu({ ma })).content[0].text
+    assert.match(doc, /chưa có quyền đọc bài Wiki/, ma)
+    assert.ok(!doc.includes('0,3 mg/l') && !doc.includes('Báo giá'), ma)
+  }
+  assert.match((await t.docTaiLieu({ ma: 'CTS10' })).content[0].text, /Nặng 15 kg/)
+})
+
+test('mặc định (Bắp trên Discord): vẫn tìm và đọc được bài wiki như cũ', async () => {
+  const t = taoTriThuc({ truyVan: truyVanGia().f })
+  assert.match((await t.docTaiLieu({ ma: 'wiki/kien-thuc-nen/clo-du' })).content[0].text, /0,3 mg\/l/)
+  assert.match((await t.timTriThuc({ tu_khoa: 'clo du' })).content[0].text, /wiki\/kien-thuc-nen\/clo-du/)
+})

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { taoServerTroLy } from './mcp.mjs'
+import { taoServerTroLy, KHONG_QUYEN_SHOPEE } from './mcp.mjs'
 
 const s = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d, 5) / 1000)
 const DON = [{ order_sn: 'A1', create_time: s(2026, 7, 3), order_status: 'COMPLETED', total_amount: 6000000,
@@ -21,7 +21,7 @@ const triThuc = { timTriThuc: async () => ({ content: [{ type: 'text', text: 'tr
 const KHO = () => ({ doc: () => ({}), ghi: () => {} }) // không đụng bộ đệm thật shopee/.bao-cao.json
 async function noi(o) {
   const [a, b] = InMemoryTransport.createLinkedPair()
-  await taoServerTroLy({ khach, triThuc, docKhuyenMai: () => 'Bảng khuyến mại', kho: KHO(), ...o }).connect(a)
+  await taoServerTroLy({ khach, triThuc, docKhuyenMai: () => 'Bảng khuyến mại', kho: KHO(), shopee: true, ...o }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b); return c
 }
 const goi = async (c, name, args = {}) => (await c.callTool({ name, arguments: args })).content[0].text
@@ -110,5 +110,32 @@ test('TRO_LY_RA: env set → file .xlsx vào thư mục đó', async () => {
   } finally {
     if (oldVal === undefined) delete process.env.TRO_LY_RA
     else process.env.TRO_LY_RA = oldVal
+  }
+})
+
+test('thiếu quyền Shopee (người hỏi không có work_user): 4 lệnh đơn/báo cáo trả câu từ chối, KHÔNG gọi API; giá/giảm giá đang bán vẫn mở', async () => {
+  const goiApi = []
+  const k = Object.fromEntries(Object.entries(khach).map(([ten, fn]) => [ten, async (...a) => { goiApi.push(ten); return fn(...a) }]))
+  const c = await noi({ khach: k, shopee: false })
+  const thang = { tu_thang: '07/2026', den_thang: '07/2026' }
+  for (const [ten, args] of [['tra_don', { order_sn: 'A1' }], ['don_can_xu_ly', {}], ['bao_cao_ban_hang', thang], ['xuat_don_hang', thang]]) {
+    assert.equal(await goi(c, ten, args), KHONG_QUYEN_SHOPEE, ten)
+  }
+  assert.deepEqual(goiApi, [])
+  await goi(c, 'tim_san_pham', { tu_khoa: 'CTS10' })
+  assert.ok(goiApi.length > 0, 'tim_san_pham vẫn đọc Shopee')
+})
+
+test('TRO_LY_SHOPEE: unset / "0" / "true" → không có quyền; "1" → tra_don chạy như cũ', async () => {
+  const cu = process.env.TRO_LY_SHOPEE
+  try {
+    for (const val of [undefined, '0', 'true']) {
+      if (val === undefined) delete process.env.TRO_LY_SHOPEE; else process.env.TRO_LY_SHOPEE = val
+      assert.equal(await goi(await noi({ shopee: undefined }), 'tra_don', { order_sn: 'A1' }), KHONG_QUYEN_SHOPEE, `TRO_LY_SHOPEE=${val}`)
+    }
+    process.env.TRO_LY_SHOPEE = '1'
+    assert.notEqual(await goi(await noi({ shopee: undefined }), 'tra_don', { order_sn: 'A1' }), KHONG_QUYEN_SHOPEE)
+  } finally {
+    if (cu === undefined) delete process.env.TRO_LY_SHOPEE; else process.env.TRO_LY_SHOPEE = cu
   }
 })

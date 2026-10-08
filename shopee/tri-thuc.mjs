@@ -55,9 +55,13 @@ function dongLoi(r) {
   return `- ${ten}: ${p.join(' · ') || '(chưa có chu kỳ thay)'} — máy ${r.internal_code}`
 }
 
-export function taoTriThuc({ truyVan }) {
+export function taoTriThuc({ truyVan, coWiki = true }) {
+  // coWiki = false: người hỏi trợ lý ERP thiếu vai wiki_reader (spec GWT-ERP 2026-10-08 §4) → bài wiki/* không tìm thấy, không
+  // đọc được. Bắp (Discord) giữ mặc định true như cũ.
+  const laWiki = (slug) => String(slug ?? '').trim().toLowerCase().startsWith('wiki/')
   // Bài đã bị wiki thay (thay_boi khác null) không còn là nguồn — wiki là bản chuẩn.
-  const docs = () => truyVan('select slug, title, hang, thay_boi, content_md from chatbot.knowledge_docs where thay_boi is null')
+  const docs = async () => (await truyVan('select slug, title, hang, thay_boi, content_md from chatbot.knowledge_docs where thay_boi is null'))
+    .filter((d) => coWiki || !laWiki(d.slug))
   const sanPham = () => truyVan('select internal_code, name_en, chatbot_doc_md from public.product_master where chatbot_doc_md is not null')
   // alias_norm là cột sinh upper(regexp_replace(alias,'[^A-Za-z0-9]','','g')) → chuẩn hoá giống hệt (bỏ dấu TRƯỚC, kẻo
   // "Máy" thành "MY"). Review I2: so chữ thường có dấu cách thì không bao giờ khớp dữ liệu thật.
@@ -96,6 +100,7 @@ export function taoTriThuc({ truyVan }) {
   async function docTaiLieu({ ma }) {
     // Review I3: tim_tri_thuc trả nguồn tài liệu sản phẩm dạng 'san-pham/<MÃ>' → nhận lại được.
     const s = String(ma ?? '').trim().replace(/^san-pham\//i, '')
+    if (!coWiki && laWiki(s)) return chu('Bạn chưa có quyền đọc bài Wiki (cần vai wiki_reader).')
     const d = (await truyVan('select slug, title, hang, content_md from chatbot.knowledge_docs where slug = $1 and thay_boi is null', [s]))[0]
     if (d) return chu(`${d.slug}${d.hang ? ` (hạng ${d.hang})` : ''}\n\n${d.content_md}`)
     const ds = await maCua(s)
