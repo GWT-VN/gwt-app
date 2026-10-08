@@ -53,6 +53,9 @@ test('hội thoại mới: tạo phiên (--session-id + setSession), câu hỏi 
   assert.deepEqual(goi.phien, [['C1', 'UUID-MOI']]); assert.deepEqual(c.args.slice(1, 3), ['--session-id', 'UUID-MOI'])
   assert.ok(!c.args.some((a) => a.includes('tháng 9')), 'câu hỏi không nằm trong argv'); assert.ok(c.stdin.endsWith('-- tháng 9 bao nhiêu đơn?'))
   assert.equal(c.mcp.mcpServers.troly.env.TRO_LY_TAI_CHINH, '0'); assert.deepEqual(c.mcp.mcpServers.troly.args, ['/x/tro-ly/mcp.mjs'])
+  // Đo 2026-10-08: Homebrew tự nâng node, xoá thư mục Cellar cũ → process.execPath của worker đang chạy trỏ vào file đã mất,
+  // MCP troly không bật được (ENOENT posix_spawn). Lệnh phải là 'node' tìm qua PATH lúc chạy, không phải đường dẫn tuyệt đối.
+  assert.equal(c.mcp.mcpServers.troly.command, 'node')
   assert.ok(c.cwd.endsWith('phien'))
   assert.deepEqual(goi.ghi.at(-1), ['D1', 'Tháng 9 có 34 đơn.', 'done', null])
 })

@@ -55,7 +55,7 @@ export function taoWorker({ db, chayClaude, now = () => Date.now(), toiDa = 2, h
     try {
       const ra = join(lanDir, 'ra'); mkdirSync(ra)
       const mcpPath = join(lanDir, 'mcp.json')
-      writeFileSync(mcpPath, JSON.stringify({ mcpServers: { troly: { command: process.execPath, args: [thuMuc.mcp],
+      writeFileSync(mcpPath, JSON.stringify({ mcpServers: { troly: { command: 'node', args: [thuMuc.mcp], // 'node' qua PATH: brew nâng node thì execPath cũ mất (2026-10-08)
         env: { TRO_LY_TAI_CHINH: (v.roles || []).includes('tai_chinh') ? '1' : '0', TRO_LY_RA: ra } } } }))
       const lan = chayClaude({ args: thamSoClaude({ sessionId: sid, moi, mcpPath, settingsPath: thuMuc.settings, huongDanPath: thuMuc.huongDan }),
         stdin: cauHoiCoNguCanh(v, now()), cwd: thuMuc.phien, env: {} })
