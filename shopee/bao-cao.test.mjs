@@ -129,7 +129,11 @@ test('xuất .xlsx: mỗi dòng 1 mặt hàng, giá trị đơn chỉ ở dòng 
   assert.ok(f.startsWith(thuMuc) && f.endsWith('.xlsx') && existsSync(f))
   const the = JSON.parse(docFile(f.replace(/\.xlsx$/, '.json'), 'utf8')); assert.equal(the.chat_id, BAP_MKT); assert.ok(the.het_han > NOW)
   const wb = await docXlsx(f), ds = hang(wb.getWorksheet('Đơn hàng'))
-  assert.deepEqual(ds[0].slice(0, 5), ['Mã đơn', 'Ngày đặt', 'Trạng thái', 'Lý do huỷ', 'Mã SP'])
+  assert.deepEqual(ds[0].slice(0, 5), ['Mã đơn', 'Thời gian đặt', 'Trạng thái', 'Lý do huỷ', 'Mã SP'])
+  // Dũng 2026-10-08: thêm GIỜ khách đặt (trước chỉ có ngày). A1 đặt 05:00 UTC = 12:00 giờ VN; ô lưu giờ VN, định dạng ngày + giờ.
+  const a1Dat = ds.find((x) => x[0] === 'A1')[1]
+  assert.equal(a1Dat.getTime(), Date.UTC(2026, 6, 3, 12, 0))
+  assert.equal(wb.getWorksheet('Đơn hàng').getColumn(2).numFmt, 'dd/mm/yyyy hh:mm')
   assert.equal(ds[1][4], 'CTS10NW')
   assert.ok(ds[0].includes('Thực nhận') && ds[0].includes('Phí') && ds[0].includes('Shopee bù'))
   assert.equal(ds.length, 1 + 4) // 4 đơn × 1 mặt hàng

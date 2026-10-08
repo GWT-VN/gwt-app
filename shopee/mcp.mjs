@@ -64,7 +64,7 @@ async function vanDon(khach, d) {
 function moTa(d, nowMs, vd) {
   const sp = (d.item_list || []).map((i) => `${i.item_name} ×${i.model_quantity_purchased ?? 1}`).join('; ') || '(không rõ)'
   const han = ms(d.ship_by_date) ? `${gioNgay(ms(d.ship_by_date))}${CHO_XU_LY.has(d.order_status) && ms(d.ship_by_date) < nowMs ? ' (QUÁ HẠN)' : ''}` : '—'
-  return [`Mã đơn: ${d.order_sn}`, `Trạng thái: ${nhanTrangThai(d.order_status)}`, `Sản phẩm: ${sp}`,
+  return [`Mã đơn: ${d.order_sn}`, `Khách đặt lúc: ${ms(d.create_time) ? gioNgay(ms(d.create_time)) : '—'}`, `Trạng thái: ${nhanTrangThai(d.order_status)}`, `Sản phẩm: ${sp}`,
     `Hạn giao cho vận chuyển: ${han}`, `Mã vận đơn: ${vd}`,
     `Cập nhật cuối: ${ms(d.update_time) ? gioNgay(ms(d.update_time)) : '—'}`].join('\n')
 }

@@ -25,9 +25,10 @@ test('kênh khác → từ chối, KHÔNG gọi Shopee', async () => {
 })
 
 test('tra đơn có thật: trạng thái, SP, hạn, vận đơn — không lộ khách', async () => {
-  const khach = { orderDetails: async (sns) => { assert.deepEqual(sns, ['2410A']); return [don('2410A', 'SHIPPED')] } }
+  const khach = { orderDetails: async (sns) => { assert.deepEqual(sns, ['2410A']); return [don('2410A', 'SHIPPED', { create_time: Math.floor(Date.UTC(2026, 9, 7, 2, 5) / 1000) })] } }
   const t = (await xuLyTraDon(khach, { order_sn: ' 2410A ', chat_id: AI }, now)).content[0].text
   assert.match(t, /2410A/); assert.match(t, /Đang giao/); assert.match(t, /Máy lọc CTD50 ×1/); assert.match(t, /SPX1/)
+  assert.match(t, /Khách đặt lúc: 09:05 07\/10\n/) // Dũng 2026-10-08: thêm giờ khách đặt đơn (02:05 UTC = 09:05 VN)
   for (const lo of ['Nguyễn Văn A', '0901234567', 'Láng Hạ', 'khach123']) assert.ok(!t.includes(lo), lo)
 })
 

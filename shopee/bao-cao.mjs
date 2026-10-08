@@ -172,7 +172,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       const wb = new ExcelJS.Workbook()
       const ws = wb.addWorksheet('Đơn hàng', { views: [{ state: 'frozen', ySplit: 1 }] })
       ws.columns = [
-        { header: 'Mã đơn', key: 'sn', width: 18 }, { header: 'Ngày đặt', key: 'ngay', width: 12, style: { numFmt: 'dd/mm/yyyy' } },
+        { header: 'Mã đơn', key: 'sn', width: 18 }, { header: 'Thời gian đặt', key: 'ngay', width: 17, style: { numFmt: 'dd/mm/yyyy hh:mm' } },
         { header: 'Trạng thái', key: 'tt', width: 16 }, { header: 'Lý do huỷ', key: 'ly_do', width: 30 }, { header: 'Mã SP', key: 'sku', width: 18 },
         { header: 'Sản phẩm', key: 'ten', width: 50 }, { header: 'Phân loại', key: 'pl', width: 20 },
         { header: 'SL', key: 'sl', width: 6 }, { header: 'Đơn giá', key: 'gia', width: 13, style: { numFmt: '#,##0' } },
@@ -183,7 +183,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       ]
       for (const d of dsDon) {
         const t = coTaiChinh && d.tt === 'COMPLETED' ? tai[d.sn] : null
-        const ngay = new Date(d.tao * 1000 + 7 * 3600e3); const ngayVN = new Date(Date.UTC(ngay.getUTCFullYear(), ngay.getUTCMonth(), ngay.getUTCDate()))
+        const ngayVN = new Date(d.tao * 1000 + 7 * 3600e3) // giờ VN ghi thẳng vào ô (Excel không có múi giờ) — ngày + giờ khách đặt
         const sp = d.sp.length ? d.sp : [{ ten: '', pl: '', sl: '', gia: '' }]
         sp.forEach((x, i) => ws.addRow({ sn: d.sn, ngay: ngayVN, tt: nhanTrangThai(d.tt), ly_do: d.ly_do_huy ? lyDoVN(d.ly_do_huy) : '', sku: x.sku || '', ten: x.ten, pl: x.pl, sl: x.sl, gia: x.gia,
           tien: x.gia && x.sl ? x.gia * x.sl : '', gt: i === 0 && d.tt !== 'CANCELLED' ? d.tong : '',
