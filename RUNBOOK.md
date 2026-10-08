@@ -186,14 +186,16 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
 
 ## Trợ lý nội bộ ERP (từ 2026-10-07) — spec GWT-ERP `docs/superpowers/specs/2026-10-07-tro-ly-noi-bo-session-design.md`
 
-- Luồng: ERP `/work/agent` → Supabase schema `assistant` → launchd `com.gwt.troly` (KeepAlive) chạy `tro-ly/worker.mjs` →
+- Luồng: ERP `/work/agent` → Supabase schema `assistant` → launchd `com.gwt.troly` (mỗi phút) giữ tmux `troly` chạy `tro-ly/worker.mjs` →
   `claude -p` (gói Max) với MCP `troly` CHỈ ĐỌC. Mỗi hội thoại một phiên Claude (`--session-id` lần đầu, `--resume` sau);
   bản ghi phiên nằm trong `~/.claude/projects/` (thư mục ứng với `tro-ly/phien`).
 - Vì sao session thay API: chi phí cố định của gói Max (startup, 3–4 người, không đồng thời). Rủi ro đã chấp nhận: điều
   khoản gói cá nhân, chung hạn mức với Bắp/NP, 10–60 giây/câu, phụ thuộc Mac mini.
 - Bí mật: `~/Bots/.secrets/tro-ly-worker.env` (`TRO_LY_DB_URL`, role `assistant_worker` chỉ EXECUTE 6 hàm).
 - Cài lần đầu / sau khi pull: `cd tro-ly && npm ci && cd .. && zsh mac/cai-launchd.sh`. Log: `logs/com.gwt.troly.log`.
-  Tắt riêng trợ lý: `launchctl bootout gui/$(id -u)/com.gwt.troly`.
+  Nạp code mới cho worker: `tmux kill-session -t troly` (launchd mở lại trong ≤1 phút). Tắt hẳn: bootout `com.gwt.troly` RỒI
+  kill-session. Worker PHẢI chạy trong tmux như Bắp: đo 2026-10-08, `claude -p` chạy thẳng dưới launchd (không TTY) treo ngay
+  sau "MDM settings load", câu nào cũng hết giờ 3 phút mà không ra chữ.
 - tro-ly dùng lại thư viện của shopee/node_modules (exceljs cho xuất Excel, pg cho tri thức) — trên máy mới phải `cd shopee && npm ci` trước `cd tro-ly && npm ci`.
 - Cờ phiên (đo 2026-10-07): hướng dẫn qua `--append-system-prompt-file tro-ly/huong-dan.md` (deny Read chặn nạp
   CLAUDE.md); câu hỏi qua stdin; `--setting-sources project --strict-mcp-config --disable-slash-commands` để không nạp

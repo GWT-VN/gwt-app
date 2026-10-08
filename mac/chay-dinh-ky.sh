@@ -6,7 +6,8 @@
 #   wiki      → mac/dong-bo-wiki.sh (mỗi giờ; đồng bộ wiki → kho tri thức chatbot trên Masterdata)
 #   ton       → shopee/dinh-ky.mjs ton (8:00 mỗi ngày; cảnh báo tồn kho Shopee — đang thử ở #bắp-mkt)
 #   tuan      → shopee/dinh-ky.mjs tuan (8:00 thứ Hai; báo cáo tuần trước — đang thử ở #bắp-mkt)
-#   troly     → tro-ly/worker.mjs (luôn chạy; trợ lý nội bộ ERP — spec GWT-ERP 2026-10-07)
+#   troly     → giữ tmux "troly" chạy tro-ly/worker.mjs (mỗi phút; trợ lý nội bộ ERP). Worker PHẢI chạy trong tmux như
+#               Bắp: đo 2026-10-08, claude -p chạy thẳng dưới launchd (không TTY) treo ngay sau "MDM settings load".
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 cd "$DIR"
@@ -17,6 +18,7 @@ case "$1" in
   wiki)      exec /bin/zsh mac/dong-bo-wiki.sh ;;
   ton)       exec node shopee/dinh-ky.mjs ton ;;
   tuan)      exec node shopee/dinh-ky.mjs tuan ;;
-  troly)     exec node tro-ly/worker.mjs ;;
+  troly)     tmux has-session -t troly 2>/dev/null || exec tmux new-session -d -s troly -c "$DIR" \
+               ". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done" ;;
   *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly" >&2; exit 2 ;;
 esac
