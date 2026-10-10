@@ -78,10 +78,11 @@ test('xác nhận đề xuất tự động: ai trong danh sách cũng được 
   assert.equal((await t.xacNhan(DUNG, t.dang.at(-1).id)).isError, true) // dùng 1 lần
 })
 
-test('xác nhận không mã mà Trả lời vào tin KHÔNG phải bản xem trước đang chờ → từ chối', async () => {
+test('xác nhận không mã mà Trả lời vào tin KHÁC của Bắp (không phải bản xem trước) → từ chối', async () => {
   const t = moi({ cach: { cach: 'lay_tai_shop', tu_dong: false } })
   await t.deXuat()('241010ABCD12')
-  const x = await t.xacNhan(DUNG, '123456'); assert.equal(x.isError, true); assert.match(x.content[0].text, /không Trả lời vào bản xem trước/); assert.equal(t.ghi.length, 0)
+  t.tin[`${ECOM}/123456`] = { id: '123456', content: 'đơn này chuẩn bị nhé', author: { id: BOT, bot: true } }
+  const x = await t.xacNhan(DUNG, '123456'); assert.equal(x.isError, true); assert.match(x.content[0].text, /tin KHÁC của Bắp/); assert.equal(t.ghi.length, 0)
 })
 
 test('đề xuất tự động hết hạn sau 12 giờ', async () => {

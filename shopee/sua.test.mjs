@@ -91,7 +91,7 @@ test('đề xuất giá → bản xem trước trước→sau + mã; xác nhận
 })
 
 test('[dụ] người KHÁC xác nhận / xác nhận không Reply vào tin của Bắp / nói "huỷ" → không ghi', async () => {
-  for (const o of [{ author: '1479777814046834750' }, { vao: YC }, { noi: 'thôi huỷ, không xác nhận' }]) {
+  for (const o of [{ author: '1479777814046834750' }, { noi: 'thôi huỷ, không xác nhận' }]) {
     const t = dung({ tin: yeuCau() })
     const ma = maCua(await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'gia', item_id: 1, gia: 5990000 } }))
     assert.equal((await xacNhan(t, ma, o)).isError, true, JSON.stringify(o)); assert.equal(t.ghi.length, 0)
@@ -312,4 +312,42 @@ test('in phiếu hàng loạt: ≤ 10 đơn; đơn chưa có mã vận đơn b�
     assert.equal(JSON.parse(readFileSync(join(t.thuMuc, `${sn}.json`), 'utf8')).chat_id, BAP_MKT)
     assert.ok(x.content[0].text.includes(join(t.thuMuc, `${sn}.pdf`)))
   }
+})
+
+// ── Nới xác nhận (Dũng 2026-10-10: "hơi vướng") ─────────────────────────────────────────────────────────────────────
+const deXuatGia = (t, gia = 5990000) => t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'gia', item_id: 1, gia } })
+const xacNhanTron = (t, o = {}) => { const id = o.id ?? String(soXn++); t.tin[`${BAP_MKT}/${id}`] = tinNguoi(id, o.author ?? DUNG, o.noi ?? 'xác nhận', o.vao)
+  return t.s.thucHien({ chat_id: BAP_MKT, xac_nhan_message_id: id }) }
+
+test('[nới] gõ "xác nhận" KHÔNG Trả lời: đúng 1 bản chờ của người đó, trong 10 phút → làm; "@Bắp xác nhận" cũng được', async () => {
+  for (const noi of ['xác nhận', `<@${BOT}> xác nhận`]) {
+    const t = dung({ tin: yeuCau() })
+    await deXuatGia(t)
+    const x = await xacNhanTron(t, { noi }); assert.ok(!x.isError, x.content[0].text); assert.equal(t.ghi.length, 1)
+  }
+})
+
+test('[nới] 2 bản đang chờ → không đoán, bảo Trả lời đúng tin và nêu các mã', async () => {
+  const t = dung({ tin: yeuCau() })
+  const a = maCua(await deXuatGia(t)), b = maCua(await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'an_hien', item_id: 1, an: true } }))
+  const x = await xacNhanTron(t); assert.equal(x.isError, true); assert.match(x.content[0].text, new RegExp(`${a}.*${b}|${b}.*${a}`)); assert.equal(t.ghi.length, 0)
+})
+
+test('[nới] bản xem trước quá 10 phút → phải Trả lời đúng tin (Trả lời đúng thì vẫn được tới 30 phút)', async () => {
+  let n = NOW
+  const t = dung({ tin: yeuCau(), now: () => n })
+  const ma = maCua(await deXuatGia(t))
+  n = NOW + 11 * 60e3
+  assert.equal((await xacNhanTron(t)).isError, true)
+  assert.ok(!(await xacNhan(t, ma)).isError)
+})
+
+test('[nới] vẫn chặn: Trả lời vào tin KHÁC của Bắp (kiểu C1) · tin "xác nhận" gửi TRƯỚC bản xem trước · người khác', async () => {
+  const t = dung({ tin: yeuCau() })
+  await deXuatGia(t)
+  t.tin[`${BAP_MKT}/778`] = { id: '778', content: 'Giá CTS10 → 5.990.000, anh xác nhận nhé', author: { id: BOT, bot: true } }
+  const x = await xacNhanTron(t, { vao: '778' }); assert.equal(x.isError, true); assert.match(x.content[0].text, /không cần Trả lời/)
+  assert.equal((await xacNhanTron(t, { id: '100' })).isError, true)
+  assert.equal((await xacNhanTron(t, { author: '1479777814046834750' })).isError, true)
+  assert.equal(t.ghi.length, 0)
 })

@@ -28,7 +28,12 @@ export const che = (e) => String(e?.message ?? e).replace(/(access_token|refresh
 export const boDau = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 const thoiGianSnowflake = (id) => { try { return Number((BigInt(id) >> 22n) + 1420070400000n) } catch { return 0 } }
 // Đúng "xác nhận" (± mã), không chữ nào khác — "đừng xác nhận", "xác nhận là … ?" không tính (I4).
-const laXacNhan = (noi, ma) => new RegExp(`^xac nhan( ${ma.toLowerCase()})?$`).test(boDau(noi).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim())
+// Bỏ tag (<@id>) trước: ở kênh chính phải tag Bắp thì Bắp mới nhận tin ("@Bắp xác nhận").
+const laXacNhan = (noi, ma) => new RegExp(`^xac nhan( ${ma.toLowerCase()})?$`).test(boDau(String(noi || '').replace(/<[@#][!&]?\d+>/g, ' ')).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim())
+// Nới (Dũng 2026-10-10 "hơi vướng"): gõ "xác nhận" KHÔNG cần Trả lời nếu người đó có ĐÚNG 1 bản chờ trong kênh, đăng trong
+// 10 phút, và tin xác nhận gửi SAU bản xem trước. Trả lời vào tin KHÁC của Bắp vẫn chặn (C1: Claude bị dụ tự đăng tóm tắt sai).
+const NOI_MS = 10 * 60e3
+const sauTin = (a, b) => { try { return BigInt(a) > BigInt(b) } catch { return false } }
 const CHU_MA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const AI_CUNG = '*' // đề xuất tự động: ai trong danh sách người sửa cũng xác nhận được
 const taoMa = () => Array.from({ length: 6 }, () => CHU_MA[randomInt(CHU_MA.length)]).join('')
@@ -85,7 +90,7 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
     const xemTruoc = await discord.guiTin(String(chat_id), noiDung, traLoi)
     sua((bang) => {
       for (const [m, v] of Object.entries(bang)) if (m !== '_xn' && v.het_han < now()) delete bang[m]
-      bang[ma] = { chat_id: String(chat_id), tin_yeu_cau: traLoi, xem_truoc: String(xemTruoc), nguoi: ai, chi: k.chi ? [...k.chi] : null,
+      bang[ma] = { chat_id: String(chat_id), tin_yeu_cau: traLoi, xem_truoc: String(xemTruoc), nguoi: ai, chi: k.chi ? [...k.chi] : null, luc: now(),
         thao_tac: k.chot ?? thao_tac, moc: k.moc ?? null, mo_ta: k.mo_ta, het_han: now() + han }
     })
     return { ma, xemTruoc, cb }
@@ -125,11 +130,19 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
   async function thucHien({ chat_id, ma, xac_nhan_message_id }) {
     let M = String(ma || '').trim().toUpperCase()
     const xnId = String(xac_nhan_message_id || '')
-    if (!M) { // không có mã (vd xác nhận đề xuất tự động): tìm bản chờ theo tin mà "xác nhận" đang Trả lời
-      const ref = String((await discord.layTin(String(chat_id), xnId))?.message_reference?.message_id || '')
-      M = (ref && Object.entries(kho.doc()).find(([m, v]) => m !== '_xn' && v.xem_truoc === ref)?.[0]) || ''
-      if (!M) return chu('Tin "xác nhận" không Trả lời vào bản xem trước nào đang chờ — đề xuất lại.', true)
+    const xn0 = await discord.layTin(String(chat_id), xnId), ai0 = String(xn0?.author?.id || ''), ref0 = String(xn0?.message_reference?.message_id || '')
+    const bang0 = kho.doc(), choRef = Object.entries(bang0).find(([m, v]) => m !== '_xn' && ref0 && v.xem_truoc === ref0)?.[0]
+    // Bản chờ của CHÍNH người này trong kênh này, đăng trong 10 phút, trước tin xác nhận → ứng viên cho "xác nhận" không Trả lời.
+    const gan = Object.entries(bang0).filter(([m, v]) => m !== '_xn' && v.chat_id === String(chat_id) && v.het_han >= now() && now() - (v.luc ?? 0) <= NOI_MS
+      && sauTin(xnId, v.xem_truoc) && (v.nguoi === ai0 || (v.nguoi === AI_CUNG && !xn0?.author?.bot && nguoi().has(ai0)))).map(([m]) => m)
+    const traLoiBap = !!ref0 && !choRef && !!(await discord.layTin(String(chat_id), ref0))?.author?.bot
+    if (!M) M = choRef || (!traLoiBap && gan.length === 1 ? gan[0] : '')
+    if (!M) {
+      if (traLoiBap) return chu('Tin "xác nhận" đang Trả lời vào một tin KHÁC của Bắp (không phải bản xem trước) — không làm. Gõ "xác nhận" (không cần Trả lời), hoặc Trả lời đúng tin xem trước.', true)
+      if (gan.length > 1) return chu(`Đang có ${gan.length} bản xem trước chờ (mã ${gan.join(', ')}) — bấm Trả lời đúng tin cần xác nhận.`, true)
+      return chu('Không thấy bản xem trước nào đang chờ của người này (hoặc đã quá 10 phút — khi đó bấm Trả lời đúng tin xem trước). Đề xuất lại nếu cần.', true)
     }
+    const noi = M !== choRef && !traLoiBap && gan.length === 1 && gan[0] === M
     const cho = kho.doc()[M]
     if (!cho) return chu(`Không có bản chờ mã ${M} (sai mã, đã dùng, hoặc chưa đề xuất) — đề xuất lại.`, true)
     if (cho.het_han < now()) { sua((b) => { delete b[M] }); return chu(`Mã ${M} đã hết hạn — đề xuất lại.`, true) }
@@ -144,8 +157,8 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
     if (cho.chi && !cho.chi.includes(ai)) return chu('Người xác nhận không được làm thao tác này.', true)
     if (!laXacNhan(xn.content, M)) return chu('Tin trả lời không phải đúng chữ "xác nhận" — không làm.', true)
     const ref = xn.message_reference
-    if (!ref || ref.type === 1 || String(ref.message_id) !== cho.xem_truoc || (ref.channel_id && String(ref.channel_id) !== cho.chat_id))
-      return chu(`Xác nhận phải là **Trả lời** vào đúng tin xem trước mã ${M} của Bắp.`, true)
+    if (!noi && (!ref || ref.type === 1 || String(ref.message_id) !== cho.xem_truoc || (ref.channel_id && String(ref.channel_id) !== cho.chat_id)))
+      return chu(`Xác nhận phải là **Trả lời** vào đúng tin xem trước mã ${M} của Bắp (hoặc gõ "xác nhận" ngay trong 10 phút khi chỉ có 1 bản chờ).`, true)
     // Chiếm mã + tin xác nhận NGUYÊN TỬ: đọc lại kho ngay đây, không await giữa kiểm và ghi (I1). Mã và tin xác nhận đều dùng 1 lần.
     const daDung = sua((b) => {
       if (!b[M]) return `Mã ${M} vừa được dùng ở lời gọi khác — không ghi lần nữa.`
