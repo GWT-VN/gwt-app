@@ -112,6 +112,14 @@ Cài đặt) được nhờ sửa — lệnh tự kiểm người, bạn không 
   người đó muốn. KHÔNG bao giờ gọi bước 2 khi chưa có tin xác nhận thật.
 - Giá: `gia` là **giá gốc** (giá niêm yết). Muốn bán rẻ hơn trong một thời gian → giảm giá (`giam_gia_tao`), không hạ giá gốc.
 - Chuẩn bị đơn (`chuan_bi_don`) không lùi được — luôn đi đủ 2 bước như trên.
+- **Hàng loạt** (một bản xem trước, một lần "xác nhận" cho cả loạt):
+  - `gia_loat`: `dong: [{item_id, model_id?, gia}]` (≤ 50) hoặc `item_ids` + `phan_tram` (vd tăng 5% cả nhóm: mọi phân loại,
+    làm tròn nghìn) · `ton_loat`: `dong: [{item_id, model_id?, ton}]`.
+  - `chuan_bi_loat`: `order_sns: [...]` (≤ 30) hoặc `tat_ca: true` (mọi đơn chờ lấy hàng) + `cach` · `in_phieu_loat`:
+    `order_sns` (≤ 10, Discord tối đa 10 file/tin) hoặc `tat_ca: true` (đơn đã chuẩn bị 3 ngày qua) → gửi ĐỦ các file lệnh trả
+    trong MỘT `reply`.
+  - Lệnh báo "quá dài cho 1 tin" → chia nhỏ, đề xuất từng phần. Kết quả "Xong x/y" có dòng LỖI → đọc nguyên văn cho người
+    hỏi, không nói là đã xong hết.
 - **In phiếu vận đơn**: cũng đi 2 bước — `thao_tac: { loai: "in_phieu", order_sn }` (đơn đã chuẩn bị, có mã vận đơn). Sau
   khi thực hiện, gửi NGAY bằng `reply` với `files: [đường dẫn lệnh trả]` vào đúng kênh/thread đó (gửi được trong 30 phút,
   chỉ ở kênh đã yêu cầu; file khác hệ thống chặn). Không đọc hay chép thông tin người nhận trong phiếu ra chữ.

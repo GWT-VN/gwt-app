@@ -251,3 +251,65 @@ test('lịch bản tin (Dũng 2026-10-10): người được sửa đổi giờ 
   assert.ok(!x.isError, x.content[0].text)
   assert.deepEqual(t.lich(), [...Array(24).keys()])
 })
+
+// ── Đợt 4 (Dũng chọn 2026-10-10): hàng loạt ─────────────────────────────────────────────────────────────────────────
+const deXuat = (t, thao_tac) => t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac })
+const lamDu = async (t, thao_tac) => { const r = await deXuat(t, thao_tac); assert.ok(!r.isError, r.content[0].text); return xacNhan(t, maCua(r)) }
+
+test('giá hàng loạt theo danh sách: xem trước đủ từng dòng; ghi gộp theo sản phẩm', async () => {
+  const t = dung({ tin: yeuCau() })
+  const x = await lamDu(t, { loai: 'gia_loat', dong: [{ item_id: 1, gia: 5990000 }, { item_id: 2, model_id: 22, gia: 3300000 }] })
+  assert.ok(!x.isError, x.content[0].text)
+  assert.match(t.dang.at(-1).noiDung, /• CTS10: 6\.490\.000đ → 5\.990\.000đ/) // SKU thay tên dài (chạy thật: tên Shopee ~150 ký tự)
+  assert.deepEqual(t.ghi, [['gia', 1, [{ model_id: 0, gia: 5990000 }]], ['gia', 2, [{ model_id: 22, gia: 3300000 }]]])
+})
+
+test('giá hàng loạt theo %: mọi phân loại của sản phẩm, làm tròn nghìn; % sai / trộn 2 kiểu / quá 50 dòng → từ chối', async () => {
+  const t = dung({ tin: yeuCau() })
+  await lamDu(t, { loai: 'gia_loat', item_ids: [2], phan_tram: 10 })
+  assert.match(t.dang.at(-1).noiDung, /Bộ lọc GE NF: 5\.000\.000đ → 5\.500\.000đ \(\+10\.0%\)/)
+  assert.deepEqual(t.ghi, [['gia', 2, [{ model_id: 21, gia: 5500000 }, { model_id: 22, gia: 3300000 }]]])
+  for (const sai of [{ item_ids: [2], phan_tram: 0 }, { item_ids: [2], phan_tram: -80 }, { item_ids: [2], phan_tram: 5, dong: [{ item_id: 1, gia: 1000 }] },
+    { dong: Array.from({ length: 51 }, () => ({ item_id: 1, gia: 5000000 })) }])
+    assert.equal((await deXuat(t, { loai: 'gia_loat', ...sai })).isError, true, JSON.stringify(sai).slice(0, 80))
+})
+
+test('tồn hàng loạt: ghi đúng kho; trùng dòng → từ chối', async () => {
+  const t = dung({ tin: yeuCau() })
+  await lamDu(t, { loai: 'ton_loat', dong: [{ item_id: 2, model_id: 22, ton: 10 }, { item_id: 1, ton: 7 }] })
+  assert.deepEqual(t.ghi, [['ton', 2, [{ model_id: 22, ton: 10, location_id: 'VNZ' }]], ['ton', 1, [{ model_id: 0, ton: 7, location_id: 'VNZ' }]]])
+  assert.match((await deXuat(t, { loai: 'ton_loat', dong: [{ item_id: 1, ton: 1 }, { item_id: 1, ton: 2 }] })).content[0].text, /trùng/)
+})
+
+const donGia = (st = {}) => async (sns) => sns.map((sn) => ({ order_sn: sn, order_status: st[sn] ?? 'READY_TO_SHIP', package_list: [{ package_number: 'P' + sn }] }))
+test('chuẩn bị hàng loạt: đơn không chờ lấy hàng bị bỏ qua (nêu lý do); lỗi 1 đơn không chặn đơn khác, báo rõ', async () => {
+  const t = dung({ tin: yeuCau(), khach: { orderDetails: donGia({ DON999999: 'SHIPPED' }),
+    ghiChuanBiDon: async (sn, c) => { if (sn === 'DON222222') throw new Error('logistics.error_busy'); t.ghi.push(['ship', sn, c]) } } })
+  const r = await deXuat(t, { loai: 'chuan_bi_loat', order_sns: ['don111111', 'DON222222', 'DON999999'], cach: 'lay_tai_shop' })
+  assert.ok(!r.isError, r.content[0].text)
+  assert.match(t.dang.at(-1).noiDung, /Chuẩn bị 2 đơn/); assert.match(t.dang.at(-1).noiDung, /Bỏ qua: DON999999/)
+  const x = await xacNhan(t, maCua(r))
+  assert.match(x.content[0].text, /Xong 1\/2 đơn/); assert.match(x.content[0].text, /DON222222.*error_busy/)
+  assert.deepEqual(t.ghi.map((g) => g[1]), ['DON111111'])
+})
+
+test('chuẩn bị tất cả đơn chờ lấy hàng: chỉ đúng những đơn đã hiện ở xem trước (đơn mới vào sau không bị kéo theo)', async () => {
+  let ds = ['DON111111']
+  const t = dung({ tin: yeuCau(), khach: { orderDetails: donGia(), donGanDay: async () => ds.map((sn) => ({ order_sn: sn, order_status: 'READY_TO_SHIP' })) } })
+  const r = await deXuat(t, { loai: 'chuan_bi_loat', tat_ca: true, cach: 'lay_tai_shop' })
+  ds = ['DON111111', 'DON333333']
+  await xacNhan(t, maCua(r))
+  assert.deepEqual(t.ghi.map((g) => g[1]), ['DON111111'])
+})
+
+test('in phiếu hàng loạt: ≤ 10 đơn; đơn chưa có mã vận đơn bị bỏ qua; mỗi file có thẻ kênh + hạn cho hook', async () => {
+  const t = dung({ tin: yeuCau(), khach: { orderDetails: donGia(), trackingNumber: async (sn) => (sn === 'DON222222' ? null : 'VD' + sn) } })
+  assert.equal((await deXuat(t, { loai: 'in_phieu_loat', order_sns: Array.from({ length: 11 }, (_, i) => `DON10000${i}`.padEnd(9, '0')) })).isError, true)
+  const x = await lamDu(t, { loai: 'in_phieu_loat', order_sns: ['DON111111', 'DON222222', 'DON333333'] })
+  assert.match(t.dang.at(-1).noiDung, /Bỏ qua: DON222222/)
+  for (const sn of ['DON111111', 'DON333333']) {
+    assert.ok(existsSync(join(t.thuMuc, `${sn}.pdf`)))
+    assert.equal(JSON.parse(readFileSync(join(t.thuMuc, `${sn}.json`), 'utf8')).chat_id, BAP_MKT)
+    assert.ok(x.content[0].text.includes(join(t.thuMuc, `${sn}.pdf`)))
+  }
+})

@@ -142,6 +142,9 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Tự đề xuất chuẩn bị đơn** (`shopee/tu-chuan-bi.mjs`): bật khi đặt cách giao mặc định. Bản tin (launchd mỗi giờ) đăng một
   "Bắp đề xuất" cho mỗi đơn MỚI chờ lấy hàng, chờ 12 giờ; ai trong danh sách Reply "xác nhận" thì Bắp chuẩn bị. Log
   `logs/com.gwt.bap.shopee.log` ghi đơn nào không đề xuất được và vì sao.
+- **Hàng loạt** (`sua.mjs`, 2026-10-10): `gia_loat` / `ton_loat` / `chuan_bi_loat` / `in_phieu_loat` — 1 bản xem trước, 1 lần
+  xác nhận; lỗi từng cái không chặn cái khác ("Xong x/y" + dòng LỖI). Luật chung từ đợt này: bản xem trước dài hơn 1 tin
+  Discord thì TỪ CHỐI (bảo chia nhỏ) chứ không cắt bớt — người xác nhận phải thấy hết (`duyet.mjs`).
 - **Voucher / gian hàng** (`voucher.mjs`, `gian-hang.mjs`, 2026-10-10): xem + tạo/sửa/kết thúc voucher, nghỉ lễ, Top picks, mô
   tả shop — đều qua luồng duyệt 2 bước. Id Shopee (voucher…) dài 16 chữ số: kiểm bằng `Number.isSafeInteger`, đừng đặt trần.
 - **Sức khoẻ shop / quảng cáo / chat khách** (`suc-khoe.mjs`, `quang-cao.mjs`, `chat-khach.mjs`, chỉ đọc): lệnh hỏi lúc nào

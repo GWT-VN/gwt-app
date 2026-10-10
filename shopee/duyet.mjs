@@ -80,7 +80,9 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
     const cb = k.canh_bao.length ? `\n${k.canh_bao.map((x) => `⚠️ ${x}`).join('\n')}` : ''
     const gio = han >= 3600e3 ? `${han / 3600e3} giờ` : `${han / 60e3} phút`
     const noiDung = `${tieuDe}\n${k.mo_ta}${cb}\nMÃ ${ma} · ${loiMoi} bấm **Trả lời** vào tin này và gõ đúng "xác nhận" trong ${gio} để thực hiện.`
-    const xemTruoc = await discord.guiTin(String(chat_id), noiDung.slice(0, 1990), traLoi)
+    // Người xác nhận phải THẤY HẾT cái sẽ làm: quá 1 tin Discord thì từ chối, không cắt bớt (2026-10-10, thao tác hàng loạt).
+    if (noiDung.length > 1990) throw Object.assign(new Error('qua_dai'), { quaDai: true })
+    const xemTruoc = await discord.guiTin(String(chat_id), noiDung, traLoi)
     sua((bang) => {
       for (const [m, v] of Object.entries(bang)) if (m !== '_xn' && v.het_han < now()) delete bang[m]
       bang[ma] = { chat_id: String(chat_id), tin_yeu_cau: traLoi, xem_truoc: String(xemTruoc), nguoi: ai, chi: k.chi ? [...k.chi] : null,
@@ -101,7 +103,10 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
       if (k.chi && !k.chi.has(ng.id)) return chiAi(k.chi)
       const { ma, xemTruoc, cb } = await dang({ chat_id, traLoi: String(message_id), nguoi: ng.id, loiMoi: ng.ten, tieuDe: k.cai_dat ? '**Xem trước — chưa đổi gì**' : '**Xem trước — chưa đổi gì trên Shopee**', thao_tac, k, han: HAN_CHO_MS })
       return chu(`Đã đăng bản xem trước (mã ${ma}, tin ${xemTruoc}) vào kênh — KHÔNG đăng lại. Chờ ${ng.ten} bấm Trả lời vào tin đó và gõ "xác nhận", rồi gọi thuc_hien_sua_shop.\nNội dung đã đăng: MÃ ${ma}\n${k.mo_ta}${cb}`)
-    } catch (e) { return chu(`Không đọc được Shopee / Discord (${che(e)}). Chưa đổi gì — báo người hỏi thử lại sau.`, true) }
+    } catch (e) {
+      if (e?.quaDai) return chu('Bản xem trước quá dài cho 1 tin Discord — chia yêu cầu thành nhiều phần nhỏ hơn (vd ≤ 20 dòng / lần) rồi đề xuất từng phần. Chưa đổi gì.', true)
+      return chu(`Không đọc được Shopee / Discord (${che(e)}). Chưa đổi gì — báo người hỏi thử lại sau.`, true)
+    }
   }
 
   // ── Bước 1': Bắp TỰ đề xuất (không có tin yêu cầu — vd chuẩn bị đơn mới từ bản tin) ─────────────────────────────────

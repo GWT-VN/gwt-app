@@ -28,6 +28,8 @@ const gioVN = (sec) => new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 
 export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), kenhCha, thuMucVanDon = THU_MUC_VAN_DON, duocKenh = null, them = {}, nguoi }) {
   const docOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha)) // chỉ lệnh ĐỌC; đường ghi giữ rào Discord
   const tenPl = (p, pl) => (pl.model_id ? `${p.ten} · ${pl.ten}` : p.ten)
+  // Hàng loạt: SKU (= mã nội bộ GWT) thay tên Shopee dài ~150 ký tự, để 1 bản xem trước chứa được nhiều dòng (đo 2026-10-10).
+  const tenNgan = (p, pl) => { const goc = pl.sku || p.sku || (p.ten.length > 45 ? `${p.ten.slice(0, 44)}…` : p.ten); return pl.model_id && !pl.sku ? `${goc} · ${pl.ten}` : goc }
   async function phanLoai(item_id, model_id) {
     const p = await khach.sanPham(item_id)
     if (!p) return { loi: `Không thấy sản phẩm ${item_id} trên shop GWT — dùng tim_san_pham để lấy đúng item_id.` }
@@ -135,6 +137,57 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
         chot: { ...t, ...c.chot }, // lưu ĐÚNG địa chỉ/khung giờ/bưu cục đã hiện — lúc thực hiện không chọn lại (I6)
         docMoc: async () => (await khach.orderDetails([sn]))[0]?.order_status, chay: () => khach.ghiChuanBiDon(sn, c.ghi) }
     },
+    async gia_loat(t) { return loat(t, 'gia') },
+    async ton_loat(t) { return loat(t, 'ton') },
+    async chuan_bi_loat(t) {
+      const { cach } = t
+      if (!['lay_tai_shop', 'mang_ra_buu_cuc'].includes(cach)) return { loi: 'cach phải là "lay_tai_shop" hoặc "mang_ra_buu_cuc".' }
+      // Lúc thực hiện: chỉ đúng các đơn + tham số đã hiện ở xem trước (t.don do lần đề xuất chốt) — I6.
+      let don = t.don
+      if (!don) {
+        if (!!t.tat_ca === Array.isArray(t.order_sns)) return { loi: 'Cần order_sns [mã đơn] HOẶC tat_ca: true (mọi đơn đang chờ lấy hàng).' }
+        const sns = t.tat_ca ? (await khach.donGanDay(15)).filter((d) => d.order_status === 'READY_TO_SHIP').map((d) => d.order_sn) : t.order_sns.map((x) => String(x).trim().toUpperCase())
+        if (!sns.length) return { loi: 'Không có đơn nào đang chờ lấy hàng.' }
+        if (sns.length > 30 || new Set(sns).size !== sns.length || sns.some((sn) => !MA_DON.test(sn))) return { loi: 'Tối đa 30 đơn / lần, không trùng, đúng dạng mã đơn.' }
+        don = sns.map((order_sn) => ({ order_sn }))
+      }
+      const dsDon = new Map((await khach.orderDetails(don.map((d) => d.order_sn))).map((d) => [d.order_sn, d]))
+      const ok = [], bo = []
+      for (const x of don) {
+        const d = dsDon.get(x.order_sn)
+        if (!d || d.order_status !== 'READY_TO_SHIP') { bo.push(`${x.order_sn} (${d ? d.order_status : 'không thấy'})`); continue }
+        const c = await cachGiao(x.order_sn, { cach, ...x }); if (c.loi) { bo.push(`${x.order_sn} (${c.loi})`); continue }
+        ok.push({ order_sn: x.order_sn, c })
+      }
+      if (!ok.length) return { loi: `Không đơn nào chuẩn bị được: ${bo.join('; ')}` }
+      const moc = (m) => JSON.stringify(ok.map((x) => m.get(x.order_sn)?.order_status ?? null))
+      return { moc: moc(dsDon), chot: { loai: 'chuan_bi_loat', cach, don: ok.map((x) => ({ order_sn: x.order_sn, ...x.c.chot })) },
+        mo_ta: `Chuẩn bị ${ok.length} đơn · ${cach === 'lay_tai_shop' ? 'lấy tại shop' : 'mang ra bưu cục'}:\n${ok.map((x) => `• ${x.order_sn} · ${x.c.mo_ta}`).join('\n')}${bo.length ? `\nBỏ qua: ${bo.join('; ')}` : ''}`,
+        canh_bao: ['Chuẩn bị đơn KHÔNG lùi được — đơn vị vận chuyển sẽ tới lấy / chờ hàng ở bưu cục'],
+        docMoc: async () => moc(new Map((await khach.orderDetails(ok.map((x) => x.order_sn))).map((d) => [d.order_sn, d]))),
+        chay: () => tungCai(ok, (x) => khach.ghiChuanBiDon(x.order_sn, x.c.ghi), (x) => x.order_sn, 'đơn'), traLoi: (kq) => kq }
+    },
+    async in_phieu_loat(t) {
+      let sns = t.order_sns
+      if (t.tat_ca) sns = (await khach.donGanDay(3)).filter((d) => d.order_status === 'PROCESSED').map((d) => d.order_sn)
+      if (!Array.isArray(sns) || !sns.length) return { loi: t.tat_ca ? 'Không có đơn nào đã chuẩn bị chờ lấy trong 3 ngày qua.' : 'Cần order_sns (1–10 mã đơn) hoặc tat_ca: true.' }
+      sns = [...new Set(sns.map((x) => String(x).trim().toUpperCase()))]
+      if (sns.length > 10 || sns.some((sn) => !MA_DON.test(sn))) return { loi: `Tối đa 10 đơn / lần (Discord gửi tối đa 10 file / tin)${t.tat_ca ? ` — đang có ${sns.length} đơn, nêu rõ order_sns từng đợt` : ''}.` }
+      const dsDon = new Map((await khach.orderDetails(sns)).map((d) => [d.order_sn, d]))
+      const ok = [], bo = []
+      for (const sn of sns) {
+        const d = dsDon.get(sn), vd = d ? await khach.trackingNumber(sn, (d.package_list || [])[0]?.package_number) : null
+        if (vd) ok.push({ sn, vd, pk: (d.package_list || [])[0]?.package_number }); else bo.push(`${sn} (${d ? 'chưa có mã vận đơn — chuẩn bị đơn trước' : 'không thấy'})`)
+      }
+      if (!ok.length) return { loi: `Không đơn nào in được: ${bo.join('; ')}` }
+      const moc = JSON.stringify(ok.map((x) => x.vd))
+      return { moc, chot: { loai: 'in_phieu_loat', order_sns: ok.map((x) => x.sn) },
+        mo_ta: `In phiếu vận đơn ${ok.length} đơn và gửi PDF vào kênh này: ${ok.map((x) => `${x.sn} (${x.vd})`).join(', ')}${bo.length ? `\nBỏ qua: ${bo.join('; ')}` : ''}`,
+        canh_bao: ['Phiếu có tên, SĐT, địa chỉ người nhận'],
+        docMoc: async () => JSON.stringify(await Promise.all(ok.map((x) => khach.trackingNumber(x.sn, x.pk)))),
+        chay: async (ctx) => { const f = []; for (const x of ok) f.push(await ghiPhieu(x.sn, x.vd, ctx.chat_id)); return f.join('\n') },
+        traLoi: (kq, cho) => `Phiếu đã tạo (${ok.length} file). Gửi NGAY bằng reply với chat_id ${cho.chat_id} và files: ${JSON.stringify(String(kq).split('\n'))} (gửi được trong 30 phút, chỉ ở kênh này).` }
+    },
     async in_phieu(t) {
       const sn = String(t.order_sn || '').trim().toUpperCase()
       if (!MA_DON.test(sn)) return { loi: 'Mã đơn không đúng dạng.' }
@@ -145,17 +198,62 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
       return { moc: vd, mo_ta: `In phiếu vận đơn đơn ${sn} (mã vận đơn ${vd}) và gửi PDF vào kênh này`,
         canh_bao: ['Phiếu có tên, SĐT, địa chỉ người nhận'],
         docMoc: async () => khach.trackingNumber(sn, (d.package_list || [])[0]?.package_number),
-        chay: async (ctx) => {
-          const pdf = await khach.phieuVanDon(sn, vd)
-          mkdirSync(thuMucVanDon, { recursive: true })
-          for (const f of readdirSync(thuMucVanDon)) { try { if (statSync(join(thuMucVanDon, f)).mtimeMs < now() - 86400e3) unlinkSync(join(thuMucVanDon, f)) } catch {} }
-          const f = join(thuMucVanDon, `${sn}.pdf`)
-          writeFileSync(f, pdf)
-          writeFileSync(join(thuMucVanDon, `${sn}.json`), JSON.stringify({ chat_id: ctx.chat_id, het_han: now() + PHIEU_SONG_MS }))
-          return `file ${f}`
-        },
+        chay: async (ctx) => `file ${await ghiPhieu(sn, vd, ctx.chat_id)}`,
         traLoi: (kq, cho) => `Phiếu đã tạo. Gửi NGAY bằng reply với chat_id ${cho.chat_id} và files: ["${String(kq).replace(/^file /, '')}"] (gửi được trong 30 phút, chỉ ở kênh này).` }
     },
+  }
+
+  // PDF phiếu vận đơn + thẻ kênh/hạn để hook (hooks/chan-discord.mjs) chỉ cho gửi đúng kênh trong 30 phút (I3).
+  async function ghiPhieu(sn, vd, chat_id) {
+    const pdf = await khach.phieuVanDon(sn, vd)
+    mkdirSync(thuMucVanDon, { recursive: true })
+    for (const f of readdirSync(thuMucVanDon)) { try { if (statSync(join(thuMucVanDon, f)).mtimeMs < now() - 86400e3) unlinkSync(join(thuMucVanDon, f)) } catch {} }
+    const f = join(thuMucVanDon, `${sn}.pdf`)
+    writeFileSync(f, pdf)
+    writeFileSync(join(thuMucVanDon, `${sn}.json`), JSON.stringify({ chat_id, het_han: now() + PHIEU_SONG_MS }))
+    return f
+  }
+
+  // Làm lần lượt; lỗi 1 cái không chặn cái khác, báo rõ cái nào lỗi. Lỗi HẾT → ném (luồng duyệt báo lỗi Shopee).
+  async function tungCai(ds, lam, ten, donVi) {
+    const loi = []
+    for (const x of ds) { try { await lam(x) } catch (e) { loi.push(`${ten(x)} (${che(e)})`) } }
+    if (loi.length === ds.length) throw new Error(`cả ${ds.length} đều lỗi: ${loi.join('; ')}`)
+    return `Xong ${ds.length - loi.length}/${ds.length} ${donVi}${loi.length ? `. LỖI (không chắc đã đổi — kiểm Seller Center): ${loi.join('; ')}` : ' ✅'}`
+  }
+
+  // Giá / tồn hàng loạt: dong [{item_id, model_id?, gia|ton}] (≤ 50) HOẶC (giá) item_ids + phan_tram (mọi phân loại, làm tròn nghìn).
+  async function loat(t, truong) {
+    const theoPt = truong === 'gia' && t.phan_tram != null
+    if (theoPt === Array.isArray(t.dong)) return { loi: truong === 'gia' ? 'Cần dong [{item_id, model_id?, gia}] HOẶC item_ids + phan_tram — một trong hai.' : 'Cần dong [{item_id, model_id?, ton}].' }
+    const ds = []
+    if (theoPt) {
+      if (!Number.isInteger(t.phan_tram) || !t.phan_tram || t.phan_tram < -50 || t.phan_tram > 100) return { loi: 'phan_tram: số nguyên từ -50 đến 100, khác 0.' }
+      if (!Array.isArray(t.item_ids) || !t.item_ids.length || t.item_ids.length > 20) return { loi: 'item_ids: 1–20 sản phẩm.' }
+      for (const id of t.item_ids) {
+        const p = await khach.sanPham(id); if (!p) return { loi: `Không thấy sản phẩm ${id}.` }
+        for (const pl of p.phan_loai) ds.push({ item_id: Number(id), model_id: Number(pl.model_id || 0), ten: tenNgan(p, pl), cu: pl.gia, moi: Math.round((pl.gia * (1 + t.phan_tram / 100)) / 1000) * 1000, kho: pl.kho })
+      }
+    } else {
+      if (!t.dong.length || t.dong.length > 50) return { loi: 'dong: 1–50 dòng.' }
+      for (const x of t.dong) {
+        if (!so(x[truong], truong === 'gia' ? { min: 1000, max: 1e9 } : { min: 0, max: 1e6 })) return { loi: `${truong} phải là số nguyên ${truong === 'gia' ? 'VND (≥ 1.000)' : '≥ 0'}.` }
+        const r = await phanLoai(x.item_id, x.model_id); if (r.loi) return r
+        ds.push({ item_id: Number(x.item_id), model_id: Number(x.model_id || 0), ten: tenNgan(r.p, r.pl), cu: r.pl[truong], moi: x[truong], kho: r.pl.kho })
+      }
+    }
+    if (new Set(ds.map((x) => `${x.item_id}/${x.model_id}`)).size !== ds.length) return { loi: 'Có dòng trùng sản phẩm/phân loại — gộp lại.' }
+    const hien = truong === 'gia' ? tien : (n) => String(n)
+    const lech = (x) => (truong === 'gia' && x.cu ? (x.moi - x.cu) / x.cu : 0)
+    const mocCua = async () => { const m = []; for (const x of ds) m.push((await phanLoai(x.item_id, x.model_id || undefined)).pl?.[truong]); return JSON.stringify(m) }
+    const nhom = [...new Set(ds.map((x) => x.item_id))].map((id) => ({ id, dong: ds.filter((x) => x.item_id === id) }))
+    return { moc: JSON.stringify(ds.map((x) => x.cu)), chot: { loai: `${truong}_loat`, dong: ds.map((x) => ({ item_id: x.item_id, model_id: x.model_id, [truong]: x.moi })) },
+      mo_ta: `${truong === 'gia' ? 'Giá gốc' : 'Tồn kho'} ${ds.length} dòng:\n${ds.map((x) => `• ${x.ten}: ${hien(x.cu)} → ${hien(x.moi)}${truong === 'gia' && x.cu ? ` (${x.moi >= x.cu ? '+' : '−'}${Math.abs(lech(x) * 100).toFixed(1)}%)` : ''}`).join('\n')}`,
+      canh_bao: [...ds.filter((x) => Math.abs(lech(x)) > 0.3).map((x) => `${x.ten}: lệch ${(lech(x) * 100).toFixed(0)}% — kiểm lại số 0`), ...(truong === 'ton' && ds.some((x) => x.moi === 0) ? ['Có dòng tồn về 0 — sẽ hết hàng trên Shopee'] : [])],
+      docMoc: mocCua,
+      chay: () => tungCai(nhom, (g) => (truong === 'gia' ? khach.ghiGia(g.id, g.dong.map((x) => ({ model_id: x.model_id, gia: x.moi })))
+        : khach.ghiTon(g.id, g.dong.map((x) => ({ model_id: x.model_id, ton: x.moi, ...(x.kho ? { location_id: x.kho } : {}) })))), (g) => `sản phẩm ${g.id}`, 'sản phẩm'),
+      traLoi: (kq) => kq }
   }
 
   // Mốc so lại của giảm giá: CHỈ giá giảm hiện tại của các sản phẩm/phân loại đang sửa (không cả chương trình — tồn đổi liên tục).
@@ -269,10 +367,13 @@ export function dangKy(s, { khach, discord, kenhCha, chatId, tuyChon }) {
   return { thaoTac: sua.thaoTac ?? {},
     moTa: 'gia{item_id,model_id?,gia} · ton{item_id,model_id?,ton} · ten{item_id,ten} · mo_ta{item_id,mo_ta} · an_hien{item_id,an} · ' +
       'giam_gia_tao{ten,tu,den ("dd/mm/yyyy hh:mm"),san_pham[{item_id,model_id?,gia_giam}]} · giam_gia_sua{discount_id,san_pham[…]} · giam_gia_bo_sp{discount_id,item_id,model_id?} · ' +
-      'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF)',
+      'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF) · ' +
+      'HÀNG LOẠT: gia_loat{dong[{item_id,model_id?,gia}] | item_ids+phan_tram} · ton_loat{dong[{item_id,model_id?,ton}]} · chuan_bi_loat{order_sns[] | tat_ca:true, cach} · in_phieu_loat{order_sns[] (≤10) | tat_ca:true}',
     truong: { item_id: so.optional(), model_id: so.optional(), gia: so.optional(), ton: so.optional(), ten: z.string().max(200).optional(), mo_ta: z.string().max(6000).optional(),
       an: z.boolean().optional(), discount_id: so.optional(), tu: z.string().max(20).optional(), den: z.string().max(20).optional(),
       san_pham: z.array(z.object({ item_id: so, model_id: so.optional(), gia_giam: so })).max(50).optional(),
       order_sn: z.string().max(40).optional(), cach: z.enum(['lay_tai_shop', 'mang_ra_buu_cuc']).optional(),
-      address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional() } }
+      address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional(),
+      dong: z.array(z.object({ item_id: so, model_id: so.optional(), gia: so.optional(), ton: so.optional() })).max(50).optional(),
+      phan_tram: so.optional(), order_sns: z.array(z.string().max(40)).max(30).optional(), tat_ca: z.boolean().optional() } }
 }
