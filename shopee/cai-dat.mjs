@@ -24,7 +24,7 @@ export function thaoTacCaiDat({ loai, cd, doi, ten, tieuDe, ghiChu = '', canhBao
       const cu = cd.doc()
       const r = doi(t, cu, ctx); if (r.loi) return r
       return { moc: JSON.stringify(cu), mo_ta: `${tieuDe}: ${ten(cu)} → ${ten(r.gia_tri)}${ghiChu ? ` (${ghiChu})` : ''}`,
-        canh_bao: canhBao(r.gia_tri, cu), chi,
+        canh_bao: canhBao(r.gia_tri, cu), chi, cai_dat: true,
         docMoc: async () => JSON.stringify(cd.doc()), chay: async () => { cd.ghi(r.gia_tri) },
         traLoi: () => `Đã đổi ✅ ${tieuDe}: ${ten(r.gia_tri)}` }
     },

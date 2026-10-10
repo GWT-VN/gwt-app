@@ -10,10 +10,10 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { caiDat, thaoTacCaiDat } from './cai-dat.mjs'
-import { taoDuyet } from './duyet.mjs'
+import { taoDuyet, nhatKyFile } from './duyet.mjs'
 import { taoSua } from './sua.mjs'
 import { discordThat } from './thread.mjs'
-import { taoDeXuatDon } from './tu-chuan-bi.mjs'
+import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
 import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
@@ -53,7 +53,7 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
     // Bật cách giao mặc định (tu-chuan-bi.mjs) → mỗi đơn MỚI chờ lấy hàng một đề xuất chuẩn bị. Lỗi một đơn không chặn bản tin.
     const canDeXuat = deXuat ? muc.moi.filter((x) => x.order_status === 'READY_TO_SHIP') : []
     // ponytail: tối đa 15 đề xuất mỗi lần (đợt sale dồn đơn); phần còn lại báo 1 dòng để người nhờ Bắp chuẩn bị tay
-    if (canDeXuat.length > TOI_DA_DE_XUAT) await dangTin(`Còn ${canDeXuat.length - TOI_DA_DE_XUAT} đơn mới chờ lấy hàng Bắp chưa đề xuất (tối đa ${TOI_DA_DE_XUAT}/lần) — nhờ Bắp "chuẩn bị đơn <mã>" nếu cần.`)
+    if (canDeXuat.length > TOI_DA_DE_XUAT) await dangTin(`Còn ${canDeXuat.length - TOI_DA_DE_XUAT} đơn mới chờ lấy hàng Bắp chưa xử lý (tối đa ${TOI_DA_DE_XUAT}/lần) — nhờ Bắp "chuẩn bị đơn <mã>" nếu cần.`)
     for (const d of canDeXuat.slice(0, TOI_DA_DE_XUAT)) {
       try { const r = await deXuat(d.order_sn); if (r?.isError) console.log(`không đề xuất ${d.order_sn}: ${r.content[0].text}`) }
       catch (e) { console.log(`không đề xuất ${d.order_sn}: ${che(e?.message ?? e)}`) }
@@ -103,7 +103,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let deXuat = null
   if (!dry) { // đề xuất chuẩn bị đơn: chỉ khi đã đặt cách giao mặc định qua Discord
     const discord = discordThat(), kenhCha = async () => null
-    deXuat = taoDeXuatDon({ kenh: KENH_ECOM, duyet: taoDuyet({ discord, kenhCha, thaoTac: { chuan_bi_don: taoSua({ khach, discord, kenhCha }).thaoTac.chuan_bi_don } }) })
+    const chuanBi = taoSua({ khach, discord, kenhCha }).thaoTac.chuan_bi_don
+    deXuat = taoXuLyDonMoi({ kenh: KENH_ECOM, chuanBi, dangTin: dangDiscord, nhatKy: nhatKyFile(), duyet: taoDuyet({ discord, kenhCha, thaoTac: { chuan_bi_don: chuanBi } }) })
   }
   const r = await chayBanTin({ khach, dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat })
   if (!dry && r.ok) ghiTrangThai(r.trangThai)

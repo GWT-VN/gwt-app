@@ -99,7 +99,7 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
       if (f.chi && !f.chi.has(ng.id)) return chiAi(f.chi)
       const k = await f(thao_tac, { tinYeuCau: ng.tin }); if (k.loi) return chu(k.loi, true)
       if (k.chi && !k.chi.has(ng.id)) return chiAi(k.chi)
-      const { ma, xemTruoc, cb } = await dang({ chat_id, traLoi: String(message_id), nguoi: ng.id, loiMoi: ng.ten, tieuDe: '**Xem trước — chưa đổi gì trên Shopee**', thao_tac, k, han: HAN_CHO_MS })
+      const { ma, xemTruoc, cb } = await dang({ chat_id, traLoi: String(message_id), nguoi: ng.id, loiMoi: ng.ten, tieuDe: k.cai_dat ? '**Xem trước — chưa đổi gì**' : '**Xem trước — chưa đổi gì trên Shopee**', thao_tac, k, han: HAN_CHO_MS })
       return chu(`Đã đăng bản xem trước (mã ${ma}, tin ${xemTruoc}) vào kênh — KHÔNG đăng lại. Chờ ${ng.ten} bấm Trả lời vào tin đó và gõ "xác nhận", rồi gọi thuc_hien_sua_shop.\nNội dung đã đăng: MÃ ${ma}\n${k.mo_ta}${cb}`)
     } catch (e) { return chu(`Không đọc được Shopee / Discord (${che(e)}). Chưa đổi gì — báo người hỏi thử lại sau.`, true) }
   }
