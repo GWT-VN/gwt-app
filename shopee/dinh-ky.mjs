@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Việc định kỳ Shopee của Bắp (Dũng chốt 2026-10-06; giai đoạn thử đăng vào #bắp-mkt):
-//   node shopee/dinh-ky.mjs ton  [--dry]   cảnh báo tồn kho — launchd com.gwt.bap.ton, 8:00 mỗi ngày
-//   node shopee/dinh-ky.mjs tuan [--dry]   báo cáo tuần trước — launchd com.gwt.bap.tuan, 8:00 thứ Hai
+//   node shopee/dinh-ky.mjs ton  [--dry]   cảnh báo tồn kho + sức khoẻ shop (chỉ cái mới) — launchd com.gwt.bap.ton, 8:00 mỗi ngày
+//   node shopee/dinh-ky.mjs tuan [--dry]   báo cáo tuần trước + sức khoẻ shop + quảng cáo — launchd com.gwt.bap.tuan, 8:00 thứ Hai
 // Lỗi → đăng ĐÚNG 1 dòng ⚠️ (không im lặng: không thấy tin phải biết là do lỗi hay do không có gì để báo).
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { lyDoVN, gon } from './bao-cao.mjs'
+import { docSucKhoe, vietSucKhoe, canhBaoMoi } from './suc-khoe.mjs'
+import { docQuangCao, vietQuangCao } from './quang-cao.mjs'
 
 // Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
 // (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem danh sách người sửa trong quyen.mjs).
@@ -54,12 +56,17 @@ export function vietTon(ds, daBao, nowMs = Date.now()) {
   return { dang: moi.length > 0, text: text.slice(0, 1990), daBao: ds.map((x) => x.key) }
 }
 
-export async function chayTon({ khach, banTheoModel, dangTin, trangThai, nowMs }) {
+export async function chayTon({ khach, banTheoModel, dangTin, trangThai, nowMs, sucKhoe = null }) {
   try {
     const ds = chonTon(await khach.danhSachSanPham(), await banTheoModel())
     const v = vietTon(ds, new Set(trangThai.tonDaBao || []), nowMs)
     if (v.dang) await dangTin(v.text)
-    return { ok: true, dang: v.dang, trangThai: { ...trangThai, tonDaBao: v.daBao } }
+    let sk = trangThai.sucKhoe, dangSk = false
+    if (sucKhoe) { // cùng lượt 8h: cảnh báo sức khoẻ shop khi có cái MỚI (suc-khoe.mjs). Lỗi riêng, không chặn tồn kho.
+      try { const c = canhBaoMoi(await sucKhoe(), sk); if (c.tin) { await dangTin(c.tin); dangSk = true } sk = c.trangThai }
+      catch (e) { await dangTin(`⚠️ Sức khoẻ shop Shopee ${gioVN(nowMs)} chưa đọc được: ${che(e)}`) }
+    }
+    return { ok: true, dang: v.dang || dangSk, trangThai: { ...trangThai, tonDaBao: v.daBao, ...(sk ? { sucKhoe: sk } : {}) } }
   } catch (e) {
     await dangTin(`⚠️ Cảnh báo tồn kho Shopee ${gioVN(nowMs)} chưa chạy được: ${che(e)}`)
     return { ok: false, trangThai }
@@ -105,11 +112,13 @@ export function vietTuan({ nay, truoc, nhan, coTaiChinh }) {
     coTaiChinh ? '_Thực nhận/phí: chỉ đơn đã hoàn thành trong tuần — đơn đang giao chưa có số._' : '',
   ].filter(Boolean).join('\n').slice(0, 1990)
 }
-export async function chayTuan({ layKy, dangTin, nowMs, coTaiChinh }) {
+// them: các mục thêm sau báo cáo bán hàng (sức khoẻ shop, quảng cáo) — mỗi mục 1 tin, lỗi mục nào báo mục đó.
+export async function chayTuan({ layKy, dangTin, nowMs, coTaiChinh, them = [] }) {
   const k = tuanTruoc(nowMs)
   try {
     const [a, b] = [await layKy(k.nay), await layKy(k.truoc)]
     await dangTin(vietTuan({ nay: soKy(a.dsDon, a.tai, coTaiChinh), truoc: soKy(b.dsDon, b.tai, coTaiChinh), nhan: k.nay.nhan, coTaiChinh }))
+    for (const [ten, f] of them) { try { await dangTin((await f()).slice(0, 1990)) } catch (e) { await dangTin(`⚠️ ${ten} chưa đọc được: ${che(e)}`) } }
     return { ok: true }
   } catch (e) {
     await dangTin(`⚠️ Báo cáo tuần Shopee (${k.nay.nhan}) chưa chạy được: ${che(e)}`)
@@ -150,12 +159,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       for (const d of dsDon) if (d.tt !== 'CANCELLED') for (const x of d.sp) { const k = `${x.item_id}/${x.model_id || 0}`; ban[k] = (ban[k] || 0) + x.sl }
       return ban
     }
-    const r = await chayTon({ khach, banTheoModel, dangTin, trangThai, nowMs })
+    const r = await chayTon({ khach, banTheoModel, dangTin, trangThai, nowMs, sucKhoe: () => docSucKhoe(khach) })
     if (!thu && r.ok) { writeFileSync(`${TRANG_THAI}.tmp`, JSON.stringify(r.trangThai)); renameSync(`${TRANG_THAI}.tmp`, TRANG_THAI) }
     if (!r.dang && r.ok) console.log('không có món mới hết/sắp hết — không đăng')
     process.exit(r.ok ? 0 : 1)
   } else if (viec === 'tuan') {
-    const r = await chayTuan({ layKy: (k) => bc.dongBoKhoang(k, TAI_CHINH_TUAN), dangTin, nowMs, coTaiChinh: TAI_CHINH_TUAN })
+    const r = await chayTuan({ layKy: (k) => bc.dongBoKhoang(k, TAI_CHINH_TUAN), dangTin, nowMs, coTaiChinh: TAI_CHINH_TUAN, them: [
+      ['Sức khoẻ shop', async () => vietSucKhoe(await docSucKhoe(khach))],
+      ['Quảng cáo tuần', async () => vietQuangCao(await docQuangCao(khach, { soNgay: 7, nowMs }))]] })
     process.exit(r.ok ? 0 : 1)
   } else { console.error('dùng: node shopee/dinh-ky.mjs ton|tuan [--dry]'); process.exit(2) }
 }

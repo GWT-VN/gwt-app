@@ -142,6 +142,10 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Tự đề xuất chuẩn bị đơn** (`shopee/tu-chuan-bi.mjs`): bật khi đặt cách giao mặc định. Bản tin (launchd mỗi giờ) đăng một
   "Bắp đề xuất" cho mỗi đơn MỚI chờ lấy hàng, chờ 12 giờ; ai trong danh sách Reply "xác nhận" thì Bắp chuẩn bị. Log
   `logs/com.gwt.bap.shopee.log` ghi đơn nào không đề xuất được và vì sao.
+- **Sức khoẻ shop / quảng cáo / chat khách** (`suc-khoe.mjs`, `quang-cao.mjs`, `chat-khach.mjs`, chỉ đọc): lệnh hỏi lúc nào
+  cũng được; 8h hằng ngày (`dinh-ky ton`) báo #bắp-mkt khi có điểm phạt mới / đơn trễ / chỉ số mới rớt; báo cáo tuần thêm 2 mục;
+  bản tin mỗi giờ báo 💬 khi khách chờ chat quá ngưỡng (cài đặt `bao_chat`, mặc định 30 phút, file `.bao-chat.json`).
+  Quyền API từng nhóm + bẫy dữ liệu: `docs/shopee-api-quyen.md`.
 - **Yêu cầu cần sửa code** (`chuyen_cho_dung`, `shopee/chuyen-giao.mjs`): Bắp tag anh Dũng trong kênh + ghi sổ
   `logs/yeu-cau-tinh-nang.jsonl` trên Mac mini. Mở phiên sửa code → đọc sổ:
   `ssh gwtai@bella-mac-mini.tail0de2dd.ts.net 'cat ~/Bots/gwt-discord-bot/logs/yeu-cau-tinh-nang.jsonl'`.

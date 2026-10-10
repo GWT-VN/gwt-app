@@ -66,3 +66,21 @@ test('chayTuan: đăng bảng tuần (gọi dữ liệu 2 tuần)', async () => 
     dangTin: async (t) => dang.push(t), nowMs: NOW, coTaiChinh: true })
   assert.equal(r.ok, true); assert.equal(goi.length, 2); assert.equal(dang.length, 1); assert.match(dang[0], /Tuần 05\/10–11\/10/)
 })
+
+import { chayTon as _ton, chayTuan as _tuan } from './dinh-ky.mjs'
+const skGia = (phat) => ({ chiSo: [{ key: 'cancellation_rate', ten: 'Tỉ lệ huỷ', gia_tri: 100, dv: '%', nguong: { comparator: '<', value: 5 }, dat: false }], phat: { tong: phat, ds: [] }, tre: 0 })
+test('8h: cảnh báo sức khoẻ shop khi có cái mới, không lặp ngày sau; lỗi đọc sức khoẻ không chặn tồn kho', async () => {
+  const da = [], k = { danhSachSanPham: async () => [] }
+  const r = await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: {}, nowMs: 0, sucKhoe: async () => skGia(1) })
+  assert.equal(da.length, 1); assert.match(da[0], /Sức khoẻ shop/); assert.match(da[0], /Tỉ lệ huỷ/)
+  await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: r.trangThai, nowMs: 0, sucKhoe: async () => skGia(1) })
+  assert.equal(da.length, 1)
+  const r3 = await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: {}, nowMs: 0, sucKhoe: async () => { throw new Error('x') } })
+  assert.equal(r3.ok, true); assert.match(da.at(-1), /Sức khoẻ shop Shopee .* chưa đọc được/)
+})
+test('báo cáo tuần: thêm mục sức khoẻ + quảng cáo, mục lỗi báo riêng không làm hỏng mục khác', async () => {
+  const da = []
+  const r = await _tuan({ layKy: async () => ({ dsDon: [], tai: null }), dangTin: async (t) => da.push(t), nowMs: Date.UTC(2026, 9, 12), coTaiChinh: false,
+    them: [['Sức khoẻ shop', async () => 'SK OK'], ['Quảng cáo tuần', async () => { throw new Error('ads lỗi') }]] })
+  assert.equal(r.ok, true); assert.equal(da[1], 'SK OK'); assert.match(da[2], /⚠️ Quảng cáo tuần chưa đọc được: ads lỗi/)
+})

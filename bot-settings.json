@@ -20,7 +20,10 @@
       "mcp__bap__thuc_hien_sua_shop",
       "mcp__bap__bao_cao_ban_hang",
       "mcp__bap__xuat_don_hang",
-      "mcp__bap__chuyen_cho_dung"
+      "mcp__bap__chuyen_cho_dung",
+      "mcp__bap__suc_khoe_shop",
+      "mcp__bap__quang_cao",
+      "mcp__bap__tin_khach_cho"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",
