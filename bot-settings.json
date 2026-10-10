@@ -23,7 +23,9 @@
       "mcp__bap__chuyen_cho_dung",
       "mcp__bap__suc_khoe_shop",
       "mcp__bap__quang_cao",
-      "mcp__bap__tin_khach_cho"
+      "mcp__bap__tin_khach_cho",
+      "mcp__bap__xem_voucher",
+      "mcp__bap__xem_gian_hang"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

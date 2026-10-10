@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { z } from 'zod'
 import { taoServer, TINH_NANG } from './mcp.mjs'
 
 const DIR = dirname(fileURLToPath(import.meta.url)), GOC = dirname(DIR)
@@ -23,6 +24,13 @@ test('tên thao tác ghi không trùng giữa các tính năng (trùng = Object.
   const s = { registerTool: () => {} }
   const ds = Object.values(TINH_NANG).flatMap((f) => Object.keys(f.dangKy(s, { khach: {}, tuyChon: gia, ...gia })?.thaoTac ?? {}))
   assert.deepEqual(ds, [...new Set(ds)])
+})
+
+test('cùng tên trường thao tác mà khác kiểu giữa các tính năng → đỏ (gộp schema thì cái sau đè im lặng)', () => {
+  const s = { registerTool: () => {} }, gap = {}
+  for (const [ten, f] of Object.entries(TINH_NANG)) for (const [k, v] of Object.entries(f.dangKy(s, { khach: {}, tuyChon: gia, ...gia })?.truong ?? {})) {
+    const kieu = JSON.stringify(z.toJSONSchema(v)); if (gap[k] && gap[k].kieu !== kieu) assert.fail(`trường ${k}: ${gap[k].ten} và ${ten} khai khác kiểu`); gap[k] = { ten, kieu }
+  }
 })
 
 test('mọi lệnh MCP đều được mở trong bot-settings.json và có hướng dẫn trong CLAUDE.md; không quyền thừa', async () => {

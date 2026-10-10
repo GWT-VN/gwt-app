@@ -14,6 +14,7 @@
 //   tu-chuan-bi.mjs (cài đặt cach_giao_mac_dinh; bản tin tự đề xuất chuẩn bị đơn mới)
 //   chuyen-giao.mjs chuyen_cho_dung (việc cần sửa code → tag anh Dũng + sổ logs/yeu-cau-tinh-nang.jsonl)
 //   suc-khoe.mjs suc_khoe_shop · quang-cao.mjs quang_cao · chat-khach.mjs tin_khach_cho (+ cài đặt bao_chat)
+//   voucher.mjs xem_voucher + tạo/sửa/kết thúc · gian-hang.mjs xem_gian_hang + nghỉ lễ / top picks / mô tả shop
 //   duyet.mjs      de_xuat_sua_shop → thuc_hien_sua_shop (rào người + Reply xác nhận, spec 2026-10-06)
 import { pathToFileURL } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -36,8 +37,10 @@ import * as chuyenGiao from './chuyen-giao.mjs'
 import * as sucKhoe from './suc-khoe.mjs'
 import * as quangCao from './quang-cao.mjs'
 import * as chatKhach from './chat-khach.mjs'
+import * as voucher from './voucher.mjs'
+import * as gianHang from './gian-hang.mjs'
 
-export const TINH_NANG = { don, 'khuyen-mai': khuyenMai, thread, 'tri-thuc': triThuc, sua, 'bao-cao': baoCao, 'ban-tin': banTin, quyen, 'tu-chuan-bi': tuChuanBi, 'chuyen-giao': chuyenGiao, 'suc-khoe': sucKhoe, 'quang-cao': quangCao, 'chat-khach': chatKhach }
+export const TINH_NANG = { don, 'khuyen-mai': khuyenMai, thread, 'tri-thuc': triThuc, sua, 'bao-cao': baoCao, 'ban-tin': banTin, quyen, 'tu-chuan-bi': tuChuanBi, 'chuyen-giao': chuyenGiao, 'suc-khoe': sucKhoe, 'quang-cao': quangCao, 'chat-khach': chatKhach, voucher, 'gian-hang': gianHang }
 
 export function taoServer(khach = taoKhach(), tuyChon = {}) {
   const s = new McpServer({ name: 'bap', version: '1.5.0' })
