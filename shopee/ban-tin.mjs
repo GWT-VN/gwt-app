@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { z } from 'zod'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
 import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
@@ -15,10 +16,27 @@ import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, c
 export const KENH_ECOM = '1484059123959205948'
 const DIR = dirname(fileURLToPath(import.meta.url))
 const TRANG_THAI = join(DIR, '.trang-thai.json')
-// Lịch giờ đăng — người trong NGUOI_SUA đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (sua.mjs). Thiếu/hỏng → 7h, 18h.
+// Lịch giờ đăng — người trong NGUOI_SUA đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (thaoTacLich dưới, luồng duyet.mjs). Thiếu/hỏng → 7h, 18h.
 const LICH = join(DIR, '.lich-ban-tin.json')
 export function docLich() { try { const g = JSON.parse(readFileSync(LICH, 'utf8')); if (Array.isArray(g) && g.length) return g } catch {} return [7, 18] }
 export function ghiLich(g) { const tam = `${LICH}.tam`; writeFileSync(tam, JSON.stringify(g) + '\n'); renameSync(tam, LICH) }
+
+// Thao tác ghi cho luồng duyệt (Dũng 2026-10-10): đổi giờ đăng bản tin đơn #e-com qua Discord — ghi file lịch, không đụng Shopee.
+export function thaoTacLich(lich = { doc: docLich, ghi: ghiLich }) {
+  const ten = (ds) => (ds.length === 24 ? 'mỗi tiếng' : ds.map((h) => `${h}h`).join(', '))
+  return {
+    async lich_ban_tin(t) {
+      if (!Array.isArray(t.gio) || !t.gio.length || t.gio.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) return { loi: 'gio phải là danh sách giờ 0–23 (vd [7,18]; mỗi tiếng = 0…23).' }
+      const g = [...new Set(t.gio)].sort((a, b) => a - b)
+      return { moc: ten(lich.doc()), mo_ta: `Lịch bản tin đơn Shopee #e-com: ${ten(lich.doc())} → ${ten(g)} (7h và 18h đăng bản đầy đủ; giờ khác chỉ đăng khi có đơn mới)`,
+        canh_bao: [], chot: { loai: 'lich_ban_tin', gio: g }, docMoc: async () => ten(lich.doc()), chay: async () => { lich.ghi(g) },
+        traLoi: () => `Đã đổi ✅ ${ten(g)} — áp dụng từ giờ tới.` }
+    },
+  }
+}
+// Router mcp.mjs gọi: không có lệnh đọc riêng, chỉ góp thao tác ghi.
+export const dangKy = () => ({ thaoTac: thaoTacLich(), moTa: 'lich_ban_tin{gio:[0–23]} (giờ đăng bản tin đơn #e-com; mỗi tiếng = 0…23)',
+  truong: { gio: z.array(z.number().int()).max(24).optional() } })
 
 // Không bao giờ để token/chữ ký lọt vào tin đăng (thông báo lỗi fetch có thể chứa URL đầy đủ).
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)

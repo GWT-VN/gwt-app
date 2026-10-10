@@ -1,38 +1,16 @@
-// Bắp SỬA shop Shopee có rào (spec docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md, Dũng chốt 2026-10-06).
-// Mọi rào nằm Ở ĐÂY, không trong lời dặn Claude (Claude có thể đọc nhầm hoặc bị dụ):
-//   1. người: tác giả tin yêu cầu (lệnh tự đọc từ Discord) ∈ NGUOI_SUA;  2. kênh: như tra đơn (kenh.mjs);
-//   3. hai bước: deXuat TỰ ĐĂNG bản xem trước (mã, 30 phút) — Claude không viết được nội dung tin đó → thucHien chỉ khi
-//      CHÍNH người đó Reply đúng "xác nhận" vào ĐÚNG tin xem trước; mã và tin xác nhận đều dùng 1 lần, chiếm mã nguyên tử;
-//   4. đọc lại Shopee trước khi ghi, khác lúc xem trước → dừng;  5. nhật ký mọi lần ghi.
-// Review độc lập 2026-10-06 (C1, I1–I6) — mỗi lỗi có test tái hiện trong sua.test.mjs.
-import { randomInt } from 'node:crypto'
-import { mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+// Bắp SỬA shop Shopee: bảng thao tác ghi (đi qua luồng duyệt chung duyet.mjs — rào người/kênh/2 bước/nhật ký nằm ở đó)
+// + lệnh ĐỌC sản phẩm / giảm giá / cách giao. Spec docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md.
+import { mkdirSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
 import { duocTra } from './kenh.mjs'
-import { docLich, ghiLich } from './ban-tin.mjs'
+import { taoDuyet, chu, che, boDau } from './duyet.mjs'
+export { NGUOI_SUA, HAN_CHO_MS, TUOI_YEU_CAU_MS } from './duyet.mjs'
 
-// Dũng xác nhận từng người 2026-10-06. Tài khoản "Bella Nguyen" (1088691654694817842) cố ý KHÔNG có.
-export const NGUOI_SUA = new Map([
-  ['1199368921485164674', 'Dũng'],
-  ['1479777814046834750', 'Tuyết Trang'],
-  ['1481522492966305882', 'Thanh Hiền'],
-])
-export const HAN_CHO_MS = 30 * 60e3
-export const TUOI_YEU_CAU_MS = 10 * 60e3 // tin yêu cầu phải mới: không lấy tin cũ của người có quyền làm bình phong (I2)
 const PHIEU_SONG_MS = 30 * 60e3            // phiếu vận đơn gửi được trong 30 phút, đúng kênh đã yêu cầu (I3)
-const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
-export const MAC_DINH_SUA = { thuMucVanDon: join(GOC, 'shopee', 'van-don'), khoPath: join(GOC, 'shopee', '.cho-sua.json'), nhatKyPath: join(GOC, 'logs', 'shopee-sua.jsonl') }
-
-const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
-const che = (e) => String(e?.message ?? e).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
-const thoiGianSnowflake = (id) => { try { return Number((BigInt(id) >> 22n) + 1420070400000n) } catch { return 0 } }
-// Đúng "xác nhận" (± mã), không chữ nào khác — "đừng xác nhận", "xác nhận là … ?" không tính (I4).
-const laXacNhan = (noi, ma) => new RegExp(`^xac nhan( ${ma.toLowerCase()})?$`).test(boDau(noi).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim())
+const THU_MUC_VAN_DON = join(dirname(fileURLToPath(import.meta.url)), 'van-don')
 const tien = (n) => (n == null ? '—' : `${Number(n).toLocaleString('vi-VN')}đ`)
-const CHU_MA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const taoMa = () => Array.from({ length: 6 }, () => CHU_MA[randomInt(CHU_MA.length)]).join('')
-const boDau = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 const so = (v, { min = 0, max = 1e10 } = {}) => Number.isInteger(v) && v >= min && v <= max
 const MA_DON = /^[0-9A-Z]{6,32}$/
 
@@ -46,30 +24,9 @@ export function thoiDiem(s) {
 }
 const gioVN = (sec) => new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
 
-export function khoFile(p = MAC_DINH_SUA.khoPath) {
-  return {
-    doc: () => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return {} } },
-    ghi: (o) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(`${p}.tmp`, JSON.stringify(o)); renameSync(`${p}.tmp`, p) },
-  }
-}
-export const nhatKyFile = (p = MAC_DINH_SUA.nhatKyPath) => (e) => { mkdirSync(dirname(p), { recursive: true }); appendFileSync(p, JSON.stringify(e) + '\n') }
-
-export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nhatKyFile(), now = () => Date.now(), kenhCha, thuMucVanDon = MAC_DINH_SUA.thuMucVanDon, duocKenh = null, lich = { doc: docLich, ghi: ghiLich } }) {
-  const nhatKy = (e) => { try { nhatKyGoc(e) } catch {} } // ghi nhật ký lỗi không được biến lần ghi thành công thành "thất bại" (M7)
+// them: thao tác của tính năng khác gộp vào luồng duyệt (test); router mcp.mjs tự gộp mọi tính năng.
+export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), kenhCha, thuMucVanDon = THU_MUC_VAN_DON, duocKenh = null, them = {} }) {
   const docOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha)) // chỉ lệnh ĐỌC; đường ghi giữ rào Discord
-  // ── Rào người + kênh: đọc lại tin yêu cầu từ Discord, KHÔNG tin lời Claude khai ─────────────────────────────────
-  async function nguoiYeuCau(chat_id, message_id) {
-    if (!(await duocTra(chat_id, kenhCha))) return { loi: 'Chỉ sửa shop ở #e-com, #ai hoặc #bắp-mkt.' }
-    if (now() - thoiGianSnowflake(message_id) > TUOI_YEU_CAU_MS) return { loi: 'Tin yêu cầu đã quá 10 phút — nhờ người hỏi nhắn lại yêu cầu.' }
-    // Tin tag Bắp ở kênh chính, Bắp trả lời trong thread → tin yêu cầu nằm ở kênh CHA của chat_id (M10).
-    let m = await discord.layTin(String(chat_id), String(message_id))
-    if (!m) { const cha = await kenhCha(String(chat_id)).catch(() => null); if (cha) m = await discord.layTin(String(cha), String(message_id)) }
-    if (!m) return { loi: `Không thấy tin yêu cầu ${message_id} trong kênh — truyền đúng message_id của tin người hỏi.` }
-    const id = String(m.author?.id || '')
-    if (m.author?.bot || !NGUOI_SUA.has(id)) return { loi: 'Người này không có quyền sửa shop Shopee (chỉ anh Dũng, chị Tuyết Trang, Thanh Hiền). Trả lời người hỏi như vậy, không làm.' }
-    return { id, ten: NGUOI_SUA.get(id) }
-  }
-
   const tenPl = (p, pl) => (pl.model_id ? `${p.ten} · ${pl.ten}` : p.ten)
   async function phanLoai(item_id, model_id) {
     const p = await khach.sanPham(item_id)
@@ -83,13 +40,6 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
 
   // ── Mỗi thao tác: kiểm + đọc hiện trạng (moc) + mô tả trước→sau; chay() ghi; moc() đọc lại để so trước khi ghi ──────
   const THAO_TAC = {
-    async lich_ban_tin(t) { // Dũng 2026-10-10: đổi giờ đăng bản tin đơn #e-com qua Discord (ghi file lịch, không đụng Shopee)
-      if (!Array.isArray(t.gio) || !t.gio.length || t.gio.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) return { loi: 'gio phải là danh sách giờ 0–23 (vd [7,18]; mỗi tiếng = 0…23).' }
-      const g = [...new Set(t.gio)].sort((a, b) => a - b)
-      const ten = (ds) => (ds.length === 24 ? 'mỗi tiếng' : ds.map((h) => `${h}h`).join(', '))
-      return { moc: ten(lich.doc()), mo_ta: `Lịch bản tin đơn Shopee #e-com: ${ten(lich.doc())} → ${ten(g)} (7h và 18h đăng bản đầy đủ; giờ khác chỉ đăng khi có đơn mới)`,
-        canh_bao: [], chot: { loai: 'lich_ban_tin', gio: g }, docMoc: async () => ten(lich.doc()), chay: async () => { lich.ghi(g) } }
-    },
     async gia(t) {
       if (!so(t.gia, { min: 1000, max: 1e9 })) return { loi: 'gia phải là số nguyên VND (≥ 1.000).' }
       const r = await phanLoai(t.item_id, t.model_id); if (r.loi) return r
@@ -203,7 +153,8 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
           writeFileSync(f, pdf)
           writeFileSync(join(thuMucVanDon, `${sn}.json`), JSON.stringify({ chat_id: ctx.chat_id, het_han: now() + PHIEU_SONG_MS }))
           return `file ${f}`
-        } }
+        },
+        traLoi: (kq, cho) => `Phiếu đã tạo. Gửi NGAY bằng reply với chat_id ${cho.chat_id} và files: ["${String(kq).replace(/^file /, '')}"] (gửi được trong 30 phút, chỉ ở kênh này).` }
     },
   }
 
@@ -261,67 +212,7 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
     return { loi: 'cach phải là "lay_tai_shop" hoặc "mang_ra_buu_cuc".' }
   }
 
-  // ── Bước 1: đề xuất — MCP TỰ ĐĂNG bản xem trước (C1: Claude không quyết được chữ trong tin mà người ta xác nhận) ─────
-  async function deXuat({ chat_id, message_id, thao_tac }) {
-    try {
-      const ng = await nguoiYeuCau(chat_id, message_id); if (ng.loi) return chu(ng.loi, true)
-      const f = THAO_TAC[thao_tac?.loai]
-      if (!f) return chu(`thao_tac.loai phải là: ${Object.keys(THAO_TAC).join(', ')}.`, true)
-      const k = await f(thao_tac); if (k.loi) return chu(k.loi, true)
-      const ma = taoMa()
-      const cb = k.canh_bao.length ? `\n${k.canh_bao.map((x) => `⚠️ ${x}`).join('\n')}` : ''
-      const noiDung = `**Xem trước — chưa đổi gì trên Shopee**\n${k.mo_ta}${cb}\nMÃ ${ma} · ${ng.ten} bấm **Trả lời** vào tin này và gõ đúng "xác nhận" trong 30 phút để thực hiện.`
-      const xemTruoc = await discord.guiTin(String(chat_id), noiDung.slice(0, 1990), String(message_id))
-      const bang = kho.doc()
-      for (const [m, v] of Object.entries(bang)) if (m !== '_xn' && v.het_han < now()) delete bang[m]
-      bang[ma] = { chat_id: String(chat_id), tin_yeu_cau: String(message_id), xem_truoc: String(xemTruoc), nguoi: ng.id,
-        thao_tac: k.chot ?? thao_tac, moc: k.moc ?? null, mo_ta: k.mo_ta, het_han: now() + HAN_CHO_MS }
-      kho.ghi(bang)
-      return chu(`Đã đăng bản xem trước (mã ${ma}, tin ${xemTruoc}) vào kênh — KHÔNG đăng lại. Chờ ${ng.ten} bấm Trả lời vào tin đó và gõ "xác nhận", rồi gọi thuc_hien_sua_shop.\nNội dung đã đăng: MÃ ${ma}\n${k.mo_ta}${cb}`)
-    } catch (e) { return chu(`Không đọc được Shopee / Discord (${che(e)}). Chưa đổi gì — báo người hỏi thử lại sau.`, true) }
-  }
-
-  // ── Bước 2: thực hiện ───────────────────────────────────────────────────────────────────────────────────────────
-  async function thucHien({ chat_id, ma, xac_nhan_message_id }) {
-    const M = String(ma || '').trim().toUpperCase(), xnId = String(xac_nhan_message_id || '')
-    const cho = kho.doc()[M]
-    if (!cho) return chu(`Không có bản chờ mã ${M} (sai mã, đã dùng, hoặc chưa đề xuất) — đề xuất lại.`, true)
-    if (cho.het_han < now()) { const b = kho.doc(); delete b[M]; kho.ghi(b); return chu(`Mã ${M} đã hết hạn (quá 30 phút) — đề xuất lại.`, true) }
-    if (!NGUOI_SUA.has(cho.nguoi)) return chu('Người yêu cầu không còn trong danh sách được sửa shop.', true)
-    if (String(chat_id) !== cho.chat_id) return chu('Xác nhận phải ở đúng kênh/thread của bản xem trước.', true)
-    const xn = await discord.layTin(String(chat_id), xnId)
-    if (!xn) return chu('Không thấy tin xác nhận trong kênh.', true)
-    if (String(xn.author?.id) !== cho.nguoi) return chu(`Chỉ ${NGUOI_SUA.get(cho.nguoi)} (người yêu cầu) mới xác nhận được mã này.`, true)
-    if (!laXacNhan(xn.content, M)) return chu('Tin trả lời không phải đúng chữ "xác nhận" — không làm.', true)
-    const ref = xn.message_reference
-    if (!ref || ref.type === 1 || String(ref.message_id) !== cho.xem_truoc || (ref.channel_id && String(ref.channel_id) !== cho.chat_id))
-      return chu(`Xác nhận phải là **Trả lời** vào đúng tin xem trước mã ${M} của Bắp.`, true)
-    // Chiếm mã + tin xác nhận NGUYÊN TỬ: đọc lại kho ngay đây, không await giữa kiểm và ghi (I1). Mã và tin xác nhận đều dùng 1 lần.
-    const b = kho.doc()
-    if (!b[M]) return chu(`Mã ${M} vừa được dùng ở lời gọi khác — không ghi lần nữa.`, true)
-    if ((b._xn || []).includes(xnId)) return chu('Tin xác nhận này đã dùng cho một mã khác — mỗi mã cần một tin xác nhận riêng.', true)
-    delete b[M]; b._xn = [...(b._xn || []).slice(-500), xnId]; kho.ghi(b)
-    const ghiNhat = (ket_qua, them = {}) => nhatKy({ luc: new Date(now()).toISOString(), nguoi: cho.nguoi, ten: NGUOI_SUA.get(cho.nguoi), ma: M, chat_id: cho.chat_id,
-      tin_yeu_cau: cho.tin_yeu_cau, xem_truoc: cho.xem_truoc, xac_nhan: xnId, thao_tac: cho.thao_tac, mo_ta: cho.mo_ta, ket_qua, ...them })
-    let k
-    try {
-      k = await THAO_TAC[cho.thao_tac.loai](cho.thao_tac)
-      if (k.loi) { ghiNhat(`dừng: ${k.loi}`); return chu(`Không làm: ${k.loi}`, true) }
-      if (cho.moc != null && (await k.docMoc()) !== cho.moc) {
-        ghiNhat('dừng: Shopee đã thay đổi sau lúc xem trước')
-        return chu('Giá trị trên Shopee đã thay đổi sau lúc xem trước (có người sửa ở nơi khác) — KHÔNG ghi đè. Đề xuất lại để xem số mới.', true)
-      }
-    } catch (e) { ghiNhat(`dừng: không đọc được Shopee (${che(e)})`); return chu(`Không đọc lại được Shopee (${che(e)}) — chưa ghi gì. Đề xuất lại sau.`, true) }
-    try {
-      const kq = await k.chay({ chat_id: cho.chat_id })
-      ghiNhat('ok', kq ? { chi_tiet: String(kq) } : {})
-      if (cho.thao_tac.loai === 'in_phieu') return chu(`Phiếu đã tạo. Gửi NGAY bằng reply với chat_id ${cho.chat_id} và files: ["${String(kq).replace(/^file /, '')}"] (gửi được trong 30 phút, chỉ ở kênh này).`)
-      return chu(`Đã thực hiện trên Shopee ✅ ${cho.mo_ta}${kq ? ` (${kq})` : ''}`)
-    } catch (e) {
-      ghiNhat(`lỗi: ${che(e)}`)
-      return chu(`Shopee báo lỗi khi ghi: ${che(e)}. Không khẳng định là chưa đổi — nếu lỗi là hết giờ chờ / mạng thì kiểm lại trên Seller Center (hoặc tim_san_pham) trước khi đề xuất lại.`, true)
-    }
-  }
+  const { deXuat, thucHien } = taoDuyet({ discord, kenhCha, thaoTac: { ...THAO_TAC, ...them }, kho, nhatKy, now })
 
   // ── Đọc (không cần quyền sửa, chỉ cần đúng kênh) ────────────────────────────────────────────────────────────────
   let _ds = null
@@ -362,5 +253,26 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}`, true) }
   }
 
-  return { deXuat, thucHien, timSanPham, xemGiamGia, xemCachGiao }
+  return { deXuat, thucHien, timSanPham, xemGiamGia, xemCachGiao, thaoTac: THAO_TAC }
+}
+
+// Router mcp.mjs gọi: đăng ký lệnh ĐỌC, trả phần thao tác GHI để gộp vào de_xuat_sua_shop.
+export function dangKy(s, { khach, discord, kenhCha, chatId, tuyChon }) {
+  const sua = tuyChon.sua ?? taoSua({ khach, discord, kenhCha })
+  const so = z.number().int()
+  s.registerTool('tim_san_pham', { description: 'Tìm sản phẩm trên shop Shopee GWT theo tên/SKU: item_id, phân loại (model_id), giá gốc, giá đang bán, tồn. CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, tu_khoa: z.string().min(1).max(100) } }, (a) => sua.timSanPham(a))
+  s.registerTool('xem_giam_gia', { description: 'Liệt kê chương trình giảm giá Shopee đang/sắp chạy, hoặc chi tiết 1 chương trình (discount_id). CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, discount_id: so.optional() } }, (a) => sua.xemGiamGia(a))
+  s.registerTool('xem_cach_giao', { description: 'Xem cách giao Shopee cho phép với 1 đơn chờ lấy hàng (lấy tại shop: địa chỉ + khung giờ; mang ra bưu cục). CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, order_sn: z.string().max(40) } }, (a) => sua.xemCachGiao(a))
+  return { thaoTac: sua.thaoTac ?? {},
+    moTa: 'gia{item_id,model_id?,gia} · ton{item_id,model_id?,ton} · ten{item_id,ten} · mo_ta{item_id,mo_ta} · an_hien{item_id,an} · ' +
+      'giam_gia_tao{ten,tu,den ("dd/mm/yyyy hh:mm"),san_pham[{item_id,model_id?,gia_giam}]} · giam_gia_sua{discount_id,san_pham[…]} · giam_gia_bo_sp{discount_id,item_id,model_id?} · ' +
+      'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF)',
+    truong: { item_id: so.optional(), model_id: so.optional(), gia: so.optional(), ton: so.optional(), ten: z.string().max(200).optional(), mo_ta: z.string().max(6000).optional(),
+      an: z.boolean().optional(), discount_id: so.optional(), tu: z.string().max(20).optional(), den: z.string().max(20).optional(),
+      san_pham: z.array(z.object({ item_id: so, model_id: so.optional(), gia_giam: so })).max(50).optional(),
+      order_sn: z.string().max(40).optional(), cach: z.enum(['lay_tai_shop', 'mang_ra_buu_cuc']).optional(),
+      address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional() } }
 }

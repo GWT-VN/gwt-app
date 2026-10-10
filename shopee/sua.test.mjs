@@ -5,6 +5,7 @@ import { mkdtempSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { taoSua, NGUOI_SUA, thoiDiem } from './sua.mjs'
+import { thaoTacLich } from './ban-tin.mjs'
 
 const BAP_MKT = '1556863437219430491', TRAINING = '1506844985436274808', BOT = '1536628506610372679'
 const DUNG = '1199368921485164674', LA = '9999'
@@ -42,7 +43,7 @@ function dung({ tin = {}, khach: kThem = {}, now = () => NOW } = {}) {
     guiTin: async (ch, noiDung, traLoi) => { const id = String(soTin++); tin[`${ch}/${id}`] = { id, content: noiDung, author: { id: BOT, bot: true }, ...(traLoi ? { message_reference: { message_id: traLoi } } : {}) }; dang.push({ ch, id, noiDung }); return id } }
   let luu = {}, lich = [7, 18]
   const s = taoSua({ khach, discord, kho: { doc: () => structuredClone(luu), ghi: (o) => { luu = structuredClone(o) } },
-    lich: { doc: () => [...lich], ghi: (g) => { lich = [...g] } },
+    them: thaoTacLich({ doc: () => [...lich], ghi: (g) => { lich = [...g] } }),
     nhatKy: (e) => nhat.push(e), now, kenhCha: async () => null, thuMucVanDon: thuMuc })
   return { s, khach, ghi, nhat, tin, thuMuc, dang, luu: () => luu, lich: () => lich }
 }

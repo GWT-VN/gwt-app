@@ -3,6 +3,7 @@
 //   Mức 2 (CHỈ 3 người NGUOI_SUA — lệnh tự đọc tác giả tin từ Discord): thực nhận + phí sàn/thanh toán/voucher shop của đơn
 //   đã hoàn thành (escrow). Trước đây tài chính cố ý không cho Bắp đọc — nay mở có rào người.
 // Bộ đệm `shopee/.bao-cao.json` (KHÔNG có thông tin khách): đơn đã hoàn thành/huỷ + tài chính đã chốt thì không kéo lại.
+import { z } from 'zod'
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import ExcelJS from 'exceljs'
@@ -10,7 +11,7 @@ import { nhanTrangThai } from './ban-tin-logic.mjs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duocTra } from './kenh.mjs'
-import { NGUOI_SUA, TUOI_YEU_CAU_MS } from './sua.mjs'
+import { NGUOI_SUA, TUOI_YEU_CAU_MS } from './duyet.mjs'
 
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KHO_PATH = join(GOC, 'shopee', '.bao-cao.json')
@@ -210,4 +211,16 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
   }
 
   return { baoCao, xuatDon, dongBoKhoang: dongBo }
+}
+
+// Router mcp.mjs gọi.
+export function dangKy(s, { khach, discord, kenhCha, chatId, tuyChon }) {
+  const bc = tuyChon.baoCao ?? taoBaoCao({ khach, discord, kenhCha })
+  s.registerTool('bao_cao_ban_hang', { description: 'Số liệu bán hàng Shopee GWT theo tháng (tối đa 24 tháng): số đơn, huỷ + lý do, giá trị đơn, sản phẩm bán; THỰC NHẬN + phí sàn chỉ khi người hỏi là anh Dũng/chị Tuyết Trang/Thanh Hiền (lệnh tự kiểm). Lần đầu một khoảng dài có thể chậm ~1 phút. CHỈ ĐỌC.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn (để kiểm quyền xem tài chính)'),
+      tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+  (a) => bc.baoCao(a))
+  s.registerTool('xuat_don_hang', { description: 'Xuất file Excel (.xlsx) đơn Shopee GWT theo tháng (tối đa 24 tháng): mỗi dòng 1 mặt hàng — mã đơn, ngày, trạng thái, lý do huỷ, sản phẩm, SL, giá, giá trị đơn; cột thực nhận/phí/Shopee bù chỉ khi người hỏi có quyền. Không có thông tin khách. Trả đường dẫn để gửi bằng reply files:[…] trong 30 phút.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn'), tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+  (a) => bc.xuatDon(a))
 }

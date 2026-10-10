@@ -35,7 +35,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
 - **Không** thêm WebFetch.
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
-- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-mkt `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/mcp.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
+- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-mkt `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/kenh.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
@@ -95,6 +95,11 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh đọc `tra_don`,
   `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai và #bắp-mkt. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
+- **Cấu trúc MCP `bap` (tách 2026-10-10):** `shopee/mcp.mjs` chỉ là router — mỗi tính năng một file (`don`, `khuyen-mai`,
+  `thread`, `tri-thuc`, `sua`, `bao-cao`, `ban-tin`) tự đăng ký lệnh qua `dangKy`. Thao tác GHI không tự làm rào: tính năng trả
+  bảng thao tác, router gộp vào luồng duyệt chung `shopee/duyet.mjs` (người có quyền + Reply "xác nhận"). **Thêm tính năng** =
+  file mới có `dangKy` + `<tên>.test.mjs` + thêm vào `TINH_NANG` trong `mcp.mjs` + mở `mcp__bap__<lệnh>` trong
+  `bot-settings.json` + dạy lệnh trong `CLAUDE.md`. Thiếu bước nào thì `shopee/tinh-nang.test.mjs` đỏ.
 - Bắp phải được cấp quyền xem kênh #e-com (kênh ẩn với @everyone) và có #e-com trong `access.json`.
 
 ### Báo cáo bán hàng (từ 2026-10-06)
@@ -127,8 +132,8 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 ### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
 
 - Lệnh: `de_xuat_sua_shop` → `thuc_hien_sua_shop` (giá, tồn, tên, mô tả toàn chữ, ẩn/hiện, giảm giá, chuẩn bị đơn, in
-  phiếu vận đơn); đọc kèm `tim_san_pham`, `xem_giam_gia`, `xem_cach_giao`. Lõi + mọi rào: `shopee/sua.mjs`.
-- **Ai được sửa**: `NGUOI_SUA` trong `shopee/sua.mjs` — Dũng, chị Tuyết Trang, Thanh Hiền (Dũng xác nhận từng ID). Thêm/bớt
+  phiếu vận đơn); đọc kèm `tim_san_pham`, `xem_giam_gia`, `xem_cach_giao`. Thao tác: `shopee/sua.mjs`; mọi rào: `shopee/duyet.mjs`.
+- **Ai được sửa**: `NGUOI_SUA` trong `shopee/duyet.mjs` — Dũng, chị Tuyết Trang, Thanh Hiền (Dũng xác nhận từng ID). Thêm/bớt
   người = sửa map đó + test `sua.test.mjs` (test khoá đúng danh sách), pull, khởi động lại Bắp.
 - Vì sao rào nằm trong lệnh chứ không trong CLAUDE.md: ghi lên Shopee là đụng shop thật, Claude có thể đọc nhầm số hoặc bị dụ.
   Lệnh tự đọc tác giả tin từ Discord (tin phải mới ≤ 10 phút), MCP TỰ ĐĂNG bản xem trước, chỉ ghi khi CHÍNH người đó Reply

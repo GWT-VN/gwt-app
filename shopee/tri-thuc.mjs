@@ -6,6 +6,7 @@
 // Quyền: role Postgres `bap_doc` (chỉ SELECT — rào ở DB, không ở prompt). Chuỗi kết nối BAP_DOC_URL nằm ở
 // ~/Bots/.secrets/bap-doc.env: Bắp bị deny đọc thư mục đó, chỉ tiến trình MCP này đọc. Mọi câu SQL cố định,
 // tham số truyền rời — chữ người hỏi không bao giờ ghép vào SQL.
+import { z } from 'zod'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -155,4 +156,15 @@ export function truyVanThat() {
     }
     return (await pool.query(sql, ts)).rows
   }
+}
+
+// Router mcp.mjs gọi.
+export function dangKy(s, { tuyChon }) {
+  const tt = tuyChon.triThuc ?? taoTriThuc({ truyVan: truyVanThat() })
+  s.registerTool('tim_tri_thuc', { description: 'Tìm tài liệu tri thức GWT (wiki, bài kỹ thuật, tài liệu sản phẩm) trong Masterdata theo từ khoá, có/không dấu đều được. Trả nguồn (slug), hạng wiki, đoạn khớp. CHỈ ĐỌC.',
+    inputSchema: { tu_khoa: z.string().min(1).max(100) } }, (a) => tt.timTriThuc(a))
+  s.registerTool('doc_tai_lieu', { description: 'Đọc nguyên văn một tài liệu: slug (vd wiki/kien-thuc-nen/clo-du) hoặc mã/tên máy (vd CTS10). CHỈ ĐỌC.',
+    inputSchema: { ma: z.string().min(1).max(100) } }, (a) => tt.docTaiLieu(a))
+  s.registerTool('so_lieu_may', { description: 'Giá, bảo hành, lõi lọc của một máy, đọc live từ Masterdata (cùng nguồn chatbot API). Tên cột và giá trị nguyên văn. CHỈ ĐỌC.',
+    inputSchema: { ten: z.string().min(1).max(60) } }, (a) => tt.soLieuMay(a))
 }

@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { z } from 'zod'
 
 const THU_MUC = join(homedir(), '.claude', 'channels', 'discord')
 const ID = /^\d{5,25}$/
@@ -57,4 +58,25 @@ export async function moThread({ chat_id, message_id, ten }, { api = apiThat, ke
   } catch (e) {
     return chu(`Không mở được thread (${String(e?.message ?? e).slice(0, 120)}) — trả lời ngay trong kênh.`, true)
   }
+}
+
+// Discord của Bắp cho luồng duyệt + báo cáo: đọc tin (kiểm tác giả), id bot, đăng tin.
+export function discordThat() {
+  let toi = null
+  return { layTin: async (ch, id) => { const r = await apiThat('GET', `/channels/${ch}/messages/${id}`); return r.status === 200 ? r.json : null },
+    botId: async () => (toi ??= (await apiThat('GET', '/users/@me')).json.id),
+    // Bản xem trước do MCP TỰ đăng (review C1): nội dung do code dựng, không mention ai, reply vào tin yêu cầu nếu cùng kênh.
+    guiTin: async (ch, noiDung, traLoi) => {
+      const r = await apiThat('POST', `/channels/${ch}/messages`, { content: noiDung, allowed_mentions: { parse: [] },
+        ...(traLoi ? { message_reference: { message_id: traLoi, fail_if_not_exists: false } } : {}) })
+      if (r.status !== 200 && r.status !== 201) throw new Error(`Discord ${r.status} khi đăng bản xem trước`)
+      return r.json.id
+    } }
+}
+
+// Router mcp.mjs gọi.
+export function dangKy(s, { chatId, tuyChon }) {
+  s.registerTool('mo_thread', { description: 'Mở thread riêng trên tin vừa tag Bắp ở kênh chính để trò chuyện tiếp trong đó (không cần tag lại). Trả về id thread để reply vào. Đang ở trong thread thì lệnh bảo trả lời tại chỗ.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin vừa tag Bắp'), ten: z.string().max(200).describe('chủ đề ngắn của câu hỏi, vd "giá CTD50NG tháng 10"') } },
+  (a) => moThread(a, tuyChon.thread))
 }
