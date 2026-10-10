@@ -66,8 +66,8 @@ export function discordThat() {
   return { layTin: async (ch, id) => { const r = await apiThat('GET', `/channels/${ch}/messages/${id}`); return r.status === 200 ? r.json : null },
     botId: async () => (toi ??= (await apiThat('GET', '/users/@me')).json.id),
     // Bản xem trước do MCP TỰ đăng (review C1): nội dung do code dựng, không mention ai, reply vào tin yêu cầu nếu cùng kênh.
-    guiTin: async (ch, noiDung, traLoi) => {
-      const r = await apiThat('POST', `/channels/${ch}/messages`, { content: noiDung, allowed_mentions: { parse: [] },
+    guiTin: async (ch, noiDung, traLoi, nhac = []) => { // nhac: id người được tag thật (mặc định không ai)
+      const r = await apiThat('POST', `/channels/${ch}/messages`, { content: noiDung, allowed_mentions: { parse: [], users: nhac },
         ...(traLoi ? { message_reference: { message_id: traLoi, fail_if_not_exists: false } } : {}) })
       if (r.status !== 200 && r.status !== 201) throw new Error(`Discord ${r.status} khi đăng bản xem trước`)
       return r.json.id

@@ -19,7 +19,8 @@
       "mcp__bap__de_xuat_sua_shop",
       "mcp__bap__thuc_hien_sua_shop",
       "mcp__bap__bao_cao_ban_hang",
-      "mcp__bap__xuat_don_hang"
+      "mcp__bap__xuat_don_hang",
+      "mcp__bap__chuyen_cho_dung"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

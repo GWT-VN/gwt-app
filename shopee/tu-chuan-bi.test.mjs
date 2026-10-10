@@ -1,0 +1,86 @@
+// node --test shopee/tu-chuan-bi.test.mjs : Bắp tự đề xuất chuẩn bị đơn mới — bật/tắt bằng cài đặt Discord, ai trong
+// danh sách người sửa Reply "xác nhận" mới chuẩn bị.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { taoDuyet } from './duyet.mjs'
+import { taoSua } from './sua.mjs'
+import { chayBanTin } from './ban-tin.mjs'
+import { trangThaiMoi } from './ban-tin-logic.mjs'
+import { NGUOI_SUA_MAC_DINH } from './quyen.mjs'
+import { thaoTacCachGiao, taoDeXuatDon } from './tu-chuan-bi.mjs'
+
+const ECOM = '1484059123959205948', BOT = '1536628506610372679'
+const DUNG = '1199368921485164674', HIEN = '1481522492966305882', LA = '1111111111111111111'
+const NOW = Date.UTC(2026, 9, 10, 0, 0) // 07:00 VN
+const s = (ms) => Math.floor(ms / 1000)
+const SF = (ms) => String((BigInt(ms) - 1420070400000n) << 22n)
+let soXn = 900
+
+function moi({ cach = null, now = () => NOW } = {}) {
+  let luu = {}, soTin = 500, cg = cach
+  const tin = {}, dang = [], ghi = []
+  const khach = { orderDetails: async (sns) => sns.map((sn) => ({ order_sn: sn, order_status: 'READY_TO_SHIP', package_list: [] })),
+    thongSoGiao: async () => ({ info_needed: { dropoff: [] }, dropoff: { branch_list: [] },
+      pickup: { address_list: [{ address_id: 11, address_flag: ['pickup_address'], time_slot_list: [{ pickup_time_id: 'T1', date: 1791320000 }] }] } }),
+    ghiChuanBiDon: async (sn, c) => { ghi.push([sn, c]) } }
+  const discord = { layTin: async (ch, id) => tin[`${ch}/${id}`] ?? null,
+    guiTin: async (ch, nd, tl) => { const id = String(soTin++); tin[`${ch}/${id}`] = { id, content: nd, author: { id: BOT, bot: true } }; dang.push({ ch, id, nd, tl }); return id } }
+  const cd = { doc: () => cg, ghi: (v) => { cg = v } }
+  const duyet = taoDuyet({ discord, kenhCha: async () => null, now, nhatKy: () => {}, nguoi: () => new Map(Object.entries(NGUOI_SUA_MAC_DINH)),
+    kho: { doc: () => structuredClone(luu), ghi: (o) => { luu = structuredClone(o) } },
+    thaoTac: { chuan_bi_don: taoSua({ khach, discord, kenhCha: async () => null }).thaoTac.chuan_bi_don, ...thaoTacCachGiao(cd) } })
+  const xacNhan = (author, vao = dang.at(-1).id) => { const id = String(soXn++); tin[`${ECOM}/${id}`] = { id, content: 'xác nhận', author: { id: author }, message_reference: { message_id: vao } }
+    return duyet.thucHien({ chat_id: ECOM, xac_nhan_message_id: id }) }
+  return { duyet, cd, dang, ghi, tin, xacNhan, cach: () => cg, deXuat: () => taoDeXuatDon({ duyet, kenh: ECOM, cd }) }
+}
+
+test('chưa đặt / "tat" → không đề xuất gì', () => {
+  assert.equal(moi().deXuat(), null)
+  assert.equal(moi({ cach: 'tat' }).deXuat(), null)
+})
+
+test('đặt cách giao mặc định qua Discord: 2 bước; giá trị lạ / người ngoài bị từ chối', async () => {
+  const t = moi()
+  const yc = (author) => { const id = SF(NOW - 60e3 - soXn++); t.tin[`${ECOM}/${id}`] = { id, content: 'đặt mặc định lấy tại shop', author: { id: author } }; return id }
+  assert.equal((await t.duyet.deXuat({ chat_id: ECOM, message_id: yc(DUNG), thao_tac: { loai: 'cach_giao_mac_dinh', cach_mac_dinh: 'bay' } })).isError, true)
+  assert.equal((await t.duyet.deXuat({ chat_id: ECOM, message_id: yc(LA), thao_tac: { loai: 'cach_giao_mac_dinh', cach_mac_dinh: 'lay_tai_shop' } })).isError, true)
+  const r = await t.duyet.deXuat({ chat_id: ECOM, message_id: yc(HIEN), thao_tac: { loai: 'cach_giao_mac_dinh', cach_mac_dinh: 'lay_tai_shop' } })
+  assert.ok(!r.isError, r.content[0].text); assert.match(t.dang.at(-1).nd, /chưa đặt → lấy tại shop/); assert.equal(t.cach(), null)
+  assert.ok(!(await t.xacNhan(HIEN)).isError); assert.equal(t.cach(), 'lay_tai_shop'); assert.notEqual(t.deXuat(), null)
+})
+
+test('bản tin: đơn MỚI chờ lấy hàng → mỗi đơn 1 đề xuất (tự đăng, không reply ai); chạy lại không đề xuất lại', async () => {
+  const t = moi({ cach: 'lay_tai_shop' })
+  const don = (sn, st) => ({ order_sn: sn, order_status: st, pay_time: s(NOW - 3600e3), create_time: s(NOW - 3600e3), ship_by_date: s(NOW + 3 * 86400e3), item_list: [] })
+  const khach = { donGanDay: async () => [don('241010ABCD12', 'READY_TO_SHIP'), don('B2', 'SHIPPED')] }
+  const r = await chayBanTin({ khach, dangTin: async () => {}, trangThai: trangThaiMoi(0), nowMs: NOW, deXuat: t.deXuat(), cho: async () => {} })
+  assert.equal(t.dang.length, 1); assert.match(t.dang[0].nd, /Bắp đề xuất/); assert.match(t.dang[0].nd, /Chuẩn bị đơn 241010ABCD12/); assert.match(t.dang[0].nd, /12 giờ/)
+  assert.equal(t.dang[0].tl, null); assert.equal(t.dang[0].ch, ECOM)
+  await chayBanTin({ khach, dangTin: async () => {}, trangThai: r.trangThai, nowMs: NOW + 3600e3, deXuat: t.deXuat(), cho: async () => {} })
+  assert.equal(t.dang.length, 1)
+})
+
+test('xác nhận đề xuất tự động: ai trong danh sách cũng được (không cần mã); người ngoài / bot thì không', async () => {
+  const t = moi({ cach: 'lay_tai_shop' })
+  await t.deXuat()('241010ABCD12')
+  assert.equal((await t.xacNhan(LA)).isError, true)
+  assert.equal((await t.xacNhan(BOT)).isError, true)
+  assert.equal(t.ghi.length, 0)
+  const x = await t.xacNhan(HIEN); assert.ok(!x.isError, x.content[0].text)
+  assert.deepEqual(t.ghi, [['241010ABCD12', { pickup: { address_id: 11, pickup_time_id: 'T1' } }]])
+  assert.equal((await t.xacNhan(DUNG, t.dang.at(-1).id)).isError, true) // dùng 1 lần
+})
+
+test('xác nhận không mã mà Trả lời vào tin KHÔNG phải bản xem trước đang chờ → từ chối', async () => {
+  const t = moi({ cach: 'lay_tai_shop' })
+  await t.deXuat()('241010ABCD12')
+  const x = await t.xacNhan(DUNG, '123456'); assert.equal(x.isError, true); assert.match(x.content[0].text, /không Trả lời vào bản xem trước/); assert.equal(t.ghi.length, 0)
+})
+
+test('đề xuất tự động hết hạn sau 12 giờ', async () => {
+  let n = NOW
+  const t = moi({ cach: 'lay_tai_shop', now: () => n })
+  await t.deXuat()('241010ABCD12')
+  n = NOW + 12 * 3600e3 + 1
+  const x = await t.xacNhan(DUNG); assert.equal(x.isError, true); assert.match(x.content[0].text, /hết hạn|không Trả lời/); assert.equal(t.ghi.length, 0)
+})

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { duocTra } from './kenh.mjs'
 import { taoDuyet, chu, che, boDau } from './duyet.mjs'
-export { NGUOI_SUA, HAN_CHO_MS, TUOI_YEU_CAU_MS } from './duyet.mjs'
+export { HAN_CHO_MS, TUOI_YEU_CAU_MS } from './duyet.mjs'
 
 const PHIEU_SONG_MS = 30 * 60e3            // phiếu vận đơn gửi được trong 30 phút, đúng kênh đã yêu cầu (I3)
 const THU_MUC_VAN_DON = join(dirname(fileURLToPath(import.meta.url)), 'van-don')
@@ -25,7 +25,7 @@ export function thoiDiem(s) {
 const gioVN = (sec) => new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
 
 // them: thao tác của tính năng khác gộp vào luồng duyệt (test); router mcp.mjs tự gộp mọi tính năng.
-export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), kenhCha, thuMucVanDon = THU_MUC_VAN_DON, duocKenh = null, them = {} }) {
+export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), kenhCha, thuMucVanDon = THU_MUC_VAN_DON, duocKenh = null, them = {}, nguoi }) {
   const docOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha)) // chỉ lệnh ĐỌC; đường ghi giữ rào Discord
   const tenPl = (p, pl) => (pl.model_id ? `${p.ten} · ${pl.ten}` : p.ten)
   async function phanLoai(item_id, model_id) {
@@ -212,7 +212,7 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
     return { loi: 'cach phải là "lay_tai_shop" hoặc "mang_ra_buu_cuc".' }
   }
 
-  const { deXuat, thucHien } = taoDuyet({ discord, kenhCha, thaoTac: { ...THAO_TAC, ...them }, kho, nhatKy, now })
+  const { deXuat, thucHien } = taoDuyet({ discord, kenhCha, thaoTac: { ...THAO_TAC, ...them }, kho, nhatKy, now, nguoi })
 
   // ── Đọc (không cần quyền sửa, chỉ cần đúng kênh) ────────────────────────────────────────────────────────────────
   let _ds = null

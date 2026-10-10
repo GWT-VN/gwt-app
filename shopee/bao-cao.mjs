@@ -11,7 +11,8 @@ import { nhanTrangThai } from './ban-tin-logic.mjs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duocTra } from './kenh.mjs'
-import { NGUOI_SUA, TUOI_YEU_CAU_MS } from './duyet.mjs'
+import { TUOI_YEU_CAU_MS } from './duyet.mjs'
+import { nguoiSua } from './quyen.mjs'
 
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KHO_PATH = join(GOC, 'shopee', '.bao-cao.json')
@@ -101,7 +102,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     try { if (now() - Number((BigInt(message_id) >> 22n) + 1420070400000n) > TUOI_YEU_CAU_MS) return false } catch { return false }
     let m = await discord.layTin(String(chat_id), String(message_id))
     if (!m) { const cha = await kenhCha(String(chat_id)).catch(() => null); if (cha) m = await discord.layTin(String(cha), String(message_id)) }
-    return !!m && !m.author?.bot && NGUOI_SUA.has(String(m.author?.id))
+    return !!m && !m.author?.bot && nguoiSua().has(String(m.author?.id))
   }
 
   // Trợ lý ERP (tro-ly/mcp.mjs) gác kênh/quyền ở ERP + env của lần chạy → truyền hàm vào; không truyền = luật Discord.

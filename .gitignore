@@ -7,6 +7,8 @@ du-lieu/
 shopee/node_modules/
 shopee/.trang-thai.json
 shopee/.lich-ban-tin.json*
+shopee/.nguoi-sua.json*
+shopee/.cach-giao.json*
 shopee/mcp.json
 shopee/van-don/
 shopee/.cho-sua.json

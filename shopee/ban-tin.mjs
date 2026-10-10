@@ -9,6 +9,11 @@ import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
+import { caiDat, thaoTacCaiDat } from './cai-dat.mjs'
+import { taoDuyet } from './duyet.mjs'
+import { taoSua } from './sua.mjs'
+import { discordThat } from './thread.mjs'
+import { taoDeXuatDon } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
 import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
@@ -16,33 +21,25 @@ import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, c
 export const KENH_ECOM = '1484059123959205948'
 const DIR = dirname(fileURLToPath(import.meta.url))
 const TRANG_THAI = join(DIR, '.trang-thai.json')
-// Lịch giờ đăng — người trong NGUOI_SUA đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (thaoTacLich dưới, luồng duyet.mjs). Thiếu/hỏng → 7h, 18h.
-const LICH = join(DIR, '.lich-ban-tin.json')
-export function docLich() { try { const g = JSON.parse(readFileSync(LICH, 'utf8')); if (Array.isArray(g) && g.length) return g } catch {} return [7, 18] }
-export function ghiLich(g) { const tam = `${LICH}.tam`; writeFileSync(tam, JSON.stringify(g) + '\n'); renameSync(tam, LICH) }
-
-// Thao tác ghi cho luồng duyệt (Dũng 2026-10-10): đổi giờ đăng bản tin đơn #e-com qua Discord — ghi file lịch, không đụng Shopee.
-export function thaoTacLich(lich = { doc: docLich, ghi: ghiLich }) {
-  const ten = (ds) => (ds.length === 24 ? 'mỗi tiếng' : ds.map((h) => `${h}h`).join(', '))
-  return {
-    async lich_ban_tin(t) {
-      if (!Array.isArray(t.gio) || !t.gio.length || t.gio.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) return { loi: 'gio phải là danh sách giờ 0–23 (vd [7,18]; mỗi tiếng = 0…23).' }
-      const g = [...new Set(t.gio)].sort((a, b) => a - b)
-      return { moc: ten(lich.doc()), mo_ta: `Lịch bản tin đơn Shopee #e-com: ${ten(lich.doc())} → ${ten(g)} (7h và 18h đăng bản đầy đủ; giờ khác chỉ đăng khi có đơn mới)`,
-        canh_bao: [], chot: { loai: 'lich_ban_tin', gio: g }, docMoc: async () => ten(lich.doc()), chay: async () => { lich.ghi(g) },
-        traLoi: () => `Đã đổi ✅ ${ten(g)} — áp dụng từ giờ tới.` }
-    },
-  }
-}
+// Lịch giờ đăng — người có quyền đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (cài đặt Discord, cai-dat.mjs). Thiếu/hỏng → 7h, 18h.
+export const lichFile = caiDat(join(DIR, '.lich-ban-tin.json'), [7, 18], (g) => Array.isArray(g) && g.length > 0)
+export const docLich = () => lichFile.doc()
+export const ghiLich = (g) => lichFile.ghi(g)
+export const thaoTacLich = (cd = lichFile) => thaoTacCaiDat({ loai: 'lich_ban_tin', cd, tieuDe: 'Lịch bản tin đơn Shopee #e-com',
+  ten: (ds) => (ds.length === 24 ? 'mỗi tiếng' : ds.map((h) => `${h}h`).join(', ')),
+  ghiChu: '7h và 18h đăng bản đầy đủ; giờ khác chỉ đăng khi có đơn mới',
+  doi: (t) => (!Array.isArray(t.gio) || !t.gio.length || t.gio.some((h) => !Number.isInteger(h) || h < 0 || h > 23)
+    ? { loi: 'gio phải là danh sách giờ 0–23 (vd [7,18]; mỗi tiếng = 0…23).' } : { gia_tri: [...new Set(t.gio)].sort((x, y) => x - y) }) })
 // Router mcp.mjs gọi: không có lệnh đọc riêng, chỉ góp thao tác ghi.
 export const dangKy = () => ({ thaoTac: thaoTacLich(), moTa: 'lich_ban_tin{gio:[0–23]} (giờ đăng bản tin đơn #e-com; mỗi tiếng = 0…23)',
   truong: { gio: z.array(z.number().int()).max(24).optional() } })
 
 // Không bao giờ để token/chữ ký lọt vào tin đăng (thông báo lỗi fetch có thể chứa URL đầy đủ).
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
+const TOI_DA_DE_XUAT = 15
 const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
 
-export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day' }) {
+export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
@@ -53,6 +50,15 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
       try { d._vanDon = await khach.trackingNumber(d.order_sn, (d.package_list || [])[0]?.package_number) } catch {}
     }
     for (const t of dinhDang(muc, { nowMs, canhBao })) await dangTin(t)
+    // Bật cách giao mặc định (tu-chuan-bi.mjs) → mỗi đơn MỚI chờ lấy hàng một đề xuất chuẩn bị. Lỗi một đơn không chặn bản tin.
+    const canDeXuat = deXuat ? muc.moi.filter((x) => x.order_status === 'READY_TO_SHIP') : []
+    // ponytail: tối đa 15 đề xuất mỗi lần (đợt sale dồn đơn); phần còn lại báo 1 dòng để người nhờ Bắp chuẩn bị tay
+    if (canDeXuat.length > TOI_DA_DE_XUAT) await dangTin(`Còn ${canDeXuat.length - TOI_DA_DE_XUAT} đơn mới chờ lấy hàng Bắp chưa đề xuất (tối đa ${TOI_DA_DE_XUAT}/lần) — nhờ Bắp "chuẩn bị đơn <mã>" nếu cần.`)
+    for (const d of canDeXuat.slice(0, TOI_DA_DE_XUAT)) {
+      try { const r = await deXuat(d.order_sn); if (r?.isError) console.log(`không đề xuất ${d.order_sn}: ${r.content[0].text}`) }
+      catch (e) { console.log(`không đề xuất ${d.order_sn}: ${che(e?.message ?? e)}`) }
+      await cho(1200) // ponytail: giãn tay cho khỏi 429 Discord (5 tin/5 giây/kênh); đơn dồn nhiều thì thêm hàng đợi
+    }
     return { ok: true, trangThai: capNhatDaBao(trangThai, muc, nowMs) }
   } catch (e) {
     const lyDo = che(e?.message ?? e)
@@ -93,7 +99,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let canhBao = null
   try { if (existsSync(MAC_DINH.biMatPath)) canhBao = canhBaoKey(docBiMat(MAC_DINH.biMatPath).partner_key_het_han, nowMs) } catch {}
   const dangTin = dry ? async (t) => console.log(t + '\n────') : dangDiscord
-  const r = await chayBanTin({ khach: taoKhach(), dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd })
+  const khach = taoKhach()
+  let deXuat = null
+  if (!dry) { // đề xuất chuẩn bị đơn: chỉ khi đã đặt cách giao mặc định qua Discord
+    const discord = discordThat(), kenhCha = async () => null
+    deXuat = taoDeXuatDon({ kenh: KENH_ECOM, duyet: taoDuyet({ discord, kenhCha, thaoTac: { chuan_bi_don: taoSua({ khach, discord, kenhCha }).thaoTac.chuan_bi_don } }) })
+  }
+  const r = await chayBanTin({ khach, dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat })
   if (!dry && r.ok) ghiTrangThai(r.trangThai)
   console.log(`${new Date(nowMs).toISOString()} bản tin ${r.ok ? 'OK' : 'LỖI: ' + r.loi}${dry ? ' (dry)' : ''}`)
   process.exitCode = r.ok ? 0 : 1

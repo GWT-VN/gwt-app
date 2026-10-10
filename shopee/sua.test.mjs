@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { taoSua, NGUOI_SUA, thoiDiem } from './sua.mjs'
+import { taoSua, thoiDiem } from './sua.mjs'
+import { NGUOI_SUA_MAC_DINH } from './quyen.mjs'
 import { thaoTacLich } from './ban-tin.mjs'
 
 const BAP_MKT = '1556863437219430491', TRAINING = '1506844985436274808', BOT = '1536628506610372679'
@@ -44,7 +45,8 @@ function dung({ tin = {}, khach: kThem = {}, now = () => NOW } = {}) {
   let luu = {}, lich = [7, 18]
   const s = taoSua({ khach, discord, kho: { doc: () => structuredClone(luu), ghi: (o) => { luu = structuredClone(o) } },
     them: thaoTacLich({ doc: () => [...lich], ghi: (g) => { lich = [...g] } }),
-    nhatKy: (e) => nhat.push(e), now, kenhCha: async () => null, thuMucVanDon: thuMuc })
+    nhatKy: (e) => nhat.push(e), now, kenhCha: async () => null, thuMucVanDon: thuMuc,
+    nguoi: () => new Map(Object.entries(NGUOI_SUA_MAC_DINH)) }) // không đọc file danh sách thật trên máy
   return { s, khach, ghi, nhat, tin, thuMuc, dang, luu: () => luu, lich: () => lich }
 }
 const tinNguoi = (id, author, content, ref) => ({ id, content, author: { id: author }, ...(ref ? { message_reference: { message_id: ref } } : {}) })
@@ -61,7 +63,7 @@ const xacNhan = (t, ma, { author = DUNG, noi = 'xác nhận', vao, id = String(s
 }
 
 test('danh sách người được sửa = đúng 3 ID Dũng chốt', () => {
-  assert.deepEqual([...NGUOI_SUA.keys()].sort(), ['1199368921485164674', '1479777814046834750', '1481522492966305882'].sort())
+  assert.deepEqual(Object.keys(NGUOI_SUA_MAC_DINH).sort(), ['1199368921485164674', '1479777814046834750', '1481522492966305882'].sort())
 })
 
 test('đề xuất từ người KHÔNG có quyền → từ chối, không lưu bản chờ', async () => {

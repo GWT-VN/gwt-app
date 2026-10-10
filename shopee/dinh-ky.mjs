@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { lyDoVN, gon } from './bao-cao.mjs'
 
 // Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
-// (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem NGUOI_SUA trong duyet.mjs).
+// (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem danh sách người sửa trong quyen.mjs).
 export const KENH_DICH = '1556863437219430491'
 export const TAI_CHINH_TUAN = true
 const NGAY_DU_BAN = 14   // tồn không đủ bán 14 ngày (theo tốc độ 30 ngày qua) → sắp hết
