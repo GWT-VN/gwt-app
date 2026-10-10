@@ -50,3 +50,12 @@ test('[review #2] bản tin: đơn 🐢/🔁 thiếu mã vận đơn → hỏi l
     dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now })
   assert.match(da[0], /K1.*VĐ VD-P9/); assert.match(da[0], /G1/)
 })
+
+test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp ⏰ sắp quá hạn, không dòng cảnh báo key; không có đơn mới thì im', async () => {
+  const cu = { ...don, order_sn: 'CU1', pay_time: s(now - 30 * 3600e3), create_time: s(now - 30 * 3600e3), ship_by_date: s(now + 3600e3) }
+  const da = []
+  await chayBanTin({ khach: { donGanDay: async () => [cu] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
+  assert.equal(da.length, 0)
+  await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
+  assert.equal(da.length, 1); assert.match(da[0], /A1/); assert.doesNotMatch(da[0], /CU1|quá hạn|🔑/)
+})

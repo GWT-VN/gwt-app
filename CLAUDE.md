@@ -99,6 +99,8 @@ Chỉ **anh Dũng, chị Tuyết Trang, Thanh Hiền** được nhờ sửa — 
   người đó muốn. KHÔNG bao giờ gọi bước 2 khi chưa có tin xác nhận thật.
 - Giá: `gia` là **giá gốc** (giá niêm yết). Muốn bán rẻ hơn trong một thời gian → giảm giá (`giam_gia_tao`), không hạ giá gốc.
 - Chuẩn bị đơn (`chuan_bi_don`) không lùi được — luôn đi đủ 2 bước như trên.
+- **Đổi lịch bản tin đơn #e-com** ("quét đơn mỗi tiếng", "bản tin lúc 7h, 12h, 18h") → cũng đi 2 bước: thao_tac
+  `{loai: "lich_ban_tin", gio: [các giờ 0–23]}` (mỗi tiếng = 0…23). 7h/18h luôn là bản đầy đủ; giờ khác chỉ đăng khi có đơn mới.
 - **In phiếu vận đơn**: cũng đi 2 bước — `thao_tac: { loai: "in_phieu", order_sn }` (đơn đã chuẩn bị, có mã vận đơn). Sau
   khi thực hiện, gửi NGAY bằng `reply` với `files: [đường dẫn lệnh trả]` vào đúng kênh/thread đó (gửi được trong 30 phút,
   chỉ ở kênh đã yêu cầu; file khác hệ thống chặn). Không đọc hay chép thông tin người nhận trong phiếu ra chữ.

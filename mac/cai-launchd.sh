@@ -3,7 +3,7 @@
 #   com.gwt.bap.watchdog  — lúc đăng nhập + mỗi 10 phút: giữ tmux "bap" sống (mac/watchdog.sh)
 #   (com.gwt.bap.erp — bản sao file ERP — đã bỏ 2026-10-06: tri thức đọc thẳng Masterdata; script gỡ lịch cũ nếu còn)
 #   com.gwt.bap.khuyenmai — mỗi 2 giờ: xuất bảng khuyến mại ra du-lieu/khuyen-mai.md
-#   com.gwt.bap.shopee    — 7:00 và 18:00: bản tin đơn Shopee vào #e-com (shopee/ban-tin.mjs)
+#   com.gwt.bap.shopee    — mỗi giờ: bản tin đơn Shopee vào #e-com (shopee/ban-tin.mjs tự lọc theo lịch, mặc định 7h/18h)
 #   com.gwt.wiki.dongbo   — mỗi giờ: đồng bộ wiki → kho tri thức chatbot Masterdata (mac/dong-bo-wiki.sh)
 #   com.gwt.bap.ton       — 8:00 mỗi ngày: cảnh báo tồn kho Shopee (shopee/dinh-ky.mjs ton; thử ở #bắp-mkt)
 #   com.gwt.bap.tuan      — 8:00 thứ Hai: báo cáo tuần Shopee (shopee/dinh-ky.mjs tuan; thử ở #bắp-mkt)
@@ -45,7 +45,7 @@ done
 if [[ $1 == go ]]; then echo "Đã gỡ các lịch của Bắp."; exit 0; fi
 viet com.gwt.bap.watchdog  600  true  /bin/zsh "$DIR/mac/watchdog.sh"
 viet com.gwt.bap.khuyenmai 7200 true  /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khuyenmai
-viet com.gwt.bap.shopee    lich:7,18 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" shopee
+viet com.gwt.bap.shopee    lich:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" shopee
 viet com.gwt.wiki.dongbo   3600 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" wiki
 viet com.gwt.bap.ton       lich:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" ton
 viet com.gwt.bap.tuan      thu:1:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tuan

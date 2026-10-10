@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync, readFileSync, appendFileSync, renameSync, rea
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duocTra } from './kenh.mjs'
+import { docLich, ghiLich } from './ban-tin.mjs'
 
 // Dũng xác nhận từng người 2026-10-06. Tài khoản "Bella Nguyen" (1088691654694817842) cố ý KHÔNG có.
 export const NGUOI_SUA = new Map([
@@ -53,7 +54,7 @@ export function khoFile(p = MAC_DINH_SUA.khoPath) {
 }
 export const nhatKyFile = (p = MAC_DINH_SUA.nhatKyPath) => (e) => { mkdirSync(dirname(p), { recursive: true }); appendFileSync(p, JSON.stringify(e) + '\n') }
 
-export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nhatKyFile(), now = () => Date.now(), kenhCha, thuMucVanDon = MAC_DINH_SUA.thuMucVanDon, duocKenh = null }) {
+export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nhatKyFile(), now = () => Date.now(), kenhCha, thuMucVanDon = MAC_DINH_SUA.thuMucVanDon, duocKenh = null, lich = { doc: docLich, ghi: ghiLich } }) {
   const nhatKy = (e) => { try { nhatKyGoc(e) } catch {} } // ghi nhật ký lỗi không được biến lần ghi thành công thành "thất bại" (M7)
   const docOk = (ch) => (duocKenh ? duocKenh(ch) : duocTra(ch, kenhCha)) // chỉ lệnh ĐỌC; đường ghi giữ rào Discord
   // ── Rào người + kênh: đọc lại tin yêu cầu từ Discord, KHÔNG tin lời Claude khai ─────────────────────────────────
@@ -82,6 +83,13 @@ export function taoSua({ khach, discord, kho = khoFile(), nhatKy: nhatKyGoc = nh
 
   // ── Mỗi thao tác: kiểm + đọc hiện trạng (moc) + mô tả trước→sau; chay() ghi; moc() đọc lại để so trước khi ghi ──────
   const THAO_TAC = {
+    async lich_ban_tin(t) { // Dũng 2026-10-10: đổi giờ đăng bản tin đơn #e-com qua Discord (ghi file lịch, không đụng Shopee)
+      if (!Array.isArray(t.gio) || !t.gio.length || t.gio.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) return { loi: 'gio phải là danh sách giờ 0–23 (vd [7,18]; mỗi tiếng = 0…23).' }
+      const g = [...new Set(t.gio)].sort((a, b) => a - b)
+      const ten = (ds) => (ds.length === 24 ? 'mỗi tiếng' : ds.map((h) => `${h}h`).join(', '))
+      return { moc: ten(lich.doc()), mo_ta: `Lịch bản tin đơn Shopee #e-com: ${ten(lich.doc())} → ${ten(g)} (7h và 18h đăng bản đầy đủ; giờ khác chỉ đăng khi có đơn mới)`,
+        canh_bao: [], chot: { loai: 'lich_ban_tin', gio: g }, docMoc: async () => ten(lich.doc()), chay: async () => { lich.ghi(g) } }
+    },
     async gia(t) {
       if (!so(t.gia, { min: 1000, max: 1e9 })) return { loi: 'gia phải là số nguyên VND (≥ 1.000).' }
       const r = await phanLoai(t.item_id, t.model_id); if (r.loi) return r

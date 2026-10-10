@@ -82,7 +82,9 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Cấp quyền / cấp lại** (lần đầu, đổi Partner Key, hoặc bản tin báo lỗi token): Terminal **trên màn hình** Mac mini,
   `cd ~/Bots/gwt-discord-bot && node shopee/cap-quyen.mjs`. Script hỏi Partner ID, Key (không hiện), ngày hết hạn key,
   redirect; in link; đăng nhập shop GWT, Đồng ý; dán lại URL trang chuyển về.
-- **Bản tin:** launchd `com.gwt.bap.shopee` lúc 7:00 và 18:00 → `shopee/ban-tin.mjs` đăng vào #e-com bằng token Discord
+- **Bản tin:** launchd `com.gwt.bap.shopee` chạy MỖI GIỜ; script tự lọc theo lịch `shopee/.lich-ban-tin.json` (mặc định 7h, 18h;
+  anh Dũng / chị Tuyết Trang / Thanh Hiền đổi qua Bắp, Dũng chốt 2026-10-10). 7h/18h đăng bản đầy đủ, giờ lẻ trong lịch chỉ
+  đăng khi có đơn mới → `shopee/ban-tin.mjs` đăng vào #e-com bằng token Discord
   của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
   không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).

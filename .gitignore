@@ -6,6 +6,7 @@ du-lieu/
 .venv/
 shopee/node_modules/
 shopee/.trang-thai.json
+shopee/.lich-ban-tin.json*
 shopee/mcp.json
 shopee/van-don/
 shopee/.cho-sua.json

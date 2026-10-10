@@ -28,7 +28,13 @@ export function gioBanTinKeTiep(nowMs) {
   }
 }
 
-export const tenBanTin = (nowMs) => (vnDate(nowMs).getUTCHours() < 12 ? '7h' : '18h')
+export const tenBanTin = (nowMs) => `${vnDate(nowMs).getUTCHours()}h`
+/** Lịch bản tin (Dũng 2026-10-10; launchd gọi mỗi giờ): giờ VN ngoài lịch → null (không chạy); 7h/18h → 'day' (bản đầy đủ);
+ *  giờ lẻ trong lịch → 'moi' (chỉ đăng đơn mới — ⏰ lặp mỗi lần nên chỉ ở bản đầy đủ). */
+export function cheDo(lich, nowMs) {
+  const h = vnDate(nowMs).getUTCHours()
+  return !lich.includes(h) ? null : GIO_BAN_TIN.includes(h) ? 'day' : 'moi'
+}
 export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {} } })
 
 /** Chọn đơn vào 4 mục. trangThai.banTruoc = 0 (mất file) → coi 12 giờ qua là mới: báo thừa, không báo thiếu. */

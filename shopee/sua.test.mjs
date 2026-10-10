@@ -40,10 +40,11 @@ function dung({ tin = {}, khach: kThem = {}, now = () => NOW } = {}) {
   const dang = []
   const discord = { layTin: async (ch, id) => tin[`${ch}/${id}`] ?? null, botId: async () => BOT,
     guiTin: async (ch, noiDung, traLoi) => { const id = String(soTin++); tin[`${ch}/${id}`] = { id, content: noiDung, author: { id: BOT, bot: true }, ...(traLoi ? { message_reference: { message_id: traLoi } } : {}) }; dang.push({ ch, id, noiDung }); return id } }
-  let luu = {}
+  let luu = {}, lich = [7, 18]
   const s = taoSua({ khach, discord, kho: { doc: () => structuredClone(luu), ghi: (o) => { luu = structuredClone(o) } },
+    lich: { doc: () => [...lich], ghi: (g) => { lich = [...g] } },
     nhatKy: (e) => nhat.push(e), now, kenhCha: async () => null, thuMucVanDon: thuMuc })
-  return { s, khach, ghi, nhat, tin, thuMuc, dang, luu: () => luu }
+  return { s, khach, ghi, nhat, tin, thuMuc, dang, luu: () => luu, lich: () => lich }
 }
 const tinNguoi = (id, author, content, ref) => ({ id, content, author: { id: author }, ...(ref ? { message_reference: { message_id: ref } } : {}) })
 // Snowflake Discord của một thời điểm (ms) — tin yêu cầu phải mới (≤ 10 phút).
@@ -233,4 +234,17 @@ test('lệnh đọc (tìm sản phẩm): duocKenh tiêm từ ngoài (trợ lý E
     nhatKy: () => {}, now: () => NOW, kenhCha: async () => null, duocKenh: async () => true })
   const r = await s2.timSanPham({ chat_id: 'tro-ly', tu_khoa: 'CTS10' })
   assert.ok(!r.isError, r.content[0].text); assert.match(r.content[0].text, /item_id 1/)
+})
+
+test('lịch bản tin (Dũng 2026-10-10): người được sửa đổi giờ qua đề xuất → xác nhận; giờ sai bị từ chối', async () => {
+  const t = dung({ tin: yeuCau() })
+  const sai = await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'lich_ban_tin', gio: [7, 25] } })
+  assert.equal(sai.isError, true)
+  const r = await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'lich_ban_tin', gio: [...Array(24).keys()] } })
+  const ma = maCua(r); assert.ok(ma, r.content[0].text)
+  assert.match(r.content[0].text, /7h, 18h → mỗi tiếng/)
+  assert.deepEqual(t.lich(), [7, 18]) // xem trước chưa đổi gì
+  const x = await xacNhan(t, ma)
+  assert.ok(!x.isError, x.content[0].text)
+  assert.deepEqual(t.lich(), [...Array(24).keys()])
 })

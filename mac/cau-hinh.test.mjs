@@ -53,7 +53,7 @@ test('Shopee: Bắp gọi đúng các lệnh đã duyệt (sửa shop từ 2026-
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
   assert.match(doc('mac/start-bot.sh'), /--mcp-config "\$DIR\/shopee\/mcp\.json"/)
   const cai = doc('mac/cai-launchd.sh')
-  assert.match(cai, /com\.gwt\.bap\.shopee\s+lich:7,18/)
+  assert.match(cai, /com\.gwt\.bap\.shopee\s+lich:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23 /) // mỗi giờ; script tự lọc theo lịch (2026-10-10)
   assert.match(doc('mac/chay-dinh-ky.sh'), /shopee\)\s+exec node shopee\/ban-tin\.mjs/)
 })
 

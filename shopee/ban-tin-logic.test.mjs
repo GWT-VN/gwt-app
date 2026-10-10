@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi } from './ban-tin-logic.mjs'
+import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi, cheDo, tenBanTin } from './ban-tin-logic.mjs'
 
 // Giờ VN = UTC+7. vn(2026,10,5,7,0) → ms của 07:00 05/10/2026 giờ VN.
 const vn = (y, mo, d, h, mi = 0) => Date.UTC(y, mo - 1, d, h - 7, mi)
@@ -117,4 +117,13 @@ test('nhãn trạng thái tiếng Việt', () => {
   assert.equal(nhanTrangThai('READY_TO_SHIP'), 'Chờ chuẩn bị hàng')
   assert.equal(nhanTrangThai('RETRY_SHIP'), 'Giao lại')
   assert.equal(nhanTrangThai('LA'), 'LA')
+})
+
+test('lịch bản tin (Dũng 2026-10-10): ngoài lịch không chạy; 7h/18h bản đầy đủ; giờ lẻ trong lịch chỉ đăng đơn mới', () => {
+  const caNgay = [...Array(24).keys()]
+  assert.equal(cheDo([7, 18], vn(2026, 10, 10, 7)), 'day')
+  assert.equal(cheDo([7, 18], vn(2026, 10, 10, 9)), null)
+  assert.equal(cheDo(caNgay, vn(2026, 10, 10, 9)), 'moi')
+  assert.equal(cheDo(caNgay, vn(2026, 10, 10, 18)), 'day')
+  assert.equal(tenBanTin(vn(2026, 10, 10, 9)), '9h')
 })

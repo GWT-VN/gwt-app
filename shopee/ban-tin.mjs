@@ -10,20 +10,25 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
-import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi } from './ban-tin-logic.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
 const DIR = dirname(fileURLToPath(import.meta.url))
 const TRANG_THAI = join(DIR, '.trang-thai.json')
+// Lịch giờ đăng — người trong NGUOI_SUA đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (sua.mjs). Thiếu/hỏng → 7h, 18h.
+const LICH = join(DIR, '.lich-ban-tin.json')
+export function docLich() { try { const g = JSON.parse(readFileSync(LICH, 'utf8')); if (Array.isArray(g) && g.length) return g } catch {} return [7, 18] }
+export function ghiLich(g) { const tam = `${LICH}.tam`; writeFileSync(tam, JSON.stringify(g) + '\n'); renameSync(tam, LICH) }
 
 // Không bao giờ để token/chữ ký lọt vào tin đăng (thông báo lỗi fetch có thể chứa URL đầy đủ).
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
 const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
 
-export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null }) {
+export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day' }) {
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
+    if (cheDo === 'moi') { muc.quaHan = []; canhBao = null } // giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key
     // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
     for (const d of [...muc.ket, ...muc.giaoLai]) {
       if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue
@@ -65,10 +70,12 @@ function ghiTrangThai(tt) { const tam = `${TRANG_THAI}.tam`; writeFileSync(tam, 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const dry = process.argv.includes('--dry')
   const nowMs = Date.now()
+  const cd = cheDoLuc(docLich(), nowMs) ?? (dry ? 'day' : null)
+  if (!cd) { console.log(`${new Date(nowMs).toISOString()} ngoài lịch bản tin — bỏ qua`); process.exit(0) }
   let canhBao = null
   try { if (existsSync(MAC_DINH.biMatPath)) canhBao = canhBaoKey(docBiMat(MAC_DINH.biMatPath).partner_key_het_han, nowMs) } catch {}
   const dangTin = dry ? async (t) => console.log(t + '\n────') : dangDiscord
-  const r = await chayBanTin({ khach: taoKhach(), dangTin, trangThai: docTrangThai(), nowMs, canhBao })
+  const r = await chayBanTin({ khach: taoKhach(), dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd })
   if (!dry && r.ok) ghiTrangThai(r.trangThai)
   console.log(`${new Date(nowMs).toISOString()} bản tin ${r.ok ? 'OK' : 'LỖI: ' + r.loi}${dry ? ' (dry)' : ''}`)
   process.exitCode = r.ok ? 0 : 1

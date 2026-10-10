@@ -163,14 +163,15 @@ export function taoServer(khach = taoKhach(), tuyChon = {}) {
   s.registerTool('de_xuat_sua_shop', { description: 'BƯỚC 1 sửa shop Shopee: kiểm quyền người hỏi, đọc giá trị hiện tại, LỆNH TỰ ĐĂNG bản xem trước có MÃ vào kênh (bạn KHÔNG đăng lại). CHƯA đổi gì. ' +
     'thao_tac.loai: gia{item_id,model_id?,gia} · ton{item_id,model_id?,ton} · ten{item_id,ten} · mo_ta{item_id,mo_ta} · an_hien{item_id,an} · ' +
     'giam_gia_tao{ten,tu,den ("dd/mm/yyyy hh:mm"),san_pham[{item_id,model_id?,gia_giam}]} · giam_gia_sua{discount_id,san_pham[…]} · giam_gia_bo_sp{discount_id,item_id,model_id?} · ' +
-    'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF).',
+    'giam_gia_ket_thuc{discount_id} · chuan_bi_don{order_sn,cach:"lay_tai_shop"|"mang_ra_buu_cuc",address_id?,pickup_time_id?,branch_id?} · in_phieu{order_sn} (phiếu vận đơn PDF) · lich_ban_tin{gio:[0–23]} (giờ đăng bản tin đơn #e-com; mỗi tiếng = 0…23).',
     inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin YÊU CẦU của người hỏi (lệnh tự đọc tác giả để kiểm quyền)'),
-      thao_tac: z.object({ loai: z.enum(['gia', 'ton', 'ten', 'mo_ta', 'an_hien', 'giam_gia_tao', 'giam_gia_sua', 'giam_gia_bo_sp', 'giam_gia_ket_thuc', 'chuan_bi_don', 'in_phieu']),
+      thao_tac: z.object({ loai: z.enum(['gia', 'ton', 'ten', 'mo_ta', 'an_hien', 'giam_gia_tao', 'giam_gia_sua', 'giam_gia_bo_sp', 'giam_gia_ket_thuc', 'chuan_bi_don', 'in_phieu', 'lich_ban_tin']),
         item_id: so.optional(), model_id: so.optional(), gia: so.optional(), ton: so.optional(), ten: z.string().max(200).optional(), mo_ta: z.string().max(6000).optional(),
         an: z.boolean().optional(), discount_id: so.optional(), tu: z.string().max(20).optional(), den: z.string().max(20).optional(),
         san_pham: z.array(z.object({ item_id: so, model_id: so.optional(), gia_giam: so })).max(50).optional(),
         order_sn: z.string().max(40).optional(), cach: z.enum(['lay_tai_shop', 'mang_ra_buu_cuc']).optional(),
-        address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional() }) } },
+        address_id: so.optional(), pickup_time_id: z.string().max(60).optional(), branch_id: so.optional(),
+        gio: z.array(z.number().int()).max(24).optional() }) } },
   (a) => sua.deXuat(a))
   s.registerTool('thuc_hien_sua_shop', { description: 'BƯỚC 2: thực hiện bản xem trước có MÃ — CHỈ gọi khi người yêu cầu đã bấm Trả lời vào tin xem trước của bạn và gõ "xác nhận". Lệnh tự kiểm người, Reply, hạn 30 phút, và đọc lại Shopee trước khi ghi.',
     inputSchema: { chat_id: chatId, ma: z.string().max(10), xac_nhan_message_id: z.string().describe('id tin "xác nhận" (Reply) của người yêu cầu') } },
