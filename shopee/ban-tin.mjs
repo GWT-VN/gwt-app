@@ -14,7 +14,6 @@ import { taoDuyet, nhatKyFile } from './duyet.mjs'
 import { taoSua } from './sua.mjs'
 import { discordThat } from './thread.mjs'
 import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
-import { canhBaoChat, docChatCho, baoChatFile } from './chat-khach.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
 import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
@@ -40,7 +39,7 @@ const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_k
 const TOI_DA_DE_XUAT = 15
 const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
 
-export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, chat = null, nguongChat = 30, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
@@ -60,13 +59,7 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
       catch (e) { console.log(`không đề xuất ${d.order_sn}: ${che(e?.message ?? e)}`) }
       await cho(1200) // ponytail: giãn tay cho khỏi 429 Discord (5 tin/5 giây/kênh); đơn dồn nhiều thì thêm hàng đợi
     }
-    // Khách chờ trả lời chat quá ngưỡng (chat-khach.mjs, cài đặt bao_chat). Lỗi đọc chat không chặn bản tin.
-    let daBaoChat = trangThai?.chat || {}
-    if (chat) {
-      try { const c = canhBaoChat(await chat(), daBaoChat, nguongChat); if (c.tin) await dangTin(c.tin); daBaoChat = c.daBao }
-      catch (e) { console.log(`không đọc được chat Shopee: ${che(e?.message ?? e)}`) }
-    }
-    return { ok: true, trangThai: { ...capNhatDaBao(trangThai, muc, nowMs), chat: daBaoChat } }
+    return { ok: true, trangThai: capNhatDaBao(trangThai, muc, nowMs) }
   } catch (e) {
     const lyDo = che(e?.message ?? e)
     const goiY = laLoiToken(lyDo) ? '\nToken Shopee có vấn đề → chạy `node shopee/cap-quyen.mjs` trên Mac mini để cấp quyền lại.' : ''
@@ -113,8 +106,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const chuanBi = taoSua({ khach, discord, kenhCha }).thaoTac.chuan_bi_don
     deXuat = taoXuLyDonMoi({ kenh: KENH_ECOM, chuanBi, dangTin: dangDiscord, nhatKy: nhatKyFile(), duyet: taoDuyet({ discord, kenhCha, thaoTac: { chuan_bi_don: chuanBi } }) })
   }
-  const r = await chayBanTin({ khach, dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat,
-    chat: () => docChatCho(khach, nowMs), nguongChat: baoChatFile.doc().phut })
+  const r = await chayBanTin({ khach, dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat })
   if (!dry && r.ok) ghiTrangThai(r.trangThai)
   console.log(`${new Date(nowMs).toISOString()} bản tin ${r.ok ? 'OK' : 'LỖI: ' + r.loi}${dry ? ' (dry)' : ''}`)
   process.exitCode = r.ok ? 0 : 1

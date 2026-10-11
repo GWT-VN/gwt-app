@@ -147,9 +147,9 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   Discord thì TỪ CHỐI (bảo chia nhỏ) chứ không cắt bớt — người xác nhận phải thấy hết (`duyet.mjs`).
 - **Voucher / gian hàng** (`voucher.mjs`, `gian-hang.mjs`, 2026-10-10): xem + tạo/sửa/kết thúc voucher, nghỉ lễ, Top picks, mô
   tả shop — đều qua luồng duyệt 2 bước. Id Shopee (voucher…) dài 16 chữ số: kiểm bằng `Number.isSafeInteger`, đừng đặt trần.
-- **Sức khoẻ shop / quảng cáo / chat khách** (`suc-khoe.mjs`, `quang-cao.mjs`, `chat-khach.mjs`, chỉ đọc): lệnh hỏi lúc nào
+- **Sức khoẻ shop / quảng cáo** (`suc-khoe.mjs`, `quang-cao.mjs`, chỉ đọc): lệnh hỏi lúc nào
   cũng được; 8h hằng ngày (`dinh-ky ton`) báo #bắp-mkt khi có điểm phạt mới / đơn trễ / chỉ số mới rớt; báo cáo tuần thêm 2 mục;
-  bản tin mỗi giờ báo 💬 khi khách chờ chat quá ngưỡng (cài đặt `bao_chat`, mặc định 30 phút, file `.bao-chat.json`).
+  Chat khách Shopee: Bắp KHÔNG đụng tới (Dũng chốt 2026-10-11 — đã gỡ báo khách chờ chat, bỏ hẳn việc soạn trả lời).
   Quyền API từng nhóm + bẫy dữ liệu: `docs/shopee-api-quyen.md`.
 - **Yêu cầu cần sửa code** (`chuyen_cho_dung`, `shopee/chuyen-giao.mjs`): Bắp tag anh Dũng trong kênh + ghi sổ
   `logs/yeu-cau-tinh-nang.jsonl` trên Mac mini. Mở phiên sửa code → đọc sổ:

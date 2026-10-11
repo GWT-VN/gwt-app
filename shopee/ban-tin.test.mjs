@@ -59,13 +59,3 @@ test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp 
   await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
   assert.equal(da.length, 1); assert.match(da[0], /A1/); assert.doesNotMatch(da[0], /CU1|quá hạn|🔑/)
 })
-
-test('khách chờ chat quá ngưỡng → 1 dòng 💬 (chỉ 1 lần, nhớ trong trạng thái); đọc chat lỗi không chặn bản tin', async () => {
-  const da = [], chat = async () => [{ id: 'c1', tin: 'm1', phut: 50 }]
-  const r = await chayBanTin({ khach: { donGanDay: async () => [] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 3600e3), nowMs: now, chat, nguongChat: 30 })
-  assert.equal(da.length, 1); assert.match(da[0], /💬 1 khách chờ/)
-  await chayBanTin({ khach: { donGanDay: async () => [] }, dangTin: async (t) => da.push(t), trangThai: r.trangThai, nowMs: now + 3600e3, chat, nguongChat: 30 })
-  assert.equal(da.length, 1)
-  const r3 = await chayBanTin({ khach: { donGanDay: async () => [] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 3600e3), nowMs: now, chat: async () => { throw new Error('x') } })
-  assert.equal(r3.ok, true); assert.equal(da.length, 1)
-})
