@@ -9,8 +9,16 @@ import { chuanHoaTin } from '../bo-may/lib/discord.mjs'
 
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
-// Cửa sổ nhắc + quét bù = cửa sổ lệnh nhac 00:30 (NHAC_NGAY×24h) — ngoài cửa sổ đó 00:30 không theo dõi được lời nhắc.
-const CUA_SO_MS = cc.NHAC_NGAY * 86400000
+// Mốc 00:30 giờ VN kế tiếp (tính cả đúng lúc 00:30) — lượt `nhac` định kỳ chạy lúc đó.
+const NGAY_MS = 86400000, VN_MS = 7 * 3600000, GIO_0030 = 30 * 60000
+export function next00h30VN(t) {
+  const vn = t + VN_MS, moc = Math.floor(vn / NGAY_MS) * NGAY_MS + GIO_0030
+  return (moc >= vn ? moc : moc + NGAY_MS) - VN_MS
+}
+// Tin còn được nhắc / quét bù khi lượt nhac 00:30 KẾ TIẾP còn thấy nó (cửa sổ của lượt đó: NHAC_NGAY×24h tính từ lúc chạy).
+// Đo từ `now` thì tin sát mép được nhắc mà 00:30 không theo dõi → lời nhắc không bao giờ tự xoá.
+// ponytail: giả định lượt 00:30 chạy đúng giờ; chạy trễ vài phút thì tin sát mép (vài phút) lọt khỏi lượt đó.
+const conTrongCuaSo = (ts, t) => Date.parse(ts) >= next00h30VN(t) - cc.NHAC_NGAY * NGAY_MS
 const TEN_KENH = 'chấm-công-in-out'
 
 // Bản thật: bọc hàm export của chamcong.mjs + sb.mjs. `so.sheets` mở client Google lần đầu dùng (không lúc tạo).
@@ -166,7 +174,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return chay(async () => {
       const { d, m } = await tinh(chat_id, msgId)
       if (d.ket_qua !== 'nhac') throw new Error(`không nhắc được tin ${msgId}: bộ máy báo "${d.ket_qua}"`)
-      if (Date.parse(m.timestamp) < now() - CUA_SO_MS) throw new Error(`không nhắc được tin ${msgId}: tin cũ hơn ${cc.NHAC_NGAY} ngày — lượt 00:30 không theo dõi được lời nhắc này`)
+      if (!conTrongCuaSo(m.timestamp, now())) throw new Error(`không nhắc được tin ${msgId}: tin ngoài cửa sổ ${cc.NHAC_NGAY} ngày của lượt nhắc 00:30 kế tiếp — lượt đó không theo dõi được lời nhắc này`)
       const key = `msg|${m.id}` // khoá như lệnh nhac 00:30
       if ((await so.loadReps(so.sheets, cfg.stateSheetId)).has(key)) return `đã nhắc rồi: tin ${m.id} — không nhắc lại`
       // Khuôn lời nhắc 00:30: "<Tên> ơi, …" (không ping). Claude đã mở bằng tên thì giữ nguyên.
@@ -187,14 +195,14 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
 
   // Tin chưa xử lý (quét bù khi phiên khởi động lại): 100 tin gần nhất của kênh chấm công, bỏ ghim, bỏ thứ bộ lọc
   // fetch-new bỏ (bot, không ảnh và không từ in/out), người ngoài members.json (run không bao giờ xử lý), đã xử lý
-  // (Sheet1!D), đã nhắc (_rep msg|<id>), cũ hơn cửa sổ nhắc NHAC_NGAY×24h.
+  // (Sheet1!D), đã nhắc (_rep msg|<id>), ngoài cửa sổ của lượt nhac 00:30 kế tiếp (conTrongCuaSo).
   // Trả { ds: [{chat_id, message_id}] cũ → mới, loi: [tên kênh đọc hỏng] } — cùng khuôn sổ quỹ.
   async function chuaXuLy() {
-    const k = kenhCC(), san = now() - CUA_SO_MS
+    const k = kenhCC(), t = now()
     try {
       const [processed, reps] = await Promise.all([so.getProcessed(so.sheets, cfg.stateSheetId), so.loadReps(so.sheets, cfg.stateSheetId)])
       const ds = chuanHoaTin((await discord.layGanDay(k, 100)).filter((m) => !m.pinned), k)
-        .filter((m) => byId.has(m.authorId) && !processed.has(m.id) && !reps.has(`msg|${m.id}`) && Date.parse(m.timestamp) >= san)
+        .filter((m) => byId.has(m.authorId) && !processed.has(m.id) && !reps.has(`msg|${m.id}`) && conTrongCuaSo(m.timestamp, t))
         .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
         .map((m) => ({ chat_id: k, message_id: String(m.id) }))
       return { ds, loi: [] }
