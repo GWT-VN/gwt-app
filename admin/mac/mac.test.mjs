@@ -127,8 +127,11 @@ import { relative } from 'node:path'
 const H = process.env.HOME, buoc = [relative(process.cwd(), process.argv[1]), ...process.argv.slice(2)].join(' ')
 const ghi = (s) => appendFileSync(H + '/thu.txt', JSON.stringify(s) + '\\n')
 ghi({ buoc, cwd: process.cwd(), tz: process.env.TZ, tok: process.env.DISCORD_BOT_TOKEN, khac: process.env.KHAC_TRONG_ENV_DISCORD,
-  bao: process.env.REPORT_RECIPIENTS, khoa: existsSync(H + '/Bots/.khoa/admin-ghi'), t: Date.now(), pha: 'dau' })
-await new Promise((r) => setTimeout(r, Number(process.env.GIA_NGU ?? 0)))
+  bao: process.env.REPORT_RECIPIENTS, khoa: existsSync(H + '/Bots/.khoa/admin-ghi'), t: Date.now(), pha: 'dau',
+  env: Object.fromEntries((process.env.GIA_KHOA ?? '').split(',').filter(Boolean).map((k) => [k, process.env[k]])) })
+// GIA_NGU ms ngủ — chỉ ở bước khớp regex GIA_NGU_BUOC (nếu có)
+const ngu = !process.env.GIA_NGU_BUOC || new RegExp(process.env.GIA_NGU_BUOC).test(buoc)
+await new Promise((r) => setTimeout(r, ngu ? Number(process.env.GIA_NGU ?? 0) : 0))
 if (process.env.GIA_IN) console.log(process.env.GIA_IN)
 ghi({ buoc, t: Date.now(), pha: 'cuoi' })
 process.exit(process.env.GIA_HONG && buoc.includes(process.env.GIA_HONG) ? 1 : 0)
@@ -139,7 +142,12 @@ function cayGia() {
   for (const f of ['chay-dinh-ky.sh', 'env.sh']) copyFileSync(join(MAC, f), join(a, 'mac', f))
   writeFileSync(join(a, 'bo-may/xet-duyet-chi-phi/scanner.mjs'), BO_MAY_GIA)
   writeFileSync(join(a, 'bo-may/cham-cong/chamcong.mjs'), BO_MAY_GIA)
-  writeFileSync(join(a, 'chung/dm-loi.mjs'), `import { appendFileSync } from 'node:fs'\nappendFileSync(process.env.HOME + '/dm.txt', process.argv.slice(2).join(' ') + '\\n')\n`)
+  // dm-loi giả: ghi chữ DM + khoá có đang bị giữ lúc DM không (M4: DM phải SAU khi nhả khoá)
+  writeFileSync(join(a, 'chung/dm-loi.mjs'), `import { appendFileSync, existsSync } from 'node:fs'
+const H = process.env.HOME
+appendFileSync(H + '/dm.txt', process.argv.slice(2).join(' ') + '\\n')
+appendFileSync(H + '/dm-khoa.txt', existsSync(H + '/Bots/.khoa/admin-ghi') + '\\n')
+`)
   mkdirSync(join(home, 'Bots', '.secrets'), { recursive: true }); mkdirSync(join(home, '.claude/channels/discord-admin'), { recursive: true })
   writeFileSync(join(home, 'Bots/.secrets/admin.env'), 'REPORT_RECIPIENTS=111,222\nDUNG_USER_ID=333\n')
   writeFileSync(join(home, '.claude/channels/discord-admin/.env'), 'KHAC_TRONG_ENV_DISCORD=x\nDISCORD_BOT_TOKEN = tok-gia \r\n')
@@ -151,8 +159,9 @@ function cayGia() {
   const doc2 = (f) => (existsSync(join(home, f)) ? readFileSync(join(home, f), 'utf8') : '')
   const thu = () => doc2('thu.txt').split('\n').filter(Boolean).map((l) => JSON.parse(l))
   const dm = () => doc2('dm.txt').split('\n').filter(Boolean)
+  const dmKhoa = () => doc2('dm-khoa.txt').split('\n').filter(Boolean)
   const log = (job) => readFileSync(join(a, 'logs', `com.gwt.admin.${job}.log`), 'utf8')
-  return { a, home, chay, chayNen, thu, dm, log, khoa: join(home, KHOA_REL) }
+  return { a, home, chay, chayNen, thu, dm, dmKhoa, log, khoa: join(home, KHOA_REL) }
 }
 
 test('soquy / soquy-bu: đúng lệnh + cờ như workflow cũ, cwd bo-may, TZ VN, token CHỈ lấy khoá DISCORD_BOT_TOKEN, nạp admin.env, giữ khoá khi chạy', () => {
@@ -228,15 +237,63 @@ test('chay-dinh-ky: job lạ → exit 2, không chạy gì', () => {
   assert.equal(c.chay('xoa-het').status, 2); assert.deepEqual(c.thu(), [])
 })
 
-test('chay-dinh-ky: khoá CÙNG thư mục với admin/chung/khoa.mjs, cùng hạn 20 phút; mkdir trần (không -p) trên khoá; source admin.env', () => {
+test('chay-dinh-ky: khoá CÙNG thư mục với admin/chung/khoa.mjs, cùng hạn 20 phút; mkdir trần (không -p) trên khoá; admin.env không source; dấu lỗi ngoài khoá', () => {
   const s = doc('mac', 'chay-dinh-ky.sh'), k = doc('chung', 'khoa.mjs')
   assert.match(k, /KHOA_GHI = `\$\{process\.env\.HOME\}\/Bots\/\.khoa\/admin-ghi`/)
   assert.match(s, /KHOA="\$HOME\/Bots\/\.khoa\/admin-ghi"/)
   assert.match(k, /CHET_MS = 20 \* 60e3/); assert.match(s, /> 1200 \)\)/)
   assert.match(s, /mkdir "\$KHOA" 2>\/dev\/null/); assert.doesNotMatch(s, /mkdir -p "\$KHOA"/)
-  assert.match(s, /set -a; source "\$HOME\/Bots\/\.secrets\/admin\.env"; set \+a/)
+  assert.doesNotMatch(s, /source "\$HOME\/Bots\/\.secrets|set -a/, 'admin.env đọc theo luật napBiMat, không source (review I2)')
+  assert.match(s, /\[\[ -r \$SEC \]\] && nap_env/)
+  assert.match(s, /DA_BAO="\$HOME\/Bots\/\.khoa\/admin-loi-\$job"/)
   assert.match(s, /export TZ=Asia\/Ho_Chi_Minh/)
   assert.match(s, /trap 'rmdir "\$KHOA"/)
+})
+
+test('hạn 15 phút (review I1): bước treo bị giết đúng hạn → lỗi, DM "<job>: quá 15 phút", nhả khoá trước khi DM', () => {
+  const c = cayGia(), t0 = Date.now()
+  const r = c.chay('soquy', { GIA_NGU: '8000', ADMIN_HAN_GIAY: '1' })
+  assert.notEqual(r.status, 0); assert.ok(Date.now() - t0 < 5000, `chạy ${Date.now() - t0}ms — không bị giết đúng hạn`)
+  assert.deepEqual(c.thu().map((x) => x.pha), ['dau'], 'bộ máy phải bị giết giữa chừng')
+  assert.deepEqual(c.dm(), ['soquy: quá 15 phút']); assert.deepEqual(c.dmKhoa(), ['false'])
+  assert.ok(!existsSync(c.khoa))
+})
+
+test('hạn 15 phút: chuỗi chấm công — mỗi bước chỉ được phần hạn CÒN LẠI, quá hạn thì dừng chuỗi', () => {
+  // hạn 4s; run + fill-absent mỗi bước ngủ 2.5s: run xong, fill-absent (còn ≤ 1.5s) bị giết, không tới sort.
+  // Nếu mỗi bước được nguyên 4s thì fill-absent chạy xong → test đỏ.
+  const c = cayGia()
+  const r = c.chay('chamcong', { GIA_NGU: '2500', GIA_NGU_BUOC: '(run|fill-absent)$', ADMIN_HAN_GIAY: '4' })
+  assert.notEqual(r.status, 0)
+  assert.deepEqual(c.thu().map((x) => `${x.buoc.split(' ').pop()}/${x.pha}`), ['run/dau', 'run/cuoi', 'fill-absent/dau'])
+  assert.deepEqual(c.dm(), ['chamcong: quá 15 phút']); assert.ok(!existsSync(c.khoa))
+})
+
+test('admin.env đọc ĐÚNG luật napBiMat (review I2): nháy, JSON có dấu cách, giá trị có dấu cách tới node y hệt; không chạy gì; dòng sai → ✗ không lộ giá trị', async () => {
+  const c = cayGia(), h = c.home
+  const env = ['# chú thích', '', 'Q="co nhay"', 'J={"installed": {"client_id": "a b", "x": 1}}', `S=co dau cach; touch ${h}/bi-chay1`,
+    '  T  =  v co cach   ', `C=$(touch ${h}/bi-chay2)`, `B=\`touch ${h}/bi-chay3\``, 'E=', 'PRE=moi', 'W=crlf\r',
+    `touch ${h}/bi-chay4`, 'lower=x', 'Q=thu-hai', 'DUNG_USER_ID=333'].join('\n')
+  const f = join(h, 'Bots/.secrets/admin.env'); writeFileSync(f, env)
+  const KHOA = ['Q', 'J', 'S', 'T', 'C', 'B', 'E', 'PRE', 'W']
+  assert.equal(c.chay('soquy', { PRE: 'giu', GIA_KHOA: KHOA.join(',') }).status, 0)
+  const { napBiMat } = await import('../chung/bi-mat.mjs')
+  const mong = napBiMat({ fileEnv: f, fileDiscord: join(h, 'khong-co'), env: { PRE: 'giu' } })
+  assert.deepEqual(c.thu()[0].env, Object.fromEntries(KHOA.map((k) => [k, mong[k]])))
+  assert.equal(c.thu()[0].env.J, '{"installed": {"client_id": "a b", "x": 1}}')
+  for (const i of [1, 2, 3, 4]) assert.ok(!existsSync(join(h, `bi-chay${i}`)), `bi-chay${i}: admin.env không được chạy như lệnh`)
+  assert.deepEqual(c.dm(), ['soquy: ✗ admin.env dòng 12 không hợp lệ'])
+  assert.doesNotMatch(c.log('soquy'), /bi-chay4|lower=x/)
+})
+
+test('khử lặp DM (review M3): cùng dòng lỗi lượt sau không DM lại; lượt sạch xoá dấu → lỗi cũ tái phát lại DM; file dấu ngoài thư mục khoá', () => {
+  const c = cayGia(), dau = join(c.home, 'Bots/.khoa/admin-loi-soquy')
+  c.chay('soquy', { GIA_IN: '✗ react 123: Missing Permissions' }); c.chay('soquy', { GIA_IN: '✗ react 123: Missing Permissions' })
+  assert.equal(c.dm().length, 1); assert.ok(existsSync(dau)); assert.ok(!existsSync(c.khoa))
+  c.chay('soquy', { GIA_IN: '✗ react 456: khác' }); assert.equal(c.dm().length, 2, 'dòng lỗi khác → DM')
+  c.chay('soquy'); assert.ok(!existsSync(dau), 'lượt sạch xoá dấu')
+  c.chay('soquy', { GIA_IN: '✗ react 456: khác' }); assert.equal(c.dm().length, 3, 'hồi phục rồi hỏng lại → DM lại')
+  assert.deepEqual(c.dmKhoa(), ['false', 'false', 'false'], 'DM chỉ sau khi nhả khoá (review M4)')
 })
 
 // ── chung/dm-loi.mjs ──────────────────────────────────────────────────────────────────────────────────────────────
