@@ -122,7 +122,7 @@ test('so-quy/huong-dan.md không dạy đè quỹ theo cụm "co hoa don"', () =
 // Fix round 2 (I2 + M3): nới chỉ đúng các dạng đã đo; có phản ví dụ để Claude không suy rộng.
 test('so-quy/huong-dan.md: đè loai chỉ `thu-`/`chi.`, đè quy chỉ cụm quỹ rơi/lệch dấu; có phản ví dụ', () => {
   const sq = doc('so-quy', 'huong-dan.md')
-  assert.doesNotMatch(sq, /`thú …`|`chí …`|thừa dấu thanh|sai dấu/)
+  assert.doesNotMatch(sq, /`thú …`|`chí …`|thừa dấu thanh|sai dấu|lệch dấu/)
   for (const c of ['`thu-50k …`', '`chi.50k …`', '`Chí ship hàng 50k`', '`thú y 200k`', '`tạm ưng`', '`trung tâm ứng dụng`'])
     assert.ok(sq.includes(c), `thiếu ${c}`)
 })

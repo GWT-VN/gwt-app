@@ -45,7 +45,7 @@ Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
 Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `tien mat`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
 
 **Quỹ (`quy`), chỉ kênh sổ-thu / sổ-chi chị Hiền.** Kênh Trang không tách quỹ nên lệnh từ chối.
-- Chỉ đè khi `ket_qua` là `ghi`, `khai_quy=false`, VÀ tin có NGUYÊN cụm `tạm ứng` hoặc `tiền mặt` (hai chữ đứng liền nhau) chỉ rơi dấu hay đặt lệch dấu. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
+- Chỉ đè khi `ket_qua` là `ghi`, `khai_quy=false`, VÀ tin có NGUYÊN cụm `tạm ứng` hoặc `tiền mặt` (hai chữ đứng liền nhau) chỉ rơi dấu thanh. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
 - Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. Các dạng đã đo mà bộ máy chưa đọc:
 
 | Tin viết | Bộ máy hiện tại | Đè |
