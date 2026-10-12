@@ -18,7 +18,7 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 | `im`, `da_xu_ly` | Im lặng. |
 | `het_han` | Im lặng. Tin quá 7 ngày: `ghi_tin_quy` và `nhac_sua_quy` đều từ chối; dán ⌛ là việc của lượt 20:30. |
 
-Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã nhắc …`, `đã nhắc rồi: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
+Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã dán 📷 …`, `đã nhắc …`, `đã nhắc rồi: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
 
 ## Lời nhắc (`nhac`)
 Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
@@ -45,20 +45,24 @@ Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
 Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `tien mat`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
 
 **Quỹ (`quy`), chỉ kênh sổ-thu / sổ-chi chị Hiền.** Kênh Trang không tách quỹ nên lệnh từ chối.
-- Chỉ đè theo chính từ khoá quỹ `tạm ứng` / `tiền mặt` gõ thiếu dấu hoặc sai dấu, khi `ket_qua` là `ghi` và `khai_quy=false`. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
-- Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. `tiền mặt` gõ thiếu dấu thì bộ máy chưa đọc:
+- Chỉ đè khi `ket_qua` là `ghi`, `khai_quy=false`, VÀ tin có NGUYÊN cụm `tạm ứng` hoặc `tiền mặt` (hai chữ đứng liền nhau) chỉ rơi dấu hay đặt lệch dấu. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
+- Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. Các dạng đã đo mà bộ máy chưa đọc:
 
 | Tin viết | Bộ máy hiện tại | Đè |
 |---|---|---|
+| `tạm ưng` | không khai → Sổ tiền mặt | `quy: "tamung"` |
 | `tien mat`, `tiền mat` | Sổ tiền mặt (mặc định) | `quy: "tienmat"` |
 
+- Phản ví dụ: `trung tâm ứng dụng` không phải từ khoá quỹ (chữ `tâm`, `tiên` là từ đúng chính tả) → không đè.
 - **Tin có bất kỳ cụm nào nói về hóa đơn (có dấu hay không dấu) → KHÔNG BAO GIỜ truyền `quy`.** Làm đúng theo `ket_qua` của bộ máy: `ghi` thì gọi `ghi_tin_quy` không tham số, `nhac` thì nhắc theo bảng. Theo quy cách, `có hóa đơn` nghĩa là Sổ tạm ứng kèm hóa đơn `Có`, và trạng thái hóa đơn chỉ bộ máy được quyết định.
-- Lệnh từ chối đè `quy` → gọi lại `ghi_tin_quy` không tham số.
 
 **Thu/chi (`loai`), chỉ kênh `sổ-chị-trang`.**
-- Chỉ khi `ket_qua` là `nhac` và `reason` đúng là `kênh Trang: thiếu tiền tố 'thu'/'chi' đầu tin — cần gõ rõ`, VÀ chữ ĐẦU tin rõ là `thu`/`chi` viết lệch mà bộ máy chưa nhận: dính dấu câu (`thu-50k …`, `chi.50k …`) hoặc thừa dấu thanh (`thú …`, `chí …`) → `ghi_tin_quy(…, loai: "thu" | "chi", ghi_chu_them: "<chữ đó>")`.
-- Đầu tin không có chữ đó (`xăng 50k`, `50k xăng`, hay `chi` nằm giữa câu) → nhắc theo bảng, không đoán thu hay chi.
-- Lệnh từ chối đè (vd tin mở đầu bằng ngày `6/8: …`) → nhắc như `nhac` thường.
+- Chỉ khi `ket_qua` là `nhac` và `reason` đúng là `kênh Trang: thiếu tiền tố 'thu'/'chi' đầu tin — cần gõ rõ`, VÀ tin MỞ ĐẦU bằng `thu` hoặc `chi` dính liền ngay sau là `-` hoặc `.` (đã đo: `thu-50k …`, `chi.50k …`) → `ghi_tin_quy(…, loai: "thu" | "chi", ghi_chu_them: "<chữ đó>")`.
+- Mọi dạng khác → nhắc theo bảng, không đoán thu hay chi. Phản ví dụ: `Chí ship hàng 50k` (Chí là tên người), `thú y 200k` (không phải tiền tố), `xăng 50k`, `50k xăng`, `chi` nằm giữa câu.
+
+**Lệnh từ chối khi có đè** (`không được đè …` hoặc `không ghi được …`):
+- `xem_tin_quy` đã trả `nhac` → `nhac_sua_quy`, lời nhắn theo bảng "Lời nhắc" dựa trên lý do bộ máy ghi sau dấu `:` trong lời từ chối (vd `hóa đơn khai chưa rõ…`). Lý do đó không khớp dòng nào của bảng (vd tin mở đầu bằng ngày `6/8: …`) → dùng `reason` gốc của `xem_tin_quy`.
+- `xem_tin_quy` đã trả `ghi` → im lặng; lượt quét mỗi giờ ghi theo bộ máy.
 
 ## Ảnh: sổ quỹ KHÔNG mượn ảnh gửi rời
 Ảnh và số tiền phải nằm CÙNG một tin, ảnh đính trực tiếp (ảnh của tin forward không tính). Tin có số tiền mà không có ảnh → `thieu_anh` (📷); đừng tìm ảnh ở tin khác. Kênh chấm công thì ngược lại.

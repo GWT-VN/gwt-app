@@ -27,7 +27,7 @@ Mẫu lấy từ lệnh nhắc 00:30 của bộ máy:
 | `kieu` | `loi_nhan` |
 |---|---|
 | `syntax` | em chưa đọc được cú pháp chấm công. Gõ đủ **ngày · check in/out · giờ** giúp em nhé, ví dụ: `25/6 - checkin - 8:12`. |
-| `cham-ho` | Như `syntax`: lượt 00:30 báo chấm hộ là sai cú pháp. Có thể nói thêm: bot chỉ ghi công cho chính người gửi tin, nên tin chấm cho nhiều người (`dau_hieu`) em chưa ghi. |
+| `cham-ho` | Như `syntax` — lượt 00:30 gửi đúng mẫu đó cho tin chấm hộ. |
 | `ngay-sai` | tin này ghi ngày **`ngay`** nhưng gửi ngày `ngay_gui` — chưa tới ngày đó nên em chưa ghi sổ. Sửa lại ngày giúp em nhé. |
 | `img` | em thấy ảnh nhưng chưa có cú pháp để ghi sổ. Gõ kèm giúp em: **ngày · check in/out · giờ** nhé. |
 

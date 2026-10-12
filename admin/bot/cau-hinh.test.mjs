@@ -13,30 +13,52 @@ const { allow, deny } = S.permissions
 
 const P = 'mcp__plugin_discord_discord__'
 const INBOX = 'Read(//Users/*/.claude/channels/discord-admin/inbox/**)'
+// Bí mật nằm NGOÀI cwd của phiên (admin/bot): token Discord ở ~/.claude/channels/discord-admin/.env, Google ở admin/bo-may/.
+// Luật tương đối (`**/.env*`) chỉ neo ở cwd (docs permissions: "any .env at or under the current directory") → phải `//**/…`.
+const BI_MAT = ['//**/.env*', '//**/credentials.json', '//**/token.json', '//Users/*/.claude/channels/discord-admin/.env',
+  '//Users/*/Bots/.secrets/**', '//Users/*/.claude/channels/discord/**', '//Users/*/.claude/channels/discord-np/**',
+  '//Users/*/Bots/NP-Bot-Chi-Phi/**', '//Users/*/.ssh/**']
 const DENY_PHAI_CO = [
   'Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Agent', 'Skill', 'Workflow', 'Artifact',
   'SendUserFile', 'CronCreate', 'RemoteTrigger', `${P}edit_message`, `${P}download_attachment`,
-  'Read(**/.env*)', 'Read(**/credentials.json)', 'Read(**/token.json)',
-  ...['//Users/*/Bots/.secrets/**', '//Users/*/.claude/channels/discord/**', '//Users/*/.claude/channels/discord-np/**',
-    '//Users/*/Bots/NP-Bot-Chi-Phi/**', '//Users/*/.ssh/**'].flatMap((p) => [`Read(${p})`, `Grep(${p})`]),
+  ...BI_MAT.flatMap((p) => [`Read(${p})`, `Grep(${p})`]),
 ]
 
-// Khớp mẫu đường dẫn kiểu gitignore của luật Read/Grep: `//` = tuyệt đối, `**` = mọi cấp, `*` = một cấp, `**/` đầu = mọi thư mục.
-function khop(mau, duong) {
-  let m = mau.startsWith('//') ? mau.slice(1) : mau
+// Khớp mẫu đường dẫn như luật Read/Grep của Claude Code (docs permissions, gitignore): `//x` = tuyệt đối, `~/x` = HOME,
+// `/x` = gốc settings (ở đây = cwd), `x`/`./x` = neo ở cwd. Mẫu không có `/` (tên trần) khớp mọi cấp DƯỚI gốc của nó.
+// `**` = mọi cấp, `*` = một cấp, `**/` đầu = không hoặc nhiều thư mục.
+const HOME = '/Users/gwtai', CWD = `${HOME}/Bots/gwt-discord-bot/admin/bot` // phiên chạy ở admin/bot (start-bot.sh: cd admin/bot)
+function khop(mau, duong, cwd = CWD) {
+  let goc, m
+  if (mau.startsWith('//')) [goc, m] = ['', mau.slice(2)]
+  else if (mau.startsWith('~/')) [goc, m] = [HOME, mau.slice(2)]
+  else if (mau.startsWith('/')) [goc, m] = [cwd, mau.slice(1)]
+  else [goc, m] = [cwd, mau.replace(/^\.\//, '')]
+  if (!m.includes('/')) m = `**/${m}`
   const dau = m.startsWith('**/') ? '(?:.*/)?' : ''
   if (dau) m = m.slice(3)
   const re = m.split(/(\*\*|\*)/).map((t) => (t === '**' ? '.*' : t === '*' ? '[^/]*' : t.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('')
-  return new RegExp(`^${mau.startsWith('//') ? '' : '(?:/|^)'}${dau}${re}$`).test(duong)
+  return new RegExp(`^${goc.replace(/[.+?^${}()|[\]\\]/g, '\\$&')}/${dau}${re}$`).test(duong)
 }
 const duongCua = (luat, cong = 'Read') => luat.match(new RegExp(`^${cong}\\((.+)\\)$`))?.[1]
+const ANH = `${HOME}/.claude/channels/discord-admin/inbox/1700000000000-abc.png`
+const biChan = (duong, cong = 'Read') => deny.some((d) => d === cong || (duongCua(d, cong) && khop(duongCua(d, cong), duong)))
 
-test('bộ khớp mẫu đường dẫn đúng (không thì phép thử bóng-che bên dưới vô nghĩa)', () => {
-  assert.ok(khop('//Users/*/.claude/channels/discord/**', '/Users/gwtai/.claude/channels/discord/.env'))
-  assert.ok(!khop('//Users/*/.claude/channels/discord/**', '/Users/gwtai/.claude/channels/discord-admin/inbox/a.png'))
-  assert.ok(khop('**/.env*', '/Users/gwtai/Bots/gwt-discord-bot/admin/.env.local'))
-  assert.ok(khop('**/token.json', '/a/b/token.json'))
-  assert.ok(khop('//Users/*/.claude/**', '/Users/gwtai/.claude/channels/discord-admin/inbox/a.png'))
+test('bộ khớp mẫu đường dẫn đúng như docs (không thì phép thử bên dưới vô nghĩa)', () => {
+  assert.ok(khop('//Users/*/.claude/channels/discord/**', `${HOME}/.claude/channels/discord/.env`))
+  assert.ok(!khop('//Users/*/.claude/channels/discord/**', ANH))
+  assert.ok(khop('//Users/*/.claude/**', ANH))
+  // Tương đối = neo ở cwd: KHÔNG với tới file ngoài admin/bot — đúng lỗ hổng review I1.
+  assert.ok(khop('**/.env*', `${CWD}/hooks/.env.local`)); assert.ok(khop('.env', `${CWD}/a/.env`))
+  assert.ok(!khop('**/.env*', `${HOME}/.claude/channels/discord-admin/.env`))
+  assert.ok(!khop('**/token.json', `${HOME}/Bots/gwt-discord-bot/admin/bo-may/token.json`))
+  assert.ok(khop('//**/token.json', `${HOME}/Bots/gwt-discord-bot/admin/bo-may/token.json`))
+})
+
+test('bí mật ngoài cwd bị chặn cả Read lẫn Grep: token Discord Admin, token/creds Google ở admin/bo-may', () => {
+  for (const f of [`${HOME}/.claude/channels/discord-admin/.env`, `${HOME}/Bots/gwt-discord-bot/admin/bo-may/token.json`,
+    `${HOME}/Bots/gwt-discord-bot/admin/bo-may/credentials.json`, `${HOME}/Bots/.secrets/admin.env`])
+    for (const cong of ['Read', 'Grep']) assert.ok(biChan(f, cong), `${cong} ${f} chưa bị chặn`)
 })
 
 test('allow: inbox + 3 lệnh plugin + mcp__admin__* — không có gì khác (không Bash/Write/Edit/Web*)', () => {
@@ -52,14 +74,9 @@ test('deny đủ mục bắt buộc', () => {
   for (const d of DENY_PHAI_CO) assert.ok(deny.includes(d), `thiếu deny ${d}`)
 })
 
-test('không deny nào che inbox (deny thắng allow — deny .claude/** nguyên cụm là chặn luôn ảnh inbox)', () => {
-  const anh = '/Users/gwtai/.claude/channels/discord-admin/inbox/1700000000000-abc.png'
-  assert.ok(khop(duongCua(INBOX), anh))
-  for (const d of deny) {
-    if (d === 'Read' || d === 'Grep') assert.fail(`deny ${d} nguyên công cụ che inbox`)
-    const p = duongCua(d) ?? duongCua(d, 'Grep')
-    if (p) assert.ok(!khop(p, anh), `deny ${d} che inbox`)
-  }
+test('không deny Read nào che inbox (deny thắng allow — deny .claude/** nguyên cụm là chặn luôn ảnh inbox)', () => {
+  assert.ok(khop(duongCua(INBOX), ANH))
+  assert.ok(!biChan(ANH, 'Read'), 'deny Read che inbox')
 })
 
 test('hook: tồn tại và được nối như khuôn NP', () => {
@@ -100,4 +117,16 @@ test('huong-dan.md dạy mọi ket_qua module có thể trả', () => {
 // (có hóa đơn = tạm ứng + HĐ Có), và Claude không được gán hóa đơn. Đè quỹ chỉ cho chính từ khoá quỹ (tạm ứng / tiền mặt).
 test('so-quy/huong-dan.md không dạy đè quỹ theo cụm "co hoa don"', () => {
   assert.doesNotMatch(doc('so-quy', 'huong-dan.md'), /co hoa don/i)
+})
+
+// Fix round 2 (I2 + M3): nới chỉ đúng các dạng đã đo; có phản ví dụ để Claude không suy rộng.
+test('so-quy/huong-dan.md: đè loai chỉ `thu-`/`chi.`, đè quy chỉ cụm quỹ rơi/lệch dấu; có phản ví dụ', () => {
+  const sq = doc('so-quy', 'huong-dan.md')
+  assert.doesNotMatch(sq, /`thú …`|`chí …`|thừa dấu thanh|sai dấu/)
+  for (const c of ['`thu-50k …`', '`chi.50k …`', '`Chí ship hàng 50k`', '`thú y 200k`', '`tạm ưng`', '`trung tâm ứng dụng`'])
+    assert.ok(sq.includes(c), `thiếu ${c}`)
+})
+
+test('cham-cong/huong-dan.md: dòng cham-ho không diễn giải bình luận code', () => {
+  assert.doesNotMatch(doc('cham-cong', 'huong-dan.md'), /chính người gửi/)
 })
