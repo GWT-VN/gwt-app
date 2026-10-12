@@ -26,14 +26,16 @@ function sheetsApi() { return (_sheets ||= google.sheets({ version: "v4", auth: 
 
 // ── Ngày ─────────────────────────────────────────────────────────────────────
 const pad = (n) => String(n).padStart(2, "0");
+// Ngày HIỆN TẠI theo giờ VN (Dũng chốt 2026-10-12): toISOString().slice(0,10) là ngày UTC → 00:00–06:59 VN ra hôm trước.
+const homNayVN = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 export function toISO(s) {
-  if (!s) return new Date().toISOString().slice(0, 10);
+  if (!s) return homNayVN();
   const str = String(s).trim();
   let m = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
   if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
   m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  return new Date().toISOString().slice(0, 10);
+  return homNayVN();
 }
 export function toDMY(s) { const i = toISO(s); return `${i.slice(8, 10)}/${i.slice(5, 7)}/${i.slice(0, 4)}`; }
 // ── Ngày của BÁO CÁO = "ngày vừa xong", KHÔNG phải "ngày trên đồng hồ" ───────
