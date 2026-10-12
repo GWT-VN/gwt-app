@@ -44,3 +44,13 @@ test('de = null hoặc {} giống hệt không truyền de', () => {
   const base = route(it, p)
   assert.deepEqual(route(it, p, '', null), base); assert.deepEqual(route(it, p, '', {}), base)
 })
+
+// Vòng sửa 2: khai = MỌI tín hiệu quỹ engine dùng, kể cả suy từ hóa đơn ("có hóa đơn" → tạm ứng, "không hóa đơn" → tiền mặt).
+test('detectQuy.khai = true khi quỹ suy từ hóa đơn', () => {
+  assert.equal(detectQuy('mua mực 350k có hóa đơn').khai, true); assert.equal(detectQuy('mua mực 350k không hóa đơn').khai, true)
+})
+test('quy đè lên quỹ engine suy từ hóa đơn → skip', () => {
+  const co = itemHien('mua mực 350k có hóa đơn'), khong = itemHien('mua mực 350k không hóa đơn')
+  assert.deepEqual(route(co, parseEntry(co), '', { quy: 'tienmat' }), KHONG_HOP_LE)
+  assert.deepEqual(route(khong, parseEntry(khong), '', { quy: 'tamung' }), KHONG_HOP_LE)
+})

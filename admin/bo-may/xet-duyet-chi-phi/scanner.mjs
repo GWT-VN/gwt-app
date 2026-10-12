@@ -474,8 +474,9 @@ export function detectQuy(text) {
   // Lớp A đọc ĐÚNG `hd === "Có"` — không phải `hd !== "Không"`: "mơ hồ" KHÔNG được kích hoạt tạm ứng.
   const A = SAYS_TAM_UNG.test(t) || hd === "Có";
   const B = SAYS_TIEN_MAT.test(t) || (MENTIONS_HD.test(t) && hd === "Không");
-  // khai = người gõ có khai quỹ bằng từ khoá CÓ DẤU (đúng 2 regex trên) — không khai thì Claude được đè `quy` (route, tham số `de`).
-  const khai = SAYS_TAM_UNG.test(t) || SAYS_TIEN_MAT.test(t);
+  // khai = engine ĐÃ có tín hiệu quỹ: từ khoá có dấu HOẶC suy từ hóa đơn ("có hóa đơn" → tạm ứng, "không hóa đơn" → tiền mặt)
+  // — chính là A || B. Có khai thì Claude KHÔNG được đè `quy` (route, tham số `de`); không khai mới được.
+  const khai = A || B;
   if (A && B) return { quy: "tienmat", conflict: true, khai };
   return { quy: A ? "tamung" : "tienmat", conflict: false, khai };
 }
