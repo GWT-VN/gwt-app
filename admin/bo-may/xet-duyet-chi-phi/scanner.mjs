@@ -729,6 +729,39 @@ export function repText(authorId, reason) {
   return `${who}⚠️ **Khoản này CHƯA vào sổ.**\n${how}${REP_TAIL}`;
 }
 
+// ── Quyết định MỘT tin ───────────────────────────────────────────────────────
+// Khối quyết định của scanPhase tách ra để lượt quét và đường từng tin dùng CHUNG một luật. THUẦN: không I/O,
+// không tải ảnh, không đổi item. Thứ tự nhánh là luật, đừng đảo. Trả đúng một trong:
+//   het_han{conLoi, reason?} · reply_chung_tu{p, rt} (của tin GỐC; rt có thể skip) · nhac{reason} · thieu_anh ·
+//   im{donBaoSai} · ghi{p, rt} (rt dựng KHÔNG link — ảnh/Drive là việc của người gọi).
+export function quyetDinh(item, { payers }) {
+  // Đã quá cửa sửa → KHÔNG ghi. Phân loại lại: nay là chat im lặng → conLoi=false (người gọi DỌN, KHÔNG ⌛ — tránh
+  // dán "quá hạn sửa" lên tin vốn không phải khoản, vd tin hướng dẫn của chị Trang từng bị ⚠️ theo luật cũ); còn
+  // là khoản lỗi (⚠️) hoặc sửa-hợp-lệ-nhưng-trễ → conLoi=true (⌛). Chỉ tin từng ⚠️ mới bị xử lý — người gọi xét.
+  if (item.expired) {
+    if (item.replyToId) return { loai: "het_han", conLoi: phanLoaiReply(item, payers) !== "imlang" };
+    const pe = parseEntry(item);
+    return { loai: "het_han", conLoi: !(pe.skip && pe.silent), reason: pe.reason };
+  }
+  // Reply KHÔNG BAO GIỜ là giao dịch. Payer+ảnh → đính chứng từ; reply trông-như-khoản → ⚠️ nhắc gửi tin
+  // mới; reply trò chuyện → bỏ qua im lặng.
+  if (item.replyToId) {
+    const loaiRep = phanLoaiReply(item, payers);
+    if (loaiRep === "dinh") { const p = parseEntry(item.refItem); return { loai: "reply_chung_tu", p, rt: p.skip ? p : route(item.refItem, p) }; }
+    if (loaiRep === "canhbao") return { loai: "nhac", reason: "reply không tính là khoản" };
+    return { loai: "im", donBaoSai: !!item.wasRepped };
+  }
+  const p = parseEntry(item);
+  if (p.skip) {
+    if (p.boQua) return { loai: "thieu_anh" };
+    if (p.silent) return { loai: "im", donBaoSai: !!item.wasRepped };
+    return { loai: "nhac", reason: p.reason };
+  }
+  const rt = route(item, p);
+  if (rt.skip) return { loai: "nhac", reason: rt.reason };
+  return { loai: "ghi", p, rt };
+}
+
 // ── Bước quét ────────────────────────────────────────────────────────────────
 async function scanPhase() {
   if (!Object.keys(BOOKS).length) { logLine("⚠ channels.json thiếu _books — không có sổ để ghi."); return; }
@@ -750,41 +783,23 @@ async function scanPhase() {
   const xBoQua = [];
   let manualCount = 0, chatSkip = 0, writeCount = 0;
   for (const item of work) {
-    // Đã quá cửa sửa → KHÔNG ghi. Chỉ tin TỪNG ⚠️ (wasRepped) mới xử lý, và phải PHÂN LOẠI LẠI: nay là chat im
-    // lặng → DỌN sạch (gỡ ⚠️ + xoá rep, KHÔNG ⌛ — tránh dán "quá hạn sửa" lên tin vốn không phải khoản, vd tin
-    // hướng dẫn của chị Trang từng bị ⚠️ theo luật cũ); còn là khoản lỗi (⚠️) hoặc sửa-hợp-lệ-nhưng-trễ → ⌛.
-    // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu).
-    if (item.expired) {
-      if (item.wasRepped) {
-        const conWarn = item.replyToId
-          ? phanLoaiReply(item, PAYERS) !== "imlang"
-          : (() => { const pe = parseEntry(item); return !(pe.skip && pe.silent); })();
-        (conWarn ? expiredWarns : staleClears).push(item);
-      }
+    const k = quyetDinh(item, { payers: PAYERS });
+    if (k.loai === "het_han") {
+      // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu). Từng ⚠️: còn lỗi/sửa-trễ → ⌛, nay im → dọn.
+      if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(item);
       continue;
     }
-    // Reply KHÔNG BAO GIỜ là giao dịch. Payer+ảnh → đính chứng từ; reply trông-như-khoản → ⚠️ nhắc gửi tin
-    // mới; reply trò chuyện → bỏ qua im lặng.
-    if (item.replyToId) {
-      const loaiRep = phanLoaiReply(item, PAYERS);
-      if (loaiRep === "dinh") proofs.push(item);
-      else if (loaiRep === "canhbao") {
-        warns.push({ channelId: item.channelId, id: item.id, authorId: item.authorId, book: item.book, wasRepped: item.wasRepped, repMsgId: item.repMsgId, repReason: item.repReason, reason: "reply không tính là khoản" });
-        manualCount++;
-      } else { chatSkip++; if (item.wasRepped) staleClears.push(item); }
-      continue;
+    if (k.loai === "reply_chung_tu") { proofs.push(item); continue; }
+    // 📷 thiếu ảnh chứng từ: bỏ qua nhưng ĐÁNH DẤU (khác chatSkip im hoàn toàn). Tin từng bị ⚠️ theo luật
+    // cũ (đã ghi/đã mắng) thì dọn luôn ⚠️+rep ở pha 📷 — không để hai dấu mâu thuẫn treo cùng một tin.
+    if (k.loai === "thieu_anh") { chatSkip++; xBoQua.push(item); continue; }
+    if (k.loai === "im") { chatSkip++; if (k.donBaoSai) staleClears.push(item); continue; }
+    if (k.loai === "nhac") {
+      // Reply ⚠️ ("reply không tính là khoản") vốn không log dòng BỎ QUA — giữ y bản cũ.
+      if (!item.replyToId) logLine(`  ⚠️ BỎ QUA ${item.channel} ${item.id} (${item.author}): ${k.reason}`);
+      manualCount++; warns.push({ channelId: item.channelId, id: item.id, authorId: item.authorId, book: item.book, wasRepped: item.wasRepped, repMsgId: item.repMsgId, repReason: item.repReason, reason: k.reason }); continue;
     }
-    const p = parseEntry(item);
-    if (p.skip) {
-      // 📷 thiếu ảnh chứng từ: bỏ qua nhưng ĐÁNH DẤU (khác chatSkip im hoàn toàn). Tin từng bị ⚠️ theo luật
-      // cũ (đã ghi/đã mắng) thì dọn luôn ⚠️+rep ở pha 📷 — không để hai dấu mâu thuẫn treo cùng một tin.
-      if (p.boQua) { chatSkip++; xBoQua.push(item); continue; }
-      if (p.silent) { chatSkip++; if (item.wasRepped) staleClears.push(item); continue; }
-      logLine(`  ⚠️ BỎ QUA ${item.channel} ${item.id} (${item.author}): ${p.reason}`);
-      manualCount++; warns.push({ channelId: item.channelId, id: item.id, authorId: item.authorId, book: item.book, wasRepped: item.wasRepped, repMsgId: item.repMsgId, repReason: item.repReason, reason: p.reason }); continue;
-    }
-    let rt = route(item, p);
-    if (rt.skip) { logLine(`  ⚠️ BỎ QUA ${item.channel} ${item.id} (${item.author}): ${rt.reason}`); manualCount++; warns.push({ channelId: item.channelId, id: item.id, authorId: item.authorId, book: item.book, wasRepped: item.wasRepped, repMsgId: item.repMsgId, repReason: item.repReason, reason: rt.reason }); continue; }
+    const { p } = k; let { rt } = k;
     // Lưu ảnh chứng từ vào folder QUỸ theo quỹ → tháng → Thu/Chi → giao dịch. Chỉ khi chạy thật.
     if (!dry && (item.images || []).length) {
       const b = BOOKS[rt.book];
