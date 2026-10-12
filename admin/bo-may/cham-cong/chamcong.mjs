@@ -45,7 +45,6 @@ import { google } from "googleapis";
 import { getAuthClient } from "../lib/google-auth.mjs";
 import { upsertChamCong, upsertNguoi } from "./sb.mjs";
 
-const CHANNEL_ID = process.env.ATTENDANCE_CHANNEL_ID;
 const TAB = "Sheet1"; // chỉ dùng cho stateSheet (con trỏ + danh sách đã xử lý)
 const OFFICIAL_FULL_HOURS = 9; // >= 9 giờ → "Đủ"
 // Báo cáo mặc định: chạy buổi tối (>= giờ này) → HÔM NAY; chạy sáng/trưa (chạy bù sau khi lỡ 23:30) → HÔM QUA.
@@ -143,10 +142,16 @@ const BLUE = { red: 0.066, green: 0.333, blue: 0.8 };
 const MIME_BY_EXT = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".heic": "image/heic" };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+// Chạy CLI hay bị import làm thư viện (MCP): thư viện thì fail() NÉM lỗi thay vì thoát process.
+const LA_CLI = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 let RATE = { interns_per_hour: 25000, vat_divisor: 0.9 };
 
 function out(o) { process.stdout.write(JSON.stringify(o) + "\n"); }
-function fail(m) { process.stderr.write(JSON.stringify({ error: m }) + "\n"); process.exit(1); }
+function fail(m) {
+  if (LA_CLI) { process.stderr.write(JSON.stringify({ error: m }) + "\n"); process.exit(1); }
+  throw new Error(m);
+}
 function pad(n) { return String(n).padStart(2, "0"); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -458,7 +463,7 @@ async function uploadEvidence(drive, memberFolderId, date, msgId, attachments) {
     const ext = (path.extname(a.filename || "") || ".jpg").toLowerCase();
     const name = a.name ?? `${msgId}-${i}${ext}`; // a.name: ảnh ghép từ tin khác (giữ id tin nguồn để idempotent)
     if (have.has(name)) continue;
-    const local = path.join("tmp", "chamcong", name);
+    const local = path.join(ROOT, "tmp", "chamcong", name);
     discord("download", a.url, local);
     await dCreate(drive, { requestBody: { name, parents: [dateFolder] }, media: { mimeType: MIME_BY_EXT[ext] ?? "application/octet-stream", body: createReadStream(local) }, fields: "id" });
   }
@@ -776,8 +781,9 @@ async function totalsAll() {
 
 // ── Discord ──────────────────────────────────────────────────────────────────
 function discord(cmd, ...args) {
+  const CHANNEL_ID = process.env.ATTENDANCE_CHANNEL_ID; // đọc lúc gọi, không đóng băng lúc import
   if (!CHANNEL_ID) fail("Thiếu ATTENDANCE_CHANNEL_ID");
-  return execFileSync("node", ["lib/discord.mjs", cmd, ...args], { env: { ...process.env, CHANNEL_ID }, encoding: "utf8", maxBuffer: 1024 * 1024 * 64 });
+  return execFileSync("node", [path.join(ROOT, "lib", "discord.mjs"), cmd, ...args], { env: { ...process.env, CHANNEL_ID }, encoding: "utf8", maxBuffer: 1024 * 1024 * 64 });
 }
 function readChannel(afterId = "none") { return JSON.parse(discord("fetch-new", afterId)); }
 function react(id, emoji) { try { discord("react", id, emoji); } catch { /* không chặn ghi sổ */ } }
@@ -1542,7 +1548,7 @@ async function migrateLegacy(args) {
 }
 
 // Chỉ chạy CLI khi gọi trực tiếp (không chạy khi import để test).
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (LA_CLI) {
   const [cmd, ...args] = process.argv.slice(2);
   try {
     switch (cmd) {

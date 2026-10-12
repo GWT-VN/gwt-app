@@ -24,7 +24,6 @@ import { mirror } from "./mirror.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, "..");
-process.chdir(ROOT);
 
 function loadEnv() {
   try {
@@ -36,11 +35,12 @@ function loadEnv() {
 }
 loadEnv();
 
-const TOKEN = process.env.DISCORD_BOT_TOKEN;
+// Đọc token LÚC GỌI (không đóng băng lúc import) — MCP import bộ máy như thư viện, gán env sau cũng được.
+const TOKEN = () => process.env.DISCORD_BOT_TOKEN;
 let _drive = null;
 const driveOf = () => (_drive ||= drive.getDrive());
 const API = "https://discord.com/api/v10";
-const H = { headers: { Authorization: `Bot ${TOKEN}` } };
+const H = () => ({ headers: { Authorization: `Bot ${TOKEN()}` } });
 
 const args = process.argv.slice(2);
 const all = args.includes("--all");
@@ -96,7 +96,6 @@ function logLine(s) {
   console.log(s);
 }
 function die(m) { logLine("LỖI: " + m); process.exit(1); }
-if (!TOKEN) die("Thiếu DISCORD_BOT_TOKEN");
 
 const vnd = (n) => (Number(n) || 0).toLocaleString("vi-VN");
 
@@ -114,7 +113,7 @@ async function reactFetch(method, channelId, messageId, emoji) {
   const url = `${API}/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}/@me`;
   const ten = method === "PUT" ? "react" : "unreact";
   for (let i = 0; i < 5; i++) {
-    const r = await fetch(url, { method, headers: { Authorization: `Bot ${TOKEN}` } });
+    const r = await fetch(url, { method, headers: { Authorization: `Bot ${TOKEN()}` } });
     if (r.status === 429) { const d = await r.json().catch(() => ({})); logLine(`  ⏳ 429 ${ten} ${emoji} ${messageId} — chờ ${d.retry_after ?? 1}s rồi thử lại`); await sleep((d.retry_after ?? 1) * 1000 + 100); continue; }
     if (r.ok || (method === "DELETE" && r.status === 404)) return;
     throw new Error(`${ten} ${r.status}`);
@@ -127,7 +126,7 @@ async function react(channelId, messageId, emoji) { return reactFetch("PUT", cha
 // 429 → "" (giữ nguyên hành vi cũ: không ném), rep coi như không có id → bỏ qua bước xoá về sau.
 export async function reply(channelId, messageId, text) {
   const r = await fetch(`${API}/channels/${channelId}/messages`, {
-    method: "POST", headers: { Authorization: `Bot ${TOKEN}`, "Content-Type": "application/json" },
+    method: "POST", headers: { Authorization: `Bot ${TOKEN()}`, "Content-Type": "application/json" },
     body: JSON.stringify({ content: text, message_reference: { message_id: messageId }, allowed_mentions: { parse: ["users"] } }),
   });
   if (!r.ok) { if (r.status === 429) return ""; throw new Error(`reply ${r.status}`); }
@@ -138,7 +137,7 @@ async function unreact(channelId, messageId, emoji) { return reactFetch("DELETE"
 // quyền Manage Messages. 404 = THÀNH CÔNG (ai đó xoá tay rồi, kết quả mong muốn đã có); 429 = bỏ qua,
 // lượt sau xoá — cùng cách unreact đang làm. Chỉ được gọi với id lấy TỪ _rep!B, không bao giờ đoán id.
 export async function deleteMessage(channelId, messageId) {
-  const r = await fetch(`${API}/channels/${channelId}/messages/${messageId}`, { method: "DELETE", headers: { Authorization: `Bot ${TOKEN}` } });
+  const r = await fetch(`${API}/channels/${channelId}/messages/${messageId}`, { method: "DELETE", headers: { Authorization: `Bot ${TOKEN()}` } });
   if (!r.ok && r.status !== 404 && r.status !== 429) throw new Error(`deleteMessage ${r.status}`);
 }
 
@@ -214,7 +213,7 @@ async function buildWorklist() {
       let before = null;
       for (let page = 0; page < MAX_PAGES; page++) {
         const q = before ? `?limit=100&before=${before}` : "?limit=100";
-        const batch = await (await fetch(`${API}/channels/${id}/messages${q}`, H)).json();
+        const batch = await (await fetch(`${API}/channels/${id}/messages${q}`, H())).json();
         if (!Array.isArray(batch) || !batch.length) break;
         msgs.push(...batch);
         before = batch[batch.length - 1].id;
@@ -981,7 +980,7 @@ async function timTinTheoId(msgId) {
   for (const [cid, c] of Object.entries(CHANS)) {
     if (!laKenh(cid, c)) continue;
     let r;
-    try { r = await fetch(`${API}/channels/${cid}/messages/${msgId}`, H); } catch (e) { logLine(`✗ ${msgId} @${c.name}: ${e?.message ?? e}`); continue; }
+    try { r = await fetch(`${API}/channels/${cid}/messages/${msgId}`, H()); } catch (e) { logLine(`✗ ${msgId} @${c.name}: ${e?.message ?? e}`); continue; }
     if (r.status === 404) continue;                        // không thuộc kênh này
     if (!r.ok) { logLine(`✗ ${msgId} @${c.name}: HTTP ${r.status}`); continue; }
     return { m: await r.json(), cid, c };
@@ -1056,6 +1055,9 @@ async function requetPhase(ids) {
 
 // ── Main (CHỈ chạy khi gọi trực tiếp từ CLI — import an toàn, không ghi/DM) ────
 if (path.resolve(process.argv[1] || "") === fileURLToPath(import.meta.url)) {
+  // chdir + kiểm token CHỈ khi chạy CLI: import làm thư viện (MCP) không được đổi cwd hay thoát process.
+  process.chdir(ROOT);
+  if (!TOKEN()) die("Thiếu DISCORD_BOT_TOKEN");
   (async () => {
     // --xoadong chạy RIÊNG: sửa chữa một dòng ghi nhầm rồi dừng. Đặt TRƯỚC --requet để nếu lỡ truyền cả hai
     // thì việc phá huỷ (xoá dòng) không bị chạy kèm im lặng sau một việc khác.
