@@ -35,7 +35,8 @@ Giữ bộ máy cũ thì mọi quy cách được giữ tự động; Claude ch�
 
 **Ngoài:** thay `service_role` bằng vai DB riêng; bot kho hàng; Bắp trả lời câu hỏi về sổ/chấm công. Workflow chạy-bù chấm
 công một tháng (`bots-cham-cong-backfill.yml`) và nút "Đồng bộ" sổ quỹ (`bots-so-quy-mirror.yml`) **giữ trên GitHub** (cả hai
-idempotent, không xung đột: backfill upsert theo ngày + `--quiet`; mirror chỉ ghi Supabase).
+idempotent: backfill upsert theo ngày + `--quiet`; mirror chỉ ghi Supabase). Nhưng chúng ghi NGOÀI khoá chung của Mac
+(backfill còn `sort` cả tab; mirror xoá → chèn) → không được chạy song song phiên/job Admin (§10.2, RUNBOOK).
 
 ## 4. Dùng nguyên sổ và thư mục có sẵn — KHÔNG tạo mới
 
@@ -79,16 +80,20 @@ launchd đúng giờ (không qua Claude) ─▶ 20:30 lượt sổ quỹ đầy 
 
 ```
 admin/
-  mcp.mjs               router: TINH_NANG = { 'so-quy', 'cham-cong' } — chỉ nạp
+  mcp.mjs               router: TINH_NANG = { 'so-quy', 'cham-cong' } — chỉ nạp (+ nạp bí mật, che bí mật trong kết quả)
   tinh-nang.test.mjs    test hợp đồng (§9)
-  chung/                discord.mjs (REST) · google.mjs (auth ai@gwt.vn) · supabase.mjs
+  chung/                discord.mjs (REST, dùng lại hàm của bộ máy) · khoa.mjs (khoá ghi chung R3) · bi-mat.mjs · dm.mjs · dm-loi.mjs
+                        (Google auth = `bo-may/lib/google-auth.mjs`, Supabase = `sb.mjs` của từng bộ máy — không tách ra chung/)
   bo-may/               (R1) code hiện hành chép sang, giữ tên file và đường dẫn tương đối gốc — vì `scanner.mjs` và
                         `chamcong.mjs` dùng đường dẫn tương đối:
     xet-duyet-chi-phi/  bộ máy sổ quỹ (`scanner.mjs`, `books.mjs`, `drive.mjs`, `report.mjs`, `mirror*.mjs`)
     cham-cong/          bộ máy chấm công (`chamcong.mjs`, `sb.mjs`)
     lib/                dùng chung
-  so-quy/               lenh.mjs (dangKy) · dinh-ky.mjs (20:30 + mỗi giờ) · huong-dan.md · *.test.mjs · channels.json (chép nguyên)
-  cham-cong/            lenh.mjs · dinh-ky.mjs (00:30) · huong-dan.md · *.test.mjs · members.json (chép nguyên)
+                        (`channels.json` ở `xet-duyet-chi-phi/`, `members.json` ở `cham-cong/` — chép nguyên, không dời)
+  so-quy/               lenh.mjs (dangKy) · mot-tin.mjs (từng tin) · huong-dan.md · *.test.mjs
+  cham-cong/            lenh.mjs (dangKy) · mot-tin.mjs (từng tin) · huong-dan.md · *.test.mjs
+  mac/                  phiên tmux admin (start-bot/stop-bot/watchdog) · cai-launchd.sh · chay-dinh-ky.sh (job §7 gọi thẳng
+                        CLI bộ máy dưới khoá chung — không có dinh-ky.mjs)
   bot/                  CLAUDE.md (phần chung + nạp @../so-quy/huong-dan.md @../cham-cong/huong-dan.md) · bot-settings.json · hooks/
 ```
 
@@ -99,29 +104,37 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
 
 1. Tin tới → phiên nhận ngay → Claude gọi `xem_tin(chat_id, message_id)` của tính năng theo kênh. Lệnh **tự đọc lại tin
    gốc** và chạy **bộ máy ở chế độ chỉ tính** (không ghi): trả `ket_qua` ∈ `ghi` · `nhac` (⚠️ + lý do + câu mẫu) ·
-   `thieu_anh` (📷) · `im` (không phải khoản / trò chuyện / tin ghim / opt-out `note`) · `da_xu_ly`, kèm bản dự kiến
+   `thieu_anh` (📷) · `im` (không phải khoản / trò chuyện / tin ghim / opt-out `note`) · `da_xu_ly`; sổ quỹ thêm
+   `reply_chung_tu` (reply ảnh của người thanh toán) và `het_han` (tin quá 7 ngày — ⌛ là việc lượt 20:30); chấm công thêm
+   `gan_anh` (ảnh không cú pháp gửi sau, ngày đó đã có dòng → gắn ảnh vào ngày đó). Kèm bản dự kiến
    (sổ, tab, thu/chi, số tiền, hoá đơn, diễn giải, ngày… — đúng những gì bộ máy sẽ ghi).
 2. Claude:
    - `ghi` → `ghi_tin(chat_id, message_id)`: bộ máy ghi **y như bản dự kiến** (Sheet + `_state` + Drive + mirror) rồi ✅.
    - `nhac` → `nhac_sua(chat_id, message_id, loi_nhan)`: lệnh thả ⚠️, đăng **lời nhắn Claude viết** (giải thích dễ hiểu
      chỗ cần sửa, kết bằng câu chuẩn "Sửa thẳng tin này trong vòng 7 ngày…") và ghi `_rep` đúng khuôn — vòng đời giữ
      nguyên: nhắc lại 20:30, ⌛ sau 7 ngày, tự xoá lời nhắc khi người gửi sửa đúng.
-   - `thieu_anh` → `danh_dau_thieu_anh`: chỉ 📷 như hiện tại (không rep, không `_state`).
+   - `thieu_anh` → cũng `ghi_tin_quy`: lệnh chỉ thả 📷 như hiện tại (không rep, không `_state`). Không có lệnh riêng.
+   - `reply_chung_tu` → `ghi_tin_quy`; `gan_anh` → `ghi_tin_cham_cong`.
    - `im` / `da_xu_ly` → không làm gì.
 3. **Nới duy nhất — gõ không dấu:** bản dự kiến báo "không khai quỹ" (sẽ vào Sổ tiền mặt mặc định) hoặc "thiếu tiền tố
    thu/chi" (kênh Trang) mà chữ trong tin là bản **không dấu / thiếu dấu** của từ khoá luật (vd `tam ung`, `co hoa don`,
    `chi:`), Claude gọi `ghi_tin(…, quy | loai)` với giá trị đọc được. Lệnh chỉ nhận đúng các trường này, giá trị phải nằm
-   trong danh sách của kênh, và **nối** `Bot đọc: <từ gốc>` vào cột Ghi chú. Hoá đơn **không** nới: `co hoa don` không dấu
+   trong danh sách của kênh, và **nối** `Bot đọc: <từ gốc>` vào cột Ghi chú. Luật đè nằm trong **code của lệnh**, không chỉ
+   trong lời dặn: `quy` chỉ khi tin chưa khai quỹ VÀ chứa nguyên cụm `tạm ứng` / `tiền mặt` đúng quỹ đè, chỉ rơi dấu thanh
+   (dấu mũ/móc nếu có phải đúng — `trung tâm ứng dụng` bị từ chối); `loai` chỉ ở kênh Trang khi bộ máy báo thiếu tiền tố VÀ
+   tin mở đầu `thu-`/`thu.`/`chi-`/`chi.` khớp `loai`. Sai → lệnh trả `không được đè`, không ghi gì. Hoá đơn **không** nới: `co hoa don` không dấu
    chỉ dùng để chọn quỹ; trạng thái hoá đơn vẫn theo luật 3 trạng thái (Claude không gán Có).
 4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Không nới luật (thiếu ngày, từ khoá không phải tiếng Anh…
    vẫn là ⚠️ — Claude giải thích cách gõ đúng). Sau mỗi lần ghi, chạy `sort` + `totals` **riêng tab người đó** để dòng tổng
    cuối khối tháng không lệch tới 00:30. Đồng bộ Supabase riêng người vừa ghi (tháng hiện tại, R4) — nút Portal thành
-   no-op nên không còn đường nào làm việc này trong ngày. Ghi con trỏ / danh sách đã xử lý của state sheet như lượt quét cũ.
+   no-op nên không còn đường nào làm việc này trong ngày. Chỉ đánh dấu tin vào danh sách đã xử lý của state sheet;
+   **không dời con trỏ** — con trỏ do lượt 00:30 dời (dời sớm làm lưới 00:30 bỏ sót tin cũ). `nhac_sua_cham_cong` chỉ
+   nhận tin trong cửa sổ 4 ngày của lượt nhắc 00:30 kế tiếp (ngoài cửa sổ lượt đó không theo dõi được lời nhắc).
 5. **Không có:** sửa khoản đã ✅ (quy cách hiện hành không có — nhờ người quản lý sửa Sheet), xoá dòng, đọc số từ ảnh,
    tự cộng nhiều số. Reply vào khoản vẫn theo luật hiện hành: reply kèm ảnh của người thanh toán (`_payers`) = chứng từ
    thanh toán đính vào thư mục giao dịch gốc; reply có số tiền → ⚠️ "gửi tin mới".
-6. **Bot tắt / khởi động lại:** prompt "Quét bù" → `tin_chua_xu_ly` (tin sau con trỏ, chưa có trong `_state`/`_rep`) →
-   xử lý từng tin như trên.
+6. **Bot tắt / khởi động lại:** prompt "Quét bù" → `tin_chua_xu_ly` (100 tin gần nhất mỗi kênh, chưa có trong
+   `_state`/`_rep`; sổ quỹ trong 7 ngày, chấm công trong cửa sổ 4 ngày ở trên — không dựa vào con trỏ) → xử lý từng tin như trên.
 
 Mọi lần ghi giữ khoá chung (R3): một khoá thư mục `~/Bots/.khoa/admin-ghi` (mkdir nguyên tử, khoá > 20 phút coi là chết)
 bao mọi lần ghi của MCP và mọi job launchd. MCP chờ tối đa 5 phút (`MCP_TOOL_TIMEOUT=360000`).
@@ -148,7 +161,8 @@ trước 06:00" riêng, giữ nguyên.
 - Bộ test hiện hành chép theo, xanh nguyên vẹn (ngoại lệ duy nhất: ca ngày UTC).
 - Test mới: hàm theo từng tin = đúng kết quả lượt quét cũ trên cùng tin (chạy cả bộ ca qua hai đường, so từng kết quả);
   `ghi_tin` ghi **đúng** bản dự kiến; nới không dấu chỉ nhận `quy`/`loai`, giá trị ngoài danh sách bị từ chối, hoá đơn
-  không đổi; `nhac_sua` ghi `_rep` đúng khuôn để lượt 20:30 nhận ra; chấm công ghi con trỏ + `_rep` như lượt cũ.
+  không đổi, và đè không khớp chữ trong tin bị từ chối; `nhac_sua` ghi `_rep` đúng khuôn để lượt 20:30 nhận ra; chấm công
+  đánh dấu đã xử lý + `_rep` như lượt cũ (không dời con trỏ — việc của lượt 00:30).
 - Test hợp đồng `admin/tinh-nang.test.mjs`: mỗi tính năng có `dangKy` + test + `huong-dan.md` được nạp trong
   `bot/CLAUDE.md`; mọi lệnh MCP có trong `bot-settings.json`, không thừa.
 - Chạy thật chỉ đọc trước khi bật: `xem_tin` trên tin thật của 4 kênh, so với kết quả bot cũ đã ghi.
@@ -157,11 +171,15 @@ trước 06:00" riêng, giữ nguyên.
 
 1. **Chế độ nháp (1–2 ngày):** phiên Admin chạy với `CHE_DO=nhap` — `ghi_tin` / `nhac_sua` **không ghi, không react, không
    trả lời ở kênh thật**, gửi "sẽ ghi / sẽ nhắc: …" qua DM anh Dũng. Bot cũ trên GitHub chạy bình thường → so hai bên.
-2. **Bật thật — cùng một lúc:** `CHE_DO=that`; tắt `schedule` trong `bots-so-tien.yml` và `bots-cham-cong.yml`; triển
+   Nháp = **chỉ phiên**: launchd chỉ cài watchdog (`cai-launchd.sh --chi-phien`); 3 job định kỳ (ghi sổ thật) CHƯA cài.
+   Phiên không có quyền gọi công cụ plugin Discord (`reply`/`react`/`fetch_messages` bị deny) — không ghi kênh bằng cơ chế.
+2. **Bật thật — cùng một lúc:** `gh workflow disable` `bots-so-tien.yml` và `bots-cham-cong.yml` (chặn cả
+   `workflow_dispatch`, không chỉ `schedule`) → RỒI mới cài 3 job launchd (`cai-launchd.sh`) và `CHE_DO=that`; triển
    khai lại Edge Function `chay-so-quy` và `chay-cham-cong` thành **không kích GitHub** (trả về "đã cập nhật tức thì",
    giữ đúng dạng JSON để màn Sổ tiền, Chấm công và 2 picker chứng từ DNTT không phải sửa). Nhờ vậy không còn đường nào chạy
-   bộ quét cũ song song ngoài 2 workflow chạy tay vô hại ở §3.
-3. **Lùi lại (~5 phút):** dừng phiên Admin + gỡ launchd; bật lại `schedule` GitHub; triển khai lại bản cũ của 2 Edge
+   bộ quét cũ song song. `bots-cham-cong-backfill.yml` và `bots-so-quy-mirror.yml` (§3) ghi cùng sổ/bảng ngoài khoá
+   chung → không chạy song song phiên/job Admin: disable, hoặc chạy khi đã tắt hết bên ghi trên Mac (RUNBOOK).
+3. **Lùi lại (~5 phút):** dừng phiên Admin + gỡ launchd; `gh workflow enable` 2 workflow GitHub; triển khai lại bản cũ của 2 Edge
    Function. Dữ liệu không mất — cùng sổ, cùng `_state`/`_rep`/con trỏ.
 
 ## 11. Cần Dũng làm
