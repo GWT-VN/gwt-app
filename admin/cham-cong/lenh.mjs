@@ -18,19 +18,20 @@ export function dangKy(s, ctx) {
   })
 
   s.registerTool('xem_tin_cham_cong', {
-    description: 'Đọc lại tin chấm công + chạy bộ máy CHỈ TÍNH (không ghi). ket_qua: ghi (du_kien) · gan_anh (ảnh gửi muộn cho ngày đã có dòng) · nhac (kieu, ly_do) · im · da_xu_ly.',
+    description: 'Đọc lại tin chấm công + chạy bộ máy CHỈ TÍNH (không ghi). ket_qua: ghi (du_kien) · gan_anh (ảnh gửi muộn cho ngày đã có dòng; ' +
+      'có chu khi chữ trông như dòng chấm công gõ nhầm) · nhac (kieu, ly_do, chu = chữ của tin để đọc lại) · im · da_xu_ly.',
     inputSchema: tin,
   }, (a) => chay(a, (m) => m.xem(a.chat_id, a.message_id)))
 
   s.registerTool('ghi_tin_cham_cong', {
     description: 'Ghi tin chấm công y như xem_tin_cham_cong (ket_qua ghi), hoặc gắn ảnh vào ngày đã có (gan_anh). Không nhận đè. ' +
-      'Tin nhac kiểu syntax/img/cham-ho mà Bắp đọc chắc được: doc = phần đọc (ngày + giờ phải có trong chữ). Tin nhac syntax/img/cham-ho là tin thường, không phải chấm công: tin_thuong = true.',
+      'Tin nhac kiểu syntax/img/cham-ho (hoặc gan_anh có chu) mà Bắp đọc chắc được: doc = phần đọc (ngày + giờ phải có trong chữ). Tin nhac syntax/img/cham-ho là tin thường, không phải chấm công: tin_thuong = true.',
     inputSchema: { ...tin, doc: z.union([lanCham, z.array(lanCham).min(1).max(10)]).optional(), tin_thuong: z.literal(true).optional() },
   }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id,
     ...(a.doc !== undefined || a.tin_thuong ? [{ ...(a.doc !== undefined && { doc: a.doc }), ...(a.tin_thuong && { tin_thuong: true }) }] : []))))
 
   s.registerTool('xem_anh_cham_cong', {
-    description: 'Chỉ khi chữ của tin chưa đủ chắc: xem ảnh của tin để đối chiếu (tối đa 4 ảnh, ≤ 4,5 MB). Chỉ đọc. Không lấy giờ từ ảnh.',
+    description: 'Chỉ khi chữ của tin chưa đủ chắc: xem ảnh của tin để đối chiếu (tối đa 4 ảnh; ảnh > 3,5 MB được thu nhỏ). Chỉ đọc. Không lấy giờ từ ảnh.',
     inputSchema: tin,
   }, async (a) => {
     let anh = []

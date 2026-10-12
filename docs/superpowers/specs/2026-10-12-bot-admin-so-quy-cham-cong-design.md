@@ -128,12 +128,15 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
 4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Tin đúng cú pháp: bộ máy ghi như cũ. **Bắp đọc tin bộ
    máy không đọc được** (Dũng chốt 2026-10-12): `nhac` kiểu `syntax` / `img` / `cham-ho` → Claude đọc CHỮ (`chu` trong
    `xem_tin`) trước khi coi là tin lỗi: (a) tin thường → `ghi_tin(…, tin_thuong)` chỉ đánh dấu đã xử lý + `_rep msg|<id>`
-   rỗng (lượt `run`/`nhac` 00:30 bỏ qua; cả `cham-ho`, vd "Linh và Bình nghỉ"), im lặng; (b) chấm công gõ nhầm đọc chắc được → `ghi_tin(…, doc)`;
-   chữ chưa chắc (thường là vào hay ra) → mới `xem_anh_cham_cong` để đối chiếu; vẫn không ra → `nhac_sua`. Rào nằm trong
+   rỗng (lượt `run`/`nhac` 00:30 bỏ qua; cả `cham-ho`, vd "Linh và Bình nghỉ"; chữ có cả ngày lẫn giờ thì không phải tin
+   thường), im lặng; `gan_anh` mà chữ có ngày + giờ (gõ nhầm trên ngày đã có dòng) cũng trả `chu` và nhận `doc`; (b) chấm công gõ nhầm đọc chắc được → `ghi_tin(…, doc)`;
+   chữ chưa chắc (thường là vào hay ra) → mới `xem_anh_cham_cong` để đối chiếu (ảnh thô ≤ 3,5 MB vì API nhận base64 ≤ 5 MB,
+   lớn hơn thì `sips -Z 1600`; tải redirect manual, hẹn 15 s, trần 25 MB đếm theo byte); vẫn không ra → `nhac_sua`. Rào nằm trong
    code (`mot-tin.mjs`): ngày + giờ phải có trong chữ (giờ theo ngữ pháp `parseLine`, `9h` = `9:00`; không lấy giờ từ ảnh);
    bản ghi do chính `quyetDinhTin` dựng từ dòng gõ đúng (tương lai / bù xa > 7 ngày → từ chối); mỗi người·ngày·chiều một
-   lần, đã có giờ thì từ chối; chấm hộ phải nêu từng người, tên có trong chữ (tên trùng từ thường theo `TU_KHONG_LAM_TEN`
-   của bộ máy phải kèm danh xưng: `anh như`) hoặc nhóm `nhom` của `members.json` (`kt` =
+   lần (đã có giờ KHÁC → từ chối; đúng giờ đó → coi là xong, nên ghi dở gọi lại được); chấm hộ phải nêu từng người khác tác
+   giả bằng danh xưng + tên trong chữ (`anh bình`, `a. bình`; danh xưng so trên chữ có dấu) hoặc nhóm `nhom` của
+   `members.json` kèm số (`2kt`; `kt` =
    Anh Bình + Anh Linh — bộ máy không đọc trường này). Ghi qua đúng chuỗi ghi thường (ảnh vào thư mục ngày của từng người,
    ✅, đã xử lý, sắp/tổng/Supabase từng tab) + `_rep msg|<id>` rỗng để lượt `nhac` 00:30 (tính lỗi lại từ chữ tin) không
    nhắc; **không trả lời trong kênh**. Dấu vết đọc: một dòng `bap-doc` trong `admin/bot/logs/cong-cu-<ngày>.jsonl` (người ·

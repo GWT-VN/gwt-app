@@ -18,10 +18,11 @@ const tin = (content, o = {}) => ({ id: '1600000000000000005', channel_id: KENH,
   author: { id: AN, username: 'an' }, attachments: [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/jpeg', size: 9 }], ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z') // ghim "bây giờ" — test không hỏng sau tháng 10/2026
 function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = [], hong = {}, kenh, ganDay = [], coDong = false, linkKq = 'dien', repId = '777', bayGio = NOW,
-  gio = {}, cfgX = cfg, taiAnh } = {}) {
-  const goi = [], doc = [], anh = []
+  gio = {}, cfgX = cfg, taiAnh, thuNho, hongLan = {} } = {}) {
+  const goi = [], doc = [], anh = [], dem = {}
   const ghi = (ten) => async (...a) => {
-    goi.push([ten, ...a]); if (hong[ten]) throw new Error(`${ten} hỏng`)
+    goi.push([ten, ...a]); dem[ten] = (dem[ten] ?? 0) + 1
+    if (hong[ten] || hongLan[ten] === dem[ten]) throw new Error(`${ten} hỏng`)
     return ten === 'reply' ? repId : ten === 'getGid' ? 1 : ten === 'ganLink' ? linkKq : undefined
   }
   const discord = { layTin: async (...a) => { doc.push(['layTin', ...a]); return m }, lanCan: async () => lanCan,
@@ -34,7 +35,7 @@ function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = []
     gioNgay: async (mem, ngay) => { doc.push(['gioNgay', mem.tab, ngay]); return gio[`${mem.tab}|${ngay}`] } }
   const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/d' } }
   return { goi, doc, anh, c: taoChamCong({ discord, so, drive, cfg: cfgX, che_do, now: typeof bayGio === 'function' ? bayGio : () => bayGio, ...(kenh !== undefined && { kenh }),
-    nhatKy: ghi('nhatKy'), ...(taiAnh && { taiAnh }) }) }
+    nhatKy: ghi('nhatKy'), ...(taiAnh && { taiAnh }), ...(thuNho && { thuNho }) }) }
 }
 const ten = (t) => t.goi.map((g) => g[0])
 const ID = '1600000000000000005'
@@ -342,7 +343,7 @@ test('Bắp đọc "12/10 check bình 9h" (bộ máy: nhac img) → ghi vào 9:0
   assert.equal(up[6].postMs, Number((BigInt(ID) >> 22n) + 1420070400000n)) // như quyetDinhTin gắn cho bản ghi thường
   assert.deepEqual(t.goi.find((g) => g[0] === 'appendRep').slice(1), ['ST', [`msg|${ID}`, '', 'img', '12/10/2026', 'An']])
   assert.deepEqual(t.goi.find((g) => g[0] === 'nhatKy')[1], { tool: 'ghi_tin_cham_cong', pha: 'bap-doc', chat_id: KENH, message_id: ID,
-    doc: [{ nguoi: 'An', loai: 'in', ngay: '12/10/2026', gio: '9:00' }] })
+    doc: [{ nguoi: 'An', loai: 'in', ngay: '12/10/2026', gio: '9:00', da_co: false }] })
 })
 test('Bắp đọc "6/10 check ib bình 9h" gửi 06/10 → ghi vào 9:00 06/10', async () => {
   const t = moi(tin('6/10 check ib bình 9h', { timestamp: '2026-10-06T01:15:00+00:00' }), { bayGio: Date.parse('2026-10-06T05:00:00Z') })
@@ -433,8 +434,9 @@ const LINH = { userId: '22', name: 'Anh Linh', type: 'official', tab: 'Anh Linh'
 const NHU = { userId: '33', name: 'Anh Như', type: 'official', tab: 'Anh Như', imageFolderId: 'FN' }
 const cfgHo = (nhom) => ({ ...cfg, members: [...cfg.members, BINH, LINH, NHU, { name: 'Khách', type: 'khac', tab: 'K' }], ...(nhom && { nhom }) })
 const VAO8 = (nguoi) => ({ nguoi, loai: 'in', ngay: '12/10', gio: '8:00' })
-test('chấm hộ có tên: "12/10 in 8h linh bình" → ghi vào 8:00 cho từng người (tab + thư mục ảnh của người đó), ✅, không trả lời', async () => {
-  const t = moi(tin('12/10 in 8h linh bình'), { cfgX: cfgHo() }); assert.equal((await t.c.xem(KENH, ID)).kieu, 'cham-ho')
+const HO = '2kt anh linh + anh bình in 12/10 8h'
+test('chấm hộ có tên: "2kt anh linh + anh bình in 12/10 8h" → ghi vào 8:00 cho từng người (tab + thư mục ảnh của người đó), ✅, không trả lời', async () => {
+  const t = moi(tin(HO), { cfgX: cfgHo() }); assert.equal((await t.c.xem(KENH, ID)).kieu, 'cham-ho')
   assert.equal(await t.c.ghi(KENH, ID, { doc: [VAO8('Anh Linh'), VAO8('anh binh')] }), 'đã ghi (Bắp đọc): check-in 8:00 ngày 12/10 cho Anh Linh, Anh Bình')
   assert.deepEqual(t.goi.filter((g) => g[0] === 'upsert').map((g) => [g[3], g[6].type, g[6].date, g[6].time]), [['Anh Linh', 'checkin', '12/10/2026', '8:00'], ['Anh Bình', 'checkin', '12/10/2026', '8:00']])
   assert.deepEqual(t.anh.map((a) => [a[0].imageFolderId, a[1], a[2], a[3].map((x) => x.name)]), [['FL', '12/10/2026', ID, [`${ID}-0.jpg`]], ['FB', '12/10/2026', ID, [`${ID}-0.jpg`]]])
@@ -448,7 +450,7 @@ test('chấm hộ: tên không có trong chữ / người không có trong danh 
   for (const [d, re] of [[[VAO8('Anh Linh'), VAO8('Anh Như')], /không thấy Anh Như trong chữ/], [[VAO8('Anh Tuấn')], /Anh Tuấn không có trong danh sách chấm công/],
     [[VAO8('Khách')], /Khách không có trong danh sách chấm công/], [[{ loai: 'in', ngay: '12/10', gio: '8:00' }], /chấm hộ phải nêu tên/],
     [[VAO8('Anh Linh'), VAO8('Anh Linh')], /trùng/]]) {
-    const t = moi(tin('12/10 in 8h linh bình'), { cfgX: cfgHo() })
+    const t = moi(tin(HO), { cfgX: cfgHo() })
     await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), re, JSON.stringify(d)); assert.equal(t.goi.length, 0)
   }
 })
@@ -458,11 +460,12 @@ test('chấm hộ: nhóm "kt" chỉ dùng khi members.json khai `nhom`, và ch�
   const t = moi(tin('in 2kt 12/10 8:00'), { cfgX: cfgHo({ kt: ['Anh Bình', 'Anh Linh'] }) })
   assert.match(await t.c.ghi(KENH, ID, { doc: d }), /cho Anh Bình, Anh Linh$/)
   await assert.rejects(moi(tin('in 2kt 12/10 8:00'), { cfgX: cfgHo({ kt: ['Anh Bình', 'Anh Linh'] }) }).c.ghi(KENH, ID, { doc: [VAO8('Anh Như')] }), /không thấy Anh Như trong chữ/)
-  // "2 kt" có cách / không có số đều nhận; "ktx" (chữ khác) không
+  // "2 kt" có cách cũng nhận; "kt" trơn hay "10 kt" của ngày "12/10 kt" thì không (M5)
   assert.match(await moi(tin('in 2 kt 12/10 8:00'), { cfgX: cfgHo({ kt: ['Anh Bình', 'Anh Linh'] }) }).c.ghi(KENH, ID, { doc: d }), /^đã ghi/)
+  for (const chu of ['12/10 kt lại giờ 8h giúp', 'in kt 12/10 8:00', 'kte 2kte 12/10']) assert.equal(nhanRaNguoi(chu, BINH, { kt: ['Anh Bình'] }), false, chu)
 })
 test('chấm hộ: ngày đó người kia đã có giờ vào → từ chối cả tin, không ghi ai', async () => {
-  const t = moi(tin('12/10 in 8h linh bình'), { cfgX: cfgHo(), gio: { 'Anh Bình|12/10/2026': { inT: '7:55', outT: '' } } })
+  const t = moi(tin(HO), { cfgX: cfgHo(), gio: { 'Anh Bình|12/10/2026': { inT: '7:55', outT: '' } } })
   await assert.rejects(t.c.ghi(KENH, ID, { doc: [VAO8('Anh Linh'), VAO8('Anh Bình')] }), /Anh Bình đã có giờ vào ngày 12\/10\/2026/); assert.equal(t.goi.length, 0)
 })
 test('members.json THẬT: nhóm kt = Anh Bình + Anh Linh → "in 2kt 12/10 8:00" đọc được cho hai người (nháp, 0 lần ghi)', async () => {
@@ -484,10 +487,11 @@ test('anh: id lạ / sai kênh → từ chối TRƯỚC khi đọc Discord hay t
   const t2 = moi(tin('x', { channel_id: '1524362634768547851' }), { taiAnh: async (u) => { tai.push(u) } })
   await assert.rejects(t2.c.anh(KENH, ID), /không thuộc kênh/); assert.equal(tai.length, 0)
 })
-test('anh: trả chữ + ảnh base64 (mimeType); bỏ không phải ảnh, > 4,5 MB, ngoài CDN Discord, quá 4 ảnh; không ghi gì', async () => {
+const RES = (chu, o) => new Response(typeof chu === 'string' ? new TextEncoder().encode(chu) : chu, o)
+test('anh: trả chữ + ảnh base64 (mimeType); bỏ không phải ảnh, ngoài CDN Discord, quá 4 ảnh; tải với redirect manual + hẹn giờ; không ghi gì', async () => {
   const tai = []
-  const taiAnh = async (u) => { tai.push(u); return { ok: true, arrayBuffer: async () => new TextEncoder().encode(`anh:${u.split('/').pop()}`).buffer } }
-  const atts = [tep('a.jpg', 'image/jpeg'), tep('b.pdf', 'application/pdf'), tep('c.png', 'image/png', 5e6), tep('d.png', 'image/png', 9, 'https://evil.example/d.png'),
+  const taiAnh = async (u) => { tai.push(u); return RES(`anh:${u.split('/').pop()}`) }
+  const atts = [tep('a.jpg', 'image/jpeg'), tep('b.pdf', 'application/pdf'), tep('d.png', 'image/png', 9, 'https://evil.example/d.png'),
     tep('e.webp', 'image/webp'), tep('f.heic', 'image/heic'), tep('g.gif', 'image/gif'), tep('h.png', ''), tep('i.jpg', 'image/jpeg')]
   const t = moi(tin('12/10 check bình 9h', { attachments: atts }), { taiAnh })
   const r = await t.c.anh(KENH, ID)
@@ -495,19 +499,60 @@ test('anh: trả chữ + ảnh base64 (mimeType); bỏ không phải ảnh, > 4,
   assert.deepEqual(r.anh.map((x) => [x.mimeType, Buffer.from(x.data, 'base64').toString()]),
     [['image/jpeg', 'anh:a.jpg'], ['image/webp', 'anh:e.webp'], ['image/gif', 'anh:g.gif'], ['image/png', 'anh:h.png']])
   assert.equal(tai.length, 4); assert.deepEqual(t.goi, [])
-  // pdf bị bộ lọc ảnh của bộ máy (pickImageAttachments) bỏ từ trước; còn lại: > 4,5 MB, ngoài CDN, heic, ảnh thứ 5
-  assert.deepEqual(r.bo_qua, ['c.png: quá 4,5 MB', 'd.png: không phải link Discord', 'f.heic: không phải ảnh xem được', 'i.jpg: quá 4 ảnh'])
+  // pdf bị bộ lọc ảnh của bộ máy (pickImageAttachments) bỏ từ trước; còn lại: ngoài CDN, heic, ảnh thứ 5
+  assert.deepEqual(r.bo_qua, ['d.png: không phải link Discord', 'f.heic: không phải ảnh xem được', 'i.jpg: quá 4 ảnh'])
+})
+test('anh: > 3,5 MB (base64 vượt 5 MB của API) — jpeg/png thu nhỏ rồi đo lại; webp/gif bỏ; thu nhỏ lỗi / vẫn lớn → bỏ; size khai nhỏ mà tải về lớn vẫn đo', async () => {
+  const LON = Math.round(3.6 * 1024 * 1024)
+  const taiAnh = async () => RES(new Uint8Array(LON))
+  const thu = []
+  const thuNho = async (buf, mime) => { thu.push([buf.length, mime]); if (mime === 'image/png') throw new Error('sips 1'); return Buffer.from('nho') }
+  const t = moi(tin('x', { attachments: [tep('a.jpg', 'image/jpeg'), tep('b.webp', 'image/webp'), tep('c.png', 'image/png')] }), { taiAnh, thuNho })
+  const r = await t.c.anh(KENH, ID)
+  assert.deepEqual(r.anh.map((x) => [x.mimeType, Buffer.from(x.data, 'base64').toString()]), [['image/jpeg', 'nho']])
+  assert.deepEqual(thu, [[LON, 'image/jpeg'], [LON, 'image/png']]) // metadata size = 9 nhưng đo theo byte thật
+  assert.deepEqual(r.bo_qua, ['b.webp: quá 3,5 MB', 'c.png: thu nhỏ lỗi: sips 1'])
+  const t2 = moi(tin('x', { attachments: [tep('a.jpg', 'image/jpeg')] }), { taiAnh, thuNho: async (b) => b })
+  assert.deepEqual((await t2.c.anh(KENH, ID)).bo_qua, ['a.jpg: quá 3,5 MB sau thu nhỏ'])
+})
+test('anh: tải lỗi (HTTP 500 / redirect / ném) → bỏ ảnh đó, không ném; thân không đáy → dừng đọc ở trần 25 MB', async () => {
+  let keo = 0
+  const vo = new ReadableStream({ pull(c) { keo++; c.enqueue(new Uint8Array(1024 * 1024)) } })
+  const taiAnh = async (u) => (u.endsWith('a.jpg') ? RES('x', { status: 500 }) : u.endsWith('b.jpg') ? RES('', { status: 302 })
+    : u.endsWith('c.jpg') ? Promise.reject(new Error('The operation was aborted due to timeout')) : RES(vo))
+  const t = moi(tin('x', { attachments: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'].map((f) => tep(f, 'image/jpeg')) }), { taiAnh })
+  const r = await t.c.anh(KENH, ID)
+  assert.deepEqual(r.anh, [])
+  assert.deepEqual(r.bo_qua, ['a.jpg: tải lỗi 500', 'b.jpg: tải lỗi 302', 'c.jpg: tải lỗi: The operation was aborted due to timeout', 'd.jpg: quá 25 MB'])
+  assert.ok(keo <= 30, `đọc ${keo} MB`)
+})
+test('anh: taiAnh thật — redirect manual + AbortSignal hẹn giờ', async () => {
+  const goc = globalThis.fetch; let tuyChon
+  globalThis.fetch = async (u, o) => { tuyChon = o; return RES('anh') }
+  try {
+    const t = moi(tin('x', { attachments: [tep('a.jpg', 'image/jpeg')] }))
+    await t.c.anh(KENH, ID)
+  } finally { globalThis.fetch = goc }
+  assert.equal(tuyChon.redirect, 'manual'); assert.ok(tuyChon.signal instanceof AbortSignal)
 })
 
 // Tên trùng từ thường (TU_KHONG_LAM_TEN của bộ máy: nhu, minh, thu, chi, dung…) → phải có danh xưng đi kèm ("anh như") hoặc nhóm.
-test('nhanRaNguoi: "Anh Như" — "như" trơn không nhận; "anh như" (bỏ dấu) nhận; tên thường "Anh Bình" — "bình" trơn nhận; nhóm vẫn nhận', () => {
+test('nhanRaNguoi: người KHÁC tác giả luôn phải có danh xưng + tên (anh/chị/em/a./c., danh xưng so trên chữ CÓ dấu) hoặc nhóm', () => {
   const nhan = (chu, mem, nhom) => nhanRaNguoi(chu, mem, nhom)
   assert.equal(nhan('check in như mọi ngày 8h', NHU), false)
   assert.equal(nhan('in anh như 12/10 8:00', NHU), true)
   assert.equal(nhan('IN ANH NHU 12/10 8:00', NHU), true)
   assert.equal(nhan('in 2kt 12/10 8:00', NHU, { kt: ['Anh Như'] }), true)
-  assert.equal(nhan('12/10 check bình 9h', BINH), true)
+  assert.equal(nhan('12/10 check bình 9h', BINH), false)              // M6: tên trơn không đủ
+  assert.equal(nhan('mọi thứ bình thường, đến 8h', BINH), false)
+  assert.equal(nhan('12/10 ảnh như hôm qua 8h', NHU), false)          // M4: "ảnh" không phải "anh"
   assert.equal(nhan('12/10 check anh bình 9h', BINH), true)
+  assert.equal(nhan('12/10 check anh binh 9h', BINH), true)           // tên không dấu vẫn nhận
+  for (const chu of ['a.bình in 8h', 'a. bình in 8h', 'A. Bình in 8h']) assert.equal(nhan(chu, BINH), true, chu)
+  assert.equal(nhan('chị hiền vào 8h', { name: 'Chị Hiền', tab: 'Chị Hiền' }), true)
+  assert.equal(nhan('c.hiền vào 8h', { name: 'Chị Hiền', tab: 'Chị Hiền' }), true)
+  assert.equal(nhan('em minh ánh 8h', { name: 'Minh Ánh', tab: 'Minh Ánh' }), true)
+  assert.equal(nhan('minh ánh 8h', { name: 'Minh Ánh', tab: 'Minh Ánh' }), false)
 })
 test('chấm hộ tên trùng từ thường: doc cho Anh Như trên "như mọi ngày" → từ chối; trên "anh như" → ghi', async () => {
   const d = [{ nguoi: 'Anh Như', loai: 'in', ngay: '12/10', gio: '8:00' }]
@@ -515,4 +560,39 @@ test('chấm hộ tên trùng từ thường: doc cho Anh Như trên "như mọi
   await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), /không thấy Anh Như trong chữ/); assert.equal(t.goi.length, 0)
   const t2 = moi(tin('anh như vào 12/10 8h'), { cfgX: cfgHo() })
   assert.equal(await t2.c.ghi(KENH, ID, { doc: d }), 'đã ghi (Bắp đọc): check-in 8:00 ngày 12/10 cho Anh Như')
+})
+
+// ── Fix round 2 ─────────────────────────────────────────────────────────────
+test('I1: gan_anh mà chữ có ngày + giờ (gõ nhầm, vd "12/10 check ou 17h") → xem trả chu; doc được nhận: ghi giờ ra + ảnh vào thư mục ngày; không doc → gan_anh như cũ', async () => {
+  const t = moi(tin('12/10 check ou 17h'), { coDong: true })
+  assert.deepEqual(await t.c.xem(KENH, ID), { ket_qua: 'gan_anh', ten: 'An', ngay: '12/10/2026', so_anh: 1, chu: '12/10 check ou 17h' })
+  assert.equal(await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), 'đã ghi (Bắp đọc): check-out 17:00 ngày 12/10')
+  assert.deepEqual(ten(t).filter((x) => x !== 'getGid'), DOC_XONG)
+  const up = t.goi.find((g) => g[0] === 'upsert'); assert.deepEqual([up[6].type, up[6].time, up[7]], ['checkout', '17:00', 'https://drive/d'])
+  assert.deepEqual(t.anh.map((a) => [a[0].imageFolderId, a[1], a[2]]), [['F', '12/10/2026', ID]]) // ảnh vào thư mục ngày như gan_anh
+  assert.deepEqual(t.goi.find((g) => g[0] === 'appendRep')[2], [`msg|${ID}`, '', 'img', '12/10/2026', 'An'])
+  // không doc → gan_anh y như cũ
+  const t2 = moi(tin('12/10 check ou 17h'), { coDong: true }); assert.match(await t2.c.ghi(KENH, ID), /^đã gắn ảnh/); assert.ok(!ten(t2).includes('upsert'))
+  // chữ không có ngày + giờ → không trả chu, doc bị từ chối
+  const t3 = moi(tin('ảnh tối nay'), { coDong: true }); assert.equal((await t3.c.xem(KENH, ID)).chu, undefined)
+  await assert.rejects(t3.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), /không được đọc/)
+  await assert.rejects(moi(tin('12/10 check ou 17h'), { coDong: true }).c.ghi(KENH, ID, { tin_thuong: true }), /không được đọc/)
+})
+test('I2: chấm hộ ghi hỏng ở người thứ 2 → gọi lại chỉ ghi người thứ 2 (người 1 đã có ĐÚNG giờ đó = xong); giờ KHÁC vẫn từ chối', async () => {
+  const d = [VAO8('Anh Linh'), VAO8('Anh Bình')]
+  const t = moi(tin(HO), { cfgX: cfgHo(), hongLan: { upsert: 2 } })
+  assert.match(await t.c.ghi(KENH, ID, { doc: d }), /^đã ghi một phần \(Bắp đọc\).*ghi lỗi \(1\/2/); assert.ok(!ten(t).includes('markProcessed'))
+  const t2 = moi(tin(HO), { cfgX: cfgHo(), gio: { 'Anh Linh|12/10/2026': { inT: '08:00', outT: '' } } })
+  assert.equal(await t2.c.ghi(KENH, ID, { doc: d }), 'đã ghi (Bắp đọc): check-in 8:00 ngày 12/10 cho Anh Linh, Anh Bình (đã có sẵn: check-in 8:00 ngày 12/10 cho Anh Linh)')
+  assert.deepEqual(t2.goi.filter((g) => g[0] === 'upsert').map((g) => g[3]), ['Anh Bình'])
+  assert.ok(ten(t2).includes('markProcessed'))
+  assert.deepEqual(t2.goi.find((g) => g[0] === 'nhatKy')[1].doc.map((x) => [x.nguoi, x.da_co]), [['Anh Linh', true], ['Anh Bình', false]])
+  // tất cả đã có đúng giờ → không upsert, vẫn ✅ + đã xử lý
+  const t3 = moi(tin('12/10 check bình 9h'), { gio: { 'An|12/10/2026': { inT: '9:00', outT: '' } } })
+  assert.match(await t3.c.ghi(KENH, ID, { doc: VAO9 }), /đã có sẵn/); assert.deepEqual(ten(t3), ['react', 'markProcessed', 'appendRep', 'nhatKy'])
+})
+test('M7: tin_thuong bị từ chối khi chữ có cả ngày lẫn giờ (là tin chấm công gõ nhầm — đọc hoặc nhắc)', async () => {
+  for (const noi of ['12/10 check bình 9h', 'Linh và Bình 12/10 8h']) {
+    const t = moi(tin(noi), { cfgX: cfgHo() }); await assert.rejects(t.c.ghi(KENH, ID, { tin_thuong: true }), /có ngày và giờ/, noi); assert.equal(t.goi.length, 0)
+  }
 })

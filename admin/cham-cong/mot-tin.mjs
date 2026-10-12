@@ -7,6 +7,11 @@ import * as cc from '../bo-may/cham-cong/chamcong.mjs'
 import { upsertChamCong } from '../bo-may/cham-cong/sb.mjs'
 import { chuanHoaTin } from '../bo-may/lib/discord.mjs'
 import { ghiNhatKy } from '../bot/hooks/nhat-ky.mjs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { randomUUID } from 'node:crypto'
 
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
@@ -64,20 +69,23 @@ const tomTatGhi = (d, id) => `${d.member.name} · ${d.recs.map((r) => `${r.type 
 const KIEU_DOC = new Set(['syntax', 'img', 'cham-ho']) // cả doc lẫn tin_thuong (chấm hộ: Dũng cho phép 2026-10-12)
 const boDau = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-// Cụm đứng riêng (không dính chữ/số hai bên) trong chữ đã bỏ dấu. `truoc` = phần được phép đứng ngay trước (vd số của "2kt").
-const coCum = (chu, cum, truoc = '') => new RegExp(`(?<![a-z0-9])${truoc}${cum.split(/\s+/).map(esc).join('\\s+')}(?![a-z0-9])`).test(chu)
 const tenGoi = (x) => boDau(x).trim().replace(/^(anh|chi|em)\s+/, '') // "Anh Bình" → "binh"
-// Nhận ra một người trong chữ (đã hoặc chưa bỏ dấu): tên/tab bỏ danh xưng đứng riêng; tên trùng từ thường (TU_KHONG_LAM_TEN
-// của bộ máy: "như", "minh"…) phải kèm danh xưng ("anh như"); hoặc nhóm khai trong members.json `nhom` ("kt" ↔ "2kt", "2 kt").
+// Danh xưng đứng ngay trước tên, so trên chữ CÓ dấu ("ảnh" không phải "anh").
+const DANH_XUNG_TRUOC = /(?:^|[^\p{L}\p{N}])(?:(?:anh|chị|em)\s+|[ac]\.\s*)$/u
+// Nhóm khai trong members.json `nhom` CHỈ khi có số đứng trước như bộ máy ("2kt", "2 kt"); số đó không thuộc ngày ("12/10 kt").
+const coNhom = (bo, bd) => new RegExp(`(?<![a-z0-9/.:-])\\d{1,2}\\s*${esc(boDau(bd))}(?![a-z0-9])`).test(bo)
+// Nhận ra một người KHÁC tác giả trong chữ: danh xưng + tên ("anh bình", "a. bình", "chị hiền"; tên so không dấu, danh xưng
+// so có dấu), hoặc nhóm. Tên trơn không đủ ("bình thường", "như mọi ngày").
 export function nhanRaNguoi(chu, mem, nhom = {}) {
-  chu = boDau(chu)
-  const theoTen = [mem.name, mem.tab].some((t) => {
-    if (!t) return false
-    const du = boDau(t).trim(), ten = tenGoi(t)
-    return cc.TU_KHONG_LAM_TEN.has(ten) ? du !== ten && coCum(chu, du) : coCum(chu, ten)
-  })
-  return theoTen || Object.entries(nhom ?? {}).some(([bd, tabs]) => Array.isArray(tabs) && tabs.includes(mem.tab) && coCum(chu, boDau(bd), '(?:\\d+\\s*)?'))
+  const goc = String(chu ?? '').normalize('NFC').toLowerCase()
+  const bo = goc.split('').map((c) => boDau(c)[0] ?? ' ').join('') // cùng độ dài với goc: vị trí khớp dùng chung
+  const theoTen = [mem.name, mem.tab].some((t) => t && [...bo.matchAll(new RegExp(`(?<![a-z0-9])${tenGoi(t).split(/\s+/).map(esc).join('\\s+')}(?![a-z0-9])`, 'g'))]
+    .some((x) => DANH_XUNG_TRUOC.test(goc.slice(0, x.index))))
+  return theoTen || Object.entries(nhom ?? {}).some(([bd, tabs]) => Array.isArray(tabs) && tabs.includes(mem.tab) && coNhom(bo, bd))
 }
+// Chữ có cả ngày lẫn giờ theo ngữ pháp parseLine (dù thiếu/sai in-out) = một dòng chấm công gõ nhầm.
+const coNgayGio = (m) => { const p = cc.parseLine(m.content, m.timestamp); return Boolean(p.ok || p.loi === 'tuong-lai' || (p.hasDate && p.hasTime)) }
+const phut = (t) => { const x = String(t).match(/(\d{1,2}):(\d{2})/); return x ? Number(x[1]) * 60 + Number(x[2]) : NaN }
 const DOC_MAU = { loai: /^(in|out)$/, ngay: /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/, gio: /^(\d{1,2}):(\d{2})$/ }
 // Ngày D/M trong chữ: "/", "." hoặc "-" (cùng một dấu), số 0 đầu được; trả năm gõ kèm (nếu có) của token khớp đầu tiên.
 function ngayTrongChu(chu, d, mo) {
@@ -98,11 +106,37 @@ function moTaDoc(ds) {
   const neuTen = ds.some((x) => x.nguoi)
   return [...nhom].map(([k, ten]) => (neuTen ? `${k} cho ${ten.join(', ')}` : k)).join('; ')
 }
-const ANH_MAX = 4, ANH_BYTE_MAX = 4.5 * 1024 * 1024
+// API nhận ảnh base64 ≤ 5 MB ⇒ ảnh thô ≤ 3,5 MB (base64 ×4/3 ≈ 4,7 MB). Lớn hơn: jpeg/png thu nhỏ bằng sips (macOS). Tải tối đa 25 MB.
+const ANH_MAX = 4, ANH_BYTE_MAX = 3.5 * 1024 * 1024, TAI_MAX = 25 * 1024 * 1024, THU_NHO_DUOC = new Set(['image/jpeg', 'image/png'])
+// Đọc thân với trần chạy theo từng mẩu: thiếu/sai size khai báo không kéo được file khổng lồ vào bộ nhớ. Quá trần → null.
+async function docThan(r, tran) {
+  if (!r.body) return Buffer.alloc(0)
+  const rd = r.body.getReader(), ds = []
+  let n = 0
+  for (;;) {
+    const { done, value } = await rd.read()
+    if (done) return Buffer.concat(ds)
+    if ((n += value.length) > tran) { await rd.cancel().catch(() => {}); return null }
+    ds.push(value)
+  }
+}
+// Thu nhỏ cạnh dài về 1600px bằng `sips` (execFile, không shell) qua file tạm dưới ROOT/tmp của bộ máy; luôn dọn file tạm.
+const chayFile = promisify(execFile)
+async function thuNhoSips(buf, mimeType) {
+  const ext = mimeType === 'image/png' ? '.png' : '.jpg', id = randomUUID()
+  const vao = cc.duongAnhTam(`xem-${id}${ext}`), ra = cc.duongAnhTam(`xem-${id}-nho${ext}`)
+  try {
+    await mkdir(dirname(vao), { recursive: true })
+    await writeFile(vao, buf)
+    await chayFile('sips', ['-Z', '1600', vao, '--out', ra], { timeout: 30000 })
+    return await readFile(ra)
+  } finally { await Promise.all([vao, ra].map((f) => rm(f, { force: true }))) }
+}
 const MIME_ANH = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' } // loại Claude xem được
 const CDN_DISCORD = /^(cdn\.discordapp\.com|media\.discordapp\.net)$/
 
-export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, now = Date.now, nhatKy = ghiNhatKy, taiAnh = (url) => fetch(url) }) {
+export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, now = Date.now, nhatKy = ghiNhatKy,
+  taiAnh = (url) => fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15000) }), thuNho = thuNhoSips }) {
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá. Thật: khoá chung với job launchd 00:30 (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
@@ -140,7 +174,8 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     // lệnh nhac 00:30 không nhắc ca này (luật IMG) → đường từng tin gắn ảnh vào ngày đó thay vì nhắc/bỏ.
     if ((d.kieu === 'chi-anh' || d.kieu === 'img') && d.member) {
       const ngay = cc.vnDateStr(m.timestamp)
-      if (await so.ngayDaCo(d.member, ngay)) return { d: { ket_qua: 'gan_anh', member: d.member, ngay }, m, raw }
+      // goc: quyết định gốc của bộ máy — đường Bắp đọc dùng khi chữ trông như dòng chấm công gõ nhầm (review I1).
+      if (await so.ngayDaCo(d.member, ngay)) return { d: { ket_qua: 'gan_anh', member: d.member, ngay, goc: d }, m, raw }
     }
     return { d, m, raw }
   }
@@ -150,7 +185,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const { ket_qua, kieu, ly_do } = d
     if (ket_qua === 'ghi') return { ket_qua, du_kien: { ten: d.member.name, ban_ghi: d.recs.map((r) => ({ loai: r.type === 'checkin' ? 'vào' : 'ra', ngay: r.date, gio: r.time })) },
       ...(d.nhacKem && { nhac_kem: d.nhacKem }) }
-    if (ket_qua === 'gan_anh') return { ket_qua, ten: d.member.name, ngay: d.ngay, so_anh: m.attachments.length }
+    if (ket_qua === 'gan_anh') return { ket_qua, ten: d.member.name, ngay: d.ngay, so_anh: m.attachments.length, ...(d.goc && coNgayGio(m) && { chu: m.content }) }
     // chu: Claude đọc lại tin trước khi nhắc (quét bù chỉ có id, không có chữ tin).
     if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, chu: m.content ?? '', ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }) }
     return { ket_qua, ...(ly_do && { ly_do }) }
@@ -162,8 +197,12 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return chay(async () => {
       const { d, m, raw } = await tinh(chat_id, msgId)
       if (docDs || tin_thuong) {
-        if (d.ket_qua !== 'nhac' || !KIEU_DOC.has(d.kieu)) throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
-        return docDs ? ghiDoc(d, m, raw, String(chat_id), docDs) : tinThuong(d, m, String(chat_id))
+        // gan_anh mà chữ có ngày + giờ = dòng chấm công gõ nhầm trên ngày đã có dòng: đọc được (review I1), không bỏ qua.
+        const goNham = d.ket_qua === 'gan_anh' && d.goc && coNgayGio(m)
+        if (!((d.ket_qua === 'nhac' && KIEU_DOC.has(d.kieu)) || (docDs && goNham)))
+          throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
+        if (tin_thuong && coNgayGio(m)) throw new Error(`không được bỏ qua tin ${msgId} là tin thường: chữ có ngày và giờ — đọc (doc) hoặc nhắc`)
+        return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs) : tinThuong(d, m, String(chat_id))
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
       if (d.ket_qua === 'gan_anh') return ganAnh(d, m, chat_id)
@@ -250,7 +289,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const ds = [], trung = new Set()
     for (const x of docDs) {
       const member = x.nguoi ? timNguoi(x.nguoi) : d.member
-      if (x.nguoi && !nhanRaNguoi(chu, member, cfg.nhom)) throw new Error(`không thấy ${member.name} trong chữ của tin — không đoán người`)
+      if (x.nguoi && member !== d.member && !nhanRaNguoi(chu, member, cfg.nhom)) throw new Error(`không thấy ${member.name} trong chữ của tin — không đoán người`)
       const [, dd, mo, namDoc] = x.ngay.match(DOC_MAU.ngay), [, h, ph] = x.gio.match(DOC_MAU.gio)
       if (Number(h) > 23 || Number(ph) > 59) throw new Error(`giờ ${x.gio} không hợp lệ`)
       const tok = ngayTrongChu(chu, Number(dd), Number(mo))
@@ -268,19 +307,24 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       trung.add(k)
       ds.push({ nguoi: x.nguoi, member, rec, q })
     }
-    // Mỗi người mỗi ngày mỗi chiều chỉ một lần đọc: sổ đã có giờ chiều đó → không ghi đè.
-    for (const { member, rec } of ds) {
-      const o = await so.gioNgay(member, rec.date)
-      if (o?.[rec.type === 'checkin' ? 'inT' : 'outT']) throw new Error(`${member.name} đã có giờ ${rec.type === 'checkin' ? 'vào' : 'ra'} ngày ${rec.date} (${o[rec.type === 'checkin' ? 'inT' : 'outT']}) — không ghi đè`)
+    // Mỗi người mỗi ngày mỗi chiều chỉ một lần đọc: sổ đã có giờ KHÁC ở chiều đó → không ghi đè. Đã có ĐÚNG giờ đó → coi là
+    // xong (ghi lại cũng không đổi gì: upsert giữ sớm/muộn nhất, chi tiết bỏ trùng) — nhờ vậy ghi dở (chấm hộ hỏng ở người 2)
+    // gọi lại được (review I2). Sổ không biết giờ do tin nào ghi, nên luật là "bằng giờ", không phải "cùng tin".
+    for (const x of ds) {
+      const chieu = x.rec.type === 'checkin' ? 'inT' : 'outT', cu = (await so.gioNgay(x.member, x.rec.date))?.[chieu]
+      if (!cu) continue
+      if (phut(cu) === phut(x.rec.time)) { x.daCo = true; continue }
+      throw new Error(`${x.member.name} đã có giờ ${chieu === 'inT' ? 'vào' : 'ra'} ngày ${x.rec.date} (${cu}) — không ghi đè`)
     }
-    const moTa = moTaDoc(ds)
+    const coSan = ds.filter((x) => x.daCo)
+    const moTa = `${moTaDoc(ds)}${coSan.length ? ` (đã có sẵn: ${moTaDoc(coSan)})` : ''}`
     if (nhap) return `sẽ ghi (Bắp đọc): ${moTa} — "${chu}"`
-    const nhom = [...new Map(ds.map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
-    for (const x of ds) nhom.find((g) => g.member === x.member).recs.push(x.rec)
+    const nhom = [...new Map(ds.filter((x) => !x.daCo).map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
+    for (const x of ds) if (!x.daCo) nhom.find((g) => g.member === x.member).recs.push(x.rec)
     const { daXong, canhBao } = await ghiSo(nhom, m, raw, chat_id, null, async (cb) => {
       await thu(() => chanNhac00h30(d, m), 'ghi _rep', cb)
       await thu(() => nhatKy({ tool: 'ghi_tin_cham_cong', pha: 'bap-doc', chat_id, message_id: String(m.id),
-        doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time })) }), 'nhật ký', cb)
+        doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time, da_co: Boolean(x.daCo) })) }), 'nhật ký', cb)
     })
     return `${daXong ? 'đã ghi' : 'đã ghi một phần'} (Bắp đọc): ${moTa}${kem(canhBao)}`
   }
@@ -304,7 +348,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return `đã bỏ qua (tin thường): tin ${m.id}${kem(canhBao)}`
   }
 
-  // Ảnh của tin cho Claude đối chiếu (chỉ đọc). Chỉ CDN Discord, loại Claude xem được, ≤ 4,5 MB, tối đa 4 ảnh.
+  // Ảnh của tin cho Claude đối chiếu (chỉ đọc). Chỉ CDN Discord, loại Claude xem được, ≤ 3,5 MB (thu nhỏ nếu cần), tối đa 4 ảnh.
   async function anh(chat_id, msgId) {
     const raw = await layTinDung(chat_id, msgId)
     const [m] = chuanHoaTin([raw], String(chat_id))
@@ -315,12 +359,21 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       let host = ''
       try { const u = new URL(a.url); if (u.protocol === 'https:') host = u.hostname } catch {}
       const lyDo = !Object.values(MIME_ANH).includes(mimeType) ? 'không phải ảnh xem được' : !CDN_DISCORD.test(host) ? 'không phải link Discord'
-        : Number(a.size) > ANH_BYTE_MAX ? 'quá 4,5 MB' : ds.length >= ANH_MAX ? `quá ${ANH_MAX} ảnh` : null
+        : Number(a.size) > TAI_MAX ? 'quá 25 MB' : ds.length >= ANH_MAX ? `quá ${ANH_MAX} ảnh` : null
       if (lyDo) { bo.push(`${a.filename}: ${lyDo}`); continue }
-      const r = await taiAnh(a.url)
-      if (!r?.ok) { bo.push(`${a.filename}: tải lỗi ${r?.status ?? ''}`.trim()); continue }
-      const buf = Buffer.from(await r.arrayBuffer())
-      if (buf.length > ANH_BYTE_MAX) { bo.push(`${a.filename}: quá 4,5 MB`); continue }
+      // redirect manual: 3xx = lỗi (link không được dẫn ra ngoài CDN); hẹn giờ ở taiAnh; đếm byte khi đọc.
+      let buf
+      try {
+        const r = await taiAnh(a.url)
+        if (!r?.ok) { bo.push(`${a.filename}: tải lỗi ${r?.status ?? ''}`.trim()); continue }
+        buf = await docThan(r, TAI_MAX)
+      } catch (e) { bo.push(`${a.filename}: tải lỗi: ${che(e).message}`); continue }
+      if (!buf) { bo.push(`${a.filename}: quá 25 MB`); continue }
+      if (buf.length > ANH_BYTE_MAX) {
+        if (!THU_NHO_DUOC.has(mimeType)) { bo.push(`${a.filename}: quá 3,5 MB`); continue }
+        try { buf = await thuNho(buf, mimeType) } catch (e) { bo.push(`${a.filename}: thu nhỏ lỗi: ${che(e).message}`); continue }
+        if (buf.length > ANH_BYTE_MAX) { bo.push(`${a.filename}: quá 3,5 MB sau thu nhỏ`); continue }
+      }
       ds.push({ data: buf.toString('base64'), mimeType })
     }
     return { chu: m?.content ?? raw.content ?? '', anh: ds, bo_qua: bo }
