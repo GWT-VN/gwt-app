@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// MCP "admin" — lệnh của phiên Claude Admin (spec §6; khai qua admin/bot/mcp.json). File này CHỈ LÀ ROUTER (khuôn
+// shopee/mcp.mjs): mỗi tính năng một thư mục, `lenh.mjs` tự đăng ký 4 lệnh qua dangKy(s, ctx), kèm lenh.test.mjs +
+// huong-dan.md (nạp trong bot/CLAUDE.md). Tính năng mới = thêm vào TINH_NANG — tinh-nang.test.mjs kiểm đủ các thứ đó.
+//   so-quy/lenh.mjs    xem_tin_quy · ghi_tin_quy · nhac_sua_quy · tin_chua_xu_ly_quy
+//   cham-cong/lenh.mjs xem_tin_cham_cong · ghi_tin_cham_cong · nhac_sua_cham_cong · tin_chua_xu_ly_cham_cong
+// Bộ máy KHÔNG import tĩnh ở đây: lenh.mjs nạp mot-tin.mjs ở lần gọi lệnh đầu — tức SAU khi entry (cuối file) đã
+// napBiMat (bộ máy đọc env) và giữ stdout cho JSON-RPC. tools/list không đụng bộ máy, không đụng mạng.
+import { readFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
+import { napBiMat } from './chung/bi-mat.mjs'
+import { dmDung } from './chung/dm.mjs'
+import * as soQuy from './so-quy/lenh.mjs'
+import * as chamCong from './cham-cong/lenh.mjs'
+
+export const TINH_NANG = { 'so-quy': soQuy, 'cham-cong': chamCong }
+const BO_MAY = fileURLToPath(new URL('./bo-may/', import.meta.url))
+
+// guildId của server sổ quỹ (channels.json đã commit) — chỉ để dựng link tin trong DM nháp; thiếu thì DM ghi id trơn.
+function docGuild() {
+  try { return JSON.parse(readFileSync(join(BO_MAY, 'xet-duyet-chi-phi', 'channels.json'), 'utf8')).guildId ?? null } catch { return null }
+}
+
+// Giá trị bí mật trong env (token Discord, khoá Supabase, JSON creds/token Google — cả từng chuỗi bên trong JSON) →
+// che khỏi mọi chữ trả về Claude: lỗi thư viện có thể kéo theo token/URL có khoá.
+const TEN_BI_MAT = /TOKEN|KEY|SECRET|PASSWORD|GOOGLE_OAUTH/
+function giaTriBiMat(env) {
+  const ds = []
+  for (const [k, v] of Object.entries(env)) if (TEN_BI_MAT.test(k) && v) {
+    ds.push(String(v))
+    try { JSON.stringify(JSON.parse(v), (_, x) => { if (typeof x === 'string') ds.push(x); return x }) } catch {}
+  }
+  return ds.filter((x) => x.length >= 8).sort((a, b) => b.length - a.length) // dài trước: che cả chuỗi rồi mới tới mảnh
+}
+const che = (text, env) => giaTriBiMat(env).reduce((s, v) => s.split(v).join('***'), String(text))
+
+// ctx dùng chung cho mọi lenh.mjs. `may[ten]` (test) thay cho mot-tin thật; `che_do` chỉ 'that' khi nói ĐÚNG 'that'
+// (gõ sai/thiếu → nháp: an toàn hơn ghi thật nhầm).
+export function taoCtx({ che_do = process.env.CHE_DO, env = process.env, dm = dmDung, guildId = docGuild(), may = {} } = {}) {
+  che_do = che_do === 'that' ? 'that' : 'nhap'
+  const chu = (text, isError = false) => ({ content: [{ type: 'text', text: che(text, env) }], ...(isError ? { isError: true } : {}) })
+  return {
+    che_do, guildId,
+    id: z.string().regex(/^\d{15,21}$/),
+    // Bộ máy lười: tạo ở lần gọi đầu, nhớ lại; tạo hỏng thì lần sau thử lại (không nhớ lỗi).
+    may(ten, taoThat) {
+      const tao = may[ten] ?? taoThat
+      let p
+      return () => (p ??= Promise.resolve().then(tao).catch((e) => { p = undefined; throw e }))
+    },
+    // Chạy một lệnh: kết quả → chữ (đối tượng → JSON); lỗi → isError đã che, KHÔNG bao giờ ném ra SDK.
+    // Nháp: mot-tin trả "sẽ …" thay vì ghi → gửi anh Dũng xem (kèm tính năng + link tin), Claude chỉ được báo đã gửi.
+    async traLoi({ nhan, guild }, { chat_id, message_id }, fn) {
+      try {
+        const r = await fn()
+        if (typeof r === 'string' && che_do === 'nhap' && r.startsWith('sẽ ')) {
+          const tin = guild ? `https://discord.com/channels/${guild}/${chat_id}/${message_id}` : `kênh ${chat_id} · tin ${message_id}`
+          return (await dm(`[${nhan} · nháp] ${tin}\n${r}`))
+            ? chu('chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
+            : chu('chế độ nháp: KHÔNG gửi được DM cho anh Dũng (thiếu DUNG_USER_ID/token hoặc Discord lỗi); không ghi gì.')
+        }
+        return chu(typeof r === 'string' ? r : JSON.stringify(r))
+      } catch (e) { return chu(String(e?.message ?? e), true) }
+    },
+  }
+}
+
+export function taoServer(tuyChon = {}) {
+  const s = new McpServer({ name: 'admin', version: '1.0.0' })
+  const ctx = taoCtx(tuyChon)
+  for (const f of Object.values(TINH_NANG)) f.dangKy(s, ctx)
+  return s
+}
+
+// Google creds/token: google-auth.mjs đọc env GOOGLE_OAUTH_*_JSON, thiếu thì file credentials.json/token.json THEO CWD
+// (CLI bộ máy chdir vào bo-may/). Phiên Admin chạy ở admin/bot → nạp file ở bo-may/ (đường tuyệt đối) vào env khi env
+// chưa có — không chdir cả process (bộ máy còn đường tương đối khác, và stdio không cần đổi cwd).
+export function napGoogle(env = process.env, dir = BO_MAY) {
+  for (const [bien, file] of [['GOOGLE_OAUTH_CREDENTIALS_JSON', 'credentials.json'], ['GOOGLE_OAUTH_TOKEN_JSON', 'token.json']])
+    if (!env[bien] && existsSync(join(dir, file))) env[bien] = readFileSync(join(dir, file), 'utf8')
+  return env
+}
+
+// stdout = kênh JSON-RPC: một dòng rác là phiên Claude mất kết nối MCP. Bộ máy in log bằng console.log (logLine của
+// scanner/report) → chuyển console sang stderr; out() của chamcong (chỉ lệnh CLI) / thứ khác ghi thẳng process.stdout →
+// chặn: mỗi lần ghi phải là ĐÚNG một thông điệp JSON-RPC (transport SDK ghi nguyên thông điệp), không thì sang stderr.
+function giuStdout() {
+  for (const k of ['log', 'info', 'warn', 'debug']) console[k] = console.error
+  const ghi = process.stdout.write.bind(process.stdout)
+  process.stdout.write = (chunk, ...r) => {
+    let jsonRpc = false
+    try { jsonRpc = JSON.parse(String(chunk)).jsonrpc === '2.0' } catch {}
+    return jsonRpc ? ghi(chunk, ...r) : process.stderr.write(chunk, ...r)
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  giuStdout()
+  napBiMat()
+  napGoogle()
+  process.on('unhandledRejection', (e) => console.error('admin MCP: unhandledRejection', che(e?.stack ?? e, process.env)))
+  const s = taoServer()
+  await s.connect(new StdioServerTransport())
+  console.error(`admin MCP sẵn sàng (CHE_DO=${taoCtx().che_do})`)
+}

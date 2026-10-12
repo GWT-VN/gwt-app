@@ -1,0 +1,58 @@
+// node --test admin/cham-cong/lenh.test.mjs : 4 lệnh MCP chấm công qua client MCP thật, mot-tin giả (không Discord/Google thật).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { taoServer } from '../mcp.mjs'
+
+const K = '1500000000000000777', M = '1600000000000000001'
+const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_CREDENTIALS_JSON: '{"installed":{"client_secret":"GOCSPX-bi-mat-client"}}' }
+
+async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
+  const goi = [], dms = []
+  const gia = { xem: async (...a) => { goi.push(['xem', ...a]); return { ket_qua: 'gan_anh', ten: 'An', ngay: '12/10/2026', so_anh: 1 } },
+    ghi: async (...a) => { goi.push(['ghi', ...a]); return 'đã ghi: An' }, nhac: async (...a) => { goi.push(['nhac', ...a]); return 'đã nhắc tin x' },
+    chuaXuLy: async () => ({ ds: [{ chat_id: K, message_id: M }], loi: [] }), ...may }
+  const s = taoServer({ che_do, env: ENV, guildId: '1484009253831315456', dm: async (t) => { dms.push(t); return dm(t) }, may: { 'cham-cong': async () => gia } })
+  const [a, b] = InMemoryTransport.createLinkedPair(); await s.connect(a)
+  const c = new Client({ name: 't', version: '1' }); await c.connect(b)
+  const goiLenh = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
+  return { goi, dms, goiLenh, c }
+}
+
+test('xem / ghi / nhac: snake_case → tham số mot-tin; ghi_tin_cham_cong KHÔNG nhận quy/loai (không nới luật)', async () => {
+  const t = await moi()
+  assert.deepEqual(JSON.parse((await t.goiLenh('xem_tin_cham_cong', { chat_id: K, message_id: M })).text).ket_qua, 'gan_anh')
+  await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
+  await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'thiếu ngày' })
+  assert.deepEqual(t.goi, [['xem', K, M], ['ghi', K, M], ['nhac', K, M, 'thiếu ngày']])
+  const ghi = (await t.c.listTools()).tools.find((x) => x.name === 'ghi_tin_cham_cong')
+  assert.deepEqual(Object.keys(ghi.inputSchema.properties).sort(), ['chat_id', 'message_id'])
+})
+
+test('zod chặn id sai / lời nhắn quá 1500 ký tự trước khi gọi mot-tin', async () => {
+  const t = await moi()
+  assert.equal((await t.goiLenh('ghi_tin_cham_cong', { chat_id: 'abc', message_id: M })).loi, true)
+  assert.equal((await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'x'.repeat(1501) })).loi, true)
+  assert.deepEqual(t.goi, [])
+})
+
+test('chế độ nháp: "sẽ gắn ảnh"/"sẽ nhắc" → DM anh Dũng (guild kênh chấm công chưa biết — chỉ id, không đoán link); Claude được báo đã gửi', async () => {
+  const t = await moi({ che_do: 'nhap', may: { ghi: async () => 'sẽ gắn ảnh: An · 1 ảnh → ngày 12/10/2026', nhac: async () => 'sẽ nhắc: An ơi, …' } })
+  const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
+  assert.match(r.text, /chế độ nháp: đã gửi anh Dũng xem, không ghi gì/)
+  assert.match(t.dms[0], /Chấm công/); assert.match(t.dms[0], new RegExp(`${K}.*${M}`)); assert.doesNotMatch(t.dms[0], /discord\.com/)
+  assert.match(t.dms[0], /sẽ gắn ảnh: An/)
+  await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'x' }); assert.match(t.dms[1], /sẽ nhắc: An ơi/)
+})
+
+test('lỗi mot-tin → isError, che token Discord + client_secret Google', async () => {
+  const t = await moi({ may: { ghi: async () => { throw new Error(`hỏng ${ENV.DISCORD_BOT_TOKEN} GOCSPX-bi-mat-client`) } } })
+  const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
+  assert.equal(r.loi, true); assert.doesNotMatch(r.text, /token-that-bi-mat|GOCSPX/)
+})
+
+test('tin_chua_xu_ly_cham_cong: trả { ds, loi }', async () => {
+  const t = await moi({ may: { chuaXuLy: async () => ({ ds: [], loi: ['chấm-công-in-out'] }) } })
+  assert.deepEqual(JSON.parse((await t.goiLenh('tin_chua_xu_ly_cham_cong', {})).text), { ds: [], loi: ['chấm-công-in-out'] })
+})
