@@ -158,7 +158,10 @@ const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.ro
 // Dựng 1 work item từ tin Discord thô. TÁCH RA để buildWorklist (lượt quét) và requetPhase (--requet) dùng
 // CHUNG: hai nơi tự dựng item là sớm muộn lệch field (vd quên hasDirectImg) → lệnh chẩn đoán phán một đằng,
 // lượt quét thật làm một nẻo, mà không có gì báo. Trả null nếu tin rỗng hẳn (không chữ, không ảnh).
-function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
+// Ngày gửi tin theo GIỜ VN (Dũng chốt 2026-10-12): trước đây slice(0,10) dấu thời gian UTC → tin 00:00–06:59 VN ghi hôm trước.
+export const ngayTinVN = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(ts))
+
+export function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
   const imgs = atts(m).filter(isImg).slice(0, MAX_IMG_PER_MSG);
   // Ảnh ĐÍNH TRỰC TIẾP (m.attachments) mới là "người này NỘP chứng từ"; ảnh tin FORWARD (message_snapshots)
   // là trích dẫn tin khác — xem chú thích ở parseEntry/THIEU_ANH.
@@ -173,7 +176,7 @@ function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
     const refImgs = atts(ref).filter(isImg).slice(0, MAX_IMG_PER_MSG);
     refItem = {
       id: String(ref.id), channelId: chanId, channel: c.name, cfg: c, book: c.book,
-      date: String(ref.timestamp || "").slice(0, 10),
+      date: ngayTinVN(ref.timestamp || Date.now()),
       authorId: ref.author?.id, author: ref.author?.global_name || ref.author?.username || "",
       content: content(ref),
       images: refImgs.map((a) => ({ url: a.url, ct: a.content_type || "", name: a.filename || "" })),
@@ -184,7 +187,7 @@ function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
     id: String(m.id), channelId: chanId, channel: c.name, cfg: c,
     book: c.book, expired, hasDirectImg,
     wasRepped: !!rep, repMsgId: rep?.repMsgId || "", repReason: rep?.reason || "",
-    date: String(m.timestamp).slice(0, 10),
+    date: ngayTinVN(m.timestamp),
     authorId: m.author?.id, author: m.author?.global_name || m.author?.username || "",
     content: text, images: imgs.map((a) => ({ url: a.url, ct: a.content_type || "", name: a.filename || "" })),
     replyToId, refItem,
