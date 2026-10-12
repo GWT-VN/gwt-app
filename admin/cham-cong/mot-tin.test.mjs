@@ -33,7 +33,8 @@ function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = []
     sortSheet: ghi('sortSheet'), recomputeSummary: ghi('recomputeSummary'), appendRep: ghi('appendRep'), dongBoNguoi: ghi('dongBoNguoi'), setCursor: ghi('setCursor'),
     ngayDaCo: async (...a) => { doc.push(['ngayDaCo', ...a]); return coDong }, ganLink: ghi('ganLink'),
     gioNgay: async (mem, ngay) => { doc.push(['gioNgay', mem.tab, ngay]); return gio[`${mem.tab}|${ngay}`] } }
-  const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/d' } }
+  // như uploadEvidence thật: người chưa có thư mục ảnh → link rỗng
+  const drive = { luuAnh: async (...a) => { anh.push(a); return a[0]?.imageFolderId ? 'https://drive/d' : '' } }
   return { goi, doc, anh, c: taoChamCong({ discord, so, drive, cfg: cfgX, che_do, now: typeof bayGio === 'function' ? bayGio : () => bayGio, ...(kenh !== undefined && { kenh }),
     nhatKy: ghi('nhatKy'), ...(taiAnh && { taiAnh }), ...(thuNho && { thuNho }) }) }
 }
@@ -629,3 +630,20 @@ test('N5: danh xưng không dấu (anh/chi/em, a/c/e có hay không có chấm) 
     assert.equal(nanRa(chu, mem), false, chu)
 })
 const nanRa = (chu, mem) => nhanRaNguoi(chu, mem)
+
+// ── Fix round 4 ─────────────────────────────────────────────────────────────
+const cfgKhongAnh = { ...cfg, members: [{ ...cfg.members[0], imageFolderId: '' }] }
+test('R4: gan_anh + doc, người chưa có thư mục ảnh → VẪN ghi giờ, lưu ý, không ganLink', async () => {
+  const t = moi(tin('12/10 check ou 17h'), { coDong: true, cfgX: cfgKhongAnh })
+  const kq = await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } })
+  assert.match(kq, /^đã ghi \(Bắp đọc\): check-out 17:00 ngày 12\/10 · gắn 1 ảnh → ngày 12\/10\/2026 — lưu ý: người này chưa có thư mục ảnh/)
+  assert.deepEqual(t.goi.find((g) => g[0] === 'upsert')[6].time, '17:00'); assert.ok(!ten(t).includes('ganLink'))
+  assert.ok(ten(t).includes('markProcessed'))
+  // gan_anh trơn (không doc) vẫn ném như cũ
+  await assert.rejects(moi(tin('12/10 check ou 17h'), { coDong: true, cfgX: cfgKhongAnh }).c.ghi(KENH, ID), /chưa có thư mục ảnh/)
+})
+test('R4: doc thường, người chưa có thư mục ảnh → ghi với link rỗng', async () => {
+  const t = moi(tin('12/10 check bình 9h'), { cfgX: cfgKhongAnh })
+  assert.match(await t.c.ghi(KENH, ID, { doc: VAO9 }), /^đã ghi \(Bắp đọc\): check-in 9:00 ngày 12\/10$/)
+  assert.equal(t.goi.find((g) => g[0] === 'upsert')[7], '')
+})

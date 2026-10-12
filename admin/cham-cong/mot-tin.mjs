@@ -287,7 +287,8 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
   }
   // Mỗi lần chấm → bản ghi do CHÍNH bộ máy dựng (quyetDinhTin trên dòng gõ đúng). Kiểm hết rồi mới ghi (từ chối = 0 lần ghi).
   // ngayAnh: tin bộ máy báo gan_anh (ngày gửi đã có dòng) → ảnh đi ĐÚNG đường gan_anh vào ngày đó, dù có ghi giờ nào hay không
-  // (review N1/N2): lưu ảnh trước (hỏng → ném, chưa ghi gì), ô link theo ganLinkNgay (trống → điền, khác → giữ).
+  // (review N1/N2): lưu ảnh trước (hỏng → ném, chưa ghi gì), ô link theo ganLinkNgay (trống → điền, khác → giữ). Người chưa có
+  // thư mục ảnh (link rỗng) → vẫn ghi giờ + lưu ý, như bộ máy ghi bản ghi với link rỗng (review round 4).
   async function ghiDoc(d, m, raw, chat_id, docDs, ngayAnh = null) {
     const chu = m.content ?? ''
     if (d.kieu === 'cham-ho' && !docDs.some((x) => x.nguoi && timNguoi(x.nguoi) !== d.member)) throw new Error('tin chấm hộ phải nêu tên người được chấm (doc.nguoi)')
@@ -325,11 +326,12 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const attsAnh = ngayAnh ? anhGanAnh(m, ngayAnh) : null
     const moTa = `${moTaDoc(ds)}${coSan.length ? ` (đã có sẵn: ${moTaDoc(coSan)})` : ''}${ngayAnh ? ` · gắn ${attsAnh.length} ảnh → ngày ${ngayAnh}` : ''}`
     if (nhap) return `sẽ ghi (Bắp đọc): ${moTa} — "${chu}"`
-    const linkAnh = ngayAnh ? await luuAnhGanAnh(d.member, ngayAnh, m, attsAnh) : null
+    const linkAnh = ngayAnh ? await drive.luuAnh(d.member, ngayAnh, m.id, attsAnh) : null
     const nhom = [...new Map(ds.filter((x) => !x.daCo).map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
     for (const x of ds) if (!x.daCo) nhom.find((g) => g.member === x.member).recs.push(x.rec)
     const { daXong, canhBao } = await ghiSo(nhom, m, raw, chat_id, null, async (cb) => {
-      if (ngayAnh) await dienLinkGanAnh(d.member, ngayAnh, linkAnh, cb)
+      if (ngayAnh && !linkAnh) cb.push('người này chưa có thư mục ảnh trong members.json — ảnh chưa lưu')
+      else if (ngayAnh) await dienLinkGanAnh(d.member, ngayAnh, linkAnh, cb)
       await thu(() => chanNhac00h30(d, m), 'ghi _rep', cb)
       await thu(() => nhatKy({ tool: 'ghi_tin_cham_cong', pha: 'bap-doc', chat_id, message_id: String(m.id),
         doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time, da_co: Boolean(x.daCo) })) }), 'nhật ký', cb)
