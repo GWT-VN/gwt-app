@@ -1,0 +1,56 @@
+#!/bin/zsh
+# Cài (hoặc cài lại) 4 lịch launchd của phiên Admin cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
+#   com.gwt.admin.watchdog — lúc đăng nhập + mỗi 10 phút: giữ tmux "admin" sống (admin/mac/watchdog.sh)
+#   com.gwt.admin.soquy    — 20:30: quét sổ quỹ 7 ngày + báo cáo cuối ngày
+#   com.gwt.admin.soquy-bu — mỗi giờ 08:00..20:00: quét sổ quỹ 7 ngày, không báo cáo (lưới an toàn cho phiên)
+#   com.gwt.admin.chamcong — 00:30: chuỗi chấm công run → … → nhac
+# Danh sách nhãn RIÊNG (không đụng danh sách bootout cứng của Bắp/NP). LaunchAgent chạy TRONG phiên đăng nhập màn hình →
+# mở được Keychain (claude). Máy phải tự đăng nhập user này.
+#   Gỡ hết: zsh admin/mac/cai-launchd.sh go
+#   Xem trước: zsh admin/mac/cai-launchd.sh --in   (in 4 plist ra stdout; không ghi file, không đụng launchctl)
+ADMIN="${0:A:h:h}"
+LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
+NHAN=(com.gwt.admin.watchdog com.gwt.admin.soquy com.gwt.admin.soquy-bu com.gwt.admin.chamcong)
+lich() { # "600" → StartInterval 600 giây; "lich:20:30" → 20:30 mỗi ngày; "lich:8-20:00" → mỗi giờ 8..20, phút 00
+  if [[ $1 == lich:* ]]; then
+    local p=(${(s.:.)${1#lich:}}) g o="  <key>StartCalendarInterval</key><array>"
+    for g in {${p[1]%-*}..${p[1]#*-}}; do
+      o+="<dict><key>Hour</key><integer>$g</integer><key>Minute</key><integer>$(( 10#${p[2]} ))</integer></dict>"
+    done
+    print -r -- "$o</array>"
+  else print -r -- "  <key>StartInterval</key><integer>$1</integer>"; fi
+}
+viet() { # nhãn, chu-kỳ (giây | lich:giờ:phút | lich:giờ-giờ:phút), chạy-lúc-nạp, đối số... → plist ra stdout (--in) hoặc file
+  local nhan=$1 ky=$2 luonnap=$3; shift 3
+  local args="" a; for a in "$@"; do args+="    <string>$a</string>\n"; done
+  local ra=/dev/stdout; [[ $IN ]] || ra="$LA/$nhan.plist"
+  print -r -- "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\"><dict>
+  <key>Label</key><string>$nhan</string>
+  <key>ProgramArguments</key><array>
+$(print -n -- $args)  </array>
+$(lich "$ky")
+  <key>RunAtLoad</key><$luonnap/>
+  <key>StandardOutPath</key><string>$ADMIN/logs/$nhan.log</string>
+  <key>StandardErrorPath</key><string>$ADMIN/logs/$nhan.log</string>
+</dict></plist>" > "$ra"
+}
+IN=; [[ $1 == --in ]] && IN=1
+if [[ -z $IN ]]; then
+  mkdir -p "$LA" "$ADMIN/logs"
+  for n in $NHAN; do
+    launchctl bootout "$U/$n" 2>/dev/null
+    [[ $1 == go ]] && rm -f "$LA/$n.plist"
+  done
+  if [[ $1 == go ]]; then echo "Đã gỡ các lịch của phiên Admin."; exit 0; fi
+fi
+viet com.gwt.admin.watchdog 600          true  /bin/zsh "$ADMIN/mac/watchdog.sh"
+viet com.gwt.admin.soquy    lich:20:30   false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy
+viet com.gwt.admin.soquy-bu lich:8-20:00 false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy-bu
+viet com.gwt.admin.chamcong lich:0:30    false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" chamcong
+[[ $IN ]] && exit 0
+for n in $NHAN; do
+  plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
+  launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
+done
