@@ -644,8 +644,11 @@ export function route(item, p, link = "", de = {}) {
       return { skip: true, reason: "hóa đơn khai chưa rõ: tin có nhắc 'hóa đơn' nhưng không rõ là có hay không" };
     // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang luôn 1 tab.
     let tabKey = "default";
-    if (de.quy) {                                    // Claude đè quỹ (gõ không dấu) — chỉ hợp lệ khi sổ tách quỹ và có tab đó
-      if (!c.splitQuy || !b.tabs?.[de.quy]) return { skip: true, reason: "quỹ đè không hợp lệ" };
+    if (de?.quy) {                                   // Claude đè quỹ (đầu vào KHÔNG tin được) — route tự chặn, không dựa vào caller
+      // Chỉ hợp lệ khi: sổ tách quỹ, tab là khoá RIÊNG của b.tabs (không thừa kế prototype), và tin CHƯA khai quỹ
+      // (khai rồi thì lời khai quyết định; khai mâu thuẫn cũng có khai=true nên không đè để lách được).
+      if (!c.splitQuy || !Object.hasOwn(b.tabs ?? {}, de.quy) || detectQuy(item.content || "").khai)
+        return { skip: true, reason: "quỹ đè không hợp lệ" };
       tabKey = de.quy;
     } else if (c.splitQuy) {
       const q = detectQuy(item.content || "");

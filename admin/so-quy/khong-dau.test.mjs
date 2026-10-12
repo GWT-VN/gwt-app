@@ -18,3 +18,29 @@ test('quy đè ngoài danh sách tab của sổ → skip', () => {
   const r = route(item, parseEntry(item), '', { quy: 'tamung' })
   assert.deepEqual(r, { skip: true, reason: 'quỹ đè không hợp lệ' })
 })
+
+// Vòng sửa 1: `de.quy` do Claude đưa ra (không tin được) → route() tự chặn.
+const HIEN = { name: 'sổ-chi-chị-hiền', route: 'fund', book: 'hien', loai: 'chi', splitQuy: true }
+const itemHien = (content) => ({ content, date: '2026-10-12', authorId: '1', author: 'A', cfg: HIEN, book: 'hien', images: [{}], hasDirectImg: true })
+const KHONG_HOP_LE = { skip: true, reason: 'quỹ đè không hợp lệ' }
+test('quy đè là tab không có (sổ tách quỹ) → skip', () => {
+  const it = itemHien('mua mực 350k tạm ưng')
+  assert.deepEqual(route(it, parseEntry(it), '', { quy: 'khongco' }), KHONG_HOP_LE)
+})
+test('quy đè = khoá thừa kế từ prototype ("constructor") → skip', () => {
+  const it = itemHien('mua mực 350k tạm ưng')
+  assert.deepEqual(route(it, parseEntry(it), '', { quy: 'constructor' }), KHONG_HOP_LE)
+})
+test('tin ĐÃ khai quỹ có dấu mà vẫn đè → skip (đè chỉ khi tin không khai)', () => {
+  const it = itemHien('mua mực 350k tạm ứng')
+  assert.deepEqual(route(it, parseEntry(it), '', { quy: 'tienmat' }), KHONG_HOP_LE)
+})
+test('tin khai mâu thuẫn mà đè → vẫn skip', () => {
+  const it = itemHien('mua mực 350k tiền mặt tạm ứng')
+  assert.deepEqual(route(it, parseEntry(it), '', { quy: 'tienmat' }), KHONG_HOP_LE)
+})
+test('de = null hoặc {} giống hệt không truyền de', () => {
+  const it = itemHien('mua mực 350k tạm ưng'), p = parseEntry(it)
+  const base = route(it, p)
+  assert.deepEqual(route(it, p, '', null), base); assert.deepEqual(route(it, p, '', {}), base)
+})
