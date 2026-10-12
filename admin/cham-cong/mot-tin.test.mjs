@@ -10,7 +10,7 @@ process.env.HOME = mkdtempSync(join(tmpdir(), 'h-'))
 process.env.DISCORD_BOT_TOKEN ||= 'gia' // adapter thật báo thiếu token trước khi fetch (final M5)
 const KENH = '1500000000000000000', AN = '11', LA = '99'
 process.env.ATTENDANCE_CHANNEL_ID = KENH // kenh mặc định đọc env lúc gọi
-const { taoChamCong, phuThuocChamCongThat, next00h30VN } = await import('./mot-tin.mjs')
+const { taoChamCong, phuThuocChamCongThat, next00h30VN, nhanRaNguoi } = await import('./mot-tin.mjs')
 const { quyetDinhTin, duongAnhTam, ganLinkNgay, ngayDaCo, schemaFor } = await import('../bo-may/cham-cong/chamcong.mjs')
 const { KHOA_GHI } = await import('../chung/khoa.mjs')
 const cfg = { roots: { official: { sheetId: 'S' } }, stateSheetId: 'ST', members: [{ userId: AN, name: 'An', type: 'official', tab: 'An', imageFolderId: 'F' }] }
@@ -412,10 +412,15 @@ test('tin_thuong: nhac img/syntax → _rep rỗng + đã xử lý, KHÔNG react,
   const t3 = moi(tin(noi), { che_do: 'nhap' })
   assert.equal(await t3.c.ghi(KENH, ID, { tin_thuong: true }), `sẽ bỏ qua (tin thường): ${noi}`); assert.deepEqual(t3.goi, [])
 })
-test('tin_thuong: chỉ cho nhac syntax / img — chấm hộ, ngày tương lai, tin ghi được, bù xa → từ chối, không ghi', async () => {
-  for (const noi of ['in 2kt 12/10 8:00', '15/10 - check in - 8:12', '12/10 - check in - 8:12', '1/10 - check in - 8:12']) {
+test('tin_thuong: chỉ cho nhac syntax / img / cham-ho — ngày tương lai, tin ghi được, bù xa → từ chối, không ghi', async () => {
+  for (const noi of ['15/10 - check in - 8:12', '12/10 - check in - 8:12', '1/10 - check in - 8:12']) {
     const t = moi(tin(noi)); await assert.rejects(t.c.ghi(KENH, ID, { tin_thuong: true }), /không được đọc/, noi); assert.equal(t.goi.length, 0, noi)
   }
+})
+test('tin_thuong: tin chấm hộ là chuyện thường ("Linh và Bình nghỉ") → _rep rỗng kiểu syntax (như 00:30 cho chấm hộ) + đã xử lý, im lặng', async () => {
+  const t = moi(tin('Linh và Bình nghỉ'), { cfgX: cfgHo() }); assert.equal((await t.c.xem(KENH, ID)).kieu, 'cham-ho')
+  assert.equal(await t.c.ghi(KENH, ID, { tin_thuong: true }), `đã bỏ qua (tin thường): tin ${ID}`)
+  assert.deepEqual(ten(t), ['appendRep', 'markProcessed', 'nhatKy']); assert.equal(t.goi[0][2][2], 'syntax')
 })
 test('tin_thuong: _rep đã có khoá → chỉ đánh dấu đã xử lý (gọi lại sau lỗi giữa chừng an toàn)', async () => {
   const t = moi(tin('ảnh đi chơi'), { reps: new Map([[`msg|${ID}`, { repMsgId: '' }]]) })
@@ -492,4 +497,22 @@ test('anh: trả chữ + ảnh base64 (mimeType); bỏ không phải ảnh, > 4,
   assert.equal(tai.length, 4); assert.deepEqual(t.goi, [])
   // pdf bị bộ lọc ảnh của bộ máy (pickImageAttachments) bỏ từ trước; còn lại: > 4,5 MB, ngoài CDN, heic, ảnh thứ 5
   assert.deepEqual(r.bo_qua, ['c.png: quá 4,5 MB', 'd.png: không phải link Discord', 'f.heic: không phải ảnh xem được', 'i.jpg: quá 4 ảnh'])
+})
+
+// Tên trùng từ thường (TU_KHONG_LAM_TEN của bộ máy: nhu, minh, thu, chi, dung…) → phải có danh xưng đi kèm ("anh như") hoặc nhóm.
+test('nhanRaNguoi: "Anh Như" — "như" trơn không nhận; "anh như" (bỏ dấu) nhận; tên thường "Anh Bình" — "bình" trơn nhận; nhóm vẫn nhận', () => {
+  const nhan = (chu, mem, nhom) => nhanRaNguoi(chu, mem, nhom)
+  assert.equal(nhan('check in như mọi ngày 8h', NHU), false)
+  assert.equal(nhan('in anh như 12/10 8:00', NHU), true)
+  assert.equal(nhan('IN ANH NHU 12/10 8:00', NHU), true)
+  assert.equal(nhan('in 2kt 12/10 8:00', NHU, { kt: ['Anh Như'] }), true)
+  assert.equal(nhan('12/10 check bình 9h', BINH), true)
+  assert.equal(nhan('12/10 check anh bình 9h', BINH), true)
+})
+test('chấm hộ tên trùng từ thường: doc cho Anh Như trên "như mọi ngày" → từ chối; trên "anh như" → ghi', async () => {
+  const d = [{ nguoi: 'Anh Như', loai: 'in', ngay: '12/10', gio: '8:00' }]
+  const t = moi(tin('như mọi ngày 12/10 8h'), { cfgX: cfgHo() }); assert.equal((await t.c.xem(KENH, ID)).kieu, 'img')
+  await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), /không thấy Anh Như trong chữ/); assert.equal(t.goi.length, 0)
+  const t2 = moi(tin('anh như vào 12/10 8h'), { cfgX: cfgHo() })
+  assert.equal(await t2.c.ghi(KENH, ID, { doc: d }), 'đã ghi (Bắp đọc): check-in 8:00 ngày 12/10 cho Anh Như')
 })

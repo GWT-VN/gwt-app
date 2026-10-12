@@ -61,12 +61,23 @@ const tomTatGhi = (d, id) => `${d.member.name} · ${d.recs.map((r) => `${r.type 
 // Claude đọc chữ (ảnh chỉ để đối chiếu) → doc = [{ nguoi?, loai: in|out, ngay: D/M[/YYYY], gio: H:MM }]. Code chỉ nhận khi
 // ngày + giờ CÓ trong chữ, người (nếu nêu) nhận ra được trong chữ, rồi dựng đúng dòng bộ máy sẽ đọc được và cho quyetDinhTin
 // tính — bản ghi, năm, tương lai, bù xa, postMs đều do bộ máy quyết, không chép luật.
-const KIEU_DOC = new Set(['syntax', 'img', 'cham-ho']), KIEU_TIN_THUONG = new Set(['syntax', 'img'])
+const KIEU_DOC = new Set(['syntax', 'img', 'cham-ho']) // cả doc lẫn tin_thuong (chấm hộ: Dũng cho phép 2026-10-12)
 const boDau = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Cụm đứng riêng (không dính chữ/số hai bên) trong chữ đã bỏ dấu. `truoc` = phần được phép đứng ngay trước (vd số của "2kt").
 const coCum = (chu, cum, truoc = '') => new RegExp(`(?<![a-z0-9])${truoc}${cum.split(/\s+/).map(esc).join('\\s+')}(?![a-z0-9])`).test(chu)
 const tenGoi = (x) => boDau(x).trim().replace(/^(anh|chi|em)\s+/, '') // "Anh Bình" → "binh"
+// Nhận ra một người trong chữ (đã hoặc chưa bỏ dấu): tên/tab bỏ danh xưng đứng riêng; tên trùng từ thường (TU_KHONG_LAM_TEN
+// của bộ máy: "như", "minh"…) phải kèm danh xưng ("anh như"); hoặc nhóm khai trong members.json `nhom` ("kt" ↔ "2kt", "2 kt").
+export function nhanRaNguoi(chu, mem, nhom = {}) {
+  chu = boDau(chu)
+  const theoTen = [mem.name, mem.tab].some((t) => {
+    if (!t) return false
+    const du = boDau(t).trim(), ten = tenGoi(t)
+    return cc.TU_KHONG_LAM_TEN.has(ten) ? du !== ten && coCum(chu, du) : coCum(chu, ten)
+  })
+  return theoTen || Object.entries(nhom ?? {}).some(([bd, tabs]) => Array.isArray(tabs) && tabs.includes(mem.tab) && coCum(chu, boDau(bd), '(?:\\d+\\s*)?'))
+}
 const DOC_MAU = { loai: /^(in|out)$/, ngay: /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/, gio: /^(\d{1,2}):(\d{2})$/ }
 // Ngày D/M trong chữ: "/", "." hoặc "-" (cùng một dấu), số 0 đầu được; trả năm gõ kèm (nếu có) của token khớp đầu tiên.
 function ngayTrongChu(chu, d, mo) {
@@ -151,8 +162,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return chay(async () => {
       const { d, m, raw } = await tinh(chat_id, msgId)
       if (docDs || tin_thuong) {
-        const duoc = docDs ? KIEU_DOC : KIEU_TIN_THUONG
-        if (d.ket_qua !== 'nhac' || !duoc.has(d.kieu)) throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
+        if (d.ket_qua !== 'nhac' || !KIEU_DOC.has(d.kieu)) throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
         return docDs ? ghiDoc(d, m, raw, String(chat_id), docDs) : tinThuong(d, m, String(chat_id))
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
@@ -233,18 +243,14 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     if (ds.length !== 1) throw new Error(ds.length ? `${nguoi} trùng nhiều người trong danh sách chấm công` : `${nguoi} không có trong danh sách chấm công`)
     return ds[0]
   }
-  // Nhận ra người trong chữ: tên/tab bỏ dấu, bỏ Anh/Chị/Em; hoặc nhóm khai trong members.json `nhom` ("kt" ↔ "2kt", "2 kt").
-  const nhanRa = (chu, mem) => [mem.name, mem.tab].some((t) => t && coCum(chu, tenGoi(t)))
-    || Object.entries(cfg.nhom ?? {}).some(([bd, tabs]) => Array.isArray(tabs) && tabs.includes(mem.tab) && coCum(chu, boDau(bd), '(?:\\d+\\s*)?'))
-
   // Mỗi lần chấm → bản ghi do CHÍNH bộ máy dựng (quyetDinhTin trên dòng gõ đúng). Kiểm hết rồi mới ghi (từ chối = 0 lần ghi).
   async function ghiDoc(d, m, raw, chat_id, docDs) {
-    const chu = m.content ?? '', chuBoDau = boDau(chu)
+    const chu = m.content ?? ''
     if (d.kieu === 'cham-ho' && !docDs.some((x) => x.nguoi && timNguoi(x.nguoi) !== d.member)) throw new Error('tin chấm hộ phải nêu tên người được chấm (doc.nguoi)')
     const ds = [], trung = new Set()
     for (const x of docDs) {
       const member = x.nguoi ? timNguoi(x.nguoi) : d.member
-      if (x.nguoi && !nhanRa(chuBoDau, member)) throw new Error(`không thấy ${member.name} trong chữ của tin — không đoán người`)
+      if (x.nguoi && !nhanRaNguoi(chu, member, cfg.nhom)) throw new Error(`không thấy ${member.name} trong chữ của tin — không đoán người`)
       const [, dd, mo, namDoc] = x.ngay.match(DOC_MAU.ngay), [, h, ph] = x.gio.match(DOC_MAU.gio)
       if (Number(h) > 23 || Number(ph) > 59) throw new Error(`giờ ${x.gio} không hợp lệ`)
       const tok = ngayTrongChu(chu, Number(dd), Number(mo))
@@ -287,7 +293,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     await so.appendRep(cfg.stateSheetId, [key, '', d.loaiRep, cc.vnDateStr(m.timestamp), d.member.name])
   }
 
-  // Tin thường (không phải chấm công): chỉ ghi dấu để lượt run 00:30 bỏ qua (đã xử lý) và lượt nhac 00:30 không nhắc (_rep).
+  // Tin thường (không phải chấm công; kể cả tin bộ máy coi là chấm hộ, vd "Linh và Bình nghỉ"): chỉ ghi dấu để lượt run 00:30 bỏ qua (đã xử lý) và lượt nhac 00:30 không nhắc (_rep).
   // Không react, không trả lời. Hai bước chính → hỏng thì ném; gọi lại an toàn (_rep có rồi thì bỏ qua).
   async function tinThuong(d, m, chat_id) {
     if (nhap) return `sẽ bỏ qua (tin thường): ${m.content ?? ''}`

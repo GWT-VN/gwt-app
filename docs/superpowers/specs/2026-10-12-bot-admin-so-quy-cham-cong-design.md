@@ -128,11 +128,12 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
 4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Tin đúng cú pháp: bộ máy ghi như cũ. **Bắp đọc tin bộ
    máy không đọc được** (Dũng chốt 2026-10-12): `nhac` kiểu `syntax` / `img` / `cham-ho` → Claude đọc CHỮ (`chu` trong
    `xem_tin`) trước khi coi là tin lỗi: (a) tin thường → `ghi_tin(…, tin_thuong)` chỉ đánh dấu đã xử lý + `_rep msg|<id>`
-   rỗng (lượt `run`/`nhac` 00:30 bỏ qua; chỉ `syntax`/`img`), im lặng; (b) chấm công gõ nhầm đọc chắc được → `ghi_tin(…, doc)`;
+   rỗng (lượt `run`/`nhac` 00:30 bỏ qua; cả `cham-ho`, vd "Linh và Bình nghỉ"), im lặng; (b) chấm công gõ nhầm đọc chắc được → `ghi_tin(…, doc)`;
    chữ chưa chắc (thường là vào hay ra) → mới `xem_anh_cham_cong` để đối chiếu; vẫn không ra → `nhac_sua`. Rào nằm trong
    code (`mot-tin.mjs`): ngày + giờ phải có trong chữ (giờ theo ngữ pháp `parseLine`, `9h` = `9:00`; không lấy giờ từ ảnh);
    bản ghi do chính `quyetDinhTin` dựng từ dòng gõ đúng (tương lai / bù xa > 7 ngày → từ chối); mỗi người·ngày·chiều một
-   lần, đã có giờ thì từ chối; chấm hộ phải nêu từng người, tên có trong chữ hoặc nhóm `nhom` của `members.json` (`kt` =
+   lần, đã có giờ thì từ chối; chấm hộ phải nêu từng người, tên có trong chữ (tên trùng từ thường theo `TU_KHONG_LAM_TEN`
+   của bộ máy phải kèm danh xưng: `anh như`) hoặc nhóm `nhom` của `members.json` (`kt` =
    Anh Bình + Anh Linh — bộ máy không đọc trường này). Ghi qua đúng chuỗi ghi thường (ảnh vào thư mục ngày của từng người,
    ✅, đã xử lý, sắp/tổng/Supabase từng tab) + `_rep msg|<id>` rỗng để lượt `nhac` 00:30 (tính lỗi lại từ chữ tin) không
    nhắc; **không trả lời trong kênh**. Dấu vết đọc: một dòng `bap-doc` trong `admin/bot/logs/cong-cu-<ngày>.jsonl` (người ·

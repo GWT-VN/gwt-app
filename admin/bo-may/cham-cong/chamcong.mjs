@@ -239,7 +239,7 @@ export function parseLine(content, msgTs) {
 const boDau = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 // Token tên TRÙNG TỪ THÔNG DỤNG sau khi bỏ dấu → không dùng làm dấu hiệu, kẻo bắt nhầm chat:
 //   anh ← "ảnh"(hình) / "anh"(xưng hô) · minh ← "mình" · dung ← "dùng" · nhu ← "như" · thu/chi/ha/my
-const TU_KHONG_LAM_TEN = new Set(["anh", "minh", "dung", "nhu", "thu", "chi", "ha", "my"]);
+export const TU_KHONG_LAM_TEN = new Set(["anh", "minh", "dung", "nhu", "thu", "chi", "ha", "my"]);
 function tenRieng(cfg) {
   return [...new Set((cfg.members ?? []).map((m) => boDau(String(m.name).trim().split(/\s+/).pop())))]
     .filter((t) => t.length >= 3 && !TU_KHONG_LAM_TEN.has(t));
