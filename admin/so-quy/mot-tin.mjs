@@ -174,9 +174,12 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       if (item.wasRepped && item.repMsgId) await thu(() => discord.xoa(item.channelId, item.repMsgId), `xoá rep cũ ${item.repMsgId}`, canhBao)
       // Lời nhắn do Claude viết → chỉ được ping đúng tác giả (lượt quét dùng parse:users vì chữ rep do code tự dựng).
       const repMsgId = await discord.reply(item.channelId, item.id, text, { mentions: item.authorId ? [String(item.authorId)] : [] })
+      // Reply hỏng / không trả id (429) → ném, KHÔNG markRepped (như chấm công): _rep không id thì rep "CHƯA vào sổ"
+      // không bao giờ tự xoá được sau khi người gửi sửa tin. Gọi lại được.
+      if (!repMsgId) throw new Error(`không nhắc được tin ${item.id}: Discord không nhận tin nhắc — thử lại sau`)
       // reason = ĐÚNG lý do bộ máy (không phải lời Claude) — lượt 20:30 so lý do để biết có cần rep lại không (nenRep).
       await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: k.reason }])
-      return `đã nhắc tin ${item.id}${repMsgId ? '' : ' (Discord không trả id tin rep — về sau không tự xoá được)'}${kem(canhBao)}`
+      return `đã nhắc tin ${item.id}${kem(canhBao)}`
     })
   }
 

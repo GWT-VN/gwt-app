@@ -15,12 +15,12 @@ const ANH = [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/j
 const tin = (content, o = {}) => ({ id: ID, channel_id: KCHI, timestamp: '2026-10-12T03:00:00+00:00', content,
   author: { id: '7', username: 'a' }, attachments: ANH, ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z')
-function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {} } = {}) {
+function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {}, repId = '999' } = {}) {
   const goi = [], anh = [], doc = []
   const seenSet = new Set(seen)
   const discord = { layTin: async (...a) => { doc.push(a); return m }, layGanDay: async (cid) => { if (ganDay[cid] instanceof Error) throw ganDay[cid]; return ganDay[cid] ?? [] },
     react: async (...a) => goi.push(['react', ...a]), unreact: async (...a) => goi.push(['unreact', ...a]),
-    reply: async (...a) => { goi.push(['reply', ...a]); return '999' }, xoa: async (...a) => goi.push(['xoa', ...a]) }
+    reply: async (...a) => { goi.push(['reply', ...a]); if (repId instanceof Error) throw repId; return repId }, xoa: async (...a) => goi.push(['xoa', ...a]) }
   const books = { loadProcessed: async () => new Set(seenSet), loadRepped: async () => rep,
     commit: async (o) => goi.push(['commit', o.tab, o.rows[0]?.[2], o.msgIds, o.rows[0]?.[12]]), markRepped: async (s, e) => goi.push(['markRepped', e]) }
   const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/x' } }
@@ -125,6 +125,13 @@ test('nhac: ⚠️ → reply lời Claude + câu chuẩn → markRepped với Đ
   assert.match(t.goi[1][3], /^<@7> ⚠️/); assert.match(t.goi[1][3], /Sửa thẳng tin này trong vòng 7 ngày/)
   assert.match(t.goi[2][1][0].reason, /^hóa đơn khai chưa rõ/); assert.equal(t.goi[2][1][0].repMsgId, '999')
   assert.deepEqual(t.goi[1][4], { mentions: ['7'] }) // lời Claude chỉ ping được tác giả
+})
+test('nhac (final M6): reply không trả id / ném → báo lỗi, KHÔNG markRepped (như chấm công) — gọi lại được', async () => {
+  for (const repId of ['', null, new Error('429')]) {
+    const t = moi(tin('Mua mực 350k hóa đơn'), { repId })
+    await assert.rejects(t.s.nhac(KCHI, ID, 'x'), /không nhắc được tin|429/)
+    assert.deepEqual(t.goi.map((g) => g[0]), ['react', 'reply'])
+  }
 })
 test('nhac: lời nhắn quá 1500 ký tự → từ chối, không ghi gì', async () => {
   const t = moi(tin('Mua mực 350k hóa đơn')); await assert.rejects(t.s.nhac(KCHI, ID, 'x'.repeat(1501)), /quá 1500/); assert.equal(t.goi.length, 0)
