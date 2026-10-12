@@ -42,20 +42,17 @@ Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
 Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
 
 ## Gõ không dấu — luật DUY NHẤT được nới
-Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `co hoa don`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
+Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `tien mat`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
 
 **Quỹ (`quy`), chỉ kênh sổ-thu / sổ-chi chị Hiền.** Kênh Trang không tách quỹ nên lệnh từ chối.
-- Chỉ đè khi `ket_qua` là `ghi` và `khai_quy=false`. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ (`tạm ứng`, `tiền mặt`, `có hóa đơn`, `không có hóa đơn`); lúc đó lệnh từ chối đè, và bạn cũng không đè.
-- Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. Ba cụm còn lại thì bộ máy chưa đọc được khi gõ thiếu dấu:
+- Chỉ đè theo chính từ khoá quỹ `tạm ứng` / `tiền mặt` gõ thiếu dấu hoặc sai dấu, khi `ket_qua` là `ghi` và `khai_quy=false`. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
+- Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. `tiền mặt` gõ thiếu dấu thì bộ máy chưa đọc:
 
-| Tin viết (đọc cả cụm) | Bộ máy hiện tại | Đè |
+| Tin viết | Bộ máy hiện tại | Đè |
 |---|---|---|
 | `tien mat`, `tiền mat` | Sổ tiền mặt (mặc định) | `quy: "tienmat"` |
-| `co hoa don`, `có hoa don` | không thấy chữ hóa đơn → Sổ tiền mặt, hóa đơn `Không` | `quy: "tamung"`. Hóa đơn vẫn `Không`, bạn không gán. |
-| `khong co hoa don`, `không có hoa don` | Sổ tiền mặt (mặc định) | `quy: "tienmat"` |
 
-- Tin có cả hai phía (`tien mat` cùng `co hoa don`) → không đè; gọi `ghi_tin_quy` không tham số.
-- `co hóa đơn`, `co hđ` (chỉ chữ `có` thiếu dấu): bộ máy thấy chữ hóa đơn mà không rõ có hay không → `nhac` với `hóa đơn khai chưa rõ`. Đè không sửa được → nhắc theo bảng.
+- **Tin có bất kỳ cụm nào nói về hóa đơn (có dấu hay không dấu) → KHÔNG BAO GIỜ truyền `quy`.** Làm đúng theo `ket_qua` của bộ máy: `ghi` thì gọi `ghi_tin_quy` không tham số, `nhac` thì nhắc theo bảng. Theo quy cách, `có hóa đơn` nghĩa là Sổ tạm ứng kèm hóa đơn `Có`, và trạng thái hóa đơn chỉ bộ máy được quyết định.
 - Lệnh từ chối đè `quy` → gọi lại `ghi_tin_quy` không tham số.
 
 **Thu/chi (`loai`), chỉ kênh `sổ-chị-trang`.**

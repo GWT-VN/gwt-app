@@ -95,3 +95,9 @@ test('huong-dan.md dạy mọi ket_qua module có thể trả', () => {
     for (const k of ds) assert.match(hd, new RegExp(`\`${k}\``), `${ten}/huong-dan.md chưa dạy ket_qua ${k}`)
   }
 })
+
+// Fix round 1: cụm hóa đơn (có dấu hay không) KHÔNG bao giờ là lý do đè quỹ — đè tạm ứng mà HĐ "Không" là trái quy cách
+// (có hóa đơn = tạm ứng + HĐ Có), và Claude không được gán hóa đơn. Đè quỹ chỉ cho chính từ khoá quỹ (tạm ứng / tiền mặt).
+test('so-quy/huong-dan.md không dạy đè quỹ theo cụm "co hoa don"', () => {
+  assert.doesNotMatch(doc('so-quy', 'huong-dan.md'), /co hoa don/i)
+})
