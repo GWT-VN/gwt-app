@@ -85,8 +85,8 @@ const EXPIRED_MARKER = "quá hạn sửa";
 // số tiền), rep mỗi tin là spam kênh. Xem THIEU_ANH trong parseEntry.
 // Đổi ❌ → 📷 (Dũng chốt 2026-08-18): ❌ đọc như "sai/bị từ chối" làm người chat bâng quơ tưởng bị mắng;
 // 📷 nhẹ hơn và TỰ giải thích lý do (thiếu ảnh). LEGACY_BOQUA_EMOJI để gỡ dấu ❌ đời cũ còn treo trên tin.
-const BOQUA_EMOJI = "📷";
-const LEGACY_BOQUA_EMOJI = "❌";
+export const BOQUA_EMOJI = "📷";
+export const LEGACY_BOQUA_EMOJI = "❌";
 const THIEU_ANH = "thiếu ảnh chứng từ — khoản phải kèm ảnh bill trong CÙNG tin thì bot mới ghi sổ";
 const SUPPORTED_MIME = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
@@ -120,7 +120,7 @@ async function reactFetch(method, channelId, messageId, emoji) {
   }
   throw new Error(`${ten} ${emoji} ${messageId}: 429 quá 5 lần`);
 }
-async function react(channelId, messageId, emoji) { return reactFetch("PUT", channelId, messageId, emoji); }
+export async function react(channelId, messageId, emoji) { return reactFetch("PUT", channelId, messageId, emoji); }
 // TRẢ VỀ id tin rep vừa tạo — caller lưu vào _rep!B để sau này XOÁ đúng tin đó. Không trả id là
 // không bao giờ xoá được rep, và tin rep "CHƯA vào sổ" sẽ treo lại nói dối sau khi khoản đã ✅.
 // 429 → "" (giữ nguyên hành vi cũ: không ném), rep coi như không có id → bỏ qua bước xoá về sau.
@@ -132,7 +132,7 @@ export async function reply(channelId, messageId, text) {
   if (!r.ok) { if (r.status === 429) return ""; throw new Error(`reply ${r.status}`); }
   return String((await r.json().catch(() => ({})))?.id || "");
 }
-async function unreact(channelId, messageId, emoji) { return reactFetch("DELETE", channelId, messageId, emoji); }
+export async function unreact(channelId, messageId, emoji) { return reactFetch("DELETE", channelId, messageId, emoji); }
 // CHỈ dùng để xoá tin do CHÍNH BOT tạo (tin rep) — Discord luôn cho bot xoá tin của mình, không cần
 // quyền Manage Messages. 404 = THÀNH CÔNG (ai đó xoá tay rồi, kết quả mong muốn đã có); 429 = bỏ qua,
 // lượt sau xoá — cùng cách unreact đang làm. Chỉ được gọi với id lấy TỪ _rep!B, không bao giờ đoán id.
@@ -140,20 +140,24 @@ export async function deleteMessage(channelId, messageId) {
   const r = await fetch(`${API}/channels/${channelId}/messages/${messageId}`, { method: "DELETE", headers: { Authorization: `Bot ${TOKEN()}` } });
   if (!r.ok && r.status !== 404 && r.status !== 429) throw new Error(`deleteMessage ${r.status}`);
 }
+// GET 1 tin / 1 trang tin (mới→cũ) — dùng chung lượt quét, --requet và adapter admin/chung/discord.mjs. Trả Response thô.
+export const fetchTin = (channelId, messageId) => fetch(`${API}/channels/${channelId}/messages/${messageId}`, H());
+export const fetchLoTin = (channelId, { before = null, limit = 100 } = {}) =>
+  fetch(`${API}/channels/${channelId}/messages?limit=${limit}${before ? `&before=${before}` : ""}`, H());
 
 // ── Config (channels.json) ───────────────────────────────────────────────────
-const CHANS = JSON.parse(readFileSync(path.join(DIR, "channels.json"), "utf8"));
+export const CHANS = JSON.parse(readFileSync(path.join(DIR, "channels.json"), "utf8"));
 const PERSONS = CHANS._persons || {};
-const BOOKS = CHANS._books || {};
+export const BOOKS = CHANS._books || {};
 // Người THANH TOÁN: reply KÈM ẢNH của họ = chứng từ, đính vào folder giao dịch GỐC (không phải giao dịch mới).
 // Mặc định chỉ chị Hiền; thêm người khác = thêm id vào channels.json `_payers`.
-const PAYERS = new Set((Array.isArray(CHANS._payers) && CHANS._payers.length ? CHANS._payers : ["1481522492966305882"]).map(String));
+export const PAYERS = new Set((Array.isArray(CHANS._payers) && CHANS._payers.length ? CHANS._payers : ["1481522492966305882"]).map(String));
 
 // Khoá nào trong channels.json thật sự là KÊNH: id Discord (toàn chữ số) + giá trị là object có `route`.
 // Lọc cũ ("bỏ khoá bắt đầu bằng _ / FILL_") để LỌT khoá `guildId` (chuỗi, không có tiền tố _) → bot gọi
 // GET /channels/guildId/messages → HTTP 400. buildWorklist nuốt im lặng (batch không phải mảng → break) nên
 // không ai thấy, chỉ tốn 1 call rác mỗi lượt; --requet thì in ✗ ra tận mặt (đó là cách phát hiện, 14/08/2026).
-const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.route;
+export const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.route;
 
 // Ngày gửi tin theo GIỜ VN (Dũng chốt 2026-10-12): trước đây slice(0,10) dấu thời gian UTC → tin 00:00–06:59 VN ghi hôm trước.
 export const ngayTinVN = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(ts))
@@ -215,8 +219,7 @@ async function buildWorklist() {
     try {
       let before = null;
       for (let page = 0; page < MAX_PAGES; page++) {
-        const q = before ? `?limit=100&before=${before}` : "?limit=100";
-        const batch = await (await fetch(`${API}/channels/${id}/messages${q}`, H())).json();
+        const batch = await (await fetchLoTin(id, { before })).json();
         if (!Array.isArray(batch) || !batch.length) break;
         msgs.push(...batch);
         before = batch[batch.length - 1].id;
@@ -261,6 +264,19 @@ async function fetchImageBuffer(img) {
   if (buffer.length > MAX_IMG_BYTES) return null;
   const ext = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" }[mime] || ".jpg";
   return { buffer, mime, name: img.name || `anh${ext}` };
+}
+
+// Lưu ảnh chứng từ của `item` vào folder giao dịch (quỹ → tháng → Thu/Chi → giao dịch) — đường lưu Drive DUY NHẤT của
+// lượt quét và đường từng tin (admin/so-quy). Trả link folder; "" khi sổ chưa có folderId hoặc không tải được ảnh nào.
+// Lỗi Drive NÉM ra — người gọi quyết (khoản thường: vẫn ghi sổ, link trống; reply chứng từ: bỏ lượt, lượt sau đính lại).
+// vaoTin = msgId giao dịch GỐC khi đính ảnh từ REPLY: folder theo tin gốc, tên ảnh theo id reply (xem archiveTransaction).
+export async function luuAnhChungTu(item, p, rt, { vaoTin = null } = {}) {
+  const b = BOOKS[rt.book];
+  if (!b?.folderId) return "";
+  const buffers = [];
+  for (const img of item.images || []) { const buf = await fetchImageBuffer(img).catch(() => null); if (buf) buffers.push(buf); }
+  if (!buffers.length) return "";
+  return drive.archiveTransaction(driveOf(), b.folderId, { quy: rt.quy, loai: rt.loai, dmy: p.ngay, msgId: vaoTin || item.id, desc: p.noiDung, buffers, anhMsgId: vaoTin ? item.id : null });
 }
 
 // ── Parse SỐ TIỀN từ chữ (thuần node) ────────────────────────────────────────
@@ -709,7 +725,7 @@ export function nenRep({ wasRepped, repReason = "", reason = "" }) {
   return repReason !== reason;
 }
 
-const REP_TAIL = "\nSửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại.";
+export const REP_TAIL = "\nSửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại.";
 export function repText(authorId, reason) {
   const who = authorId ? `<@${authorId}> ` : "";
   // Reply KHÔNG bao giờ là giao dịch → KHÔNG dùng câu kết "sửa thẳng tin này" (sửa reply vô ích); phải gửi TIN MỚI.
@@ -811,17 +827,10 @@ async function scanPhase() {
     const { p } = k; let { rt } = k;
     // Lưu ảnh chứng từ vào folder QUỸ theo quỹ → tháng → Thu/Chi → giao dịch. Chỉ khi chạy thật.
     if (!dry && (item.images || []).length) {
-      const b = BOOKS[rt.book];
-      if (b?.folderId) {
-        const buffers = [];
-        for (const img of item.images) { const buf = await fetchImageBuffer(img).catch(() => null); if (buf) buffers.push(buf); }
-        if (buffers.length) {
-          try {
-            const link = await drive.archiveTransaction(driveOf(), b.folderId, { quy: rt.quy, loai: rt.loai, dmy: p.ngay, msgId: item.id, desc: p.noiDung, buffers });
-            if (link) rt = route(item, p, link); // dựng lại dòng kèm link Drive
-          } catch (e) { logLine(`  ⚠️ Lưu Drive lỗi (vẫn ghi sổ, link trống): ${e?.message ?? e}`); }
-        }
-      }
+      try {
+        const link = await luuAnhChungTu(item, p, rt);
+        if (link) rt = route(item, p, link); // dựng lại dòng kèm link Drive
+      } catch (e) { logLine(`  ⚠️ Lưu Drive lỗi (vẫn ghi sổ, link trống): ${e?.message ?? e}`); }
     }
     // Khóa gom = book + tab: 1 file giờ ghi được vào 2 tab trong CÙNG một lần chạy (kênh chi Hiền có cả
     // khoản có HĐ lẫn không HĐ). Gom theo book thôi là trộn 2 tab vào 1 commit → ghi sai sổ.
@@ -848,11 +857,8 @@ async function scanPhase() {
     const b = BOOKS[grt.book];
     if (!b?.folderId) { logLine(`  ↷ reply ${item.id}: book '${grt.book}' chưa có folderId — bỏ qua`); continue; }
     if (dry) { logLine(`  📎 [DRY] sẽ đính ${item.images.length} ảnh (${item.author}) → giao dịch gốc ${item.refItem.id} · ${b.label}/${grt.tab}`); continue; }
-    const buffers = [];
-    for (const img of item.images) { const buf = await fetchImageBuffer(img).catch(() => null); if (buf) buffers.push(buf); }
-    if (!buffers.length) { logLine(`  ↷ reply ${item.id}: không tải được ảnh — bỏ qua`); continue; }
     try {
-      await drive.archiveTransaction(driveOf(), b.folderId, { quy: grt.quy, loai: grt.loai, dmy: gp.ngay, msgId: item.refItem.id, desc: gp.noiDung, buffers, anhMsgId: item.id });
+      if (!(await luuAnhChungTu(item, gp, grt, { vaoTin: item.refItem.id }))) { logLine(`  ↷ reply ${item.id}: không tải được ảnh — bỏ qua`); continue; }
       // Đánh dấu reply đã xử lý (rows:[] → CHỈ ghi _state!D, KHÔNG ghi dòng sổ) TRƯỚC khi ✅ — giống bất biến
       // khoản thường: chỉ ✅ sau khi trạng thái bền đã ghi. Lỗi ở đây → không ✅ → lượt sau đính lại (ảnh trùng
       // tên đã có được archiveTransaction bỏ qua nên không nhân đôi).
@@ -867,7 +873,7 @@ async function scanPhase() {
         }
       }
       try { await react(item.channelId, item.id, "✅"); } catch (e) { logLine(`✗ react chứng từ ${item.id}: ${e.message}`); }
-      logLine(`  📎 đính ${buffers.length} ảnh (${item.author}) → giao dịch gốc ${item.refItem.id} · ${b.label}/${grt.tab}`);
+      logLine(`  📎 đính ${item.images.length} ảnh (${item.author}) → giao dịch gốc ${item.refItem.id} · ${b.label}/${grt.tab}`);
     } catch (e) { logLine(`  ⚠️ đính ảnh reply ${item.id} → gốc ${item.refItem.id} lỗi: ${e?.message ?? e}`); }
   }
 
@@ -1007,7 +1013,7 @@ async function timTinTheoId(msgId) {
   for (const [cid, c] of Object.entries(CHANS)) {
     if (!laKenh(cid, c)) continue;
     let r;
-    try { r = await fetch(`${API}/channels/${cid}/messages/${msgId}`, H()); } catch (e) { logLine(`✗ ${msgId} @${c.name}: ${e?.message ?? e}`); continue; }
+    try { r = await fetchTin(cid, msgId); } catch (e) { logLine(`✗ ${msgId} @${c.name}: ${e?.message ?? e}`); continue; }
     if (r.status === 404) continue;                        // không thuộc kênh này
     if (!r.ok) { logLine(`✗ ${msgId} @${c.name}: HTTP ${r.status}`); continue; }
     return { m: await r.json(), cid, c };
