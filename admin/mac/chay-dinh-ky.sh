@@ -41,7 +41,7 @@ nap_env() { # luật admin/chung/bi-mat.mjs: ^\s*([A-Z0-9_]+)\s*=\s*(.*)$, giá 
     if [[ $l =~ '^[[:space:]]*([A-Z0-9_]+)[[:space:]]*=[[:space:]]*(.*)$' ]]; then
       k=${match[1]} v=${match[2]}
       v=${v%"${v##*[![:space:]]}"}
-      [[ ${(tP)k} == *export* ]] || export "$k=$v"
+      if (( ${+parameters[$k]} )) || [[ $k == ADMIN_* ]]; then :; else export "$k=$v"; fi   # không đè biến shell/script (UID, SEC, ADMIN_* hook test)
     else print -r -- "✗ admin.env dòng $n không hợp lệ"; fi   # KHÔNG in giá trị
   done < "$SEC"
 }

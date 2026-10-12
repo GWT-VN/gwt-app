@@ -286,6 +286,13 @@ test('admin.env đọc ĐÚNG luật napBiMat (review I2): nháy, JSON có dấu
   assert.doesNotMatch(c.log('soquy'), /bi-chay4|lower=x/)
 })
 
+test('admin.env không đè biến của shell/script (re-review N1): UID, SEC, ADMIN_HAN_GIAY trong admin.env bị bỏ qua', () => {
+  const c = cayGia(), f = join(c.home, 'Bots/.secrets/admin.env')
+  writeFileSync(f, 'UID=5\nSEC=/khong-co\nADMIN_HAN_GIAY=1\nDUNG_USER_ID=333\n')
+  const r = c.chay('soquy', { GIA_NGU: '1500' })
+  assert.equal(r.status, 0, r.stderr); assert.deepEqual(c.dm(), [])
+})
+
 test('khử lặp DM (review M3): cùng dòng lỗi lượt sau không DM lại; lượt sạch xoá dấu → lỗi cũ tái phát lại DM; file dấu ngoài thư mục khoá', () => {
   const c = cayGia(), dau = join(c.home, 'Bots/.khoa/admin-loi-soquy')
   c.chay('soquy', { GIA_IN: '✗ react 123: Missing Permissions' }); c.chay('soquy', { GIA_IN: '✗ react 123: Missing Permissions' })
