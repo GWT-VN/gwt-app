@@ -155,12 +155,12 @@ const PAYERS = new Set((Array.isArray(CHANS._payers) && CHANS._payers.length ? C
 // không ai thấy, chỉ tốn 1 call rác mỗi lượt; --requet thì in ✗ ra tận mặt (đó là cách phát hiện, 14/08/2026).
 const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.route;
 
-// Dựng 1 work item từ tin Discord thô. TÁCH RA để buildWorklist (lượt quét) và requetPhase (--requet) dùng
-// CHUNG: hai nơi tự dựng item là sớm muộn lệch field (vd quên hasDirectImg) → lệnh chẩn đoán phán một đằng,
-// lượt quét thật làm một nẻo, mà không có gì báo. Trả null nếu tin rỗng hẳn (không chữ, không ảnh).
 // Ngày gửi tin theo GIỜ VN (Dũng chốt 2026-10-12): trước đây slice(0,10) dấu thời gian UTC → tin 00:00–06:59 VN ghi hôm trước.
 export const ngayTinVN = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(ts))
 
+// Dựng 1 work item từ tin Discord thô. TÁCH RA để buildWorklist (lượt quét) và requetPhase (--requet) dùng
+// CHUNG: hai nơi tự dựng item là sớm muộn lệch field (vd quên hasDirectImg) → lệnh chẩn đoán phán một đằng,
+// lượt quét thật làm một nẻo, mà không có gì báo. Trả null nếu tin rỗng hẳn (không chữ, không ảnh).
 export function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
   const imgs = atts(m).filter(isImg).slice(0, MAX_IMG_PER_MSG);
   // Ảnh ĐÍNH TRỰC TIẾP (m.attachments) mới là "người này NỘP chứng từ"; ảnh tin FORWARD (message_snapshots)
