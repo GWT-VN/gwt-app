@@ -4,7 +4,11 @@ import * as may from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // id đi thẳng vào đường dẫn URL → chỉ nhận snowflake (chặn '../' — fetch gộp đoạn '..' thành kênh khác).
 const ID = /^\d{15,21}$/
-function idHopLe(...ids) { for (const x of ids) if (!ID.test(String(x))) throw new Error(`id Discord không hợp lệ: ${String(x).slice(0, 30)}`) }
+// Thiếu token → báo rõ chỗ cần kiểm, KHÔNG gửi "Bot undefined" rồi nhận 401 khó hiểu (review M5). Mọi lệnh REST đi qua đây.
+function idHopLe(...ids) {
+  if (!process.env.DISCORD_BOT_TOKEN) throw new Error('thiếu DISCORD_BOT_TOKEN — kiểm ~/.claude/channels/discord-admin/.env')
+  for (const x of ids) if (!ID.test(String(x))) throw new Error(`id Discord không hợp lệ: ${String(x).slice(0, 30)}`)
+}
 
 // Một tin theo id trong đúng kênh; null khi không có (404 — sai kênh hoặc đã xoá).
 export async function layTin(chat_id, msgId) {

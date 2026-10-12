@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 process.env.HOME = mkdtempSync(join(tmpdir(), 'h-'))
+process.env.DISCORD_BOT_TOKEN ||= 'gia' // adapter thật báo thiếu token trước khi fetch (final M5)
 const KENH = '1500000000000000000', AN = '11', LA = '99'
 process.env.ATTENDANCE_CHANNEL_ID = KENH // kenh mặc định đọc env lúc gọi
 const { taoChamCong, phuThuocChamCongThat, next00h30VN } = await import('./mot-tin.mjs')

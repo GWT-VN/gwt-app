@@ -66,3 +66,17 @@ test('dmDung: thiếu ch.id, lượt 2 lỗi, hoặc fetch ném → false', asyn
   assert.equal(await dmDung('c', { env: ENV, fetch: g.fetch }), false); assert.equal(g.calls.length, 2)
   assert.equal(await dmDung('c', { env: ENV, fetch: async () => { throw new Error('mạng') } }), false)
 })
+
+test('discord (final M5): thiếu DISCORD_BOT_TOKEN → mọi lệnh REST báo lỗi rõ TRƯỚC khi fetch', async () => {
+  const cu = process.env.DISCORD_BOT_TOKEN, cuFetch = globalThis.fetch, goi = []
+  delete process.env.DISCORD_BOT_TOKEN
+  globalThis.fetch = async (u) => { goi.push(String(u)); return new Response('{}', { status: 401 }) }
+  try {
+    const d = await import('./discord.mjs')
+    const K = '1524362634768547851', M = '1600000000000000001'
+    for (const [ten, chay] of [['layTin', () => d.layTin(K, M)], ['layGanDay', () => d.layGanDay(K)], ['lanCan', () => d.lanCan(K, M)],
+      ['react', () => d.react(K, M, '✅')], ['unreact', () => d.unreact(K, M, '✅')], ['reply', () => d.reply(K, M, 'x')], ['xoa', () => d.xoa(K, M)]])
+      await assert.rejects(chay(), /thiếu DISCORD_BOT_TOKEN — kiểm ~\/\.claude\/channels\/discord-admin\/\.env/, ten)
+    assert.deepEqual(goi, [])
+  } finally { globalThis.fetch = cuFetch; if (cu === undefined) delete process.env.DISCORD_BOT_TOKEN; else process.env.DISCORD_BOT_TOKEN = cu }
+})
