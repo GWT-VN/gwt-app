@@ -155,7 +155,7 @@ function fail(m) {
 function pad(n) { return String(n).padStart(2, "0"); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function loadConfig() {
+export function loadConfig() {
   try { return JSON.parse(readFileSync(path.join(__dirname, "members.json"), "utf8")); }
   catch (e) { fail("Không đọc được members.json: " + (e?.message ?? e)); }
 }
@@ -288,7 +288,7 @@ export function dongNgayTuongLai(content, msgTs) {
 
 // ── Sheets ───────────────────────────────────────────────────────────────────
 export function getSheets() { return google.sheets({ version: "v4", auth: getAuthClient() }); }
-function getDrive() { return google.drive({ version: "v3", auth: getAuthClient() }); }
+export function getDrive() { return google.drive({ version: "v3", auth: getAuthClient() }); }
 
 export async function getGid(sheets, sheetId, tab) {
   const meta = await ssGet(sheets, { spreadsheetId: sheetId });
@@ -455,7 +455,16 @@ async function dayFolderId(drive, memberFolderId, date) {
   const monthFolder = await ensureFolder(drive, memberFolderId, `${mm}-${yyyy}`); // 06-2026
   return ensureFolder(drive, monthFolder, `${dd}/${mm}/${yyyy}`, true); // 01/06/2026
 }
-async function uploadEvidence(drive, memberFolderId, date, msgId, attachments) {
+// Ảnh tạm luôn dưới ROOT bộ máy (không theo cwd) — job launchd và phiên MCP chạy từ thư mục khác nhau.
+export const duongAnhTam = (name) => path.join(ROOT, "tmp", "chamcong", name);
+// Tải ảnh Discord bằng fetch (trước: tiến trình con `lib/discord.mjs download` — cùng việc, cùng lỗi khi HTTP hỏng).
+async function taiAnh(url, local) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Tải attachment thất bại: HTTP ${res.status}`);
+  mkdirSync(path.dirname(local), { recursive: true });
+  await writeFileP(local, Buffer.from(await res.arrayBuffer()));
+}
+export async function uploadEvidence(drive, memberFolderId, date, msgId, attachments) {
   if (!memberFolderId || !attachments?.length) return "";
   const dateFolder = await dayFolderId(drive, memberFolderId, date);
   const have = new Set(((await dList(drive, { q: `'${dateFolder}' in parents and trashed = false`, fields: "files(name)", pageSize: 1000 })).data.files ?? []).map((f) => f.name));
@@ -463,8 +472,8 @@ async function uploadEvidence(drive, memberFolderId, date, msgId, attachments) {
     const ext = (path.extname(a.filename || "") || ".jpg").toLowerCase();
     const name = a.name ?? `${msgId}-${i}${ext}`; // a.name: ảnh ghép từ tin khác (giữ id tin nguồn để idempotent)
     if (have.has(name)) continue;
-    const local = path.join(ROOT, "tmp", "chamcong", name);
-    discord("download", a.url, local);
+    const local = duongAnhTam(name);
+    await taiAnh(a.url, local);
     await dCreate(drive, { requestBody: { name, parents: [dateFolder] }, media: { mimeType: MIME_BY_EXT[ext] ?? "application/octet-stream", body: createReadStream(local) }, fields: "id" });
   }
   return `https://drive.google.com/drive/folders/${dateFolder}`;
@@ -674,7 +683,7 @@ async function setupDrive() {
 // ── sort: sắp xếp các dòng trong mỗi bảng tháng theo ngày tăng dần ───────────
 function dkey(d) { const m = String(d).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? Number(m[3] + m[2] + m[1]) : 0; }
 
-async function sortSheet(sheets, sheetId, tab, gid, schema) {
+export async function sortSheet(sheets, sheetId, tab, gid, schema) {
   const STRIDE = strideOf(schema);
   const grid = (await vGet(sheets, { spreadsheetId: sheetId, range: tab })).data.values ?? [];
   const banner = grid[0] ?? [];
@@ -728,7 +737,7 @@ async function sortAll() {
 //      • "Số ngày đi muộn" = COUNTIF(Giờ vào > 9:00)     — đi làm muộn nếu check-in sau 9:00
 //    (intern KHÔNG còn "Tổng tiền" từ 2026-07-18 — đã bỏ mọi cột tiền khỏi sheet intern.)
 //    Footer luôn được ghi lại từ dưới dòng dữ liệu cuối → tự đè footer cũ.
-async function recomputeSummary(sheets, sheetId, tab, gid, schema) {
+export async function recomputeSummary(sheets, sheetId, tab, gid, schema) {
   const STRIDE = strideOf(schema);
   const grid = (await vGet(sheets, { spreadsheetId: sheetId, range: tab })).data.values ?? [];
   const banner = grid[0] ?? [];
@@ -796,12 +805,12 @@ function deleteMsg(id) { try { discord("delete", String(id)); return true; } cat
 // ── state ────────────────────────────────────────────────────────────────────
 const getCursor = async (s, id) => (await vGet(s, { spreadsheetId: id, range: `${TAB}!A1:B2` })).data.values?.[0]?.[1] ?? null;
 const setCursor = (s, id, last) => vUpdate(s, { spreadsheetId: id, range: `${TAB}!A1:B2`, valueInputOption: "RAW", requestBody: { values: [["lastProcessedMessageId", String(last)], ["lastRunAt", new Date().toISOString()]] } });
-const getProcessed = async (s, id) => new Set(((await vGet(s, { spreadsheetId: id, range: `${TAB}!D2:D` })).data.values ?? []).map((x) => x[0]).filter(Boolean));
-async function markProcessed(s, id, ids) { const l = ids.filter(Boolean); if (l.length) await vAppend(s, { spreadsheetId: id, range: `${TAB}!D:D`, valueInputOption: "RAW", insertDataOption: "INSERT_ROWS", requestBody: { values: l.map((x) => [String(x)]) } }); }
+export const getProcessed = async (s, id) => new Set(((await vGet(s, { spreadsheetId: id, range: `${TAB}!D2:D` })).data.values ?? []).map((x) => x[0]).filter(Boolean));
+export async function markProcessed(s, id, ids) { const l = ids.filter(Boolean); if (l.length) await vAppend(s, { spreadsheetId: id, range: `${TAB}!D:D`, valueInputOption: "RAW", insertDataOption: "INSERT_ROWS", requestBody: { values: l.map((x) => [String(x)]) } }); }
 
 // ── state _rep: theo dõi tin NHẮC đã đăng (key → repMsgId) để tự XOÁ khi lỗi đã sửa ──
 const REP_TAB = "_rep";
-async function loadReps(sheets, stateId) {
+export async function loadReps(sheets, stateId) {
   try {
     const vals = (await vGet(sheets, { spreadsheetId: stateId, range: `${REP_TAB}!A2:E` })).data.values ?? [];
     const m = new Map();
@@ -816,6 +825,11 @@ async function saveReps(sheets, stateId, reps) {
   const rows = [["key", "repMsgId", "type", "date", "name"]];
   for (const [key, v] of reps) rows.push([key, v.repMsgId, v.type, v.date, v.name]);
   await vUpdate(sheets, { spreadsheetId: stateId, range: `${REP_TAB}!A1`, valueInputOption: "RAW", requestBody: { values: rows } });
+}
+// Thêm MỘT dòng _rep (đường từng tin của phiên Admin, giữ khoá ghi chung). loadReps: trùng khoá thì dòng SAU thắng;
+// lượt 00:30 `nhac` đọc vào rồi saveReps ghi lại gọn cả tab — cùng khuôn key · repMsgId · type · date · name.
+export async function appendRep(sheets, stateId, row) {
+  await vAppend(sheets, { spreadsheetId: stateId, range: `${REP_TAB}!A:E`, valueInputOption: "RAW", insertDataOption: "INSERT_ROWS", requestBody: { values: [row.map((x) => String(x ?? ""))] } });
 }
 // Đọc trạng thái vào/ra/note các NGÀY cần xét của 1 người (từ sổ) → Map<date,{inT,outT,note}>.
 async function readMemberDays(sheets, cfg, member, dates) {
@@ -861,6 +875,76 @@ function parseFlags(args) {
   return f;
 }
 
+// Từ khoá in/out — khớp bộ lọc fetch-new (lib/discord.mjs) và lệnh `nhac`.
+const TU_IN_OUT = /check\s*[-_ ]*(in|out)|\b(in|out)\b/i;
+
+// Gom ảnh theo (người, NGÀY VN gửi) từ MỌI tin có ảnh → tin chỉ-chữ mượn ảnh gửi RỜI cùng người+ngày.
+// Tên `<msgId nguồn>-<i><ext>` giữ id tin nguồn → upload idempotent.
+export function gomAnh(messages) {
+  const imgByKey = new Map();
+  for (const m of messages) {
+    if (!m.attachments?.length) continue;
+    const k = `${m.authorId}|${vnDateStr(m.timestamp)}`;
+    const arr = imgByKey.get(k) ?? [];
+    m.attachments.forEach((a, i) => { const ext = (path.extname(a.filename || "") || ".jpg").toLowerCase(); arr.push({ url: a.url, filename: a.filename, name: `${m.id}-${i}${ext}` }); });
+    imgByKey.set(k, arr);
+  }
+  return imgByKey;
+}
+
+// ── Quyết định cho MỘT tin (thuần: không I/O, không sửa đầu vào) — `run` 00:30 và phiên Admin từng tin cùng gọi.
+// m = tin đã qua bộ lọc fetch-new ({ id, authorId, content, timestamp, attachments }). flags: { only, month, year } của run.
+// Trả MỘT trong:
+//   { ket_qua: "da_xu_ly" }
+//   { ket_qua: "im", kieu: "khong-phai-nhan-su"|"ngoai-only"|"thieu-so"|"khac-thang"|"chi-anh", ly_do, danhDau? }
+//       danhDau = true (chỉ "chi-anh"): lượt quét vẫn đánh dấu đã xử lý, không react.
+//   { ket_qua: "nhac", kieu: "cham-ho"|"ngay-sai"|"syntax"|"img", loaiRep, ly_do, member, ... } — ⚠️ + đã xử lý.
+//       loaiRep = `type` lệnh `nhac` 00:30 ghi vào _rep cho tin này (chấm hộ báo chung là syntax; không có từ in/out mà có ảnh = img).
+//   { ket_qua: "ghi", recs (đã kèm postMs), member, sheetId, schema, nhacKem?: "ngay-sai"|"bu-xa" }
+//       nhacKem "ngay-sai": tin có thêm dòng ngày tương lai → lượt quét thả thêm ⚠️; "bu-xa": bù > NGUONG_BU_LUI ngày
+//       (vẫn ghi; lệnh `nhac` 00:30 nhờ xác nhận).
+export function quyetDinhTin(m, { cfg, byId, processed, flags = {} }) {
+  if (processed.has(m.id)) return { ket_qua: "da_xu_ly" };
+  const member = byId.get(m.authorId);
+  // không phải nhân viên của ta → bỏ qua im lặng
+  if (!member || (member.type !== "intern" && member.type !== "official")) return { ket_qua: "im", kieu: "khong-phai-nhan-su", ly_do: "người gửi không có trong danh sách chấm công" };
+  // --only: bỏ qua IM LẶNG y như trên — không react, không đẩy vào `newly` (con trỏ state),
+  // không tính vào `failed`. Người ngoài danh sách --only phải như thể lượt chạy này không
+  // hề tồn tại, nếu không thì một lượt backfill hẹp lại đi đánh dấu đã-xử-lý cho tin của
+  // người khác, và lượt chạy đêm sau đó sẽ bỏ sót họ.
+  if (flags.only && !flags.only.has(m.authorId)) return { ket_qua: "im", kieu: "ngoai-only", ly_do: "ngoài --only" };
+  const sheetId = cfg.roots?.[member.type]?.sheetId;
+  if (!sheetId || !member.tab) return { ket_qua: "im", kieu: "thieu-so", ly_do: "members.json thiếu sheet/tab của người này" };
+
+  // Chấm hộ nhiều người → KHÔNG ghi (ghi thì chỉ vào sổ người gửi, người kia âm thầm thiếu công).
+  const hoNhieu = chamHoNhieuNguoi(m.content, cfg);
+  if (hoNhieu) return { ket_qua: "nhac", kieu: "cham-ho", loaiRep: "syntax", ly_do: "chấm hộ nhiều người", dauHieu: hoNhieu, member };
+
+  let recs = parseRecords(m.content, m.timestamp);
+  if (flags.month != null) recs = recs.filter((r) => r.month === flags.month && (flags.year == null || r.year === flags.year));
+
+  // Ngày gõ ở TƯƠNG LAI so với lúc gửi tin: parseLine đã loại khỏi `recs` (không ghi sổ).
+  // Lượt quét chỉ thả ⚠️; LỜI NHẮC do bước `nhac` lo để nhắc 1 lần và TỰ XOÁ khi người ta sửa
+  // (dung sai 36h trước đây cho lọt ca gõ nhầm sang HÔM SAU — đúng ca 24→25/07/2026).
+  const ngayTuongLai = dongNgayTuongLai(m.content, m.timestamp);
+
+  if (!recs.length) {
+    // Cả tin chỉ có dòng ngày tương lai → không ghi gì; `nhac` sẽ nói rõ sai ở đâu.
+    if (ngayTuongLai.length) return { ket_qua: "nhac", kieu: "ngay-sai", loaiRep: "ngay-sai", ly_do: "ngày ở tương lai", ngay: ngayTuongLai[0].date, ngayTin: ngayTuongLai[0].ngayTin, member };
+    // có thể là tin tháng khác (đã lọc hết) HOẶC sai cú pháp
+    if (parseRecords(m.content, m.timestamp).length) return { ket_qua: "im", kieu: "khac-thang", ly_do: "bản ghi thuộc tháng khác (--month)" };
+    // chỉ có ảnh, không có cú pháp text → để vision xử lý riêng, KHÔNG nhắc
+    if (!m.content || !m.content.trim()) return { ket_qua: "im", kieu: "chi-anh", ly_do: "ảnh-only (cần đọc ảnh thủ công/vision)", danhDau: true, member };
+    // Sai cú pháp. Chỉ thả ⚠️; lời nhắc do bước `nhac` lo (nhắc 1 lần + TỰ XOÁ khi đã sửa).
+    const kieu = TU_IN_OUT.test(m.content || "") ? "syntax" : "img";
+    return { ket_qua: "nhac", kieu, loaiRep: kieu, ly_do: "sai cú pháp", member };
+  }
+  // recs vừa tạo bởi parseRecords → gắn postMs ở đây không đụng đầu vào.
+  for (const r of recs) r.postMs = msgMs(m.id);
+  const nhacKem = ngayTuongLai.length ? "ngay-sai" : recs.some((r) => r.buLui > NGUONG_BU_LUI) ? "bu-xa" : null;
+  return { ket_qua: "ghi", recs, member, sheetId, schema: schemaFor(member.type), ...(nhacKem && { nhacKem }) };
+}
+
 async function run(args) {
   const flags = parseFlags(args);
   const cfg = loadConfig();
@@ -883,14 +967,7 @@ async function run(args) {
   const processed = flags.noState ? new Set() : await getProcessed(sheets, stateId);
 
   // Gom ảnh theo (người, NGÀY VN gửi) từ MỌI tin có ảnh → tin chỉ-chữ mượn ảnh gửi RỜI cùng người+ngày.
-  const imgByKey = new Map();
-  for (const m of messages) {
-    if (!m.attachments?.length) continue;
-    const k = `${m.authorId}|${vnDateStr(m.timestamp)}`;
-    const arr = imgByKey.get(k) ?? [];
-    m.attachments.forEach((a, i) => { const ext = (path.extname(a.filename || "") || ".jpg").toLowerCase(); arr.push({ url: a.url, filename: a.filename, name: `${m.id}-${i}${ext}` }); });
-    imgByKey.set(k, arr);
-  }
+  const imgByKey = gomAnh(messages);
   const evCache = new Map(); // `${folderId}|${date}` → link (upload ảnh 1 lần/người/ngày)
 
   const gidCache = new Map();
@@ -899,59 +976,28 @@ async function run(args) {
   let written = 0, skippedMonth = 0, failed = 0;
 
   for (const m of messages) {
-    if (processed.has(m.id)) continue;
-    const member = byId.get(m.authorId);
-    if (!member || (member.type !== "intern" && member.type !== "official")) continue; // không phải nhân viên của ta → bỏ qua im lặng
-    // --only: bỏ qua IM LẶNG y như trên — không react, không đẩy vào `newly` (con trỏ state),
-    // không tính vào `failed`. Người ngoài danh sách --only phải như thể lượt chạy này không
-    // hề tồn tại, nếu không thì một lượt backfill hẹp lại đi đánh dấu đã-xử-lý cho tin của
-    // người khác, và lượt chạy đêm sau đó sẽ bỏ sót họ.
-    if (flags.only && !flags.only.has(m.authorId)) continue;
-    const memberSheetId = cfg.roots?.[member.type]?.sheetId;
-    if (!memberSheetId || !member.tab) continue;
-
-    // Chấm hộ nhiều người → KHÔNG ghi (ghi thì chỉ vào sổ người gửi, người kia âm thầm thiếu công).
-    const hoNhieu = chamHoNhieuNguoi(m.content, cfg);
-    if (hoNhieu) {
+    // Mọi phán quyết lấy từ quyetDinhTin (cùng hàm phiên Admin gọi cho từng tin); vòng này chỉ làm phần ghi.
+    const qd = quyetDinhTin(m, { cfg, byId, processed, flags });
+    if (qd.ket_qua === "da_xu_ly") continue;
+    if (qd.ket_qua === "im" && !qd.danhDau) { if (qd.kieu === "khac-thang") skippedMonth++; continue; } // tháng khác → bỏ qua, không nhắc
+    const { member } = qd;
+    if (qd.ket_qua === "im") { // chỉ ảnh → đánh dấu đã xử lý, im
+      if (!flags.noState) newly.push(m.id);
+      done.push({ id: m.id, member: member.name, skip: qd.ly_do });
+      continue;
+    }
+    if (qd.ket_qua === "nhac") { // ⚠️; lời nhắc do bước `nhac` lo
       failed++;
       if (!flags.quiet) react(m.id, "⚠️");
       if (!flags.noState) newly.push(m.id);
-      done.push({ id: m.id, member: member.name, skip: "chấm hộ nhiều người", dauHieu: hoNhieu, content: m.content });
+      done.push(qd.kieu === "cham-ho" ? { id: m.id, member: member.name, skip: qd.ly_do, dauHieu: qd.dauHieu, content: m.content }
+        : qd.kieu === "ngay-sai" ? { id: m.id, member: member.name, skip: qd.ly_do, ngay: qd.ngay, ngayTin: qd.ngayTin, content: m.content }
+        : { id: m.id, member: member.name, skip: qd.ly_do, content: m.content });
       continue;
     }
-
-    let recs = parseRecords(m.content, m.timestamp);
-    if (flags.month != null) recs = recs.filter((r) => r.month === flags.month && (flags.year == null || r.year === flags.year));
-
-    // Ngày gõ ở TƯƠNG LAI so với lúc gửi tin: parseLine đã loại khỏi `recs` (không ghi sổ).
-    // Ở đây chỉ thả ⚠️; LỜI NHẮC do bước `nhac` lo để nhắc 1 lần và TỰ XOÁ khi người ta sửa
-    // (dung sai 36h trước đây cho lọt ca gõ nhầm sang HÔM SAU — đúng ca 24→25/07/2026).
-    const ngayTuongLai = dongNgayTuongLai(m.content, m.timestamp);
-    if (ngayTuongLai.length && !flags.quiet) react(m.id, "⚠️");
-
-    if (!recs.length) {
-      // Cả tin chỉ có dòng ngày tương lai → không ghi gì; `nhac` sẽ nói rõ sai ở đâu.
-      if (ngayTuongLai.length) {
-        failed++;
-        if (!flags.noState) newly.push(m.id);
-        done.push({ id: m.id, member: member.name, skip: "ngày ở tương lai", ngay: ngayTuongLai[0].date, ngayTin: ngayTuongLai[0].ngayTin, content: m.content });
-        continue;
-      }
-      // có thể là tin tháng khác (đã lọc hết) HOẶC sai cú pháp
-      const all = parseRecords(m.content, m.timestamp);
-      if (all.length) { skippedMonth++; continue; }     // tin tháng khác → bỏ qua, không nhắc
-      if (!m.content || !m.content.trim()) {            // chỉ có ảnh, không có cú pháp text → để vision xử lý riêng, KHÔNG nhắc
-        if (!flags.noState) newly.push(m.id);
-        done.push({ id: m.id, member: member.name, skip: "ảnh-only (cần đọc ảnh thủ công/vision)" });
-        continue;
-      }
-      failed++;
-      // Chỉ thả ⚠️. Lời nhắc do bước `nhac` lo (nhắc 1 lần + TỰ XOÁ khi đã sửa) — tránh nhắc 2 lần.
-      if (!flags.quiet) react(m.id, "⚠️");
-      if (!flags.noState) newly.push(m.id);
-      done.push({ id: m.id, member: member.name, skip: "sai cú pháp", content: m.content });
-      continue;
-    }
+    // ghi — tin có thêm dòng ngày tương lai mang cả ⚠️ lẫn ✅.
+    if (qd.nhacKem === "ngay-sai" && !flags.quiet) react(m.id, "⚠️");
+    const { recs, sheetId: memberSheetId } = qd;
 
     const gkey = `${memberSheetId}|${member.tab}`;
     let gid = gidCache.get(gkey);
@@ -968,7 +1014,6 @@ async function run(args) {
       evCache.set(cacheKey, evByDate[d]);
     }
     for (const rec of recs) {
-      rec.postMs = msgMs(m.id);
       const up = await upsert(sheets, memberSheetId, member.tab, gid, schemaFor(member.type), rec, evByDate[rec.date]);
       written++;
       done.push({ id: m.id, member: member.name, type: rec.type, date: rec.date, time: rec.time, row: up.rowNum, action: up.action });
@@ -1034,7 +1079,7 @@ function statusOf(x) {
 }
 
 // Ngày VN (DD/MM/YYYY) của 1 timestamp ISO (UTC) — để lọc tin "hôm nay".
-function vnDateStr(ts) { const d = new Date(Date.parse(ts) + 7 * 3600000); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; }
+export function vnDateStr(ts) { const d = new Date(Date.parse(ts) + 7 * 3600000); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; }
 
 async function report({ date = null, dry = false, to = null, channel = false, today = false } = {}) {
   const cfg = loadConfig();
@@ -1231,7 +1276,7 @@ async function nhac(args) {
     }
     if (recs.length) continue;
     // Khớp bộ lọc discord.mjs (nhận cả in/out trơ) — lệch thì tin lọt vào mà không ai nhắc.
-    if (/check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(m.content || "")) {
+    if (TU_IN_OUT.test(m.content || "")) {
       issues.set(`msg|${m.id}`, { type: T.SYNTAX, target: m.id, uid: m.authorId, name: member.name, date, text: cauSaiCuPhap(member.name) });
     } else if ((m.attachments?.length ?? 0) > 0) {
       issues.set(`msg|${m.id}`, { type: T.IMG, target: m.id, uid: m.authorId, name: member.name, date, text: `${member.name} ơi, em thấy ảnh nhưng chưa có cú pháp để ghi sổ. Gõ kèm giúp em: **ngày · check in/out · giờ** nhé.` });
@@ -1329,7 +1374,7 @@ function monthsToSync(args) {
   return [{ m, y }, { m: prevM, y: prevY }];
 }
 // Đọc mọi dòng công của 1 member khớp `months`, trả bản ghi cho upsertChamCong.
-async function readMemberRowsForMonths(sheets, cfg, member, months) {
+export async function readMemberRowsForMonths(sheets, cfg, member, months) {
   const sheetId = cfg.roots?.[member.type]?.sheetId;
   if (!sheetId || !member.tab) return [];
   const schema = schemaFor(member.type), STRIDE = strideOf(schema);

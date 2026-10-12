@@ -22,6 +22,17 @@ export async function layGanDay(chat_id, limit = 100) {
   if (!Array.isArray(lo)) throw new Error(`layGanDay ${r.status}`)
   return lo
 }
+// Tin cùng kênh quanh một tin: tối đa 50 tin trước + 50 tin sau (chấm công mượn ảnh gửi rời cùng người cùng ngày).
+export async function lanCan(chat_id, msgId) {
+  idHopLe(chat_id, msgId)
+  const lo = await Promise.all(['before', 'after'].map(async (k) => {
+    const r = await may.fetchLoTin(chat_id, { [k]: msgId, limit: 50 })
+    const x = r.ok ? await r.json() : null
+    if (!Array.isArray(x)) throw new Error(`lanCan ${r.status}`)
+    return x
+  }))
+  return lo.flat()
+}
 export async function react(chat_id, msgId, emoji) { idHopLe(chat_id, msgId); return may.react(chat_id, msgId, emoji) }
 export async function unreact(chat_id, msgId, emoji) { idHopLe(chat_id, msgId); return may.unreact(chat_id, msgId, emoji) }
 export async function reply(chat_id, msgId, text, opts) { idHopLe(chat_id, msgId); return may.reply(chat_id, msgId, text, opts) }

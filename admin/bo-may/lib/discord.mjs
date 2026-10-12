@@ -11,6 +11,8 @@
 
 import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
 
 const API = "https://discord.com/api/v10";
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
@@ -91,6 +93,34 @@ function pickImageAttachments(msg) {
   });
 }
 
+// Bộ lọc + chuẩn hoá của fetch-new cho MỘT lô tin thô của REST (export để phiên Admin dùng đúng bộ lọc này cho từng tin).
+export function chuanHoaTin(all, channelId = CHANNEL_ID) {
+  return all
+    .filter((m) => !m.author?.bot)
+    .map((m) => ({
+      id: m.id,
+      authorId: m.author.id,
+      authorName: m.author.global_name || m.author.username,
+      content: messageContent(m),
+      timestamp: m.timestamp,
+      // Tin bị SỬA sau khi bot đã quét: con trỏ không đưa nó quay lại nữa → caller cần cờ này
+      // để quét lại, nếu không sổ sẽ thiếu dữ liệu dù người dùng đã sửa đúng.
+      editedAt: m.edited_timestamp ?? null,
+      jumpLink: `https://discord.com/channels/${m.guild_id ?? "@me"}/${channelId}/${m.id}`,
+      attachments: pickImageAttachments(m).map((a) => ({
+        id: a.id,
+        filename: a.filename,
+        contentType: a.content_type ?? "",
+        url: a.url,
+        size: a.size,
+      })),
+    }))
+    // Giữ tin CÓ ẢNH, HOẶC tin chỉ-chữ có từ khóa chấm công (nhiều người gửi ảnh + chữ ở 2 tin RIÊNG).
+    // Nhận cả "in"/"out" ĐỨNG RIÊNG (\b để không dính Minh/binh/xin/Linh) — phải khớp với parseLine,
+    // nếu không thì bộ đọc hiểu mà tin chẳng bao giờ tới nơi (đã xảy ra: "19/7 in 8h" bị bỏ im lặng).
+    .filter((m) => m.attachments.length > 0 || /check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(m.content || ""));
+}
+
 // ── fetch-new ────────────────────────────────────────────────────────────────
 async function fetchNew(afterId) {
   if (!TOKEN) fail("Thiếu DISCORD_BOT_TOKEN");
@@ -130,30 +160,7 @@ async function fetchNew(afterId) {
     all.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   }
 
-  const messages = all
-    .filter((m) => !m.author?.bot)
-    .map((m) => ({
-      id: m.id,
-      authorId: m.author.id,
-      authorName: m.author.global_name || m.author.username,
-      content: messageContent(m),
-      timestamp: m.timestamp,
-      // Tin bị SỬA sau khi bot đã quét: con trỏ không đưa nó quay lại nữa → caller cần cờ này
-      // để quét lại, nếu không sổ sẽ thiếu dữ liệu dù người dùng đã sửa đúng.
-      editedAt: m.edited_timestamp ?? null,
-      jumpLink: `https://discord.com/channels/${m.guild_id ?? "@me"}/${CHANNEL_ID}/${m.id}`,
-      attachments: pickImageAttachments(m).map((a) => ({
-        id: a.id,
-        filename: a.filename,
-        contentType: a.content_type ?? "",
-        url: a.url,
-        size: a.size,
-      })),
-    }))
-    // Giữ tin CÓ ẢNH, HOẶC tin chỉ-chữ có từ khóa chấm công (nhiều người gửi ảnh + chữ ở 2 tin RIÊNG).
-    // Nhận cả "in"/"out" ĐỨNG RIÊNG (\b để không dính Minh/binh/xin/Linh) — phải khớp với parseLine,
-    // nếu không thì bộ đọc hiểu mà tin chẳng bao giờ tới nơi (đã xảy ra: "19/7 in 8h" bị bỏ im lặng).
-    .filter((m) => m.attachments.length > 0 || /check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(m.content || ""));
+  const messages = chuanHoaTin(all);
 
   ok({ messages });
 }
@@ -226,8 +233,11 @@ async function send(text) {
 }
 
 // ── main ─────────────────────────────────────────────────────────────────────
-const [cmd, ...args] = process.argv.slice(2);
-try {
+// Chỉ chạy CLI khi gọi trực tiếp — import làm thư viện (chuanHoaTin) không được thoát process.
+// realpath hai phía: chạy qua đường symlink (vd ~/Bots/…) vẫn nhận là CLI — lệch là lượt 00:30 đọc kênh ra chuỗi rỗng.
+const LA_CLI = (() => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+const [cmd, ...args] = LA_CLI ? process.argv.slice(2) : [];
+if (LA_CLI) try {
   switch (cmd) {
     case "fetch-new": await fetchNew(args[0]); break;
     case "download":  await download(args[0], args[1]); break;

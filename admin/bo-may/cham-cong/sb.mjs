@@ -1,14 +1,17 @@
 // Ghi Supabase bằng service_role (bot). Khuôn bots/kho/sb.mjs — REST thuần fetch, KHÔNG thêm dependency.
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (đọc thẳng process.env, cham-cong không có config.mjs riêng).
-const URL = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-function must() { if (!URL || !KEY) throw new Error("Thiếu SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY"); }
+// Đọc LÚC GỌI, không lúc import: phiên MCP nạp bí mật (napBiMat) SAU khi đã import bộ máy.
+function must() {
+  const URL = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!URL || !KEY) throw new Error("Thiếu SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+  return { URL, KEY };
+}
 
 // resolution:
 //   "merge-duplicates"  = đè cột đã có (dùng cho DỮ LIỆU ngày cham_cong — bot là nguồn sự thật).
 //   "ignore-duplicates" = trùng khoá thì BỎ QUA (chỉ INSERT dòng mới).
 async function upsert(table, rows, onConflict, resolution = "merge-duplicates") {
-  must();
+  const { URL, KEY } = must();
   if (!rows.length) return 0;
   const r = await fetch(`${URL}/rest/v1/${table}?on_conflict=${onConflict}`, {
     method: "POST",

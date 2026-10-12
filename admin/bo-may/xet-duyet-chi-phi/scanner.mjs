@@ -143,8 +143,8 @@ export async function deleteMessage(channelId, messageId) {
 }
 // GET 1 tin / 1 trang tin (mới→cũ) — dùng chung lượt quét, --requet và adapter admin/chung/discord.mjs. Trả Response thô.
 export const fetchTin = (channelId, messageId) => fetch(`${API}/channels/${channelId}/messages/${messageId}`, H());
-export const fetchLoTin = (channelId, { before = null, limit = 100 } = {}) =>
-  fetch(`${API}/channels/${channelId}/messages?limit=${limit}${before ? `&before=${before}` : ""}`, H());
+export const fetchLoTin = (channelId, { before = null, after = null, limit = 100 } = {}) =>
+  fetch(`${API}/channels/${channelId}/messages?limit=${limit}${before ? `&before=${before}` : ""}${after ? `&after=${after}` : ""}`, H());
 
 // ── Config (channels.json) ───────────────────────────────────────────────────
 export const CHANS = JSON.parse(readFileSync(path.join(DIR, "channels.json"), "utf8"));
