@@ -70,8 +70,9 @@ const KIEU_DOC = new Set(['syntax', 'img', 'cham-ho']) // cả doc lẫn tin_thu
 const boDau = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const tenGoi = (x) => boDau(x).trim().replace(/^(anh|chi|em)\s+/, '') // "Anh Bình" → "binh"
-// Danh xưng đứng ngay trước tên, so trên chữ CÓ dấu ("ảnh" không phải "anh").
-const DANH_XUNG_TRUOC = /(?:^|[^\p{L}\p{N}])(?:(?:anh|chị|em)\s+|[ac]\.\s*)$/u
+// Danh xưng đứng ngay trước tên, so trên chữ CÓ dấu ("ảnh" không phải "anh"): anh / chị / chi / em, viết tắt a / c / e (có hay
+// không có chấm). Chỉ tính khi tên người ngay sau (nhanRaNguoi chỉ thử ở chỗ tên khớp).
+const DANH_XUNG_TRUOC = /(?:^|[^\p{L}\p{N}])(?:anh|chị|chi|em|[ace])\.?\s*$/u
 // Nhóm khai trong members.json `nhom` CHỈ khi có số đứng trước như bộ máy ("2kt", "2 kt"); số đó không thuộc ngày ("12/10 kt").
 const coNhom = (bo, bd) => new RegExp(`(?<![a-z0-9/.:-])\\d{1,2}\\s*${esc(boDau(bd))}(?![a-z0-9])`).test(bo)
 // Nhận ra một người KHÁC tác giả trong chữ: danh xưng + tên ("anh bình", "a. bình", "chị hiền"; tên so không dấu, danh xưng
@@ -202,7 +203,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
         if (!((d.ket_qua === 'nhac' && KIEU_DOC.has(d.kieu)) || (docDs && goNham)))
           throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
         if (tin_thuong && coNgayGio(m)) throw new Error(`không được bỏ qua tin ${msgId} là tin thường: chữ có ngày và giờ — đọc (doc) hoặc nhắc`)
-        return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs) : tinThuong(d, m, String(chat_id))
+        return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs, d.ket_qua === 'gan_anh' ? d.ngay : null) : tinThuong(d, m, String(chat_id))
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
       if (d.ket_qua === 'gan_anh') return ganAnh(d, m, chat_id)
@@ -215,8 +216,9 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
   }
 
   // Chuỗi ghi của bộ máy cho một tin, nhiều người được (chấm hộ đọc tay): nhom = [{ member, recs, sheetId, schema }].
-  // `sau(canhBao)` = bước phụ thêm sau khi ghi đủ (đường Bắp đọc).
-  async function ghiSo(nhom, m, raw, chat_id, nhacKem, sau) {
+  // `sau(canhBao)` = bước phụ thêm sau khi ghi đủ (đường Bắp đọc). `khongAnh`: ảnh do bước gan_anh lo — upsert không lưu ảnh,
+  // không đụng ô link.
+  async function ghiSo(nhom, m, raw, chat_id, nhacKem, sau, khongAnh = false) {
     const canhBao = []
     const tong = nhom.reduce((n, g) => n + g.recs.length, 0)
     // Mượn ảnh gửi RỜI: như run nhưng lô = ±50 tin quanh tin này (run: lô sau con trỏ). Đọc hỏng → chỉ ảnh của chính tin.
@@ -237,6 +239,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
         g.gid = await so.getGid(so.sheets, g.sheetId, g.member.tab)
         const link = {}
         for (const ngay of new Set(g.recs.map((r) => r.date))) {
+          if (khongAnh) { link[ngay] = ''; continue }
           const atts = await anhNgay(ngay)
           // Như run: Drive lỗi vẫn ghi giờ, link trống.
           try { link[ngay] = await drive.luuAnh(g.member, ngay, m.id, atts) } catch (e) { link[ngay] = ''; canhBao.push(`lưu ảnh ${ngay} lỗi, link trống: ${che(e).message}`) }
@@ -283,7 +286,9 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return ds[0]
   }
   // Mỗi lần chấm → bản ghi do CHÍNH bộ máy dựng (quyetDinhTin trên dòng gõ đúng). Kiểm hết rồi mới ghi (từ chối = 0 lần ghi).
-  async function ghiDoc(d, m, raw, chat_id, docDs) {
+  // ngayAnh: tin bộ máy báo gan_anh (ngày gửi đã có dòng) → ảnh đi ĐÚNG đường gan_anh vào ngày đó, dù có ghi giờ nào hay không
+  // (review N1/N2): lưu ảnh trước (hỏng → ném, chưa ghi gì), ô link theo ganLinkNgay (trống → điền, khác → giữ).
+  async function ghiDoc(d, m, raw, chat_id, docDs, ngayAnh = null) {
     const chu = m.content ?? ''
     if (d.kieu === 'cham-ho' && !docDs.some((x) => x.nguoi && timNguoi(x.nguoi) !== d.member)) throw new Error('tin chấm hộ phải nêu tên người được chấm (doc.nguoi)')
     const ds = [], trung = new Set()
@@ -317,15 +322,18 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       throw new Error(`${x.member.name} đã có giờ ${chieu === 'inT' ? 'vào' : 'ra'} ngày ${x.rec.date} (${cu}) — không ghi đè`)
     }
     const coSan = ds.filter((x) => x.daCo)
-    const moTa = `${moTaDoc(ds)}${coSan.length ? ` (đã có sẵn: ${moTaDoc(coSan)})` : ''}`
+    const attsAnh = ngayAnh ? anhGanAnh(m, ngayAnh) : null
+    const moTa = `${moTaDoc(ds)}${coSan.length ? ` (đã có sẵn: ${moTaDoc(coSan)})` : ''}${ngayAnh ? ` · gắn ${attsAnh.length} ảnh → ngày ${ngayAnh}` : ''}`
     if (nhap) return `sẽ ghi (Bắp đọc): ${moTa} — "${chu}"`
+    const linkAnh = ngayAnh ? await luuAnhGanAnh(d.member, ngayAnh, m, attsAnh) : null
     const nhom = [...new Map(ds.filter((x) => !x.daCo).map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
     for (const x of ds) if (!x.daCo) nhom.find((g) => g.member === x.member).recs.push(x.rec)
     const { daXong, canhBao } = await ghiSo(nhom, m, raw, chat_id, null, async (cb) => {
+      if (ngayAnh) await dienLinkGanAnh(d.member, ngayAnh, linkAnh, cb)
       await thu(() => chanNhac00h30(d, m), 'ghi _rep', cb)
       await thu(() => nhatKy({ tool: 'ghi_tin_cham_cong', pha: 'bap-doc', chat_id, message_id: String(m.id),
         doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time, da_co: Boolean(x.daCo) })) }), 'nhật ký', cb)
-    })
+    }, Boolean(ngayAnh))
     return `${daXong ? 'đã ghi' : 'đã ghi một phần'} (Bắp đọc): ${moTa}${kem(canhBao)}`
   }
 
@@ -381,20 +389,26 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
 
   // Ảnh gửi sau khi ngày đã có dòng: lưu vào ĐÚNG folder ngày như upsert (uploadEvidence, tên `<msgId>-<i><ext>`),
   // ô link: trống → điền, có rồi → giữ (ganLinkNgay); rồi ✅ + đã xử lý. Không đổi giờ, không sắp/tổng/Supabase (dòng không đổi).
-  async function ganAnh(d, m, chat_id) {
-    const { member, ngay } = d
-    const atts = cc.gomAnh([m]).get(`${m.authorId}|${ngay}`) ?? []
-    const tomTat = `${member.name} · ${atts.length} ảnh → ngày ${ngay} (tin ${m.id})`
-    if (nhap) return `sẽ gắn ảnh: ${tomTat}`
-    // Lưu ảnh là việc chính: hỏng → ném (chưa ghi gì, gọi lại được).
+  const anhGanAnh = (m, ngay) => cc.gomAnh([m]).get(`${m.authorId}|${ngay}`) ?? []
+  // Lưu ảnh là việc chính: hỏng → ném (chưa ghi gì, gọi lại được).
+  async function luuAnhGanAnh(member, ngay, m, atts) {
     const link = await drive.luuAnh(member, ngay, m.id, atts)
     if (!link) throw new Error(`không gắn được ảnh tin ${m.id}: người này chưa có thư mục ảnh trong members.json`)
+    return link
+  }
+  const dienLinkGanAnh = (member, ngay, link, canhBao) => thu(async () => {
+    const kq = await so.ganLink(member, ngay, link)
+    if (kq === 'giu-link-cu') canhBao.push('ảnh đã lưu vào thư mục, ô link đã có')
+    else if (kq === 'khong-co-dong') canhBao.push('ảnh đã lưu vào thư mục, nhưng ngày đó không còn dòng để điền link')
+  }, 'điền link', canhBao)
+  async function ganAnh(d, m, chat_id) {
+    const { member, ngay } = d
+    const atts = anhGanAnh(m, ngay)
+    const tomTat = `${member.name} · ${atts.length} ảnh → ngày ${ngay} (tin ${m.id})`
+    if (nhap) return `sẽ gắn ảnh: ${tomTat}`
+    const link = await luuAnhGanAnh(member, ngay, m, atts)
     const canhBao = []
-    await thu(async () => {
-      const kq = await so.ganLink(member, ngay, link)
-      if (kq === 'giu-link-cu') canhBao.push('ảnh đã lưu vào thư mục, ô link đã có')
-      else if (kq === 'khong-co-dong') canhBao.push('ảnh đã lưu vào thư mục, nhưng ngày đó không còn dòng để điền link')
-    }, 'điền link', canhBao)
+    await dienLinkGanAnh(member, ngay, link, canhBao)
     await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅', canhBao)
     await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu đã xử lý', canhBao)
     return `đã gắn ảnh: ${tomTat}${kem(canhBao)}`

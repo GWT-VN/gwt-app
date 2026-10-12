@@ -20,7 +20,7 @@ Tin bộ máy KHÔNG đọc được (`nhac`): bạn tự đọc lại tin trư�
 |---|---|
 | `ghi` | `ghi_tin_cham_cong`. Có `nhac_kem` (`ngay-sai` hoặc `bu-xa`) vẫn chỉ ghi; lượt 00:30 tự nhắc phần đó. |
 | `gan_anh` không có `chu` | `ghi_tin_cham_cong`: ảnh gửi sau được gắn vào ngày đã có dòng. |
-| `gan_anh` có `chu` | Chữ trông như dòng vào/ra gõ nhầm (vd `12/10 check ou 17h`) → đọc như mục "Tin bộ máy không đọc được": đọc chắc → `ghi_tin_cham_cong(…, doc)` (ghi giờ + gắn ảnh); không phải chấm công → `ghi_tin_cham_cong` không `doc` (chỉ gắn ảnh như cũ). |
+| `gan_anh` có `chu` | Chữ trông như dòng vào/ra gõ nhầm (vd `12/10 check ou 17h`) → đọc như mục "Tin bộ máy không đọc được": đọc chắc → `ghi_tin_cham_cong(…, doc)` (ghi giờ + gắn ảnh; giờ đã có đúng thì chỉ gắn ảnh); không phải chấm công → `ghi_tin_cham_cong` không `doc` (chỉ gắn ảnh như cũ). `doc` bị từ chối (vd đã có giờ khác) → gọi `ghi_tin_cham_cong` KHÔNG `doc` để ảnh vẫn được gắn như cũ. |
 | `nhac` kiểu `syntax`, `img`, `cham-ho` | Đọc lại tin (mục "Tin bộ máy không đọc được") TRƯỚC khi nhắc. |
 | `nhac` kiểu `ngay-sai` | Viết `loi_nhan` (mục "Lời nhắc") → `nhac_sua_cham_cong`. |
 | `im`, `da_xu_ly` | Im lặng. |
@@ -43,7 +43,8 @@ lại đúng lệnh đó một lần (lần chấm đã ghi đúng giờ đượ
    như (2). Vẫn không ra → nhắc như mục "Lời nhắc" (`nhac_sua_cham_cong`).
 
 Luật đọc (lệnh tự kiểm; từ chối thì xem lý do):
-- Từ chối vì đã ghi rồi (`… đã có giờ vào/ra ngày … — không ghi đè`, bộ máy báo `da_xu_ly`) → im lặng, không nhắc.
+- Từ chối vì đã ghi rồi (`… đã có giờ vào/ra ngày … — không ghi đè`, bộ máy báo `da_xu_ly`) → im lặng, không nhắc (tin
+  `gan_anh` thì gọi `ghi_tin_cham_cong` không `doc` để gắn ảnh — xem bảng trên).
 - Từ chối vì chữ không khớp (`không có trong chữ`, `không thấy … trong chữ`, ngày tương lai, bù xa…) → nhắc như mục "Lời
   nhắc" — chỉ nhắc khi bạn thật sự không hiểu được tin.
 - Ngày và giờ PHẢI có trong chữ của tin (`9h` = `9:00`). Ảnh chỉ để xác nhận vào/ra; KHÔNG lấy ngày hay giờ từ ảnh.
@@ -51,7 +52,8 @@ Luật đọc (lệnh tự kiểm; từ chối thì xem lý do):
   giờ đó thì coi là xong.
 - Ngày tương lai hoặc bù xa hơn 7 ngày: lệnh từ chối — để luật của bộ máy lo.
 - **Chấm hộ** (`cham-ho`, vd 2 kỹ thuật ở văn phòng khác — Dũng chốt 2026-10-12): mỗi người được chấm phải ghi `nguoi`, và
-  người đó phải có trong chữ bằng danh xưng + tên (`anh bình`, `a. bình`, `chị hiền`, `c. hiền`, `em …`; tên trơn như `bình`
+  người đó phải có trong chữ bằng danh xưng + tên (`anh bình`, `a. bình`, `a bình`, `chị hiền`, `chi hien`, `c. hiền`, `e bình`;
+  danh xưng không dấu được, nhưng `ảnh` không phải `anh`; tên trơn như `bình`
   không đủ — `bình thường`, `như mọi ngày`, `ảnh như` không phải tên), hoặc tin dùng nhóm khai trong danh sách kèm số
   (`2kt`, `2 kt` = Anh Bình + Anh Linh; `kt` trơn không tính). Người gửi tự chấm cho mình thì không cần `nguoi`.
   Không biết chắc là ai → nhắc, không đoán.

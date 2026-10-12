@@ -566,10 +566,12 @@ test('chấm hộ tên trùng từ thường: doc cho Anh Như trên "như mọi
 test('I1: gan_anh mà chữ có ngày + giờ (gõ nhầm, vd "12/10 check ou 17h") → xem trả chu; doc được nhận: ghi giờ ra + ảnh vào thư mục ngày; không doc → gan_anh như cũ', async () => {
   const t = moi(tin('12/10 check ou 17h'), { coDong: true })
   assert.deepEqual(await t.c.xem(KENH, ID), { ket_qua: 'gan_anh', ten: 'An', ngay: '12/10/2026', so_anh: 1, chu: '12/10 check ou 17h' })
-  assert.equal(await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), 'đã ghi (Bắp đọc): check-out 17:00 ngày 12/10')
-  assert.deepEqual(ten(t).filter((x) => x !== 'getGid'), DOC_XONG)
-  const up = t.goi.find((g) => g[0] === 'upsert'); assert.deepEqual([up[6].type, up[6].time, up[7]], ['checkout', '17:00', 'https://drive/d'])
-  assert.deepEqual(t.anh.map((a) => [a[0].imageFolderId, a[1], a[2]]), [['F', '12/10/2026', ID]]) // ảnh vào thư mục ngày như gan_anh
+  assert.equal(await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), 'đã ghi (Bắp đọc): check-out 17:00 ngày 12/10 · gắn 1 ảnh → ngày 12/10/2026')
+  // ảnh theo ĐÚNG đường gan_anh (lưu thư mục ngày gửi, rồi ganLink: trống → điền, khác → giữ) — upsert KHÔNG đụng ô link (N1/N2)
+  assert.deepEqual(ten(t).filter((x) => x !== 'getGid'), ['upsert', 'react', 'markProcessed', 'ganLink', 'appendRep', 'nhatKy', 'sortSheet', 'recomputeSummary', 'dongBoNguoi'])
+  const up = t.goi.find((g) => g[0] === 'upsert'); assert.deepEqual([up[6].type, up[6].time, up[7]], ['checkout', '17:00', ''])
+  assert.deepEqual(t.goi.find((g) => g[0] === 'ganLink').slice(1), [cfg.members[0], '12/10/2026', 'https://drive/d'])
+  assert.deepEqual(t.anh.map((a) => [a[0].imageFolderId, a[1], a[2], a[3].map((x) => x.name)]), [['F', '12/10/2026', ID, [`${ID}-0.jpg`]]])
   assert.deepEqual(t.goi.find((g) => g[0] === 'appendRep')[2], [`msg|${ID}`, '', 'img', '12/10/2026', 'An'])
   // không doc → gan_anh y như cũ
   const t2 = moi(tin('12/10 check ou 17h'), { coDong: true }); assert.match(await t2.c.ghi(KENH, ID), /^đã gắn ảnh/); assert.ok(!ten(t2).includes('upsert'))
@@ -596,3 +598,34 @@ test('M7: tin_thuong bị từ chối khi chữ có cả ngày lẫn giờ (là 
     const t = moi(tin(noi), { cfgX: cfgHo() }); await assert.rejects(t.c.ghi(KENH, ID, { tin_thuong: true }), /có ngày và giờ/, noi); assert.equal(t.goi.length, 0)
   }
 })
+
+// ── Fix round 3 ─────────────────────────────────────────────────────────────
+test('N1: chữ đúng gửi trước, ảnh kèm chú thích gõ nhầm gửi sau (giờ đã có) → ảnh VẪN vào thư mục ngày + link như gan_anh, không ghi trùng giờ, ✅ + đã xử lý', async () => {
+  const t = moi(tin('12/10 check ou 17h'), { coDong: true, gio: { 'An|12/10/2026': { inT: '8:00', outT: '17:00' } } })
+  assert.equal(await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }),
+    'đã ghi (Bắp đọc): check-out 17:00 ngày 12/10 (đã có sẵn: check-out 17:00 ngày 12/10) · gắn 1 ảnh → ngày 12/10/2026')
+  assert.ok(!ten(t).includes('upsert'))
+  assert.deepEqual(t.anh.map((a) => [a[0].imageFolderId, a[1], a[2]]), [['F', '12/10/2026', ID]])
+  assert.deepEqual(ten(t), ['react', 'markProcessed', 'ganLink', 'appendRep', 'nhatKy'])
+  // nháp: 0 lần ghi, không lưu ảnh
+  const t2 = moi(tin('12/10 check ou 17h'), { coDong: true, che_do: 'nhap', gio: { 'An|12/10/2026': { outT: '17:00' } } })
+  assert.match(await t2.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), /^sẽ ghi \(Bắp đọc\): .* · gắn 1 ảnh → ngày 12\/10\/2026 — "12\/10 check ou 17h"$/)
+  assert.deepEqual([t2.goi, t2.anh], [[], []])
+})
+test('N2: gan_anh + doc — ô link theo luật ganLinkNgay: link khác → giữ (lưu ý), không ghi đè qua upsert; lưu ảnh hỏng → ném, chưa ghi gì', async () => {
+  const t = moi(tin('12/10 check ou 17h'), { coDong: true, linkKq: 'giu-link-cu' })
+  assert.match(await t.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), /lưu ý: ảnh đã lưu vào thư mục, ô link đã có$/)
+  assert.equal(t.goi.find((g) => g[0] === 'upsert')[7], '')
+  const t2 = moi(tin('12/10 check ou 17h'), { coDong: true }); t2.c = taoChamCong({ discord: { layTin: async () => tin('12/10 check ou 17h'), lanCan: async () => [], react: async () => {} },
+    so: { getProcessed: async () => new Set(), ngayDaCo: async () => true, gioNgay: async () => undefined, upsert: async (...a) => t2.goi.push(['upsert', ...a]) },
+    drive: { luuAnh: async () => { throw new Error('drive 500') } }, cfg, che_do: 'that', now: NOW, nhatKy: async () => {} })
+  await assert.rejects(t2.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), /drive 500/); assert.equal(t2.goi.length, 0)
+})
+test('N5: danh xưng không dấu (anh/chi/em, a/c/e có hay không có chấm) chỉ khi đứng ngay trước tên; "ảnh như" vẫn không', () => {
+  const HIEN = { name: 'Chị Hiền', tab: 'Chị Hiền' }
+  for (const [chu, mem] of [['chi hien vào 8h', HIEN], ['c hien vào 8h', HIEN], ['a bình in 8h', BINH], ['e bình in 8h', BINH], ['E. Bình in 8h', BINH], ['anh binh 8h', BINH]])
+    assert.equal(nanRa(chu, mem), true, chu)
+  for (const [chu, mem] of [['12/10 ảnh như hôm qua 8h', NHU], ['chi tiết bình thường', BINH], ['ca bình 8h', BINH], ['chi 8h', HIEN]])
+    assert.equal(nanRa(chu, mem), false, chu)
+})
+const nanRa = (chu, mem) => nhanRaNguoi(chu, mem)
