@@ -3,6 +3,7 @@
 // Chặn: sửa tin, tải tệp, đính kèm file (plugin tự đọc file trên máy, lách deny Read — vd file token), mention
 // (<@người>, <@&role>, @everyone, @here). Lời nhắc tag tác giả đi qua lệnh nhac_sua_* (REST, chỉ ping đúng tác giả).
 // FAIL-CLOSED: input hỏng hay hook tự lỗi đều exit 2.
+// Lớp thứ hai: bot-settings.json đã deny mọi công cụ plugin Discord (final I3) — hook giữ để chặn nếu ai đó mở lại allow.
 import { pathToFileURL } from 'node:url'
 import { ghiNhatKy } from './nhat-ky.mjs'
 

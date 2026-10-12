@@ -61,13 +61,20 @@ test('bí mật ngoài cwd bị chặn cả Read lẫn Grep: token Discord Admin
     for (const cong of ['Read', 'Grep']) assert.ok(biChan(f, cong), `${cong} ${f} chưa bị chặn`)
 })
 
-test('allow: inbox + 3 lệnh plugin + mcp__admin__* — không có gì khác (không Bash/Write/Edit/Web*)', () => {
+test('allow: inbox + mcp__admin__* — không có gì khác (không plugin Discord, không Bash/Write/Edit/Web*)', () => {
   assert.ok(allow.includes(INBOX))
-  for (const t of ['reply', 'react', 'fetch_messages']) assert.ok(allow.includes(P + t), t)
-  const la = allow.filter((x) => x !== INBOX && !x.startsWith('mcp__admin__') && !['reply', 'react', 'fetch_messages'].map((t) => P + t).includes(x))
-  assert.deepEqual(la, [])
+  assert.deepEqual(allow.filter((x) => x !== INBOX && !x.startsWith('mcp__admin__')), [])
   for (const x of allow) assert.doesNotMatch(x, /^(Bash|Write|Edit|NotebookEdit|Web|PowerShell|Agent|Skill)/)
   assert.equal(S.permissions.defaultMode, 'dontAsk')
+})
+
+test('plugin Discord không được ghi/đọc kênh (final I3): không allow mcp__plugin_discord_discord__*, deny tường minh reply/react/fetch_messages', () => {
+  assert.deepEqual(allow.filter((x) => x.startsWith(P)), [])
+  for (const t of ['reply', 'react', 'fetch_messages']) assert.ok(deny.includes(P + t), `thiếu deny ${t}`)
+  // Lời dặn không được bảo Claude gọi công cụ plugin (mọi I/O Discord đi qua lệnh admin)
+  const cl = doc('bot', 'CLAUDE.md')
+  assert.doesNotMatch(cl, /trừ khi lời dặn bảo/)
+  for (const f of [['so-quy', 'huong-dan.md'], ['cham-cong', 'huong-dan.md']]) assert.doesNotMatch(doc(...f), /mcp__plugin_discord|fetch_messages|`(reply|react)`/, f.join('/'))
 })
 
 test('deny đủ mục bắt buộc', () => {

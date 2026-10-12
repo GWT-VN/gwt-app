@@ -2,9 +2,6 @@
   "permissions": {
     "defaultMode": "dontAsk",
     "allow": [
-      "mcp__plugin_discord_discord__reply",
-      "mcp__plugin_discord_discord__react",
-      "mcp__plugin_discord_discord__fetch_messages",
       "mcp__admin__xem_tin_quy",
       "mcp__admin__ghi_tin_quy",
       "mcp__admin__nhac_sua_quy",
@@ -16,6 +13,9 @@
       "Read(//Users/*/.claude/channels/discord-admin/inbox/**)"
     ],
     "deny": [
+      "mcp__plugin_discord_discord__reply",
+      "mcp__plugin_discord_discord__react",
+      "mcp__plugin_discord_discord__fetch_messages",
       "mcp__plugin_discord_discord__edit_message",
       "mcp__plugin_discord_discord__download_attachment",
       "WebFetch",
