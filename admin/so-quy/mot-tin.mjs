@@ -14,6 +14,13 @@ const CUA_SUA_MS = 7 * 86400000
 const THIEU_TIEN_TO = 'kênh Trang: thiếu tiền tố'
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
+// Đè phải KHỚP chữ trong tin (review I1 — Claude/tin nhắn không tin được, luật ở lệnh chứ không ở lời dặn).
+// quy: tin chứa NGUYÊN cụm, chỉ rơi dấu thanh. Bỏ dấu thanh nhưng GIỮ dấu mũ/móc: chữ có mũ/móc thì phải đúng
+// mũ/móc của từ gốc ("tâm" là từ đúng chính tả khác → "trung tâm ứng dụng" không phải "tạm ứng").
+const CUM_QUY = { tamung: /(?<!\p{L})tam\s*[uư]ng(?!\p{L})/u, tienmat: /(?<!\p{L})ti[eê]n\s*m[aă]t(?!\p{L})/u }
+const boThanh = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300\u0301\u0303\u0309\u0323]/g, '').normalize('NFC').toLowerCase()
+// loai: tin MỞ ĐẦU bằng thu/chi dính liền "-" hoặc "." (dạng bộ máy không đọc) — chữ đó phải đúng loai đè.
+const TIEN_TO_DINH = /^\s*(thu|chi)[-.]/i
 
 export const phuThuocSoQuyThat = () => ({ discord: discordThat, books: booksThat, drive: { luuAnh: luuAnhChungTu }, mirror: mirrorThat })
 
@@ -84,7 +91,11 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       if (loai != null) {
         if (!['thu', 'chi'].includes(loai) || !item.cfg.loaiTuTienTo || k.loai !== 'nhac' || !k.reason.startsWith(THIEU_TIEN_TO))
           tuChoi('không được đè', msgId, `đè thu/chi chỉ cho kênh Trang khi bộ máy báo thiếu tiền tố (bộ máy: ${k.reason ?? k.loai})`)
-        const ban = { ...item, content: `${loai}: ${item.content}` }
+        const tt = String(item.content ?? '').match(TIEN_TO_DINH)
+        if (tt?.[1].toLowerCase() !== loai)
+          tuChoi('không được đè', msgId, `tin không mở đầu bằng "${loai}-" / "${loai}." — đè thu/chi chỉ khi tin tự ghi đúng chữ đó`)
+        // Thay tiền tố dính bằng tiền tố chuẩn (không nối thêm) — diễn giải khỏi mang "chi."
+        const ban = { ...item, content: item.content.replace(TIEN_TO_DINH, `${loai}: `) }
         const k2 = quyetDinh(ban, { payers: PAYERS })
         // Tiền tố đứng TRƯỚC ngày ghi bù đầu tin ("6/8: …") làm parser bỏ ngày đó → sai ngày im lặng. Không đè, để người sửa tin.
         if (k2.loai === 'ghi' && k2.p.ngay !== parseEntry(item).ngay)
@@ -93,6 +104,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       }
       if (!['ghi', 'reply_chung_tu', 'thieu_anh'].includes(k.loai)) tuChoi('không ghi được', msgId, k.reason ?? `bộ máy báo "${k.loai}"`)
       if (quy && k.loai !== 'ghi') tuChoi('không được đè', msgId, `bộ máy báo "${k.loai}" — đè quỹ chỉ áp cho khoản ghi được`)
+      if (quy && !CUM_QUY[quy]?.test(boThanh(item.content))) tuChoi('không được đè', msgId, `tin không có cụm quỹ khớp "${quy}" — đè quỹ chỉ khi tin tự ghi cụm đó`)
       const canhBao = []
 
       if (k.loai === 'ghi') {
