@@ -8,6 +8,8 @@
 # mở được Keychain (claude). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh admin/mac/cai-launchd.sh go
 #   Xem trước: zsh admin/mac/cai-launchd.sh --in   (in 4 plist ra stdout; không ghi file, không đụng launchctl)
+#   Chỉ phiên: zsh admin/mac/cai-launchd.sh --chi-phien  (giai đoạn NHÁP: chỉ watchdog, gỡ 3 job nếu đã cài — GitHub vẫn
+#              chạy job; cài 3 job CHỈ sau khi đã `gh workflow disable` bots-so-tien + bots-cham-cong). Ghép được với --in.
 ADMIN="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 NHAN=(com.gwt.admin.watchdog com.gwt.admin.soquy com.gwt.admin.soquy-bu com.gwt.admin.chamcong)
@@ -36,19 +38,23 @@ $(lich "$ky")
   <key>StandardErrorPath</key><string>$ADMIN/logs/$nhan.log</string>
 </dict></plist>" > "$ra"
 }
-IN=; [[ $1 == --in ]] && IN=1
+IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; (( ${@[(Ie)--chi-phien]} )) && CHI=1
+GO=; [[ $1 == go ]] && GO=1
 if [[ -z $IN ]]; then
   mkdir -p "$LA" "$ADMIN/logs"
   for n in $NHAN; do
     launchctl bootout "$U/$n" 2>/dev/null
-    [[ $1 == go ]] && rm -f "$LA/$n.plist"
+    [[ $GO || ( $CHI && $n != com.gwt.admin.watchdog ) ]] && rm -f "$LA/$n.plist"
   done
-  if [[ $1 == go ]]; then echo "Đã gỡ các lịch của phiên Admin."; exit 0; fi
+  if [[ $GO ]]; then echo "Đã gỡ các lịch của phiên Admin."; exit 0; fi
 fi
 viet com.gwt.admin.watchdog 600          true  /bin/zsh "$ADMIN/mac/watchdog.sh"
+if [[ $CHI ]]; then NHAN=(com.gwt.admin.watchdog)
+else
 viet com.gwt.admin.soquy    lich:20:30   false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy
 viet com.gwt.admin.soquy-bu lich:8-20:00 false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy-bu
 viet com.gwt.admin.chamcong lich:0:30    false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" chamcong
+fi
 [[ $IN ]] && exit 0
 for n in $NHAN; do
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }

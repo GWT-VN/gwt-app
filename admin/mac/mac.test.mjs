@@ -35,8 +35,8 @@ test('chỉ đụng phiên/nhãn/thư mục của Admin — không lẫn Bắp (
 })
 
 // ── cai-launchd.sh ────────────────────────────────────────────────────────────────────────────────────────────────
-function lichIn() {
-  const ra = execFileSync('zsh', [join(MAC, 'cai-launchd.sh'), '--in'], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'h-')) } })
+function lichIn(...them) {
+  const ra = execFileSync('zsh', [join(MAC, 'cai-launchd.sh'), '--in', ...them], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'h-')) } })
   const d = mkdtempSync(join(tmpdir(), 'pl-')), ds = {}
   ra.split(/(?=<\?xml)/).filter((x) => x.trim()).forEach((x, i) => {
     const f = join(d, `${i}.plist`); writeFileSync(f, x)
@@ -62,6 +62,12 @@ test('cai-launchd --in: đúng 4 nhãn, lịch có phút, plist hợp lệ, gọ
     assert.deepEqual(p.ProgramArguments, ['/bin/zsh', join(realpathSync(ADMIN), 'mac', 'chay-dinh-ky.sh'), job])
     assert.equal(p.StandardOutPath, join(realpathSync(ADMIN), 'logs', `com.gwt.admin.${job}.log`))
   }
+})
+
+test('cai-launchd --chi-phien (final I2): giai đoạn nháp chỉ cài watchdog, KHÔNG job định kỳ nào; thứ tự cờ không quan trọng', () => {
+  assert.deepEqual(Object.keys(lichIn('--chi-phien')), ['com.gwt.admin.watchdog'])
+  const ra = execFileSync('zsh', [join(MAC, 'cai-launchd.sh'), '--chi-phien', '--in'], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'h-')) } })
+  assert.equal((ra.match(/<key>Label<\/key>/g) || []).length, 1); assert.doesNotMatch(ra, /chay-dinh-ky/)
 })
 
 test('cai-launchd: 4 dòng lịch đúng như brief (regex, khuôn Bắp)', () => {

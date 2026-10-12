@@ -240,3 +240,21 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
   chớp: pool tự bỏ kết nối hỏng và dùng kết nối mới, không cần làm gì. Truy vấn quá 20 giây (TCP nửa mở) bị cắt, 2 giây sau thử lại.
 - Quyền: vào màn = vai `work_user`; thực nhận/phí Shopee = vai `tai_chinh` (worker đọc `staff.roles` lúc nhận việc, truyền
   env `TRO_LY_TAI_CHINH` cho MCP — Claude không đổi được).
+
+## Phiên Admin — sổ quỹ + chấm công (từ 2026-10-12) — spec `docs/superpowers/specs/2026-10-12-bot-admin-so-quy-cham-cong-design.md`
+
+Lịch launchd: `zsh admin/mac/cai-launchd.sh` (4 nhãn `com.gwt.admin.*`: watchdog + 3 job sổ quỹ 20:30 / mỗi giờ / chấm công 00:30).
+Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
+
+- **Nháp = chỉ phiên.** Giai đoạn `admin.che-do` = `nhap` (hoặc không có file): `zsh admin/mac/cai-launchd.sh --chi-phien` —
+  chỉ cài watchdog, gỡ 3 job nếu lỡ cài. GitHub vẫn chạy job như cũ. Lý do: job trên Mac ghi sổ THẬT (không theo `che_do`),
+  chạy song song GitHub là hai bên cùng quét-ghi, không chung khoá → nhân đôi dòng, hai báo cáo cuối ngày.
+- **Chuyển hẳn (theo đúng thứ tự):**
+  1. Ở repo GWT-Admin-Portal: `gh workflow disable bots-so-tien.yml` và `gh workflow disable bots-cham-cong.yml`. Phải
+     *disable* chứ không chỉ bỏ `schedule`: disable chặn luôn `workflow_dispatch` (nút chạy tay + Edge Function
+     `chay-so-quy` / `chay-cham-cong` gọi nó). Runner GitHub không giữ được khoá của Mac.
+  2. Rồi mới `zsh admin/mac/cai-launchd.sh` (đủ 4 nhãn) và ghi `that` vào `~/Bots/.secrets/admin.che-do`, `tmux kill-session -t admin`.
+- **Không được chạy song song với phiên/job Admin:** `bots-cham-cong-backfill.yml` (chạy → sort → tổng mọi tab) và
+  `bots-so-quy-mirror.yml` (Supabase xoá → chèn). Disable cả hai, hoặc chỉ chạy "dưới khoá": GitHub không lấy được khoá
+  Mac (`~/Bots/.khoa/admin-ghi`), nên nghĩa là tắt hết bên ghi trên Mac trong lúc chạy — `zsh admin/mac/stop-bot.sh` +
+  `zsh admin/mac/cai-launchd.sh go` → chạy workflow, đợi xong → `zsh admin/mac/cai-launchd.sh`.
