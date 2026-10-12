@@ -49,6 +49,7 @@ Chi tiết từng điểm ở file quy cách; tóm tắt:
 - **Chấm công:** file theo nhóm, tab theo người, khối tháng xếp ngang, cột theo `schemaFor` (có "Chi tiết chấm", "Gửi ảnh
   trễ"); state sheet: con trỏ `Sheet1!A1:B2`, danh sách đã xử lý `Sheet1!D`, tab `_rep` của lệnh nhắc; ảnh
   `<Tên>/<MM-YYYY>/<DD/MM/YYYY>/`.
+- **Chấm công — đồng bộ Supabase (R4):** sau mỗi lần ghi, đồng bộ Supabase riêng người vừa ghi (tháng hiện tại).
 - **Supabase:** `cashbook_entry` (mirror full-refresh theo cặp quỹ/sổ), `cham_cong` (upsert), `cham_cong_nguoi`
   (ignore-duplicates — không đè tên Portal đã sửa).
 - **Portal đang dựa vào:** ô Ghi chú (cột M) là nơi Portal **nối** mã phiếu DNTT theo **số dòng** → bot mới **không
@@ -70,7 +71,7 @@ launchd đúng giờ (không qua Claude) ─▶ 20:30 lượt sổ quỹ đầy 
 - **Danh tính:** GWT Admin Bot (`1526543573841870848`) — người dùng không thấy đổi. Token ở thư mục Discord riêng
   `~/.claude/channels/discord-admin/` (tách khỏi Bắp và NP). Phiên chạy như Bắp/NP: tmux + watchdog, `--tools Read`,
   settings chỉ allow `mcp__admin__*`.
-- **Bộ máy = code hiện hành chép sang** (`scanner.mjs`, `books.mjs`, `drive.mjs`, `report.mjs`, `mirror*.mjs`,
+- **Bộ máy = code hiện hành chép sang `admin/bo-may/`** (`scanner.mjs`, `books.mjs`, `drive.mjs`, `report.mjs`, `mirror*.mjs`,
   `chamcong.mjs`, `sb.mjs`, `lib/`) và tách ra hàm theo **từng tin** (hiện chỉ có vòng lặp quét cả kênh). Bộ test hiện có
   (`test-parser.mjs` ~220 ca, `test-ngay.mjs`, `mirror-map.test.mjs`) chép theo, phải xanh nguyên vẹn (trừ ca ngày UTC, §8).
 
@@ -81,13 +82,20 @@ admin/
   mcp.mjs               router: TINH_NANG = { 'so-quy', 'cham-cong' } — chỉ nạp
   tinh-nang.test.mjs    test hợp đồng (§9)
   chung/                discord.mjs (REST) · google.mjs (auth ai@gwt.vn) · supabase.mjs
-  so-quy/               bo-may/ (code hiện hành chép sang, giữ tên file) · lenh.mjs (dangKy) · dinh-ky.mjs (20:30)
-                        huong-dan.md · *.test.mjs · channels.json (chép nguyên)
-  cham-cong/            bo-may/ · lenh.mjs · dinh-ky.mjs (00:30) · huong-dan.md · *.test.mjs · members.json (chép nguyên)
+  bo-may/               (R1) code hiện hành chép sang, giữ tên file và đường dẫn tương đối gốc — vì `scanner.mjs` và
+                        `chamcong.mjs` dùng đường dẫn tương đối:
+    xet-duyet-chi-phi/  bộ máy sổ quỹ (`scanner.mjs`, `books.mjs`, `drive.mjs`, `report.mjs`, `mirror*.mjs`)
+    cham-cong/          bộ máy chấm công (`chamcong.mjs`, `sb.mjs`)
+    lib/                dùng chung
+  so-quy/               lenh.mjs (dangKy) · dinh-ky.mjs (20:30 + mỗi giờ) · huong-dan.md · *.test.mjs · channels.json (chép nguyên)
+  cham-cong/            lenh.mjs · dinh-ky.mjs (00:30) · huong-dan.md · *.test.mjs · members.json (chép nguyên)
   bot/                  CLAUDE.md (phần chung + nạp @../so-quy/huong-dan.md @../cham-cong/huong-dan.md) · bot-settings.json · hooks/
 ```
 
 ## 6. Luồng một tin
+
+Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính năng (R5): `xem_tin_quy` · `ghi_tin_quy` · `nhac_sua_quy` ·
+`tin_chua_xu_ly_quy` và `xem_tin_cham_cong` · `ghi_tin_cham_cong` · `nhac_sua_cham_cong` · `tin_chua_xu_ly_cham_cong`.
 
 1. Tin tới → phiên nhận ngay → Claude gọi `xem_tin(chat_id, message_id)` của tính năng theo kênh. Lệnh **tự đọc lại tin
    gốc** và chạy **bộ máy ở chế độ chỉ tính** (không ghi): trả `ket_qua` ∈ `ghi` · `nhac` (⚠️ + lý do + câu mẫu) ·
@@ -107,12 +115,16 @@ admin/
    chỉ dùng để chọn quỹ; trạng thái hoá đơn vẫn theo luật 3 trạng thái (Claude không gán Có).
 4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Không nới luật (thiếu ngày, từ khoá không phải tiếng Anh…
    vẫn là ⚠️ — Claude giải thích cách gõ đúng). Sau mỗi lần ghi, chạy `sort` + `totals` **riêng tab người đó** để dòng tổng
-   cuối khối tháng không lệch tới 00:30. Ghi con trỏ / danh sách đã xử lý của state sheet như lượt quét cũ.
+   cuối khối tháng không lệch tới 00:30. Đồng bộ Supabase riêng người vừa ghi (tháng hiện tại, R4) — nút Portal thành
+   no-op nên không còn đường nào làm việc này trong ngày. Ghi con trỏ / danh sách đã xử lý của state sheet như lượt quét cũ.
 5. **Không có:** sửa khoản đã ✅ (quy cách hiện hành không có — nhờ người quản lý sửa Sheet), xoá dòng, đọc số từ ảnh,
    tự cộng nhiều số. Reply vào khoản vẫn theo luật hiện hành: reply kèm ảnh của người thanh toán (`_payers`) = chứng từ
    thanh toán đính vào thư mục giao dịch gốc; reply có số tiền → ⚠️ "gửi tin mới".
 6. **Bot tắt / khởi động lại:** prompt "Quét bù" → `tin_chua_xu_ly` (tin sau con trỏ, chưa có trong `_state`/`_rep`) →
    xử lý từng tin như trên.
+
+Mọi lần ghi giữ khoá chung (R3): một khoá thư mục `~/Bots/.khoa/admin-ghi` (mkdir nguyên tử, khoá > 20 phút coi là chết)
+bao mọi lần ghi của MCP và mọi job launchd. MCP chờ tối đa 5 phút (`MCP_TOOL_TIMEOUT=360000`).
 
 ## 7. Việc định kỳ (launchd, chỉ code)
 
@@ -120,7 +132,7 @@ admin/
 |---|---|---|
 | 20:30 | Lượt sổ quỹ **đầy đủ như cron 20:30 cũ**: quét 7 ngày (lưới an toàn), nhắc lại ⚠️, ⌛ hết hạn, dọn báo sai, mirror, DM báo cáo cuối ngày | GitHub 20:30 |
 | 00:30 | Lượt chấm công **đầy đủ như cũ**: `run` (lưới an toàn) · `fill-absent` · `sort` · `totals` · `sync-supabase` · `nhac` | GitHub 00:30 |
-| — | Lượt 11:00 / 15:00 sổ quỹ **bỏ** (tin đã xử lý tức thì) | GitHub 11:00/15:00 |
+| 08:00–20:00 mỗi giờ | Quét bù sổ quỹ `scanner.mjs --days=7 --no-report`: ghi tin đã sửa, gỡ lời nhắc (plugin chỉ báo `messageCreate` nên tin sửa không tới phiên) | thay lượt 11:00 / 15:00 GitHub (R2) |
 
 Lưới an toàn an toàn vì cùng bộ máy và cùng `_state`/`_rep`/con trỏ: tin phiên Admin đã xử lý thì lượt quét bỏ qua.
 Lỗi → ĐÚNG 1 dòng ⚠️ qua **DM anh Dũng** (có số liệu quỹ nên không đăng kênh chung).

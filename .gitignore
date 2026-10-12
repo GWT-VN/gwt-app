@@ -18,3 +18,4 @@ shopee/.dinh-ky.json
 tro-ly/node_modules/
 tro-ly/phien/*
 !tro-ly/phien/.gitkeep
+.superpowers/
