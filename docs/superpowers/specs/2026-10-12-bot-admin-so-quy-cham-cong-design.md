@@ -100,7 +100,8 @@ admin/
 ## 6. Luồng một tin
 
 Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính năng (R5): `xem_tin_quy` · `ghi_tin_quy` · `nhac_sua_quy` ·
-`tin_chua_xu_ly_quy` và `xem_tin_cham_cong` · `ghi_tin_cham_cong` · `nhac_sua_cham_cong` · `tin_chua_xu_ly_cham_cong`.
+`tin_chua_xu_ly_quy` và `xem_tin_cham_cong` · `ghi_tin_cham_cong` · `nhac_sua_cham_cong` · `tin_chua_xu_ly_cham_cong` ·
+`xem_anh_cham_cong` (chỉ đọc, xem mục 4).
 
 1. Tin tới → phiên nhận ngay → Claude gọi `xem_tin(chat_id, message_id)` của tính năng theo kênh. Lệnh **tự đọc lại tin
    gốc** và chạy **bộ máy ở chế độ chỉ tính** (không ghi): trả `ket_qua` ∈ `ghi` · `nhac` (⚠️ + lý do + câu mẫu) ·
@@ -124,8 +125,19 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
    (dấu mũ/móc nếu có phải đúng — `trung tâm ứng dụng` bị từ chối); `loai` chỉ ở kênh Trang khi bộ máy báo thiếu tiền tố VÀ
    tin mở đầu `thu-`/`thu.`/`chi-`/`chi.` khớp `loai`. Sai → lệnh trả `không được đè`, không ghi gì. Hoá đơn **không** nới: `co hoa don` không dấu
    chỉ dùng để chọn quỹ; trạng thái hoá đơn vẫn theo luật 3 trạng thái (Claude không gán Có).
-4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Không nới luật (thiếu ngày, từ khoá không phải tiếng Anh…
-   vẫn là ⚠️ — Claude giải thích cách gõ đúng). Sau mỗi lần ghi, chạy `sort` + `totals` **riêng tab người đó** để dòng tổng
+4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Tin đúng cú pháp: bộ máy ghi như cũ. **Bắp đọc tin bộ
+   máy không đọc được** (Dũng chốt 2026-10-12): `nhac` kiểu `syntax` / `img` / `cham-ho` → Claude đọc CHỮ (`chu` trong
+   `xem_tin`) trước khi coi là tin lỗi: (a) tin thường → `ghi_tin(…, tin_thuong)` chỉ đánh dấu đã xử lý + `_rep msg|<id>`
+   rỗng (lượt `run`/`nhac` 00:30 bỏ qua; chỉ `syntax`/`img`), im lặng; (b) chấm công gõ nhầm đọc chắc được → `ghi_tin(…, doc)`;
+   chữ chưa chắc (thường là vào hay ra) → mới `xem_anh_cham_cong` để đối chiếu; vẫn không ra → `nhac_sua`. Rào nằm trong
+   code (`mot-tin.mjs`): ngày + giờ phải có trong chữ (giờ theo ngữ pháp `parseLine`, `9h` = `9:00`; không lấy giờ từ ảnh);
+   bản ghi do chính `quyetDinhTin` dựng từ dòng gõ đúng (tương lai / bù xa > 7 ngày → từ chối); mỗi người·ngày·chiều một
+   lần, đã có giờ thì từ chối; chấm hộ phải nêu từng người, tên có trong chữ hoặc nhóm `nhom` của `members.json` (`kt` =
+   Anh Bình + Anh Linh — bộ máy không đọc trường này). Ghi qua đúng chuỗi ghi thường (ảnh vào thư mục ngày của từng người,
+   ✅, đã xử lý, sắp/tổng/Supabase từng tab) + `_rep msg|<id>` rỗng để lượt `nhac` 00:30 (tính lỗi lại từ chữ tin) không
+   nhắc; **không trả lời trong kênh**. Dấu vết đọc: một dòng `bap-doc` trong `admin/bot/logs/cong-cu-<ngày>.jsonl` (người ·
+   in/out · ngày · giờ, không chép chữ tin) + DM nháp `sẽ ghi (Bắp đọc): …` khi chạy nháp. Cột Note / "Chi tiết chấm" do
+   bộ máy tính lại nên không ghi dấu vết vào sổ. Sau mỗi lần ghi, chạy `sort` + `totals` **riêng tab người đó** để dòng tổng
    cuối khối tháng không lệch tới 00:30. Đồng bộ Supabase riêng người vừa ghi (tháng hiện tại, R4) — nút Portal thành
    no-op nên không còn đường nào làm việc này trong ngày. Chỉ đánh dấu tin vào danh sách đã xử lý của state sheet;
    **không dời con trỏ** — con trỏ do lượt 00:30 dời (dời sớm làm lưới 00:30 bỏ sót tin cũ). `nhac_sua_cham_cong` chỉ
