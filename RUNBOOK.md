@@ -249,6 +249,19 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - **Nháp = chỉ phiên.** Giai đoạn `admin.che-do` = `nhap` (hoặc không có file): `zsh admin/mac/cai-launchd.sh --chi-phien` —
   chỉ cài watchdog, gỡ 3 job nếu lỡ cài. GitHub vẫn chạy job như cũ. Lý do: job trên Mac ghi sổ THẬT (không theo `che_do`),
   chạy song song GitHub là hai bên cùng quét-ghi, không chung khoá → nhân đôi dòng, hai báo cáo cuối ngày.
+- **Dựng lần đầu trên Mac mini** (bí mật do anh Dũng dán bằng `read -rs`, file `chmod 600`, không qua chat):
+  1. `cd ~/Bots/gwt-discord-bot/admin && npm ci && npm test`.
+  2. `~/.claude/channels/discord-admin/.env`: `DISCORD_BOT_TOKEN=…` (token GWT Admin Bot) + `access.json` 4 kênh
+     (`requireMention:false`). Bot cần bật **Message Content Intent** trên Discord Developer Portal (plugin đọc qua gateway,
+     bot cũ chỉ đọc REST nên chưa từng cần).
+  3. `~/Bots/.secrets/admin.env`: mỗi dòng `KHOÁ=giá trị`, KHÔNG nháy (đọc nguyên văn; JSON một dòng hoặc base64 đều được) —
+     `DUNG_USER_ID`, `REPORT_RECIPIENTS`, `ATTENDANCE_CHANNEL_ID`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+     `GOOGLE_OAUTH_CREDENTIALS_JSON` + `GOOGLE_OAUTH_TOKEN_JSON` (hoặc đặt file `admin/bo-may/credentials.json` + `token.json`).
+     Dòng sai → log có `✗` + DM.
+  4. Múi giờ máy phải là `Asia/Ho_Chi_Minh` (`sudo systemsetup -gettimezone`) — launchd hẹn giờ theo giờ máy.
+  5. `zsh admin/mac/cai-launchd.sh --chi-phien`, rồi `tmux attach -t admin` → trust thư mục `admin/bot` → Ctrl+B D.
+     Kiểm `admin/logs/watchdog.log` và phiên đã nhận "Quét bù".
+  6. Log `admin/logs/*.log` chưa xoay vòng (`soquy-bu` 13 lượt/ngày) — xem dung lượng sau tuần đầu.
 - **Chuyển hẳn (theo đúng thứ tự):**
   1. Ở repo GWT-Admin-Portal: `gh workflow disable bots-so-tien.yml` và `gh workflow disable bots-cham-cong.yml`. Phải
      *disable* chứ không chỉ bỏ `schedule`: disable chặn luôn `workflow_dispatch` (nút chạy tay + Edge Function
