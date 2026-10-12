@@ -6,6 +6,7 @@ import * as discordThat from '../chung/discord.mjs'
 import * as cc from '../bo-may/cham-cong/chamcong.mjs'
 import { upsertChamCong } from '../bo-may/cham-cong/sb.mjs'
 import { chuanHoaTin } from '../bo-may/lib/discord.mjs'
+import { ghiNhatKy } from '../bot/hooks/nhat-ky.mjs'
 
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
@@ -34,6 +35,7 @@ export function phuThuocChamCongThat() {
       sortSheet: cc.sortSheet, recomputeSummary: cc.recomputeSummary,
       appendRep: (stateId, row) => cc.appendRep(s(), stateId, row),
       ngayDaCo: (member, date) => cc.ngayDaCo(s(), cfg, member, date),
+      gioNgay: async (member, date) => (await cc.readMemberDays(s(), cfg, member, [date])).get(date), // { inT, outT, … } | undefined
       ganLink: (member, date, url) => cc.ganLinkNgay(s(), cfg, member, date, url),
       // Như sync-supabase: chưa cấu hình Supabase → bỏ qua, không lỗi.
       dongBoNguoi: async (member, months) => {
@@ -55,7 +57,41 @@ const kem = (canhBao) => (canhBao.length ? ` — lưu ý: ${canhBao.join('; ')}`
 const tomTatGhi = (d, id) => `${d.member.name} · ${d.recs.map((r) => `${r.type === 'checkin' ? 'vào' : 'ra'} ${r.date} ${r.time}`).join(', ')}` +
   `${d.nhacKem ? ` · lượt 00:30 sẽ nhắc thêm (${d.nhacKem})` : ''} (tin ${id})`
 
-export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, now = Date.now }) {
+// ── Bắp đọc tin gõ nhầm (brief 2026-10-12-cham-cong-doc-tin, Dũng chốt 2026-10-12) ─────────────────────────────────
+// Claude đọc chữ (ảnh chỉ để đối chiếu) → doc = [{ nguoi?, loai: in|out, ngay: D/M[/YYYY], gio: H:MM }]. Code chỉ nhận khi
+// ngày + giờ CÓ trong chữ, người (nếu nêu) nhận ra được trong chữ, rồi dựng đúng dòng bộ máy sẽ đọc được và cho quyetDinhTin
+// tính — bản ghi, năm, tương lai, bù xa, postMs đều do bộ máy quyết, không chép luật.
+const KIEU_DOC = new Set(['syntax', 'img', 'cham-ho']), KIEU_TIN_THUONG = new Set(['syntax', 'img'])
+const boDau = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Cụm đứng riêng (không dính chữ/số hai bên) trong chữ đã bỏ dấu. `truoc` = phần được phép đứng ngay trước (vd số của "2kt").
+const coCum = (chu, cum, truoc = '') => new RegExp(`(?<![a-z0-9])${truoc}${cum.split(/\s+/).map(esc).join('\\s+')}(?![a-z0-9])`).test(chu)
+const tenGoi = (x) => boDau(x).trim().replace(/^(anh|chi|em)\s+/, '') // "Anh Bình" → "binh"
+const DOC_MAU = { loai: /^(in|out)$/, ngay: /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/, gio: /^(\d{1,2}):(\d{2})$/ }
+// Ngày D/M trong chữ: "/", "." hoặc "-" (cùng một dấu), số 0 đầu được; trả năm gõ kèm (nếu có) của token khớp đầu tiên.
+function ngayTrongChu(chu, d, mo) {
+  for (const t of chu.matchAll(/(?<!\d)(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?!\d)/g))
+    if (Number(t[1]) === d && Number(t[3]) === mo) return { nam: t[4] ? (t[4].length === 2 ? 2000 + Number(t[4]) : Number(t[4])) : null }
+  return null
+}
+// Giờ trong chữ theo ĐÚNG ngữ pháp giờ của parseLine (":"/"h"/"g"/";", phút không bắt buộc: 9h = 9:00).
+const gioTrongChu = (chu, h, ph) => [...chu.toLowerCase().matchAll(/(?<!\d)(\d{1,2})\s*[:hg;]\s*(\d{2})?/g)].some((t) => Number(t[1]) === h && Number(t[2] ?? 0) === ph)
+const ngayNgan = (date) => date.split('/').slice(0, 2).map(Number).join('/')
+// "check-in 9:00 ngày 12/10" (+ " cho A, B" khi có người được nêu); các lần chấm khác nhau nối "; ".
+function moTaDoc(ds) {
+  const nhom = new Map()
+  for (const { rec, member } of ds) {
+    const k = `${rec.type === 'checkin' ? 'check-in' : 'check-out'} ${rec.time} ngày ${ngayNgan(rec.date)}`
+    nhom.set(k, [...(nhom.get(k) ?? []), member.name])
+  }
+  const neuTen = ds.some((x) => x.nguoi)
+  return [...nhom].map(([k, ten]) => (neuTen ? `${k} cho ${ten.join(', ')}` : k)).join('; ')
+}
+const ANH_MAX = 4, ANH_BYTE_MAX = 4.5 * 1024 * 1024
+const MIME_ANH = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' } // loại Claude xem được
+const CDN_DISCORD = /^(cdn\.discordapp\.com|media\.discordapp\.net)$/
+
+export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, now = Date.now, nhatKy = ghiNhatKy, taiAnh = (url) => fetch(url) }) {
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá. Thật: khoá chung với job launchd 00:30 (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
@@ -67,8 +103,8 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return String(k)
   }
 
-  // Đọc lại tin + NẠP LẠI danh sách đã xử lý mỗi lần → { d, m } (d = quyetDinhTin) | { d: im }.
-  async function tinh(chat_id, msgId) {
+  // Rào id / kênh / tin dùng chung cho mọi lệnh đọc một tin → tin thô.
+  async function layTinDung(chat_id, msgId) {
     const k = kenhCC()
     chat_id = String(chat_id); msgId = String(msgId)
     if (!ID.test(chat_id) || !ID.test(msgId)) throw new Error('chat_id/message_id phải là id Discord (15–21 chữ số)')
@@ -77,6 +113,13 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     if (!raw) throw new Error(`không thấy tin ${msgId} trong kênh này`)
     // Tin phải ĐÚNG là tin đã hỏi, trong ĐÚNG kênh đã hỏi.
     if (String(raw.channel_id) !== chat_id || String(raw.id) !== msgId) throw new Error(`tin ${msgId} không thuộc kênh ${chat_id}`)
+    return raw
+  }
+
+  // Đọc lại tin + NẠP LẠI danh sách đã xử lý mỗi lần → { d, m } (d = quyetDinhTin) | { d: im }.
+  async function tinh(chat_id, msgId) {
+    chat_id = String(chat_id); msgId = String(msgId)
+    const raw = await layTinDung(chat_id, msgId)
     // Bộ lọc fetch-new: bỏ bot, gộp nội dung tin forward, chỉ giữ tin có ảnh hoặc có từ in/out.
     const [m] = chuanHoaTin([raw], chat_id)
     if (!m) return { d: { ket_qua: 'im', ly_do: raw.author?.bot ? 'tin của bot' : 'không có ảnh và không có từ check in/out' } }
@@ -97,52 +140,184 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     if (ket_qua === 'ghi') return { ket_qua, du_kien: { ten: d.member.name, ban_ghi: d.recs.map((r) => ({ loai: r.type === 'checkin' ? 'vào' : 'ra', ngay: r.date, gio: r.time })) },
       ...(d.nhacKem && { nhac_kem: d.nhacKem }) }
     if (ket_qua === 'gan_anh') return { ket_qua, ten: d.member.name, ngay: d.ngay, so_anh: m.attachments.length }
-    if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }) }
+    // chu: Claude đọc lại tin trước khi nhắc (quét bù chỉ có id, không có chữ tin).
+    if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, chu: m.content ?? '', ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }) }
     return { ket_qua, ...(ly_do && { ly_do }) }
   }
 
-  async function ghi(chat_id, msgId) {
+  async function ghi(chat_id, msgId, { doc, tin_thuong } = {}) {
+    if (doc !== undefined && tin_thuong) throw new Error('chỉ được một trong doc / tin_thuong')
+    const docDs = doc === undefined ? null : kiemDoc(doc)
     return chay(async () => {
       const { d, m, raw } = await tinh(chat_id, msgId)
+      if (docDs || tin_thuong) {
+        const duoc = docDs ? KIEU_DOC : KIEU_TIN_THUONG
+        if (d.ket_qua !== 'nhac' || !duoc.has(d.kieu)) throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
+        return docDs ? ghiDoc(d, m, raw, String(chat_id), docDs) : tinThuong(d, m, String(chat_id))
+      }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
       if (d.ket_qua === 'gan_anh') return ganAnh(d, m, chat_id)
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)
       const tomTat = tomTatGhi(d, m.id)
       if (nhap) return `sẽ ghi: ${tomTat}`
-      const { member, recs, sheetId, schema } = d
-      const canhBao = []
-      const gid = await so.getGid(so.sheets, sheetId, member.tab)
-      // Mượn ảnh gửi RỜI: như run nhưng lô = ±50 tin quanh tin này (run: lô sau con trỏ). Đọc hỏng → chỉ ảnh của chính tin.
-      let ganDo = []
-      try { ganDo = await discord.lanCan(chat_id, m.id) } catch (e) { canhBao.push(`đọc tin lân cận lỗi (chỉ dùng ảnh của tin này): ${che(e).message}`) }
-      const lo = [...new Map([...ganDo, raw].map((x) => [String(x.id), x])).values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
-      const imgByKey = cc.gomAnh(chuanHoaTin(lo, chat_id))
-      const link = {}
-      for (const ngay of new Set(recs.map((r) => r.date))) {
-        const atts = imgByKey.get(`${m.authorId}|${ngay}`) ?? m.attachments ?? []
-        // Như run: Drive lỗi vẫn ghi giờ, link trống.
-        try { link[ngay] = await drive.luuAnh(member, ngay, m.id, atts) } catch (e) { link[ngay] = ''; canhBao.push(`lưu ảnh ${ngay} lỗi, link trống: ${che(e).message}`) }
-      }
-      // Lần ghi đầu hỏng → ném (chưa ghi gì). Hỏng giữa chừng → dừng, KHÔNG đánh dấu đã xử lý: upsert idempotent, ghi lại an toàn.
-      let daGhi = 0
-      for (const rec of recs) {
-        try { await so.upsert(so.sheets, sheetId, member.tab, gid, schema, rec, link[rec.date]); daGhi++ } catch (e) {
-          if (!daGhi) throw e
-          canhBao.push(`ghi ${rec.date} lỗi (${daGhi}/${recs.length} dòng đã ghi — chưa đánh dấu, ghi lại được): ${che(e).message}`); break
-        }
-      }
-      if (daGhi === recs.length) {
-        await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅', canhBao)
-        if (d.nhacKem === 'ngay-sai') await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao) // như run: cả ✅ lẫn ⚠️
-        await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu đã xử lý', canhBao)
-      }
-      // Dòng tổng cuối khối tháng + thứ tự ngày của RIÊNG tab người này, rồi Supabase riêng người này (tháng của các bản ghi).
-      await thu(() => so.sortSheet(so.sheets, sheetId, member.tab, gid, schema), 'sắp tab', canhBao)
-      await thu(() => so.recomputeSummary(so.sheets, sheetId, member.tab, gid, schema), 'tính dòng tổng', canhBao)
-      const thang = [...new Map(recs.map((r) => [`${r.month}/${r.year}`, { m: r.month, y: r.year }])).values()]
-      await thu(() => so.dongBoNguoi(member, thang), 'đồng bộ Supabase', canhBao)
-      return `${daGhi === recs.length ? 'đã ghi' : 'đã ghi một phần'}: ${tomTat}${kem(canhBao)}`
+      const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.nhacKem)
+      return `${daXong ? 'đã ghi' : 'đã ghi một phần'}: ${tomTat}${kem(canhBao)}`
     })
+  }
+
+  // Chuỗi ghi của bộ máy cho một tin, nhiều người được (chấm hộ đọc tay): nhom = [{ member, recs, sheetId, schema }].
+  // `sau(canhBao)` = bước phụ thêm sau khi ghi đủ (đường Bắp đọc).
+  async function ghiSo(nhom, m, raw, chat_id, nhacKem, sau) {
+    const canhBao = []
+    const tong = nhom.reduce((n, g) => n + g.recs.length, 0)
+    // Mượn ảnh gửi RỜI: như run nhưng lô = ±50 tin quanh tin này (run: lô sau con trỏ). Đọc hỏng → chỉ ảnh của chính tin.
+    let lo = null
+    const anhNgay = async (ngay) => {
+      if (!lo) {
+        let ganDo = []
+        try { ganDo = await discord.lanCan(chat_id, m.id) } catch (e) { canhBao.push(`đọc tin lân cận lỗi (chỉ dùng ảnh của tin này): ${che(e).message}`) }
+        lo = cc.gomAnh(chuanHoaTin([...new Map([...ganDo, raw].map((x) => [String(x.id), x])).values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)), chat_id))
+      }
+      // Ảnh theo TÁC GIẢ tin + ngày (như run); chấm hộ: ảnh của tin đi vào thư mục ngày của từng người được ghi.
+      return lo.get(`${m.authorId}|${ngay}`) ?? m.attachments ?? []
+    }
+    // Lần ghi đầu hỏng → ném (chưa ghi gì). Hỏng giữa chừng → dừng, KHÔNG đánh dấu đã xử lý: upsert idempotent, ghi lại an toàn.
+    let daGhi = 0
+    try {
+      for (const g of nhom) {
+        g.gid = await so.getGid(so.sheets, g.sheetId, g.member.tab)
+        const link = {}
+        for (const ngay of new Set(g.recs.map((r) => r.date))) {
+          const atts = await anhNgay(ngay)
+          // Như run: Drive lỗi vẫn ghi giờ, link trống.
+          try { link[ngay] = await drive.luuAnh(g.member, ngay, m.id, atts) } catch (e) { link[ngay] = ''; canhBao.push(`lưu ảnh ${ngay} lỗi, link trống: ${che(e).message}`) }
+        }
+        for (const rec of g.recs) { await so.upsert(so.sheets, g.sheetId, g.member.tab, g.gid, g.schema, rec, link[rec.date]); daGhi++ }
+      }
+    } catch (e) {
+      if (!daGhi) throw e
+      canhBao.push(`ghi lỗi (${daGhi}/${tong} dòng đã ghi — chưa đánh dấu, ghi lại được): ${che(e).message}`)
+    }
+    const daXong = daGhi === tong
+    if (daXong) {
+      await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅', canhBao)
+      if (nhacKem === 'ngay-sai') await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao) // như run: cả ✅ lẫn ⚠️
+      await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu đã xử lý', canhBao)
+      if (sau) await sau(canhBao)
+    }
+    // Dòng tổng cuối khối tháng + thứ tự ngày của RIÊNG tab từng người, rồi Supabase riêng người đó (tháng của các bản ghi).
+    for (const g of nhom.filter((x) => x.gid !== undefined)) {
+      await thu(() => so.sortSheet(so.sheets, g.sheetId, g.member.tab, g.gid, g.schema), 'sắp tab', canhBao)
+      await thu(() => so.recomputeSummary(so.sheets, g.sheetId, g.member.tab, g.gid, g.schema), 'tính dòng tổng', canhBao)
+      const thang = [...new Map(g.recs.map((r) => [`${r.month}/${r.year}`, { m: r.month, y: r.year }])).values()]
+      await thu(() => so.dongBoNguoi(g.member, thang), 'đồng bộ Supabase', canhBao)
+    }
+    return { daXong, canhBao }
+  }
+
+  // doc từ Claude: dạng đúng TRƯỚC mọi I/O (zod ở lenh.mjs cũng chặn; đây là rào của chính module).
+  function kiemDoc(doc) {
+    const ds = Array.isArray(doc) ? doc : [doc]
+    if (!ds.length || ds.length > 10) throw new Error('doc phải có 1–10 lần chấm')
+    return ds.map((x) => {
+      if (!x || typeof x !== 'object') throw new Error('doc sai dạng')
+      for (const k of ['loai', 'ngay', 'gio']) if (!DOC_MAU[k].test(String(x[k] ?? ''))) throw new Error(`doc.${k} sai dạng: ${String(x[k] ?? '').slice(0, 20)}`)
+      if (x.nguoi !== undefined && (typeof x.nguoi !== 'string' || !x.nguoi.trim() || x.nguoi.length > 60)) throw new Error('doc.nguoi sai dạng')
+      return { nguoi: x.nguoi?.trim(), loai: x.loai, ngay: x.ngay, gio: x.gio }
+    })
+  }
+
+  // Người được nêu: đúng MỘT nhân sự (intern/official) trùng tab hoặc tên, không phân biệt dấu.
+  function timNguoi(nguoi) {
+    const ds = (cfg.members ?? []).filter((x) => (x.type === 'intern' || x.type === 'official') && [x.tab, x.name].some((t) => t && boDau(t).trim() === boDau(nguoi)))
+    if (ds.length !== 1) throw new Error(ds.length ? `${nguoi} trùng nhiều người trong danh sách chấm công` : `${nguoi} không có trong danh sách chấm công`)
+    return ds[0]
+  }
+  // Nhận ra người trong chữ: tên/tab bỏ dấu, bỏ Anh/Chị/Em; hoặc nhóm khai trong members.json `nhom` ("kt" ↔ "2kt", "2 kt").
+  const nhanRa = (chu, mem) => [mem.name, mem.tab].some((t) => t && coCum(chu, tenGoi(t)))
+    || Object.entries(cfg.nhom ?? {}).some(([bd, tabs]) => Array.isArray(tabs) && tabs.includes(mem.tab) && coCum(chu, boDau(bd), '(?:\\d+\\s*)?'))
+
+  // Mỗi lần chấm → bản ghi do CHÍNH bộ máy dựng (quyetDinhTin trên dòng gõ đúng). Kiểm hết rồi mới ghi (từ chối = 0 lần ghi).
+  async function ghiDoc(d, m, raw, chat_id, docDs) {
+    const chu = m.content ?? '', chuBoDau = boDau(chu)
+    if (d.kieu === 'cham-ho' && !docDs.some((x) => x.nguoi && timNguoi(x.nguoi) !== d.member)) throw new Error('tin chấm hộ phải nêu tên người được chấm (doc.nguoi)')
+    const ds = [], trung = new Set()
+    for (const x of docDs) {
+      const member = x.nguoi ? timNguoi(x.nguoi) : d.member
+      if (x.nguoi && !nhanRa(chuBoDau, member)) throw new Error(`không thấy ${member.name} trong chữ của tin — không đoán người`)
+      const [, dd, mo, namDoc] = x.ngay.match(DOC_MAU.ngay), [, h, ph] = x.gio.match(DOC_MAU.gio)
+      if (Number(h) > 23 || Number(ph) > 59) throw new Error(`giờ ${x.gio} không hợp lệ`)
+      const tok = ngayTrongChu(chu, Number(dd), Number(mo))
+      if (!tok) throw new Error(`ngày ${x.ngay.split('/').slice(0, 2).join('/')} không có trong chữ của tin`)
+      if (!gioTrongChu(chu, Number(h), Number(ph))) throw new Error(`giờ ${x.gio} không có trong chữ của tin`)
+      const dong = `${Number(dd)}/${Number(mo)}${tok.nam ? `/${tok.nam}` : ''} check ${x.loai} ${Number(h)}:${ph}`
+      const q = cc.quyetDinhTin({ ...m, authorId: '_', content: dong }, { cfg, byId: new Map([['_', member]]), processed: new Set() })
+      if (q.ket_qua === 'nhac' && q.kieu === 'ngay-sai') throw new Error(`ngày ${q.ngay} ở tương lai so với ngày gửi ${q.ngayTin}`)
+      if (q.ket_qua !== 'ghi') throw new Error(`bộ máy không ghi được ${dong} cho ${member.name}: "${q.ket_qua}"${q.ly_do ? ` (${q.ly_do})` : ''}`)
+      if (q.nhacKem === 'bu-xa') throw new Error(`ngày ${q.recs[0].date} là bù xa (quá ngưỡng bù-xa của bộ máy) — không đọc tay, để luật bù xa`)
+      const rec = q.recs[0]
+      if (namDoc && Number(namDoc) !== rec.year) throw new Error(`năm ${namDoc} khác năm bộ máy hiểu từ chữ (${rec.year})`)
+      const k = `${member.tab}|${rec.date}|${rec.type}`
+      if (trung.has(k)) throw new Error(`doc trùng: ${member.name} ${x.loai} ${rec.date}`)
+      trung.add(k)
+      ds.push({ nguoi: x.nguoi, member, rec, q })
+    }
+    // Mỗi người mỗi ngày mỗi chiều chỉ một lần đọc: sổ đã có giờ chiều đó → không ghi đè.
+    for (const { member, rec } of ds) {
+      const o = await so.gioNgay(member, rec.date)
+      if (o?.[rec.type === 'checkin' ? 'inT' : 'outT']) throw new Error(`${member.name} đã có giờ ${rec.type === 'checkin' ? 'vào' : 'ra'} ngày ${rec.date} (${o[rec.type === 'checkin' ? 'inT' : 'outT']}) — không ghi đè`)
+    }
+    const moTa = moTaDoc(ds)
+    if (nhap) return `sẽ ghi (Bắp đọc): ${moTa} — "${chu}"`
+    const nhom = [...new Map(ds.map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
+    for (const x of ds) nhom.find((g) => g.member === x.member).recs.push(x.rec)
+    const { daXong, canhBao } = await ghiSo(nhom, m, raw, chat_id, null, async (cb) => {
+      await thu(() => chanNhac00h30(d, m), 'ghi _rep', cb)
+      await thu(() => nhatKy({ tool: 'ghi_tin_cham_cong', pha: 'bap-doc', chat_id, message_id: String(m.id),
+        doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time })) }), 'nhật ký', cb)
+    })
+    return `${daXong ? 'đã ghi' : 'đã ghi một phần'} (Bắp đọc): ${moTa}${kem(canhBao)}`
+  }
+
+  // Lượt nhac 00:30 tính lại lỗi từ CHỮ tin (không xem đã xử lý) → tin đã đọc tay vẫn là "lỗi". Khoá _rep msg|<id> có sẵn
+  // = "đã nhắc, còn lỗi → im" (ô repMsgId rỗng: không có tin nhắc nào để xoá). Đã có khoá (đã nhắc thật) → giữ dòng cũ.
+  async function chanNhac00h30(d, m) {
+    const key = `msg|${m.id}`
+    if ((await so.loadReps(so.sheets, cfg.stateSheetId)).has(key)) return
+    await so.appendRep(cfg.stateSheetId, [key, '', d.loaiRep, cc.vnDateStr(m.timestamp), d.member.name])
+  }
+
+  // Tin thường (không phải chấm công): chỉ ghi dấu để lượt run 00:30 bỏ qua (đã xử lý) và lượt nhac 00:30 không nhắc (_rep).
+  // Không react, không trả lời. Hai bước chính → hỏng thì ném; gọi lại an toàn (_rep có rồi thì bỏ qua).
+  async function tinThuong(d, m, chat_id) {
+    if (nhap) return `sẽ bỏ qua (tin thường): ${m.content ?? ''}`
+    await chanNhac00h30(d, m)
+    await so.markProcessed(so.sheets, cfg.stateSheetId, [m.id])
+    const canhBao = []
+    await thu(() => nhatKy({ tool: 'ghi_tin_cham_cong', pha: 'tin-thuong', chat_id, message_id: String(m.id) }), 'nhật ký', canhBao)
+    return `đã bỏ qua (tin thường): tin ${m.id}${kem(canhBao)}`
+  }
+
+  // Ảnh của tin cho Claude đối chiếu (chỉ đọc). Chỉ CDN Discord, loại Claude xem được, ≤ 4,5 MB, tối đa 4 ảnh.
+  async function anh(chat_id, msgId) {
+    const raw = await layTinDung(chat_id, msgId)
+    const [m] = chuanHoaTin([raw], String(chat_id))
+    const ds = [], bo = []
+    for (const a of m?.attachments ?? []) {
+      const ext = (String(a.filename ?? '').match(/\.[a-z0-9]+$/i)?.[0] ?? '').toLowerCase()
+      const mimeType = String(a.contentType ?? '').toLowerCase().split(';')[0] || MIME_ANH[ext] || ''
+      let host = ''
+      try { const u = new URL(a.url); if (u.protocol === 'https:') host = u.hostname } catch {}
+      const lyDo = !Object.values(MIME_ANH).includes(mimeType) ? 'không phải ảnh xem được' : !CDN_DISCORD.test(host) ? 'không phải link Discord'
+        : Number(a.size) > ANH_BYTE_MAX ? 'quá 4,5 MB' : ds.length >= ANH_MAX ? `quá ${ANH_MAX} ảnh` : null
+      if (lyDo) { bo.push(`${a.filename}: ${lyDo}`); continue }
+      const r = await taiAnh(a.url)
+      if (!r?.ok) { bo.push(`${a.filename}: tải lỗi ${r?.status ?? ''}`.trim()); continue }
+      const buf = Buffer.from(await r.arrayBuffer())
+      if (buf.length > ANH_BYTE_MAX) { bo.push(`${a.filename}: quá 4,5 MB`); continue }
+      ds.push({ data: buf.toString('base64'), mimeType })
+    }
+    return { chu: m?.content ?? raw.content ?? '', anh: ds, bo_qua: bo }
   }
 
   // Ảnh gửi sau khi ngày đã có dòng: lưu vào ĐÚNG folder ngày như upsert (uploadEvidence, tên `<msgId>-<i><ext>`),
@@ -209,5 +384,5 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     } catch { return { ds: [], loi: [TEN_KENH] } }
   }
 
-  return { xem: boc(xem), ghi: boc(ghi), nhac: boc(nhac), chuaXuLy: boc(chuaXuLy) }
+  return { xem: boc(xem), ghi: boc(ghi), nhac: boc(nhac), chuaXuLy: boc(chuaXuLy), anh: boc(anh) }
 }

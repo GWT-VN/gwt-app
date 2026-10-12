@@ -835,7 +835,7 @@ export async function appendRep(sheets, stateId, row) {
   await vAppend(sheets, { spreadsheetId: stateId, range: `${REP_TAB}!A:E`, valueInputOption: "RAW", insertDataOption: "INSERT_ROWS", requestBody: { values: [row.map((x) => String(x ?? ""))] } });
 }
 // Đọc trạng thái vào/ra/note các NGÀY cần xét của 1 người (từ sổ) → Map<date,{inT,outT,note}>.
-async function readMemberDays(sheets, cfg, member, dates) {
+export async function readMemberDays(sheets, cfg, member, dates) {
   const sheetId = cfg.roots?.[member.type]?.sheetId;
   if (!sheetId) return new Map();
   const schema = schemaFor(member.type), STRIDE = strideOf(schema);

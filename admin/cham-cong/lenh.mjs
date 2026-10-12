@@ -1,5 +1,6 @@
-// admin/cham-cong/lenh.mjs — 4 lệnh MCP chấm công (spec §6.4) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
-// Không nới luật (không quy/loai). mot-tin.mjs nạp ở lần gọi đầu — xem đầu admin/mcp.mjs.
+// admin/cham-cong/lenh.mjs — 5 lệnh MCP chấm công (spec §6.4) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
+// Không quy/loai. Tin bộ máy không đọc được: Claude đọc chữ → `doc` / `tin_thuong`; rào nằm ở mot-tin.mjs (brief
+// 2026-10-12-cham-cong-doc-tin). mot-tin.mjs nạp ở lần gọi đầu — xem đầu admin/mcp.mjs.
 // DM nháp không có link tin: guild của kênh chấm công (ATTENDANCE_CHANNEL_ID, bí mật) chưa biết — ghi id, không đoán.
 import { z } from 'zod'
 
@@ -10,6 +11,11 @@ export function dangKy(s, ctx) {
   })
   const tin = { chat_id: ctx.id.describe('chat_id kênh chấm công (từ tin đến)'), message_id: ctx.id.describe('id tin cần xử lý') }
   const chay = (a, fn) => ctx.traLoi({ nhan: 'Chấm công' }, a, async () => fn(await may()))
+  const lanCham = z.object({
+    nguoi: z.string().min(1).max(60).optional().describe('Chỉ khi chấm hộ: tab/tên trong danh sách chấm công; bỏ trống = người gửi'),
+    loai: z.enum(['in', 'out']), ngay: z.string().regex(/^\d{1,2}\/\d{1,2}(\/\d{4})?$/).describe('D/M hoặc D/M/YYYY — phải có trong chữ'),
+    gio: z.string().regex(/^\d{1,2}:\d{2}$/).describe('H:MM — phải có trong chữ (9h = 9:00); không lấy giờ từ ảnh'),
+  })
 
   s.registerTool('xem_tin_cham_cong', {
     description: 'Đọc lại tin chấm công + chạy bộ máy CHỈ TÍNH (không ghi). ket_qua: ghi (du_kien) · gan_anh (ảnh gửi muộn cho ngày đã có dòng) · nhac (kieu, ly_do) · im · da_xu_ly.',
@@ -17,9 +23,24 @@ export function dangKy(s, ctx) {
   }, (a) => chay(a, (m) => m.xem(a.chat_id, a.message_id)))
 
   s.registerTool('ghi_tin_cham_cong', {
-    description: 'Ghi tin chấm công y như xem_tin_cham_cong (ket_qua ghi), hoặc gắn ảnh vào ngày đã có (gan_anh). Không nhận đè.',
+    description: 'Ghi tin chấm công y như xem_tin_cham_cong (ket_qua ghi), hoặc gắn ảnh vào ngày đã có (gan_anh). Không nhận đè. ' +
+      'Tin nhac kiểu syntax/img/cham-ho mà Bắp đọc chắc được: doc = phần đọc (ngày + giờ phải có trong chữ). Tin nhac syntax/img là tin thường, không phải chấm công: tin_thuong = true.',
+    inputSchema: { ...tin, doc: z.union([lanCham, z.array(lanCham).min(1).max(10)]).optional(), tin_thuong: z.literal(true).optional() },
+  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id,
+    ...(a.doc !== undefined || a.tin_thuong ? [{ ...(a.doc !== undefined && { doc: a.doc }), ...(a.tin_thuong && { tin_thuong: true }) }] : []))))
+
+  s.registerTool('xem_anh_cham_cong', {
+    description: 'Chỉ khi chữ của tin chưa đủ chắc: xem ảnh của tin để đối chiếu (tối đa 4 ảnh, ≤ 4,5 MB). Chỉ đọc. Không lấy giờ từ ảnh.',
     inputSchema: tin,
-  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id)))
+  }, async (a) => {
+    let anh = []
+    const kq = await chay(a, async (m) => {
+      const r = await m.anh(a.chat_id, a.message_id)
+      anh = r.anh
+      return { chu: r.chu, so_anh: r.anh.length, ...(r.bo_qua.length && { bo_qua: r.bo_qua }) }
+    })
+    return kq.isError ? kq : { content: [...kq.content, ...anh.map((x) => ({ type: 'image', data: x.data, mimeType: x.mimeType }))] }
+  })
 
   s.registerTool('nhac_sua_cham_cong', {
     description: 'Tin ket_qua nhac: thả ⚠️ + reply "<Tên> ơi, <lời nhắn>" + ghi _rep để lượt 00:30 theo dõi.',

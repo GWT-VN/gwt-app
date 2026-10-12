@@ -1,5 +1,5 @@
 {
-  "_huongdan": "MÔ HÌNH MỚI (2026-06-30): mỗi NHÓM (intern/official) = 1 Sheet chung trong 'roots', mỗi người = 1 TAB (field 'tab'). Trong mỗi tab các bảng tháng xếp NGANG (trái→phải). Ảnh: roots.<type>.imageRootId/<Tên>/<MM-YYYY>/<ngày>/. 'imageFolderId' của member = folder theo tên trong 'Ảnh minh chứng'. 'legacy' = ID cấu trúc cũ (mỗi người 1 file) để đối chiếu/migrate, code KHÔNG dùng. 'type' = intern | official. 'userId' = Discord user id. 'email'/'hop_dong'/'trang_thai' (2026-07-30, cho sync-supabase → cham_cong_nguoi): để trống, Dũng điền tay; hop_dong trống thì sync-supabase tự suy mặc định theo type (official→'Chính thức', intern→'Thử việc').",
+  "_huongdan": "MÔ HÌNH MỚI (2026-06-30): mỗi NHÓM (intern/official) = 1 Sheet chung trong 'roots', mỗi người = 1 TAB (field 'tab'). Trong mỗi tab các bảng tháng xếp NGANG (trái→phải). Ảnh: roots.<type>.imageRootId/<Tên>/<MM-YYYY>/<ngày>/. 'imageFolderId' của member = folder theo tên trong 'Ảnh minh chứng'. 'legacy' = ID cấu trúc cũ (mỗi người 1 file) để đối chiếu/migrate, code KHÔNG dùng. 'type' = intern | official. 'userId' = Discord user id. 'email'/'hop_dong'/'trang_thai' (2026-07-30, cho sync-supabase → cham_cong_nguoi): để trống, Dũng điền tay; hop_dong trống thì sync-supabase tự suy mặc định theo type (official→'Chính thức', intern→'Thử việc'). 'nhom' (2026-10-12, Dũng chốt): bí danh nhóm → danh sách TAB, vd \"kt\" = 2 kỹ thuật ở văn phòng khác (Anh Bình, Anh Linh) — CHỈ đường Bắp đọc tin chấm hộ (admin/cham-cong/mot-tin.mjs) dùng để nhận ra người khi tin ghi \"2kt\"; bộ máy run/nhac KHÔNG đọc trường này.",
   "rate": {
     "interns_per_hour": 25000,
     "vat_divisor": 0.9
@@ -12,6 +12,9 @@
   },
   "stateSheetId": "1FqGKpkgFXg0sepdTXSJMZGxtxDwv2mknMvKwIHYySIE",
   "reportRecipients": ["1481522492966305882", "1479777814046834750"],
+  "nhom": {
+    "kt": ["Anh Bình", "Anh Linh"]
+  },
   "members": [
     { "userId": "1484052850106695774", "name": "Minh Ánh",   "type": "intern",   "tab": "Minh Ánh",   "imageFolderId": "1x_7qw2yuAlnVV-qinPgmdDbZbpLN9DiG", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1ENCtX__oxu_FyQtEmL5Eu4spLAjjnRAeRq2wD_gL7LM", "imageFolderId": "14sbxtRKCS0KTFZCokJcqZR_cvJuMxsGq" } },
     { "userId": "601197794828615702", "name": "Minh Hiếu",  "type": "intern",   "tab": "Minh Hiếu",  "imageFolderId": "", "email": "", "hop_dong": "", "trang_thai": "" },

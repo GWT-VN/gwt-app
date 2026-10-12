@@ -3,7 +3,7 @@
 // shopee/mcp.mjs): mỗi tính năng một thư mục, `lenh.mjs` tự đăng ký 4 lệnh qua dangKy(s, ctx), kèm lenh.test.mjs +
 // huong-dan.md (nạp trong bot/CLAUDE.md). Tính năng mới = thêm vào TINH_NANG — tinh-nang.test.mjs kiểm đủ các thứ đó.
 //   so-quy/lenh.mjs    xem_tin_quy · ghi_tin_quy · nhac_sua_quy · tin_chua_xu_ly_quy
-//   cham-cong/lenh.mjs xem_tin_cham_cong · ghi_tin_cham_cong · nhac_sua_cham_cong · tin_chua_xu_ly_cham_cong
+//   cham-cong/lenh.mjs xem_tin_cham_cong · ghi_tin_cham_cong · nhac_sua_cham_cong · tin_chua_xu_ly_cham_cong · xem_anh_cham_cong
 // Bộ máy KHÔNG import tĩnh ở đây: lenh.mjs nạp mot-tin.mjs ở lần gọi lệnh đầu — tức SAU khi entry (cuối file) đã
 // napBiMat (bộ máy đọc env) và giữ stdout cho JSON-RPC. tools/list không đụng bộ máy, không đụng mạng.
 import { readFileSync, existsSync } from 'node:fs'
@@ -108,7 +108,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   giuStdout()
   napBiMat()
   napGoogle()
-  // Process KHÔNG được thoát (phiên Claude mất cả 8 lệnh tới khi watchdog dựng lại): lỗi ngoài lệnh chỉ log stderr đã che.
+  // Process KHÔNG được thoát (phiên Claude mất mọi lệnh tới khi watchdog dựng lại): lỗi ngoài lệnh chỉ log stderr đã che.
   for (const ev of ['unhandledRejection', 'uncaughtException']) process.on(ev, (e) => console.error(`admin MCP: ${ev}`, che(e?.stack ?? e, process.env)))
   const s = taoServer()
   await s.connect(new StdioServerTransport())

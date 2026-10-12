@@ -13,7 +13,8 @@ async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
   const goi = [], dms = []
   const gia = { xem: async (...a) => { goi.push(['xem', ...a]); return { ket_qua: 'gan_anh', ten: 'An', ngay: '12/10/2026', so_anh: 1 } },
     ghi: async (...a) => { goi.push(['ghi', ...a]); return 'đã ghi: An' }, nhac: async (...a) => { goi.push(['nhac', ...a]); return 'đã nhắc tin x' },
-    chuaXuLy: async () => ({ ds: [{ chat_id: K, message_id: M }], loi: [] }), ...may }
+    chuaXuLy: async () => ({ ds: [{ chat_id: K, message_id: M }], loi: [] }),
+    anh: async (...a) => { goi.push(['anh', ...a]); return { chu: '12/10 check bình 9h', anh: [{ data: 'QUJD', mimeType: 'image/jpeg' }], bo_qua: [] } }, ...may }
   const s = taoServer({ che_do, env: ENV, guildId: '1484009253831315456', dm: async (t) => { dms.push(t); return dm(t) }, may: { 'cham-cong': async () => gia } })
   const [a, b] = InMemoryTransport.createLinkedPair(); await s.connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
@@ -21,14 +22,14 @@ async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
   return { goi, dms, goiLenh, c }
 }
 
-test('xem / ghi / nhac: snake_case → tham số mot-tin; ghi_tin_cham_cong KHÔNG nhận quy/loai (không nới luật)', async () => {
+test('xem / ghi / nhac: snake_case → tham số mot-tin; ghi_tin_cham_cong chỉ thêm doc / tin_thuong (không quy/loai)', async () => {
   const t = await moi()
   assert.deepEqual(JSON.parse((await t.goiLenh('xem_tin_cham_cong', { chat_id: K, message_id: M })).text).ket_qua, 'gan_anh')
   await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
   await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'thiếu ngày' })
   assert.deepEqual(t.goi, [['xem', K, M], ['ghi', K, M], ['nhac', K, M, 'thiếu ngày']])
   const ghi = (await t.c.listTools()).tools.find((x) => x.name === 'ghi_tin_cham_cong')
-  assert.deepEqual(Object.keys(ghi.inputSchema.properties).sort(), ['chat_id', 'message_id'])
+  assert.deepEqual(Object.keys(ghi.inputSchema.properties).sort(), ['chat_id', 'doc', 'message_id', 'tin_thuong'])
 })
 
 test('zod chặn id sai / lời nhắn quá 1500 ký tự trước khi gọi mot-tin', async () => {
@@ -62,4 +63,29 @@ test('token Google dạng base64: che refresh_token / access_token bên trong; c
 test('tin_chua_xu_ly_cham_cong: trả { ds, loi }', async () => {
   const t = await moi({ may: { chuaXuLy: async () => ({ ds: [], loi: ['chấm-công-in-out'] }) } })
   assert.deepEqual(JSON.parse((await t.goiLenh('tin_chua_xu_ly_cham_cong', {})).text), { ds: [], loi: ['chấm-công-in-out'] })
+})
+
+test('ghi_tin_cham_cong: doc (một hoặc danh sách) / tin_thuong → tham số thứ 3 của mot-tin; doc sai dạng bị zod chặn', async () => {
+  const t = await moi()
+  await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M, doc: { loai: 'in', ngay: '12/10', gio: '9:00' } })
+  await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M, doc: [{ nguoi: 'Anh Bình', loai: 'in', ngay: '12/10', gio: '8:00' }] })
+  await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M, tin_thuong: true })
+  assert.deepEqual(t.goi, [['ghi', K, M, { doc: { loai: 'in', ngay: '12/10', gio: '9:00' } }],
+    ['ghi', K, M, { doc: [{ nguoi: 'Anh Bình', loai: 'in', ngay: '12/10', gio: '8:00' }] }], ['ghi', K, M, { tin_thuong: true }]])
+  for (const doc of [{ loai: 'vao', ngay: '12/10', gio: '9:00' }, { loai: 'in', ngay: '12/10', gio: '9h' }, []])
+    assert.equal((await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M, doc })).loi, true, JSON.stringify(doc))
+  assert.equal(t.goi.length, 3)
+})
+
+test('xem_anh_cham_cong: khối chữ + khối image (base64, mimeType); id sai bị chặn trước mot-tin; lỗi → isError, không có ảnh', async () => {
+  const t = await moi()
+  const r = await t.c.callTool({ name: 'xem_anh_cham_cong', arguments: { chat_id: K, message_id: M } })
+  assert.deepEqual(r.content.map((x) => x.type), ['text', 'image'])
+  assert.deepEqual(JSON.parse(r.content[0].text), { chu: '12/10 check bình 9h', so_anh: 1 })
+  assert.deepEqual(r.content[1], { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' })
+  assert.deepEqual(t.goi, [['anh', K, M]])
+  assert.equal((await t.goiLenh('xem_anh_cham_cong', { chat_id: 'abc', message_id: M })).loi, true); assert.equal(t.goi.length, 1)
+  const t2 = await moi({ may: { anh: async () => { throw new Error('kênh x không phải kênh chấm công') } } })
+  const r2 = await t2.c.callTool({ name: 'xem_anh_cham_cong', arguments: { chat_id: K, message_id: M } })
+  assert.equal(r2.isError, true); assert.deepEqual(r2.content.map((x) => x.type), ['text'])
 })
