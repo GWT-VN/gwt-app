@@ -474,8 +474,10 @@ export function detectQuy(text) {
   // Lớp A đọc ĐÚNG `hd === "Có"` — không phải `hd !== "Không"`: "mơ hồ" KHÔNG được kích hoạt tạm ứng.
   const A = SAYS_TAM_UNG.test(t) || hd === "Có";
   const B = SAYS_TIEN_MAT.test(t) || (MENTIONS_HD.test(t) && hd === "Không");
-  if (A && B) return { quy: "tienmat", conflict: true };
-  return { quy: A ? "tamung" : "tienmat", conflict: false };
+  // khai = người gõ có khai quỹ bằng từ khoá CÓ DẤU (đúng 2 regex trên) — không khai thì Claude được đè `quy` (route, tham số `de`).
+  const khai = SAYS_TAM_UNG.test(t) || SAYS_TIEN_MAT.test(t);
+  if (A && B) return { quy: "tienmat", conflict: true, khai };
+  return { quy: A ? "tamung" : "tienmat", conflict: false, khai };
 }
 
 // Dựng ngày giao dịch DD/MM/YYYY từ ngày người dùng GÕ ở ĐẦU tin. Suy NĂM: có năm (2/4 số) thì theo; không
@@ -622,7 +624,7 @@ export function parseEntry(item) {
 function personName(item) { return PERSONS[item.authorId] || item.author || ""; }
 
 // Trả { book, quy, tab, loai, row, emoji, summary } | { skip, reason }. link = folder Drive chứng từ ("" nếu chưa lưu/dry).
-export function route(item, p, link = "") {
+export function route(item, p, link = "", de = {}) {
   const c = item.cfg, r = c.route;
   const amount = p.amount, ngay = p.ngay, desc = p.noiDung, nguoi = personName(item);
   if (r === "fund") {
@@ -642,7 +644,10 @@ export function route(item, p, link = "") {
       return { skip: true, reason: "hóa đơn khai chưa rõ: tin có nhắc 'hóa đơn' nhưng không rõ là có hay không" };
     // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang luôn 1 tab.
     let tabKey = "default";
-    if (c.splitQuy) {
+    if (de.quy) {                                    // Claude đè quỹ (gõ không dấu) — chỉ hợp lệ khi sổ tách quỹ và có tab đó
+      if (!c.splitQuy || !b.tabs?.[de.quy]) return { skip: true, reason: "quỹ đè không hợp lệ" };
+      tabKey = de.quy;
+    } else if (c.splitQuy) {
       const q = detectQuy(item.content || "");
       if (q.conflict) return { skip: true, reason: "khai mâu thuẫn: vừa 'tiền mặt' vừa 'có hóa đơn' — bot không biết trừ quỹ nào" };
       tabKey = q.quy;
