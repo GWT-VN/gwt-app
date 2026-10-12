@@ -66,7 +66,7 @@ test('napGoogle: creds/token đọc theo đường tuyệt đối của bo-may (
 // của logLine, out() của chamcong ghi thẳng stdout) đúng lúc tin đầu tới → stdout vẫn chỉ có JSON-RPC, rác sang stderr.
 test('mcp.mjs thật qua stdio: initialize + tools/list, stdout chỉ có JSON-RPC (kể cả khi có code in rác)', async () => {
   const home = mkdtempSync(join(tmpdir(), 'h-')) // HOME giả: napBiMat không đọc bí mật thật của máy này
-  const RAC = `process.stdin.once('data', () => { console.log('RAC-console-log'); console.info('RAC-info'); process.stdout.write('{"ok":true,"rac":1}\\n'); process.stderr.write('console-sang-stderr:' + ['log', 'info', 'warn', 'debug'].every((k) => console[k] === console.error) + '\\n') })`
+  const RAC = `process.stdin.once('data', () => { setTimeout(() => { throw new Error('NEM-DONG-BO ' + process.env.DISCORD_BOT_TOKEN) }); console.log('RAC-console-log'); console.info('RAC-info'); process.stdout.write('{"ok":true,"rac":1}\\n'); process.stderr.write('console-sang-stderr:' + ['log', 'info', 'warn', 'debug'].every((k) => console[k] === console.error) + '\\n') })`
   const p = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(RAC)}`, join(DIR, 'mcp.mjs')], {
     cwd: tmpdir(), env: { PATH: process.env.PATH, HOME: home, DISCORD_STATE_DIR: home, DISCORD_BOT_TOKEN: 'gia-token-khong-dung', CHE_DO: 'nhap' },
   })
@@ -83,11 +83,12 @@ test('mcp.mjs thật qua stdio: initialize + tools/list, stdout chỉ có JSON-R
     await cho(() => /"id":1\b/.test(out))
     gui({ method: 'notifications/initialized' })
     gui({ id: 2, method: 'tools/list' })
-    await cho(() => /"id":2\b/.test(out))
+    await cho(() => /"id":2\b/.test(out) && /NEM-DONG-BO/.test(err))
   } finally { p.kill() }
   const dong = out.split('\n').filter(Boolean).map((l) => JSON.parse(l))
   for (const m of dong) assert.equal(m.jsonrpc, '2.0', JSON.stringify(m))
   assert.deepEqual(dong.find((m) => m.id === 2).result.tools.map((t) => t.name).sort(), Object.values(TINH_NANG).flatMap(lenhCua).sort())
   assert.match(err, /RAC-console-log/); assert.match(err, /RAC-info/); assert.match(err, /"rac":1/) // rác sang stderr, không mất
+  assert.match(err, /uncaughtException[\s\S]*NEM-DONG-BO \*\*\*/); assert.doesNotMatch(err, /gia-token-khong-dung/) // sống tiếp, log đã che
   assert.match(err, /console-sang-stderr:true/) // console.* đổi hẳn sang stderr, không chỉ nhờ chặn stdout.write
 })

@@ -25,14 +25,20 @@ function docGuild() {
   try { return JSON.parse(readFileSync(join(BO_MAY, 'xet-duyet-chi-phi', 'channels.json'), 'utf8')).guildId ?? null } catch { return null }
 }
 
-// Giá trị bí mật trong env (token Discord, khoá Supabase, JSON creds/token Google — cả từng chuỗi bên trong JSON) →
-// che khỏi mọi chữ trả về Claude: lỗi thư viện có thể kéo theo token/URL có khoá.
-const TEN_BI_MAT = /TOKEN|KEY|SECRET|PASSWORD|GOOGLE_OAUTH/
+// Giá trị bí mật trong env (token Discord, khoá/URL Supabase, ID sổ + thư mục Drive, JSON creds/token Google) → che
+// khỏi mọi chữ trả về Claude / DM: lỗi thư viện có thể kéo theo token/URL có khoá. JSON Google (thô hoặc base64 — giải
+// y như google-auth.mjs loadJson) che thêm từng giá trị bí mật bên trong (refresh/access/id_token, client_secret, private_key).
+const TEN_BI_MAT = /TOKEN|KEY|SECRET|PASSWORD|GOOGLE_OAUTH|SHEET_ID|FOLDER_ID|SUPABASE_URL/
+const KHOA_BI_MAT = /token|secret|private_key/i
 function giaTriBiMat(env) {
   const ds = []
   for (const [k, v] of Object.entries(env)) if (TEN_BI_MAT.test(k) && v) {
-    ds.push(String(v))
-    try { JSON.stringify(JSON.parse(v), (_, x) => { if (typeof x === 'string') ds.push(x); return x }) } catch {}
+    const raw = String(v).trim()
+    ds.push(raw)
+    try {
+      JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'),
+        (khoa, x) => { if (typeof x === 'string' && KHOA_BI_MAT.test(khoa)) ds.push(x); return x })
+    } catch {}
   }
   return ds.filter((x) => x.length >= 8).sort((a, b) => b.length - a.length) // dài trước: che cả chuỗi rồi mới tới mảnh
 }
@@ -59,7 +65,7 @@ export function taoCtx({ che_do = process.env.CHE_DO, env = process.env, dm = dm
         const r = await fn()
         if (typeof r === 'string' && che_do === 'nhap' && r.startsWith('sẽ ')) {
           const tin = guild ? `https://discord.com/channels/${guild}/${chat_id}/${message_id}` : `kênh ${chat_id} · tin ${message_id}`
-          return (await dm(`[${nhan} · nháp] ${tin}\n${r}`))
+          return (await dm(che(`[${nhan} · nháp] ${tin}\n${r}`, env)))
             ? chu('chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
             : chu('chế độ nháp: KHÔNG gửi được DM cho anh Dũng (thiếu DUNG_USER_ID/token hoặc Discord lỗi); không ghi gì.')
         }
@@ -102,7 +108,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   giuStdout()
   napBiMat()
   napGoogle()
-  process.on('unhandledRejection', (e) => console.error('admin MCP: unhandledRejection', che(e?.stack ?? e, process.env)))
+  // Process KHÔNG được thoát (phiên Claude mất cả 8 lệnh tới khi watchdog dựng lại): lỗi ngoài lệnh chỉ log stderr đã che.
+  for (const ev of ['unhandledRejection', 'uncaughtException']) process.on(ev, (e) => console.error(`admin MCP: ${ev}`, che(e?.stack ?? e, process.env)))
   const s = taoServer()
   await s.connect(new StdioServerTransport())
   console.error(`admin MCP sẵn sàng (CHE_DO=${taoCtx().che_do})`)

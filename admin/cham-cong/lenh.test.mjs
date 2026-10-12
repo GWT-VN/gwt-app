@@ -6,7 +6,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from '../mcp.mjs'
 
 const K = '1500000000000000777', M = '1600000000000000001'
-const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_CREDENTIALS_JSON: '{"installed":{"client_secret":"GOCSPX-bi-mat-client"}}' }
+const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_CREDENTIALS_JSON: '{"installed":{"client_secret":"GOCSPX-bi-mat-client"}}',
+  GOOGLE_OAUTH_TOKEN_JSON: Buffer.from('{"refresh_token":"1//b64-refresh-bi-mat","access_token":"ya29.b64-access-bi-mat","client_id":"so-hieu-client-cong-khai"}').toString('base64') }
 
 async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
   const goi = [], dms = []
@@ -50,6 +51,12 @@ test('lỗi mot-tin → isError, che token Discord + client_secret Google', asyn
   const t = await moi({ may: { ghi: async () => { throw new Error(`hỏng ${ENV.DISCORD_BOT_TOKEN} GOCSPX-bi-mat-client`) } } })
   const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
   assert.equal(r.loi, true); assert.doesNotMatch(r.text, /token-that-bi-mat|GOCSPX/)
+})
+
+test('token Google dạng base64: che refresh_token / access_token bên trong; chuỗi không bí mật giữ nguyên', async () => {
+  const t = await moi({ may: { ghi: async () => { throw new Error('hỏng 1//b64-refresh-bi-mat ya29.b64-access-bi-mat so-hieu-client-cong-khai') } } })
+  const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
+  assert.equal(r.loi, true); assert.doesNotMatch(r.text, /b64-refresh|b64-access/); assert.match(r.text, /so-hieu-client-cong-khai/)
 })
 
 test('tin_chua_xu_ly_cham_cong: trả { ds, loi }', async () => {

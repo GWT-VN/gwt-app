@@ -6,7 +6,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from '../mcp.mjs'
 
 const K = '1524362634768547851', M = '1600000000000000001', G = '1484009253831315456'
-const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_TOKEN_JSON: '{"refresh_token":"1//refresh-bi-mat-dai"}', SUPABASE_SERVICE_ROLE_KEY: 'eyJsupabase-khoa-bi-mat' }
+const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_TOKEN_JSON: '{"refresh_token":"1//refresh-bi-mat-dai"}', SUPABASE_SERVICE_ROLE_KEY: 'eyJsupabase-khoa-bi-mat',
+  CASHBOOK_SHEET_ID: '1AbcSheetIdGiaKhongDung', DRIVE_FOLDER_ID: '1XyzFolderIdGiaKhongDung', SUPABASE_URL: 'https://gia-du-an.supabase.co' }
 
 async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
   const goi = [], dms = []
@@ -84,6 +85,18 @@ test('lỗi mot-tin → isError, che token Discord / khoá Google / Supabase; n�
   const r2 = await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x' })
   assert.equal(r2.loi, true); assert.match(r2.text, /chuỗi trơn/)
   assert.equal((await t.goiLenh('xem_tin_quy', { chat_id: K, message_id: M })).loi, false) // server vẫn sống
+})
+
+test('lỗi kéo theo ID sổ / thư mục Drive / URL Supabase → che (ràng buộc: không lộ ID sheet)', async () => {
+  const t = await moi({ may: { ghi: async () => { throw new Error(`hỏng ${ENV.CASHBOOK_SHEET_ID} · ${ENV.DRIVE_FOLDER_ID} · ${ENV.SUPABASE_URL}/rest`) } } })
+  const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
+  assert.equal(r.loi, true); assert.doesNotMatch(r.text, /SheetIdGia|FolderIdGia|gia-du-an/)
+})
+
+test('chế độ nháp: chữ DM gửi anh Dũng cũng được che bí mật', async () => {
+  const t = await moi({ che_do: 'nhap', may: { ghi: async () => `sẽ ghi: x ${ENV.DISCORD_BOT_TOKEN} ${ENV.CASHBOOK_SHEET_ID}` } })
+  await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
+  assert.match(t.dms[0], /sẽ ghi: x/); assert.doesNotMatch(t.dms[0], /token-that-bi-mat|SheetIdGia/)
 })
 
 test('tin_chua_xu_ly_quy: trả { ds, loi }', async () => {
