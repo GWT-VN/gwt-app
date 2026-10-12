@@ -5,13 +5,15 @@ import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
-import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu,
+import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep,
   REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
 const CUA_SUA_MS = 7 * 86400000
 // Ca DUY NHẤT được đè loai (spec §6.3): kênh Trang, bộ máy báo thiếu tiền tố thu/chi.
 const THIEU_TIEN_TO = 'kênh Trang: thiếu tiền tố'
+const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
+const LOI_NHAN_MAX = 1500
 
 export const phuThuocSoQuyThat = () => ({ discord: discordThat, books: booksThat, drive: { luuAnh: luuAnhChungTu }, mirror: mirrorThat })
 
@@ -29,11 +31,15 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
 
   // Đọc lại tin + NẠP LẠI _state/_rep mỗi lần (không tin bản cũ) → { ket_qua, reason } | { item, b, k }.
   async function tinh(chat_id, msgId) {
+    chat_id = String(chat_id); msgId = String(msgId)
+    if (!ID.test(chat_id) || !ID.test(msgId)) throw new Error('chat_id/message_id phải là id Discord (15–21 chữ số)')
     const c = CHANS[chat_id]
-    if (!laKenh(String(chat_id), c) || c.route !== 'fund' || !BOOKS[c.book]) throw new Error(`kênh ${chat_id} không phải kênh sổ quỹ`)
+    if (!laKenh(chat_id, c) || c.route !== 'fund' || !BOOKS[c.book]) throw new Error(`kênh ${chat_id} không phải kênh sổ quỹ`)
     const b = BOOKS[c.book]
     const m = await discord.layTin(chat_id, msgId)
     if (!m) throw new Error(`không thấy tin ${msgId} trong kênh này`)
+    // Tin phải ĐÚNG là tin đã hỏi, trong ĐÚNG kênh đã hỏi — không thì một tin kênh khác bị chấm theo luật sổ quỹ rồi ghi sổ.
+    if (String(m.channel_id) !== chat_id || String(m.id) !== msgId) throw new Error(`tin ${msgId} không thuộc kênh ${chat_id}`)
     if (m.author?.bot) return { ket_qua: 'im', reason: 'tin của bot' }
     if (m.pinned) return { ket_qua: 'im', reason: 'tin ghim — nội quy kênh, không phải giao dịch' }
     const id = String(m.id)
@@ -143,6 +149,9 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       const { item, b, k } = x
       const loi = String(loiNhan ?? '').trim()
       if (!loi) throw new Error(`không nhắc được tin ${msgId}: thiếu lời nhắn`)
+      if (loi.length > LOI_NHAN_MAX) throw new Error(`không nhắc được tin ${msgId}: lời nhắn quá ${LOI_NHAN_MAX} ký tự`)
+      // Đã nhắc ĐÚNG lý do này rồi → không xoá-đăng lại (luật nenRep của lượt quét; nhắc lại hằng ngày là việc lượt 20:30).
+      if (!nenRep({ wasRepped: item.wasRepped, repReason: item.repReason, reason: k.reason })) return `đã nhắc rồi: tin ${item.id} (cùng lý do) — không nhắc lại`
       // Khuôn như repText của lượt quét: reply KHÔNG có câu "sửa thẳng tin này" (sửa reply vô ích, phải gửi tin mới).
       const who = item.authorId ? `<@${item.authorId}> ` : ''
       const text = item.replyToId ? `${who}⚠️ **Reply này KHÔNG vào sổ.**\n${loi}` : `${who}⚠️ **Khoản này CHƯA vào sổ.**\n${loi}${REP_TAIL}`
@@ -151,7 +160,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       await thu(() => discord.react(item.channelId, item.id, '⚠️'), 'react ⚠️', canhBao)
       // Mỗi khoản chỉ ĐÚNG MỘT tin nhắc: xoá rep cũ (id lấy từ _rep!B, không đoán) trước khi rep mới.
       if (item.wasRepped && item.repMsgId) await thu(() => discord.xoa(item.channelId, item.repMsgId), `xoá rep cũ ${item.repMsgId}`, canhBao)
-      const repMsgId = await discord.reply(item.channelId, item.id, text)
+      // Lời nhắn do Claude viết → chỉ được ping đúng tác giả (lượt quét dùng parse:users vì chữ rep do code tự dựng).
+      const repMsgId = await discord.reply(item.channelId, item.id, text, { mentions: item.authorId ? [String(item.authorId)] : [] })
       // reason = ĐÚNG lý do bộ máy (không phải lời Claude) — lượt 20:30 so lý do để biết có cần rep lại không (nenRep).
       await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: k.reason }])
       return `đã nhắc tin ${item.id}${repMsgId ? '' : ' (Discord không trả id tin rep — về sau không tự xoá được)'}${kem(canhBao)}`
@@ -159,21 +169,25 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
   }
 
   // Tin chưa xử lý ở các kênh sổ quỹ (quét bù khi phiên khởi động lại): 100 tin gần nhất mỗi kênh, bỏ bot/ghim,
-  // đã ghi (_state) / đã nhắc (_rep — lượt mỗi giờ lo tin sửa) và tin quá cửa sửa 7 ngày. Cũ → mới.
+  // đã ghi (_state) / đã nhắc (_rep — lượt mỗi giờ lo tin sửa) và tin quá cửa sửa 7 ngày.
+  // Trả { ds: [{chat_id, message_id}] cũ → mới, loi: [tên kênh đọc hỏng] } — một kênh hỏng không chặn kênh khác.
+  // Tin 📷 (thiếu ảnh — không vào _state/_rep) sẽ lặp lại mỗi lần quét bù: chấp nhận, ghi() dán 📷 trùng vô hại.
   async function chuaXuLy() {
-    const san = now() - CUA_SUA_MS, daNap = {}, ra = []
+    const san = now() - CUA_SUA_MS, daNap = {}, ds = [], loi = []
     for (const [cid, c] of Object.entries(CHANS)) {
       if (!laKenh(cid, c) || c.route !== 'fund' || !BOOKS[c.book]) continue
-      const sh = BOOKS[c.book].sheetId
-      daNap[c.book] ||= await Promise.all([books.loadProcessed(sh), books.loadRepped(sh)])
-      const [seen, repped] = daNap[c.book]
-      for (const m of await discord.layGanDay(cid, 100)) {
-        const id = String(m.id)
-        if (m.author?.bot || m.pinned || seen.has(id) || repped.has(id) || Date.parse(m.timestamp) < san) continue
-        ra.push({ chat_id: cid, message_id: id })
-      }
+      try {
+        const sh = BOOKS[c.book].sheetId
+        daNap[c.book] ||= await Promise.all([books.loadProcessed(sh), books.loadRepped(sh)])
+        const [seen, repped] = daNap[c.book]
+        for (const m of await discord.layGanDay(cid, 100)) {
+          const id = String(m.id)
+          if (m.author?.bot || m.pinned || seen.has(id) || repped.has(id) || Date.parse(m.timestamp) < san) continue
+          ds.push({ chat_id: cid, message_id: id })
+        }
+      } catch { loi.push(c.name) }
     }
-    return ra.sort((a, b) => (BigInt(a.message_id) < BigInt(b.message_id) ? -1 : 1))
+    return { ds: ds.sort((a, b) => (BigInt(a.message_id) < BigInt(b.message_id) ? -1 : 1)), loi }
   }
 
   return { xem: boc(xem), ghi: boc(ghi), nhac: boc(nhac), chuaXuLy: boc(chuaXuLy) }

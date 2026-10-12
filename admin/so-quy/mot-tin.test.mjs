@@ -16,15 +16,15 @@ const tin = (content, o = {}) => ({ id: ID, channel_id: KCHI, timestamp: '2026-1
   author: { id: '7', username: 'a' }, attachments: ANH, ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z')
 function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {} } = {}) {
-  const goi = [], anh = []
+  const goi = [], anh = [], doc = []
   const seenSet = new Set(seen)
-  const discord = { layTin: async () => m, layGanDay: async (cid) => ganDay[cid] ?? [],
+  const discord = { layTin: async (...a) => { doc.push(a); return m }, layGanDay: async (cid) => { if (ganDay[cid] instanceof Error) throw ganDay[cid]; return ganDay[cid] ?? [] },
     react: async (...a) => goi.push(['react', ...a]), unreact: async (...a) => goi.push(['unreact', ...a]),
     reply: async (...a) => { goi.push(['reply', ...a]); return '999' }, xoa: async (...a) => goi.push(['xoa', ...a]) }
   const books = { loadProcessed: async () => new Set(seenSet), loadRepped: async () => rep,
     commit: async (o) => goi.push(['commit', o.tab, o.rows[0]?.[2], o.msgIds, o.rows[0]?.[12]]), markRepped: async (s, e) => goi.push(['markRepped', e]) }
   const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/x' } }
-  return { goi, anh, seenSet, s: taoSoQuy({ discord, books, drive, mirror: async () => goi.push(['mirror']), che_do, now: NOW }) }
+  return { goi, anh, doc, seenSet, s: taoSoQuy({ discord, books, drive, mirror: async () => goi.push(['mirror']), che_do, now: NOW }) }
 }
 
 test('xem: đủ luật → ghi kèm bản dự kiến; đã xử lý → da_xu_ly', async () => {
@@ -37,7 +37,7 @@ test('xem: đủ luật → ghi kèm bản dự kiến; đã xử lý → da_xu_
 test('xem: tin bot / tin ghim → im; kênh không phải sổ quỹ → lỗi', async () => {
   assert.equal((await moi(tin('Mua mực in 350k', { author: { id: '1', bot: true } })).s.xem(KCHI, ID)).ket_qua, 'im')
   assert.equal((await moi(tin('Mua mực in 350k', { pinned: true })).s.xem(KCHI, ID)).ket_qua, 'im')
-  await assert.rejects(moi(tin('x')).s.xem('123', ID), /không phải kênh sổ quỹ/)
+  await assert.rejects(moi(tin('x')).s.xem('1500000000000000000', ID), /không phải kênh sổ quỹ/)
 })
 test('xem/ghi: tin quá 7 ngày → het_han, ghi từ chối', async () => {
   const t = moi(tin('Mua mực in 350k', { timestamp: '2026-10-01T03:00:00+00:00' }))
@@ -110,6 +110,15 @@ test('nhac: ⚠️ → reply lời Claude + câu chuẩn → markRepped với Đ
   assert.deepEqual(t.goi.map((g) => g[0]), ['react', 'reply', 'markRepped'])
   assert.match(t.goi[1][3], /^<@7> ⚠️/); assert.match(t.goi[1][3], /Sửa thẳng tin này trong vòng 7 ngày/)
   assert.match(t.goi[2][1][0].reason, /^hóa đơn khai chưa rõ/); assert.equal(t.goi[2][1][0].repMsgId, '999')
+  assert.deepEqual(t.goi[1][4], { mentions: ['7'] }) // lời Claude chỉ ping được tác giả
+})
+test('nhac: lời nhắn quá 1500 ký tự → từ chối, không ghi gì', async () => {
+  const t = moi(tin('Mua mực 350k hóa đơn')); await assert.rejects(t.s.nhac(KCHI, ID, 'x'.repeat(1501)), /quá 1500/); assert.equal(t.goi.length, 0)
+})
+test('nhac: đã nhắc ĐÚNG lý do này → "đã nhắc rồi", không xoá/đăng lại', async () => {
+  const reason = (await moi(tin('Mua mực 350k hóa đơn')).s.xem(KCHI, ID)).reason
+  const t = moi(tin('Mua mực 350k hóa đơn'), { rep: new Map([[ID, { repMsgId: '555', reason }]]) })
+  assert.match(await t.s.nhac(KCHI, ID, 'x'), /đã nhắc rồi/); assert.equal(t.goi.length, 0)
 })
 test('nhac: tin từng ⚠️ → xoá rep cũ trước khi rep mới', async () => {
   const t = moi(tin('Mua mực 350k hóa đơn'), { rep: new Map([[ID, { repMsgId: '555', reason: 'cũ' }]]) }); await t.s.nhac(KCHI, ID, 'x')
@@ -131,6 +140,30 @@ test('chế độ nháp: ghi/nhac không gọi gì có ghi, trả bản tóm t�
   assert.doesNotMatch(kq, /[A-Za-z0-9_-]{25,}/) // không lộ ID sheet/Drive
   const t2 = moi(tin('Mua mực 350k hóa đơn'), { che_do: 'nhap' }); const kq2 = await t2.s.nhac(KCHI, ID, 'Ghi rõ nhé.')
   assert.equal(t2.goi.length, 0); assert.match(kq2, /^sẽ nhắc: .*Ghi rõ nhé\./s)
+  const t3 = moi(tin('Mua mực in 350k', { attachments: [] }), { che_do: 'nhap' }) // thieu_anh
+  assert.match(await t3.s.ghi(KCHI, ID), /^sẽ ghi: .*📷/); assert.equal(t3.goi.length, 0)
+  const goc = tin('Mua mực in 350k', { id: '1500' }) // reply_chung_tu
+  const t4 = moi(tin('', { author: { id: PAYER, username: 'h' }, message_reference: { message_id: '1500' }, referenced_message: goc }), { che_do: 'nhap' })
+  assert.match(await t4.s.ghi(KCHI, ID), /^sẽ ghi: đính 1 ảnh/); assert.equal(t4.goi.length, 0); assert.equal(t4.anh.length, 0)
+})
+test('id từ Claude: msgId/chat_id không phải snowflake → từ chối TRƯỚC khi gọi Discord', async () => {
+  const t = moi(tin('Mua mực in 350k'))
+  for (const [c, id] of [[KCHI, '../../999/messages/1600000000000000009'], [KCHI, '123'], ['../' + KCHI, ID]])
+    for (const f of ['xem', 'ghi']) await assert.rejects(t.s[f](c, id), /id Discord/)
+  await assert.rejects(t.s.nhac(KCHI, '1/../2', 'x'), /id Discord/)
+  assert.equal(t.doc.length, 0); assert.equal(t.goi.length, 0)
+})
+test('id từ Claude: chat_id không phải kênh sổ quỹ → từ chối', async () => {
+  const t = moi(tin('Mua mực in 350k'))
+  await assert.rejects(t.s.ghi('1484009253831315456', ID), /không phải kênh sổ quỹ/) // guildId
+  await assert.rejects(t.s.ghi('1500000000000000000', ID), /không phải kênh sổ quỹ/)
+  assert.equal(t.doc.length, 0)
+})
+test('tin trả về thuộc kênh khác / id khác → từ chối, không commit', async () => {
+  const t = moi(tin('Mua mực in 350k', { channel_id: '1500000000000000000' }))
+  await assert.rejects(t.s.ghi(KCHI, ID), /không thuộc kênh/); assert.equal(t.goi.length, 0)
+  const t2 = moi(tin('Mua mực in 350k', { id: '1600000000000000009' }))
+  await assert.rejects(t2.s.ghi(KCHI, ID), /không thuộc kênh/); assert.equal(t2.goi.length, 0)
 })
 test('chuaXuLy: bỏ bot/ghim/seen/repped/cũ hơn 7 ngày; trả {chat_id, message_id}', async () => {
   const m = (id, o = {}) => tin('Mua mực in 350k', { id, ...o })
@@ -138,7 +171,11 @@ test('chuaXuLy: bỏ bot/ghim/seen/repped/cũ hơn 7 ngày; trả {chat_id, mess
     [KCHI]: [m('6'), m('1', { author: { id: '9', bot: true } }), m('2'), m('3'), m('4', { pinned: true }), m('5', { timestamp: '2026-10-04T03:00:00+00:00' })],
     [KTRANG]: [m('7', { timestamp: '2026-10-05T06:00:00+00:00' })],
   } })
-  assert.deepEqual(await t.s.chuaXuLy(), [{ chat_id: KCHI, message_id: '6' }, { chat_id: KTRANG, message_id: '7' }])
+  assert.deepEqual(await t.s.chuaXuLy(), { ds: [{ chat_id: KCHI, message_id: '6' }, { chat_id: KTRANG, message_id: '7' }], loi: [] })
+})
+test('chuaXuLy: một kênh đọc hỏng → vẫn trả các kênh còn lại + tên kênh hỏng', async () => {
+  const t = moi(null, { ganDay: { [KCHI]: [tin('Mua mực in 350k', { id: '6' })], [KTRANG]: new Error('layGanDay 500') } })
+  assert.deepEqual(await t.s.chuaXuLy(), { ds: [{ chat_id: KCHI, message_id: '6' }], loi: ['sổ-chị-trang'] })
 })
 test('phuThuocSoQuyThat: đủ hàm thật, không gọi mạng', () => {
   const d = phuThuocSoQuyThat()
@@ -155,6 +192,7 @@ test('discord.layTin: 404 → null, đúng đường REST; layGanDay đòi mản
     globalThis.fetch = async (u) => { urls.push(String(u)); return new Response(JSON.stringify({ id: ID }), { status: 200 }) }
     assert.deepEqual(await layTin(KCHI, ID), { id: ID })
     await assert.rejects(layGanDay(KCHI), /layGanDay/)
+    await assert.rejects(layTin(KCHI, '../../999/messages/1600000000000000009'), /id Discord/) // không fetch
   } finally { globalThis.fetch = cu }
   assert.deepEqual(urls, [`https://discord.com/api/v10/channels/${KCHI}/messages/${ID}`, `https://discord.com/api/v10/channels/${KCHI}/messages/${ID}`,
     `https://discord.com/api/v10/channels/${KCHI}/messages?limit=100`])

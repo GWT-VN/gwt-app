@@ -124,10 +124,11 @@ export async function react(channelId, messageId, emoji) { return reactFetch("PU
 // TRẢ VỀ id tin rep vừa tạo — caller lưu vào _rep!B để sau này XOÁ đúng tin đó. Không trả id là
 // không bao giờ xoá được rep, và tin rep "CHƯA vào sổ" sẽ treo lại nói dối sau khi khoản đã ✅.
 // 429 → "" (giữ nguyên hành vi cũ: không ném), rep coi như không có id → bỏ qua bước xoá về sau.
-export async function reply(channelId, messageId, text) {
+// mentions = [userId…]: CHỈ được ping đúng những người này (đường từng tin — lời nhắn do Claude viết). Bỏ trống = như cũ.
+export async function reply(channelId, messageId, text, { mentions } = {}) {
   const r = await fetch(`${API}/channels/${channelId}/messages`, {
     method: "POST", headers: { Authorization: `Bot ${TOKEN()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ content: text, message_reference: { message_id: messageId }, allowed_mentions: { parse: ["users"] } }),
+    body: JSON.stringify({ content: text, message_reference: { message_id: messageId }, allowed_mentions: mentions ? { users: mentions } : { parse: ["users"] } }),
   });
   if (!r.ok) { if (r.status === 429) return ""; throw new Error(`reply ${r.status}`); }
   return String((await r.json().catch(() => ({})))?.id || "");

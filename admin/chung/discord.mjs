@@ -1,19 +1,28 @@
 // admin/chung/discord.mjs — REST Discord cho phiên Admin. Dùng LẠI hàm REST của bộ máy (scanner.mjs), không viết lại:
 // retry 429 của react/unreact, 404 = xong của xoá, reply trả id tin rep — giữ y hành vi lượt quét.
-import { fetchTin, fetchLoTin, react, unreact, reply, deleteMessage } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
+import * as may from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
+
+// id đi thẳng vào đường dẫn URL → chỉ nhận snowflake (chặn '../' — fetch gộp đoạn '..' thành kênh khác).
+const ID = /^\d{15,21}$/
+function idHopLe(...ids) { for (const x of ids) if (!ID.test(String(x))) throw new Error(`id Discord không hợp lệ: ${String(x).slice(0, 30)}`) }
 
 // Một tin theo id trong đúng kênh; null khi không có (404 — sai kênh hoặc đã xoá).
 export async function layTin(chat_id, msgId) {
-  const r = await fetchTin(chat_id, msgId)
+  idHopLe(chat_id, msgId)
+  const r = await may.fetchTin(chat_id, msgId)
   if (r.status === 404) return null
   if (!r.ok) throw new Error(`layTin ${r.status}`)
   return r.json()
 }
 // Trang tin gần nhất (mới → cũ), tối đa `limit` (Discord ≤ 100).
 export async function layGanDay(chat_id, limit = 100) {
-  const r = await fetchLoTin(chat_id, { limit })
+  idHopLe(chat_id)
+  const r = await may.fetchLoTin(chat_id, { limit: Math.min(100, Math.max(1, Number(limit) || 100)) })
   const lo = r.ok ? await r.json() : null
   if (!Array.isArray(lo)) throw new Error(`layGanDay ${r.status}`)
   return lo
 }
-export { react, unreact, reply, deleteMessage as xoa }
+export async function react(chat_id, msgId, emoji) { idHopLe(chat_id, msgId); return may.react(chat_id, msgId, emoji) }
+export async function unreact(chat_id, msgId, emoji) { idHopLe(chat_id, msgId); return may.unreact(chat_id, msgId, emoji) }
+export async function reply(chat_id, msgId, text, opts) { idHopLe(chat_id, msgId); return may.reply(chat_id, msgId, text, opts) }
+export async function xoa(chat_id, msgId) { idHopLe(chat_id, msgId); return may.deleteMessage(chat_id, msgId) }
