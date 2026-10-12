@@ -20,6 +20,8 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 
 Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã dán 📷 …`, `đã nhắc …`, `đã nhắc rồi: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
 
+Lệnh `ghi_tin_quy` / `nhac_sua_quy` báo lỗi bắt đầu bằng `bận` (lượt định kỳ đang giữ khoá sổ) → gọi lại đúng lệnh đó, đúng tham số, một lần nữa (lệnh tự chờ khoá thêm tới 5 phút); vẫn `bận` → im lặng, lượt định kỳ sẽ xử lý tin.
+
 ## Lời nhắc (`nhac`)
 Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
 - Tin thường: lệnh mở bằng `<@tác giả> ⚠️ **Khoản này CHƯA vào sổ.**` và kết bằng "Sửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại."

@@ -137,3 +137,10 @@ test('so-quy/huong-dan.md: đè loai chỉ `thu-`/`chi.`, đè quy chỉ cụm q
 test('cham-cong/huong-dan.md: dòng cham-ho không diễn giải bình luận code', () => {
   assert.doesNotMatch(doc('cham-cong', 'huong-dan.md'), /chính người gửi/)
 })
+
+test('lỗi khoá "bận" (final M4): cả hai lời dặn bảo gọi lại đúng lệnh MỘT lần, vẫn bận thì im lặng', () => {
+  for (const f of [['so-quy', 'huong-dan.md'], ['cham-cong', 'huong-dan.md']]) {
+    const s = doc(...f)
+    assert.match(s, /`bận/, f.join('/')); assert.match(s, /gọi lại[^\n]*một lần/i, f.join('/')); assert.match(s, /vẫn `bận`[^\n]*im lặng/, f.join('/'))
+  }
+})

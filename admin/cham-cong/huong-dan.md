@@ -20,6 +20,8 @@ có tham số đè. Tin thiếu ngày hay gõ từ khoá không phải tiếng A
 Lệnh trả `đã ghi …`, `đã ghi một phần …`, `đã gắn ảnh …` (kể cả phần `lưu ý: …`), `đã nhắc …`, `đã nhắc rồi: …`,
 `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
 
+Lệnh `ghi_tin_cham_cong` / `nhac_sua_cham_cong` báo lỗi bắt đầu bằng `bận` (lượt định kỳ đang giữ khoá sổ) → gọi lại đúng lệnh đó một lần nữa (lệnh tự chờ khoá thêm tới 5 phút); vẫn `bận` → im lặng, lượt 00:30 sẽ xử lý tin.
+
 ## Lời nhắc (`nhac`)
 Lệnh tự mở đầu bằng `<Tên> ơi, ` và chỉ ping đúng tác giả. Vì vậy `loi_nhan` vào thẳng ý: không gọi tên, không thêm câu kết.
 Mẫu lấy từ lệnh nhắc 00:30 của bộ máy:
