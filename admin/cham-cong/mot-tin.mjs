@@ -1,7 +1,6 @@
 // admin/cham-cong/mot-tin.mjs — chấm công TỪNG TIN cho phiên Claude Admin (spec §6.4): xem / ghi / nhac / chuaXuLy (+ nháp).
 // Mọi phán quyết lấy từ bộ máy (quyetDinhTin, bộ lọc fetch-new chuanHoaTin, gomAnh) — file này chỉ nối I/O, KHÔNG chép luật.
 // KHÔNG dời con trỏ (setCursor): chỉ markProcessed tin vừa ghi; con trỏ để lượt 00:30 dời (dời sớm làm lưới 00:30 bỏ sót tin cũ).
-import { readFileSync } from 'node:fs'
 import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as cc from '../bo-may/cham-cong/chamcong.mjs'
@@ -10,12 +9,13 @@ import { chuanHoaTin } from '../bo-may/lib/discord.mjs'
 
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
-const CUA_SUA_MS = 7 * 86400000 // như lượt quét lại tin sửa của run (RESUA_NGAY) và sổ quỹ
+// Cửa sổ nhắc + quét bù = cửa sổ lệnh nhac 00:30 (NHAC_NGAY×24h) — ngoài cửa sổ đó 00:30 không theo dõi được lời nhắc.
+const CUA_SO_MS = cc.NHAC_NGAY * 86400000
 const TEN_KENH = 'chấm-công-in-out'
 
 // Bản thật: bọc hàm export của chamcong.mjs + sb.mjs. `so.sheets` mở client Google lần đầu dùng (không lúc tạo).
 export function phuThuocChamCongThat() {
-  const cfg = JSON.parse(readFileSync(new URL('../bo-may/cham-cong/members.json', import.meta.url), 'utf8'))
+  const cfg = cc.loadConfig()
   let sheets, drive
   const s = () => (sheets ??= cc.getSheets())
   return {
@@ -25,6 +25,8 @@ export function phuThuocChamCongThat() {
       getProcessed: cc.getProcessed, loadReps: cc.loadReps, markProcessed: cc.markProcessed, getGid: cc.getGid, upsert: cc.upsert,
       sortSheet: cc.sortSheet, recomputeSummary: cc.recomputeSummary,
       appendRep: (stateId, row) => cc.appendRep(s(), stateId, row),
+      ngayDaCo: (member, date) => cc.ngayDaCo(s(), cfg, member, date),
+      ganLink: (member, date, url) => cc.ganLinkNgay(s(), cfg, member, date, url),
       // Như sync-supabase: chưa cấu hình Supabase → bỏ qua, không lỗi.
       dongBoNguoi: async (member, months) => {
         if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return 0
@@ -71,14 +73,22 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const [m] = chuanHoaTin([raw], chat_id)
     if (!m) return { d: { ket_qua: 'im', ly_do: raw.author?.bot ? 'tin của bot' : 'không có ảnh và không có từ check in/out' } }
     const processed = await so.getProcessed(so.sheets, cfg.stateSheetId)
-    return { d: cc.quyetDinhTin(m, { cfg, byId, processed }), m, raw }
+    const d = cc.quyetDinhTin(m, { cfg, byId, processed })
+    // Ảnh không cú pháp (chỉ ảnh / kiểu img) mà ngày GỬI đã có dòng trong sổ = ảnh minh chứng gửi sau chữ:
+    // lệnh nhac 00:30 không nhắc ca này (luật IMG) → đường từng tin gắn ảnh vào ngày đó thay vì nhắc/bỏ.
+    if ((d.kieu === 'chi-anh' || d.kieu === 'img') && d.member) {
+      const ngay = cc.vnDateStr(m.timestamp)
+      if (await so.ngayDaCo(d.member, ngay)) return { d: { ket_qua: 'gan_anh', member: d.member, ngay }, m, raw }
+    }
+    return { d, m, raw }
   }
 
   async function xem(chat_id, msgId) {
-    const { d } = await tinh(chat_id, msgId)
+    const { d, m } = await tinh(chat_id, msgId)
     const { ket_qua, kieu, ly_do } = d
     if (ket_qua === 'ghi') return { ket_qua, du_kien: { ten: d.member.name, ban_ghi: d.recs.map((r) => ({ loai: r.type === 'checkin' ? 'vào' : 'ra', ngay: r.date, gio: r.time })) },
       ...(d.nhacKem && { nhac_kem: d.nhacKem }) }
+    if (ket_qua === 'gan_anh') return { ket_qua, ten: d.member.name, ngay: d.ngay, so_anh: m.attachments.length }
     if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }) }
     return { ket_qua, ...(ly_do && { ly_do }) }
   }
@@ -87,6 +97,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return chay(async () => {
       const { d, m, raw } = await tinh(chat_id, msgId)
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
+      if (d.ket_qua === 'gan_anh') return ganAnh(d, m, chat_id)
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)
       const tomTat = tomTatGhi(d, m.id)
       if (nhap) return `sẽ ghi: ${tomTat}`
@@ -126,6 +137,27 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     })
   }
 
+  // Ảnh gửi sau khi ngày đã có dòng: lưu vào ĐÚNG folder ngày như upsert (uploadEvidence, tên `<msgId>-<i><ext>`),
+  // ô link: trống → điền, có rồi → giữ (ganLinkNgay); rồi ✅ + đã xử lý. Không đổi giờ, không sắp/tổng/Supabase (dòng không đổi).
+  async function ganAnh(d, m, chat_id) {
+    const { member, ngay } = d
+    const atts = cc.gomAnh([m]).get(`${m.authorId}|${ngay}`) ?? []
+    const tomTat = `${member.name} · ${atts.length} ảnh → ngày ${ngay} (tin ${m.id})`
+    if (nhap) return `sẽ gắn ảnh: ${tomTat}`
+    // Lưu ảnh là việc chính: hỏng → ném (chưa ghi gì, gọi lại được).
+    const link = await drive.luuAnh(member, ngay, m.id, atts)
+    if (!link) throw new Error(`không gắn được ảnh tin ${m.id}: người này chưa có thư mục ảnh trong members.json`)
+    const canhBao = []
+    await thu(async () => {
+      const kq = await so.ganLink(member, ngay, link)
+      if (kq === 'giu-link-cu') canhBao.push('ảnh đã lưu vào thư mục, ô link đã có')
+      else if (kq === 'khong-co-dong') canhBao.push('ảnh đã lưu vào thư mục, nhưng ngày đó không còn dòng để điền link')
+    }, 'điền link', canhBao)
+    await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅', canhBao)
+    await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu đã xử lý', canhBao)
+    return `đã gắn ảnh: ${tomTat}${kem(canhBao)}`
+  }
+
   async function nhac(chat_id, msgId, loiNhan) {
     kenhCC()
     const loi = String(loiNhan ?? '').trim()
@@ -134,6 +166,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return chay(async () => {
       const { d, m } = await tinh(chat_id, msgId)
       if (d.ket_qua !== 'nhac') throw new Error(`không nhắc được tin ${msgId}: bộ máy báo "${d.ket_qua}"`)
+      if (Date.parse(m.timestamp) < now() - CUA_SO_MS) throw new Error(`không nhắc được tin ${msgId}: tin cũ hơn ${cc.NHAC_NGAY} ngày — lượt 00:30 không theo dõi được lời nhắc này`)
       const key = `msg|${m.id}` // khoá như lệnh nhac 00:30
       if ((await so.loadReps(so.sheets, cfg.stateSheetId)).has(key)) return `đã nhắc rồi: tin ${m.id} — không nhắc lại`
       // Khuôn lời nhắc 00:30: "<Tên> ơi, …" (không ping). Claude đã mở bằng tên thì giữ nguyên.
@@ -142,23 +175,26 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       if (nhap) return `sẽ nhắc: ${text}`
       const canhBao = []
       await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao)
-      // Lời nhắn do Claude viết → chỉ được ping đúng tác giả. Reply hỏng → ném (chưa nhắc gì, nhắc lại được).
+      // Lời nhắn do Claude viết → chỉ được ping đúng tác giả. Reply hỏng / không trả id (429) → ném, KHÔNG ghi _rep
+      // (dòng _rep không có tin nhắc thật sẽ chặn mọi lần nhắc sau) — gọi lại được.
       const repMsgId = await discord.reply(chat_id, m.id, text, { mentions: [String(m.authorId)] })
+      if (!repMsgId) throw new Error(`chưa nhắc được tin ${m.id}: Discord không nhận tin nhắc (bận) — thử lại sau`)
       // _rep đúng khuôn lệnh nhac: key · repMsgId · type · date (ngày GỬI, giờ VN) · name — lượt 00:30 xoá lời nhắc khi đã sửa.
-      await thu(() => so.appendRep(cfg.stateSheetId, [key, repMsgId || '', d.loaiRep, cc.vnDateStr(m.timestamp), ten]), 'ghi _rep', canhBao)
-      return `đã nhắc tin ${m.id}${repMsgId ? '' : ' (Discord không trả id tin nhắc — lượt 00:30 không tự xoá được)'}${kem(canhBao)}`
+      await thu(() => so.appendRep(cfg.stateSheetId, [key, repMsgId, d.loaiRep, cc.vnDateStr(m.timestamp), ten]), 'ghi _rep', canhBao)
+      return `đã nhắc tin ${m.id}${kem(canhBao)}`
     })
   }
 
   // Tin chưa xử lý (quét bù khi phiên khởi động lại): 100 tin gần nhất của kênh chấm công, bỏ ghim, bỏ thứ bộ lọc
-  // fetch-new bỏ (bot, không ảnh và không từ in/out), đã xử lý (Sheet1!D), đã nhắc (_rep msg|<id>), cũ hơn 7 ngày.
+  // fetch-new bỏ (bot, không ảnh và không từ in/out), người ngoài members.json (run không bao giờ xử lý), đã xử lý
+  // (Sheet1!D), đã nhắc (_rep msg|<id>), cũ hơn cửa sổ nhắc NHAC_NGAY×24h.
   // Trả { ds: [{chat_id, message_id}] cũ → mới, loi: [tên kênh đọc hỏng] } — cùng khuôn sổ quỹ.
   async function chuaXuLy() {
-    const k = kenhCC(), san = now() - CUA_SUA_MS
+    const k = kenhCC(), san = now() - CUA_SO_MS
     try {
       const [processed, reps] = await Promise.all([so.getProcessed(so.sheets, cfg.stateSheetId), so.loadReps(so.sheets, cfg.stateSheetId)])
       const ds = chuanHoaTin((await discord.layGanDay(k, 100)).filter((m) => !m.pinned), k)
-        .filter((m) => !processed.has(m.id) && !reps.has(`msg|${m.id}`) && Date.parse(m.timestamp) >= san)
+        .filter((m) => byId.has(m.authorId) && !processed.has(m.id) && !reps.has(`msg|${m.id}`) && Date.parse(m.timestamp) >= san)
         .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
         .map((m) => ({ chat_id: k, message_id: String(m.id) }))
       return { ds, loi: [] }

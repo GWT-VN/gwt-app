@@ -15,3 +15,10 @@ test('import chamcong khi thiếu env: không exit', () => {
   const r = chay(`await import('${DIR}cham-cong/chamcong.mjs'); console.log('OK')`)
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /OK/)
 })
+
+test('import lib/discord.mjs (mot-tin chấm công dùng chuanHoaTin): không chạy CLI — không in, không exit; chạy trực tiếp vẫn là CLI', () => {
+  const r = chay(`const m = await import('${DIR}lib/discord.mjs'); process.stdout.write(typeof m.chuanHoaTin)`)
+  assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout, 'function'); assert.equal(r.stderr, '')
+  const cli = spawnSync(process.execPath, [`${DIR}lib/discord.mjs`, 'fetch-new', 'none'], { cwd: '/tmp', env: { PATH: process.env.PATH }, encoding: 'utf8' })
+  assert.equal(cli.status, 1); assert.equal(cli.stdout, ''); assert.deepEqual(JSON.parse(cli.stderr), { error: 'Thiếu DISCORD_BOT_TOKEN' })
+})

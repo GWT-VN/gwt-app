@@ -56,6 +56,9 @@ const MOC_BAT_DAU_NHAC = 20260718;
 // Bù chấm lùi quá NGƯỠNG này (ngày) thì VẪN GHI SỔ nhưng nhờ người xác nhận — đề phòng gõ nhầm
 // ngày cũ. Bù 1-2 ngày (tan ca xong hôm sau mới gửi ảnh) là chuyện thường, không nhắc.
 const NGUONG_BU_LUI = 7;
+// Cửa sổ của lệnh `nhac` (00:30): xét tin gửi trong N×24h gần nhất. Đường từng tin dùng CÙNG cửa sổ cho nhắc + quét bù —
+// nhắc tin cũ hơn thì 00:30 không thấy lỗi của nó (xoá oan lời nhắc hoặc bỏ treo mãi).
+export const NHAC_NGAY = 4;
 // Chỉ số cột 0-based → ký tự A1 (hỗ trợ >26: 26→AA) vì bố cục NGANG có thể vượt cột Z.
 const COL = (i) => { let s = "", n = i + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 // Bề rộng 1 khối tháng = ncol + 1 cột chừa (gap) giữa các tháng.
@@ -845,10 +848,27 @@ async function readMemberDays(sheets, cfg, member, dates) {
       const row = grid[ri] || [];
       const v = String(row[c] ?? "").trim();
       if (v === "" || isFooter(v)) break;
-      if (dates.includes(v)) map.set(v, { inT: String(row[c + 1] ?? "").trim(), outT: String(row[c + 2] ?? "").trim(), note: String(row[c + schema.noteCol0] ?? "").trim() });
+      // link + vị trí (c, row1) để ganLinkNgay dùng lại đúng bộ đọc này — nhac chỉ đọc inT/outT/note.
+      if (dates.includes(v)) map.set(v, { inT: String(row[c + 1] ?? "").trim(), outT: String(row[c + 2] ?? "").trim(), note: String(row[c + schema.noteCol0] ?? "").trim(),
+        link: String(row[c + schema.linkCol0] ?? "").trim(), c, row1: ri + 1 });
     }
   }
   return map;
+}
+// "Ngày đó đã có dòng" theo luật IMG của `nhac` (bước B): có giờ vào HOẶC giờ ra.
+const coDong = (d) => Boolean(d && (d.inT !== "" || d.outT !== ""));
+export async function ngayDaCo(sheets, cfg, member, date) { return coDong((await readMemberDays(sheets, cfg, member, [date])).get(date)); }
+// Ảnh gửi SAU khi ngày đã có dòng (đường từng tin): ô Link minh chứng = link folder NGÀY như upsert ghi.
+// Trống → điền (setEvidenceLink, như upsert). Đã đúng link đó → thôi. Link khác → GIỮ NGUYÊN (không ghi đè; bộ máy
+// không có định dạng nhiều link — mỗi ngày một folder). Trả: "dien" | "da-co" | "giu-link-cu" | "khong-co-dong".
+export async function ganLinkNgay(sheets, cfg, member, date, url) {
+  const d = (await readMemberDays(sheets, cfg, member, [date])).get(date);
+  if (!coDong(d)) return "khong-co-dong";
+  if (d.link === url) return "da-co";
+  if (d.link) return "giu-link-cu";
+  const sheetId = cfg.roots[member.type].sheetId;
+  await setEvidenceLink(sheets, sheetId, schemaFor(member.type), await getGid(sheets, sheetId, member.tab), d.c, d.row1, url);
+  return "dien";
 }
 
 function parseFlags(args) {
@@ -1204,7 +1224,7 @@ async function report({ date = null, dry = false, to = null, channel = false, to
 async function nhac(args) {
   const dry = args.includes("--dry");
   const daysArg = args.find((a) => a.startsWith("--days="));
-  const days = daysArg ? Math.max(1, Number(daysArg.slice(7))) : 4;
+  const days = daysArg ? Math.max(1, Number(daysArg.slice(7))) : NHAC_NGAY;
   const cfg = loadConfig(); RATE = cfg.rate ?? RATE;
   const stateId = cfg.stateSheetId;
   if (!stateId) fail("members.json thiếu stateSheetId");
@@ -1289,8 +1309,7 @@ async function nhac(args) {
   // IMG: ngày đó đã có dòng (in/out) → hết lỗi, bỏ.
   for (const [key, iss] of [...issues]) {
     if (iss.type !== T.IMG) continue;
-    const d = dayCache.get(iss.uid)?.get(iss.date);
-    if (d && (d.inT !== "" || d.outT !== "")) issues.delete(key);
+    if (coDong(dayCache.get(iss.uid)?.get(iss.date))) issues.delete(key);
   }
   // PARTIAL: sổ ngày đó chỉ 1 chiều (không phải nghỉ) → nhắc vào tin ghi ngày đó.
   for (const [uid, dm] of dayCache) {

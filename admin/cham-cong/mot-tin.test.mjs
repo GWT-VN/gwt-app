@@ -10,24 +10,25 @@ process.env.HOME = mkdtempSync(join(tmpdir(), 'h-'))
 const KENH = '1500000000000000000', AN = '11', LA = '99'
 process.env.ATTENDANCE_CHANNEL_ID = KENH // kenh mặc định đọc env lúc gọi
 const { taoChamCong, phuThuocChamCongThat } = await import('./mot-tin.mjs')
-const { quyetDinhTin, duongAnhTam } = await import('../bo-may/cham-cong/chamcong.mjs')
+const { quyetDinhTin, duongAnhTam, ganLinkNgay, ngayDaCo, schemaFor } = await import('../bo-may/cham-cong/chamcong.mjs')
 const { KHOA_GHI } = await import('../chung/khoa.mjs')
 const cfg = { roots: { official: { sheetId: 'S' } }, stateSheetId: 'ST', members: [{ userId: AN, name: 'An', type: 'official', tab: 'An', imageFolderId: 'F' }] }
 const tin = (content, o = {}) => ({ id: '1600000000000000005', channel_id: KENH, timestamp: '2026-10-12T01:15:00+00:00', content,
   author: { id: AN, username: 'an' }, attachments: [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/jpeg', size: 9 }], ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z') // ghim "bây giờ" — test không hỏng sau tháng 10/2026
-function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = [], hong = {}, kenh, ganDay = [] } = {}) {
+function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = [], hong = {}, kenh, ganDay = [], coDong = false, linkKq = 'dien', repId = '777' } = {}) {
   const goi = [], doc = [], anh = []
   const ghi = (ten) => async (...a) => {
     goi.push([ten, ...a]); if (hong[ten]) throw new Error(`${ten} hỏng`)
-    return ten === 'reply' ? '777' : ten === 'getGid' ? 1 : undefined
+    return ten === 'reply' ? repId : ten === 'getGid' ? 1 : ten === 'ganLink' ? linkKq : undefined
   }
   const discord = { layTin: async (...a) => { doc.push(['layTin', ...a]); return m }, lanCan: async () => lanCan,
     layGanDay: async (...a) => { doc.push(['layGanDay', ...a]); if (ganDay instanceof Error) throw ganDay; return ganDay },
     react: ghi('react'), reply: ghi('reply') }
   const so = { getProcessed: async (...a) => { doc.push(['getProcessed', ...a]); return new Set(processed) }, loadReps: async () => reps,
     markProcessed: ghi('markProcessed'), getGid: ghi('getGid'), upsert: ghi('upsert'),
-    sortSheet: ghi('sortSheet'), recomputeSummary: ghi('recomputeSummary'), appendRep: ghi('appendRep'), dongBoNguoi: ghi('dongBoNguoi'), setCursor: ghi('setCursor') }
+    sortSheet: ghi('sortSheet'), recomputeSummary: ghi('recomputeSummary'), appendRep: ghi('appendRep'), dongBoNguoi: ghi('dongBoNguoi'), setCursor: ghi('setCursor'),
+    ngayDaCo: async (...a) => { doc.push(['ngayDaCo', ...a]); return coDong }, ganLink: ghi('ganLink') }
   const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/d' } }
   return { goi, doc, anh, c: taoChamCong({ discord, so, drive, cfg, che_do, now: NOW, ...(kenh !== undefined && { kenh }) }) }
 }
@@ -201,12 +202,13 @@ test('thiếu kenh và ATTENDANCE_CHANNEL_ID → mọi lệnh ném TRƯỚC mọ
 })
 
 // ── chuaXuLy ─────────────────────────────────────────────────────────────────
-test('chuaXuLy: bỏ bot/ghim/đã xử lý/đã nhắc/cũ hơn 7 ngày/không phải tin chấm công; cũ → mới', async () => {
+test('chuaXuLy: bỏ bot/ghim/người ngoài danh sách/đã xử lý/đã nhắc/cũ hơn 4×24h (cửa sổ nhac 00:30)/không phải tin chấm công; cũ → mới', async () => {
   const m = (id, o = {}) => tin('12/10 - check in - 8:12', { id, ...o })
   const t = moi(null, { processed: ['1600000000000000002'], reps: new Map([['msg|1600000000000000003', {}]]), ganDay: [
     m('1600000000000000009'), m('1600000000000000001', { author: { id: '9', bot: true } }), m('1600000000000000002'), m('1600000000000000003'),
-    m('1600000000000000004', { pinned: true }), m('1600000000000000005', { timestamp: '2026-10-05T04:00:00+00:00' }),
-    m('1600000000000000006', { content: 'chào', attachments: [] }), m('1600000000000000007', { timestamp: '2026-10-05T06:00:00+00:00' }),
+    m('1600000000000000004', { pinned: true }), m('1600000000000000005', { timestamp: '2026-10-08T04:59:59.999+00:00' }), // 1ms quá 4×24h
+    m('1600000000000000006', { content: 'chào', attachments: [] }), m('1600000000000000007', { timestamp: '2026-10-08T05:00:00+00:00' }), // đúng mép 4×24h
+    m('1600000000000000008', { author: { id: LA } }), // người ngoài members.json — run không bao giờ xử lý
   ] })
   assert.deepEqual(await t.c.chuaXuLy(), { ds: [{ chat_id: KENH, message_id: '1600000000000000007' }, { chat_id: KENH, message_id: '1600000000000000009' }], loi: [] })
   assert.deepEqual(t.doc.find((d) => d[0] === 'layGanDay'), ['layGanDay', KENH, 100])
@@ -248,4 +250,59 @@ test('discord.lanCan: ±50 tin quanh tin đó bằng before/after, chặn id l�
 test('ảnh tạm của drive.luuAnh nằm dưới ROOT bộ máy dù cwd ở đâu', () => {
   const cu = process.cwd(); const ROOT = fileURLToPath(new URL('../bo-may/', import.meta.url)).replace(/\/$/, '')
   try { process.chdir(tmpdir()); assert.equal(duongAnhTam('1-0.jpg'), join(ROOT, 'tmp', 'chamcong', '1-0.jpg')) } finally { process.chdir(cu) }
+})
+
+// ── Fix round 1: ảnh gửi SAU khi ngày đã có dòng (I1/I2), reply hỏng (M1), cửa sổ nhắc (M3) ─────────
+const anh = (content = '', o = {}) => tin(content, { id: '1600000000000000007', timestamp: '2026-10-12T01:40:00+00:00', ...o })
+test('chữ đã ghi rồi ảnh tới sau (chỉ ảnh / ảnh kèm chữ không cú pháp), ngày đã có dòng → gan_anh: lưu ảnh đúng folder ngày, điền link, ✅, đã xử lý, KHÔNG reply', async () => {
+  for (const noi of ['', 'ảnh sáng nay']) {
+    const t = moi(anh(noi), { coDong: true })
+    assert.deepEqual(await t.c.xem(KENH, '1600000000000000007'), { ket_qua: 'gan_anh', ten: 'An', ngay: '12/10/2026', so_anh: 1 })
+    assert.deepEqual(t.doc.find((d) => d[0] === 'ngayDaCo').slice(1), [cfg.members[0], '12/10/2026'])
+    const kq = await t.c.ghi(KENH, '1600000000000000007')
+    assert.equal(kq, 'đã gắn ảnh: An · 1 ảnh → ngày 12/10/2026 (tin 1600000000000000007)')
+    assert.deepEqual(t.anh[0].slice(1), ['12/10/2026', '1600000000000000007', [{ url: 'https://x/a.jpg', filename: 'a.jpg', name: '1600000000000000007-0.jpg' }]])
+    assert.deepEqual(ten(t), ['ganLink', 'react', 'markProcessed'])
+    assert.deepEqual(t.goi[0].slice(1), [cfg.members[0], '12/10/2026', 'https://drive/d'])
+    assert.deepEqual(t.goi[1].slice(1), [KENH, '1600000000000000007', '✅']); assert.deepEqual(t.goi[2].slice(2), ['ST', ['1600000000000000007']])
+    await assert.rejects(moi(anh(noi), { coDong: true }).c.nhac(KENH, '1600000000000000007', 'x'), /bộ máy báo "gan_anh"/)
+  }
+})
+test('ảnh tới khi ngày CHƯA có dòng → như cũ: kèm chữ không cú pháp = nhac img, chỉ ảnh = im', async () => {
+  const x = await moi(anh('ảnh sáng nay')).c.xem(KENH, '1600000000000000007'); assert.deepEqual([x.ket_qua, x.kieu], ['nhac', 'img'])
+  assert.equal((await moi(anh('')).c.xem(KENH, '1600000000000000007')).ket_qua, 'im')
+  const t = moi(anh('ảnh sáng nay')); await t.c.nhac(KENH, '1600000000000000007', 'x'); assert.equal(t.goi[2][2][2], 'img')
+})
+test('gan_anh: ô link đã có link khác → không ghi đè, báo lưu ý; nháp → "sẽ gắn ảnh", 0 lần ghi', async () => {
+  const t = moi(anh(''), { coDong: true, linkKq: 'giu-link-cu' })
+  assert.match(await t.c.ghi(KENH, '1600000000000000007'), /— lưu ý: ảnh đã lưu vào thư mục, ô link đã có$/)
+  const t2 = moi(anh(''), { coDong: true, che_do: 'nhap' })
+  assert.equal(await t2.c.ghi(KENH, '1600000000000000007'), 'sẽ gắn ảnh: An · 1 ảnh → ngày 12/10/2026 (tin 1600000000000000007)')
+  assert.equal(t2.goi.length + t2.anh.length, 0)
+})
+test('ganLinkNgay (bộ máy): ô link trống → điền như upsert; cùng link → thôi; link khác → GIỮ, không ghi đè; ngày không có dòng → không ghi', async () => {
+  const sc = schemaFor('official'), mem = cfg.members[0]
+  const luoi = (link) => { const r = Array(sc.ncol).fill(''); r[0] = '12/10/2026'; r[1] = '8:12'; r[sc.linkCol0] = link; return [['Tháng 10'], sc.headers, r] }
+  const giaSheets = (grid, ghiLai) => ({ spreadsheets: { values: { get: async () => ({ data: { values: grid } }) },
+    get: async () => ({ data: { sheets: [{ properties: { title: 'An', sheetId: 42 } }] } }), batchUpdate: async (p) => { ghiLai.push(p) } } })
+  const L = 'https://drive.google.com/drive/folders/X'
+  let g = []; assert.equal(await ganLinkNgay(giaSheets(luoi(''), g), cfg, mem, '12/10/2026', L), 'dien')
+  const cell = g[0].requestBody.requests[0].updateCells
+  assert.equal(cell.rows[0].values[0].userEnteredValue.stringValue, L); assert.deepEqual([cell.range.sheetId, cell.range.startRowIndex, cell.range.startColumnIndex], [42, 2, sc.linkCol0])
+  g = []; assert.equal(await ganLinkNgay(giaSheets(luoi(L), g), cfg, mem, '12/10/2026', L), 'da-co'); assert.equal(g.length, 0)
+  g = []; assert.equal(await ganLinkNgay(giaSheets(luoi('https://khac'), g), cfg, mem, '12/10/2026', L), 'giu-link-cu'); assert.equal(g.length, 0)
+  g = []; assert.equal(await ganLinkNgay(giaSheets(luoi(''), g), cfg, mem, '11/10/2026', L), 'khong-co-dong'); assert.equal(g.length, 0)
+  assert.equal(await ngayDaCo(giaSheets(luoi(''), []), cfg, mem, '12/10/2026'), true)
+  assert.equal(await ngayDaCo(giaSheets(luoi(''), []), cfg, mem, '11/10/2026'), false)
+})
+test('nhac: Discord không trả id tin nhắc / reply ném → KHÔNG ghi _rep, báo lỗi để thử lại', async () => {
+  const t = moi(tin('check in 8h12'), { repId: '' })
+  await assert.rejects(t.c.nhac(KENH, ID, 'x'), /chưa nhắc được/); assert.ok(!ten(t).includes('appendRep'))
+  const t2 = moi(tin('check in 8h12'), { hong: { reply: 1 } })
+  await assert.rejects(t2.c.nhac(KENH, ID, 'x'), /reply hỏng/); assert.ok(!ten(t2).includes('appendRep'))
+})
+test('nhac: chỉ trong cửa sổ 4×24h của lệnh nhac 00:30 (mép tính vào), cũ hơn → từ chối, không ghi', async () => {
+  const t = moi(tin('check in 8h12', { timestamp: '2026-10-08T05:00:00+00:00' })); assert.match(await t.c.nhac(KENH, ID, 'x'), /^đã nhắc/)
+  const t2 = moi(tin('check in 8h12', { timestamp: '2026-10-08T04:59:59.999+00:00' }))
+  await assert.rejects(t2.c.nhac(KENH, ID, 'x'), /cũ hơn 4 ngày/); assert.equal(t2.goi.length, 0)
 })
