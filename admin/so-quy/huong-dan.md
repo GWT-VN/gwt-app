@@ -57,6 +57,7 @@ Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đ�
 
 - Phản ví dụ: `trung tâm ứng dụng` không phải từ khoá quỹ (chữ `tâm`, `tiên` là từ đúng chính tả) → không đè.
 - **Tin có bất kỳ cụm nào nói về hóa đơn (có dấu hay không dấu) → KHÔNG BAO GIỜ truyền `quy`.** Làm đúng theo `ket_qua` của bộ máy: `ghi` thì gọi `ghi_tin_quy` không tham số, `nhac` thì nhắc theo bảng. Theo quy cách, `có hóa đơn` nghĩa là Sổ tạm ứng kèm hóa đơn `Có`, và trạng thái hóa đơn chỉ bộ máy được quyết định.
+- Bộ máy đã tự đọc hóa đơn gõ không dấu y như có dấu (vd `khong hoa don` → Không, `hoa don` trơn → hỏi lại); cụm khai có hóa đơn gõ không dấu → Có, Sổ tạm ứng. Vẫn không truyền `quy`.
 
 **Thu/chi (`loai`), chỉ kênh `sổ-chị-trang`.**
 - Chỉ khi `ket_qua` là `nhac` và `reason` đúng là `kênh Trang: thiếu tiền tố 'thu'/'chi' đầu tin — cần gõ rõ`, VÀ tin MỞ ĐẦU bằng `thu` hoặc `chi` dính liền ngay sau là `-` hoặc `.` (đã đo: `thu-50k …`, `chi.50k …`) → `ghi_tin_quy(…, loai: "thu" | "chi", ghi_chu_them: "<chữ đó>")`.

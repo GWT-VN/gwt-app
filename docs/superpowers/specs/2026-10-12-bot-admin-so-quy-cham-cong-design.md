@@ -125,6 +125,7 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
    (dấu mũ/móc nếu có phải đúng — `trung tâm ứng dụng` bị từ chối); `loai` chỉ ở kênh Trang khi bộ máy báo thiếu tiền tố VÀ
    tin mở đầu `thu-`/`thu.`/`chi-`/`chi.` khớp `loai`. Sai → lệnh trả `không được đè`, không ghi gì. Hoá đơn **không** nới: `co hoa don` không dấu
    chỉ dùng để chọn quỹ; trạng thái hoá đơn vẫn theo luật 3 trạng thái (Claude không gán Có).
+   **Cập nhật 2026-10-13 (Dũng chốt):** hoá đơn gõ không dấu / rơi dấu nay do **bộ máy** tự đọc y như có dấu (`co hoa don` → Có → Sổ tạm ứng, `khong hoa don` → Không); Claude vẫn không gán hoá đơn và không đè `quy` khi tin nhắc hoá đơn.
 4. **Chấm công:** cùng luồng `xem_tin` → `ghi_tin` / `nhac_sua`. Tin đúng cú pháp: bộ máy ghi như cũ. **Bắp đọc tin bộ
    máy không đọc được** (Dũng chốt 2026-10-12): `nhac` kiểu `syntax` / `img` / `cham-ho` → Claude đọc CHỮ (`chu` trong
    `xem_tin`) trước khi coi là tin lỗi: (a) tin thường → `ghi_tin(…, tin_thuong)` chỉ đánh dấu đã xử lý + `_rep msg|<id>`

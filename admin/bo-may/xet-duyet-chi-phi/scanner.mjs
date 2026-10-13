@@ -405,7 +405,23 @@ function moTaTuText(raw) {
 // BẪY: chuỗi "không có hóa đơn" CHỨA "có hóa đơn" → xét PHỦ ĐỊNH TRƯỚC khẳng định. Ngược lại là ra "Có" —
 // lỗi ngược chiều, mất khoản chờ hoàn ứng.
 // KHÔNG bắt "hd" trần (đụng "video HD", "màn HD") — muốn báo Có thì gõ có dấu: hđ / hóa đơn.
-const NEG_WORD = /^(không|ko|k|kh|chẳng|chưa|đéo|éo)$/;
+// GÕ KHÔNG DẤU / RƠI DẤU (Dũng chốt 2026-10-13: "co hoa don không dấu cũng tính là có hoá đơn"): mọi danh sách chữ
+// dưới đây (phủ định · "có" · động từ · treo) và chỗ nhắc "hoa don" đọc cả bản RƠI BỚT dấu — luật 3 trạng thái
+// giữ nguyên. CHỈ RƠI, KHÔNG ĐỔI dấu: "co" khớp "có" nhưng "cô"/"cỏ" thì không; "chua" khớp "chưa" nhưng "chùa"
+// thì không. Mỗi ký tự thành lớp [chính nó + mọi bản bớt dấu thanh/mũ/móc/gạch-đ]. Gõ "chua" để nói "chùa" thì
+// vẫn bị đọc là "chưa" — giới hạn vốn có của chữ không dấu, không gỡ được. Cùng lý do, vài chữ CÓ DẤU khác nghĩa
+// cũng khớp vì là bản rơi bớt dấu của chữ trong danh sách: chăng/đeo (phủ định), nhân/lây/dính/kem (động từ),
+// bỏ/nọ/cho (treo). Chỉ tính khi đứng sát chỗ nhắc hóa đơn, nên chấp nhận.
+const roiDau = (c) => {
+  if (c === "đ") return "[đd]";
+  const [goc, ...dau] = c.normalize("NFD");
+  const ban = new Set();
+  for (let m = 0; m < 1 << dau.length; m++) ban.add((goc + dau.filter((_, i) => m >> i & 1).join("")).normalize("NFC"));
+  return ban.size > 1 ? `[${[...ban].join("")}]` : c;
+};
+const khopRoiDau = (ds) => new RegExp(`^(?:${ds.map((w) => [...w].map(roiDau).join("")).join("|")})$`);
+const NEG_WORD = khopRoiDau(["không", "ko", "k", "kh", "chẳng", "chưa", "đéo", "éo"]);
+const CO_WORD = khopRoiDau(["có"]);
 // Động từ được phép chen giữa "có" và chỗ nhắc hóa đơn mà VẪN tính là khẳng định rõ:
 // "có xuất hđ" · "có lấy hóa đơn" · "có đính kèm hóa đơn". Người ta khai đúng ý nhưng bot cũ đòi chữ
 // "có" dán sát nên xếp mơ hồ → khoản treo (ca thật 29/07/2026: tin 11.085.000đ kênh Trang).
@@ -413,10 +429,13 @@ const NEG_WORD = /^(không|ko|k|kh|chẳng|chưa|đéo|éo)$/;
 // trong 3 chữ trước": "có mua hàng, hóa đơn về sau" sẽ thành "Có" + ✅ im lặng — đúng ca mất tiền mà luật
 // "nhắc là Có" từng gây (khoản KHÔNG bill vào mục CÓ-HĐ chưa hoàn → công ty hoàn tiền cho khoản không có bill).
 // Không thêm "xin"/"hỏi"/"dặn": "có xin hóa đơn" = đã ĐI XIN, chưa chắc đã lấy được.
-const HD_VERB = /^(xuất|lấy|nhận|kèm|đính|đủ)$/;
+const HD_VERB = khopRoiDau(["xuất", "lấy", "nhận", "kèm", "đính", "đủ"]);
 // Một nguồn duy nhất cho "tin có nhắc hóa đơn" — detectHoaDon và detectQuy dùng CHUNG. Trước đây chép lặp 2
 // chỗ: thêm biến thể ở một chỗ mà quên chỗ kia là nhánh "HĐ bị phủ định" im lặng ngừng bắt.
-const HD_MENTION_SRC = "(?:hóa\\s*đơn|hoá\\s*đơn|hđ)(?![a-zà-ỹ])";
+// Nhánh cuối = bản không dấu / rơi dấu ("hoa don", "hoá don", "hoa đơn"…): BẮT BUỘC đứng đầu chữ — "khoa don"
+// ("khoa dọn" gõ không dấu) không được thành chỗ nhắc. Ba nhánh có dấu giữ y nguyên như cũ. "hđ" KHÔNG có bản
+// rơi dấu: "hd" trần vẫn không bắt (xem trên).
+const HD_MENTION_SRC = "(?:hóa\\s*đơn|hoá\\s*đơn|hđ|(?<![a-zà-ỹ])h(?:óa|oá|oa)\\s*[đd][ơo]n)(?![a-zà-ỹ])";
 const MENTIONS_HD = new RegExp(HD_MENTION_SRC);
 // Chia "mơ hồ" làm 2 loại (Dũng chốt 2026-08-14, sau ca DPLinh "…324k xuất hđ ạ. Có Hóa đơn" bị ⚠️ oan):
 //   • TREO — quanh chỗ nhắc có từ chỉ hóa đơn CHƯA CẦM ĐƯỢC ("về sau", "chưa", "đang chờ", "quên", "gửi bổ
@@ -427,7 +446,7 @@ const MENTIONS_HD = new RegExp(HD_MENTION_SRC);
 // bot dặn một đằng chấm một nẻo. Luật vẫn ĐÒI cụm "có hóa đơn" rõ ràng — KHÔNG phải nới thành "nhắc là Có".
 // Danh sách cố ý RỘNG: thừa một từ → bot hỏi lại (tốn 1 vòng); thiếu một từ → ghi nhầm "Có" → mất tiền.
 // KHÔNG có "xuất" (bare "xuất hđ" phải là TRẦN — đúng ca cần sửa) và không có "lấy" (đã là HD_VERB khẳng định).
-const HD_TREO = /^(về|sau|chưa|chờ|đợi|đang|quên|hẹn|mai|mốt|sẽ|thiếu|bổ|sung|tới|nợ|xin|gửi)$/;
+const HD_TREO = khopRoiDau(["về", "sau", "chưa", "chờ", "đợi", "đang", "quên", "hẹn", "mai", "mốt", "sẽ", "thiếu", "bổ", "sung", "tới", "nợ", "xin", "gửi"]);
 const tachChu = (s) => String(s).replace(/[^0-9a-zà-ỹ\s]/gi, " ").trim().split(/\s+/).filter(Boolean);
 export function detectHoaDon(text) {
   const t = String(text || "").toLowerCase();
@@ -452,7 +471,7 @@ export function detectHoaDon(text) {
     else {
       // Khẳng định = có chữ "có" trong 3 chữ cuối VÀ mọi chữ giữa nó với chỗ nhắc đều là HD_VERB.
       // "có" đứng sát → mảng giữa rỗng → .every() trả true → giữ nguyên hành vi cũ, không nới gì thêm.
-      const iCo = tail.lastIndexOf("có");
+      const iCo = tail.findLastIndex((w) => CO_WORD.test(w));
       if (iCo >= 0 && tail.slice(iCo + 1).every((w) => HD_VERB.test(w))) seen.add("Có");
       else {
         // Không rõ → TREO hay TRẦN? Quét từ chờ-đợi ở CẢ HAI PHÍA: "đang chờ hóa đơn" để từ ở TRƯỚC,
