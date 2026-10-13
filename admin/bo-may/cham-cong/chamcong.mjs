@@ -988,7 +988,7 @@ export function quyetDinhTin(m, { cfg, byId, processed, flags = {}, xacNhan }) {
   if (hoNhieu) return { ket_qua: "nhac", kieu: "cham-ho", loaiRep: "syntax", ly_do: "chấm hộ nhiều người", dauHieu: hoNhieu, member };
 
   let recs = parseRecords(m.content, m.timestamp);
-  if (flags.month != null) recs = recs.filter((r) => r.month === flags.month && (flags.year == null || r.year === flags.year));
+  recs = recs.filter((r) => dungThang(r, flags));
   // Bù xa chưa xác nhận → giữ lại (không ghi), hỏi trước.
   const buXa = daXacNhanBu(m, xacNhan) ? [] : recs.filter((r) => r.buLui > NGUONG_BU_LUI);
   if (buXa.length) recs = recs.filter((r) => r.buLui <= NGUONG_BU_LUI);
@@ -1015,6 +1015,9 @@ export function quyetDinhTin(m, { cfg, byId, processed, flags = {}, xacNhan }) {
   const nhacKem = ngayTuongLai.length ? "ngay-sai" : buXa.length ? "bu-xa" : null;
   return { ket_qua: "ghi", recs, member, sheetId, schema: schemaFor(member.type), ...(nhacKem && { nhacKem }) };
 }
+
+// --month[/--year]: bản ghi thuộc tháng đang chạy? (--year chỉ có nghĩa khi có --month.) Vòng chính và quét lại tin sửa cùng dùng.
+const dungThang = (r, flags) => flags.month == null || (r.month === flags.month && (flags.year == null || r.year === flags.year));
 
 // I/O của run / nhac — tách ra để test thay bằng đồ giả (run.test.mjs). Mặc định: hàm thật của module.
 const ioThat = () => ({ loadConfig, getSheets, getDrive, getCursor, setCursor, readChannel, readOne, getProcessed, markProcessed, loadReps,
@@ -1165,12 +1168,14 @@ export async function run(args, io = ioThat()) {
       if (Date.parse(m.timestamp) < resuaTu) continue;
       const member = byId.get(m.authorId);
       if (!member || !member.tab) continue;
+      // --only / --month / --year y như vòng chính: backfill hẹp từng ghi lại tin sửa của NGƯỜI KHÁC (2026-10-13).
+      if (flags.only && !flags.only.has(m.authorId)) continue;
       const sid = cfg.roots?.[member.type]?.sheetId;
       if (!sid) continue;
       // chấm hộ nhiều người → không ghi (như nhánh chính); bù xa chưa xác nhận → vẫn giữ (sửa thêm "bù"/sửa ngày mới ghi).
       const sua = banGhiSuaLai(m, cfg, xacNhan);
-      if (!sua?.recs.length) continue;
-      const { recs } = sua;
+      const recs = sua?.recs.filter((r) => dungThang(r, flags)) ?? [];
+      if (!recs.length) continue;
       const gkey = `${sid}|${member.tab}`;
       let gid = gidCache.get(gkey);
       if (gid == null) { gid = await getGid(sheets, sid, member.tab); gidCache.set(gkey, gid); }

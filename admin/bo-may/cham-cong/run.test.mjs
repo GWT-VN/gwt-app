@@ -106,6 +106,17 @@ test('conGiu (quét lại tin SỬA): còn dòng bù xa chưa xác nhận → gh
   const g2 = await chayRun(gia({ moi: [], ganDay: [sua('11/10 in 8:00\n1/9 out 17:00 bù')], processed: [GOC.id] }))
   assert.deepEqual(lay(g2, 'upsert').map((x) => x[1]), ['checkin@11/10/2026', 'checkout@01/09/2026']); assert.deepEqual(lay(g2, 'unreact'), [[GOC.id, '⚠️']])
 })
+test('quét lại tin SỬA tôn trọng --only và --month/--year như vòng chính (backfill hẹp không ghi lại tin sửa của người khác / tháng khác)', async () => {
+  const sua = (k, iso, content, o = {}) => tin(k, iso, content, { editedAt: '2026-10-11T05:00:00.000Z', ...o })
+  const b = sua(5, '2026-10-11T02:00:00Z', '11/10 in 8:00', { authorId: 'B' }), a = sua(6, '2026-10-11T02:00:00Z', '11/10 out 17:00')
+  const a9 = sua(7, '2026-10-06T01:00:00Z', '30/9 out 17:00')
+  const ups = async (args) => lay(await chayRun(gia({ moi: [], ganDay: [b, a, a9] }), args), 'upsert').map((x) => `${x[0]}:${x[1]}`)
+  assert.deepEqual(await ups([]), ['Bình:checkin@11/10/2026', 'An:checkout@11/10/2026', 'An:checkout@30/09/2026'])
+  assert.deepEqual(await ups(['--only=A']), ['An:checkout@11/10/2026', 'An:checkout@30/09/2026'])
+  assert.deepEqual(await ups(['--month=10', '--year=2026']), ['Bình:checkin@11/10/2026', 'An:checkout@11/10/2026'])
+  assert.deepEqual(await ups(['--month=10', '--year=2025']), [])
+  assert.deepEqual(await ups(['--month=9', '--only=B']), [])
+})
 test('ghiTin: tin 2 dòng cùng ngày + ảnh → upload MỘT lần cho ngày đó, 2 upsert mang link', async () => {
   const m = tin(4, '2026-10-11T10:00:00Z', '11/10 in 8:00\n11/10 out 17:00', { attachments: ANH })
   const g = await chayRun(gia({ moi: [m] }))
