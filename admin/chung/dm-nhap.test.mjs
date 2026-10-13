@@ -20,7 +20,6 @@ const MAU = {
     `📝 **NHÁP · #sổ-chi-chị-hiền**
 **Thanh Hiền** · 07:28 13/10 · 2 ảnh
 > Pancake CRM có hoá đơn: 720.000đ
-
 **Sẽ ghi:**
 • Sổ: Quỹ chị Hiền › Sổ tạm ứng
 • Chi: **720.000đ**
@@ -32,7 +31,6 @@ const MAU = {
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh
 > 12/10 check in 8:40
-
 **Sẽ ghi:**
 • Ngọc Bình · check-in 8:40 · 12/10/2026
 • Lưu ý: ngày ở tương lai`],
@@ -40,8 +38,7 @@ const MAU = {
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh
 > 12/10 check bình 9h
-
-**Sẽ ghi (Bắp tự đọc — bộ máy không đọc được):**
+**Sẽ ghi (Bắp tự đọc):**
 • Anh Bình · check-in 9:00 · 12/10/2026
 [Mở tin](<${LINK}>)`],
   'chấm hộ': [{ viec: 'ghi_cong', bap_doc: true, ban_ghi: [{ ...VAO9, ten: 'Anh Bình', gio: '8:00' }, { ...VAO9, ten: 'Anh Linh', gio: '8:00', da_co: true }],
@@ -49,8 +46,7 @@ const MAU = {
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh
 > in 2kt 12/10 8:00
-
-**Sẽ ghi (Bắp tự đọc — bộ máy không đọc được):**
+**Sẽ ghi (Bắp tự đọc):**
 • Anh Bình · check-in 8:00 · 12/10/2026
 • Anh Linh · check-in 8:00 · 12/10/2026 (sổ đã có sẵn)
 • Gắn 1 ảnh → ngày 12/10/2026`],
@@ -59,7 +55,6 @@ const MAU = {
     `📝 **NHÁP · #sổ-chi-chị-hiền**
 **Thanh Hiền** · 11:48 12/10 · 2 ảnh
 > Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển
-
 **Sẽ nhắc** (⚠️ + trả lời dưới tin):
 > @Thanh Hiền ⚠️ **Khoản này CHƯA vào sổ.**
 > Ghi rõ có hay không hoá đơn nhé.
@@ -68,7 +63,6 @@ const MAU = {
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh
 > _(không có chữ)_
-
 **Sẽ gắn ảnh** vào ngày 12/10/2026
 • Ngọc Bình · 1 ảnh`],
   'bỏ qua': [{ viec: 'bo_qua', tin: cong('Linh và Bình nghỉ\nchiều nay') }, {},
@@ -76,14 +70,12 @@ const MAU = {
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh
 > Linh và Bình nghỉ
 > chiều nay
-
 **Sẽ bỏ qua** (tin thường)
 • Không ghi giờ, không nhắc — chỉ đánh dấu đã xử lý`],
   'đính chứng từ': [{ viec: 'dinh_chung_tu', so: 'Quỹ chị Hiền', tab: 'Sổ tiền mặt', so_anh: 1, goc: { tac_gia: 'Minh Ánh', chu: 'Mua mực in 350k' }, tin: quy('', 1) }, { link: LINK },
     `📝 **NHÁP · #sổ-chi-chị-hiền**
 **Thanh Hiền** · 07:28 13/10 · 1 ảnh
 > _(không có chữ)_
-
 **Sẽ đính chứng từ** vào khoản gốc:
 • Khoản gốc: Minh Ánh — "Mua mực in 350k"
 • Sổ: Quỹ chị Hiền › Sổ tiền mặt
@@ -93,7 +85,6 @@ const MAU = {
     `📝 **NHÁP · #sổ-chi-chị-hiền**
 **Thanh Hiền** · 07:28 13/10
 > Mua mực in 350k
-
 **Sẽ dán 📷** (thiếu ảnh)
 • Có số tiền nhưng không kèm ảnh chứng từ — không ghi sổ
 [Mở tin](<${LINK}>)`],
@@ -166,9 +157,9 @@ test('thiếu trường: không in "undefined", không ném; ghi_cong thiếu ba
     const s = dmNhap(n, { link: LINK })
     assert.doesNotMatch(s, /undefined|null|NaN/, JSON.stringify(n))
   }
-  assert.equal(dmNhap({ viec: 'ghi_cong', tin: cong('x') }), `📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> x\n\n**Sẽ ghi:**\n(không đủ dữ liệu bản nháp)`)
+  assert.equal(dmNhap({ viec: 'ghi_cong', tin: cong('x') }), `📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> x\n**Sẽ ghi:**\n(không đủ dữ liệu bản nháp)`)
   assert.equal(dmNhap({ viec: 'ghi_cong', bap_doc: true, ban_ghi: 'x', tin: cong('x') }).split('\n').slice(-2).join('\n'),
-    '**Sẽ ghi (Bắp tự đọc — bộ máy không đọc được):**\n(không đủ dữ liệu bản nháp)')
+    '**Sẽ ghi (Bắp tự đọc):**\n(không đủ dữ liệu bản nháp)')
   assert.equal(dmNhap({ viec: 'ghi_quy', tien: '1đ', tin: quy('x') }).split('\n').slice(-2).join('\n'), '**Sẽ ghi:**\n• Chi: **1đ**')
   assert.match(dmNhap({ viec: 'ghi_cong', ban_ghi: [{ ten: 'An', gio: '9:00' }], tin: cong('x') }), /\n• An · 9:00$/)
 })

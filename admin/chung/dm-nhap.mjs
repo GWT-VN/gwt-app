@@ -2,7 +2,8 @@
 // mot-tin.mjs ở chế độ nháp trả { nhap: { viec, tin, …trường } } (dữ liệu, không chữ); mcp.mjs gọi dmNhap() rồi che bí mật.
 // Luật hiển thị: KHÔNG id thô (kênh theo tên, người theo tên hiển thị, mention → @tên, link ảnh CDN → [ảnh]); link tin chỉ dạng
 // [Mở tin](<…>). Số người gửi tự gõ (số tài khoản…) giữ nguyên — DM chỉ tới anh Dũng, cần đúng nội dung (controller chốt 2026-10-13).
-const TRAN = 1990 // = trần dmDung
+export const KE = '──────────────' // đường kẻ cuối mỗi DM (mcp.mjs nối vào) — các DM liên tiếp không dính nhau (Dũng 2026-10-13)
+const TRAN = 1990 - KE.length - 1 // chừa chỗ cho \n + KE; tổng = trần dmDung 1990
 const TRICH_MAX = 600
 const TRUONG_MAX = 300
 const THIEU = '(không đủ dữ liệu bản nháp)'
@@ -58,7 +59,7 @@ function phanViec(n, ten, cap) {
     }
     case 'dan_anh_thieu': return khoi('**Sẽ dán 📷** (thiếu ảnh)', dong(['Có số tiền nhưng không kèm ảnh chứng từ — không ghi sổ']))
     case 'nhac': return khoi('**Sẽ nhắc** (⚠️ + trả lời dưới tin):', v(n.loi_nhac) && trich(v(n.loi_nhac)))
-    case 'ghi_cong': return khoi(`**Sẽ ghi${n.bap_doc ? ' (Bắp tự đọc — bộ máy không đọc được)' : ''}:**`, Array.isArray(n.ban_ghi) && n.ban_ghi.length && dong([
+    case 'ghi_cong': return khoi(`**Sẽ ghi${n.bap_doc ? ' (Bắp tự đọc)' : ''}:**`, Array.isArray(n.ban_ghi) && n.ban_ghi.length && dong([
       ...n.ban_ghi.map((r) => [v(r?.ten), [{ checkin: 'check-in', checkout: 'check-out' }[r?.loai], v(r?.gio)].filter(Boolean).join(' '), v(r?.ngay)]
         .filter(Boolean).join(' · ') + (r?.da_co ? ' (sổ đã có sẵn)' : '')),
       n.gan_anh && `Gắn ${Number(n.gan_anh.so_anh) || 0} ảnh${v(n.gan_anh.ngay) ? ` → ngày ${v(n.gan_anh.ngay)}` : ''}`,
@@ -77,11 +78,9 @@ export function dmNhap(nhap, { link } = {}) {
   const meta = [`**${sach(t.tac_gia || 'không rõ người gửi')}**`, lucVN(t.luc), t.so_anh > 0 && `${t.so_anh} ảnh`].filter(Boolean).join(' · ')
   const chu = sach(t.chu ?? '', t.ten).trim()
   const cuoi = link ? `[Mở tin](<${link}>)` : ''
-  // 2 nhóm nội dung — tin gốc (đầu + trích) | việc sẽ làm ("Sẽ …" + link) — cách nhau 1 dòng trống; trong nhóm không cách (Dũng 2026-10-13).
-  const dung = (nTrich, cap, coLink = true) => [
-    [dau, meta, chu ? trich(catChu(chu, nTrich)) : '> _(không có chữ)_'].join('\n'),
-    [phanViec(n, t.ten, cap), coLink && cuoi].filter(Boolean).join('\n'),
-  ].join('\n\n')
+  // Trong 1 DM để liền, không dòng trống (Dũng 2026-10-13).
+  const dung = (nTrich, cap, coLink = true) => [dau, meta, chu ? trich(catChu(chu, nTrich)) : '> _(không có chữ)_',
+    phanViec(n, t.ten, cap), coLink && cuoi].filter(Boolean).join('\n')
   let nTrich = TRICH_MAX, cap = TRUONG_MAX, s = dung(nTrich, cap)
   while (s.length > TRAN && nTrich > 1) { nTrich = Math.max(1, nTrich - (s.length - TRAN)); s = dung(nTrich, cap) }
   while (s.length > TRAN && cap > 20) { cap = Math.max(20, cap - Math.ceil((s.length - TRAN) / 4)); s = dung(nTrich, cap) }

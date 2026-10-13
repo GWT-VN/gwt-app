@@ -14,7 +14,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { napBiMat } from './chung/bi-mat.mjs'
 import { dmDung } from './chung/dm.mjs'
-import { dmNhap } from './chung/dm-nhap.mjs'
+import { dmNhap, KE } from './chung/dm-nhap.mjs'
 import * as soQuy from './so-quy/lenh.mjs'
 import * as chamCong from './cham-cong/lenh.mjs'
 
@@ -66,7 +66,7 @@ export function taoCtx({ che_do = process.env.CHE_DO, env = process.env, dm = dm
         const r = await fn()
         if (che_do === 'nhap' && r?.nhap) {
           const link = guild ? `https://discord.com/channels/${guild}/${chat_id}/${message_id}` : null
-          return (await dm(che(dmNhap(r.nhap, { link }), env)))
+          return (await dm(che(`${dmNhap(r.nhap, { link })}\n${KE}`, env)))
             ? chu('chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
             : chu('chế độ nháp: KHÔNG gửi được DM cho anh Dũng (thiếu DUNG_USER_ID/token hoặc Discord lỗi); không ghi gì.')
         }

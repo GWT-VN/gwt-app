@@ -45,8 +45,8 @@ test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc; link �
     nhac: async () => ({ nhap: { viec: 'nhac', loi_nhac: 'An ơi, …', tin } }) } })
   const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
   assert.match(r.text, /chế độ nháp: đã gửi anh Dũng xem, không ghi gì/)
-  assert.equal(t.dms[0], '📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> 12/10 check bình 9h\n\n**Sẽ gắn ảnh** vào ngày 12/10/2026\n• An · 1 ảnh\n' +
-    `[Mở tin](<https://discord.com/channels/1484009253831315456/${K}/${M}>)`)
+  assert.equal(t.dms[0], '📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> 12/10 check bình 9h\n**Sẽ gắn ảnh** vào ngày 12/10/2026\n• An · 1 ảnh\n' +
+    `[Mở tin](<https://discord.com/channels/1484009253831315456/${K}/${M}>)\n──────────────`)
   await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'x' }); assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> An ơi, …\n\[Mở tin\]\(</)
   for (const dm of t.dms) assert.doesNotMatch(dm.replace(/\[Mở tin\]\(<[^>]*>\)/, ''), /\d{15,}|discord\.com/) // id chỉ nằm trong link ẩn
 })
