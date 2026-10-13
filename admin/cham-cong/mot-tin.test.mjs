@@ -362,11 +362,14 @@ test('doc: ngày / giờ phải có trong chữ (9h ↔ 9:00, 8h35, 9g, 12.10, 1
   for (const [noi, d, re] of [['12/10 check bình 9h', { ...VAO9, ngay: '13/10' }, /ngày 13\/10 không có trong chữ/],
     ['12/10 check bình 9h', { ...VAO9, gio: '10:00' }, /giờ 10:00 không có trong chữ/], ['12/10 check bình 9h', { ...VAO9, gio: '9:30' }, /giờ 9:30/],
     ['check bình 9h', VAO9, /ngày 12\/10 không có trong chữ/], ['12/10 check bình', VAO9, /giờ 9:00 không có trong chữ/],
-    ['12/10 check bình 9h', { ...VAO9, ngay: '12/10/2025' }, /năm/], ['12/10 check bình 9h', { ...VAO9, gio: '25:00' }, /giờ/]]) {
+    ['12/10 check bình 9h', { ...VAO9, ngay: '12/10/2025' }, /năm/], ['12/10 check bình 9h', { ...VAO9, gio: '25:00' }, /giờ/],
+    // chữ số của NGÀY không phải giờ (ca thật "6/10: check out bình 18h" 2026-10-07): "10:" của "12/10:" không chứng cho 10:00
+    ['12/10: check bình 9h', { ...VAO9, gio: '10:00' }, /giờ 10:00 không có trong chữ/], ['12-10 : check bình 9h', { ...VAO9, gio: '10:00' }, /giờ 10:00 không có trong chữ/],
+    ['12.10: check bình 9h', { ...VAO9, gio: '10:00' }, /giờ 10:00 không có trong chữ/]]) {
     const t = moi(tin(noi)); await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), re, `${noi} ${JSON.stringify(d)}`); assert.equal(t.goi.length, 0)
   }
   for (const [noi, d] of [['12.10 chek bình 8h35', { ...VAO9, gio: '8:35' }], ['12-10 chek bình 9g', VAO9], ['12/10/2026 chek bình 09:00', { ...VAO9, ngay: '12/10/2026' }],
-    ['ngày 12/10 vào ca lúc 9 h', { ...VAO9, ngay: '12/10' }], ['12/10 chek 18h', { loai: 'out', ngay: '12/10', gio: '18:00' }]]) {
+    ['ngày 12/10 vào ca lúc 9 h', { ...VAO9, ngay: '12/10' }], ['12/10 chek 18h', { loai: 'out', ngay: '12/10', gio: '18:00' }], ['12/10: chek bình 9h', VAO9], ['12-10-chek bình 9h', VAO9]]) {
     const t = moi(tin(noi)); assert.match(await t.c.ghi(KENH, ID, { doc: d }), /^đã ghi \(Bắp đọc\)/, noi)
   }
 })

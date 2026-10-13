@@ -94,13 +94,15 @@ const coNgayGio = (m) => { const p = cc.parseLine(m.content, m.timestamp); retur
 const phut = (t) => { const x = String(t).match(/(\d{1,2}):(\d{2})/); return x ? Number(x[1]) * 60 + Number(x[2]) : NaN }
 const DOC_MAU = { loai: /^(in|out)$/, ngay: /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/, gio: /^(\d{1,2}):(\d{2})$/ }
 // Ngày D/M trong chữ: "/", "." hoặc "-" (cùng một dấu), số 0 đầu được; trả năm gõ kèm (nếu có) của token khớp đầu tiên.
+const NGAY_TRONG_CHU = /(?<!\d)(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?!\d)/g
 function ngayTrongChu(chu, d, mo) {
-  for (const t of chu.matchAll(/(?<!\d)(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?!\d)/g))
+  for (const t of chu.matchAll(NGAY_TRONG_CHU))
     if (Number(t[1]) === d && Number(t[3]) === mo) return { nam: t[4] ? (t[4].length === 2 ? 2000 + Number(t[4]) : Number(t[4])) : null }
   return null
 }
-// Giờ trong chữ theo ĐÚNG ngữ pháp giờ của parseLine (":"/"h"/"g"/";", phút không bắt buộc: 9h = 9:00).
-const gioTrongChu = (chu, h, ph) => [...chu.toLowerCase().matchAll(/(?<!\d)(\d{1,2})\s*[:hg;]\s*(\d{2})?/g)].some((t) => Number(t[1]) === h && Number(t[2] ?? 0) === ph)
+// Giờ trong chữ theo ĐÚNG ngữ pháp giờ của parseLine (":"/"h"/"g"/";", phút không bắt buộc: 9h = 9:00), tìm SAU KHI cắt token
+// ngày như parseLine — "10:" của "12/10:" không phải giờ 10:00 (ca thật "6/10: check out bình 18h", 2026-10-07).
+const gioTrongChu = (chu, h, ph) => [...chu.toLowerCase().replace(NGAY_TRONG_CHU, ' ').matchAll(/(?<!\d)(\d{1,2})\s*[:hg;]\s*(\d{2})?/g)].some((t) => Number(t[1]) === h && Number(t[2] ?? 0) === ph)
 const ngayNgan = (date) => date.split('/').slice(0, 2).map(Number).join('/')
 // "check-in 9:00 ngày 12/10" (+ " cho A, B" khi có người được nêu); các lần chấm khác nhau nối "; ".
 function moTaDoc(ds) {
