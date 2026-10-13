@@ -208,7 +208,9 @@ export function parseLine(content, msgTs) {
   if (/check\s*[-_ ]*out|\bout\b/.test(low)) type = "checkout";
   else if (/check\s*[-_ ]*in|\bin\b/.test(low)) type = "checkin";
   const dm = low.match(/(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?/); // ngày: "/" hoặc "." (1.6.2026)
-  const tm = low.match(/(\d{1,2})\s*[:hg;]\s*(\d{2})?/);          // giờ có ":"/"h"/"g"; PHÚT không bắt buộc (18h = 18:00)
+  // Giờ tìm trong phần CÒN LẠI sau khi cắt ngày: "6/10: out 18h" từng ra 10:00 ("10:" của ngày), "06/10/2026:" ra 26:00 (2026-10-07).
+  const conLai = dm ? low.slice(0, dm.index) + " " + low.slice(dm.index + dm[0].length) : low;
+  const tm = conLai.match(/(\d{1,2})\s*[:hg;]\s*(\d{2})?/);       // giờ có ":"/"h"/"g"; PHÚT không bắt buộc (18h = 18:00)
   if (!type || !dm || !tm) return { ok: false, type, hasDate: !!dm, hasTime: !!tm, raw: content };
   // QUY ƯỚC 24H: giờ ghi ĐÚNG như người dùng viết — 9h=9:00, 11h=11:00, 15h=15:00, 18h=18:00.
   //   KHÔNG tự cộng 12 nữa. (Rule cũ "+12 khi checkout <12" khiến tan ca sáng 11h thành 23h.)

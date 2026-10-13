@@ -85,5 +85,19 @@ ok("gộp trùng ngày sai", D("25/7 - checkin - 9:00\n25/7 - checkout - 18:00",
   "25/07/2026<24/07/2026");
 ok("thiếu cú pháp thì không tính là ngày sai", D("25/7 gì đó", "2026-07-24 18:05"), "");
 
+// ── FIX-ngay-hai-cham: chữ số của NGÀY không bao giờ bị đọc thành GIỜ ────────
+// Ca THẬT 2026-10-07 (anh Bình): "6/10: check out bình 18h" → bot ghi ra 10:00 (lấy "10:" của ngày "6/10:" làm giờ).
+ok("ngày rồi ':' — ca thật checkout", T("6/10: check out bình 18h", "2026-10-07 08:38"), "06/10/2026|18:00|bu1");
+ok("ngày rồi ' :' — ca thật checkin", T("7/10 : check in bình 9h", "2026-10-07 08:38"), "07/10/2026|9:00|bu0");
+ok("ngày rồi ':' — giờ H:MM", T("12/10: checkin 8:22", "2026-10-12 08:25"), "12/10/2026|8:22|bu0");
+ok("ngày rồi ':' dính chữ", T("12/10:checkin 8:22", "2026-10-12 08:25"), "12/10/2026|8:22|bu0");
+ok("ngày D.M rồi ':'", T("6.10: in 8h", "2026-10-06 08:05"), "06/10/2026|8:00|bu0");
+ok("ngày D/M/YYYY rồi ':'", T("06/10/2026: out 18h", "2026-10-06 18:05"), "06/10/2026|18:00|bu0");
+ok("ngày rồi ' - '", T("6/10 - checkout - 18:23", "2026-10-06 18:25"), "06/10/2026|18:23|bu0");
+ok("ngày rồi '-' dính giờ", T("6/10-17:05-checkout", "2026-10-06 17:10"), "06/10/2026|17:05|bu0");
+const RT = (txt, tsVN) => parseRecords(txt, vn(tsVN)).map((r) => `${r.type}@${r.date}@${r.time}`).join(",");
+ok("hai dòng ngày rồi ':' — ca thật", RT("6/10: check out bình 18h\n7/10 : check in bình 9h", "2026-10-07 08:38"),
+  "checkout@06/10/2026@18:00,checkin@07/10/2026@9:00");
+
 console.log(`\n${dat} đạt · ${hong} hỏng`);
 process.exit(hong ? 1 : 0);
