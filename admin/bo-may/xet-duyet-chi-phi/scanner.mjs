@@ -404,14 +404,22 @@ function moTaTuText(raw) {
 // hiểu câu văn, chỉ dò chữ — nên khi không rõ thì HỎI LẠI, không đoán chiều nào.
 // BẪY: chuỗi "không có hóa đơn" CHỨA "có hóa đơn" → xét PHỦ ĐỊNH TRƯỚC khẳng định. Ngược lại là ra "Có" —
 // lỗi ngược chiều, mất khoản chờ hoàn ứng.
-// KHÔNG bắt "hd" trần (đụng "video HD", "màn HD") — muốn báo Có thì gõ có dấu: hđ / hóa đơn.
-// GÕ KHÔNG DẤU / RƠI DẤU (Dũng chốt 2026-10-13: "co hoa don không dấu cũng tính là có hoá đơn"): mọi danh sách chữ
-// dưới đây (phủ định · "có" · động từ · treo) và chỗ nhắc "hoa don" đọc cả bản RƠI BỚT dấu — luật 3 trạng thái
-// giữ nguyên. CHỈ RƠI, KHÔNG ĐỔI dấu: "co" khớp "có" nhưng "cô"/"cỏ" thì không; "chua" khớp "chưa" nhưng "chùa"
-// thì không. Mỗi ký tự thành lớp [chính nó + mọi bản bớt dấu thanh/mũ/móc/gạch-đ]. Gõ "chua" để nói "chùa" thì
-// vẫn bị đọc là "chưa" — giới hạn vốn có của chữ không dấu, không gỡ được. Cùng lý do, vài chữ CÓ DẤU khác nghĩa
-// cũng khớp vì là bản rơi bớt dấu của chữ trong danh sách: chăng/đeo (phủ định), nhân/lây/dính/kem (động từ),
-// bỏ/nọ/cho (treo). Chỉ tính khi đứng sát chỗ nhắc hóa đơn, nên chấp nhận.
+// KHÔNG bắt "hd" trần (đụng "video HD", "màn HD") — muốn báo Có thì gõ "hđ" CÓ DẤU, hoặc cụm hóa đơn (có dấu hay
+// không dấu, xem dưới).
+// GÕ KHÔNG DẤU / RƠI DẤU (Dũng chốt 2026-10-13: "co hoa don không dấu cũng tính là có hoá đơn"). Bốn danh sách chữ
+// (phủ định · "có" · động từ · treo) có HAI bản, chọn THEO TỪNG CHỖ NHẮC:
+//   • chỗ nhắc CÓ DẤU (hóa đơn / hoá đơn / hđ) → bản CHẶT, y hệt engine cũ. Tin gõ lẫn ("co hóa đơn") vì thế vẫn
+//     mơ hồ → hỏi lại (chiều an toàn).
+//   • chỗ nhắc KHÔNG DẤU / RƠI DẤU (hoa don, hoá don, hoa đơn…) → bản RƠI DẤU: mỗi ký tự thành lớp [chính nó + mọi
+//     bản BỚT dấu thanh/mũ/móc/gạch-đ]. Chỉ RƠI, không ĐỔI dấu: "co" khớp "có" nhưng "cô"/"cỏ" thì không.
+// VÌ SAO không rơi dấu cho mọi tin: bản rơi dấu khớp cả chữ ĐÚNG CHÍNH TẢ khác nghĩa — "sữa chua có hóa đơn" từng
+// lật Có → Không (Sổ tạm ứng → Sổ tiền mặt, ✅ im lặng). Cùng bài học 254c8f4→e6c6bb7 ("tâm"/"tiên" là chữ thật).
+// Va chạm CÒN LẠI (chỉ trong tin nhắc không dấu, đo đủ bằng cách liệt kê mọi bản rơi dấu của 4 danh sách):
+//   • phủ định → kéo về "Không" (CHIỀU MẤT TIỀN nếu tin thật ra là "có"): chua (sữa chua), chang/chăng, đeo/deo, eo.
+//     Vd "mua sua chua co hoa don" → Không → Sổ tiền mặt. Dũng chấp nhận: chữ không dấu vốn không phân biệt được.
+//   • "có" / động từ → kéo về "Có" (✅ im lặng): co (ống co), lay/lây, nhan/nhân/nhạn, dinh/đinh/dính, du/đu, kem.
+//   • treo → kéo về mơ hồ (hỏi lại, an toàn): ve, cho, doi/dơi, dang, quen, hen, mot, se, thieu/thiêu, bo/bô/bỏ, toi,
+//     no/nọ, gui. Vd "co hoa don, xuat hoa don cho cong ty" → mơ hồ.
 const roiDau = (c) => {
   if (c === "đ") return "[đd]";
   const [goc, ...dau] = c.normalize("NFD");
@@ -419,9 +427,8 @@ const roiDau = (c) => {
   for (let m = 0; m < 1 << dau.length; m++) ban.add((goc + dau.filter((_, i) => m >> i & 1).join("")).normalize("NFC"));
   return ban.size > 1 ? `[${[...ban].join("")}]` : c;
 };
-const khopRoiDau = (ds) => new RegExp(`^(?:${ds.map((w) => [...w].map(roiDau).join("")).join("|")})$`);
-const NEG_WORD = khopRoiDau(["không", "ko", "k", "kh", "chẳng", "chưa", "đéo", "éo"]);
-const CO_WORD = khopRoiDau(["có"]);
+const khop = (ds, doi = (c) => c) => new RegExp(`^(?:${ds.map((w) => [...w].map(doi).join("")).join("|")})$`);
+const DS_NEG = ["không", "ko", "k", "kh", "chẳng", "chưa", "đéo", "éo"];
 // Động từ được phép chen giữa "có" và chỗ nhắc hóa đơn mà VẪN tính là khẳng định rõ:
 // "có xuất hđ" · "có lấy hóa đơn" · "có đính kèm hóa đơn". Người ta khai đúng ý nhưng bot cũ đòi chữ
 // "có" dán sát nên xếp mơ hồ → khoản treo (ca thật 29/07/2026: tin 11.085.000đ kênh Trang).
@@ -429,13 +436,14 @@ const CO_WORD = khopRoiDau(["có"]);
 // trong 3 chữ trước": "có mua hàng, hóa đơn về sau" sẽ thành "Có" + ✅ im lặng — đúng ca mất tiền mà luật
 // "nhắc là Có" từng gây (khoản KHÔNG bill vào mục CÓ-HĐ chưa hoàn → công ty hoàn tiền cho khoản không có bill).
 // Không thêm "xin"/"hỏi"/"dặn": "có xin hóa đơn" = đã ĐI XIN, chưa chắc đã lấy được.
-const HD_VERB = khopRoiDau(["xuất", "lấy", "nhận", "kèm", "đính", "đủ"]);
+const DS_VERB = ["xuất", "lấy", "nhận", "kèm", "đính", "đủ"];
 // Một nguồn duy nhất cho "tin có nhắc hóa đơn" — detectHoaDon và detectQuy dùng CHUNG. Trước đây chép lặp 2
 // chỗ: thêm biến thể ở một chỗ mà quên chỗ kia là nhánh "HĐ bị phủ định" im lặng ngừng bắt.
-// Nhánh cuối = bản không dấu / rơi dấu ("hoa don", "hoá don", "hoa đơn"…): BẮT BUỘC đứng đầu chữ — "khoa don"
-// ("khoa dọn" gõ không dấu) không được thành chỗ nhắc. Ba nhánh có dấu giữ y nguyên như cũ. "hđ" KHÔNG có bản
-// rơi dấu: "hd" trần vẫn không bắt (xem trên).
-const HD_MENTION_SRC = "(?:hóa\\s*đơn|hoá\\s*đơn|hđ|(?<![a-zà-ỹ])h(?:óa|oá|oa)\\s*[đd][ơo]n)(?![a-zà-ỹ])";
+// Nhánh cuối (nhóm bắt 1) = bản không dấu / rơi dấu ("hoa don", "hoá don", "hoa đơn"…) — detectHoaDon dựa vào nhóm
+// này để chọn danh sách RƠI DẤU. Nhánh này BẮT BUỘC đứng đầu chữ ("khoa don" = "khoa dọn" không dấu) và KHÔNG được
+// đứng trước "giản" ("bó hoa đơn giản"). Ba nhánh có dấu giữ y nguyên như cũ. "hđ" KHÔNG có bản rơi dấu: "hd" trần
+// vẫn không bắt (xem trên).
+const HD_MENTION_SRC = `(?:hóa\\s*đơn|hoá\\s*đơn|hđ|(?<![a-zà-ỹ])(h(?:óa|oá|oa)\\s*[đd][ơo]n)(?![a-zà-ỹ])(?!\\s*${[..."giản"].map(roiDau).join("")}(?![a-zà-ỹ])))(?![a-zà-ỹ])`;
 const MENTIONS_HD = new RegExp(HD_MENTION_SRC);
 // Chia "mơ hồ" làm 2 loại (Dũng chốt 2026-08-14, sau ca DPLinh "…324k xuất hđ ạ. Có Hóa đơn" bị ⚠️ oan):
 //   • TREO — quanh chỗ nhắc có từ chỉ hóa đơn CHƯA CẦM ĐƯỢC ("về sau", "chưa", "đang chờ", "quên", "gửi bổ
@@ -445,8 +453,10 @@ const MENTIONS_HD = new RegExp(HD_MENTION_SRC);
 // Vì sao cần: người gõ làm ĐÚNG lời bot dặn (thêm cụm "có hóa đơn") mà tin vẫn ⚠️ → khoản treo vĩnh viễn,
 // bot dặn một đằng chấm một nẻo. Luật vẫn ĐÒI cụm "có hóa đơn" rõ ràng — KHÔNG phải nới thành "nhắc là Có".
 // Danh sách cố ý RỘNG: thừa một từ → bot hỏi lại (tốn 1 vòng); thiếu một từ → ghi nhầm "Có" → mất tiền.
-// KHÔNG có "xuất" (bare "xuất hđ" phải là TRẦN — đúng ca cần sửa) và không có "lấy" (đã là HD_VERB khẳng định).
-const HD_TREO = khopRoiDau(["về", "sau", "chưa", "chờ", "đợi", "đang", "quên", "hẹn", "mai", "mốt", "sẽ", "thiếu", "bổ", "sung", "tới", "nợ", "xin", "gửi"]);
+// KHÔNG có "xuất" (bare "xuất hđ" phải là TRẦN — đúng ca cần sửa) và không có "lấy" (đã là DS_VERB khẳng định).
+const DS_TREO = ["về", "sau", "chưa", "chờ", "đợi", "đang", "quên", "hẹn", "mai", "mốt", "sẽ", "thiếu", "bổ", "sung", "tới", "nợ", "xin", "gửi"];
+const CHAT = { neg: khop(DS_NEG), co: khop(["có"]), verb: khop(DS_VERB), treo: khop(DS_TREO) };
+const ROI = { neg: khop(DS_NEG, roiDau), co: khop(["có"], roiDau), verb: khop(DS_VERB, roiDau), treo: khop(DS_TREO, roiDau) };
 const tachChu = (s) => String(s).replace(/[^0-9a-zà-ỹ\s]/gi, " ").trim().split(/\s+/).filter(Boolean);
 export function detectHoaDon(text) {
   const t = String(text || "").toLowerCase();
@@ -456,28 +466,28 @@ export function detectHoaDon(text) {
   while ((m = re.exec(t))) {
     // Strip dấu câu TRƯỚC khi split, và thay bằng DẤU CÁCH (không phải chuỗi rỗng) — dấu câu là ranh giới chữ.
     // Cũ: split(/\s+/) trước rồi mới strip từng token → "350k,không" là MỘT token, strip ra "350kkhông",
-    // NEG_WORD không khớp → rơi xuống nhánh `before[last] === "có"` → "Có" + ✅ im lặng, tức khoản KHÔNG có bill
+    // danh sách phủ định không khớp → rơi xuống nhánh `before[last] === "có"` → "Có" + ✅ im lặng, tức khoản KHÔNG có bill
     // vào mục "CÓ-HĐ chưa hoàn" → công ty hoàn tiền cho khoản không hề có hóa đơn. Người gõ ĐÚNG cụm bản ghim
     // dạy ("không có hóa đơn") mà thiếu 1 dấu cách là mất tiền, không một cảnh báo. Xem nhóm test HD-dấu-câu.
     // Lớp giữ chữ đánh vần thẳng [0-9a-zà-ỹ] (à-ỹ = U+00E0–U+1EF9, phủ cả đ/ă/ơ), loại mọi dấu câu kể cả
     // unicode (– — … · nằm NGOÀI U+1EF9). CỐ Ý không mượn \w: \w CHỨA gạch dưới → "_không" sống sót nguyên
-    // token, trượt NEG_WORD, ra "Có" — mà "_x_" là cú pháp in nghiêng của Discord. Xem nhóm test HD-gạch-dưới.
-    // ĐÂY LÀ XỬ LÝ DẤU CÂU — không phải nới lớp ký tự DẤU để bắt chữ gõ sai dấu ("tiên mặt"/"tâm ứng"):
-    // việc đó đã thử ở 254c8f4 và bị LÙI ở e6c6bb7. Đừng nhầm hai thứ.
+    // token, trượt danh sách phủ định, ra "Có" — mà "_x_" là cú pháp in nghiêng của Discord. Xem nhóm test HD-gạch-dưới.
+    // ĐÂY LÀ XỬ LÝ DẤU CÂU — khác hẳn việc đọc chữ rơi dấu (CHAT/ROI ở trên, chỉ bật cho chỗ nhắc không dấu).
+    const L = m[1] ? ROI : CHAT; // chỗ nhắc không dấu → danh sách rơi dấu; có dấu → danh sách chặt như cũ
     const before = tachChu(t.slice(0, m.index));
     const tail = before.slice(-3);
     // Phủ định xét TRƯỚC — bất biến, đừng đảo (xem BẪY ở đầu khối).
-    if (tail.some((w) => NEG_WORD.test(w))) seen.add("Không");
+    if (tail.some((w) => L.neg.test(w))) seen.add("Không");
     else {
-      // Khẳng định = có chữ "có" trong 3 chữ cuối VÀ mọi chữ giữa nó với chỗ nhắc đều là HD_VERB.
+      // Khẳng định = có chữ "có" trong 3 chữ cuối VÀ mọi chữ giữa nó với chỗ nhắc đều là DS_VERB.
       // "có" đứng sát → mảng giữa rỗng → .every() trả true → giữ nguyên hành vi cũ, không nới gì thêm.
-      const iCo = tail.findLastIndex((w) => CO_WORD.test(w));
-      if (iCo >= 0 && tail.slice(iCo + 1).every((w) => HD_VERB.test(w))) seen.add("Có");
+      const iCo = tail.findLastIndex((w) => L.co.test(w));
+      if (iCo >= 0 && tail.slice(iCo + 1).every((w) => L.verb.test(w))) seen.add("Có");
       else {
         // Không rõ → TREO hay TRẦN? Quét từ chờ-đợi ở CẢ HAI PHÍA: "đang chờ hóa đơn" để từ ở TRƯỚC,
         // "hóa đơn về sau" để ở SAU. Thiếu một phía là sót đúng nửa số ca.
         const after = tachChu(t.slice(m.index + m[0].length)).slice(0, 3);
-        seen.add([...tail, ...after].some((w) => HD_TREO.test(w)) ? "treo" : "tran");
+        seen.add([...tail, ...after].some((w) => L.treo.test(w)) ? "treo" : "tran");
       }
     }
   }
@@ -502,6 +512,11 @@ export function detectHoaDon(text) {
 // không đọc nhầm tiếng Việt đúng.
 const SAYS_TAM_UNG = /t[aạ]m\s*[uứ]ng(?![a-zà-ỹ])/;
 const SAYS_TIEN_MAT = /ti[eề]n\s*m[ăặ]t(?![a-zà-ỹ])/;
+// "tien mat" KHÔNG DẤU (Dũng chốt 2026-10-13): không CHỌN quỹ (luật từ khoá quỹ giữ nguyên), nhưng mâu thuẫn với
+// "Có" hóa đơn (= tạm ứng) thì ⚠️ "khai mâu thuẫn" như bản có dấu — không để hóa đơn lặng lẽ thắng. Mỗi chữ phải
+// ĐÚNG dấu hoặc KHÔNG dấu hẳn: "tiên mặt" (ưu tiên mặt hàng) không tính. Chiều ngược ("tam ung" + "Không" có nhắc)
+// không cần nhánh riêng: SAYS_TAM_UNG đã đọc "tam ung".
+const SAYS_TIEN_MAT_KHONG_DAU = /(?<![a-zà-ỹ])(?:tiền|tien)\s*(?:mặt|mat)(?![a-zà-ỹ])/;
 // MENTIONS_HD khai chung với detectHoaDon (xem HD_MENTION_SRC) — KHÔNG chép lại regex ở đây.
 export function detectQuy(text) {
   const raw = String(text || "");
@@ -513,7 +528,7 @@ export function detectQuy(text) {
   // khai = engine ĐÃ có tín hiệu quỹ: từ khoá có dấu HOẶC suy từ hóa đơn ("có hóa đơn" → tạm ứng, "không hóa đơn" → tiền mặt)
   // — chính là A || B. Có khai thì Claude KHÔNG được đè `quy` (route, tham số `de`); không khai mới được.
   const khai = A || B;
-  if (A && B) return { quy: "tienmat", conflict: true, khai };
+  if ((A && B) || (hd === "Có" && SAYS_TIEN_MAT_KHONG_DAU.test(t))) return { quy: "tienmat", conflict: true, khai };
   return { quy: A ? "tamung" : "tienmat", conflict: false, khai };
 }
 
