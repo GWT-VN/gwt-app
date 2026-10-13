@@ -19,7 +19,7 @@ Tin bộ máy KHÔNG đọc được (`nhac`): bạn tự đọc lại tin trư�
 | `ket_qua` | Làm |
 |---|---|
 | `ghi` | `ghi_tin_cham_cong`. Có `nhac_kem` (`ngay-sai` hoặc `bu-xa`) vẫn chỉ ghi — lệnh ghi các dòng ghi được, dòng ngày tương lai / lệch xa KHÔNG ghi; lượt 00:30 tự nhắc phần đó. |
-| `xac_nhan_bu` | Tin trả lời "bù" (cùng người gửi tin gốc) vào tin bị giữ vì lệch xa (hoặc vào lời nhắc của tin đó) → `ghi_tin_cham_cong` trên tin trả lời. Không viết gì thêm. |
+| `xac_nhan_bu` | Tin trả lời "bù" (cùng người gửi tin gốc) vào tin bị giữ vì lệch xa (hoặc vào lời nhắc của tin đó) → `ghi_tin_cham_cong` trên tin trả lời. Không viết gì thêm. Trả lời có kèm ngày/giờ, in/out hay ảnh không phải xác nhận — bộ máy xét như tin thường. |
 | `gan_anh` không có `chu` | `ghi_tin_cham_cong`: ảnh gửi sau được gắn vào ngày đã có dòng. |
 | `gan_anh` có `chu` | Chữ trông như dòng vào/ra gõ nhầm (vd `12/10 check ou 17h`) → đọc như mục "Tin bộ máy không đọc được": đọc chắc → `ghi_tin_cham_cong(…, doc)` (ghi giờ + gắn ảnh; giờ đã có đúng thì chỉ gắn ảnh; người chưa có thư mục ảnh thì vẫn ghi giờ, lệnh báo `lưu ý`); không phải chấm công → `ghi_tin_cham_cong` không `doc` (chỉ gắn ảnh như cũ). `doc` bị từ chối (vd đã có giờ khác) → gọi `ghi_tin_cham_cong` KHÔNG `doc` để ảnh vẫn được gắn như cũ. |
 | `nhac` kiểu `syntax`, `img`, `cham-ho` | Đọc lại tin (mục "Tin bộ máy không đọc được") TRƯỚC khi nhắc. |

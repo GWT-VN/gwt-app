@@ -168,11 +168,15 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
   }
 
   // Tin gốc của tin trả lời "bù": tin được trả lời; là lời nhắc của bot (referenced_message thiếu) → đi tiếp MỘT bước theo
-  // message_reference của lời nhắc. Không thấy (404 / khác kênh / không qua bộ lọc) → null.
+  // message_reference của lời nhắc; lời nhắc đã xoá (404) → tìm gốc qua _rep (dòng có repMsgId = id đó). Không thấy → null.
   async function layGoc(chat_id, id) {
     const doc = async (x) => { const r = ID.test(String(x ?? '')) ? await discord.layTin(chat_id, String(x)) : null; return r && String(r.id) === String(x) && String(r.channel_id) === chat_id ? r : null }
     let raw = await doc(id)
     if (raw?.author?.bot) raw = await doc(raw.message_reference?.message_id)
+    else if (!raw) {
+      const gocId = cc.noiQuaRep(await so.loadReps(so.sheets, cfg.stateSheetId)).get(String(id))
+      if (gocId) raw = await doc(gocId)
+    }
     const [m] = raw ? chuanHoaTin([raw], chat_id) : []
     return m ? { m, raw } : null
   }
@@ -188,7 +192,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     // Tin trả lời "bù": đọc tin gốc (một bước qua lời nhắc của bot) để bộ máy xét xác nhận bù xa.
     const goc = m.replyTo && laChuXacNhanBu(m.content) ? await layGoc(chat_id, m.replyTo) : null
     if (goc) m = { ...m, replyTo: goc.m.id } // đã đi qua lời nhắc → trỏ thẳng tin gốc
-    const xacNhan = goc ? cc.xacNhanBu([goc.m, m]) : undefined
+    const xacNhan = goc ? cc.xacNhanBu([goc.m, m], { cfg, byId }) : undefined
     const d = cc.quyetDinhTin(m, { cfg, byId, processed, xacNhan })
     if (d.ket_qua === 'xac_nhan_bu') return { d: { ...d, gocTin: goc.m, gocRaw: goc.raw, xacNhan }, m, raw }
     // Ảnh không cú pháp (chỉ ảnh / kiểu img) mà ngày GỬI đã có dòng trong sổ = ảnh minh chứng gửi sau chữ:
@@ -227,6 +231,8 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
         return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs, d.ket_qua === 'gan_anh' ? d.ngay : null) : tinThuong(d, m, raw, String(chat_id))
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
+      // Trả lời "bù" không khớp tin bù xa nào còn chờ (gốc chấm hộ / đã có "bù" / đã sửa…): không ghi gì, không đánh dấu (M2).
+      if (d.ket_qua === 'im' && d.kieu === 'tra-loi-bu') return `im: tin ${msgId} là trả lời "bù" không khớp tin bù xa nào còn chờ — không ghi gì`
       if (d.ket_qua === 'gan_anh') return ganAnh(d, m, raw, chat_id)
       if (d.ket_qua === 'xac_nhan_bu') return ghiXacNhanBu(d, m, raw, String(chat_id))
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)

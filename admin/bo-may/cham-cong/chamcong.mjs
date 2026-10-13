@@ -292,21 +292,31 @@ export function dongNgayTuongLai(content, msgTs) {
 }
 
 // ── Bù xa: giữ lại, hỏi trước ───────────────────────────────────────────────
-// Tin trả lời "bù" (cùng tác giả, không ngày giờ) xác nhận tin gốc có dòng bù xa. Lô tin → Map<id gốc, id tin trả lời>
-// (tin trả lời đầu tiên thắng). Gốc phải có trong lô, chưa có chữ "bù", và thật sự có dòng bù xa.
-export function xacNhanBu(messages) {
+// Tin xác nhận THUẦN: trả lời (reply) mà chỉ là chữ "bù" — không ngày/giờ, không in/out, không ảnh. Thiếu một điều là tin
+// chấm công thường, đi đúng đường cũ (fix round 1, I2).
+const laTinXacNhanBu = (m) => Boolean(m.replyTo) && !(m.attachments?.length) && laChuXacNhanBu(m.content);
+// Tin trả lời "bù" (cùng tác giả) xác nhận tin gốc. Lô tin → Map<id gốc, id tin trả lời> (tin trả lời đầu tiên thắng). Chỉ ghép
+// khi gốc có trong lô, còn dòng bù xa bị giữ, và ghi được thật: không chấm hộ, không bị --month / --only loại (fix round 1, M2).
+export function xacNhanBu(messages, { cfg, byId, flags = {} }) {
   const theoId = new Map(messages.map((m) => [String(m.id), m]));
   const out = new Map();
   for (const m of messages) {
-    if (!m.replyTo || !laChuXacNhanBu(m.content)) continue;
+    if (!laTinXacNhanBu(m)) continue;
     const goc = theoId.get(String(m.replyTo));
-    if (!goc || String(goc.authorId) !== String(m.authorId) || out.has(String(goc.id)) || coChuBu(goc.content)) continue;
-    if (parseRecords(goc.content, goc.timestamp).some((r) => r.buLui > NGUONG_BU_LUI)) out.set(String(goc.id), String(m.id));
+    if (!goc || String(goc.authorId) !== String(m.authorId) || out.has(String(goc.id)) || !banGhiSuaLai(goc, cfg)?.conGiu) continue;
+    const qg = quyetDinhTin(goc, { cfg, byId, processed: new Set(), flags, xacNhan: new Map([[String(goc.id), String(m.id)]]) });
+    if (qg.ket_qua === "ghi" && qg.recs.some((r) => r.buLui > NGUONG_BU_LUI)) out.set(String(goc.id), String(m.id));
   }
   return out;
 }
+// Tin trả lời vào LỜI NHẮC của bot (lời nhắc đã xoá thì Discord không còn kèm referenced_message): id lời nhắc → id tin gốc
+// theo _rep (dòng msg|<gốc> có repMsgId = id lời nhắc). reps = loadReps(). → Map<repMsgId, id gốc>.
+export function noiQuaRep(reps) {
+  const m = new Map();
+  for (const [k, v] of reps) if (v.repMsgId && k.startsWith("msg|")) m.set(String(v.repMsgId), k.slice(4));
+  return m;
+}
 const daXacNhanBu = (m, xacNhan) => coChuBu(m.content) || Boolean(xacNhan?.has(String(m.id)));
-const laTraLoiBu = (m) => Boolean(m.replyTo) && laChuXacNhanBu(m.content);
 // Bản ghi của tin SỬA mà lượt run quét lại: chưa xác nhận thì bỏ dòng bù xa (conGiu = còn dòng bị giữ). Chấm hộ → null.
 export function banGhiSuaLai(m, cfg, xacNhan) {
   if (chamHoNhieuNguoi(m.content, cfg)) return null;
@@ -824,6 +834,8 @@ function discord(cmd, ...args) {
   return execFileSync("node", [path.join(ROOT, "lib", "discord.mjs"), cmd, ...args], { env: { ...process.env, CHANNEL_ID }, encoding: "utf8", maxBuffer: 1024 * 1024 * 64 });
 }
 function readChannel(afterId = "none") { return JSON.parse(discord("fetch-new", afterId)); }
+// MỘT tin theo id (qua bộ lọc fetch-new): tin gốc của trả lời "bù" nằm ngoài lô 7 ngày. 404 / bị lọc → null; lỗi khác → ném.
+function readOne(id) { return JSON.parse(discord("get", String(id))).message ?? null; }
 function react(id, emoji) { try { discord("react", id, emoji); } catch { /* không chặn ghi sổ */ } }
 function unreact(id, emoji) { try { discord("unreact", id, emoji); } catch { /* */ } }
 function reply(id, text) { try { discord("reply", id, text); } catch { /* */ } }
@@ -964,9 +976,10 @@ export function quyetDinhTin(m, { cfg, byId, processed, flags = {}, xacNhan }) {
   if (flags.only && !flags.only.has(m.authorId)) return { ket_qua: "im", kieu: "ngoai-only", ly_do: "ngoài --only" };
   const sheetId = cfg.roots?.[member.type]?.sheetId;
   if (!sheetId || !member.tab) return { ket_qua: "im", kieu: "thieu-so", ly_do: "members.json thiếu sheet/tab của người này" };
-  // Trả lời "bù": xác nhận tin gốc bù xa của chính mình; không khớp tin nào → im (đánh dấu đã xử lý), KHÔNG thành lời nhắc.
-  if (laTraLoiBu(m)) return xacNhan?.get(String(m.replyTo)) === String(m.id) ? { ket_qua: "xac_nhan_bu", goc: String(m.replyTo), member }
-    : { ket_qua: "im", kieu: "tra-loi-bu", ly_do: "trả lời \"bù\" không khớp tin bù xa nào của chính người gửi", danhDau: true, member };
+  // Trả lời "bù" thuần: xác nhận tin gốc bù xa; không khớp → im KHÔNG đánh dấu (như BASE: bộ lọc cũ bỏ hẳn tin này), để lượt
+  // sau còn thử lại (gốc chưa đọc được) — không bao giờ thành lời nhắc.
+  if (laTinXacNhanBu(m)) return xacNhan?.get(String(m.replyTo)) === String(m.id) ? { ket_qua: "xac_nhan_bu", goc: String(m.replyTo), member }
+    : { ket_qua: "im", kieu: "tra-loi-bu", ly_do: "trả lời \"bù\" không khớp tin bù xa nào còn chờ của cùng người gửi" };
 
   // Chấm hộ nhiều người → KHÔNG ghi (ghi thì chỉ vào sổ người gửi, người kia âm thầm thiếu công).
   const hoNhieu = chamHoNhieuNguoi(m.content, cfg);
@@ -1001,7 +1014,13 @@ export function quyetDinhTin(m, { cfg, byId, processed, flags = {}, xacNhan }) {
   return { ket_qua: "ghi", recs, member, sheetId, schema: schemaFor(member.type), ...(nhacKem && { nhacKem }) };
 }
 
-async function run(args) {
+// I/O của run / nhac — tách ra để test thay bằng đồ giả (run.test.mjs). Mặc định: hàm thật của module.
+const ioThat = () => ({ loadConfig, getSheets, getDrive, getCursor, setCursor, readChannel, readOne, getProcessed, markProcessed, loadReps,
+  saveReps, readMemberDays, react, unreact, deleteMsg, replyGetId, getGid, upsert, uploadEvidence, out });
+
+export async function run(args, io = ioThat()) {
+  const { loadConfig, getSheets, getDrive, getCursor, setCursor, readChannel, readOne, getProcessed, markProcessed, loadReps,
+    react, unreact, getGid, upsert, uploadEvidence, out } = io;
   const flags = parseFlags(args);
   const cfg = loadConfig();
   RATE = cfg.rate ?? RATE;
@@ -1024,16 +1043,35 @@ async function run(args) {
   // (trước: sau vòng ghi) để vòng ghi biết tin nào đã được xác nhận. Vẫn đúng hai lần đọc kênh như cũ.
   let ganDay = [], loiGanDay = null;
   try { ganDay = readChannel("none").messages ?? []; } catch (e) { loiGanDay = e; }
-  const tinTheoId = new Map([...ganDay, ...messages].map((m) => [String(m.id), m]));
-  const xacNhan = xacNhanBu([...tinTheoId.values()]);
   const processed = flags.noState ? new Set() : await getProcessed(sheets, stateId);
+  const done = [];
+  const tinTheoId = new Map([...ganDay, ...messages].map((m) => [String(m.id), m]));
+  // Tin trả lời "bù" (xác nhận thuần) CHƯA xử lý → tìm tin gốc: trả lời thẳng; trả lời vào lời nhắc (đã xoá) → _rep; gốc
+  // ngoài lô 7 ngày → đọc riêng theo id. Đọc kênh / đọc riêng hỏng → không xác nhận lượt này: tin trả lời để nguyên (không
+  // ✅, không đánh dấu), lượt sau thử lại — không bao giờ tiêu mất một lời xác nhận (fix round 1, I1).
+  if (!loiGanDay) {
+    const cho = [...tinTheoId.values()].filter((m) => laTinXacNhanBu(m) && byId.has(m.authorId) && !processed.has(String(m.id)));
+    let gocTheoRep = null;
+    for (const m of cho) {
+      let id = String(m.replyTo);
+      if (!tinTheoId.has(id) && stateId) {
+        gocTheoRep ??= noiQuaRep(await loadReps(sheets, stateId));
+        id = gocTheoRep.get(id) ?? id;
+      }
+      if (!tinTheoId.has(id)) {
+        try { const g = readOne(id); if (g) tinTheoId.set(String(g.id), g); }
+        catch (e) { done.push({ id: m.id, warn: "đọc tin gốc của trả lời \"bù\" lỗi (để lượt sau): " + (e?.message ?? e) }); continue; }
+      }
+      if (id !== String(m.replyTo)) tinTheoId.set(String(m.id), { ...m, replyTo: id });
+    }
+  }
+  const xacNhan = xacNhanBu([...tinTheoId.values()], { cfg, byId, flags });
 
   // Gom ảnh theo (người, NGÀY VN gửi) từ MỌI tin có ảnh → tin chỉ-chữ mượn ảnh gửi RỜI cùng người+ngày.
   const imgByKey = gomAnh(messages);
   const evCache = new Map(); // `${folderId}|${date}` → link (upload ảnh 1 lần/người/ngày)
 
   const gidCache = new Map();
-  const done = [];
   const newly = [];
   let written = 0, skippedMonth = 0, failed = 0;
   const daGhi = new Set(); // tin đã ghi trong lượt này (tin gốc + trả lời "bù" cùng lô: gốc đã ghi đủ, không ghi lại)
@@ -1065,7 +1103,7 @@ async function run(args) {
   for (const m of messages) {
     // Mọi phán quyết lấy từ quyetDinhTin (cùng hàm phiên Admin gọi cho từng tin); vòng này chỉ làm phần ghi.
     const qd = quyetDinhTin(m, { cfg, byId, processed, flags, xacNhan });
-    if (qd.ket_qua === "da_xu_ly") continue;
+    if (qd.ket_qua === "da_xu_ly" || qd.ket_qua === "xac_nhan_bu") continue; // xac_nhan_bu: bước "Xác nhận bù" bên dưới lo
     if (qd.ket_qua === "im" && !qd.danhDau) { if (qd.kieu === "khac-thang") skippedMonth++; continue; } // tháng khác → bỏ qua, không nhắc
     const { member } = qd;
     if (qd.ket_qua === "im") { // chỉ ảnh → đánh dấu đã xử lý, im
@@ -1082,24 +1120,28 @@ async function run(args) {
         : { id: m.id, member: member.name, skip: qd.ly_do, content: m.content });
       continue;
     }
-    if (qd.ket_qua === "xac_nhan_bu") { // trả lời "bù": ghi tin gốc như có chữ "bù" (gốc cùng lô đã ghi đủ thì thôi), ✅ tin trả lời
-      const goc = tinTheoId.get(qd.goc);
-      const qg = daGhi.has(qd.goc) ? null : quyetDinhTin(goc, { cfg, byId, processed: new Set(), flags, xacNhan });
-      if (qg?.ket_qua === "ghi") {
-        await ghiTin(goc, member, qg.recs, qg.sheetId);
-        if (!flags.quiet) { if (!qg.nhacKem) unreact(goc.id, "⚠️"); react(goc.id, "✅"); }
-        if (!flags.noState && !processed.has(String(goc.id))) newly.push(goc.id);
-      }
-      if (!flags.quiet) react(m.id, "✅");
-      if (!flags.noState) newly.push(m.id);
-      done.push({ id: m.id, member: member.name, xacNhanBu: qd.goc });
-      continue;
-    }
     // ghi — tin còn dòng không ghi (ngày tương lai / bù xa chưa xác nhận) mang cả ⚠️ lẫn ✅.
     if (qd.nhacKem && !flags.quiet) react(m.id, "⚠️");
     await ghiTin(m, member, qd.recs, qd.sheetId);
     if (!flags.quiet) react(m.id, "✅");
     if (!flags.noState) newly.push(m.id);
+  }
+
+  // ── Xác nhận bù (trả lời "bù"): ghi tin gốc như có chữ "bù" (gốc cùng lô đã ghi đủ thì thôi), RỒI MỚI ✅ + đánh dấu tin trả lời.
+  // xacNhanBu chỉ ghép cặp khi gốc thật sự còn dòng bù xa ghi được (không chấm hộ, không bị --month/--only loại).
+  for (const [gocId, tlId] of [...xacNhan].sort((a, b) => (BigInt(a[1]) < BigInt(b[1]) ? -1 : 1))) {
+    if (processed.has(tlId)) continue; // đã xác nhận (và đã ghi) ở lượt trước
+    const tl = tinTheoId.get(tlId), goc = tinTheoId.get(gocId), member = byId.get(tl.authorId);
+    if (!daGhi.has(gocId)) {
+      const qg = quyetDinhTin(goc, { cfg, byId, processed: new Set(), flags, xacNhan });
+      if (qg.ket_qua !== "ghi") continue; // phòng xa — xacNhanBu đã loại
+      await ghiTin(goc, member, qg.recs, qg.sheetId);
+      if (!flags.quiet) { if (!qg.nhacKem) unreact(goc.id, "⚠️"); react(goc.id, "✅"); }
+      if (!flags.noState && !processed.has(gocId) && !newly.includes(gocId)) newly.push(goc.id);
+    }
+    if (!flags.quiet) react(tl.id, "✅");
+    if (!flags.noState) newly.push(tl.id);
+    done.push({ id: tl.id, member: member.name, xacNhanBu: gocId });
   }
 
   // ── Quét lại TIN ĐÃ SỬA ────────────────────────────────────────────────────
@@ -1289,7 +1331,7 @@ const cauSaiCuPhap = (ten) => `${ten} ơi, em chưa đọc được cú pháp ch
 // Lỗi của MỘT tin theo chữ (SYNTAX / NGAY_SAI / BU_XA / IMG) → { type, text } | null. IMG ở đây chưa xét sổ (bước B của nhac lọc).
 // xacNhan = xacNhanBu(lô tin): tin gốc đã được trả lời "bù" thì hết lỗi bù xa.
 export function loiNhacTin(m, ten, cfg, xacNhan) {
-  if (laTraLoiBu(m)) return null; // tin trả lời "bù" là xác nhận, không bao giờ là lỗi
+  if (laTinXacNhanBu(m)) return null; // tin trả lời "bù" thuần là xác nhận, không bao giờ là lỗi
   // Chấm hộ nhiều người (kể cả khi tin ĐỌC ĐƯỢC): bot chỉ ghi cho người gửi nên không ghi.
   // Báo chung là SAI CÚ PHÁP — không cần lời nhắc riêng.
   // XÉT TRƯỚC mọi lỗi ngày, khớp thứ tự trong run(): đây là chặn NẶNG hơn (bot không ghi được công
@@ -1313,7 +1355,8 @@ export function loiNhacTin(m, ten, cfg, xacNhan) {
   return null;
 }
 
-async function nhac(args) {
+export async function nhac(args, io = ioThat()) {
+  const { loadConfig, getSheets, readChannel, getProcessed, loadReps, saveReps, readMemberDays, deleteMsg, replyGetId, out } = io;
   const dry = args.includes("--dry");
   const daysArg = args.find((a) => a.startsWith("--days="));
   const days = daysArg ? Math.max(1, Number(daysArg.slice(7))) : NHAC_NGAY;
@@ -1329,7 +1372,13 @@ async function nhac(args) {
   const sinceMs = Date.now() - days * 86400000;
   // Bỏ luôn tin đăng TRƯỚC mốc bắt đầu nhắc (không nhắc về việc thuộc rule cũ).
   const ganDay = readChannel("none").messages ?? [];
-  const xacNhan = xacNhanBu(ganDay); // trả lời "bù" trong 7 ngày → tin gốc hết lỗi bù xa (lời nhắc tự xoá)
+  // Trả lời "bù" chỉ làm hết lỗi bù xa khi run đã GHI dòng giữ lại (run chạy trước nhac, chỉ đánh dấu tin trả lời sau khi ghi) —
+  // có tin trả lời thôi chưa đủ (fix round 1, I1). Trả lời vào lời nhắc (kể cả đã xoá) → tin gốc qua _rep.
+  const processed = await getProcessed(sheets, stateId);
+  const stored = await loadReps(sheets, stateId);
+  const gocTheoRep = noiQuaRep(stored);
+  const ganDayNoi = ganDay.map((m) => (m.replyTo && gocTheoRep.has(String(m.replyTo)) ? { ...m, replyTo: gocTheoRep.get(String(m.replyTo)) } : m));
+  const xacNhan = new Map([...xacNhanBu(ganDayNoi, { cfg, byId })].filter(([, tl]) => processed.has(tl)));
   const win = ganDay.filter((m) => Date.parse(m.timestamp) >= sinceMs && byId.has(m.authorId)
     && dkey(vnDateStr(m.timestamp)) >= MOC_BAT_DAU_NHAC);
   // Phủ days+1 ngày: tin đăng ở RÌA cửa sổ thời gian có thể mang ngày = today-days → cần đọc sổ ngày đó để kiểm IMG/PARTIAL.
@@ -1394,15 +1443,16 @@ async function nhac(args) {
     }
   }
 
-  // C) Đối chiếu với _rep đã lưu.
-  const stored = await loadReps(sheets, stateId);
+  // C) Đối chiếu với _rep đã lưu (đọc ở đầu lệnh).
   const active = new Map(), toDelete = [], toAdd = [];
   for (const [key, s] of stored) {
-    if (issues.has(key)) active.set(key, s);                              // còn lỗi → giữ
+    const iss = issues.get(key);
+    if (iss && iss.type === s.type) active.set(key, s);                   // còn lỗi, cùng lý do → giữ
+    else if (iss) toDelete.push({ key, ...s });                           // lý do đổi (vd ngay-sai → bu-xa) → xoá lời cũ, đăng lời mới (như sổ quỹ)
     else if (recentDates.includes(s.date)) toDelete.push({ key, ...s });  // trong cửa sổ & hết lỗi → xoá
     else active.set(key, s);                                              // ngoài cửa sổ → để yên
   }
-  for (const [key, iss] of issues) if (!stored.has(key)) toAdd.push({ key, iss });
+  for (const [key, iss] of issues) if (!active.has(key)) toAdd.push({ key, iss });
 
   if (dry) {
     out({ ok: true, dry: true, days, cua_so_tin: win.length,

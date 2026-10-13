@@ -94,10 +94,12 @@ function pickImageAttachments(msg) {
 }
 
 // ── Xác nhận chấm bù ngày lệch xa (Dũng chốt 2026-10-13: hỏi lại trước; trả lời "bù" vào tin là xác nhận) ──
-// Chữ "bù" nguyên từ, không phân biệt dấu (bù / bu / chấm bù). Bỏ dấu kiểu chamcong.mjs boDau.
-export const coChuBu = (s) => /(?<![\p{L}\p{N}])bu(?![\p{L}\p{N}])/u.test(String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
-// Tin TRẢ LỜI xác nhận: có "bù" và KHÔNG có ngày / giờ theo ngữ pháp parseLine — có thì là dòng chấm công mới, đọc như thường.
-export const laChuXacNhanBu = (s) => coChuBu(s) && !/\d{1,2}[\/.]\d{1,2}|\d{1,2}\s*[:hg;]/i.test(String(s ?? ""));
+// Chữ "bù" nguyên từ: đúng b-u mang dấu huyền hoặc không dấu — "bù", "bu", "bu`" (VIQR), hoa/thường, dựng sẵn hay tổ hợp.
+// Dấu khác ("bú", "bụ", "bũ", "bủ") là chữ khác, không tính (fix round 1, M4).
+export const coChuBu = (s) => /(?<![\p{L}\p{N}])b(?:ù|u`?)(?![\p{L}\p{N}])/u.test(String(s ?? "").normalize("NFC").toLowerCase());
+// Chữ của tin xác nhận THUẦN: có "bù", KHÔNG ngày / giờ (ngữ pháp parseLine), KHÔNG từ in/out — có một trong các thứ đó là tin
+// chấm công thường, đi đúng đường cũ (fix round 1, I2). Ảnh: nơi gọi tự kiểm (tin có ảnh không phải xác nhận thuần).
+export const laChuXacNhanBu = (s) => coChuBu(s) && !/\d{1,2}[\/.]\d{1,2}|\d{1,2}\s*[:hg;]|check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(String(s ?? ""));
 // Id tin được trả lời (reply, KHÔNG phải forward). Trả lời vào lời nhắc của bot → đi tiếp MỘT bước tới tin lời nhắc đó trả lời
 // (REST kèm sẵn referenced_message, không tốn thêm lần đọc). Không phải tin trả lời → null.
 function traLoi(m) {
@@ -181,6 +183,17 @@ async function fetchNew(afterId) {
   ok({ messages });
 }
 
+// ── get: MỘT tin theo id, qua đúng bộ lọc fetch-new → { message } (null: 404 / tin bot / bị lọc). Chấm công đọc tin gốc của trả
+// lời "bù" khi tin đó đã ra khỏi lô 7 ngày (fix round 1, I1).
+async function getOne(messageId) {
+  if (!TOKEN || !CHANNEL_ID) fail("Thiếu DISCORD_BOT_TOKEN hoặc CHANNEL_ID");
+  if (!/^\d{15,21}$/.test(String(messageId))) fail("message id không hợp lệ");
+  let raw = null;
+  try { raw = await api("GET", `/channels/${CHANNEL_ID}/messages/${messageId}`); }
+  catch (e) { if (!/Discord API 404/.test(e.message ?? "")) throw e; }
+  ok({ message: raw ? (chuanHoaTin([raw])[0] ?? null) : null });
+}
+
 // ── download ─────────────────────────────────────────────────────────────────
 async function download(url, localPath) {
   const res = await fetch(url);
@@ -256,6 +269,7 @@ const [cmd, ...args] = LA_CLI ? process.argv.slice(2) : [];
 if (LA_CLI) try {
   switch (cmd) {
     case "fetch-new": await fetchNew(args[0]); break;
+    case "get":       await getOne(args[0]); break;
     case "download":  await download(args[0], args[1]); break;
     case "reply":     await reply(args[0], args[1]); break;
     case "react":     await react(args[0], args[1]); break;

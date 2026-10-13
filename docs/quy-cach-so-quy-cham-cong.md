@@ -121,11 +121,12 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 
 ### 2.4 React / nhắc
 - `run` chỉ **react**: ✅ ghi được · ⚠️ chấm hộ / ngày tương lai / bù xa chưa xác nhận / sai cú pháp (tin trộn: ghi dòng hợp lệ, ✅ + ⚠️); trả lời `bù` khớp → ghi tin gốc, ✅ cả hai; tin chỉ ảnh không chữ → im (đánh dấu đã xử lý) (`:908-947,970`).
-- Tin SỬA trong 7 ngày gần nhất được quét lại → upsert (chỉ cộng thêm, không thay giờ cũ) → gỡ ⚠️ + ✅ (`:979-1008`).
+- Tin SỬA trong 7 ngày gần nhất được quét lại → upsert (chỉ cộng thêm, không thay giờ cũ) → ✅; gỡ ⚠️ CHỈ khi không còn dòng bù xa bị giữ (còn thì ⚠️ ở lại) (`banGhiSuaLai`, `conGiu`).
+- Trả lời `bù` THUẦN (không ngày/giờ, không in/out, không ảnh; khác đi là tin thường) chỉ ✅ + đánh dấu SAU khi dòng của tin gốc đã ghi; gốc tìm qua trả lời thẳng → `_rep` (lời nhắc đã xoá) → đọc riêng theo id (ngoài lô 7 ngày); đọc hỏng → để nguyên, lượt sau thử lại. `nhac` chỉ coi là đã xác nhận khi tin trả lời đã được đánh dấu (fix round 1, 2026-10-13).
 - `nhac` (00:30, cửa sổ 4 ngày, không nhắc ngày trước `MOC_BAT_DAU_NHAC=20260718`) reply dưới tin, 5 loại (`:1153-1293`):
   - SYNTAX (có từ in/out mà không đọc được, hoặc chấm hộ): `"<Tên> ơi, em chưa đọc được cú pháp chấm công. Gõ đủ **ngày · check in/out · giờ** giúp em nhé, ví dụ: \`25/6 - checkin - 8:12\`."` (`:1184`)
   - NGAY_SAI (tương lai), BU_XA (bù >7 ngày chưa xác nhận — KHÔNG ghi; câu: `…chấm cho ngày **<ngày>** (cách <n> ngày trước) nên em chưa ghi. Gõ nhầm thì sửa lại ngày trong tin; đúng là chấm bù thì trả lời "bù" vào tin này (hoặc thêm chữ "bù" vào tin) nhé.`; sửa ngày / thêm `bù` / trả lời `bù` → lượt sau ghi + xoá lời nhắc; 2026-10-13), IMG (có ảnh không cú pháp và ngày đó chưa có dòng), PARTIAL (sổ 1 chiều; bỏ qua thiếu RA của HÔM NAY; bỏ qua note chứa nghỉ/ốm/phép) — mẫu câu `:1216,1223,1231,1262`.
-  - Lưu `_rep` của state sheet (`key · repMsgId · type · date · name`, ghi đè cả tab); key `msg|<id>` / `day|<uid>|<date>`; hết lỗi trong cửa sổ → **xoá tin nhắc**; còn lỗi → im (`:797-813,1266-1291`).
+  - Lưu `_rep` của state sheet (`key · repMsgId · type · date · name`, ghi đè cả tab); key `msg|<id>` / `day|<uid>|<date>`; hết lỗi trong cửa sổ → **xoá tin nhắc**; còn lỗi cùng loại → im; lỗi ĐỔI loại (vd `ngay-sai` → `bu-xa`) → xoá lời cũ, đăng lời mới (như sổ quỹ) (`:797-813,1266-1291`).
 
 ### 2.5 Việc định kỳ 00:30 (`wf/bots-cham-cong.yml:32-44`)
 `run → fill-absent → sort → totals → sync-supabase (continue-on-error) → nhac`. **Không có bước `report`** (lệnh `report` còn trong code, không lên lịch).

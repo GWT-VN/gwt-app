@@ -25,7 +25,7 @@ function moi(m, { processed = [], che_do = 'that', reps = new Map(), lanCan = []
     if (hong[ten] || hongLan[ten] === dem[ten]) throw new Error(`${ten} hỏng`)
     return ten === 'reply' ? repId : ten === 'getGid' ? 1 : ten === 'ganLink' ? linkKq : undefined
   }
-  const discord = { layTin: async (...a) => { doc.push(['layTin', ...a]); return tins[a[1]] ?? m }, lanCan: async () => lanCan, // tins: tin khác theo id (tin gốc / lời nhắc)
+  const discord = { layTin: async (...a) => { doc.push(['layTin', ...a]); return a[1] in tins ? tins[a[1]] : m }, lanCan: async () => lanCan, // tins: tin khác theo id (tin gốc / lời nhắc)
     layGanDay: async (...a) => { doc.push(['layGanDay', ...a]); if (ganDay instanceof Error) throw ganDay; return ganDay },
     react: ghi('react'), unreact: ghi('unreact'), reply: ghi('reply') }
   const so = { getProcessed: async (...a) => { doc.push(['getProcessed', ...a]); return new Set(processed) }, loadReps: async () => reps,
@@ -703,8 +703,10 @@ test('bù xa: lời nhắc 00:30 nói CHƯA ghi + hai cách sửa; đã xác nh�
   assert.equal(loiNhacTin({ ...m, content: '13/9 bù checkin 9h' }, 'An', cfg), null)
   assert.equal(loiNhacTin(m, 'An', cfg, new Map([[GOC, TL]])), null)
   assert.equal(loiNhacTin({ ...m, content: '13/10-checkin-9h' }, 'An', cfg), null)
-  // tin trả lời "bù" không bao giờ thành lời nhắc (kể cả có ảnh)
-  assert.equal(loiNhacTin(tinGon('bù', T13, { id: TL, replyTo: GOC, attachments: [{ url: 'u' }] }), 'An', cfg), null)
+  // tin trả lời THUẦN "bù" không bao giờ thành lời nhắc; có ảnh thì không còn là xác nhận → như BASE (I2, fix round 1)
+  assert.equal(loiNhacTin(tinGon('bù', T13, { id: TL, replyTo: GOC }), 'An', cfg), null)
+  assert.equal(loiNhacTin(tinGon('bù', T13, { id: TL, replyTo: GOC, attachments: [{ url: 'u' }] }), 'An', cfg).type, 'img')
+  assert.equal(loiNhacTin(tinGon('bù check in', T13, { id: TL, replyTo: GOC }), 'An', cfg).type, 'syntax')
 })
 test('mot-tin bù xa: xem → nhac bu-xa; doc 13/10 trên "13/9…" → từ chối (không sửa ngày hộ); ghi trơn → từ chối; nhắc được', async () => {
   const goc = tin('13/9-checkin-9h', { timestamp: T13, attachments: [] })
@@ -755,7 +757,7 @@ test('trả lời "bù" (cùng tác giả) vào tin bù xa → xem xac_nhan_bu +
 test('trả lời "bù" của NGƯỜI KHÁC, hoặc vào tin không bù xa → không xác nhận (im), không ghi', async () => {
   const cfgHai = { ...cfg, members: [...cfg.members, { userId: LA, name: 'La', type: 'official', tab: 'La' }] }
   const t = moi(traLoi('bù', { author: { id: LA, username: 'la' } }), { tins: { [GOC]: gocBuXa }, cfgX: cfgHai })
-  assert.equal((await t.c.xem(KENH, TL)).ket_qua, 'im'); await assert.rejects(t.c.ghi(KENH, TL), /bộ máy báo "im"/); assert.equal(t.goi.length, 0)
+  assert.equal((await t.c.xem(KENH, TL)).ket_qua, 'im'); assert.match(await t.c.ghi(KENH, TL), /^im: /); assert.equal(t.goi.length, 0) // M2: không ném
   const t2 = moi(traLoi('bù'), { tins: { [GOC]: tin('13/10 in 8:00', { timestamp: T13 }) } })
   assert.equal((await t2.c.xem(KENH, TL)).ket_qua, 'im')
 })
@@ -774,19 +776,51 @@ test('trả lời "bù" vào LỜI NHẮC của bot → đi một bước tới 
 })
 test('run: tin gốc bù xa + trả lời "bù" cùng cửa sổ → gốc GHI đủ (không nhacKem), trả lời = xac_nhan_bu, lượt 00:30 không nhắc', () => {
   const goc = tinGon('13/9-checkin-9h'), tl = tinGon('bù', '2026-10-13T03:00:00Z', { id: TL, replyTo: GOC })
-  const xn = xacNhanBu([goc, tl]); assert.deepEqual([...xn], [[GOC, TL]])
+  const xn = xacNhanBu([goc, tl], { cfg, byId: byIdAn }); assert.deepEqual([...xn], [[GOC, TL]])
   const ctx = { cfg, byId: byIdAn, processed: new Set(), xacNhan: xn }
   const dg = quyetDinhTin(goc, ctx)
   assert.equal(dg.ket_qua, 'ghi'); assert.equal(dg.nhacKem, undefined); assert.deepEqual(dg.recs.map((r) => r.date), ['13/09/2026'])
   assert.deepEqual(quyetDinhTin(tl, ctx), { ket_qua: 'xac_nhan_bu', goc: GOC, member: cfg.members[0] })
   assert.equal(loiNhacTin(goc, 'An', cfg, xn), null)
-  assert.equal(xacNhanBu([goc, { ...tl, authorId: LA }]).size, 0) // người khác trả lời → không tính
-  const lac = quyetDinhTin(tl, { ...ctx, xacNhan: new Map() }) // không khớp tin bù xa nào → im (đánh dấu), không thành lời nhắc
-  assert.deepEqual([lac.ket_qua, lac.kieu, lac.danhDau], ['im', 'tra-loi-bu', true])
+  assert.equal(xacNhanBu([goc, { ...tl, authorId: LA }], { cfg, byId: byIdAn }).size, 0) // người khác trả lời → không tính
+  // không khớp → im KHÔNG đánh dấu (như BASE: bộ lọc cũ bỏ hẳn tin này) — lượt sau thử lại, không mất xác nhận (I1)
+  const lac = quyetDinhTin(tl, { ...ctx, xacNhan: new Map() })
+  assert.deepEqual([lac.ket_qua, lac.kieu, lac.danhDau], ['im', 'tra-loi-bu', undefined])
+  // M2: gốc chấm hộ / không còn dòng bị giữ → không phải xác nhận
+  for (const c of ['cả 2 in 1/9 8:00', '13/9 bù checkin 9h', '13/10 in 8:00']) assert.equal(xacNhanBu([{ ...goc, content: c }, tl], { cfg, byId: byIdAn }).size, 0, c)
 })
 test('nháp: trả lời "bù" → 0 lần ghi, DM "Sẽ ghi (xác nhận bù)" kèm chữ tin gốc', async () => {
   const t = moi(traLoi('bù'), { tins: { [GOC]: gocBuXa }, che_do: 'nhap' })
   const kq = await t.c.ghi(KENH, TL); assert.deepEqual(t.goi, []); assert.deepEqual(t.anh, [])
   assert.equal(kq.nhap.viec, 'ghi_cong'); assert.equal(kq.nhap.xac_nhan_bu, true)
   assert.match(dmNhap(kq.nhap), /\n> bù\n\*\*Sẽ ghi \(xác nhận bù\):\*\*\n• Tin gốc: "13\/9-checkin-9h"\n• An · check-in 9:00 · 13\/09\/2026$/)
+})
+
+// ── Fix round 1 ─────────────────────────────────────────────────────────────
+test('M4: chỉ "bù" / "bu" / "bu`" (VIQR) / chữ hoa / dạng tổ hợp là xác nhận; "bú" "bụ" "bũ" "bủ" thì không', () => {
+  for (const c of ['15/9 out 23:20 bù', '15/9 out 23:20 bu', '15/9 out 23:20 bu`', '15/9 out 23:20 BÙ', '15/9 out 23:20 Bu', '15/9 out 23:20 bu\u0300'])
+    assert.equal(qd(c, T7).ket_qua, 'ghi', c)
+  for (const c of ['15/9 out 23:20 bú', '15/9 out 23:20 bụ', '15/9 out 23:20 bũ', '15/9 out 23:20 bủ', '15/9 out 23:20 bư'])
+    assert.equal(qd(c, T7).kieu, 'bu-xa', c)
+  assert.deepEqual(chuanHoaTin([{ id: TL, content: 'bú', timestamp: T13, author: { id: AN }, attachments: [], message_reference: { message_id: GOC } }], KENH), [])
+})
+test('I2 mot-tin: trả lời "bù check in" / "bù" + ảnh → xem y như tin không trả lời (BASE)', async () => {
+  for (const o of [{ content: 'bù check in', attachments: [] }, { content: 'bù', attachments: [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/jpeg', size: 9 }] }]) {
+    const a = await moi(traLoi('', o), { tins: { [GOC]: gocBuXa } }).c.xem(KENH, TL)
+    const b = await moi(tin('', { id: TL, timestamp: '2026-10-13T03:00:00Z', ...o })).c.xem(KENH, TL)
+    assert.deepEqual(a, b, o.content); assert.equal(a.ket_qua, 'nhac', o.content)
+  }
+})
+test('M2 mot-tin: trả lời "bù" vào tin chấm hộ / tin đã có "bù" → xem KHÔNG ra xac_nhan_bu; ghi không ném, không ghi gì', async () => {
+  for (const goc of ['cả 2 in 13/9 8:00', '13/9 bù checkin 9h']) {
+    const t = moi(traLoi('bù'), { tins: { [GOC]: tin(goc, { timestamp: T13, attachments: [] }) } })
+    assert.equal((await t.c.xem(KENH, TL)).ket_qua, 'im', goc)
+    assert.match(await t.c.ghi(KENH, TL), /^im: /, goc); assert.deepEqual(t.goi, [], goc)
+  }
+})
+test('I1 mot-tin: trả lời vào lời nhắc ĐÃ XOÁ (đọc lời nhắc 404) → tìm gốc qua _rep → xac_nhan_bu, ghi được', async () => {
+  const reps = new Map([[`msg|${GOC}`, { repMsgId: NHAC_ID, type: 'bu-xa', date: '13/10/2026', name: 'An' }]])
+  const t = moi(traLoi('bù', { message_reference: { message_id: NHAC_ID } }), { tins: { [GOC]: gocBuXa, [NHAC_ID]: null }, reps })
+  assert.deepEqual(await t.c.xem(KENH, TL), { ket_qua: 'xac_nhan_bu', goc: GOC, ten: 'An' })
+  await t.c.ghi(KENH, TL); assert.deepEqual(t.goi.filter((g) => g[0] === 'upsert').map((g) => g[6].date), ['13/09/2026'])
 })
