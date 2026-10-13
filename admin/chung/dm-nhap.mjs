@@ -77,8 +77,9 @@ export function dmNhap(nhap, { link } = {}) {
   const meta = [`**${sach(t.tac_gia || 'không rõ người gửi')}**`, lucVN(t.luc), t.so_anh > 0 && `${t.so_anh} ảnh`].filter(Boolean).join(' · ')
   const chu = sach(t.chu ?? '', t.ten).trim()
   const cuoi = link ? `[Mở tin](<${link}>)` : ''
-  const dung = (nTrich, cap, coLink = true) => [dau, meta, chu ? trich(catChu(chu, nTrich)) : '> _(không có chữ)_',
-    phanViec(n, t.ten, cap), coLink && cuoi].filter(Boolean).join('\n')
+  // Các nhóm (đầu · tin gốc · "Sẽ …" · link) cách nhau 1 dòng trống cho dễ đọc (Dũng 2026-10-13).
+  const dung = (nTrich, cap, coLink = true) => [`${dau}\n${meta}`, chu ? trich(catChu(chu, nTrich)) : '> _(không có chữ)_',
+    phanViec(n, t.ten, cap), coLink && cuoi].filter(Boolean).join('\n\n')
   let nTrich = TRICH_MAX, cap = TRUONG_MAX, s = dung(nTrich, cap)
   while (s.length > TRAN && nTrich > 1) { nTrich = Math.max(1, nTrich - (s.length - TRAN)); s = dung(nTrich, cap) }
   while (s.length > TRAN && cap > 20) { cap = Math.max(20, cap - Math.ceil((s.length - TRAN) / 4)); s = dung(nTrich, cap) }
