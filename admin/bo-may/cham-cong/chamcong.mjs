@@ -106,17 +106,6 @@ export function addDetail(cur, type, time) {
 }
 // Mốc thời gian (ms UTC) khi tin được ĐĂNG lên Discord, suy từ snowflake msgId.
 function msgMs(msgId) { try { return Number((BigInt(msgId) >> 22n) + 1420070400000n); } catch { return null; } }
-// Cờ "gửi ảnh checkout trễ": (giờ ĐĂNG tin) − (giờ checkout TRÊN ẢNH, giờ VN) > 4h → "⚠️ Trễ Xh".
-const LATE_HOURS = 4;
-function lateFlag(rec, postMs) {
-  if (rec.type !== "checkout" || !postMs) return "";
-  const t = String(rec.time).match(/(\d{1,2}):(\d{2})/); if (!t) return "";
-  const [d, mo, y] = String(rec.date).split("/").map(Number);
-  if (!d || !mo || !y) return "";
-  const checkoutUTC = Date.UTC(y, mo - 1, d, Number(t[1]) - 7, Number(t[2])); // ảnh giờ VN → UTC
-  const diffH = (postMs - checkoutUTC) / 3600000;
-  return diffH > LATE_HOURS ? `⚠️ Trễ ${diffH.toFixed(1)}h` : "";
-}
 // Công thức các cột TÍNH (Số giờ [+ official: Làm đủ giờ]) cho dòng r, KHỐI bắt đầu ở cột c (0-based).
 //   Số giờ = c+3. Intern KHÔNG còn cột tiền → chỉ 1 công thức Số giờ.
 function computedFormulas(schema, c, r) {
@@ -391,7 +380,7 @@ async function writeDataRow(sheets, sheetId, tab, schema, c, row1, rec) {
   const note = rec.type === "absent" ? ABSENT_NOTE : noteFor(rec.type === "checkin", rec.type === "checkout");
   // Vào(c+1) Ra(c+2) ...công thức... Chi-tiết Link("") Note Cờ-gửi-trễ. (absent: vào/ra rỗng → công thức tự ra "")
   const detail = rec.type === "absent" ? "" : addDetail("", rec.type, rec.time);
-  const tail = [rec.type === "checkin" ? rec.time : "", rec.type === "checkout" ? rec.time : "", ...computedFormulas(schema, c, r), detail, "", note, lateFlag(rec, rec.postMs)];
+  const tail = [rec.type === "checkin" ? rec.time : "", rec.type === "checkout" ? rec.time : "", ...computedFormulas(schema, c, r), detail, "", note, ""]; // cột "Gửi ảnh trễ" không còn ghi (Dũng chốt 2026-10-13); giá trị cũ giữ nguyên
   await vUpdate(sheets, { spreadsheetId: sheetId, range: `${tab}!${COL(c)}${r}`, valueInputOption: "RAW", requestBody: { values: [[rec.date]] } });
   await vUpdate(sheets, {
     spreadsheetId: sheetId, range: `${tab}!${COL(c + 1)}${r}:${COL(c + schema.flagCol0)}${r}`, valueInputOption: "USER_ENTERED",
@@ -465,7 +454,6 @@ export async function upsert(sheets, sheetId, tab, gid, schema, rec, evidenceUrl
     await vUpdate(sheets, { spreadsheetId: sheetId, range: `${tab}!${COL(c + 3)}${r}:${COL(c + 2 + schema.nComputed)}${r}`, valueInputOption: "USER_ENTERED", requestBody: { values: [computedFormulas(schema, c, r)] } });
     await vUpdate(sheets, { spreadsheetId: sheetId, range: `${tab}!${COL(c + schema.detailCol0)}${r}`, valueInputOption: "RAW", requestBody: { values: [[addDetail(curDetail, rec.type, rec.time)]] } });
     await vUpdate(sheets, { spreadsheetId: sheetId, range: `${tab}!${COL(c + schema.noteCol0)}${r}`, valueInputOption: "RAW", requestBody: { values: [[noteFor(curIn !== "", curOut !== "")]] } });
-    if (rec.type === "checkout") await vUpdate(sheets, { spreadsheetId: sheetId, range: `${tab}!${COL(c + schema.flagCol0)}${r}`, valueInputOption: "RAW", requestBody: { values: [[lateFlag(rec, rec.postMs)]] } });
     await setEvidenceLink(sheets, sheetId, schema, gid, c, r, evidenceUrl);
     return { rowNum: r, col: c, action: "update" };
   }

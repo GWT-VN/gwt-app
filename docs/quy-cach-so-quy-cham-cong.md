@@ -113,7 +113,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - Ngày ghi `RAW` text `DD/MM/YYYY`; giờ `USER_ENTERED` `H:MM`; Số giờ `=IF(OR(vào="",ra=""),"",(ra-vào)*24)`; Làm đủ giờ `≥9 → "Đủ"/"Không"` (`:118-125,343-354`). Định dạng màu/viền/số theo mẫu (`:128-143,318-330`).
 - Nhiều lần chấm/ngày: vào giữ **sớm nhất**, ra giữ **muộn nhất**; "Chi tiết chấm" = `vào 8:00 · ra 12:00 · …` (bỏ trùng, sắp giờ) (`:84-102,338-340,417-420`).
 - **Note** = `Thiếu ảnh check-out` khi chỉ có vào / `Thiếu ảnh check-in` khi chỉ có ra — nghĩa là **thiếu CHIỀU kia**, không phải thiếu ảnh (`noteFor`, `:332-336`); dòng nghỉ = `Nghỉ` (`:132`).
-- **Gửi ảnh trễ** (chỉ checkout): giờ đăng tin (snowflake) − giờ checkout (VN) > 4h → `⚠️ Trễ X.Xh` (`:104-115`).
+- **Gửi ảnh trễ**: từ 2026-10-13 bộ máy KHÔNG ghi cột này nữa (Dũng chốt: "ảnh trễ giữ nguyên xong không ghi vào nữa là được"). Dòng mới ghi ô rỗng; giá trị cũ (`⚠️ Trễ X.Xh`) giữ nguyên, sửa dòng cũ không đụng ô này. Cột và tiêu đề vẫn còn.
 - Ngày mới ghi ngay dưới dòng dữ liệu cuối (đè dòng footer đầu; `totals` sau đó dựng lại) (`:427-432`).
 - Link minh chứng = link folder NGÀY, định dạng hyperlink xanh gạch chân (`:356-363`).
 
