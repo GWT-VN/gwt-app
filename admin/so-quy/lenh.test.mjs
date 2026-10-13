@@ -59,8 +59,8 @@ test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc (kênh 
   const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: GHI }), nhac: async () => ({ nhap: { viec: 'nhac', loi_nhac: '<@7> ⚠️ ...', tin: TIN } }) } })
   const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
   assert.equal(r.loi, false); assert.equal(r.text, 'chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
-  assert.equal(t.dms[0], `📝 **NHÁP · #sổ-chi-chị-hiền**\n**Thanh Hiền** · 07:28 13/10 · 2 ảnh\n\n> Pancake CRM có hoá đơn: 720.000đ\n\n**Sẽ ghi:**\n` +
-    `• Sổ: Quỹ chị Hiền › Sổ tạm ứng\n• Chi: **720.000đ**\n• Hoá đơn: Có\n• Diễn giải: Pancake CRM có hoá đơn\n• Ngày: 13/10/2026\n\n` +
+  assert.equal(t.dms[0], `📝 **NHÁP · #sổ-chi-chị-hiền**\n**Thanh Hiền** · 07:28 13/10 · 2 ảnh\n> Pancake CRM có hoá đơn: 720.000đ\n\n**Sẽ ghi:**\n` +
+    `• Sổ: Quỹ chị Hiền › Sổ tạm ứng\n• Chi: **720.000đ**\n• Hoá đơn: Có\n• Diễn giải: Pancake CRM có hoá đơn\n• Ngày: 13/10/2026\n` +
     `[Mở tin](<https://discord.com/channels/${G}/${K}/${M}>)`)
   await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x' })
   assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> @Thanh Hiền ⚠️ \.\.\./)
