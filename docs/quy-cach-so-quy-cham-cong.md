@@ -97,6 +97,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 
 ### 2.1 Cú pháp tin (`parseLine`, `cc/chamcong.mjs:194-226`)
 - 3 phần, không phụ thuộc thứ tự/dấu cách: **loại** (`check out|check-out|checkout|out` đứng riêng → checkout, xét TRƯỚC; `check in|in` → checkin), **ngày** `D/M[/YY|YYYY]` hoặc `D.M.YYYY` (BẮT BUỘC), **giờ** `H` + `:`/`h`/`g`/`;` + phút tùy chọn (`18h`=18:00, `8g30`).
+- **Giờ tìm SAU KHI cắt token ngày** (sửa 2026-10-13): trước đó chữ số của ngày bị đọc thành giờ — `6/10: out 18h` → 10:00, `06/10/2026: out 18h` → 26:00 (ca thật anh Bình 06–07/10/2026).
 - **24h đúng như gõ, KHÔNG +12** (`cc/chamcong.mjs:203-208`). Không kiểm 0–23/0–59.
 - Năm thiếu → năm của tin; nếu ra tương lai >180 ngày → lùi 1 năm (giao thừa) (`cc/chamcong.mjs:188,211-212`).
 - **Ngày tương lai** so với ngày gửi (giờ VN) → không ghi (`loi:"tuong-lai"`) (`cc/chamcong.mjs:214-217`). Ngày quá khứ = bù chấm, ghi đúng ngày gõ; `buLui` = số ngày lùi. **Bù > 7 ngày (`NGUONG_BU_LUI`) KHÔNG ghi dòng đó, hỏi lại trước** — trừ khi tin có chữ `bù`/`bu` (nguyên từ, không dấu được) hoặc chính tác giả TRẢ LỜI `bù` (không ngày/giờ) vào tin hay vào lời nhắc của nó (Dũng chốt 2026-10-13).
