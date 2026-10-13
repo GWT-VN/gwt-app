@@ -378,7 +378,8 @@ test('doc: cắt ngày KHÔNG ăn vào khoảng giờ — "8:30-17:30" giữ 8:3
     const t = moi(tin('12/10 8:30-17:30')); assert.match(await t.c.ghi(KENH, ID, { doc: d }), /^đã ghi \(Bắp đọc\)/, JSON.stringify(d))
   }
   for (const [noi, d] of [['12/10 8:30-17:30', { ...VAO9, gio: '8:00' }], ['12/10 8h30-17h30', { ...VAO9, gio: '8:00' }],
-    ['12/10 check bình 9-10h', VAO9], ['12/10 check bình 9-10h', { ...VAO9, gio: '10:00' }], ['check bình12/10: 9h', { ...VAO9, gio: '10:00' }]]) {
+    ['12/10 check bình 9-10h', VAO9], ['12/10 check bình 9-10h', { ...VAO9, gio: '10:00' }], ['check bình12/10: 9h', { ...VAO9, gio: '10:00' }],
+    ['ngày:12/10: check bình 9h', { ...VAO9, gio: '10:00' }], ['bình;12/10: check 9h', { ...VAO9, gio: '10:00' }]]) {
     const t = moi(tin(noi)); await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), /không có trong chữ/, `${noi} ${JSON.stringify(d)}`); assert.equal(t.goi.length, 0)
   }
 })

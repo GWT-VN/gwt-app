@@ -105,7 +105,7 @@ function ngayTrongChu(chu, d, mo) {
 // phải 10:00 (ca thật "6/10: check out bình 18h", 2026-10-07). Token dính SAU một giờ (số, ":", ";", hoặc số+h/g) thì KHÔNG cắt: đó
 // là khoảng giờ "8:30-17:30" / "8h30-17h30" — cắt "30-17" sẽ đẻ ra 8:00 giả (review fix round 1). h/g chỉ tính khi có số đứng trước,
 // để "bình12/10:" vẫn được cắt. "9-10h" (đứng riêng) vẫn bị coi là ngày 9/10 → không chứng cho giờ nào, rào từ chối (không ghi).
-const NGAY_CAT = new RegExp(String.raw`(?<![:;])(?<!\d[hg])` + NGAY_TRONG_CHU.source, 'g')
+const NGAY_CAT = new RegExp(String.raw`(?<!\d[:;hg])` + NGAY_TRONG_CHU.source, 'g') // ":"/";" nhãn ("ngày:12/10:") vẫn cắt — chỉ chặn khi trước là số+:;hg
 const gioTrongChu = (chu, h, ph) => [...chu.toLowerCase().replace(NGAY_CAT, ' ').matchAll(/(?<!\d)(\d{1,2})\s*[:hg;]\s*(\d{2})?/g)].some((t) => Number(t[1]) === h && Number(t[2] ?? 0) === ph)
 const ngayNgan = (date) => date.split('/').slice(0, 2).map(Number).join('/')
 // "check-in 9:00 ngày 12/10" (+ " cho A, B" khi có người được nêu); các lần chấm khác nhau nối "; ".
