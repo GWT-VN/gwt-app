@@ -172,6 +172,9 @@ test('chế độ nháp: ghi/nhac không gọi gì có ghi, trả bản nháp C�
     goc: { tac_gia: 'Minh Ánh', chu: 'Mua mực in 350k' }, tin: { kenh: 'sổ-chi-chị-hiền', tac_gia: 'h', luc: '2026-10-12T03:00:00+00:00', so_anh: 1, chu: '', ten: { [PAYER]: 'h' } } })
   assert.equal(t4.goi.length, 0); assert.equal(t4.anh.length, 0)
   for (const x of [kq, kq2, kq3]) assert.doesNotMatch(JSON.stringify(x), /[A-Za-z0-9_-]{25,}/) // không lộ ID sheet/Drive
+  // số ảnh = ảnh đính TRỰC TIẾP của tin (như chấm công) — ảnh tin forward không tính
+  const t5 = moi(tin('Mua mực in 350k', { attachments: [{ filename: 'hd.pdf', content_type: 'application/pdf' }], message_snapshots: [{ message: { attachments: ANH } }] }), { che_do: 'nhap' })
+  assert.equal((await t5.s.ghi(KCHI, ID)).nhap.tin.so_anh, 0)
 })
 test('id từ Claude: msgId/chat_id không phải snowflake → từ chối TRƯỚC khi gọi Discord', async () => {
   const t = moi(tin('Mua mực in 350k'))

@@ -31,8 +31,8 @@ const boc = (f) => async (...a) => { try { return await f(...a) } catch (e) { th
 const tuChoi = (loi, msgId, lyDo) => { throw new Error(`${loi} tin ${msgId}: ${lyDo}`) }
 // Bước phụ sau commit (react/xoá rep/mirror): hỏng không được làm ghi() ném — sổ đã ghi, ném là Claude ghi lại.
 async function thu(fn, ten, canhBao) { try { await fn() } catch (e) { canhBao.push(`${ten} lỗi: ${che(e).message}`) } }
-// Nháp: { nhap: { viec, …trường, tin } } — admin/chung/dm-nhap.mjs dựng chữ DM. tin = tin gốc (kênh theo tên, chữ đã gộp forward).
-const nhapQuy = (viec, m, item, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(m, { kenh: item.channel, chu: item.content, so_anh: item.images.length }) } })
+// Nháp: { nhap: { viec, …trường, tin } } — admin/chung/dm-nhap.mjs dựng chữ DM. tin = tin gốc (kênh theo tên, chữ đã gộp forward; số ảnh dm-nhap đếm từ ảnh đính trực tiếp).
+const nhapQuy = (viec, m, item, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(m, { kenh: item.channel, chu: item.content }) } })
 const tienQuy = (p) => (p.usd ? `${p.usd.raw} (chưa quy VND)` : `${(Number(p.amount) || 0).toLocaleString('vi-VN')}đ`) // như route()
 
 export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now = Date.now }) {

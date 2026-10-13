@@ -61,8 +61,8 @@ const boc = (f) => async (...a) => { try { return await f(...a) } catch (e) { th
 async function thu(fn, ten, canhBao) { try { await fn() } catch (e) { canhBao.push(`${ten} lỗi: ${che(e).message}`) } }
 const kem = (canhBao) => (canhBao.length ? ` — lưu ý: ${canhBao.join('; ')}` : '')
 // Nháp: { nhap: { viec, …trường, tin } } — admin/chung/dm-nhap.mjs dựng chữ DM. raw = tin Discord thô (tác giả, giờ, mention),
-// m = tin đã chuẩn hoá (chữ gộp forward, ảnh đã lọc).
-const nhapCong = (viec, raw, m, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(raw, { kenh: TEN_KENH, chu: m.content ?? '', so_anh: m.attachments?.length ?? 0 }) } })
+// m = tin đã chuẩn hoá (chữ gộp forward). Số ảnh dm-nhap tự đếm từ ảnh đính trực tiếp của raw.
+const nhapCong = (viec, raw, m, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(raw, { kenh: TEN_KENH, chu: m.content ?? '' }) } })
 const banGhi = (member, rec, daCo) => ({ ten: member.name, loai: rec.type, gio: rec.time, ngay: rec.date, ...(daCo && { da_co: true }) })
 const tomTatGhi = (d, id) => `${d.member.name} · ${d.recs.map((r) => `${r.type === 'checkin' ? 'vào' : 'ra'} ${r.date} ${r.time}`).join(', ')}` +
   `${d.nhacKem ? ` · lượt 00:30 sẽ nhắc thêm (${d.nhacKem})` : ''} (tin ${id})`
