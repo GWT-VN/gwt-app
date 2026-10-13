@@ -142,7 +142,7 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
    Anh Bình + Anh Linh — bộ máy không đọc trường này). Ghi qua đúng chuỗi ghi thường (ảnh vào thư mục ngày của từng người,
    ✅, đã xử lý, sắp/tổng/Supabase từng tab) + `_rep msg|<id>` rỗng để lượt `nhac` 00:30 (tính lỗi lại từ chữ tin) không
    nhắc; **không trả lời trong kênh**. Dấu vết đọc: một dòng `bap-doc` trong `admin/bot/logs/cong-cu-<ngày>.jsonl` (người ·
-   in/out · ngày · giờ, không chép chữ tin) + DM nháp `sẽ ghi (Bắp đọc): …` khi chạy nháp. Cột Note / "Chi tiết chấm" do
+   in/out · ngày · giờ, không chép chữ tin) + DM nháp khối `Sẽ ghi (Bắp tự đọc — bộ máy không đọc được)` khi chạy nháp. Cột Note / "Chi tiết chấm" do
    bộ máy tính lại nên không ghi dấu vết vào sổ. Sau mỗi lần ghi, chạy `sort` + `totals` **riêng tab người đó** để dòng tổng
    cuối khối tháng không lệch tới 00:30. Đồng bộ Supabase riêng người vừa ghi (tháng hiện tại, R4) — nút Portal thành
    no-op nên không còn đường nào làm việc này trong ngày. Chỉ đánh dấu tin vào danh sách đã xử lý của state sheet;
@@ -188,7 +188,8 @@ trước 06:00" riêng, giữ nguyên.
 ## 10. Chuyển đổi
 
 1. **Chế độ nháp (1–2 ngày):** phiên Admin chạy với `CHE_DO=nhap` — `ghi_tin` / `nhac_sua` **không ghi, không react, không
-   trả lời ở kênh thật**, gửi "sẽ ghi / sẽ nhắc: …" qua DM anh Dũng. Bot cũ trên GitHub chạy bình thường → so hai bên.
+   trả lời ở kênh thật**, DM anh Dũng (`admin/chung/dm-nhap.mjs`): `#kênh`, người gửi + giờ, trích tin gốc, khối "Sẽ ghi /
+   Sẽ nhắc / …" từng dòng, link ẩn `[Mở tin]` — không id thô. Bot cũ trên GitHub chạy bình thường → so hai bên.
    Nháp = **chỉ phiên**: launchd chỉ cài watchdog (`cai-launchd.sh --chi-phien`); 3 job định kỳ (ghi sổ thật) CHƯA cài.
    Phiên không có quyền gọi công cụ plugin Discord (`reply`/`react`/`fetch_messages` bị deny) — không ghi kênh bằng cơ chế.
 2. **Bật thật — cùng một lúc:** `gh workflow disable` `bots-so-tien.yml` và `bots-cham-cong.yml` (chặn cả

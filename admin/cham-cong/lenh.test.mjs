@@ -39,15 +39,16 @@ test('zod chặn id sai / lời nhắn quá 1500 ký tự trước khi gọi mot
   assert.deepEqual(t.goi, [])
 })
 
-test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc; guild kênh chấm công chưa biết → KHÔNG link, không id; Claude được báo đã gửi', async () => {
+test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc; link ẩn [Mở tin] theo guildId channels.json (cùng server sổ quỹ); Claude được báo đã gửi', async () => {
   const tin = { kenh: 'chấm-công-in-out', tac_gia: 'Ngọc Bình', luc: '2026-10-12T01:40:00Z', so_anh: 1, chu: '12/10 check bình 9h', ten: {} }
   const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: { viec: 'gan_anh', ten: 'An', so_anh: 1, ngay: '12/10/2026', tin } }),
     nhac: async () => ({ nhap: { viec: 'nhac', loi_nhac: 'An ơi, …', tin } }) } })
   const r = await t.goiLenh('ghi_tin_cham_cong', { chat_id: K, message_id: M })
   assert.match(r.text, /chế độ nháp: đã gửi anh Dũng xem, không ghi gì/)
-  assert.equal(t.dms[0], '📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> 12/10 check bình 9h\n**Sẽ gắn ảnh** vào ngày 12/10/2026\n• An · 1 ảnh')
-  await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'x' }); assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> An ơi, …$/)
-  for (const dm of t.dms) assert.doesNotMatch(dm, /\d{15,}|discord\.com/)
+  assert.equal(t.dms[0], '📝 **NHÁP · #chấm-công-in-out**\n**Ngọc Bình** · 08:40 12/10 · 1 ảnh\n> 12/10 check bình 9h\n**Sẽ gắn ảnh** vào ngày 12/10/2026\n• An · 1 ảnh\n' +
+    `[Mở tin](<https://discord.com/channels/1484009253831315456/${K}/${M}>)`)
+  await t.goiLenh('nhac_sua_cham_cong', { chat_id: K, message_id: M, loi_nhan: 'x' }); assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> An ơi, …\n\[Mở tin\]\(</)
+  for (const dm of t.dms) assert.doesNotMatch(dm.replace(/\[Mở tin\]\(<[^>]*>\)/, ''), /\d{15,}|discord\.com/) // id chỉ nằm trong link ẩn
 })
 
 test('lỗi mot-tin → isError, che token Discord + client_secret Google', async () => {
