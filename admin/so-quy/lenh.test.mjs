@@ -52,17 +52,23 @@ test('zod chặn đầu vào sai TRƯỚC khi gọi mot-tin: id không phải s�
   assert.deepEqual(t.goi, [])
 })
 
-test('chế độ nháp: "sẽ ghi/sẽ nhắc" → DM anh Dũng kèm tính năng + link tin; Claude chỉ được báo đã gửi', async () => {
-  const t = await moi({ che_do: 'nhap', may: { ghi: async () => 'sẽ ghi: Sổ tiền mặt · chi 350.000', nhac: async () => 'sẽ nhắc: <@7> ⚠️ ...' } })
+const TIN = { kenh: 'sổ-chi-chị-hiền', tac_gia: 'Thanh Hiền', luc: '2026-10-13T00:28:00Z', so_anh: 2, chu: 'Pancake CRM có hoá đơn: 720.000đ', ten: { 7: 'Thanh Hiền' } }
+const GHI = { viec: 'ghi_quy', so: 'Quỹ chị Hiền', tab: 'Sổ tạm ứng', loai: 'chi', tien: '720.000đ', hoa_don: 'Có', dien_giai: 'Pancake CRM có hoá đơn', ngay: '13/10/2026', ghi_chu: '', tin: TIN }
+
+test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc (kênh theo tên, tin gốc, "Sẽ ghi", link ẩn [Mở tin]); Claude chỉ được báo đã gửi', async () => {
+  const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: GHI }), nhac: async () => ({ nhap: { viec: 'nhac', loi_nhac: '<@7> ⚠️ ...', tin: TIN } }) } })
   const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
-  assert.equal(r.loi, false); assert.match(r.text, /chế độ nháp: đã gửi anh Dũng xem, không ghi gì/)
-  assert.match(t.dms[0], /Sổ quỹ/); assert.match(t.dms[0], new RegExp(`https://discord.com/channels/${G}/${K}/${M}`)); assert.match(t.dms[0], /sẽ ghi: Sổ tiền mặt · chi 350\.000/)
+  assert.equal(r.loi, false); assert.equal(r.text, 'chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
+  assert.equal(t.dms[0], `📝 **NHÁP · #sổ-chi-chị-hiền**\n**Thanh Hiền** · 07:28 13/10 · 2 ảnh\n> Pancake CRM có hoá đơn: 720.000đ\n**Sẽ ghi:**\n` +
+    `• Sổ: Quỹ chị Hiền › Sổ tạm ứng\n• Chi: **720.000đ**\n• Hoá đơn: Có\n• Diễn giải: Pancake CRM có hoá đơn\n• Ngày: 13/10/2026\n` +
+    `[Mở tin](<https://discord.com/channels/${G}/${K}/${M}>)`)
   await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x' })
-  assert.match(t.dms[1], /sẽ nhắc: /)
+  assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> @Thanh Hiền ⚠️ \.\.\./)
+  for (const dm of t.dms) assert.doesNotMatch(dm.replace(/\[Mở tin\]\(<[^>]*>\)/, ''), /\d{15,}/) // id chỉ nằm trong link ẩn
 })
 
 test('chế độ nháp, DM hỏng → nói rõ trong kết quả (không giả là đã gửi)', async () => {
-  const t = await moi({ che_do: 'nhap', dm: async () => false, may: { ghi: async () => 'sẽ ghi: x' } })
+  const t = await moi({ che_do: 'nhap', dm: async () => false, may: { ghi: async () => ({ nhap: GHI }) } })
   const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
   assert.match(r.text, /KHÔNG gửi được DM/); assert.doesNotMatch(r.text, /đã gửi anh Dũng/)
 })
@@ -94,9 +100,9 @@ test('lỗi kéo theo ID sổ / thư mục Drive / URL Supabase → che (ràng b
 })
 
 test('chế độ nháp: chữ DM gửi anh Dũng cũng được che bí mật', async () => {
-  const t = await moi({ che_do: 'nhap', may: { ghi: async () => `sẽ ghi: x ${ENV.DISCORD_BOT_TOKEN} ${ENV.CASHBOOK_SHEET_ID}` } })
+  const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: { ...GHI, dien_giai: `x ${ENV.DISCORD_BOT_TOKEN} ${ENV.CASHBOOK_SHEET_ID}` } }) } })
   await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
-  assert.match(t.dms[0], /sẽ ghi: x/); assert.doesNotMatch(t.dms[0], /token-that-bi-mat|SheetIdGia/)
+  assert.match(t.dms[0], /Diễn giải: x \*\*\* \*\*\*/); assert.doesNotMatch(t.dms[0], /token-that-bi-mat|SheetIdGia/)
 })
 
 test('tin_chua_xu_ly_quy: trả { ds, loi }', async () => {

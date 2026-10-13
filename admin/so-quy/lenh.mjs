@@ -8,8 +8,7 @@ export function dangKy(s, ctx) {
     return m.taoSoQuy({ ...m.phuThuocSoQuyThat(), che_do: ctx.che_do })
   })
   const tin = { chat_id: ctx.id.describe('chat_id kênh sổ quỹ (từ tin đến)'), message_id: ctx.id.describe('id tin cần xử lý') }
-  const nhan = { nhan: 'Sổ quỹ', guild: ctx.guildId }
-  const chay = (a, fn) => ctx.traLoi(nhan, a, async () => fn(await may()))
+  const chay = (a, fn) => ctx.traLoi({ guild: ctx.guildId }, a, async () => fn(await may()))
 
   s.registerTool('xem_tin_quy', {
     description: 'Đọc lại tin sổ quỹ + chạy bộ máy ở chế độ CHỈ TÍNH (không ghi). ket_qua: ghi · nhac · thieu_anh · im · da_xu_ly · reply_chung_tu · het_han, kèm du_kien (bản sẽ ghi) và khai_quy.',

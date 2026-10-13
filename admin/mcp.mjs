@@ -14,13 +14,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { napBiMat } from './chung/bi-mat.mjs'
 import { dmDung } from './chung/dm.mjs'
+import { dmNhap } from './chung/dm-nhap.mjs'
 import * as soQuy from './so-quy/lenh.mjs'
 import * as chamCong from './cham-cong/lenh.mjs'
 
 export const TINH_NANG = { 'so-quy': soQuy, 'cham-cong': chamCong }
 const BO_MAY = fileURLToPath(new URL('./bo-may/', import.meta.url))
 
-// guildId của server sổ quỹ (channels.json đã commit) — chỉ để dựng link tin trong DM nháp; thiếu thì DM ghi id trơn.
+// guildId của server sổ quỹ (channels.json đã commit) — chỉ để dựng link [Mở tin] trong DM nháp; thiếu thì DM không có link.
 function docGuild() {
   try { return JSON.parse(readFileSync(join(BO_MAY, 'xet-duyet-chi-phi', 'channels.json'), 'utf8')).guildId ?? null } catch { return null }
 }
@@ -59,13 +60,13 @@ export function taoCtx({ che_do = process.env.CHE_DO, env = process.env, dm = dm
       return () => (p ??= Promise.resolve().then(tao).catch((e) => { p = undefined; throw e }))
     },
     // Chạy một lệnh: kết quả → chữ (đối tượng → JSON); lỗi → isError đã che, KHÔNG bao giờ ném ra SDK.
-    // Nháp: mot-tin trả "sẽ …" thay vì ghi → gửi anh Dũng xem (kèm tính năng + link tin), Claude chỉ được báo đã gửi.
-    async traLoi({ nhan, guild }, { chat_id, message_id }, fn) {
+    // Nháp: mot-tin trả { nhap } (dữ liệu "sẽ …") thay vì ghi → dm-nhap dựng chữ, gửi anh Dũng xem; Claude chỉ được báo đã gửi.
+    async traLoi({ guild } = {}, { chat_id, message_id }, fn) {
       try {
         const r = await fn()
-        if (typeof r === 'string' && che_do === 'nhap' && r.startsWith('sẽ ')) {
-          const tin = guild ? `https://discord.com/channels/${guild}/${chat_id}/${message_id}` : `kênh ${chat_id} · tin ${message_id}`
-          return (await dm(che(`[${nhan} · nháp] ${tin}\n${r}`, env)))
+        if (che_do === 'nhap' && r?.nhap) {
+          const link = guild ? `https://discord.com/channels/${guild}/${chat_id}/${message_id}` : null
+          return (await dm(che(dmNhap(r.nhap, { link }), env)))
             ? chu('chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
             : chu('chế độ nháp: KHÔNG gửi được DM cho anh Dũng (thiếu DUNG_USER_ID/token hoặc Discord lỗi); không ghi gì.')
         }

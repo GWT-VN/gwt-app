@@ -60,7 +60,7 @@ test('nhac: ⚠️ → reply lời Claude → append _rep khoá msg|<id> đúng 
   const [, , dong] = t.goi[2]; assert.equal(dong[0], 'msg|1600000000000000005'); assert.equal(dong[2], 'syntax'); assert.equal(dong[4], 'An')
 })
 test('chế độ nháp: không gọi gì có ghi', async () => {
-  const t = moi(tin('12/10 - check in - 8:12'), { che_do: 'nhap' }); assert.match(await t.c.ghi(KENH, '1600000000000000005'), /sẽ ghi/)
+  const t = moi(tin('12/10 - check in - 8:12'), { che_do: 'nhap' }); assert.equal((await t.c.ghi(KENH, '1600000000000000005')).nhap.viec, 'ghi_cong')
   assert.deepEqual(ten(t), [])
 })
 
@@ -160,14 +160,14 @@ test('nhac: reply được mà _rep lỗi → không ném (ném là Claude nhắ
 })
 test('nháp: nhac → "sẽ nhắc", ghi → tóm tắt tên/ngày/vào-ra/giờ; 0 lần ghi, không lưu ảnh', async () => {
   const t = moi(tin('check in 8h12'), { che_do: 'nhap' })
-  assert.equal(await t.c.nhac(KENH, ID, 'gõ thêm ngày nhé.'), 'sẽ nhắc: An ơi, gõ thêm ngày nhé.')
+  assert.deepEqual(await t.c.nhac(KENH, ID, 'gõ thêm ngày nhé.'), { nhap: { viec: 'nhac', loi_nhac: 'An ơi, gõ thêm ngày nhé.', tin: { kenh: 'chấm-công-in-out', tac_gia: 'an', luc: '2026-10-12T01:15:00+00:00', so_anh: 1, chu: 'check in 8h12', ten: { [AN]: 'an' } } } })
   const t2 = moi(tin('12/10 - check in - 8:12'), { che_do: 'nhap' })
-  assert.equal(await t2.c.ghi(KENH, ID), `sẽ ghi: An · vào 12/10/2026 8:12 (tin ${ID})`)
+  assert.deepEqual(await t2.c.ghi(KENH, ID), { nhap: { viec: 'ghi_cong', ban_ghi: [{ ten: 'An', loai: 'checkin', gio: '8:12', ngay: '12/10/2026' }], tin: { kenh: 'chấm-công-in-out', tac_gia: 'an', luc: '2026-10-12T01:15:00+00:00', so_anh: 1, chu: '12/10 - check in - 8:12', ten: { [AN]: 'an' } } } })
   assert.equal(t.goi.length + t2.goi.length + t.anh.length + t2.anh.length, 0)
   // che_do mặc định = nháp
   const c3 = taoChamCong({ discord: { layTin: async () => tin('12/10 - check in - 8:12') }, // không react/reply/upsert nào để gọi
     so: { getProcessed: async () => new Set() }, drive: {}, cfg, now: NOW })
-  assert.match(await c3.ghi(KENH, ID), /^sẽ ghi/)
+  assert.equal((await c3.ghi(KENH, ID)).nhap.viec, 'ghi_cong')
 })
 
 // ── Đầu vào không tin được (chat_id / msgId từ Claude) ──────────────────────
@@ -287,7 +287,8 @@ test('gan_anh: ô link đã có link khác → không ghi đè, báo lưu ý; nh
   const t = moi(anh(''), { coDong: true, linkKq: 'giu-link-cu' })
   assert.match(await t.c.ghi(KENH, '1600000000000000007'), /— lưu ý: ảnh đã lưu vào thư mục, ô link đã có$/)
   const t2 = moi(anh(''), { coDong: true, che_do: 'nhap' })
-  assert.equal(await t2.c.ghi(KENH, '1600000000000000007'), 'sẽ gắn ảnh: An · 1 ảnh → ngày 12/10/2026 (tin 1600000000000000007)')
+  const n = (await t2.c.ghi(KENH, '1600000000000000007')).nhap
+  assert.deepEqual({ ...n, tin: undefined }, { viec: 'gan_anh', ten: 'An', so_anh: 1, ngay: '12/10/2026', tin: undefined }); assert.equal(n.tin.kenh, 'chấm-công-in-out')
   assert.equal(t2.goi.length + t2.anh.length, 0)
 })
 test('ganLinkNgay (bộ máy): ô link trống → điền như upsert; cùng link → thôi; link khác → GIỮ, không ghi đè; ngày không có dòng → không ghi', async () => {
@@ -379,9 +380,10 @@ test('doc: ngày đó đã có giờ vào → từ chối, không ghi đè; có 
   const t2 = moi(tin('12/10 check bình 9h'), { gio: { 'An|12/10/2026': { inT: '', outT: '17:00' } } })
   assert.match(await t2.c.ghi(KENH, ID, { doc: VAO9 }), /^đã ghi/)
 })
-test('doc nháp: 0 lần ghi, trả đúng câu "sẽ ghi (Bắp đọc): … — "<chữ gốc>""', async () => {
+test('doc nháp: 0 lần ghi, trả bản nháp Bắp đọc (bản ghi + tin gốc)', async () => {
   const t = moi(tin('12/10 check bình 9h'), { che_do: 'nhap' })
-  assert.equal(await t.c.ghi(KENH, ID, { doc: VAO9 }), 'sẽ ghi (Bắp đọc): check-in 9:00 ngày 12/10 — "12/10 check bình 9h"')
+  assert.deepEqual(await t.c.ghi(KENH, ID, { doc: VAO9 }), { nhap: { viec: 'ghi_cong', bap_doc: true,
+    ban_ghi: [{ ten: 'An', loai: 'checkin', gio: '9:00', ngay: '12/10/2026' }], tin: { kenh: 'chấm-công-in-out', tac_gia: 'an', luc: '2026-10-12T01:15:00+00:00', so_anh: 1, chu: '12/10 check bình 9h', ten: { [AN]: 'an' } } } })
   assert.deepEqual(t.goi, []); assert.deepEqual(t.anh, [])
 })
 test('doc: bước phụ sau khi ghi hỏng (react / _rep / nhật ký) → không ném, "lưu ý"', async () => {
@@ -402,7 +404,7 @@ test('doc và tin_thuong cùng lúc / doc sai dạng → từ chối, không đ�
 })
 
 // Tin thường (không phải chấm công) → chỉ ghi dấu: đã xử lý (lượt run 00:30 bỏ qua) + _rep msg|<id> (lượt nhac 00:30 coi là đã nhắc).
-test('tin_thuong: nhac img/syntax → _rep rỗng + đã xử lý, KHÔNG react, KHÔNG trả lời; nháp → "sẽ bỏ qua (tin thường): <chữ gốc>"', async () => {
+test('tin_thuong: nhac img/syntax → _rep rỗng + đã xử lý, KHÔNG react, KHÔNG trả lời; nháp → bản nháp bo_qua kèm chữ gốc', async () => {
   const noi = 'Anh nay có việc riêng, đến muộn khoảng 1h'
   const t = moi(tin(noi)); assert.equal((await t.c.xem(KENH, ID)).kieu, 'img')
   assert.equal(await t.c.ghi(KENH, ID, { tin_thuong: true }), `đã bỏ qua (tin thường): tin ${ID}`)
@@ -412,7 +414,7 @@ test('tin_thuong: nhac img/syntax → _rep rỗng + đã xử lý, KHÔNG react,
   const t2 = moi(tin('in ra giấy giúp anh', { attachments: [] })); assert.equal((await t2.c.xem(KENH, ID)).kieu, 'syntax')
   await t2.c.ghi(KENH, ID, { tin_thuong: true }); assert.equal(t2.goi[0][2][2], 'syntax')
   const t3 = moi(tin(noi), { che_do: 'nhap' })
-  assert.equal(await t3.c.ghi(KENH, ID, { tin_thuong: true }), `sẽ bỏ qua (tin thường): ${noi}`); assert.deepEqual(t3.goi, [])
+  assert.deepEqual(await t3.c.ghi(KENH, ID, { tin_thuong: true }), { nhap: { viec: 'bo_qua', tin: { kenh: 'chấm-công-in-out', tac_gia: 'an', luc: '2026-10-12T01:15:00+00:00', so_anh: 1, chu: noi, ten: { [AN]: 'an' } } } }); assert.deepEqual(t3.goi, [])
 })
 test('tin_thuong: chỉ cho nhac syntax / img / cham-ho — ngày tương lai, tin ghi được, bù xa → từ chối, không ghi', async () => {
   for (const noi of ['15/10 - check in - 8:12', '12/10 - check in - 8:12', '1/10 - check in - 8:12']) {
@@ -474,7 +476,9 @@ test('members.json THẬT: nhóm kt = Anh Bình + Anh Linh → "in 2kt 12/10 8:0
   assert.deepEqual(that.nhom?.kt, ['Anh Bình', 'Anh Linh'])
   const tac = that.members.find((x) => x.tab === 'Anh Như')
   const t = moi(tin('in 2kt 12/10 8:00', { author: { id: tac.userId } }), { cfgX: that, che_do: 'nhap' })
-  assert.equal(await t.c.ghi(KENH, ID, { doc: [VAO8('Anh Bình'), VAO8('Anh Linh')] }), 'sẽ ghi (Bắp đọc): check-in 8:00 ngày 12/10 cho Anh Bình, Anh Linh — "in 2kt 12/10 8:00"')
+  const n = (await t.c.ghi(KENH, ID, { doc: [VAO8('Anh Bình'), VAO8('Anh Linh')] })).nhap
+  assert.equal(n.bap_doc, true); assert.equal(n.tin.chu, 'in 2kt 12/10 8:00')
+  assert.deepEqual(n.ban_ghi, ['Anh Bình', 'Anh Linh'].map((ten) => ({ ten, loai: 'checkin', gio: '8:00', ngay: '12/10/2026' })))
   assert.deepEqual(t.goi, [])
 })
 
@@ -610,7 +614,9 @@ test('N1: chữ đúng gửi trước, ảnh kèm chú thích gõ nhầm gửi s
   assert.deepEqual(ten(t), ['react', 'markProcessed', 'ganLink', 'appendRep', 'nhatKy'])
   // nháp: 0 lần ghi, không lưu ảnh
   const t2 = moi(tin('12/10 check ou 17h'), { coDong: true, che_do: 'nhap', gio: { 'An|12/10/2026': { outT: '17:00' } } })
-  assert.match(await t2.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } }), /^sẽ ghi \(Bắp đọc\): .* · gắn 1 ảnh → ngày 12\/10\/2026 — "12\/10 check ou 17h"$/)
+  const n = (await t2.c.ghi(KENH, ID, { doc: { loai: 'out', ngay: '12/10', gio: '17:00' } })).nhap
+  assert.deepEqual(n.ban_ghi, [{ ten: 'An', loai: 'checkout', gio: '17:00', ngay: '12/10/2026', da_co: true }])
+  assert.deepEqual(n.gan_anh, { so_anh: 1, ngay: '12/10/2026' }); assert.equal(n.tin.chu, '12/10 check ou 17h')
   assert.deepEqual([t2.goi, t2.anh], [[], []])
 })
 test('N2: gan_anh + doc — ô link theo luật ganLinkNgay: link khác → giữ (lưu ý), không ghi đè qua upsert; lưu ảnh hỏng → ném, chưa ghi gì', async () => {

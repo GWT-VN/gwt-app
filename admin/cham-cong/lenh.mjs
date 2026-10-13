@@ -1,7 +1,7 @@
 // admin/cham-cong/lenh.mjs — 5 lệnh MCP chấm công (spec §6.4) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
 // Không quy/loai. Tin bộ máy không đọc được: Claude đọc chữ → `doc` / `tin_thuong`; rào nằm ở mot-tin.mjs (brief
 // 2026-10-12-cham-cong-doc-tin). mot-tin.mjs nạp ở lần gọi đầu — xem đầu admin/mcp.mjs.
-// DM nháp không có link tin: guild của kênh chấm công (ATTENDANCE_CHANNEL_ID, bí mật) chưa biết — ghi id, không đoán.
+// DM nháp không có link [Mở tin]: guild của kênh chấm công (ATTENDANCE_CHANNEL_ID, bí mật) chưa biết — không đoán, không ghi id.
 import { z } from 'zod'
 
 export function dangKy(s, ctx) {
@@ -10,7 +10,7 @@ export function dangKy(s, ctx) {
     return m.taoChamCong({ ...m.phuThuocChamCongThat(), che_do: ctx.che_do })
   })
   const tin = { chat_id: ctx.id.describe('chat_id kênh chấm công (từ tin đến)'), message_id: ctx.id.describe('id tin cần xử lý') }
-  const chay = (a, fn) => ctx.traLoi({ nhan: 'Chấm công' }, a, async () => fn(await may()))
+  const chay = (a, fn) => ctx.traLoi({}, a, async () => fn(await may()))
   const lanCham = z.object({
     nguoi: z.string().min(1).max(60).optional().describe('Chỉ khi chấm hộ: tab/tên trong danh sách chấm công; bỏ trống = người gửi'),
     loai: z.enum(['in', 'out']), ngay: z.string().regex(/^\d{1,2}\/\d{1,2}(\/\d{4})?$/).describe('D/M hoặc D/M/YYYY — phải có trong chữ'),

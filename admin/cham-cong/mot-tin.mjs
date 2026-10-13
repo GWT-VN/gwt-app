@@ -2,6 +2,7 @@
 // Mọi phán quyết lấy từ bộ máy (quyetDinhTin, bộ lọc fetch-new chuanHoaTin, gomAnh) — file này chỉ nối I/O, KHÔNG chép luật.
 // KHÔNG dời con trỏ (setCursor): chỉ markProcessed tin vừa ghi; con trỏ để lượt 00:30 dời (dời sớm làm lưới 00:30 bỏ sót tin cũ).
 import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
+import { tinNhap } from '../chung/dm-nhap.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as cc from '../bo-may/cham-cong/chamcong.mjs'
 import { upsertChamCong } from '../bo-may/cham-cong/sb.mjs'
@@ -59,6 +60,10 @@ const boc = (f) => async (...a) => { try { return await f(...a) } catch (e) { th
 // Bước phụ sau lần ghi đầu: hỏng không được làm ghi()/nhac() ném — ném là Claude ghi/nhắc lại.
 async function thu(fn, ten, canhBao) { try { await fn() } catch (e) { canhBao.push(`${ten} lỗi: ${che(e).message}`) } }
 const kem = (canhBao) => (canhBao.length ? ` — lưu ý: ${canhBao.join('; ')}` : '')
+// Nháp: { nhap: { viec, …trường, tin } } — admin/chung/dm-nhap.mjs dựng chữ DM. raw = tin Discord thô (tác giả, giờ, mention),
+// m = tin đã chuẩn hoá (chữ gộp forward, ảnh đã lọc).
+const nhapCong = (viec, raw, m, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(raw, { kenh: TEN_KENH, chu: m.content ?? '', so_anh: m.attachments?.length ?? 0 }) } })
+const banGhi = (member, rec, daCo) => ({ ten: member.name, loai: rec.type, gio: rec.time, ngay: rec.date, ...(daCo && { da_co: true }) })
 const tomTatGhi = (d, id) => `${d.member.name} · ${d.recs.map((r) => `${r.type === 'checkin' ? 'vào' : 'ra'} ${r.date} ${r.time}`).join(', ')}` +
   `${d.nhacKem ? ` · lượt 00:30 sẽ nhắc thêm (${d.nhacKem})` : ''} (tin ${id})`
 
@@ -203,13 +208,13 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
         if (!((d.ket_qua === 'nhac' && KIEU_DOC.has(d.kieu)) || (docDs && goNham)))
           throw new Error(`không được đọc tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.kieu ? ` kiểu ${d.kieu}` : ''}${d.ly_do ? ` (${d.ly_do})` : ''}`)
         if (tin_thuong && coNgayGio(m)) throw new Error(`không được bỏ qua tin ${msgId} là tin thường: chữ có ngày và giờ — đọc (doc) hoặc nhắc`)
-        return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs, d.ket_qua === 'gan_anh' ? d.ngay : null) : tinThuong(d, m, String(chat_id))
+        return docDs ? ghiDoc(d.goc ?? d, m, raw, String(chat_id), docDs, d.ket_qua === 'gan_anh' ? d.ngay : null) : tinThuong(d, m, raw, String(chat_id))
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
-      if (d.ket_qua === 'gan_anh') return ganAnh(d, m, chat_id)
+      if (d.ket_qua === 'gan_anh') return ganAnh(d, m, raw, chat_id)
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)
       const tomTat = tomTatGhi(d, m.id)
-      if (nhap) return `sẽ ghi: ${tomTat}`
+      if (nhap) return nhapCong('ghi_cong', raw, m, { ban_ghi: d.recs.map((r) => banGhi(d.member, r)), ...(d.nhacKem && { nhac_kem: d.nhacKem }) })
       const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.nhacKem)
       return `${daXong ? 'đã ghi' : 'đã ghi một phần'}: ${tomTat}${kem(canhBao)}`
     })
@@ -325,7 +330,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const coSan = ds.filter((x) => x.daCo)
     const attsAnh = ngayAnh ? anhGanAnh(m, ngayAnh) : null
     const moTa = `${moTaDoc(ds)}${coSan.length ? ` (đã có sẵn: ${moTaDoc(coSan)})` : ''}${ngayAnh ? ` · gắn ${attsAnh.length} ảnh → ngày ${ngayAnh}` : ''}`
-    if (nhap) return `sẽ ghi (Bắp đọc): ${moTa} — "${chu}"`
+    if (nhap) return nhapCong('ghi_cong', raw, m, { bap_doc: true, ban_ghi: ds.map((x) => banGhi(x.member, x.rec, x.daCo)), ...(ngayAnh && { gan_anh: { so_anh: attsAnh.length, ngay: ngayAnh } }) })
     const linkAnh = ngayAnh ? await drive.luuAnh(d.member, ngayAnh, m.id, attsAnh) : null
     const nhom = [...new Map(ds.filter((x) => !x.daCo).map((x) => [x.member.tab, { member: x.member, sheetId: x.q.sheetId, schema: x.q.schema, recs: [] }])).values()]
     for (const x of ds) if (!x.daCo) nhom.find((g) => g.member === x.member).recs.push(x.rec)
@@ -349,8 +354,8 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
 
   // Tin thường (không phải chấm công; kể cả tin bộ máy coi là chấm hộ, vd "Linh và Bình nghỉ"): chỉ ghi dấu để lượt run 00:30 bỏ qua (đã xử lý) và lượt nhac 00:30 không nhắc (_rep).
   // Không react, không trả lời. Hai bước chính → hỏng thì ném; gọi lại an toàn (_rep có rồi thì bỏ qua).
-  async function tinThuong(d, m, chat_id) {
-    if (nhap) return `sẽ bỏ qua (tin thường): ${m.content ?? ''}`
+  async function tinThuong(d, m, raw, chat_id) {
+    if (nhap) return nhapCong('bo_qua', raw, m)
     await chanNhac00h30(d, m)
     await so.markProcessed(so.sheets, cfg.stateSheetId, [m.id])
     const canhBao = []
@@ -403,11 +408,11 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     if (kq === 'giu-link-cu') canhBao.push('ảnh đã lưu vào thư mục, ô link đã có')
     else if (kq === 'khong-co-dong') canhBao.push('ảnh đã lưu vào thư mục, nhưng ngày đó không còn dòng để điền link')
   }, 'điền link', canhBao)
-  async function ganAnh(d, m, chat_id) {
+  async function ganAnh(d, m, raw, chat_id) {
     const { member, ngay } = d
     const atts = anhGanAnh(m, ngay)
     const tomTat = `${member.name} · ${atts.length} ảnh → ngày ${ngay} (tin ${m.id})`
-    if (nhap) return `sẽ gắn ảnh: ${tomTat}`
+    if (nhap) return nhapCong('gan_anh', raw, m, { ten: member.name, so_anh: atts.length, ngay })
     const link = await luuAnhGanAnh(member, ngay, m, atts)
     const canhBao = []
     await dienLinkGanAnh(member, ngay, link, canhBao)
@@ -422,7 +427,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     if (!loi) throw new Error(`không nhắc được tin ${msgId}: thiếu lời nhắn`)
     if (loi.length > LOI_NHAN_MAX) throw new Error(`không nhắc được tin ${msgId}: lời nhắn quá ${LOI_NHAN_MAX} ký tự`)
     return chay(async () => {
-      const { d, m } = await tinh(chat_id, msgId)
+      const { d, m, raw } = await tinh(chat_id, msgId)
       if (d.ket_qua !== 'nhac') throw new Error(`không nhắc được tin ${msgId}: bộ máy báo "${d.ket_qua}"`)
       if (!conTrongCuaSo(m.timestamp, now())) throw new Error(`không nhắc được tin ${msgId}: tin ngoài cửa sổ ${cc.NHAC_NGAY} ngày của lượt nhắc 00:30 kế tiếp — lượt đó không theo dõi được lời nhắc này`)
       const key = `msg|${m.id}` // khoá như lệnh nhac 00:30
@@ -430,7 +435,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       // Khuôn lời nhắc 00:30: "<Tên> ơi, …" (không ping). Claude đã mở bằng tên thì giữ nguyên.
       const ten = d.member.name
       const text = loi.toLowerCase().startsWith(`${ten.toLowerCase()} ơi`) ? loi : `${ten} ơi, ${loi}`
-      if (nhap) return `sẽ nhắc: ${text}`
+      if (nhap) return nhapCong('nhac', raw, m, { loi_nhac: text })
       const canhBao = []
       await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao)
       // Lời nhắn do Claude viết → chỉ được ping đúng tác giả. Reply hỏng / không trả id (429) → ném, KHÔNG ghi _rep

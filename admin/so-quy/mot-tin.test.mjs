@@ -154,18 +154,24 @@ test('nhac reply: KHÔNG có câu "sửa thẳng tin này" (giống scanPhase)',
 test('nhac trên tin bộ máy báo ghi → từ chối', async () => {
   await assert.rejects(moi(tin('Mua mực in 350k')).s.nhac(KCHI, ID, 'x'), /không nhắc được/)
 })
-test('chế độ nháp: ghi/nhac không gọi gì có ghi, trả bản tóm tắt', async () => {
-  const t = moi(tin('Mua mực in 350k'), { che_do: 'nhap' }); const kq = await t.s.ghi(KCHI, ID)
+test('chế độ nháp: ghi/nhac không gọi gì có ghi, trả bản nháp CÓ CẤU TRÚC (việc + trường + tin gốc) cho dm-nhap', async () => {
+  const TIN = { kenh: 'sổ-chi-chị-hiền', tac_gia: 'Hiền', luc: '2026-10-12T03:00:00+00:00', so_anh: 1, chu: 'Mua mực in 350k', ten: { 7: 'Hiền' } }
+  const t = moi(tin('Mua mực in 350k', { author: { id: '7', username: 'h', global_name: 'Hiền' } }), { che_do: 'nhap' }); const kq = await t.s.ghi(KCHI, ID)
   assert.equal(t.goi.length, 0); assert.equal(t.anh.length, 0)
-  assert.match(kq, /^sẽ ghi: /); for (const s of ['Sổ tiền mặt', 'CHI', '350.000đ', 'Mua mực in', '12/10/2026']) assert.ok(kq.includes(s), s)
-  assert.doesNotMatch(kq, /[A-Za-z0-9_-]{25,}/) // không lộ ID sheet/Drive
+  assert.deepEqual(kq, { nhap: { viec: 'ghi_quy', so: 'Quỹ chị Hiền', tab: 'Sổ tiền mặt', loai: 'chi', tien: '350.000đ', hoa_don: 'Không',
+    dien_giai: 'Mua mực in', ngay: '12/10/2026', ghi_chu: '', tin: TIN } })
   const t2 = moi(tin('Mua mực 350k hóa đơn'), { che_do: 'nhap' }); const kq2 = await t2.s.nhac(KCHI, ID, 'Ghi rõ nhé.')
-  assert.equal(t2.goi.length, 0); assert.match(kq2, /^sẽ nhắc: .*Ghi rõ nhé\./s)
+  assert.equal(t2.goi.length, 0); assert.equal(kq2.nhap.viec, 'nhac'); assert.match(kq2.nhap.loi_nhac, /^<@7> ⚠️ \*\*Khoản này CHƯA vào sổ\.\*\*\nGhi rõ nhé\./)
+  assert.equal(kq2.nhap.tin.chu, 'Mua mực 350k hóa đơn'); assert.deepEqual(kq2.nhap.tin.ten, { 7: 'a' })
   const t3 = moi(tin('Mua mực in 350k', { attachments: [] }), { che_do: 'nhap' }) // thieu_anh
-  assert.match(await t3.s.ghi(KCHI, ID), /^sẽ ghi: .*📷/); assert.equal(t3.goi.length, 0)
-  const goc = tin('Mua mực in 350k', { id: '1500' }) // reply_chung_tu
+  const kq3 = await t3.s.ghi(KCHI, ID)
+  assert.equal(kq3.nhap.viec, 'dan_anh_thieu'); assert.equal(kq3.nhap.tin.so_anh, 0); assert.equal(t3.goi.length, 0)
+  const goc = tin('Mua mực in 350k', { id: '1500', author: { id: '8', username: 'minh', global_name: 'Minh Ánh' } }) // reply_chung_tu
   const t4 = moi(tin('', { author: { id: PAYER, username: 'h' }, message_reference: { message_id: '1500' }, referenced_message: goc }), { che_do: 'nhap' })
-  assert.match(await t4.s.ghi(KCHI, ID), /^sẽ ghi: đính 1 ảnh/); assert.equal(t4.goi.length, 0); assert.equal(t4.anh.length, 0)
+  assert.deepEqual((await t4.s.ghi(KCHI, ID)).nhap, { viec: 'dinh_chung_tu', so: 'Quỹ chị Hiền', tab: 'Sổ tiền mặt', so_anh: 1,
+    goc: { tac_gia: 'Minh Ánh', chu: 'Mua mực in 350k' }, tin: { kenh: 'sổ-chi-chị-hiền', tac_gia: 'h', luc: '2026-10-12T03:00:00+00:00', so_anh: 1, chu: '', ten: { [PAYER]: 'h' } } })
+  assert.equal(t4.goi.length, 0); assert.equal(t4.anh.length, 0)
+  for (const x of [kq, kq2, kq3]) assert.doesNotMatch(JSON.stringify(x), /[A-Za-z0-9_-]{25,}/) // không lộ ID sheet/Drive
 })
 test('id từ Claude: msgId/chat_id không phải snowflake → từ chối TRƯỚC khi gọi Discord', async () => {
   const t = moi(tin('Mua mực in 350k'))

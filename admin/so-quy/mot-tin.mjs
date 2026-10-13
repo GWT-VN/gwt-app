@@ -2,6 +2,7 @@
 // Mọi phán quyết lấy từ bộ máy (quyetDinh / route / detectQuy / parseEntry) — file này chỉ nối I/O, KHÔNG chép luật.
 // Đầu vào đè (quy / loai / ghiChuThem) đến từ Claude = KHÔNG tin được: route() tự chặn quy; loai chỉ nhận đúng một ca.
 import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
+import { tinNhap } from '../chung/dm-nhap.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
@@ -30,13 +31,16 @@ const boc = (f) => async (...a) => { try { return await f(...a) } catch (e) { th
 const tuChoi = (loi, msgId, lyDo) => { throw new Error(`${loi} tin ${msgId}: ${lyDo}`) }
 // Bước phụ sau commit (react/xoá rep/mirror): hỏng không được làm ghi() ném — sổ đã ghi, ném là Claude ghi lại.
 async function thu(fn, ten, canhBao) { try { await fn() } catch (e) { canhBao.push(`${ten} lỗi: ${che(e).message}`) } }
+// Nháp: { nhap: { viec, …trường, tin } } — admin/chung/dm-nhap.mjs dựng chữ DM. tin = tin gốc (kênh theo tên, chữ đã gộp forward).
+const nhapQuy = (viec, m, item, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(m, { kenh: item.channel, chu: item.content, so_anh: item.images.length }) } })
+const tienQuy = (p) => (p.usd ? `${p.usd.raw} (chưa quy VND)` : `${(Number(p.amount) || 0).toLocaleString('vi-VN')}đ`) // như route()
 
 export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now = Date.now }) {
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá (khỏi chờ lượt 20:30). Thật: khoá chung với job launchd (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
 
-  // Đọc lại tin + NẠP LẠI _state/_rep mỗi lần (không tin bản cũ) → { ket_qua, reason } | { item, b, k }.
+  // Đọc lại tin + NẠP LẠI _state/_rep mỗi lần (không tin bản cũ) → { ket_qua, reason } | { item, b, k, m }.
   async function tinh(chat_id, msgId) {
     chat_id = String(chat_id); msgId = String(msgId)
     if (!ID.test(chat_id) || !ID.test(msgId)) throw new Error('chat_id/message_id phải là id Discord (15–21 chữ số)')
@@ -56,7 +60,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     const item = dungItem(m, String(chat_id), c, { expired, rep: repped.get(id) || null })
     if (!item) return { ket_qua: 'im', reason: 'tin rỗng' }
     const k = quyetDinh(item, { payers: PAYERS })
-    return { ket_qua: k.loai, item, b, k }
+    return { ket_qua: k.loai, item, b, k, m }
   }
 
   async function xem(chat_id, msgId) {
@@ -85,7 +89,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       const x = await tinh(chat_id, msgId)
       if (x.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã có trong sổ — không ghi lại`
       if (!x.k) tuChoi('không ghi được', msgId, x.reason)
-      const { b } = x
+      const { b, m } = x
+      const goc = x.item // tin như người gửi viết (bản đè loai chỉ là bản sao cho bộ máy)
       let { item, k } = x
       // Đè loai = chạy lại bộ máy trên BẢN SAO có tiền tố chuẩn "<loai>: " (parseEntry cắt nó khỏi diễn giải). Tin Discord không đổi.
       if (loai != null) {
@@ -117,7 +122,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
         let rt = route(item, p, '', de)
         if (rt.skip) tuChoi('không được đè', msgId, rt.reason) // chỉ tới đây khi đè quy (route tự chặn)
         const tomTat = `${rt.summary} · ngày ${p.ngay}${p.ghiChu ? ` · ghi chú: ${p.ghiChu}` : ''} (tin ${item.id})`
-        if (nhap) return `sẽ ghi: ${tomTat}`
+        if (nhap) return nhapQuy('ghi_quy', m, goc, { so: b.label, tab: rt.tab, loai: rt.loai, tien: tienQuy(p), hoa_don: p.hoaDon || 'Không',
+          dien_giai: p.noiDung, ngay: p.ngay, ghi_chu: p.ghiChu || '' })
         // Như lượt quét: Drive lỗi vẫn ghi sổ, link trống.
         let link = ''
         try { link = await drive.luuAnh(item, p, rt) } catch (e) { canhBao.push(`lưu Drive lỗi, link trống: ${che(e).message}`) }
@@ -134,7 +140,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
         const { p: gp, rt: grt } = k
         if (grt.skip) tuChoi('không ghi được', msgId, `tin gốc ${item.refItem.id} chưa vào sổ được (${grt.reason}) — sửa tin gốc trước`)
         const tomTat = `đính ${item.images.length} ảnh chứng từ → giao dịch gốc ${item.refItem.id} · ${b.label}/${grt.tab}`
-        if (nhap) return `sẽ ghi: ${tomTat}`
+        if (nhap) return nhapQuy('dinh_chung_tu', m, goc, { so: b.label, tab: grt.tab, so_anh: item.images.length, goc: { tac_gia: item.refItem.author, chu: item.refItem.content } })
         if (!(await drive.luuAnh(item, gp, grt, { vaoTin: item.refItem.id })))
           tuChoi('không ghi được', msgId, 'không tải được ảnh hoặc sổ chưa có thư mục Drive')
         // rows rỗng → CHỈ đánh dấu _state cho reply, không thêm dòng sổ (khoản gốc đã trỏ link tới folder này).
@@ -146,7 +152,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
 
       // thieu_anh: 📷, không ghi sổ, không _state (người gửi đính ảnh vào tin thì lượt sau ghi được).
       const tomTat = `dán ${BOQUA_EMOJI} tin ${item.id} — có số tiền nhưng không kèm ảnh chứng từ, không ghi sổ`
-      if (nhap) return `sẽ ghi: ${tomTat}`
+      if (nhap) return nhapQuy('dan_anh_thieu', m, goc)
       await donRep(item, canhBao)
       await thu(() => discord.unreact(item.channelId, item.id, LEGACY_BOQUA_EMOJI), `gỡ ${LEGACY_BOQUA_EMOJI}`, canhBao)
       await thu(() => discord.react(item.channelId, item.id, BOQUA_EMOJI), `react ${BOQUA_EMOJI}`, canhBao)
@@ -158,7 +164,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     return chay(async () => {
       const x = await tinh(chat_id, msgId)
       if (x.k?.loai !== 'nhac') throw new Error(`không nhắc được tin ${msgId}: bộ máy báo "${x.ket_qua}"`)
-      const { item, b, k } = x
+      const { item, b, k, m } = x
       const loi = String(loiNhan ?? '').trim()
       if (!loi) throw new Error(`không nhắc được tin ${msgId}: thiếu lời nhắn`)
       if (loi.length > LOI_NHAN_MAX) throw new Error(`không nhắc được tin ${msgId}: lời nhắn quá ${LOI_NHAN_MAX} ký tự`)
@@ -167,7 +173,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       // Khuôn như repText của lượt quét: reply KHÔNG có câu "sửa thẳng tin này" (sửa reply vô ích, phải gửi tin mới).
       const who = item.authorId ? `<@${item.authorId}> ` : ''
       const text = item.replyToId ? `${who}⚠️ **Reply này KHÔNG vào sổ.**\n${loi}` : `${who}⚠️ **Khoản này CHƯA vào sổ.**\n${loi}${REP_TAIL}`
-      if (nhap) return `sẽ nhắc: ${text}`
+      if (nhap) return nhapQuy('nhac', m, item, { loi_nhac: text })
       const canhBao = []
       await thu(() => discord.react(item.channelId, item.id, '⚠️'), 'react ⚠️', canhBao)
       // Mỗi khoản chỉ ĐÚNG MỘT tin nhắc: xoá rep cũ (id lấy từ _rep!B, không đoán) trước khi rep mới.
