@@ -95,6 +95,11 @@ ok("ngày D.M rồi ':'", T("6.10: in 8h", "2026-10-06 08:05"), "06/10/2026|8:00
 ok("ngày D/M/YYYY rồi ':'", T("06/10/2026: out 18h", "2026-10-06 18:05"), "06/10/2026|18:00|bu0");
 ok("ngày rồi ' - '", T("6/10 - checkout - 18:23", "2026-10-06 18:25"), "06/10/2026|18:23|bu0");
 ok("ngày rồi '-' dính giờ", T("6/10-17:05-checkout", "2026-10-06 17:10"), "06/10/2026|17:05|bu0");
+// Cùng gốc, lớp PHÚT-TỪ-NGÀY: giờ trơn đứng trước ngày 2 chữ số từng lấy phút từ ngày ("8h 06/10" → 8:06); và ngày rồi ";".
+ok("giờ trơn rồi ngày → phút không lấy từ ngày", T("checkin 8h 06/10", "2026-10-06 08:05"), "06/10/2026|8:00|bu0");
+ok("giờ trơn rồi ngày D/M/YYYY", T("in 8h 11/10/2026", "2026-10-11 08:05"), "11/10/2026|8:00|bu0");
+ok("ngày rồi ';'", T("6/10; in 8h", "2026-10-06 08:05"), "06/10/2026|8:00|bu0");
+ok("loại, ngày rồi ':' rồi giờ", T("in 11/10: 11h", "2026-10-11 11:05"), "11/10/2026|11:00|bu0");
 const RT = (txt, tsVN) => parseRecords(txt, vn(tsVN)).map((r) => `${r.type}@${r.date}@${r.time}`).join(",");
 ok("hai dòng ngày rồi ':' — ca thật", RT("6/10: check out bình 18h\n7/10 : check in bình 9h", "2026-10-07 08:38"),
   "checkout@06/10/2026@18:00,checkin@07/10/2026@9:00");

@@ -97,7 +97,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 
 ### 2.1 Cú pháp tin (`parseLine`, `cc/chamcong.mjs:194-226`)
 - 3 phần, không phụ thuộc thứ tự/dấu cách: **loại** (`check out|check-out|checkout|out` đứng riêng → checkout, xét TRƯỚC; `check in|in` → checkin), **ngày** `D/M[/YY|YYYY]` hoặc `D.M.YYYY` (BẮT BUỘC), **giờ** `H` + `:`/`h`/`g`/`;` + phút tùy chọn (`18h`=18:00, `8g30`).
-- **Giờ tìm SAU KHI cắt token ngày** (sửa 2026-10-13): trước đó chữ số của ngày bị đọc thành giờ — `6/10: out 18h` → 10:00, `06/10/2026: out 18h` → 26:00 (ca thật anh Bình 06–07/10/2026).
+- **Giờ tìm SAU KHI cắt token ngày** (sửa 2026-10-13): trước đó chữ số của ngày bị đọc thành giờ — `6/10: out 18h` → 10:00, `06/10/2026: out 18h` → 26:00 (ca thật anh Bình 06–07/10/2026); và giờ trơn trước ngày lấy phút từ ngày — `checkin 8h 06/10` → 8:06, `in 8h 11/10/2026` → 8:11 (nay 8:00).
 - **24h đúng như gõ, KHÔNG +12** (`cc/chamcong.mjs:203-208`). Không kiểm 0–23/0–59.
 - Năm thiếu → năm của tin; nếu ra tương lai >180 ngày → lùi 1 năm (giao thừa) (`cc/chamcong.mjs:188,211-212`).
 - **Ngày tương lai** so với ngày gửi (giờ VN) → không ghi (`loi:"tuong-lai"`) (`cc/chamcong.mjs:214-217`). Ngày quá khứ = bù chấm, ghi đúng ngày gõ; `buLui` = số ngày lùi. **Bù > 7 ngày (`NGUONG_BU_LUI`) KHÔNG ghi dòng đó, hỏi lại trước** — trừ khi tin có chữ `bù`/`bu` (nguyên từ, không dấu được) hoặc chính tác giả TRẢ LỜI `bù` (không ngày/giờ) vào tin hay vào lời nhắc của nó (Dũng chốt 2026-10-13).
@@ -123,7 +123,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 
 ### 2.4 React / nhắc
 - `run` chỉ **react**: ✅ ghi được · ⚠️ chấm hộ / ngày tương lai / bù xa chưa xác nhận / sai cú pháp (tin trộn: ghi dòng hợp lệ, ✅ + ⚠️); trả lời `bù` khớp → ghi tin gốc, ✅ cả hai; tin chỉ ảnh không chữ → im (đánh dấu đã xử lý) (`:908-947,970`).
-- Tin SỬA trong 7 ngày gần nhất được quét lại → upsert (chỉ cộng thêm, không thay giờ cũ) → ✅; gỡ ⚠️ CHỈ khi không còn dòng bù xa bị giữ (còn thì ⚠️ ở lại) (`banGhiSuaLai`, `conGiu`).
+- Tin SỬA trong 7 ngày gần nhất được quét lại → upsert (chỉ cộng thêm, không thay giờ cũ) → ✅; gỡ ⚠️ CHỈ khi không còn dòng bù xa bị giữ (còn thì ⚠️ ở lại) (`banGhiSuaLai`, `conGiu`). Bước quét lại này theo `--only`/`--month`/`--year` y như vòng chính (sửa 2026-10-13; trước đó backfill `--only` ghi lại cả tin sửa của người khác).
 - Trả lời `bù` THUẦN (không ngày/giờ, không in/out, không ảnh; khác đi là tin thường) chỉ ✅ + đánh dấu SAU khi dòng của tin gốc đã ghi; gốc tìm qua trả lời thẳng → `_rep` (lời nhắc đã xoá) → đọc riêng theo id (ngoài lô 7 ngày); đọc hỏng → để nguyên, lượt sau thử lại. `nhac` chỉ coi là đã xác nhận khi tin trả lời đã được đánh dấu (fix round 1, 2026-10-13).
 - `nhac` (00:30, cửa sổ 4 ngày, không nhắc ngày trước `MOC_BAT_DAU_NHAC=20260718`) reply dưới tin, 5 loại (`:1153-1293`):
   - SYNTAX (có từ in/out mà không đọc được, hoặc chấm hộ): `"<Tên> ơi, em chưa đọc được cú pháp chấm công. Gõ đủ **ngày · check in/out · giờ** giúp em nhé, ví dụ: \`25/6 - checkin - 8:12\`."` (`:1184`)
@@ -137,7 +137,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - **totals**: 3 dòng footer cuối mỗi khối, nhãn ở cột Ngày, số ở cột Giờ vào: `Số ngày đi làm =COUNTA(vào)` · `Số ngày đi muộn =COUNTIF(vào,">"&TIME(9,0,0))` · `Số ngày nghỉ =COUNTIFS(vào,"",ra,"")` (`:726-762`). Bộ đọc dừng ở ô trống hoặc nhãn trong `FOOTER_LABELS` (kể cả nhãn cũ `Tổng tiền`) (`:134-138`).
 - **sync-supabase**: tháng nay + tháng trước; `cham_cong` upsert `on_conflict=user_id,ngay` merge (`user_id, ten, loai, ngay, gio_vao HH:MM:00, gio_ra, so_gio, lam_du_gio, note`); `cham_cong_nguoi` **ignore-duplicates** (không đè tên/stt đã sửa trên Portal), `hop_dong` mặc định theo type; thiếu env → bỏ qua thoát 0 (`:1295-1390`, `cc/sb.mjs:25-29`).
 - **State** (`stateSheetId`): `Sheet1!A1:B2` = `lastProcessedMessageId`/`lastRunAt` (con trỏ); `Sheet1!D` = msgId đã xử lý (append); `_rep` tab cho `nhac` (`:791-813`). Không con trỏ → 7 ngày gần nhất; `all` chỉ khi backfill (`bots/lib/discord.mjs:95-131`).
-- **Backfill tay** `wf/bots-cham-cong-backfill.yml`: `run --no-state --all-history --quiet --month --year --only` → sort → totals → sync tháng đó; không fill-absent; không đụng con trỏ.
+- **Backfill tay** `wf/bots-cham-cong-backfill.yml`: `run --no-state --all-history --quiet --month --year --only` → sort → totals → sync tháng đó; không fill-absent; không đụng con trỏ. Bước quét lại tin sửa (7 ngày) cũng chỉ chạm người trong `--only` và dòng của `--month`/`--year`.
 
 ---
 

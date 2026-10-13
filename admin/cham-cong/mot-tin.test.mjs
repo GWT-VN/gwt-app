@@ -373,6 +373,15 @@ test('doc: ngày / giờ phải có trong chữ (9h ↔ 9:00, 8h35, 9g, 12.10, 1
     const t = moi(tin(noi)); assert.match(await t.c.ghi(KENH, ID, { doc: d }), /^đã ghi \(Bắp đọc\)/, noi)
   }
 })
+test('doc: cắt ngày KHÔNG ăn vào khoảng giờ — "8:30-17:30" giữ 8:30 / 17:30, không đẻ ra 8:00; "9-10h" đọc như ngày 9/10 → từ chối cả hai giờ', async () => {
+  for (const d of [{ ...VAO9, gio: '8:30' }, { loai: 'out', ngay: '12/10', gio: '17:30' }]) {
+    const t = moi(tin('12/10 8:30-17:30')); assert.match(await t.c.ghi(KENH, ID, { doc: d }), /^đã ghi \(Bắp đọc\)/, JSON.stringify(d))
+  }
+  for (const [noi, d] of [['12/10 8:30-17:30', { ...VAO9, gio: '8:00' }], ['12/10 8h30-17h30', { ...VAO9, gio: '8:00' }],
+    ['12/10 check bình 9-10h', VAO9], ['12/10 check bình 9-10h', { ...VAO9, gio: '10:00' }], ['check bình12/10: 9h', { ...VAO9, gio: '10:00' }]]) {
+    const t = moi(tin(noi)); await assert.rejects(t.c.ghi(KENH, ID, { doc: d }), /không có trong chữ/, `${noi} ${JSON.stringify(d)}`); assert.equal(t.goi.length, 0)
+  }
+})
 test('doc: bù xa hơn ngưỡng bù-xa của bộ máy (7 ngày) → từ chối (để luật bu-xa của bộ máy lo)', async () => {
   const t = moi(tin('1/10 check bình 9h')); await assert.rejects(t.c.ghi(KENH, ID, { doc: { ...VAO9, ngay: '1/10' } }), /bù xa/); assert.equal(t.goi.length, 0)
   const t2 = moi(tin('5/10 check bình 9h')); assert.match(await t2.c.ghi(KENH, ID, { doc: { ...VAO9, ngay: '5/10' } }), /^đã ghi/) // đúng 7 ngày: bộ máy vẫn ghi thường
