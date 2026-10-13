@@ -173,7 +173,7 @@ test('số ảnh: chỉ ảnh đính TRỰC TIẾP của tin (bỏ file không p
 
 test('nhac_kem: mã nội bộ → chữ dễ đọc; mã lạ → bỏ', () => {
   const g = (nhac_kem) => dmNhap({ viec: 'ghi_cong', ban_ghi: [VAO9], nhac_kem, tin: cong('x') })
-  assert.match(g('bu-xa'), /\n• Lưu ý: ngày lệch xa ngày gửi — lượt 00:30 sẽ nhắc xác nhận$/)
+  assert.match(g('bu-xa'), /\n• Lưu ý: có dòng ngày lệch xa ngày gửi — chưa ghi dòng đó, lượt 00:30 sẽ hỏi lại$/) // bù xa hỏi lại trước (2026-10-13)
   assert.match(g('ngay-sai'), /\n• Lưu ý: ngày ở tương lai$/)
   assert.match(g('ma-la'), /12\/10\/2026$/); assert.doesNotMatch(g('ma-la'), /ma-la|Lưu ý/)
 })

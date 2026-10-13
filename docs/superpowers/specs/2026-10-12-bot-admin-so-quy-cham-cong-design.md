@@ -136,7 +136,8 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
    chữ chưa chắc (thường là vào hay ra) → mới `xem_anh_cham_cong` để đối chiếu (ảnh thô ≤ 3,5 MB vì API nhận base64 ≤ 5 MB,
    lớn hơn thì `sips -Z 1600`; tải redirect manual, hẹn 15 s, trần 25 MB đếm theo byte); vẫn không ra → `nhac_sua`. Rào nằm trong
    code (`mot-tin.mjs`): ngày + giờ phải có trong chữ (giờ theo ngữ pháp `parseLine`, `9h` = `9:00`; không lấy giờ từ ảnh);
-   bản ghi do chính `quyetDinhTin` dựng từ dòng gõ đúng (tương lai / bù xa > 7 ngày → từ chối); mỗi người·ngày·chiều một
+   bản ghi do chính `quyetDinhTin` dựng từ dòng gõ đúng (tương lai / bù xa > 7 ngày → từ chối; bù xa thì bộ máy hỏi lại — `nhac`
+   kiểu `bu-xa`, không ghi tới khi người gửi thêm `bù`/sửa ngày/trả lời `bù`, ghi bằng `xac_nhan_bu`; Dũng chốt 2026-10-13); mỗi người·ngày·chiều một
    lần (đã có giờ KHÁC → từ chối; đúng giờ đó → coi là xong, nên ghi dở gọi lại được); chấm hộ phải nêu từng người khác tác
    giả bằng danh xưng + tên trong chữ (`anh bình`, `a bình`, `chi hien`; danh xưng so trên chữ có dấu, `ảnh` không tính) hoặc nhóm `nhom` của
    `members.json` kèm số (`2kt`; `kt` =

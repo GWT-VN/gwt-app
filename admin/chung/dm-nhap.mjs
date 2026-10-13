@@ -7,7 +7,7 @@ const TRAN = 1990 - KE.length - 1 // chừa chỗ cho \n + KE; tổng = trần d
 const TRICH_MAX = 600
 const TRUONG_MAX = 300
 const THIEU = '(không đủ dữ liệu bản nháp)'
-const NHAC_KEM = { 'bu-xa': 'ngày lệch xa ngày gửi — lượt 00:30 sẽ nhắc xác nhận', 'ngay-sai': 'ngày ở tương lai' }
+const NHAC_KEM = { 'bu-xa': 'có dòng ngày lệch xa ngày gửi — chưa ghi dòng đó, lượt 00:30 sẽ hỏi lại', 'ngay-sai': 'ngày ở tương lai' }
 // Ảnh = file đính TRỰC TIẾP của tin (không tính ảnh tin forward) — một cách đếm cho mọi tính năng.
 const laAnh = (a) => String(a?.content_type ?? '').startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(String(a?.filename ?? ''))
 
@@ -59,7 +59,9 @@ function phanViec(n, ten, cap) {
     }
     case 'dan_anh_thieu': return khoi('**Sẽ dán 📷** (thiếu ảnh)', dong(['Có số tiền nhưng không kèm ảnh chứng từ — không ghi sổ']))
     case 'nhac': return khoi('**Sẽ nhắc** (⚠️ + trả lời dưới tin):', v(n.loi_nhac) && trich(v(n.loi_nhac)))
-    case 'ghi_cong': return khoi(`**Sẽ ghi${n.bap_doc ? ' (Bắp tự đọc)' : ''}:**`, Array.isArray(n.ban_ghi) && n.ban_ghi.length && dong([
+    // xac_nhan_bu: tin là lời trả lời "bù" — ghi các dòng của TIN GỐC (chữ gốc hiện một dòng để anh Dũng đối chiếu).
+    case 'ghi_cong': return khoi(`**Sẽ ghi${n.bap_doc ? ' (Bắp tự đọc)' : n.xac_nhan_bu ? ' (xác nhận bù)' : ''}:**`, Array.isArray(n.ban_ghi) && n.ban_ghi.length && dong([
+      n.xac_nhan_bu && v(String(n.goc?.chu ?? '').replace(/\s+/g, ' ').trim()) && `Tin gốc: "${v(String(n.goc.chu).replace(/\s+/g, ' ').trim())}"`,
       ...n.ban_ghi.map((r) => [v(r?.ten), [{ checkin: 'check-in', checkout: 'check-out' }[r?.loai], v(r?.gio)].filter(Boolean).join(' '), v(r?.ngay)]
         .filter(Boolean).join(' · ') + (r?.da_co ? ' (sổ đã có sẵn)' : '')),
       n.gan_anh && `Gắn ${Number(n.gan_anh.so_anh) || 0} ảnh${v(n.gan_anh.ngay) ? ` → ngày ${v(n.gan_anh.ngay)}` : ''}`,
