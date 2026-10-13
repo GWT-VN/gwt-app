@@ -14,7 +14,7 @@ const tin = (k, iso, content, o = {}) => ({ id: sf(iso, k), authorId: 'A', conte
 const ANH = [{ id: 'a', filename: 'a.jpg', contentType: 'image/jpeg', url: 'https://cdn/a', size: 1 }]
 
 // moi = lô sau con trỏ (lần đọc 1), ganDay = 7 ngày (lần đọc 2), mot = tin đọc riêng theo id.
-function gia({ moi = [], ganDay = moi, processed = [], reps = new Map(), mot = {}, hongGanDay = false, hongMot = false } = {}) {
+function gia({ moi = [], ganDay = moi, processed = [], reps = new Map(), mot = {}, hongGanDay = false, hongMot = false, hongRep = false } = {}) {
   const tr = []; let ket
   const io = {
     loadConfig: () => structuredClone(cfg), getSheets: () => ({}), getDrive: () => ({}),
@@ -22,7 +22,7 @@ function gia({ moi = [], ganDay = moi, processed = [], reps = new Map(), mot = {
     // con trỏ 'CUR' → lô mới; 'none' → 7 ngày (run đọc sau, nhac chỉ đọc cái này)
     readChannel: (a) => { if (a !== 'none') return { messages: structuredClone(moi) }; if (hongGanDay) throw new Error('đọc kênh hỏng'); return { messages: structuredClone(ganDay) } },
     readOne: (id) => { tr.push(['readOne', id]); if (hongMot) throw new Error('GET hỏng'); return structuredClone(mot[id] ?? null) },
-    getProcessed: async () => new Set(processed), loadReps: async () => { tr.push(['loadReps']); return new Map(reps) },
+    getProcessed: async () => new Set(processed), loadReps: async () => { tr.push(['loadReps']); if (hongRep) throw new Error('Sheets hỏng'); return new Map(reps) },
     saveReps: async (s, id, m) => tr.push(['saveReps', [...m]]), readMemberDays: async () => new Map(),
     deleteMsg: (id) => { tr.push(['deleteMsg', id]); return true }, replyGetId: (id, text) => { tr.push(['reply', id, text]); return 'R-moi' },
     react: (id, e) => tr.push(['react', id, e]), unreact: (id, e) => tr.push(['unreact', id, e]),
@@ -72,6 +72,11 @@ test('I1: trả lời vào lời nhắc ĐÃ XOÁ (replyTo = id lời nhắc) �
   const tl = { ...TL, replyTo: NHAC }
   const g = await chayRun(gia({ moi: [tl], ganDay: [GOC, tl], processed: [GOC.id], reps: REP() }))
   assert.deepEqual(lay(g, 'upsert'), GHI_1_9); assert.deepEqual(daDanhDau(g), [TL.id])
+})
+test('I1: đọc _rep hỏng khi tìm gốc qua lời nhắc → KHÔNG làm sập cả lượt: trả lời để nguyên, tin khác vẫn ghi', async () => {
+  const tl = { ...TL, replyTo: NHAC }, thuong = tin(9, '2026-10-12T02:00:00Z', '12/10 in 8:00')
+  const g = await chayRun(gia({ moi: [tl, thuong], ganDay: [GOC, tl, thuong], processed: [GOC.id], reps: REP(), hongRep: true }))
+  assert.deepEqual(lay(g, 'upsert').map((x) => x[1]), ['checkin@12/10/2026']); assert.deepEqual(daDanhDau(g), [thuong.id])
 })
 test('I1: gốc cũ hơn lô 7 ngày → đọc riêng MỘT lần theo id → ghi; đọc riêng hỏng → trả lời để nguyên', async () => {
   const cu = tin(1, '2026-10-01T02:00:00Z', '1/9 in 9h'), tl = { ...TL, replyTo: cu.id }

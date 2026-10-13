@@ -1055,7 +1055,9 @@ export async function run(args, io = ioThat()) {
     for (const m of cho) {
       let id = String(m.replyTo);
       if (!tinTheoId.has(id) && stateId) {
-        gocTheoRep ??= noiQuaRep(await loadReps(sheets, stateId));
+        // Đọc _rep hỏng → chỉ bỏ qua tin trả lời này (để nguyên, lượt sau thử lại), KHÔNG làm sập cả lượt 00:30.
+        if (gocTheoRep === null) { try { gocTheoRep = noiQuaRep(await loadReps(sheets, stateId)); } catch (e) { gocTheoRep = false; done.push({ id: m.id, warn: "đọc _rep để tìm gốc của trả lời \"bù\" lỗi (để lượt sau): " + (e?.message ?? e) }); } }
+        if (gocTheoRep === false) continue;
         id = gocTheoRep.get(id) ?? id;
       }
       if (!tinTheoId.has(id)) {
