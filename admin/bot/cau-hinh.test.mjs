@@ -113,7 +113,7 @@ test('huong-dan.md dạy mọi ket_qua module có thể trả', () => {
     ...tim(doc('cham-cong', 'mot-tin.mjs'), /ket_qua: '(\w+)'/g),
   ])
   assert.deepEqual([...sq].sort(), ['da_xu_ly', 'ghi', 'het_han', 'im', 'nhac', 'reply_chung_tu', 'thieu_anh']) // canh bộ trích
-  assert.deepEqual([...cc].sort(), ['da_xu_ly', 'gan_anh', 'ghi', 'im', 'nhac'])
+  assert.deepEqual([...cc].sort(), ['da_xu_ly', 'gan_anh', 'ghi', 'im', 'nhac', 'xac_nhan_bu']) // xac_nhan_bu: Dũng 2026-10-13
   for (const [ten, ds] of [['so-quy', sq], ['cham-cong', cc]]) {
     const hd = doc(ten, 'huong-dan.md')
     for (const k of ds) assert.match(hd, new RegExp(`\`${k}\``), `${ten}/huong-dan.md chưa dạy ket_qua ${k}`)

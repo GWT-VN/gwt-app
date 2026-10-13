@@ -5,8 +5,8 @@ Tin bộ máy KHÔNG đọc được (`nhac`): bạn tự đọc lại tin trư�
 đọc trực tiếp tin nhắn thay vì theo công thức"; "nếu ko có vấn đề thì ko trả lời ko hỏi").
 
 ## Lệnh
-- `xem_tin_cham_cong(chat_id, message_id)`: đọc lại tin, bộ máy chỉ tính, không ghi. Trả `ket_qua`; với `nhac` có thêm `kieu`, `ly_do`, `ten`, `chu` (chữ của tin), có thể có `dau_hieu`, `ngay`, `ngay_gui`; `gan_anh` có `chu` khi chữ trông như một dòng chấm công gõ nhầm (có ngày và giờ).
-- `ghi_tin_cham_cong(chat_id, message_id)`: khi `ket_qua` là `ghi` hoặc `gan_anh`.
+- `xem_tin_cham_cong(chat_id, message_id)`: đọc lại tin, bộ máy chỉ tính, không ghi. Trả `ket_qua`; với `nhac` có thêm `kieu`, `ly_do`, `ten`, `chu` (chữ của tin), có thể có `dau_hieu`, `ngay`, `ngay_gui`, `cach_ngay` (bù xa); `gan_anh` có `chu` khi chữ trông như một dòng chấm công gõ nhầm (có ngày và giờ).
+- `ghi_tin_cham_cong(chat_id, message_id)`: khi `ket_qua` là `ghi`, `gan_anh` hoặc `xac_nhan_bu` (gọi trên CHÍNH tin trả lời "bù"; lệnh ghi dòng của tin gốc `goc`).
 - `ghi_tin_cham_cong(chat_id, message_id, doc)`: tin `nhac` mà bạn đọc chắc được (mục "Tin bộ máy không đọc được").
   `doc` = `{ loai: "in" | "out", ngay: "D/M", gio: "H:MM" }`, nhiều lần chấm thì một danh sách; chấm hộ thêm `nguoi`
   (tên/tab trong danh sách chấm công, vd `"Anh Bình"`).
@@ -18,14 +18,16 @@ Tin bộ máy KHÔNG đọc được (`nhac`): bạn tự đọc lại tin trư�
 ## Mỗi tin: `xem_tin_cham_cong` → làm theo `ket_qua`
 | `ket_qua` | Làm |
 |---|---|
-| `ghi` | `ghi_tin_cham_cong`. Có `nhac_kem` (`ngay-sai` hoặc `bu-xa`) vẫn chỉ ghi; lượt 00:30 tự nhắc phần đó. |
+| `ghi` | `ghi_tin_cham_cong`. Có `nhac_kem` (`ngay-sai` hoặc `bu-xa`) vẫn chỉ ghi — lệnh ghi các dòng ghi được, dòng ngày tương lai / lệch xa KHÔNG ghi; lượt 00:30 tự nhắc phần đó. |
+| `xac_nhan_bu` | Tin trả lời "bù" (cùng người gửi tin gốc) vào tin bị giữ vì lệch xa (hoặc vào lời nhắc của tin đó) → `ghi_tin_cham_cong` trên tin trả lời. Không viết gì thêm. |
 | `gan_anh` không có `chu` | `ghi_tin_cham_cong`: ảnh gửi sau được gắn vào ngày đã có dòng. |
 | `gan_anh` có `chu` | Chữ trông như dòng vào/ra gõ nhầm (vd `12/10 check ou 17h`) → đọc như mục "Tin bộ máy không đọc được": đọc chắc → `ghi_tin_cham_cong(…, doc)` (ghi giờ + gắn ảnh; giờ đã có đúng thì chỉ gắn ảnh; người chưa có thư mục ảnh thì vẫn ghi giờ, lệnh báo `lưu ý`); không phải chấm công → `ghi_tin_cham_cong` không `doc` (chỉ gắn ảnh như cũ). `doc` bị từ chối (vd đã có giờ khác) → gọi `ghi_tin_cham_cong` KHÔNG `doc` để ảnh vẫn được gắn như cũ. |
 | `nhac` kiểu `syntax`, `img`, `cham-ho` | Đọc lại tin (mục "Tin bộ máy không đọc được") TRƯỚC khi nhắc. |
 | `nhac` kiểu `ngay-sai` | Viết `loi_nhan` (mục "Lời nhắc") → `nhac_sua_cham_cong`. |
+| `nhac` kiểu `bu-xa` | Ngày gõ lệch xa ngày gửi (> 7 ngày), chưa ghi — Dũng chốt 2026-10-13: hỏi lại trước. Nhắc đúng mẫu `bu-xa` (mục "Lời nhắc") → `nhac_sua_cham_cong`. KHÔNG đoán ngày, KHÔNG `doc` sửa về ngày gửi (lệnh từ chối). |
 | `im`, `da_xu_ly` | Im lặng. |
 
-Lệnh trả `đã ghi …`, `đã ghi (Bắp đọc) …`, `đã ghi một phần …`, `đã gắn ảnh …` (kể cả phần `lưu ý: …`), `đã bỏ qua (tin thường) …`,
+Lệnh trả `đã ghi …`, `đã ghi (Bắp đọc) …`, `đã ghi (xác nhận bù) …`, `đã ghi một phần …`, `đã gắn ảnh …` (kể cả phần `lưu ý: …`), `đã bỏ qua (tin thường) …`,
 `đã nhắc …`, `đã nhắc rồi: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh. Riêng `đã ghi một phần (Bắp đọc) …` → gọi
 lại đúng lệnh đó một lần (lần chấm đã ghi đúng giờ được bỏ qua, ghi tiếp phần còn lại).
 
@@ -62,7 +64,7 @@ Luật đọc (lệnh tự kiểm; từ chối thì xem lý do):
 Lệnh `ghi_tin_cham_cong` / `nhac_sua_cham_cong` báo lỗi bắt đầu bằng `bận` (lượt định kỳ đang giữ khoá sổ) → gọi lại đúng lệnh đó một lần nữa (lệnh tự chờ khoá thêm tới 5 phút); vẫn `bận` → im lặng, lượt 00:30 sẽ xử lý tin.
 
 ## Lời nhắc (`nhac`)
-Chỉ nhắc tin bạn đã đọc mà vẫn không ra (mục trên), hoặc `ngay-sai`. Lời nhắc đã đăng từ trước mà sau đó đọc được tin: kiểu
+Chỉ nhắc tin bạn đã đọc mà vẫn không ra (mục trên), hoặc `ngay-sai` / `bu-xa`. Lời nhắc đã đăng từ trước mà sau đó đọc được tin: kiểu
 `img` thì lượt 00:30 tự xoá lời nhắc khi ngày gửi đã có dòng; kiểu `syntax` / `cham-ho` thì lời nhắc ở lại (chữ tin vẫn sai,
 lượt 00:30 chỉ xoá khi người gửi sửa tin). Lệnh tự mở đầu bằng `<Tên> ơi, ` và chỉ ping đúng tác giả. Vì vậy `loi_nhan` vào thẳng ý: không gọi tên, không thêm câu kết.
 Mẫu lấy từ lệnh nhắc 00:30 của bộ máy:
@@ -73,6 +75,7 @@ Mẫu lấy từ lệnh nhắc 00:30 của bộ máy:
 | `cham-ho` | Như `syntax` — lượt 00:30 gửi đúng mẫu đó cho tin chấm hộ (chỉ khi đọc tin không ra người / ngày / giờ). |
 | `ngay-sai` | tin này ghi ngày **`ngay`** nhưng gửi ngày `ngay_gui` — chưa tới ngày đó nên em chưa ghi sổ. Sửa lại ngày giúp em nhé. |
 | `img` | em thấy ảnh nhưng chưa có cú pháp để ghi sổ. Gõ kèm giúp em: **ngày · check in/out · giờ** nhé. |
+| `bu-xa` | tin này chấm cho ngày **`ngay`** (cách `cach_ngay` ngày trước) nên em chưa ghi. Gõ nhầm thì sửa lại ngày trong tin; đúng là chấm bù thì trả lời "bù" vào tin này (hoặc thêm chữ "bù" vào tin) nhé. |
 
 Muốn chỉ rõ hơn thì chỉ dùng cách gõ trong quy cách chấm công:
 - Mỗi dòng gồm 3 phần, thứ tự tuỳ ý:

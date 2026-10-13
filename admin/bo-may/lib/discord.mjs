@@ -93,6 +93,20 @@ function pickImageAttachments(msg) {
   });
 }
 
+// ── Xác nhận chấm bù ngày lệch xa (Dũng chốt 2026-10-13: hỏi lại trước; trả lời "bù" vào tin là xác nhận) ──
+// Chữ "bù" nguyên từ, không phân biệt dấu (bù / bu / chấm bù). Bỏ dấu kiểu chamcong.mjs boDau.
+export const coChuBu = (s) => /(?<![\p{L}\p{N}])bu(?![\p{L}\p{N}])/u.test(String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+// Tin TRẢ LỜI xác nhận: có "bù" và KHÔNG có ngày / giờ theo ngữ pháp parseLine — có thì là dòng chấm công mới, đọc như thường.
+export const laChuXacNhanBu = (s) => coChuBu(s) && !/\d{1,2}[\/.]\d{1,2}|\d{1,2}\s*[:hg;]/i.test(String(s ?? ""));
+// Id tin được trả lời (reply, KHÔNG phải forward). Trả lời vào lời nhắc của bot → đi tiếp MỘT bước tới tin lời nhắc đó trả lời
+// (REST kèm sẵn referenced_message, không tốn thêm lần đọc). Không phải tin trả lời → null.
+function traLoi(m) {
+  const ref = m.message_reference;
+  if (!ref?.message_id || (ref.type ?? 0) !== 0) return null;
+  const r = m.referenced_message;
+  return String(r?.author?.bot && r.message_reference?.message_id ? r.message_reference.message_id : ref.message_id);
+}
+
 // Bộ lọc + chuẩn hoá của fetch-new cho MỘT lô tin thô của REST (export để phiên Admin dùng đúng bộ lọc này cho từng tin).
 export function chuanHoaTin(all, channelId = CHANNEL_ID) {
   return all
@@ -106,6 +120,7 @@ export function chuanHoaTin(all, channelId = CHANNEL_ID) {
       // Tin bị SỬA sau khi bot đã quét: con trỏ không đưa nó quay lại nữa → caller cần cờ này
       // để quét lại, nếu không sổ sẽ thiếu dữ liệu dù người dùng đã sửa đúng.
       editedAt: m.edited_timestamp ?? null,
+      replyTo: traLoi(m),
       jumpLink: `https://discord.com/channels/${m.guild_id ?? "@me"}/${channelId}/${m.id}`,
       attachments: pickImageAttachments(m).map((a) => ({
         id: a.id,
@@ -118,7 +133,8 @@ export function chuanHoaTin(all, channelId = CHANNEL_ID) {
     // Giữ tin CÓ ẢNH, HOẶC tin chỉ-chữ có từ khóa chấm công (nhiều người gửi ảnh + chữ ở 2 tin RIÊNG).
     // Nhận cả "in"/"out" ĐỨNG RIÊNG (\b để không dính Minh/binh/xin/Linh) — phải khớp với parseLine,
     // nếu không thì bộ đọc hiểu mà tin chẳng bao giờ tới nơi (đã xảy ra: "19/7 in 8h" bị bỏ im lặng).
-    .filter((m) => m.attachments.length > 0 || /check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(m.content || ""));
+    // + tin trả lời "bù" (không ngày giờ) — xác nhận chấm bù cho tin bị giữ vì ngày lệch xa.
+    .filter((m) => m.attachments.length > 0 || /check\s*[-_ ]*(in|out)|\b(in|out)\b/i.test(m.content || "") || (m.replyTo && laChuXacNhanBu(m.content)));
 }
 
 // ── fetch-new ────────────────────────────────────────────────────────────────

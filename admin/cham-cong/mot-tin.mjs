@@ -6,7 +6,7 @@ import { tinNhap } from '../chung/dm-nhap.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as cc from '../bo-may/cham-cong/chamcong.mjs'
 import { upsertChamCong } from '../bo-may/cham-cong/sb.mjs'
-import { chuanHoaTin } from '../bo-may/lib/discord.mjs'
+import { chuanHoaTin, laChuXacNhanBu } from '../bo-may/lib/discord.mjs'
 import { ghiNhatKy } from '../bot/hooks/nhat-ky.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -167,15 +167,30 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return raw
   }
 
+  // Tin gốc của tin trả lời "bù": tin được trả lời; là lời nhắc của bot (referenced_message thiếu) → đi tiếp MỘT bước theo
+  // message_reference của lời nhắc. Không thấy (404 / khác kênh / không qua bộ lọc) → null.
+  async function layGoc(chat_id, id) {
+    const doc = async (x) => { const r = ID.test(String(x ?? '')) ? await discord.layTin(chat_id, String(x)) : null; return r && String(r.id) === String(x) && String(r.channel_id) === chat_id ? r : null }
+    let raw = await doc(id)
+    if (raw?.author?.bot) raw = await doc(raw.message_reference?.message_id)
+    const [m] = raw ? chuanHoaTin([raw], chat_id) : []
+    return m ? { m, raw } : null
+  }
+
   // Đọc lại tin + NẠP LẠI danh sách đã xử lý mỗi lần → { d, m } (d = quyetDinhTin) | { d: im }.
   async function tinh(chat_id, msgId) {
     chat_id = String(chat_id); msgId = String(msgId)
     const raw = await layTinDung(chat_id, msgId)
     // Bộ lọc fetch-new: bỏ bot, gộp nội dung tin forward, chỉ giữ tin có ảnh hoặc có từ in/out.
-    const [m] = chuanHoaTin([raw], chat_id)
+    let [m] = chuanHoaTin([raw], chat_id)
     if (!m) return { d: { ket_qua: 'im', ly_do: raw.author?.bot ? 'tin của bot' : 'không có ảnh và không có từ check in/out' } }
     const processed = await so.getProcessed(so.sheets, cfg.stateSheetId)
-    const d = cc.quyetDinhTin(m, { cfg, byId, processed })
+    // Tin trả lời "bù": đọc tin gốc (một bước qua lời nhắc của bot) để bộ máy xét xác nhận bù xa.
+    const goc = m.replyTo && laChuXacNhanBu(m.content) ? await layGoc(chat_id, m.replyTo) : null
+    if (goc) m = { ...m, replyTo: goc.m.id } // đã đi qua lời nhắc → trỏ thẳng tin gốc
+    const xacNhan = goc ? cc.xacNhanBu([goc.m, m]) : undefined
+    const d = cc.quyetDinhTin(m, { cfg, byId, processed, xacNhan })
+    if (d.ket_qua === 'xac_nhan_bu') return { d: { ...d, gocTin: goc.m, gocRaw: goc.raw, xacNhan }, m, raw }
     // Ảnh không cú pháp (chỉ ảnh / kiểu img) mà ngày GỬI đã có dòng trong sổ = ảnh minh chứng gửi sau chữ:
     // lệnh nhac 00:30 không nhắc ca này (luật IMG) → đường từng tin gắn ảnh vào ngày đó thay vì nhắc/bỏ.
     if ((d.kieu === 'chi-anh' || d.kieu === 'img') && d.member) {
@@ -191,9 +206,10 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const { ket_qua, kieu, ly_do } = d
     if (ket_qua === 'ghi') return { ket_qua, du_kien: { ten: d.member.name, ban_ghi: d.recs.map((r) => ({ loai: r.type === 'checkin' ? 'vào' : 'ra', ngay: r.date, gio: r.time })) },
       ...(d.nhacKem && { nhac_kem: d.nhacKem }) }
+    if (ket_qua === 'xac_nhan_bu') return { ket_qua, goc: d.goc, ten: d.member.name }
     if (ket_qua === 'gan_anh') return { ket_qua, ten: d.member.name, ngay: d.ngay, so_anh: m.attachments.length, ...(d.goc && coNgayGio(m) && { chu: m.content }) }
     // chu: Claude đọc lại tin trước khi nhắc (quét bù chỉ có id, không có chữ tin).
-    if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, chu: m.content ?? '', ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }) }
+    if (ket_qua === 'nhac') return { ket_qua, kieu, ly_do, ten: d.member.name, chu: m.content ?? '', ...(d.dauHieu && { dau_hieu: d.dauHieu }), ...(d.ngay && { ngay: d.ngay, ngay_gui: d.ngayTin }), ...(d.buLui && { cach_ngay: d.buLui }) }
     return { ket_qua, ...(ly_do && { ly_do }) }
   }
 
@@ -212,6 +228,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       }
       if (d.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã xử lý — không ghi lại`
       if (d.ket_qua === 'gan_anh') return ganAnh(d, m, raw, chat_id)
+      if (d.ket_qua === 'xac_nhan_bu') return ghiXacNhanBu(d, m, raw, String(chat_id))
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)
       const tomTat = tomTatGhi(d, m.id)
       if (nhap) return nhapCong('ghi_cong', raw, m, { ban_ghi: d.recs.map((r) => banGhi(d.member, r)), ...(d.nhacKem && { nhac_kem: d.nhacKem }) })
@@ -258,7 +275,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const daXong = daGhi === tong
     if (daXong) {
       await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅', canhBao)
-      if (nhacKem === 'ngay-sai') await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao) // như run: cả ✅ lẫn ⚠️
+      if (nhacKem) await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao) // như run: còn dòng không ghi → cả ✅ lẫn ⚠️
       await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu đã xử lý', canhBao)
       if (sau) await sau(canhBao)
     }
@@ -309,8 +326,9 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       const dong = `${Number(dd)}/${Number(mo)}${tok.nam ? `/${tok.nam}` : ''} check ${x.loai} ${Number(h)}:${ph}`
       const q = cc.quyetDinhTin({ ...m, authorId: '_', content: dong }, { cfg, byId: new Map([['_', member]]), processed: new Set() })
       if (q.ket_qua === 'nhac' && q.kieu === 'ngay-sai') throw new Error(`ngày ${q.ngay} ở tương lai so với ngày gửi ${q.ngayTin}`)
+      // Bù xa: bộ máy hỏi lại người gửi — Claude không đọc tay, cũng không "sửa" ngày về ngày gửi.
+      if (q.ket_qua === 'nhac' && q.kieu === 'bu-xa') throw new Error(`ngày ${q.ngay} là bù xa (quá ngưỡng bù-xa của bộ máy) — không đọc tay, để luật bù xa`)
       if (q.ket_qua !== 'ghi') throw new Error(`bộ máy không ghi được ${dong} cho ${member.name}: "${q.ket_qua}"${q.ly_do ? ` (${q.ly_do})` : ''}`)
-      if (q.nhacKem === 'bu-xa') throw new Error(`ngày ${q.recs[0].date} là bù xa (quá ngưỡng bù-xa của bộ máy) — không đọc tay, để luật bù xa`)
       const rec = q.recs[0]
       if (namDoc && Number(namDoc) !== rec.year) throw new Error(`năm ${namDoc} khác năm bộ máy hiểu từ chữ (${rec.year})`)
       const k = `${member.tab}|${rec.date}|${rec.type}`
@@ -342,6 +360,20 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
         doc: ds.map((x) => ({ nguoi: x.member.tab, loai: x.rec.type === 'checkin' ? 'in' : 'out', ngay: x.rec.date, gio: x.rec.time, da_co: Boolean(x.daCo) })) }), 'nhật ký', cb)
     }, Boolean(ngayAnh))
     return `${daXong ? 'đã ghi' : 'đã ghi một phần'} (Bắp đọc): ${moTa}${kem(canhBao)}`
+  }
+
+  // Trả lời "bù" xác nhận tin gốc bù xa: ghi tin gốc y như có chữ "bù" (mọi dòng; dòng đã ghi trước ghi lại không đổi gì —
+  // upsert idempotent), ✅ + đã xử lý cả hai, gỡ ⚠️ gốc khi không còn dòng nào bị giữ. Lời nhắc _rep: lượt 00:30 tự xoá.
+  async function ghiXacNhanBu(d, m, raw, chat_id) {
+    const g = d.gocTin, dg = cc.quyetDinhTin(g, { cfg, byId, processed: new Set(), xacNhan: d.xacNhan })
+    if (dg.ket_qua !== 'ghi') throw new Error(`không ghi được tin gốc ${d.goc}: bộ máy báo "${dg.ket_qua}"${dg.ly_do ? ` (${dg.ly_do})` : ''}`)
+    if (nhap) return nhapCong('ghi_cong', raw, m, { xac_nhan_bu: true, goc: { chu: g.content ?? '' }, ban_ghi: dg.recs.map((r) => banGhi(dg.member, r)), ...(dg.nhacKem && { nhac_kem: dg.nhacKem }) })
+    const { daXong, canhBao } = await ghiSo([dg], g, d.gocRaw, chat_id, dg.nhacKem, async (cb) => {
+      if (!dg.nhacKem) await thu(() => discord.unreact(chat_id, g.id, '⚠️'), 'gỡ ⚠️', cb)
+      await thu(() => discord.react(chat_id, m.id, '✅'), 'react ✅ tin trả lời', cb)
+      await thu(() => so.markProcessed(so.sheets, cfg.stateSheetId, [m.id]), 'đánh dấu tin trả lời', cb)
+    })
+    return `${daXong ? 'đã ghi' : 'đã ghi một phần'} (xác nhận bù): ${tomTatGhi(dg, g.id)}${kem(canhBao)}`
   }
 
   // Lượt nhac 00:30 tính lại lỗi từ CHỮ tin (không xem đã xử lý) → tin đã đọc tay vẫn là "lỗi". Khoá _rep msg|<id> có sẵn
