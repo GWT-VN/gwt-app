@@ -20,7 +20,7 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 | `im`, `da_xu_ly` | Im lặng. |
 | `het_han` | Im lặng. Tin quá 7 ngày: `ghi_tin_quy` và `nhac_sua_quy` đều từ chối; dán ⌛ là việc của lượt 20:30. |
 
-Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã dán 📷 …`, `đã nhắc …`, `đã nhắc rồi: …`, `đã đóng: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
+Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã dán 📷 …`, `đã nhắc …`, `đã nhắc rồi: …`, `đã giữ …`, `đang giữ nghi trùng: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
 
 Lệnh `ghi_tin_quy` / `nhac_sua_quy` báo lỗi bắt đầu bằng `bận` (lượt định kỳ đang giữ khoá sổ) → gọi lại đúng lệnh đó, đúng tham số, một lần nữa (lệnh tự chờ khoá thêm tới 5 phút); vẫn `bận` → im lặng, lượt định kỳ sẽ xử lý tin.
 
@@ -76,7 +76,7 @@ Chỉ ca này (Dũng chốt 2026-10-14). Không đọc ảnh cho lý do khác, v
 - Chỉ ghi khi THẤY RÕ tổng tiền phải trả trên hoá đơn/chứng từ: một con số in sẵn (vd dòng tổng thanh toán), không phải cộng/suy từ nhiều dòng, không phải đơn giá hay tiền một mục → `ghi_tin_quy(chat_id, message_id, so_tien_anh: <số nguyên VND>)`. Lệnh chỉ thay số tiền; mọi thứ khác bộ máy đọc từ chữ; Ghi chú tự nối `Bắp đọc từ ảnh: <số>đ`. Lệnh ghi xong tự thả ✅, gỡ ⚠️ và xoá lời nhắc cũ của bot.
 - Chữ của tin có số trơn (≥ 4 chữ số, vd `500000`) khác số trên ảnh → không truyền `so_tien_anh` (lệnh cũng từ chối: `số trong chữ khác số đọc từ ảnh`); nhắc như cũ.
 - Nhiều số khả dĩ, ảnh mờ/bị che, không phải hoá đơn/chứng từ, hay `xem_anh_quy` không trả ảnh nào → nhắc như cũ (`nhac_sua_quy`, dòng `không thấy số tiền`). Đã xem ảnh rồi nhắc thì lệnh tự ghi nhận "đã xét ảnh" — tin đó không vào lại danh sách `ca_thieu_so_tien` (mỗi tin chỉ xét ảnh một lần).
-- Số trên ảnh trùng một dòng đã ghi trong sổ → lệnh tự ĐÓNG tin (đánh dấu đã xử lý, không ghi dòng, không ✅, gỡ ⚠️ + lời nhắc cũ, một câu trả lời) và trả `đã đóng: …` → xong, không viết gì thêm.
+- Số trên ảnh trùng một dòng đã có trong sổ → lệnh tự GIỮ tin `nghi trùng` (⚠️ + lời nhắc chuẩn nêu dòng đã có, không ghi dòng, không ✅) và trả `đã giữ …` → xong, không viết gì thêm. Tác giả trả lời `khác` → `xac_nhan_khac`, lệnh ghi bằng số đã đọc từ ảnh.
 - Lệnh từ chối (`không ghi được …`) → `nhac_sua_quy` theo bảng "Lời nhắc", dựa trên lý do sau dấu `:` cuối (vd `hóa đơn khai chưa rõ…`). Lệnh trả `đã nhắc rồi` → xong.
 
 ## Ảnh: sổ quỹ KHÔNG mượn ảnh gửi rời

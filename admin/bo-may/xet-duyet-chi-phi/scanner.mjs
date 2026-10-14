@@ -191,7 +191,7 @@ export function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
   return {
     id: String(m.id), channelId: chanId, channel: c.name, cfg: c,
     book: c.book, expired, hasDirectImg,
-    wasRepped: !!rep, repMsgId: rep?.repMsgId || "", repReason: rep?.reason || "",
+    wasRepped: !!rep, repMsgId: rep?.repMsgId || "", repReason: rep?.reason || "", editedAt: m.edited_timestamp || "",
     date: ngayTinVN(m.timestamp),
     authorId: m.author?.id, author: m.author?.global_name || m.author?.username || "",
     content: text, images: imgs.map((a) => ({ url: a.url, ct: a.content_type || "", name: a.filename || "" })),
@@ -641,7 +641,8 @@ export function parseEntry(item, { soTienAnh } = {}) {
     if (hasImg && soTienAnh > 0) {
       // Số TRƠN ≥ 4 chữ số người gửi tự gõ (bộ máy không đọc vì thiếu đ/k) phải BẰNG số trên ảnh — khác là có một con số sai (review
       // I3: "Tạm ứng 500000" + ảnh 5.000.000). Chỉ xét chữ là số nguyên khối; năm 19xx/20xx và cụm có ./ ("9.2026", "T9/2026") bỏ qua.
-      const soTron = text.split(/\s+/).map((t) => t.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "")).filter((t) => /^\d{4,}$/.test(t) && !/^(19|20)\d\d$/.test(t));
+      // Số NHÓM phẩy / cách / NBSP ("500,000" · "500 000") gộp lại trước — bộ máy không đọc dạng đó là tiền (review N1).
+      const soTron = text.replace(/(?<![\d.,/])\d{1,3}(?:[ ,\u00A0]\d{3})+(?![\d.,/])/g, (x) => x.replace(/[ ,\u00A0]/g, "")).split(/\s+/).map((t) => t.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "")).filter((t) => /^\d{4,}$/.test(t) && !/^(19|20)\d\d$/.test(t));
       const lech = soTron.filter((t) => Number(t) !== soTienAnh);
       if (lech.length) return { skip: true, silent: false, reason: `số trong chữ khác số đọc từ ảnh (${lech.join(" · ")} ≠ ${vnd(soTienAnh)}đ)` };
       const { noiDung, ncc, ghiChu } = moTaTuText(text);
@@ -790,7 +791,7 @@ export function repText(authorId, reason) {
   // NGHI TRÙNG: sửa tin không cứu được (khoản đúng là đã có) → không câu "sửa thẳng tin này"; dạy hai lối ra: trả lời "khác"
   // (xacNhanKhac) hoặc thêm "không ghi sổ" (nhánh im lặng → pha dọn gỡ ⚠️ + xoá lời nhắc).
   if (reason.startsWith(NGHI_TRUNG))
-    return `${who}⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: ${reason.replace(/^nghi trùng: đã có dòng /, "")}.\n`
+    return `${who}⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: ${reason.replace(/^nghi trùng: đã có dòng /, "").replace(TU_ANH_RE, "")}.\n`
       + "Đúng là khoản **khác** → trả lời tin này đúng một chữ `khác`, bot sẽ ghi.\nLà gửi lại cùng khoản → sửa tin, thêm chữ `không ghi sổ` để bot gỡ nhắc.";
   // Reply KHÔNG bao giờ là giao dịch → KHÔNG dùng câu kết "sửa thẳng tin này" (sửa reply vô ích); phải gửi TIN MỚI.
   if (reason.startsWith("reply không tính"))
@@ -927,6 +928,24 @@ export function taoChanTrungLuot(work, { docDongSo, books: bs = BOOKS }) {
     return { k, khac };
   };
 }
+// Tin GIỮ "nghi trùng" từ SỐ ẢNH (fix round 3, N2): đường từng tin lưu số Bắp đọc vào lý do _rep (" · từ ảnh: <số>") — lượt quét
+// không đọc ảnh nên phải lấy lại số đó khi tác giả trả lời "khác".
+const TU_ANH_RE = / · từ ảnh: (\d+)/;
+export const THE_TU_ANH = (so) => ` · từ ảnh: ${so}`;
+export const soTienTuAnh = (reason) => { const m = String(reason ?? "").match(TU_ANH_RE); return String(reason ?? "").startsWith(NGHI_TRUNG) && m ? Number(m[1]) : undefined; };
+const msSnowflake = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
+// Tin đang GIỮ "nghi trùng" mà CHƯA SỬA từ lần nhắc (edited_timestamp so với giờ của lời nhắc = snowflake repMsgId) → lượt quét để
+// yên: không nhắc lại, không đổi lý do (nhất là tin giữ từ ảnh — tính lại từ chữ sẽ ra "không thấy số tiền"). Chỉ "khác" (giải
+// phóng, dùng số ảnh đã ghi nhận) và ⌛ còn chạy. Sửa sau lời nhắc → đánh giá lại bình thường. Không có id lời nhắc → như cũ.
+export const dangGiuNghiTrung = (item) => String(item.repReason || "").startsWith(NGHI_TRUNG) && /^\d+$/.test(String(item.repMsgId || ""))
+  && !(item.editedAt && Date.parse(item.editedAt) > msSnowflake(item.repMsgId));
+export async function xetMotTinLuot(item, { payers, xetTrung }) {
+  const giu = dangGiuNghiTrung(item);
+  const t = await xetTrung(item, quyetDinh(item, { payers, soTienAnh: giu ? soTienTuAnh(item.repReason) : undefined }));
+  if (giu && !t.boQua && !t.khac && t.k.loai !== "het_han") return { ...t, giuNguyen: true };
+  return t;
+}
+
 // Xếp một khoản vào khoá sổ book|tab của lượt (rows + _state + ✅ CÙNG khoá). Ghi nhờ "khác": trả lời đó cũng vào _state + ✅ cùng
 // commit — chưa ghi được tin gốc thì trả lời không được ✅. THUẦN (đổi perBook).
 export function xepHang(perBook, item, rt, khac = null) {
@@ -964,7 +983,8 @@ async function scanPhase() {
   // Chặn ghi trùng (taoChanTrungLuot): đọc dòng sổ MỘT lần mỗi sổ; đọc hỏng → không ghi khoản nào của sổ đó lượt này (đếm riêng).
   const xetTrung = taoChanTrungLuot(work, { docDongSo: books.docDongSo });
   for (const item of work) {
-    const t = await xetTrung(item, quyetDinh(item, { payers: PAYERS }));
+    const t = await xetMotTinLuot(item, { payers: PAYERS, xetTrung });
+    if (t.giuNguyen) { manualCount++; logLine(`  ⏸ GIỮ nghi trùng ${item.channel} ${item.id} (${item.author}) — chưa sửa từ lần nhắc, chờ "khác"`); continue; }
     if (t.boQua) {
       loiDocSo++;
       if (t.boQua !== true) logLine(`✗ đọc dòng sổ ${BOOKS[item.book]?.label ?? item.book} lỗi — lượt này không ghi khoản nào vào sổ đó (chưa kiểm được trùng), lượt sau quét lại: ${t.boQua}`);

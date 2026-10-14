@@ -8,11 +8,10 @@ import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
 import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
-  REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
+  repText, soTienTuAnh, THE_TU_ANH, dangGiuNghiTrung, REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
 const CUA_SUA_MS = 7 * 86400000
-const TRUNG_DA_GHI = 'trùng khoản đã ghi' // _rep!C khi đóng tin ảnh-ra-khoản-đã-ghi (dấu vết; tin đã ở _state nên lượt quét không đọc)
 // Ca DUY NHẤT được đè loai (spec §6.3): kênh Trang, bộ máy báo thiếu tiền tố thu/chi.
 const THIEU_TIEN_TO = 'kênh Trang: thiếu tiền tố'
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
@@ -78,7 +77,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       if (k.loai !== 'nhac' || !k.reason.startsWith(KHONG_THAY_TIEN) || !item.hasDirectImg)
         tuChoi('không ghi được', msgId, `số tiền từ ảnh chỉ cho tin có ảnh đính trực tiếp mà bộ máy báo "${KHONG_THAY_TIEN}" (bộ máy: ${k.reason ?? k.loai})`)
       k = quyetDinh(item, { payers: PAYERS, soTienAnh })
-      // Ảnh đọc ra khoản ĐÃ ghi (fix round 1): ghi() đóng tin thay vì từ chối — từ chối thì lượt 20:30 nhắc "không thấy số tiền" mãi.
+      // Ảnh đọc ra khoản trùng (fix round 3, N2): ghi() GIỮ "nghi trùng" (⚠️ + lời nhắc chuẩn, số ảnh ghi vào _rep) — không tự đóng.
       const d = k.loai === 'ghi' && k.p.amount > 0 ? dongTrung(k, await docSoMotLan(), { giu: !!item.wasRepped }) : null
       if (d) return { ket_qua: 'nhac', item, b, k: chanTrung(k, [d], { giu: !!item.wasRepped }), m, trungAnh: { d, k1: k } }
     }
@@ -101,7 +100,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     const gi = dungItem(g, chat_id, c, { expired: Date.parse(g.timestamp) < now() - CUA_SUA_MS, rep: repped.get(gocId) || null })
     // Cùng luật với lượt quét (laXacNhanKhac): tác giả, "khác" thuần không ảnh, gửi SAU lời nhắc "nghi trùng" mới nhất.
     if (!gi || !laXacNhanKhac(r, gi)) return null
-    const kg = quyetDinh(gi, { payers: PAYERS })
+    const kg = quyetDinh(gi, { payers: PAYERS, soTienAnh: soTienTuAnh(gi.repReason) }) // giữ từ ảnh → ghi bằng số ảnh đã ghi nhận
     if (kg.loai !== 'ghi' || !(kg.p.amount > 0) || chanTrung(kg, await docSo(b), { giu: !!gi.wasRepped }) === kg) return null
     return { ket_qua: 'xac_nhan_khac', item: gi, b, k: kg, m: g, khac: r }
   }
@@ -134,7 +133,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     return chay(async () => {
       const x = await tinh(chat_id, msgId, { soTienAnh })
       if (x.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã có trong sổ — không ghi lại`
-      if (x.trungAnh) return dongTinTrung(x)
+      if (x.trungAnh) return giuTinTrung(x)
       if (!x.k) tuChoi('không ghi được', msgId, x.reason)
       const { b, m } = x
       const goc = x.item // tin như người gửi viết (bản đè loai chỉ là bản sao cho bộ máy)
@@ -211,21 +210,22 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     })
   }
 
-  // Ảnh đọc ra khoản ĐÃ ghi (controller fix round 1, Dũng 2026-10-14 — ca FPT gửi lại): ĐÓNG tin = _state không dòng (đường chứng
-  // từ của bộ máy) → lượt quét bỏ qua, hết nhắc mỗi 20:30; gỡ ⚠️ + xoá lời nhắc cũ của bot; MỘT trả lời; _rep "trùng khoản đã ghi" để
-  // còn dấu vết; KHÔNG ✅ (✅ = đã ghi). Khoản thật sự khác → người gửi gửi tin mới có gõ số (chặn trùng chữ + "khác" lo tiếp).
-  async function dongTinTrung({ item, b, m, trungAnh: { d, k1 } }) {
-    const tien = tienQuy(k1.p)
-    if (nhap) return nhapQuy('dong_trung', m, item, { ngay: d.ngay, dien_giai: d.dienGiai, tien })
-    await books.commit({ sheetId: b.sheetId, tab: k1.rt.tab, rows: [], msgIds: [item.id] })
+  // Ảnh đọc ra khoản trùng (controller fix round 3, N2 — thay "đóng tin" của fix round 1): GIỮ như đường gõ số. ⚠️ + lời nhắc nghi
+  // trùng chuẩn của bộ máy (repText — nêu dòng đã có); _rep lý do "nghi trùng: … · từ ảnh: <số>" (thẻ = số Bắp đọc, để "khác" ghi
+  // bằng số đó, kể cả ở lượt quét); 0 dòng, không ✅. Lượt quét để yên tin giữ chưa sửa (xetMotTinLuot); ⌛ dùng chữ không mời gửi lại.
+  async function giuTinTrung({ item, b, m, k, trungAnh: { k1 } }) {
+    const lyDo = k.reason + THE_TU_ANH(k1.p.amount)
+    const text = repText(item.authorId, lyDo)
+    if (!nenRep({ wasRepped: item.wasRepped, repReason: item.repReason, reason: lyDo })) return `đã giữ rồi: tin ${item.id} (nghi trùng, cùng dòng) — không nhắc lại`
+    if (nhap) return nhapQuy('nhac', m, item, { loi_nhac: text })
     const canhBao = []
-    await donRep(item, canhBao)
-    const who = item.authorId ? `<@${item.authorId}> ` : ''
-    const text = `${who}Khoản này trùng dòng ${d.ngay} «${d.dienGiai}» ${tien} đã ghi trong sổ — Bắp không ghi thêm. Nếu đây là khoản KHÁC, gửi tin mới có gõ số tiền.`
-    let repMsgId = ''
-    await thu(async () => { repMsgId = await discord.reply(item.channelId, item.id, text, { mentions: item.authorId ? [String(item.authorId)] : [] }) }, 'trả lời', canhBao)
-    await thu(() => books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: TRUNG_DA_GHI }]), '_rep', canhBao)
-    return `đã đóng: tin ${item.id} trùng dòng ${d.ngay} «${d.dienGiai}» ${tien} — đánh dấu đã xử lý, không ghi dòng, không ✅${kem(canhBao)}`
+    await thu(() => discord.react(item.channelId, item.id, '⚠️'), 'react ⚠️', canhBao)
+    if (item.wasRepped && item.repMsgId) await thu(() => discord.xoa(item.channelId, item.repMsgId), `xoá rep cũ ${item.repMsgId}`, canhBao)
+    const repMsgId = await discord.reply(item.channelId, item.id, text, { mentions: item.authorId ? [String(item.authorId)] : [] })
+    // Không id lời nhắc → không ghi _rep (như nhac): lượt quét cần id để biết tin đã giữ từ lúc nào. Gọi lại được.
+    if (!repMsgId) throw new Error(`không giữ được tin ${item.id}: Discord không nhận lời nhắc — thử lại sau`)
+    await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: lyDo }])
+    return `đã giữ (nghi trùng): tin ${item.id} — số trên ảnh ${tienQuy(k1.p)} trùng dòng đã có; chờ tác giả trả lời "khác"${kem(canhBao)}`
   }
 
   async function nhac(chat_id, msgId, loiNhan) {
@@ -233,6 +233,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       const x = await tinh(chat_id, msgId)
       if (x.k?.loai !== 'nhac') throw new Error(`không nhắc được tin ${msgId}: bộ máy báo "${x.ket_qua}"`)
       const { item, b, k, m } = x
+      // Tin đang giữ "nghi trùng" chưa sửa (như lượt quét — xetMotTinLuot): không đổi lý do, không đăng lại.
+      if (dangGiuNghiTrung(item) && !k.reason.startsWith(NGHI_TRUNG)) return `đang giữ nghi trùng: tin ${item.id} — chờ tác giả trả lời "khác", không nhắc lại`
       const loi = String(loiNhan ?? '').trim()
       if (!loi) throw new Error(`không nhắc được tin ${msgId}: thiếu lời nhắn`)
       if (loi.length > LOI_NHAN_MAX) throw new Error(`không nhắc được tin ${msgId}: lời nhắn quá ${LOI_NHAN_MAX} ký tự`)

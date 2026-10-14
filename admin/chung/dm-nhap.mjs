@@ -58,9 +58,6 @@ function phanViec(n, ten, cap) {
       return khoi('**Sẽ đính chứng từ** vào khoản gốc:', dong([(goc || tac) && `Khoản gốc: ${[tac, goc && `"${goc}"`].filter(Boolean).join(' — ')}`,
         so && `Sổ: ${so}`, n.so_anh > 0 && `${n.so_anh} ảnh chứng từ`]))
     }
-    case 'dong_trung': return khoi('**Sẽ đóng (trùng khoản đã ghi)**', dong([(v(n.ngay) || v(n.dien_giai) || v(n.tien)) &&
-      `Trùng dòng: ${[v(n.ngay), v(n.dien_giai) && `«${v(n.dien_giai)}»`, v(n.tien)].filter(Boolean).join(' ')}`,
-      'Đánh dấu đã xử lý, không ghi dòng, không ✅ — trả lời một câu dưới tin']))
     case 'dan_anh_thieu': return khoi('**Sẽ dán 📷** (thiếu ảnh)', dong(['Có số tiền nhưng không kèm ảnh chứng từ — không ghi sổ']))
     case 'nhac': return khoi('**Sẽ nhắc** (⚠️ + trả lời dưới tin):', v(n.loi_nhac) && trich(v(n.loi_nhac)))
     // xac_nhan_bu: tin là lời trả lời "bù" — ghi các dòng của TIN GỐC (chữ gốc hiện một dòng để anh Dũng đối chiếu).
