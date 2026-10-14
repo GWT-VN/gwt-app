@@ -8,11 +8,7 @@ import * as cc from '../bo-may/cham-cong/chamcong.mjs'
 import { upsertChamCong } from '../bo-may/cham-cong/sb.mjs'
 import { chuanHoaTin, laChuXacNhanBu } from '../bo-may/lib/discord.mjs'
 import { ghiNhatKy } from '../bot/hooks/nhat-ky.mjs'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { layAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
 
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
 const LOI_NHAN_MAX = 1500
@@ -118,37 +114,9 @@ function moTaDoc(ds) {
   const neuTen = ds.some((x) => x.nguoi)
   return [...nhom].map(([k, ten]) => (neuTen ? `${k} cho ${ten.join(', ')}` : k)).join('; ')
 }
-// API nhận ảnh base64 ≤ 5 MB ⇒ ảnh thô ≤ 3,5 MB (base64 ×4/3 ≈ 4,7 MB). Lớn hơn: jpeg/png thu nhỏ bằng sips (macOS). Tải tối đa 25 MB.
-const ANH_MAX = 4, ANH_BYTE_MAX = 3.5 * 1024 * 1024, TAI_MAX = 25 * 1024 * 1024, THU_NHO_DUOC = new Set(['image/jpeg', 'image/png'])
-// Đọc thân với trần chạy theo từng mẩu: thiếu/sai size khai báo không kéo được file khổng lồ vào bộ nhớ. Quá trần → null.
-async function docThan(r, tran) {
-  if (!r.body) return Buffer.alloc(0)
-  const rd = r.body.getReader(), ds = []
-  let n = 0
-  for (;;) {
-    const { done, value } = await rd.read()
-    if (done) return Buffer.concat(ds)
-    if ((n += value.length) > tran) { await rd.cancel().catch(() => {}); return null }
-    ds.push(value)
-  }
-}
-// Thu nhỏ cạnh dài về 1600px bằng `sips` (execFile, không shell) qua file tạm dưới ROOT/tmp của bộ máy; luôn dọn file tạm.
-const chayFile = promisify(execFile)
-async function thuNhoSips(buf, mimeType) {
-  const ext = mimeType === 'image/png' ? '.png' : '.jpg', id = randomUUID()
-  const vao = cc.duongAnhTam(`xem-${id}${ext}`), ra = cc.duongAnhTam(`xem-${id}-nho${ext}`)
-  try {
-    await mkdir(dirname(vao), { recursive: true })
-    await writeFile(vao, buf)
-    await chayFile('sips', ['-Z', '1600', vao, '--out', ra], { timeout: 30000 })
-    return await readFile(ra)
-  } finally { await Promise.all([vao, ra].map((f) => rm(f, { force: true }))) }
-}
-const MIME_ANH = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' } // loại Claude xem được
-const CDN_DISCORD = /^(cdn\.discordapp\.com|media\.discordapp\.net)$/
 
 export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, now = Date.now, nhatKy = ghiNhatKy,
-  taiAnh = (url) => fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15000) }), thuNho = thuNhoSips }) {
+  taiAnh = taiAnhThat, thuNho = thuNhoSips }) {
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá. Thật: khoá chung với job launchd 00:30 (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
@@ -407,35 +375,12 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     return `đã bỏ qua (tin thường): tin ${m.id}${kem(canhBao)}`
   }
 
-  // Ảnh của tin cho Claude đối chiếu (chỉ đọc). Chỉ CDN Discord, loại Claude xem được, ≤ 3,5 MB (thu nhỏ nếu cần), tối đa 4 ảnh.
+  // Ảnh của tin cho Claude đối chiếu (chỉ đọc) — rào tải/cỡ/số ảnh ở admin/chung/anh.mjs (dùng chung với xem_anh_quy).
   async function anh(chat_id, msgId) {
     const raw = await layTinDung(chat_id, msgId)
     const [m] = chuanHoaTin([raw], String(chat_id))
-    const ds = [], bo = []
-    for (const a of m?.attachments ?? []) {
-      const ext = (String(a.filename ?? '').match(/\.[a-z0-9]+$/i)?.[0] ?? '').toLowerCase()
-      const mimeType = String(a.contentType ?? '').toLowerCase().split(';')[0] || MIME_ANH[ext] || ''
-      let host = ''
-      try { const u = new URL(a.url); if (u.protocol === 'https:') host = u.hostname } catch {}
-      const lyDo = !Object.values(MIME_ANH).includes(mimeType) ? 'không phải ảnh xem được' : !CDN_DISCORD.test(host) ? 'không phải link Discord'
-        : Number(a.size) > TAI_MAX ? 'quá 25 MB' : ds.length >= ANH_MAX ? `quá ${ANH_MAX} ảnh` : null
-      if (lyDo) { bo.push(`${a.filename}: ${lyDo}`); continue }
-      // redirect manual: 3xx = lỗi (link không được dẫn ra ngoài CDN); hẹn giờ ở taiAnh; đếm byte khi đọc.
-      let buf
-      try {
-        const r = await taiAnh(a.url)
-        if (!r?.ok) { bo.push(`${a.filename}: tải lỗi ${r?.status ?? ''}`.trim()); continue }
-        buf = await docThan(r, TAI_MAX)
-      } catch (e) { bo.push(`${a.filename}: tải lỗi: ${che(e).message}`); continue }
-      if (!buf) { bo.push(`${a.filename}: quá 25 MB`); continue }
-      if (buf.length > ANH_BYTE_MAX) {
-        if (!THU_NHO_DUOC.has(mimeType)) { bo.push(`${a.filename}: quá 3,5 MB`); continue }
-        try { buf = await thuNho(buf, mimeType) } catch (e) { bo.push(`${a.filename}: thu nhỏ lỗi: ${che(e).message}`); continue }
-        if (buf.length > ANH_BYTE_MAX) { bo.push(`${a.filename}: quá 3,5 MB sau thu nhỏ`); continue }
-      }
-      ds.push({ data: buf.toString('base64'), mimeType })
-    }
-    return { chu: m?.content ?? raw.content ?? '', anh: ds, bo_qua: bo }
+    const { anh: ds, bo_qua } = await layAnh(m?.attachments ?? [], { taiAnh, thuNho, che })
+    return { chu: m?.content ?? raw.content ?? '', anh: ds, bo_qua }
   }
 
   // Ảnh gửi sau khi ngày đã có dòng: lưu vào ĐÚNG folder ngày như upsert (uploadEvidence, tên `<msgId>-<i><ext>`),

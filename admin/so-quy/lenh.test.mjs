@@ -119,3 +119,34 @@ test('tạo mot-tin thật lười: nạp lỗi lần đầu → isError, lần 
   assert.equal((await c.callTool({ name: 'tin_chua_xu_ly_quy', arguments: {} })).isError, undefined)
   assert.equal(lan, 2)
 })
+
+// ── Dũng 2026-10-14: xem_anh_quy + so_tien_anh + ca_thieu_so_tien ──
+test('xem_anh_quy: khối chữ + khối image (base64, mimeType); id sai bị chặn trước mot-tin; lỗi → isError, không có ảnh', async () => {
+  const t = await moi({ may: { anh: async (...a) => { t.goi.push(['anh', ...a]); return { chu: 'Cước FPT', anh: [{ data: 'QUJD', mimeType: 'image/jpeg' }], bo_qua: [] } } } })
+  const r = await t.c.callTool({ name: 'xem_anh_quy', arguments: { chat_id: K, message_id: M } })
+  assert.deepEqual(r.content.map((x) => x.type), ['text', 'image'])
+  assert.deepEqual(JSON.parse(r.content[0].text), { chu: 'Cước FPT', so_anh: 1 })
+  assert.deepEqual(r.content[1], { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' })
+  assert.deepEqual(t.goi, [['anh', K, M]])
+  assert.equal((await t.goiLenh('xem_anh_quy', { chat_id: 'abc', message_id: M })).loi, true); assert.equal(t.goi.length, 1)
+  const t2 = await moi({ may: { anh: async () => { throw new Error('kênh x không phải kênh sổ quỹ') } } })
+  const r2 = await t2.c.callTool({ name: 'xem_anh_quy', arguments: { chat_id: K, message_id: M } })
+  assert.equal(r2.isError, true); assert.deepEqual(r2.content.map((x) => x.type), ['text'])
+  const t3 = await moi({ may: { anh: async () => ({ chu: '', anh: [], bo_qua: ['a.heic: không phải ảnh xem được'] }) } })
+  assert.deepEqual(JSON.parse((await t3.goiLenh('xem_anh_quy', { chat_id: K, message_id: M })).text), { chu: '', so_anh: 0, bo_qua: ['a.heic: không phải ảnh xem được'] })
+})
+
+test('ghi_tin_quy so_tien_anh → soTienAnh (chỉ khi có); zod chặn số không nguyên / ≤ 0 / chuỗi', async () => {
+  const t = await moi()
+  await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M, so_tien_anh: 54194 })
+  assert.deepEqual(t.goi, [['ghi', K, M, { quy: undefined, loai: undefined, ghiChuThem: undefined, soTienAnh: 54194 }]])
+  for (const so of [0, -1, 1.5, '54194']) assert.equal((await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M, so_tien_anh: so })).loi, true, String(so))
+  assert.equal(t.goi.length, 1)
+})
+
+test('tin_chua_xu_ly_quy: ca_thieu_so_tien → chuaXuLy({ caThieuSoTien: true }); không có → như cũ', async () => {
+  const goi = []
+  const t = await moi({ may: { chuaXuLy: async (...a) => { goi.push(a); return { ds: [], loi: [] } } } })
+  await t.goiLenh('tin_chua_xu_ly_quy', {}); await t.goiLenh('tin_chua_xu_ly_quy', { ca_thieu_so_tien: true })
+  assert.deepEqual(goi, [[{ caThieuSoTien: false }], [{ caThieuSoTien: true }]])
+})

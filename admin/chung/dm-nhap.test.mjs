@@ -27,6 +27,31 @@ const MAU = {
 • Diễn giải: Pancake CRM có hoá đơn
 • Ngày: 13/10/2026
 [Mở tin](<${LINK}>)`],
+  // Dũng 2026-10-14: số tiền Bắp đọc từ ảnh hoá đơn (chữ không có số) — Ghi chú mang dấu vết "Bắp đọc từ ảnh".
+  'sổ quỹ Bắp đọc ảnh': [{ ...GHI_QUY, tab: 'Sổ tiền mặt', tien: '54.194đ', hoa_don: 'Không', dien_giai: 'Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển',
+    ghi_chu: 'Bắp đọc từ ảnh: 54.194đ', doc_anh: true, tin: quy('Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển') }, { link: LINK },
+    `📝 **NHÁP · #sổ-chi-chị-hiền**
+**Thanh Hiền** · 07:28 13/10 · 2 ảnh
+> Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển
+**Sẽ ghi (Bắp đọc số tiền từ ảnh):**
+• Sổ: Quỹ chị Hiền › Sổ tiền mặt
+• Chi: **54.194đ**
+• Hoá đơn: Không
+• Diễn giải: Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển
+• Ngày: 13/10/2026
+• Ghi chú: Bắp đọc từ ảnh: 54.194đ
+[Mở tin](<${LINK}>)`],
+  // Khoản nghi trùng, tác giả trả lời "khác" → ghi tin GỐC (tin gốc hiện ở phần trích).
+  'sổ quỹ xác nhận khác': [{ ...GHI_QUY, khac: true, tin: quy('Pancake CRM có hoá đơn: 720.000đ') }, {},
+    `📝 **NHÁP · #sổ-chi-chị-hiền**
+**Thanh Hiền** · 07:28 13/10 · 2 ảnh
+> Pancake CRM có hoá đơn: 720.000đ
+**Sẽ ghi (tác giả trả lời "khác" — không trùng):**
+• Sổ: Quỹ chị Hiền › Sổ tạm ứng
+• Chi: **720.000đ**
+• Hoá đơn: Có
+• Diễn giải: Pancake CRM có hoá đơn
+• Ngày: 13/10/2026`],
   'chấm công ghi': [{ viec: 'ghi_cong', ban_ghi: [{ ...VAO9, ten: 'Ngọc Bình', gio: '8:40' }], nhac_kem: 'ngay-sai', tin: cong('12/10 check in 8:40') }, {},
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh

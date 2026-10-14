@@ -116,6 +116,32 @@ export async function loadProcessed(sheetId) {
   return new Set((r.data.values || []).map((x) => String(x[0] || "").trim()).filter(Boolean));
 }
 
+// ── Dòng sổ đã có (chặn ghi trùng — scanner.chanTrung) ─────────────────────
+// Đọc B..G (Ngày·Diễn giải·Người·Hóa đơn·Thu·Chi) của MỌI tab trong một lệnh batchGet. UNFORMATTED + SERIAL: số là số, ngày là
+// số serial (bot ghi USER_ENTERED nên ngày thành serial) — không phụ thuộc định dạng hiển thị/locale của sheet. Chỉ đọc.
+export async function docDongSo(sheetId, tabs = []) {
+  if (!tabs.length) return [];
+  const r = await sheetsApi().spreadsheets.values.batchGet({
+    spreadsheetId: sheetId, ranges: tabs.map((t) => `'${t}'!B2:G`), valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER",
+  });
+  return (r.data.valueRanges || []).flatMap((vr, i) => (vr.values || []).map((row) => dongSoTuO(tabs[i], row)));
+}
+// THUẦN: một hàng ô B..G → { tab, ngay DD/MM/YYYY ("" nếu không đọc được), dienGiai, nguoi, thu, chi }. Ngày gõ tay dạng chữ
+// "3/10/2026" vẫn đọc; số gõ tay dạng chữ "1.200.000" → 1200000.
+export function dongSoTuO(tab, row = []) {
+  const [b, c, d, , f, g] = row;
+  let ngay = "";
+  if (typeof b === "number" && b > 0) {
+    const t = new Date(Date.UTC(1899, 11, 30) + Math.floor(b) * 86400000);
+    ngay = `${pad(t.getUTCDate())}/${pad(t.getUTCMonth() + 1)}/${t.getUTCFullYear()}`;
+  } else {
+    const m = String(b ?? "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) ngay = `${pad(m[1])}/${pad(m[2])}/${m[3]}`;
+  }
+  const so = (v) => (typeof v === "number" ? v : Number(String(v ?? "").replace(/[^\d]/g, "")) || 0);
+  return { tab, ngay, dienGiai: String(c ?? "").trim(), nguoi: String(d ?? "").trim(), thu: so(f), chi: so(g) };
+}
+
 const REP = "_rep";
 // Danh sách "đã rep" TÁCH khỏi "đã ghi sổ": tin ⚠️ KHÔNG được đánh dấu đã-xử-lý (để người ta
 // sửa thẳng tin cũ là bot ghi nhận), nhưng cũng không được rep lại mỗi lần chạy.

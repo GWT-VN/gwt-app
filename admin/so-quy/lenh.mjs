@@ -1,4 +1,4 @@
-// admin/so-quy/lenh.mjs — 4 lệnh MCP sổ quỹ (spec §6) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
+// admin/so-quy/lenh.mjs — 5 lệnh MCP sổ quỹ (spec §6; xem_anh_quy: Dũng 2026-10-14) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
 // mot-tin.mjs (kéo theo bộ máy) nạp ở lần gọi đầu — xem đầu admin/mcp.mjs.
 import { z } from 'zod'
 
@@ -16,14 +16,29 @@ export function dangKy(s, ctx) {
   }, (a) => chay(a, (m) => m.xem(a.chat_id, a.message_id)))
 
   s.registerTool('ghi_tin_quy', {
-    description: 'Ghi tin sổ quỹ y như bản dự kiến của xem_tin_quy (ket_qua ghi / reply_chung_tu), hoặc dán 📷 khi thieu_anh. quy/loai CHỈ khi tin gõ không dấu/thiếu dấu từ khoá luật (spec §6.3).',
+    description: 'Ghi tin sổ quỹ y như bản dự kiến của xem_tin_quy (ket_qua ghi / reply_chung_tu / xac_nhan_khac), hoặc dán 📷 khi thieu_anh. quy/loai CHỈ khi tin gõ không dấu/thiếu dấu từ khoá luật (spec §6.3). ' +
+      'so_tien_anh CHỈ khi xem_tin_quy báo nhac "không thấy số tiền" và xem_anh_quy thấy RÕ một tổng tiền phải trả trên hoá đơn/chứng từ.',
     inputSchema: {
       ...tin,
+      so_tien_anh: z.number().int().positive().optional().describe('Số tiền (VND, số nguyên) đọc từ ảnh hoá đơn — chỉ thay số tiền; mọi thứ khác bộ máy đọc từ chữ'),
       quy: z.enum(['tamung', 'tienmat']).optional().describe('Đè quỹ: chỉ khi bộ máy báo không khai quỹ mà tin viết không dấu (vd "tam ung")'),
       loai: z.enum(['thu', 'chi']).optional().describe('Đè thu/chi: chỉ kênh Trang khi bộ máy báo thiếu tiền tố mà tin viết không dấu'),
       ghi_chu_them: z.string().max(60).optional().describe('Từ gốc trong tin đã đọc ra quy/loai — nối vào Ghi chú thành "Bot đọc: …"'),
     },
-  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id, { quy: a.quy, loai: a.loai, ghiChuThem: a.ghi_chu_them })))
+  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id, { quy: a.quy, loai: a.loai, ghiChuThem: a.ghi_chu_them, ...(a.so_tien_anh !== undefined && { soTienAnh: a.so_tien_anh }) })))
+
+  s.registerTool('xem_anh_quy', {
+    description: 'Chỉ khi xem_tin_quy báo nhac "không thấy số tiền" mà tin có ảnh: xem ảnh đính trực tiếp của tin để đọc số tiền (tối đa 4 ảnh; ảnh > 3,5 MB được thu nhỏ). Chỉ đọc.',
+    inputSchema: tin,
+  }, async (a) => {
+    let anh = []
+    const kq = await chay(a, async (m) => {
+      const r = await m.anh(a.chat_id, a.message_id)
+      anh = r.anh
+      return { chu: r.chu, so_anh: r.anh.length, ...(r.bo_qua.length && { bo_qua: r.bo_qua }) }
+    })
+    return kq.isError ? kq : { content: [...kq.content, ...anh.map((x) => ({ type: 'image', data: x.data, mimeType: x.mimeType }))] }
+  })
 
   s.registerTool('nhac_sua_quy', {
     description: 'Tin ket_qua nhac: thả ⚠️ + reply lời nhắn bạn viết (giải thích chỗ cần sửa) + ghi _rep. Lệnh tự thêm câu "sửa thẳng tin này trong 7 ngày".',
@@ -31,7 +46,8 @@ export function dangKy(s, ctx) {
   }, (a) => chay(a, (m) => m.nhac(a.chat_id, a.message_id, a.loi_nhan)))
 
   s.registerTool('tin_chua_xu_ly_quy', {
-    description: 'Quét bù khi phiên khởi động lại: { ds: [{chat_id, message_id}] cũ → mới, loi: [kênh đọc hỏng] }. Xử lý từng tin bằng xem_tin_quy.',
-    inputSchema: {},
-  }, () => chay({}, (m) => m.chuaXuLy()))
+    description: 'Quét bù khi phiên khởi động lại: { ds: [{chat_id, message_id}] cũ → mới, loi: [kênh đọc hỏng] }. Xử lý từng tin bằng xem_tin_quy. ' +
+      'ca_thieu_so_tien: true → thay vào đó liệt kê tin ĐÃ nhắc "không thấy số tiền" (còn 7 ngày, có ảnh) để xét lại bằng xem_anh_quy.',
+    inputSchema: { ca_thieu_so_tien: z.boolean().optional() },
+  }, (a) => chay({}, (m) => m.chuaXuLy({ caThieuSoTien: a.ca_thieu_so_tien === true })))
 }

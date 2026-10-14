@@ -153,8 +153,11 @@ Tên lệnh dưới đây viết gọn; tên thật có hậu tố theo tính n�
 5. **Không có:** sửa khoản đã ✅ (quy cách hiện hành không có — nhờ người quản lý sửa Sheet), xoá dòng, đọc số từ ảnh,
    tự cộng nhiều số. Reply vào khoản vẫn theo luật hiện hành: reply kèm ảnh của người thanh toán (`_payers`) = chứng từ
    thanh toán đính vào thư mục giao dịch gốc; reply có số tiền → ⚠️ "gửi tin mới".
+   **Cập nhật 2026-10-14 (Dũng chốt):** nay CÓ đọc số từ ảnh, chỉ ở ca `không thấy số tiền` + ảnh đính trực tiếp: `xem_anh_quy` (rào như
+   `xem_anh_cham_cong`, code chung `admin/chung/anh.mjs`) → `ghi_tin_quy(…, so_tien_anh)`; lệnh chỉ nhận khi xem lại trong khoá vẫn đúng ca đó, chỉ thay
+   số tiền, Ghi chú `Bắp đọc từ ảnh: <số>đ`. Thêm chặn ghi trùng ở MỌI đường ghi (`nghi trùng` → ⚠️; tác giả trả lời `khác` → `xac_nhan_khac`, ghi tin gốc).
 6. **Bot tắt / khởi động lại:** prompt "Quét bù" → `tin_chua_xu_ly` (100 tin gần nhất mỗi kênh, chưa có trong
-   `_state`/`_rep`; sổ quỹ trong 7 ngày, chấm công trong cửa sổ 4 ngày ở trên — không dựa vào con trỏ) → xử lý từng tin như trên.
+   `_state`/`_rep`; sổ quỹ trong 7 ngày, chấm công trong cửa sổ 4 ngày ở trên — không dựa vào con trỏ) → xử lý từng tin như trên. Sổ quỹ gọi thêm `tin_chua_xu_ly_quy({ ca_thieu_so_tien: true })` (tin đã nhắc `không thấy số tiền`, còn 7 ngày, có ảnh — Dũng 2026-10-14) để Bắp xét lại bằng ảnh.
 
 Mọi lần ghi giữ khoá chung (R3): một khoá thư mục `~/Bots/.khoa/admin-ghi` (mkdir nguyên tử, khoá > 20 phút coi là chết)
 bao mọi lần ghi của MCP và mọi job launchd. MCP chờ tối đa 5 phút (`MCP_TOOL_TIMEOUT=360000`).

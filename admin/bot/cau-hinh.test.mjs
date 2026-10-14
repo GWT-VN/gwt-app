@@ -112,7 +112,7 @@ test('huong-dan.md dạy mọi ket_qua module có thể trả', () => {
     ...tim(than(doc('bo-may', 'cham-cong', 'chamcong.mjs'), 'quyetDinhTin'), /ket_qua: "(\w+)"/g),
     ...tim(doc('cham-cong', 'mot-tin.mjs'), /ket_qua: '(\w+)'/g),
   ])
-  assert.deepEqual([...sq].sort(), ['da_xu_ly', 'ghi', 'het_han', 'im', 'nhac', 'reply_chung_tu', 'thieu_anh']) // canh bộ trích
+  assert.deepEqual([...sq].sort(), ['da_xu_ly', 'ghi', 'het_han', 'im', 'nhac', 'reply_chung_tu', 'thieu_anh', 'xac_nhan_khac']) // canh bộ trích; xac_nhan_khac: Dũng 2026-10-14
   assert.deepEqual([...cc].sort(), ['da_xu_ly', 'gan_anh', 'ghi', 'im', 'nhac', 'xac_nhan_bu']) // xac_nhan_bu: Dũng 2026-10-13
   for (const [ten, ds] of [['so-quy', sq], ['cham-cong', cc]]) {
     const hd = doc(ten, 'huong-dan.md')
@@ -143,4 +143,16 @@ test('lỗi khoá "bận" (final M4): cả hai lời dặn bảo gọi lại đ�
     const s = doc(...f)
     assert.match(s, /`bận/, f.join('/')); assert.match(s, /gọi lại[^\n]*một lần/i, f.join('/')); assert.match(s, /vẫn `bận`[^\n]*im lặng/, f.join('/'))
   }
+})
+
+// Dũng 2026-10-14: đọc số tiền từ ảnh CHỈ ở ca "không thấy số tiền" (+ chỉ khi thấy RÕ một tổng); nghi trùng có lời nhắc riêng;
+// quét bù gọi cả hai danh sách (thường + ca thiếu số tiền đã nhắc).
+test('so-quy/huong-dan.md: xem_anh_quy + so_tien_anh chỉ cho "không thấy số tiền"; nghi trùng; quét bù gọi cả hai', () => {
+  const sq = doc('so-quy', 'huong-dan.md')
+  const dongAnh = sq.split('\n').filter((l) => /xem_anh_quy/.test(l))
+  assert.ok(dongAnh.length && dongAnh.every((l) => /không thấy số tiền|ca_thieu_so_tien|Lệnh/.test(l)), dongAnh.join('\n'))
+  assert.match(sq, /THẤY RÕ/); assert.match(sq, /không phải cộng/); assert.match(sq, /Không đọc ảnh cho lý do khác/)
+  assert.match(sq, /\| `nghi trùng` \|/); assert.match(sq, /`khác`/)
+  assert.match(sq, /tin_chua_xu_ly_quy\(\)[^\n]*tin_chua_xu_ly_quy\(\{ ca_thieu_so_tien: true \}\)/)
+  assert.match(sq, /`xac_nhan_khac`/)
 })

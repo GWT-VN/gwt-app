@@ -49,7 +49,8 @@ function phanViec(n, ten, cap) {
   const khoi = (tieuDe, than) => `${tieuDe}\n${than || THIEU}`
   const so = [v(n.so), v(n.tab)].filter(Boolean).join(' › ')
   switch (n.viec) {
-    case 'ghi_quy': return khoi('**Sẽ ghi:**', dong([so && `Sổ: ${so}`, v(n.tien) && `${n.loai === 'thu' ? 'Thu' : 'Chi'}: **${v(n.tien)}**`,
+    // doc_anh: số tiền Bắp đọc từ ảnh (Dũng 2026-10-14); khac: khoản nghi trùng, tác giả trả lời "khác" (tin = tin gốc).
+    case 'ghi_quy': return khoi(`**Sẽ ghi${n.doc_anh ? ' (Bắp đọc số tiền từ ảnh)' : n.khac ? ' (tác giả trả lời "khác" — không trùng)' : ''}:**`, dong([so && `Sổ: ${so}`, v(n.tien) && `${n.loai === 'thu' ? 'Thu' : 'Chi'}: **${v(n.tien)}**`,
       v(n.hoa_don) && `Hoá đơn: ${v(n.hoa_don)}`, v(n.dien_giai) && `Diễn giải: ${v(n.dien_giai)}`, v(n.ngay) && `Ngày: ${v(n.ngay)}`,
       v(n.ghi_chu) && `Ghi chú: ${v(n.ghi_chu)}`]))
     case 'dinh_chung_tu': {
