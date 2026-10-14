@@ -1,5 +1,5 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (7h + 18h; bản tin đơn Shopee vào #e-com)
@@ -8,6 +8,7 @@
 #   tuan      → shopee/dinh-ky.mjs tuan (8:00 thứ Hai; báo cáo tuần trước — đang thử ở #bắp-mkt)
 #   troly     → giữ tmux "troly" chạy tro-ly/worker.mjs (mỗi phút; trợ lý nội bộ ERP). Worker PHẢI chạy trong tmux như
 #               Bắp: đo 2026-10-08, claude -p chạy thẳng dưới launchd (không TTY) treo ngay sau "MDM settings load".
+#   pancake   → mac/pancake-doc-bao.sh (mỗi phút; đọc/báo Pancake → Discord)
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 cd "$DIR"
@@ -20,5 +21,6 @@ case "$1" in
   tuan)      exec node shopee/dinh-ky.mjs tuan ;;
   troly)     tmux has-session -t troly 2>/dev/null || exec tmux new-session -d -s troly -c "$DIR" \
                ". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done" ;;
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly" >&2; exit 2 ;;
+  pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake" >&2; exit 2 ;;
 esac

@@ -172,3 +172,24 @@ test('Trợ lý ERP: tri thức nội bộ ghi nguồn bằng slug, bài hạng 
   assert.match(h, /thử từ khoá khác/)
   assert.match(h, /kho tri thức chưa có thông tin này/)
 })
+
+// Job Pancake (spec GWT-ERP 2026-10-14-chatbot-pancake-doc-bao): launchd com.gwt.pancake mỗi phút. Script KHÔNG git pull (spec §7): job Wiki đã pull checkout dùng chung.
+test('Pancake: chay-dinh-ky.sh có case pancake gọi mac/pancake-doc-bao.sh', () => {
+  assert.match(doc('mac/chay-dinh-ky.sh'), /pancake\)\s+exec \/bin\/zsh mac\/pancake-doc-bao\.sh/)
+})
+
+test('Pancake: launchd com.gwt.pancake mỗi 60 giây, nhãn có trong cả hai vòng for n (bootout và bootstrap)', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.pancake 60 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" pancake/)
+  const vong = cai.match(/^for n in .*; do$/gm) ?? []
+  assert.equal(vong.length, 2)
+  for (const v of vong) assert.match(v, /\bcom\.gwt\.pancake\b/)
+})
+
+test('Pancake: script không git pull (spec §7), bí mật ở ENV_FILE ngoài repo, gọi scripts/chatbot/pancake-doc-bao.mjs', () => {
+  const sh = doc('mac/pancake-doc-bao.sh')
+  const lenh = sh.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n') // chú thích có nhắc "git pull": chỉ kiểm dòng lệnh
+  assert.doesNotMatch(lenh, /git pull/)
+  assert.match(sh, /ENV_FILE="\$HOME\/Bots\/\.secrets\/erp-pancake\.env"/)
+  assert.match(sh, /scripts\/chatbot\/pancake-doc-bao\.mjs/)
+})
