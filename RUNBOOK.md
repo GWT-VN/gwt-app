@@ -262,12 +262,11 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   5. `zsh admin/mac/cai-launchd.sh --chi-phien`, rồi `tmux attach -t admin` → trust thư mục `admin/bot` → Ctrl+B D.
      Kiểm `admin/logs/watchdog.log` và phiên đã nhận "Quét bù".
   6. Log `admin/logs/*.log` chưa xoay vòng (`soquy-bu` 13 lượt/ngày) — xem dung lượng sau tuần đầu.
-- **Chuyển hẳn (theo đúng thứ tự):**
-  1. Ở repo GWT-Admin-Portal: `gh workflow disable bots-so-tien.yml` và `gh workflow disable bots-cham-cong.yml`. Phải
-     *disable* chứ không chỉ bỏ `schedule`: disable chặn luôn `workflow_dispatch` (nút chạy tay + Edge Function
-     `chay-so-quy` / `chay-cham-cong` gọi nó). Runner GitHub không giữ được khoá của Mac.
-  2. Rồi mới `zsh admin/mac/cai-launchd.sh` (đủ 4 nhãn) và ghi `that` vào `~/Bots/.secrets/admin.che-do`, `tmux kill-session -t admin`.
-- **Không được chạy song song với phiên/job Admin:** `bots-cham-cong-backfill.yml` (chạy → sort → tổng mọi tab) và
-  `bots-so-quy-mirror.yml` (Supabase xoá → chèn). Disable cả hai, hoặc chỉ chạy "dưới khoá": GitHub không lấy được khoá
-  Mac (`~/Bots/.khoa/admin-ghi`), nên nghĩa là tắt hết bên ghi trên Mac trong lúc chạy — `zsh admin/mac/stop-bot.sh` +
-  `zsh admin/mac/cai-launchd.sh go` → chạy workflow, đợi xong → `zsh admin/mac/cai-launchd.sh`.
+- **ĐÃ CHUYỂN HẲN 2026-10-14 08:14** (`admin.che-do`=`that`, đủ 4 nhãn). Bot cũ trên GitHub đã XOÁ hẳn: 4 workflow
+  sổ quỹ/chấm công, `bots/cham-cong` + `bots/xet-duyet-chi-phi`, 3 Edge Function `chay-*` (repo GWT-Admin-Portal,
+  handoff §6). Không còn bên ghi nào ngoài Mac mini → không còn chuyện hai bên ghi chồng.
+- **Lùi khi Mac mini hỏng:**
+  1. Ngắn hạn (vài giờ): `zsh admin/mac/stop-bot.sh` + `zsh admin/mac/cai-launchd.sh go`; khi máy lành thì
+     `zsh admin/mac/cai-launchd.sh` và để phiên quét bù — tin trong 7 ngày vẫn được ghi (sổ quỹ ⌛ sau 7 ngày, chấm công 4 ngày nhắc).
+  2. Dài hạn (đường cuối): ở GWT-Admin-Portal `git revert` các commit xoá bot cũ (handoff §6), deploy lại Edge
+     Function nếu cần nút, rồi bật workflow — đó là bản bot CŨ (luật cũ: không đọc tin gõ nhầm, UTC, ghi bù xa).
