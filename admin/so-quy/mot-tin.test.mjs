@@ -267,8 +267,31 @@ test('FPT thật: tin mới 54.194đ đã ghi → sửa tin cũ thêm 54.194đ �
   const x = await sua.s.xem(KCHI, ID)
   assert.deepEqual([x.ket_qua, x.reason], ['nhac', 'nghi trùng: đã có dòng 13/10/2026 · Cước mạng FPT T9 kho Nguyễn Xiển · 54.194đ'])
   await assert.rejects(sua.s.ghi(KCHI, ID), /không ghi được.*nghi trùng/); assert.equal(sua.goi.length + sua.anh.length, 0)
-  const anh = moi(tin(FPT), { dongSo: [DONG_FPT] })
-  await assert.rejects(anh.s.ghi(KCHI, ID, { soTienAnh: 54194 }), /không ghi được.*nghi trùng/); assert.equal(anh.goi.length + anh.anh.length, 0)
+})
+// Fix round 1 (controller, Dũng 2026-10-14): ảnh đọc ra khoản ĐÃ ghi → ĐÓNG tin (đã xử lý, 0 dòng), không nhắc lại mỗi 20:30.
+test('FPT thật, đường ảnh: tin cũ không số + ảnh đọc 54.194 trùng dòng 13/10 → đóng: _state 0 dòng, gỡ ⚠️ + xoá lời nhắc cũ, 1 trả lời, KHÔNG ✅, _rep "trùng khoản đã ghi"', async () => {
+  const t = moi(tin(FPT), { dongSo: [DONG_FPT], rep: new Map([[ID, { repMsgId: '555', reason: KHONG_SO }]]), repId: '777' })
+  const kq = await t.s.ghi(KCHI, ID, { soTienAnh: 54194 })
+  const ten = (g) => (g[0] === 'commit' || g[0] === 'markRepped' ? g[0] : g[0] === 'xoa' ? `xoa ${g[2]}` : g[0] === 'reply' ? 'reply' : `${g[0]} ${g[3]}`)
+  assert.deepEqual(t.goi.map(ten), ['commit', 'unreact ⚠️', 'xoa 555', 'reply', 'markRepped'])
+  assert.deepEqual(t.goi[0].slice(1, 4), ['Sổ tiền mặt', undefined, [ID]]) // commit rows rỗng — chỉ _state
+  assert.equal(t.goi[3][3], '<@7> Khoản này trùng dòng 13/10/2026 «Cước mạng FPT T9 kho Nguyễn Xiển» 54.194đ đã ghi trong sổ — Bắp không ghi thêm. Nếu đây là khoản KHÁC, gửi tin mới có gõ số tiền.')
+  assert.deepEqual(t.goi[3][4], { mentions: ['7'] })
+  assert.deepEqual(t.goi[4][1], [{ msgId: ID, repMsgId: '777', reason: 'trùng khoản đã ghi' }])
+  assert.ok(!t.goi.some((g) => g[0] === 'react')); assert.equal(t.anh.length, 0) // không ✅, không lưu Drive
+  assert.match(kq, /^đã đóng: tin \d+ trùng dòng 13\/10\/2026/)
+  // Sau đó tin nằm trong _state → xem/nhắc thấy da_xu_ly (lượt quét định kỳ bỏ qua tin trong _state: buildWorklist `seen`).
+  t.seenSet.add(ID)
+  assert.equal((await t.s.xem(KCHI, ID)).ket_qua, 'da_xu_ly')
+})
+test('đóng trùng: nháp → DM "Sẽ đóng (trùng khoản đã ghi)" dữ liệu, 0 ghi; trả lời hỏng → vẫn đóng (đã _state), báo lưu ý', async () => {
+  const n = moi(tin(FPT), { dongSo: [DONG_FPT], che_do: 'nhap' })
+  const { nhap } = await n.s.ghi(KCHI, ID, { soTienAnh: 54194 })
+  assert.deepEqual({ ...nhap, tin: undefined }, { viec: 'dong_trung', ngay: '13/10/2026', dien_giai: 'Cước mạng FPT T9 kho Nguyễn Xiển', tien: '54.194đ', tin: undefined })
+  assert.equal(n.goi.length + n.anh.length, 0)
+  const t = moi(tin(FPT), { dongSo: [DONG_FPT], repId: new Error('429') })
+  assert.match(await t.s.ghi(KCHI, ID, { soTienAnh: 54194 }), /^đã đóng: .*lưu ý: trả lời lỗi/)
+  assert.equal(t.goi[0][0], 'commit'); assert.ok(!t.goi.some((g) => g[0] === 'react'))
 })
 test('ship 31k hai lần khác nội dung → KHÔNG nghi trùng, ghi bình thường', async () => {
   const t = moi(tin('Ship hàng cho khách Hà Đông 31k'), { dongSo: [{ ...DONG_FPT, dienGiai: 'Ship hàng cho khách Cầu Giấy', chi: 31000 }] })

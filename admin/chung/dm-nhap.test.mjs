@@ -52,6 +52,15 @@ const MAU = {
 • Hoá đơn: Có
 • Diễn giải: Pancake CRM có hoá đơn
 • Ngày: 13/10/2026`],
+  // Fix round 1: ảnh đọc ra khoản đã ghi → đóng tin, không ghi dòng.
+  'sổ quỹ đóng trùng': [{ viec: 'dong_trung', ngay: '13/10/2026', dien_giai: 'Cước mạng FPT T9 kho Nguyễn Xiển', tien: '54.194đ',
+    tin: quy('Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển') }, {},
+    `📝 **NHÁP · #sổ-chi-chị-hiền**
+**Thanh Hiền** · 07:28 13/10 · 2 ảnh
+> Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển
+**Sẽ đóng (trùng khoản đã ghi)**
+• Trùng dòng: 13/10/2026 «Cước mạng FPT T9 kho Nguyễn Xiển» 54.194đ
+• Đánh dấu đã xử lý, không ghi dòng, không ✅ — trả lời một câu dưới tin`],
   'chấm công ghi': [{ viec: 'ghi_cong', ban_ghi: [{ ...VAO9, ten: 'Ngọc Bình', gio: '8:40' }], nhac_kem: 'ngay-sai', tin: cong('12/10 check in 8:40') }, {},
     `📝 **NHÁP · #chấm-công-in-out**
 **Ngọc Bình** · 08:40 12/10 · 1 ảnh

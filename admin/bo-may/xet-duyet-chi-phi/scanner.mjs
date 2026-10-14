@@ -862,12 +862,16 @@ const soNgay = (dmy) => { const m = String(dmy ?? "").match(/^(\d{2})\/(\d{2})\/
 // k = verdict "ghi" của quyetDinh; dongSo = [{ ngay DD/MM/YYYY, dienGiai, nguoi, thu, chi }] (books.docDongSo + khoản vừa xếp hàng
 // cùng lượt). Trả verdict "nhac" nghi trùng (dòng khớp ĐẦU TIÊN — lý do ổn định giữa các lượt, nenRep so lý do) hoặc k nguyên vẹn.
 // Khoản $ (amount 0) không kiểm — không có số để so.
-export function chanTrung(k, dongSo) {
-  if (k.loai !== "ghi" || !(k.p.amount > 0)) return k;
+// dongTrung: dòng khớp (hoặc null) — đường từng tin cần chính dòng đó để đóng tin ảnh-ra-khoản-đã-ghi.
+export function dongTrung(k, dongSo) {
+  if (k.loai !== "ghi" || !(k.p.amount > 0)) return null;
   const { p, rt } = k, cot = rt.loai === "thu" ? "thu" : "chi", nguoi = String(rt.row[3] ?? "").trim(), ngay = soNgay(p.ngay);
-  const d = (dongSo || []).find((x) => x[cot] === p.amount && String(x.nguoi ?? "").trim() === nguoi
-    && Math.abs(soNgay(x.ngay) - ngay) <= TRUNG_NGAY && giongDienGiai(x.dienGiai, rt.row[2]) >= NGUONG_GIONG);
-  return d ? { loai: "nhac", reason: `${NGHI_TRUNG}: đã có dòng ${d.ngay} · ${d.dienGiai} · ${vnd(p.amount)}đ` } : k;
+  return (dongSo || []).find((x) => x[cot] === p.amount && String(x.nguoi ?? "").trim() === nguoi
+    && Math.abs(soNgay(x.ngay) - ngay) <= TRUNG_NGAY && giongDienGiai(x.dienGiai, rt.row[2]) >= NGUONG_GIONG) || null;
+}
+export function chanTrung(k, dongSo) {
+  const d = dongTrung(k, dongSo);
+  return d ? { loai: "nhac", reason: `${NGHI_TRUNG}: đã có dòng ${d.ngay} · ${d.dienGiai} · ${vnd(k.p.amount)}đ` } : k;
 }
 // Dòng sổ của khoản sắp ghi (để khoản sau CÙNG lượt so được với nó).
 export const dongCuaKhoan = (k) => ({ ngay: k.p.ngay, dienGiai: k.rt.row[2], nguoi: k.rt.row[3], thu: k.rt.loai === "thu" ? k.p.amount : 0, chi: k.rt.loai === "thu" ? 0 : k.p.amount });

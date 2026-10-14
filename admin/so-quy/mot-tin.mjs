@@ -7,11 +7,12 @@ import * as discordThat from '../chung/discord.mjs'
 import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
-import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, laChuKhac,
+import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac,
   REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
 const CUA_SUA_MS = 7 * 86400000
+const TRUNG_DA_GHI = 'trùng khoản đã ghi' // _rep!C khi đóng tin ảnh-ra-khoản-đã-ghi (dấu vết; tin đã ở _state nên lượt quét không đọc)
 // Ca DUY NHẤT được đè loai (spec §6.3): kênh Trang, bộ máy báo thiếu tiền tố thu/chi.
 const THIEU_TIEN_TO = 'kênh Trang: thiếu tiền tố'
 const ID = /^\d{15,21}$/ // snowflake Discord — chat_id/msgId từ Claude đi vào đường dẫn REST
@@ -69,12 +70,17 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     const item = dungItem(m, String(chat_id), c, { expired, rep: repped.get(id) || null })
     if (!item) return { ket_qua: 'im', reason: 'tin rỗng' }
     let k = quyetDinh(item, { payers: PAYERS })
+    let dongSo // đọc MỘT lần cho lần tính này
+    const docSoMotLan = async () => (dongSo ??= await docSo(b))
     if (soTienAnh !== undefined) {
       if (k.loai !== 'nhac' || !k.reason.startsWith(KHONG_THAY_TIEN) || !item.hasDirectImg)
         tuChoi('không ghi được', msgId, `số tiền từ ảnh chỉ cho tin có ảnh đính trực tiếp mà bộ máy báo "${KHONG_THAY_TIEN}" (bộ máy: ${k.reason ?? k.loai})`)
       k = quyetDinh(item, { payers: PAYERS, soTienAnh })
+      // Ảnh đọc ra khoản ĐÃ ghi (fix round 1): ghi() đóng tin thay vì từ chối — từ chối thì lượt 20:30 nhắc "không thấy số tiền" mãi.
+      const d = k.loai === 'ghi' && k.p.amount > 0 ? dongTrung(k, await docSoMotLan()) : null
+      if (d) return { ket_qua: 'nhac', item, b, k: chanTrung(k, [d]), m, trungAnh: { d, k1: k } }
     }
-    if (k.loai === 'ghi' && k.p.amount > 0) k = chanTrung(k, await docSo(b))
+    if (k.loai === 'ghi' && k.p.amount > 0) k = chanTrung(k, await docSoMotLan())
     if (k.loai === 'im' && item.replyToId && laChuKhac(item.content)) {
       const x = await xetKhac(item, chat_id, c, b, seen, repped)
       if (x) return x
@@ -124,6 +130,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     return chay(async () => {
       const x = await tinh(chat_id, msgId, { soTienAnh })
       if (x.ket_qua === 'da_xu_ly') return `da_xu_ly: tin ${msgId} đã có trong sổ — không ghi lại`
+      if (x.trungAnh) return dongTinTrung(x)
       if (!x.k) tuChoi('không ghi được', msgId, x.reason)
       const { b, m } = x
       const goc = x.item // tin như người gửi viết (bản đè loai chỉ là bản sao cho bộ máy)
@@ -198,6 +205,23 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       await thu(() => discord.react(item.channelId, item.id, BOQUA_EMOJI), `react ${BOQUA_EMOJI}`, canhBao)
       return `đã ${tomTat}${kem(canhBao)}`
     })
+  }
+
+  // Ảnh đọc ra khoản ĐÃ ghi (controller fix round 1, Dũng 2026-10-14 — ca FPT gửi lại): ĐÓNG tin = _state không dòng (đường chứng
+  // từ của bộ máy) → lượt quét bỏ qua, hết nhắc mỗi 20:30; gỡ ⚠️ + xoá lời nhắc cũ của bot; MỘT trả lời; _rep "trùng khoản đã ghi" để
+  // còn dấu vết; KHÔNG ✅ (✅ = đã ghi). Khoản thật sự khác → người gửi gửi tin mới có gõ số (chặn trùng chữ + "khác" lo tiếp).
+  async function dongTinTrung({ item, b, m, trungAnh: { d, k1 } }) {
+    const tien = tienQuy(k1.p)
+    if (nhap) return nhapQuy('dong_trung', m, item, { ngay: d.ngay, dien_giai: d.dienGiai, tien })
+    await books.commit({ sheetId: b.sheetId, tab: k1.rt.tab, rows: [], msgIds: [item.id] })
+    const canhBao = []
+    await donRep(item, canhBao)
+    const who = item.authorId ? `<@${item.authorId}> ` : ''
+    const text = `${who}Khoản này trùng dòng ${d.ngay} «${d.dienGiai}» ${tien} đã ghi trong sổ — Bắp không ghi thêm. Nếu đây là khoản KHÁC, gửi tin mới có gõ số tiền.`
+    let repMsgId = ''
+    await thu(async () => { repMsgId = await discord.reply(item.channelId, item.id, text, { mentions: item.authorId ? [String(item.authorId)] : [] }) }, 'trả lời', canhBao)
+    await thu(() => books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: TRUNG_DA_GHI }]), '_rep', canhBao)
+    return `đã đóng: tin ${item.id} trùng dòng ${d.ngay} «${d.dienGiai}» ${tien} — đánh dấu đã xử lý, không ghi dòng, không ✅${kem(canhBao)}`
   }
 
   async function nhac(chat_id, msgId, loiNhan) {
