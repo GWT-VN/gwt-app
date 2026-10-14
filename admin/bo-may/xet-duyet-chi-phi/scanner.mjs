@@ -642,7 +642,10 @@ export function parseEntry(item, { soTienAnh } = {}) {
       // Số TRƠN ≥ 4 chữ số người gửi tự gõ (bộ máy không đọc vì thiếu đ/k) phải BẰNG số trên ảnh — khác là có một con số sai (review
       // I3: "Tạm ứng 500000" + ảnh 5.000.000). Chỉ xét chữ là số nguyên khối; năm 19xx/20xx và cụm có ./ ("9.2026", "T9/2026") bỏ qua.
       // Số NHÓM phẩy / cách / NBSP ("500,000" · "500 000") gộp lại trước — bộ máy không đọc dạng đó là tiền (review N1).
-      const soTron = text.replace(/(?<![\d.,/])\d{1,3}(?:[ ,\u00A0]\d{3})+(?![\d.,/])/g, (x) => x.replace(/[ ,\u00A0]/g, "")).split(/\s+/).map((t) => t.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "")).filter((t) => /^\d{4,}$/.test(t) && !/^(19|20)\d\d$/.test(t));
+      // Dãy số: không dính chữ phía trước ("KH2045", "T9"), không phải mảnh của số có dấu ngăn ("9.2026", "T9/2026", "12/10/2026");
+      // dấu câu THEO SAU không che số ("500,000." · "500,000, cho" · "500000/người" — review round 3).
+      const gop = text.replace(/(?<![\d.,/])\d{1,3}(?:[ ,\u00A0]\d{3})+(?!\d|[.,/]\d)/g, (x) => x.replace(/[ ,\u00A0]/g, ""));
+      const soTron = [...gop.matchAll(/(?<![\p{L}\d]|\d[.,/])\d{4,}(?!\d|[.,/]\d)/gu)].map((x) => x[0]).filter((t) => !/^(19|20)\d\d$/.test(t));
       const lech = soTron.filter((t) => Number(t) !== soTienAnh);
       if (lech.length) return { skip: true, silent: false, reason: `số trong chữ khác số đọc từ ảnh (${lech.join(" · ")} ≠ ${vnd(soTienAnh)}đ)` };
       const { noiDung, ncc, ghiChu } = moTaTuText(text);
@@ -913,20 +916,31 @@ export function xacNhanKhac(work) {
 // Trả xet(item, k) → { k, khac? } | { boQua }.
 export function taoChanTrungLuot(work, { docDongSo, books: bs = BOOKS }) {
   const dongSoCua = {}, khacCua = xacNhanKhac(work);
-  return async function xet(item, k) {
+  // Dòng sổ của sổ (đọc lười một lần). Đọc hỏng → null + thông điệp lỗi (chỉ lần đầu).
+  async function dongSo(bk) {
+    if (bk in dongSoCua) return { ds: dongSoCua[bk] };
+    try { return { ds: (dongSoCua[bk] = await docDongSo(bs[bk].sheetId, Object.values(bs[bk].tabs || {}))) }; }
+    catch (e) { dongSoCua[bk] = null; return { ds: null, loi: String(e?.message ?? e) }; }
+  }
+  async function xet(item, k) {
     if (k.loai !== "ghi" || !(k.p.amount > 0)) return { k };
-    const bk = k.rt.book;
-    if (!(bk in dongSoCua)) {
-      try { dongSoCua[bk] = await docDongSo(bs[bk].sheetId, Object.values(bs[bk].tabs || {})); }
-      catch (e) { dongSoCua[bk] = null; return { boQua: String(e?.message ?? e) }; }
-    }
-    if (!dongSoCua[bk]) return { boQua: true };
-    let khac = null;
-    const kt = chanTrung(k, dongSoCua[bk], { giu: !!item.wasRepped });
-    if (kt !== k) { if (khacCua.has(item.id)) khac = khacCua.get(item.id); else k = kt; }
-    if (k.loai === "ghi") dongSoCua[bk].push(dongCuaKhoan(k));
+    const { ds, loi } = await dongSo(k.rt.book);
+    if (!ds) return { boQua: loi ?? true };
+    // "khác" hợp lệ (laXacNhanKhac — chỉ có ở tin đang giữ nghi trùng) đi cùng khoản ghi dù còn trùng hay không (fix round 4: dòng
+    // trùng có thể đã bị xoá/sửa — trả lời vẫn được ✅ + _state cùng tin gốc).
+    const khac = khacCua.get(item.id) || null;
+    const kt = chanTrung(k, ds, { giu: !!item.wasRepped });
+    if (kt !== k && !khac) k = kt;
+    if (k.loai === "ghi") ds.push(dongCuaKhoan(k));
     return { k, khac };
+  }
+  // Còn trùng không (KHÔNG nối dòng) — lúc hết hạn để chọn chữ ⌛. Đọc sổ hỏng → coi là còn trùng (chữ không mời gửi lại, an toàn).
+  xet.conTrung = async (item, k) => {
+    if (k.loai !== "ghi" || !(k.p.amount > 0)) return false;
+    const { ds } = await dongSo(k.rt.book);
+    return !ds || chanTrung(k, ds, { giu: !!item.wasRepped }) !== k;
   };
+  return xet;
 }
 // Tin GIỮ "nghi trùng" từ SỐ ẢNH (fix round 3, N2): đường từng tin lưu số Bắp đọc vào lý do _rep (" · từ ảnh: <số>") — lượt quét
 // không đọc ảnh nên phải lấy lại số đó khi tác giả trả lời "khác".
@@ -941,8 +955,14 @@ export const dangGiuNghiTrung = (item) => String(item.repReason || "").startsWit
   && !(item.editedAt && Date.parse(item.editedAt) > msSnowflake(item.repMsgId));
 export async function xetMotTinLuot(item, { payers, xetTrung }) {
   const giu = dangGiuNghiTrung(item);
-  const t = await xetTrung(item, quyetDinh(item, { payers, soTienAnh: giu ? soTienTuAnh(item.repReason) : undefined }));
-  if (giu && !t.boQua && !t.khac && t.k.loai !== "het_han") return { ...t, giuNguyen: true };
+  const soTienAnh = giu ? soTienTuAnh(item.repReason) : undefined;
+  const t = await xetTrung(item, quyetDinh(item, { payers, soTienAnh }));
+  if (t.boQua) return t;
+  // Giữ CHỈ khi bộ máy vẫn báo nghi trùng (fix round 4, N3): dòng trùng đã bị xoá/sửa → luồng thường (giữ từ ảnh → ghi bằng số ảnh).
+  if (giu && !t.khac && t.k.loai === "nhac" && t.k.reason.startsWith(NGHI_TRUNG)) return { ...t, giuNguyen: true };
+  // Hết hạn: chữ ⌛ "coi là TRÙNG" chỉ khi lúc đó vẫn còn trùng; không thì ⌛ thường.
+  if (t.k.loai === "het_han" && String(item.repReason || "").startsWith(NGHI_TRUNG))
+    return { ...t, hetHanTrung: await xetTrung.conTrung(item, quyetDinh({ ...item, expired: false }, { payers, soTienAnh })) };
   return t;
 }
 
@@ -993,7 +1013,7 @@ async function scanPhase() {
     const { k, khac } = t;
     if (k.loai === "het_han") {
       // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu). Từng ⚠️: còn lỗi/sửa-trễ → ⌛, nay im → dọn.
-      if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(item);
+      if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(t.hetHanTrung === false ? { ...item, hetHanTrung: false } : item);
       continue;
     }
     if (k.loai === "reply_chung_tu") { proofs.push(item); continue; }
@@ -1103,7 +1123,7 @@ async function scanPhase() {
         try { await deleteMessage(w.channelId, w.repMsgId); }
         catch (e) { logLine(`✗ xoá rep cũ ${w.repMsgId} (tin ${w.id}): ${e.message}`); }
       }
-      const repMsgId = await reply(w.channelId, w.id, repHetHan(w.authorId, w.repReason));
+      const repMsgId = await reply(w.channelId, w.id, repHetHan(w.authorId, w.hetHanTrung === false ? "" : w.repReason)); // hết trùng lúc hết hạn → ⌛ thường
       await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: EXPIRED_MARKER }]);
       logLine(`  ⌛ hết hạn ${w.id} (${w.author}) → gỡ ⚠️, dán ⌛, đổi rep "quá hạn"`);
     } catch (e) { logLine(`✗ đổi rep hết hạn ${w.id}: ${e.message}`); }

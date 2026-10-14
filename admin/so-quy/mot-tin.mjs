@@ -74,6 +74,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     let dongSo // đọc MỘT lần cho lần tính này
     const docSoMotLan = async () => (dongSo ??= await docSo(b))
     if (soTienAnh !== undefined) {
+      // Đang giữ nghi trùng từ ảnh: số đã ghi nhận trong _rep là chuẩn — không nhận số đọc lại (fix round 4).
+      if (dangGiuNghiTrung(item) && soTienTuAnh(item.repReason) !== undefined) throw new Error(`không ghi được tin ${msgId}: tin đang giữ nghi trùng — chờ 'khác' hoặc sửa tin`)
       if (k.loai !== 'nhac' || !k.reason.startsWith(KHONG_THAY_TIEN) || !item.hasDirectImg)
         tuChoi('không ghi được', msgId, `số tiền từ ảnh chỉ cho tin có ảnh đính trực tiếp mà bộ máy báo "${KHONG_THAY_TIEN}" (bộ máy: ${k.reason ?? k.loai})`)
       k = quyetDinh(item, { payers: PAYERS, soTienAnh })
@@ -101,7 +103,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     // Cùng luật với lượt quét (laXacNhanKhac): tác giả, "khác" thuần không ảnh, gửi SAU lời nhắc "nghi trùng" mới nhất.
     if (!gi || !laXacNhanKhac(r, gi)) return null
     const kg = quyetDinh(gi, { payers: PAYERS, soTienAnh: soTienTuAnh(gi.repReason) }) // giữ từ ảnh → ghi bằng số ảnh đã ghi nhận
-    if (kg.loai !== 'ghi' || !(kg.p.amount > 0) || chanTrung(kg, await docSo(b), { giu: !!gi.wasRepped }) === kg) return null
+    // "khác" hợp lệ giải phóng tin giữ kể cả khi dòng trùng đã bị xoá/sửa (fix round 4) — chỉ cần tin gốc ghi được.
+    if (kg.loai !== 'ghi' || !(kg.p.amount > 0)) return null
     return { ket_qua: 'xac_nhan_khac', item: gi, b, k: kg, m: g, khac: r }
   }
 

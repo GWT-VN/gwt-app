@@ -220,3 +220,34 @@ test('xetMotTinLuot: tin SỬA sau lời nhắc → đánh giá lại bình thư
   const thuong = it({ content: 'Mua mực in 350k' })
   assert.deepEqual(await xetMotTinLuot(thuong, { payers: [], xetTrung: xetVoi([thuong], []) }), { k: quyetDinh(thuong, P), khac: null })
 })
+
+// ── Fix round 4 ──
+test('N1 (round 4): số nhóm có dấu câu theo sau vẫn phải bằng số ảnh', () => {
+  for (const c of ['Tạm ứng 500,000.', '500,000, cho Hùng', 'Tạm ứng: 500,000, cho Hùng', '500 000.', '500,000/người', 'Tạm ứng 500000/người'])
+    assert.match(quyetDinh(it({ content: c }), { ...P, soTienAnh: 5000000 }).reason ?? '', /^số trong chữ khác số đọc từ ảnh/, c)
+  assert.equal(quyetDinh(it({ content: 'Tạm ứng 500,000.' }), { ...P, soTienAnh: 500000 }).loai, 'ghi')
+  for (const c of [FPT, 'Cước FPT T9/2026 kho 3', 'Cước 12/10/2026', 'Cước FPT tháng 9 2026']) assert.equal(quyetDinh(it({ content: c }), { ...P, soTienAnh: 54194 }).loai, 'ghi', c)
+})
+test('N3: tin giữ nghi trùng mà KHÔNG còn dòng trùng → bỏ giữ, ghi theo luồng thường (giữ từ ảnh → ghi bằng số ảnh)', async () => {
+  const g = giuAnh()
+  const r = await xetMotTinLuot(g, { payers: [], xetTrung: xetVoi([g], []) })
+  assert.equal(r.giuNguyen, undefined); assert.equal(r.k.loai, 'ghi'); assert.equal(r.k.p.amount, 54194); assert.equal(r.k.rt.row[12], 'Bắp đọc từ ảnh: 54.194đ')
+  // kèm "khác" hợp lệ → ghi MỘT lần, trả lời đi cùng
+  const kh = it({ id: snow(Date.parse('2026-10-13T06:00:00Z')), content: 'khác', replyToId: REM, images: [], hasDirectImg: false })
+  const r2 = await xetMotTinLuot(g, { payers: [], xetTrung: xetVoi([g, kh], []) })
+  assert.equal(r2.k.loai, 'ghi'); assert.equal(r2.khac.id, kh.id)
+  const perBook = {}; xepHang(perBook, g, r2.k.rt, r2.khac)
+  assert.equal(perBook['hien|Sổ tiền mặt'].rows.length, 1); assert.deepEqual(perBook['hien|Sổ tiền mặt'].msgIds, [g.id, kh.id])
+  // còn trùng → vẫn giữ
+  assert.equal((await xetMotTinLuot(g, { payers: [], xetTrung: xetVoi([g], [dong()]) })).giuNguyen, true)
+})
+test('N3: ⌛ "coi là TRÙNG" chỉ khi lúc hết hạn vẫn còn trùng; hết trùng → ⌛ thường', async () => {
+  const hh = giuAnh({ expired: true })
+  const con = await xetMotTinLuot(hh, { payers: [], xetTrung: xetVoi([hh], [dong()]) })
+  assert.equal(con.k.loai, 'het_han'); assert.equal(con.hetHanTrung, true)
+  const het = await xetMotTinLuot(hh, { payers: [], xetTrung: xetVoi([hh], []) })
+  assert.equal(het.k.loai, 'het_han'); assert.equal(het.hetHanTrung, false)
+  // đọc sổ hỏng lúc hết hạn → giữ chữ không mời gửi lại (an toàn)
+  const loi = await xetMotTinLuot(hh, { payers: [], xetTrung: taoChanTrungLuot([hh], { books: BOOKS_GIA, docDongSo: async () => { throw new Error('503') } }) })
+  assert.equal(loi.hetHanTrung, true)
+})
