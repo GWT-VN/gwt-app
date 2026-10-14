@@ -545,7 +545,9 @@ function ngayTuTin(d, mo, yy, msgDate) {
 }
 
 // ── Parse 1 tin → {amount, loai?, hoaDon, ngay, noiDung, ncc, ghiChu} | {skip, silent, reason} ──
-export function parseEntry(item) {
+// soTienAnh = số tiền Bắp ĐỌC TỪ ẢNH (đường từng tin, Dũng chốt 2026-10-14): CHỈ dùng ở nhánh "không thấy số tiền" của tin có
+// ảnh đính trực tiếp, và CHỈ thay số tiền — quỹ, thu/chi, hoá đơn, ngày, diễn giải vẫn đọc từ chữ y như khoản gõ số.
+export function parseEntry(item, { soTienAnh } = {}) {
   let text = String(item.content || "").replace(/<@[!&]?\d+>|<#\d+>|<a?:\w+:\d+>|https?:\/\/\S+/g, " ").trim();
   // Ghi chú CÓ CHỦ ĐÍCH → BỎ QUA im lặng: KHÔNG ⚠️, KHÔNG rep, KHÔNG ghi sổ, kể cả khi tin có số tiền. Đây là
   // một đường IM của kênh Trang (cạnh nhánh "tin không có số nghi là tiền" bên dưới, §6). Hai dấu hiệu, dấu nào cũng đủ:
@@ -636,7 +638,14 @@ export function parseEntry(item) {
       return { amount: 0, loai, hoaDon, ngay, noiDung: noiDung || "(không rõ nội dung)", ncc,
         ghiChu: ghiChu ? `${usdNote}; ${ghiChu}` : usdNote, usd: pick };
     }
-    if (hasImg || loai) return { skip: true, silent: false, reason: "không thấy số tiền — thêm 'đ' hoặc dấu chấm ngăn nghìn (vd 720.000đ)" };
+    if (hasImg && soTienAnh > 0) {
+      const { noiDung, ncc, ghiChu } = moTaTuText(text);
+      if (!noiDung && !ncc)
+        return { skip: true, silent: false, reason: "thiếu nội dung — tin chỉ có ảnh, gõ kèm nội dung khoản trong cùng tin" };
+      const docAnh = `Bắp đọc từ ảnh: ${vnd(soTienAnh)}đ`; // cột M luôn NỐI "; "
+      return { amount: soTienAnh, loai, hoaDon, ngay, noiDung: noiDung || "(không rõ nội dung)", ncc, ghiChu: ghiChu ? `${ghiChu}; ${docAnh}` : docAnh };
+    }
+    if (hasImg || loai) return { skip: true, silent: false, reason: `${KHONG_THAY_TIEN} — thêm 'đ' hoặc dấu chấm ngăn nghìn (vd 720.000đ)` };
     return { skip: true, silent: true, reason: "không phải giao dịch (không có số tiền)" };
   }
   // ĐẾN ĐÂY = tin CÓ số tiền đọc được. Luật CHỨNG TỪ (Dũng chốt 2026-08-14): khoản phải kèm ẢNH ĐÍNH TRỰC TIẾP
@@ -763,6 +772,11 @@ export function nenRep({ wasRepped, repReason = "", reason = "" }) {
 export const REP_TAIL = "\nSửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại.";
 export function repText(authorId, reason) {
   const who = authorId ? `<@${authorId}> ` : "";
+  // NGHI TRÙNG: sửa tin không cứu được (khoản đúng là đã có) → không câu "sửa thẳng tin này"; dạy hai lối ra: trả lời "khác"
+  // (xacNhanKhac) hoặc thêm "không ghi sổ" (nhánh im lặng → pha dọn gỡ ⚠️ + xoá lời nhắc).
+  if (reason.startsWith(NGHI_TRUNG))
+    return `${who}⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: ${reason.replace(/^nghi trùng: đã có dòng /, "")}.\n`
+      + "Đúng là khoản **khác** → trả lời tin này đúng một chữ `khác`, bot sẽ ghi.\nLà gửi lại cùng khoản → sửa tin, thêm chữ `không ghi sổ` để bot gỡ nhắc.";
   // Reply KHÔNG bao giờ là giao dịch → KHÔNG dùng câu kết "sửa thẳng tin này" (sửa reply vô ích); phải gửi TIN MỚI.
   if (reason.startsWith("reply không tính"))
     return `${who}⚠️ **Reply này KHÔNG vào sổ.** Bot chỉ ghi tin gốc, không ghi tin trả lời.\n`
@@ -794,7 +808,8 @@ export function repText(authorId, reason) {
 // không tải ảnh, không đổi item. Thứ tự nhánh là luật, đừng đảo. Trả đúng một trong:
 //   het_han{conLoi, reason?} · reply_chung_tu{p, rt} (của tin GỐC; rt có thể skip) · nhac{reason} · thieu_anh ·
 //   im{donBaoSai} · ghi{p, rt} (rt dựng KHÔNG link — ảnh/Drive là việc của người gọi).
-export function quyetDinh(item, { payers }) {
+// soTienAnh: xem parseEntry — chỉ đường từng tin truyền, lượt quét không bao giờ có.
+export function quyetDinh(item, { payers, soTienAnh }) {
   // Đã quá cửa sửa → KHÔNG ghi. Phân loại lại: nay là chat im lặng → conLoi=false (người gọi DỌN, KHÔNG ⌛ — tránh
   // dán "quá hạn sửa" lên tin vốn không phải khoản, vd tin hướng dẫn của chị Trang từng bị ⚠️ theo luật cũ); còn
   // là khoản lỗi (⚠️) hoặc sửa-hợp-lệ-nhưng-trễ → conLoi=true (⌛). Chỉ tin từng ⚠️ mới bị xử lý — người gọi xét.
@@ -811,7 +826,7 @@ export function quyetDinh(item, { payers }) {
     if (loaiRep === "canhbao") return { loai: "nhac", reason: "reply không tính là khoản" };
     return { loai: "im", donBaoSai: !!item.wasRepped };
   }
-  const p = parseEntry(item);
+  const p = parseEntry(item, { soTienAnh });
   if (p.skip) {
     if (p.boQua) return { loai: "thieu_anh" };
     if (p.silent) return { loai: "im", donBaoSai: !!item.wasRepped };
@@ -820,6 +835,58 @@ export function quyetDinh(item, { payers }) {
   const rt = route(item, p);
   if (rt.skip) return { loai: "nhac", reason: rt.reason };
   return { loai: "ghi", p, rt };
+}
+
+// ── Chặn ghi trùng (Dũng chốt 2026-10-14) ───────────────────────────────────
+// Ca thật: chị Hiền gửi cước FPT kèm ảnh nhưng quên số (⚠️), hôm sau gửi lại tin mới có 54.194đ (đã ghi) — sửa tin cũ là GHI 2
+// LẦN. Trước khi ghi một dòng thu/chi mới: cùng SỔ (file, mọi tab) đã có dòng cùng Người + cùng số tiền + cùng hướng + Ngày lệch
+// ≤ 7 ngày + Diễn giải giống → KHÔNG ghi, ⚠️ "nghi trùng: …". Tác giả trả lời đúng chữ "khác" → ghi (bỏ kiểm trùng cho tin đó).
+// GIỐNG = Jaccard trên tập từ (bỏ dấu, bỏ số, bỏ từ 1 chữ) ≥ 0,6. Đo: cùng khoản gõ lại ("Thanh toán cước mạng FPT tháng 9.2026 kho
+// Nguyễn Xiển" ↔ "Cước mạng FPT T9 kho Nguyễn Xiển") = 0,67; hai chuyến ship khác điểm ("… khách Hà Đông" ↔ "… khách Cầu Giấy")
+// = 0,5. Jaccard chứ không "chung / tập nhỏ": tập nhỏ làm mô tả ngắn ("Ship") trùng với mọi thứ chứa nó.
+// ponytail: so theo chữ, không hiểu nghĩa — khoản lặp thật cùng chữ (2 lần "Ship hàng cho khách" 31k trong tuần) sẽ ⚠️, người gửi trả
+// lời "khác" là xong; hai khoản cùng nội dung chỉ khác số (cước T9 + T10 cùng ngày) cũng ⚠️ vì số bị bỏ.
+export const NGHI_TRUNG = "nghi trùng";
+export const KHONG_THAY_TIEN = "không thấy số tiền";
+const TRUNG_NGAY = 7, NGUONG_GIONG = 0.6;
+const boDau = (s) => String(s ?? "").replace(/[đĐ]/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const tapTu = (s) => new Set(boDau(s).replace(/[^a-z]+/g, " ").split(" ").filter((w) => w.length >= 2));
+export function giongDienGiai(a, b) {
+  const A = tapTu(a), B = tapTu(b);
+  if (!A.size || !B.size) return 0;
+  let chung = 0;
+  for (const w of A) if (B.has(w)) chung++;
+  return chung / (A.size + B.size - chung);
+}
+const soNgay = (dmy) => { const m = String(dmy ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 86400000 : NaN; };
+// k = verdict "ghi" của quyetDinh; dongSo = [{ ngay DD/MM/YYYY, dienGiai, nguoi, thu, chi }] (books.docDongSo + khoản vừa xếp hàng
+// cùng lượt). Trả verdict "nhac" nghi trùng (dòng khớp ĐẦU TIÊN — lý do ổn định giữa các lượt, nenRep so lý do) hoặc k nguyên vẹn.
+// Khoản $ (amount 0) không kiểm — không có số để so.
+export function chanTrung(k, dongSo) {
+  if (k.loai !== "ghi" || !(k.p.amount > 0)) return k;
+  const { p, rt } = k, cot = rt.loai === "thu" ? "thu" : "chi", nguoi = String(rt.row[3] ?? "").trim(), ngay = soNgay(p.ngay);
+  const d = (dongSo || []).find((x) => x[cot] === p.amount && String(x.nguoi ?? "").trim() === nguoi
+    && Math.abs(soNgay(x.ngay) - ngay) <= TRUNG_NGAY && giongDienGiai(x.dienGiai, rt.row[2]) >= NGUONG_GIONG);
+  return d ? { loai: "nhac", reason: `${NGHI_TRUNG}: đã có dòng ${d.ngay} · ${d.dienGiai} · ${vnd(p.amount)}đ` } : k;
+}
+// Dòng sổ của khoản sắp ghi (để khoản sau CÙNG lượt so được với nó).
+export const dongCuaKhoan = (k) => ({ ngay: k.p.ngay, dienGiai: k.rt.row[2], nguoi: k.rt.row[3], thu: k.rt.loai === "thu" ? k.p.amount : 0, chi: k.rt.loai === "thu" ? 0 : k.p.amount });
+// Đúng một chữ "khác" — có dấu hoặc gõ không dấu "khac" (hoa/thường, dấu câu, mention bỏ qua); dấu thanh KHÁC ("khắc", "khạc") là
+// chữ khác, không tính (như "bù" bên chấm công). Kèm số tiền/ngày/chữ nào khác là không tính.
+export const laChuKhac = (s) => /^kh[áa]c$/.test(String(s ?? "").normalize("NFC").toLowerCase().replace(/<[@#:!&a-z_]*\d+>/gi, " ")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+// Trong một lô tin: trả lời "khác" của TÁC GIẢ vào tin gốc, hoặc vào lời nhắc của bot cho tin đó (repMsgId lấy từ _rep) → Map
+// id tin gốc → tin trả lời. Trả lời của người khác bị bỏ. THUẦN.
+export function xacNhanKhac(work) {
+  const goc = new Map();
+  for (const it of work) { goc.set(String(it.id), it); if (it.repMsgId) goc.set(String(it.repMsgId), it); }
+  const kq = new Map();
+  for (const r of work) {
+    if (!r.replyToId || !laChuKhac(r.content)) continue;
+    const g = goc.get(String(r.replyToId));
+    if (g && g !== r && String(g.authorId) === String(r.authorId) && !kq.has(g.id)) kq.set(g.id, r);
+  }
+  return kq;
 }
 
 // ── Bước quét ────────────────────────────────────────────────────────────────
@@ -842,8 +909,24 @@ async function scanPhase() {
   // Tin CÓ số tiền nhưng KHÔNG kèm ảnh chứng từ → dán 📷, không ghi, không rep (xem THIEU_ANH).
   const xBoQua = [];
   let manualCount = 0, chatSkip = 0, writeCount = 0;
+  // Chặn ghi trùng: dòng sổ đọc MỘT lần mỗi lượt, theo sổ, chỉ khi có khoản cần ghi (null = đọc hỏng → không ghi sổ đó lượt
+  // này). Khoản vừa xếp hàng cũng nối vào để hai tin trùng trong CÙNG lượt vẫn bắt được. "khác" = xác nhận của tác giả.
+  const dongSoCua = {};
+  const khacCua = xacNhanKhac(work);
   for (const item of work) {
-    const k = quyetDinh(item, { payers: PAYERS });
+    let k = quyetDinh(item, { payers: PAYERS });
+    let khac = null;
+    if (k.loai === "ghi" && k.p.amount > 0) {
+      const bk = k.rt.book;
+      if (!(bk in dongSoCua)) {
+        try { dongSoCua[bk] = await books.docDongSo(BOOKS[bk].sheetId, Object.values(BOOKS[bk].tabs || {})); }
+        catch (e) { dongSoCua[bk] = null; logLine(`✗ đọc dòng sổ ${BOOKS[bk].label} lỗi — lượt này không ghi khoản nào vào sổ đó (chưa kiểm được trùng), lượt sau quét lại: ${e?.message ?? e}`); }
+      }
+      if (!dongSoCua[bk]) continue;
+      const kt = chanTrung(k, dongSoCua[bk]);
+      if (kt !== k) { if (khacCua.has(item.id)) khac = khacCua.get(item.id); else k = kt; }
+      if (k.loai === "ghi") dongSoCua[bk].push(dongCuaKhoan(k));
+    }
     if (k.loai === "het_han") {
       // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu). Từng ⚠️: còn lỗi/sửa-trễ → ⌛, nay im → dọn.
       if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(item);
@@ -875,8 +958,13 @@ async function scanPhase() {
     // React gom THEO CÙNG KHÓA với rows: ✅ chỉ được thả SAU khi commit của đúng khóa này thành công.
     // Bất biến: ✅ = đã ghi sổ. Gom toàn cục là nói dối khi 1 trong 2 commit của cùng file hỏng.
     perBook[key].reactions.push({ channelId: item.channelId, id: item.id, emoji: rt.emoji, wasRepped: item.wasRepped, repMsgId: item.repMsgId });
+    // Ghi nhờ trả lời "khác": trả lời đó cũng vào _state + ✅ CÙNG commit — chưa ghi được tin gốc thì trả lời không được ✅.
+    if (khac) {
+      perBook[key].msgIds.push(khac.id);
+      perBook[key].reactions.push({ channelId: khac.channelId, id: khac.id, emoji: "✅", wasRepped: khac.wasRepped, repMsgId: khac.repMsgId });
+    }
     writeCount++;
-    logLine(`  ${rt.emoji} ${rt.summary}  [${item.channel}/${item.author}]`);
+    logLine(`  ${rt.emoji} ${rt.summary}  [${item.channel}/${item.author}]${khac ? ` — nghi trùng nhưng tác giả trả lời "khác" (${khac.id})` : ""}`);
   }
 
   logLine(`Kết quả: ${writeCount} ghi · ${manualCount} cần xử lý tay · ${chatSkip} bỏ qua (không phải giao dịch)${proofs.length ? ` · ${proofs.length} reply chứng từ` : ""}${staleClears.length ? ` · ${staleClears.length} dọn báo sai (nay im lặng)` : ""}${expiredWarns.length ? ` · ${expiredWarns.length} hết hạn (⌛)` : ""}${xBoQua.length ? ` · ${xBoQua.length} thiếu ảnh (📷)` : ""}.`);
