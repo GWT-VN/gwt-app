@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Cài (hoặc cài lại) 4 lịch launchd của Bắp cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
+# Cài (hoặc cài lại) các lịch launchd của Bắp cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
 #   com.gwt.bap.watchdog  — lúc đăng nhập + mỗi 10 phút: giữ tmux "bap" sống (mac/watchdog.sh)
 #   (com.gwt.bap.erp — bản sao file ERP — đã bỏ 2026-10-06: tri thức đọc thẳng Masterdata; script gỡ lịch cũ nếu còn)
 #   com.gwt.bap.khuyenmai — mỗi 2 giờ: xuất bảng khuyến mại ra du-lieu/khuyen-mai.md
@@ -8,6 +8,7 @@
 #   com.gwt.bap.ton       — 8:00 mỗi ngày: cảnh báo tồn kho Shopee (shopee/dinh-ky.mjs ton; thử ở #bắp-mkt)
 #   com.gwt.bap.tuan      — 8:00 thứ Hai: báo cáo tuần Shopee (shopee/dinh-ky.mjs tuan; thử ở #bắp-mkt)
 #   com.gwt.troly         — lúc đăng nhập + mỗi phút: giữ tmux "troly" chạy trợ lý nội bộ ERP (tro-ly/worker.mjs)
+#   com.gwt.pancake       — mỗi phút: đọc/báo Pancake → Discord (mac/pancake-doc-bao.sh)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
 DIR="${0:A:h:h}"
@@ -38,7 +39,7 @@ $(lich "$ky")
   <key>StandardErrorPath</key><string>$DIR/logs/$nhan.log</string>
 </dict></plist>" > "$LA/$nhan.plist"
 }
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake; do
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
 done
@@ -50,7 +51,8 @@ viet com.gwt.wiki.dongbo   3600 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" wiki
 viet com.gwt.bap.ton       lich:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" ton
 viet com.gwt.bap.tuan      thu:1:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tuan
 viet com.gwt.troly       60 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" troly
-for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly; do
+viet com.gwt.pancake 60 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" pancake
+for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake; do
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
 done
