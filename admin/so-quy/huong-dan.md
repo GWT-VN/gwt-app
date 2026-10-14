@@ -4,9 +4,10 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 
 ## Lệnh
 - `xem_tin_quy(chat_id, message_id)`: đọc lại tin, bộ máy chỉ tính, không ghi. Trả `ket_qua`, `reason`, `du_kien` (bản sẽ ghi), `khai_quy`.
-- `ghi_tin_quy(chat_id, message_id, quy?, loai?, ghi_chu_them?)`: khi `ket_qua` là `ghi` hoặc `reply_chung_tu`; `thieu_anh` cũng gọi lệnh này (lệnh chỉ thả 📷, không ghi sổ, không trả lời).
+- `ghi_tin_quy(chat_id, message_id, quy?, loai?, ghi_chu_them?, so_tien_anh?)`: khi `ket_qua` là `ghi`, `reply_chung_tu` hoặc `xac_nhan_khac`; `thieu_anh` cũng gọi lệnh này (lệnh chỉ thả 📷, không ghi sổ, không trả lời). `so_tien_anh`: xem mục "Số tiền trên ảnh".
 - `nhac_sua_quy(chat_id, message_id, loi_nhan)`: khi `ket_qua` là `nhac`.
-- `tin_chua_xu_ly_quy()`: quét bù khi phiên khởi động lại → `{ ds, loi }`.
+- `xem_anh_quy(chat_id, message_id)`: chỉ khi `nhac` với `reason` bắt đầu bằng `không thấy số tiền` và tin có ảnh — trả chữ tin + ảnh đính trực tiếp để đọc số tiền. Chỉ đọc.
+- `tin_chua_xu_ly_quy(ca_thieu_so_tien?)`: quét bù khi phiên khởi động lại → `{ ds, loi }`; `ca_thieu_so_tien: true` → các tin đã nhắc `không thấy số tiền` (còn 7 ngày, có ảnh) để xét lại bằng `xem_anh_quy`.
 
 ## Mỗi tin: `xem_tin_quy` → làm theo `ket_qua`
 | `ket_qua` | Làm |
@@ -14,7 +15,8 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 | `ghi` | Xem mục "Gõ không dấu" trước, rồi `ghi_tin_quy`. Lệnh tự ghi sổ + thả ✅. |
 | `reply_chung_tu` | `ghi_tin_quy` (đính ảnh reply vào giao dịch gốc). Lệnh từ chối vì tin gốc chưa vào sổ → im lặng; lượt quét mỗi giờ đính lại sau khi tin gốc được sửa. |
 | `thieu_anh` | `ghi_tin_quy` — lệnh chỉ thả 📷. |
-| `nhac` | Viết `loi_nhan` theo `reason` (mục "Lời nhắc") → `nhac_sua_quy`. Trước đó, kênh Trang: xem mục "Gõ không dấu". |
+| `nhac` | `reason` bắt đầu bằng `không thấy số tiền` mà tin có ảnh → mục "Số tiền trên ảnh" trước. Còn lại: viết `loi_nhan` theo `reason` (mục "Lời nhắc") → `nhac_sua_quy`. Trước đó, kênh Trang: xem mục "Gõ không dấu". |
+| `xac_nhan_khac` | Tin là lời trả lời `khác` của chính người gửi cho khoản `nghi trùng` → `ghi_tin_quy` trên chính tin trả lời này (lệnh ghi tin gốc, ✅ cả hai). |
 | `im`, `da_xu_ly` | Im lặng. |
 | `het_han` | Im lặng. Tin quá 7 ngày: `ghi_tin_quy` và `nhac_sua_quy` đều từ chối; dán ⌛ là việc của lượt 20:30. |
 
@@ -39,6 +41,7 @@ Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
 | `thấy` | Mỗi tin chỉ 1 khoản. Nếu là **một** khoản gồm nhiều phần, thêm `tổng <số>`. VD: `Lắp máy 300k công + 100k van, tổng 400k` |
 | `không thấy số tiền` | Bot **không đọc ảnh** — số tiền phải gõ bằng chữ, có `đ` hoặc `k`. VD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua. |
 | `thiếu nội dung` | Tin này **chỉ có số tiền**, chưa có nội dung khoản. Gõ **nội dung + số tiền trong CÙNG một tin** (đừng tách rời). VD: `vật tư van giảm áp 3c 210k` |
+| `nghi trùng` | Sổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: <phần sau `đã có dòng` trong `reason`>. Đúng là khoản **khác** → trả lời tin này đúng một chữ `khác`, bot sẽ ghi. Là gửi lại cùng khoản → sửa tin, thêm chữ `không ghi sổ` để bot gỡ nhắc. (Lệnh không thêm câu "Sửa thẳng tin này…" cho lý do này.) |
 | lý do khác | Chép nguyên `reason`. |
 
 Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
@@ -67,8 +70,15 @@ Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đ�
 - `xem_tin_quy` đã trả `nhac` → `nhac_sua_quy`, lời nhắn theo bảng "Lời nhắc" dựa trên lý do bộ máy ghi sau dấu `:` trong lời từ chối (vd `hóa đơn khai chưa rõ…`). Lý do đó không khớp dòng nào của bảng (vd tin mở đầu bằng ngày `6/8: …`) → dùng `reason` gốc của `xem_tin_quy`.
 - `xem_tin_quy` đã trả `ghi` → im lặng; lượt quét mỗi giờ ghi theo bộ máy.
 
+## Số tiền trên ảnh (`không thấy số tiền`)
+Chỉ ca này (Dũng chốt 2026-10-14). Không đọc ảnh cho lý do khác, và không dùng ảnh để đổi quỹ, thu/chi, hoá đơn, ngày hay diễn giải.
+- `xem_tin_quy` trả `nhac` với `reason` bắt đầu bằng `không thấy số tiền`, tin có ảnh → `xem_anh_quy(chat_id, message_id)`.
+- Chỉ ghi khi THẤY RÕ tổng tiền phải trả trên hoá đơn/chứng từ: một con số in sẵn (vd dòng tổng thanh toán), không phải cộng/suy từ nhiều dòng, không phải đơn giá hay tiền một mục → `ghi_tin_quy(chat_id, message_id, so_tien_anh: <số nguyên VND>)`. Lệnh chỉ thay số tiền; mọi thứ khác bộ máy đọc từ chữ; Ghi chú tự nối `Bắp đọc từ ảnh: <số>đ`. Lệnh ghi xong tự thả ✅, gỡ ⚠️ và xoá lời nhắc cũ của bot.
+- Nhiều số khả dĩ, ảnh mờ/bị che, không phải hoá đơn/chứng từ, hay `xem_anh_quy` không trả ảnh nào → nhắc như cũ (`nhac_sua_quy`, dòng `không thấy số tiền`).
+- Lệnh từ chối (`không ghi được …`) → `nhac_sua_quy` theo bảng "Lời nhắc", dựa trên lý do sau dấu `:` cuối (vd `nghi trùng: …`, `hóa đơn khai chưa rõ…`). Với `nghi trùng`, thêm: tin chưa có số tiền bằng chữ, nên muốn ghi là khoản khác thì gõ số tiền vào tin rồi trả lời `khác`. Lệnh trả `đã nhắc rồi` → xong.
+
 ## Ảnh: sổ quỹ KHÔNG mượn ảnh gửi rời
 Ảnh và số tiền phải nằm CÙNG một tin, ảnh đính trực tiếp (ảnh của tin forward không tính). Tin có số tiền mà không có ảnh → `thieu_anh` (📷); đừng tìm ảnh ở tin khác. Kênh chấm công thì ngược lại.
 
 ## Quét bù
-`tin_chua_xu_ly_quy()` → `ds` đã xếp từ cũ đến mới: xử lý từng `message_id` như một tin mới (`xem_tin_quy` → bảng trên). Có tên kênh trong `loi` → bỏ qua kênh đó, không nhắn gì ra kênh; lượt quét mỗi giờ sẽ quét lại. Tin 📷 có thể hiện lại ở mỗi lần quét bù; gọi lại `ghi_tin_quy` vô hại.
+Gọi `tin_chua_xu_ly_quy()` rồi `tin_chua_xu_ly_quy({ ca_thieu_so_tien: true })`. Mỗi `ds` đã xếp từ cũ đến mới: xử lý từng `message_id` như một tin mới (`xem_tin_quy` → bảng trên; danh sách thứ hai là các tin `không thấy số tiền` đã nhắc, nên đi qua mục "Số tiền trên ảnh"). Có tên kênh trong `loi` → bỏ qua kênh đó, không nhắn gì ra kênh; lượt quét mỗi giờ sẽ quét lại. Tin 📷 có thể hiện lại ở mỗi lần quét bù; gọi lại `ghi_tin_quy` vô hại.
