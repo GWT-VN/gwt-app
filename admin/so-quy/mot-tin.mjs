@@ -7,8 +7,8 @@ import * as discordThat from '../chung/discord.mjs'
 import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
-import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac,
-  REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
+import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
+  REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
 const CUA_SUA_MS = 7 * 86400000
@@ -41,6 +41,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá (khỏi chờ lượt 20:30). Thật: khoá chung với job launchd (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
+  // Tin đã được xem ảnh trong phiên này (R8) — mất khi phiên khởi động lại; dấu bền nằm ở _rep (DA_XET_ANH).
+  const daXemAnh = new Set()
 
   // Rào id / kênh / tin dùng chung cho mọi lệnh đọc một tin (xem/ghi/nhac/anh) → { m, c, b }.
   async function layTinDung(chat_id, msgId) {
@@ -77,10 +79,10 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
         tuChoi('không ghi được', msgId, `số tiền từ ảnh chỉ cho tin có ảnh đính trực tiếp mà bộ máy báo "${KHONG_THAY_TIEN}" (bộ máy: ${k.reason ?? k.loai})`)
       k = quyetDinh(item, { payers: PAYERS, soTienAnh })
       // Ảnh đọc ra khoản ĐÃ ghi (fix round 1): ghi() đóng tin thay vì từ chối — từ chối thì lượt 20:30 nhắc "không thấy số tiền" mãi.
-      const d = k.loai === 'ghi' && k.p.amount > 0 ? dongTrung(k, await docSoMotLan()) : null
-      if (d) return { ket_qua: 'nhac', item, b, k: chanTrung(k, [d]), m, trungAnh: { d, k1: k } }
+      const d = k.loai === 'ghi' && k.p.amount > 0 ? dongTrung(k, await docSoMotLan(), { giu: !!item.wasRepped }) : null
+      if (d) return { ket_qua: 'nhac', item, b, k: chanTrung(k, [d], { giu: !!item.wasRepped }), m, trungAnh: { d, k1: k } }
     }
-    if (k.loai === 'ghi' && k.p.amount > 0) k = chanTrung(k, await docSoMotLan())
+    if (k.loai === 'ghi' && k.p.amount > 0) k = chanTrung(k, await docSoMotLan(), { giu: !!item.wasRepped })
     if (k.loai === 'im' && item.replyToId && laChuKhac(item.content)) {
       const x = await xetKhac(item, chat_id, c, b, seen, repped)
       if (x) return x
@@ -95,10 +97,12 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     const gocId = [...repped].find(([, v]) => v.repMsgId && v.repMsgId === r.replyToId)?.[0] ?? r.replyToId
     if (!ID.test(gocId) || seen.has(gocId)) return null
     const g = await discord.layTin(chat_id, gocId)
-    if (!g || String(g.channel_id) !== chat_id || String(g.id) !== gocId || g.author?.bot || g.pinned || String(g.author?.id) !== String(r.authorId)) return null
+    if (!g || String(g.channel_id) !== chat_id || String(g.id) !== gocId || g.author?.bot || g.pinned) return null
     const gi = dungItem(g, chat_id, c, { expired: Date.parse(g.timestamp) < now() - CUA_SUA_MS, rep: repped.get(gocId) || null })
-    const kg = gi && quyetDinh(gi, { payers: PAYERS })
-    if (kg?.loai !== 'ghi' || !(kg.p.amount > 0) || chanTrung(kg, await docSo(b)) === kg) return null
+    // Cùng luật với lượt quét (laXacNhanKhac): tác giả, "khác" thuần không ảnh, gửi SAU lời nhắc "nghi trùng" mới nhất.
+    if (!gi || !laXacNhanKhac(r, gi)) return null
+    const kg = quyetDinh(gi, { payers: PAYERS })
+    if (kg.loai !== 'ghi' || !(kg.p.amount > 0) || chanTrung(kg, await docSo(b), { giu: !!gi.wasRepped }) === kg) return null
     return { ket_qua: 'xac_nhan_khac', item: gi, b, k: kg, m: g, khac: r }
   }
 
@@ -145,7 +149,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
         // Thay tiền tố dính bằng tiền tố chuẩn (không nối thêm) — diễn giải khỏi mang "chi."
         const ban = { ...item, content: item.content.replace(TIEN_TO_DINH, `${loai}: `) }
         let k2 = quyetDinh(ban, { payers: PAYERS })
-        if (k2.loai === 'ghi' && k2.p.amount > 0) k2 = chanTrung(k2, await docSo(b)) // bản sao ghi được → cũng qua chặn ghi trùng
+        if (k2.loai === 'ghi' && k2.p.amount > 0) k2 = chanTrung(k2, await docSo(b), { giu: !!item.wasRepped }) // bản sao ghi được → cũng qua chặn ghi trùng
         // Tiền tố đứng TRƯỚC ngày ghi bù đầu tin ("6/8: …") làm parser bỏ ngày đó → sai ngày im lặng. Không đè, để người sửa tin.
         if (k2.loai === 'ghi' && k2.p.ngay !== parseEntry(item).ngay)
           tuChoi('không được đè', msgId, 'tin ghi ngày ở đầu — thêm tiền tố sẽ mất ngày ghi bù, cần người gửi sửa tin')
@@ -232,8 +236,16 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       const loi = String(loiNhan ?? '').trim()
       if (!loi) throw new Error(`không nhắc được tin ${msgId}: thiếu lời nhắn`)
       if (loi.length > LOI_NHAN_MAX) throw new Error(`không nhắc được tin ${msgId}: lời nhắn quá ${LOI_NHAN_MAX} ký tự`)
+      // R8 "xét lại 1 lần": phiên này đã xem ảnh tin "không thấy số tiền" (xem_anh_quy) mà vẫn phải nhắc → lý do lưu kèm dấu DA_XET_ANH
+      // để quét bù ca_thieu_so_tien không đưa lại (nenRep bỏ dấu khi so, nên lượt 20:30 vẫn coi là cùng lý do).
+      const xetAnh = daXemAnh.has(item.id) && k.reason.startsWith(KHONG_THAY_TIEN)
+      const luu = xetAnh ? k.reason + DA_XET_ANH : k.reason
       // Đã nhắc ĐÚNG lý do này rồi → không xoá-đăng lại (luật nenRep của lượt quét; nhắc lại hằng ngày là việc lượt 20:30).
-      if (!nenRep({ wasRepped: item.wasRepped, repReason: item.repReason, reason: k.reason })) return `đã nhắc rồi: tin ${item.id} (cùng lý do) — không nhắc lại`
+      if (!nenRep({ wasRepped: item.wasRepped, repReason: item.repReason, reason: k.reason })) {
+        if (!xetAnh || String(item.repReason).endsWith(DA_XET_ANH) || nhap) return `đã nhắc rồi: tin ${item.id} (cùng lý do) — không nhắc lại`
+        await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId: item.repMsgId, reason: luu }]) // giữ id lời nhắc đang treo
+        return `đã nhắc rồi: tin ${item.id} (cùng lý do) — không nhắc lại; ghi nhận đã xét ảnh`
+      }
       // Khuôn như repText của lượt quét: reply KHÔNG có câu "sửa thẳng tin này" (sửa reply vô ích, phải gửi tin mới).
       const who = item.authorId ? `<@${item.authorId}> ` : ''
       // Nghi trùng: sửa tin không cứu được → không câu "sửa thẳng tin này" (như repText của bộ máy).
@@ -249,7 +261,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
       // không bao giờ tự xoá được sau khi người gửi sửa tin. Gọi lại được.
       if (!repMsgId) throw new Error(`không nhắc được tin ${item.id}: Discord không nhận tin nhắc — thử lại sau`)
       // reason = ĐÚNG lý do bộ máy (không phải lời Claude) — lượt 20:30 so lý do để biết có cần rep lại không (nenRep).
-      await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: k.reason }])
+      await books.markRepped(b.sheetId, [{ msgId: item.id, repMsgId, reason: luu }])
       return `đã nhắc tin ${item.id}${kem(canhBao)}`
     })
   }
@@ -271,7 +283,8 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
         for (const m of await discord.layGanDay(cid, 100)) {
           const id = String(m.id)
           if (m.author?.bot || m.pinned || seen.has(id) || Date.parse(m.timestamp) < san) continue
-          if (caThieuSoTien ? !(repped.get(id)?.reason?.startsWith(KHONG_THAY_TIEN) && dungItem(m, cid, c)?.hasDirectImg) : repped.has(id)) continue
+          const lyDo = repped.get(id)?.reason ?? ''
+          if (caThieuSoTien ? !(lyDo.startsWith(KHONG_THAY_TIEN) && !lyDo.endsWith(DA_XET_ANH) && dungItem(m, cid, c)?.hasDirectImg) : repped.has(id)) continue
           ds.push({ chat_id: cid, message_id: id })
         }
       } catch { loi.push(c.name) }
@@ -284,6 +297,7 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     const { m } = await layTinDung(String(chat_id), String(msgId))
     const atts = (m.attachments || []).filter(laTepAnh).map((a) => ({ filename: a.filename, contentType: a.content_type ?? '', url: a.url, size: a.size }))
     const { anh: ds, bo_qua } = await layAnh(atts, { taiAnh, thuNho, che })
+    if (ds.length) daXemAnh.add(String(m.id)) // R8: Bắp đã thật sự xem ảnh của tin này (trong phiên)
     return { chu: m.content ?? '', anh: ds, bo_qua }
   }
 

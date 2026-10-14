@@ -639,6 +639,11 @@ export function parseEntry(item, { soTienAnh } = {}) {
         ghiChu: ghiChu ? `${usdNote}; ${ghiChu}` : usdNote, usd: pick };
     }
     if (hasImg && soTienAnh > 0) {
+      // Số TRƠN ≥ 4 chữ số người gửi tự gõ (bộ máy không đọc vì thiếu đ/k) phải BẰNG số trên ảnh — khác là có một con số sai (review
+      // I3: "Tạm ứng 500000" + ảnh 5.000.000). Chỉ xét chữ là số nguyên khối; năm 19xx/20xx và cụm có ./ ("9.2026", "T9/2026") bỏ qua.
+      const soTron = text.split(/\s+/).map((t) => t.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "")).filter((t) => /^\d{4,}$/.test(t) && !/^(19|20)\d\d$/.test(t));
+      const lech = soTron.filter((t) => Number(t) !== soTienAnh);
+      if (lech.length) return { skip: true, silent: false, reason: `số trong chữ khác số đọc từ ảnh (${lech.join(" · ")} ≠ ${vnd(soTienAnh)}đ)` };
       const { noiDung, ncc, ghiChu } = moTaTuText(text);
       if (!noiDung && !ncc)
         return { skip: true, silent: false, reason: "thiếu nội dung — tin chỉ có ảnh, gõ kèm nội dung khoản trong cùng tin" };
@@ -764,11 +769,21 @@ export function phanLoaiReply(item, payers) {
 // tin 1531862203400192102 kênh Trang, 29/07/2026 — 10:15 "thiếu số tiền", 10:19 đã thành "hóa đơn mơ hồ").
 // repReason "" = dòng _rep CŨ (2 cột, chưa có Reason) → rep lại ĐÚNG MỘT LẦN cho khớp lý do hiện hành,
 // sau đó cột C có giá trị nên im. THUẦN để test.
+// DA_XET_ANH (fix round 2): đường từng tin nối vào lý do đã lưu khi Bắp đã xem ảnh mà không đọc chắc được — "xét lại 1 lần"; so
+// lý do thì BỎ dấu này (cùng một lý do, không rep lại).
+export const DA_XET_ANH = " · đã xét ảnh";
+export const boDaXetAnh = (r) => String(r ?? "").endsWith(DA_XET_ANH) ? String(r).slice(0, -DA_XET_ANH.length) : String(r ?? "");
 export function nenRep({ wasRepped, repReason = "", reason = "" }) {
   if (!wasRepped) return true;
-  return repReason !== reason;
+  return boDaXetAnh(repReason) !== reason;
 }
 
+// ⌛ hết hạn. Tin giữ vì "nghi trùng" (khoản đã có trong sổ) → KHÔNG mời gửi tin mới: tin mới nằm ngoài cửa +7 ngày, sẽ ghi lần hai
+// (review I2). Lý do khác giữ mẫu cũ.
+export function repHetHan(authorId, repReason = "") {
+  if (!String(repReason).startsWith(NGHI_TRUNG)) return repText(authorId, EXPIRED_MARKER);
+  return `${authorId ? `<@${authorId}> ` : ""}⌛ Khoản này đã quá hạn và được coi là TRÙNG với dòng đã ghi — không ghi thêm. Nếu đúng là khoản khác, báo chị Hiền ghi tay.`;
+}
 export const REP_TAIL = "\nSửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại.";
 export function repText(authorId, reason) {
   const who = authorId ? `<@${authorId}> ` : "";
@@ -797,7 +812,7 @@ export function repText(authorId, reason) {
   else if (reason.startsWith("khai mâu thuẫn")) how = "Tin vừa ghi *tiền mặt* vừa ghi *có hóa đơn* — bot không biết trừ quỹ nào.\nKhoản **có** hóa đơn → ghi `có hóa đơn`. Khoản **không** có → bỏ trống.";
   else if (reason.startsWith("hóa đơn khai chưa rõ")) how = "Tin có nhắc *hóa đơn* nhưng không rõ là **có** hay **không** — bot không đoán.\nKhoản **có** hóa đơn → ghi đúng cụm `có hóa đơn`.\nKhoản **không** có → đừng nhắc chữ `hóa đơn`, hoặc ghi `không có hóa đơn`.";
   else if (reason.startsWith("thấy")) how = "Mỗi tin chỉ 1 khoản. Nếu là **một** khoản gồm nhiều phần, thêm `tổng <số>`.\nVD: `Lắp máy 300k công + 100k van, tổng 400k`";
-  else if (reason.startsWith("không thấy số tiền")) how = "Bot **không đọc ảnh** — số tiền phải gõ bằng chữ, có `đ` hoặc `k`.\nVD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua.";
+  else if (reason.startsWith("không thấy số tiền")) how = "Bắp chỉ đọc số tiền từ ảnh khi rõ ràng — tốt nhất gõ số tiền vào tin, có `đ` hoặc `k`.\nVD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua.";
   else if (reason.startsWith("thiếu nội dung")) how = "Tin này **chỉ có số tiền**, chưa có nội dung khoản.\nGõ **nội dung + số tiền trong CÙNG một tin** (đừng tách rời).\nVD: `vật tư van giảm áp 3c 210k`";
   else how = reason;
   return `${who}⚠️ **Khoản này CHƯA vào sổ.**\n${how}${REP_TAIL}`;
@@ -837,40 +852,34 @@ export function quyetDinh(item, { payers, soTienAnh }) {
   return { loai: "ghi", p, rt };
 }
 
-// ── Chặn ghi trùng (Dũng chốt 2026-10-14) ───────────────────────────────────
-// Ca thật: chị Hiền gửi cước FPT kèm ảnh nhưng quên số (⚠️), hôm sau gửi lại tin mới có 54.194đ (đã ghi) — sửa tin cũ là GHI 2
-// LẦN. Trước khi ghi một dòng thu/chi mới: cùng SỔ (file, mọi tab) đã có dòng cùng Người + cùng số tiền + cùng hướng + Ngày lệch
-// ≤ 7 ngày + Diễn giải giống → KHÔNG ghi, ⚠️ "nghi trùng: …". Tác giả trả lời đúng chữ "khác" → ghi (bỏ kiểm trùng cho tin đó).
-// GIỐNG = Jaccard trên tập từ (bỏ dấu, bỏ số, bỏ từ 1 chữ) ≥ 0,6. Đo: cùng khoản gõ lại ("Thanh toán cước mạng FPT tháng 9.2026 kho
-// Nguyễn Xiển" ↔ "Cước mạng FPT T9 kho Nguyễn Xiển") = 0,67; hai chuyến ship khác điểm ("… khách Hà Đông" ↔ "… khách Cầu Giấy")
-// = 0,5. Jaccard chứ không "chung / tập nhỏ": tập nhỏ làm mô tả ngắn ("Ship") trùng với mọi thứ chứa nó.
-// ponytail: so theo chữ, không hiểu nghĩa — khoản lặp thật cùng chữ (2 lần "Ship hàng cho khách" 31k trong tuần) sẽ ⚠️, người gửi trả
-// lời "khác" là xong; hai khoản cùng nội dung chỉ khác số (cước T9 + T10 cùng ngày) cũng ⚠️ vì số bị bỏ.
+// ── Chặn ghi trùng (Dũng chốt 2026-10-14; luật THEO TIN GỬI LẠI — controller fix round 2) ─────────────────────
+// Mục tiêu: một khoản GỬI LẠI không vào sổ hai lần — KHÔNG phải soi các khoản lặp thường ngày (đổ xăng, gửi xe, ứng lương…). Ca
+// thật: chị Hiền gửi cước FPT kèm ảnh nhưng quên số (⚠️), hôm sau gửi lại tin mới có 54.194đ (đã ghi) — sửa tin cũ là GHI 2 LẦN.
+// Cùng SỔ (file, mọi tab), cùng Người + cùng số tiền + cùng hướng (thu/chi), và:
+//   (a) tin TỪNG BỊ GIỮ (có dòng _rep = đã ⚠️): dòng có Ngày từ ngày của tin tới +7 ngày → trùng. KHÔNG xét diễn giải — người gửi
+//       lại hay gõ ngắn khác hẳn ("Thanh toán FPT T9"), Jaccard cũ trượt đúng ca này (review I1).
+//   (b) tin MỚI (chưa từng giữ): cùng Ngày VÀ diễn giải BẰNG nhau sau khi bỏ dấu/hoa/khoảng trắng → trùng (gửi đúp).
+// Trùng → KHÔNG ghi, ⚠️ "nghi trùng: …". Tác giả trả lời đúng chữ "khác" sau lời nhắc → ghi (xacNhanKhac).
 export const NGHI_TRUNG = "nghi trùng";
 export const KHONG_THAY_TIEN = "không thấy số tiền";
-const TRUNG_NGAY = 7, NGUONG_GIONG = 0.6;
-const boDau = (s) => String(s ?? "").replace(/[đĐ]/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const tapTu = (s) => new Set(boDau(s).replace(/[^a-z]+/g, " ").split(" ").filter((w) => w.length >= 2));
-export function giongDienGiai(a, b) {
-  const A = tapTu(a), B = tapTu(b);
-  if (!A.size || !B.size) return 0;
-  let chung = 0;
-  for (const w of A) if (B.has(w)) chung++;
-  return chung / (A.size + B.size - chung);
-}
+const TRUNG_NGAY = 7;
+const boDau = (s) => String(s ?? "").replace(/[đĐ]/g, "d").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const chuanDienGiai = (s) => boDau(s).replace(/\s+/g, " ").trim();
 const soNgay = (dmy) => { const m = String(dmy ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 86400000 : NaN; };
 // k = verdict "ghi" của quyetDinh; dongSo = [{ ngay DD/MM/YYYY, dienGiai, nguoi, thu, chi }] (books.docDongSo + khoản vừa xếp hàng
-// cùng lượt). Trả verdict "nhac" nghi trùng (dòng khớp ĐẦU TIÊN — lý do ổn định giữa các lượt, nenRep so lý do) hoặc k nguyên vẹn.
+// cùng lượt); giu = tin từng bị giữ (item.wasRepped). Trả dòng khớp ĐẦU TIÊN (lý do ổn định giữa các lượt — nenRep so lý do) | null.
 // Khoản $ (amount 0) không kiểm — không có số để so.
-// dongTrung: dòng khớp (hoặc null) — đường từng tin cần chính dòng đó để đóng tin ảnh-ra-khoản-đã-ghi.
-export function dongTrung(k, dongSo) {
+export function dongTrung(k, dongSo, { giu = false } = {}) {
   if (k.loai !== "ghi" || !(k.p.amount > 0)) return null;
-  const { p, rt } = k, cot = rt.loai === "thu" ? "thu" : "chi", nguoi = String(rt.row[3] ?? "").trim(), ngay = soNgay(p.ngay);
-  return (dongSo || []).find((x) => x[cot] === p.amount && String(x.nguoi ?? "").trim() === nguoi
-    && Math.abs(soNgay(x.ngay) - ngay) <= TRUNG_NGAY && giongDienGiai(x.dienGiai, rt.row[2]) >= NGUONG_GIONG) || null;
+  const { p, rt } = k, cot = rt.loai === "thu" ? "thu" : "chi", nguoi = String(rt.row[3] ?? "").trim(), ngay = soNgay(p.ngay), dg = chuanDienGiai(rt.row[2]);
+  return (dongSo || []).find((x) => {
+    if (x[cot] !== p.amount || String(x.nguoi ?? "").trim() !== nguoi) return false;
+    const lech = soNgay(x.ngay) - ngay;
+    return giu ? lech >= 0 && lech <= TRUNG_NGAY : lech === 0 && chuanDienGiai(x.dienGiai) === dg;
+  }) || null;
 }
-export function chanTrung(k, dongSo) {
-  const d = dongTrung(k, dongSo);
+export function chanTrung(k, dongSo, tuyChon) {
+  const d = dongTrung(k, dongSo, tuyChon);
   return d ? { loai: "nhac", reason: `${NGHI_TRUNG}: đã có dòng ${d.ngay} · ${d.dienGiai} · ${vnd(k.p.amount)}đ` } : k;
 }
 // Dòng sổ của khoản sắp ghi (để khoản sau CÙNG lượt so được với nó).
@@ -879,18 +888,57 @@ export const dongCuaKhoan = (k) => ({ ngay: k.p.ngay, dienGiai: k.rt.row[2], ngu
 // chữ khác, không tính (như "bù" bên chấm công). Kèm số tiền/ngày/chữ nào khác là không tính.
 export const laChuKhac = (s) => /^kh[áa]c$/.test(String(s ?? "").normalize("NFC").toLowerCase().replace(/<[@#:!&a-z_]*\d+>/gi, " ")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim());
-// Trong một lô tin: trả lời "khác" của TÁC GIẢ vào tin gốc, hoặc vào lời nhắc của bot cho tin đó (repMsgId lấy từ _rep) → Map
-// id tin gốc → tin trả lời. Trả lời của người khác bị bỏ. THUẦN.
+// r là xác nhận "khác" cho tin gốc g: trả lời THUẦN (đúng chữ, không ảnh) của TÁC GIẢ, gửi SAU lời nhắc "nghi trùng" mới nhất của
+// g (snowflake r.id > g.repMsgId, review M2) — trả lời vào g hoặc vào chính lời nhắc đó. Dùng chung lượt quét + từng tin. THUẦN.
+export function laXacNhanKhac(r, g) {
+  if (!r?.replyToId || !g || !laChuKhac(r.content) || (r.images || []).length || r.hasDirectImg) return false;
+  if (String(g.authorId) !== String(r.authorId) || !String(g.repReason || "").startsWith(NGHI_TRUNG) || !/^\d+$/.test(String(g.repMsgId || ""))) return false;
+  if (![String(g.id), String(g.repMsgId)].includes(String(r.replyToId))) return false;
+  return BigInt(r.id) > BigInt(g.repMsgId);
+}
+// Trong một lô tin → Map id tin gốc → trả lời "khác" hợp lệ (laXacNhanKhac). THUẦN.
 export function xacNhanKhac(work) {
   const goc = new Map();
   for (const it of work) { goc.set(String(it.id), it); if (it.repMsgId) goc.set(String(it.repMsgId), it); }
   const kq = new Map();
   for (const r of work) {
-    if (!r.replyToId || !laChuKhac(r.content)) continue;
-    const g = goc.get(String(r.replyToId));
-    if (g && g !== r && String(g.authorId) === String(r.authorId) && !kq.has(g.id)) kq.set(g.id, r);
+    const g = r.replyToId && goc.get(String(r.replyToId));
+    if (g && g !== r && !kq.has(g.id) && laXacNhanKhac(r, g)) kq.set(g.id, r);
   }
   return kq;
+}
+// Chặn ghi trùng cho MỘT lượt quét (scanPhase): dòng sổ đọc lười MỘT lần mỗi sổ (docDongSo tiêm vào để test); khoản vừa xếp hàng
+// nối vào (gửi đúp cùng lượt vẫn bắt). Đọc hỏng → mọi khoản của sổ đó trả boQua (= thông điệp lỗi ở lần đầu, true ở các lần sau).
+// Trả xet(item, k) → { k, khac? } | { boQua }.
+export function taoChanTrungLuot(work, { docDongSo, books: bs = BOOKS }) {
+  const dongSoCua = {}, khacCua = xacNhanKhac(work);
+  return async function xet(item, k) {
+    if (k.loai !== "ghi" || !(k.p.amount > 0)) return { k };
+    const bk = k.rt.book;
+    if (!(bk in dongSoCua)) {
+      try { dongSoCua[bk] = await docDongSo(bs[bk].sheetId, Object.values(bs[bk].tabs || {})); }
+      catch (e) { dongSoCua[bk] = null; return { boQua: String(e?.message ?? e) }; }
+    }
+    if (!dongSoCua[bk]) return { boQua: true };
+    let khac = null;
+    const kt = chanTrung(k, dongSoCua[bk], { giu: !!item.wasRepped });
+    if (kt !== k) { if (khacCua.has(item.id)) khac = khacCua.get(item.id); else k = kt; }
+    if (k.loai === "ghi") dongSoCua[bk].push(dongCuaKhoan(k));
+    return { k, khac };
+  };
+}
+// Xếp một khoản vào khoá sổ book|tab của lượt (rows + _state + ✅ CÙNG khoá). Ghi nhờ "khác": trả lời đó cũng vào _state + ✅ cùng
+// commit — chưa ghi được tin gốc thì trả lời không được ✅. THUẦN (đổi perBook).
+export function xepHang(perBook, item, rt, khac = null) {
+  // Khóa gom = book + tab: 1 file giờ ghi được vào 2 tab trong CÙNG một lần chạy (kênh chi Hiền có cả
+  // khoản có HĐ lẫn không HĐ). Gom theo book thôi là trộn 2 tab vào 1 commit → ghi sai sổ.
+  const key = `${rt.book}|${rt.tab}`;
+  const d = (perBook[key] ||= { book: rt.book, tab: rt.tab, rows: [], msgIds: [], reactions: [] });
+  d.rows.push(rt.row); d.msgIds.push(item.id);
+  // React gom THEO CÙNG KHÓA với rows: ✅ chỉ được thả SAU khi commit của đúng khóa này thành công.
+  // Bất biến: ✅ = đã ghi sổ. Gom toàn cục là nói dối khi 1 trong 2 commit của cùng file hỏng.
+  d.reactions.push({ channelId: item.channelId, id: item.id, emoji: rt.emoji, wasRepped: item.wasRepped, repMsgId: item.repMsgId });
+  if (khac) { d.msgIds.push(khac.id); d.reactions.push({ channelId: khac.channelId, id: khac.id, emoji: "✅", wasRepped: khac.wasRepped, repMsgId: khac.repMsgId }); }
 }
 
 // ── Bước quét ────────────────────────────────────────────────────────────────
@@ -912,25 +960,17 @@ async function scanPhase() {
   const expiredWarns = [];
   // Tin CÓ số tiền nhưng KHÔNG kèm ảnh chứng từ → dán 📷, không ghi, không rep (xem THIEU_ANH).
   const xBoQua = [];
-  let manualCount = 0, chatSkip = 0, writeCount = 0;
-  // Chặn ghi trùng: dòng sổ đọc MỘT lần mỗi lượt, theo sổ, chỉ khi có khoản cần ghi (null = đọc hỏng → không ghi sổ đó lượt
-  // này). Khoản vừa xếp hàng cũng nối vào để hai tin trùng trong CÙNG lượt vẫn bắt được. "khác" = xác nhận của tác giả.
-  const dongSoCua = {};
-  const khacCua = xacNhanKhac(work);
+  let manualCount = 0, chatSkip = 0, writeCount = 0, loiDocSo = 0;
+  // Chặn ghi trùng (taoChanTrungLuot): đọc dòng sổ MỘT lần mỗi sổ; đọc hỏng → không ghi khoản nào của sổ đó lượt này (đếm riêng).
+  const xetTrung = taoChanTrungLuot(work, { docDongSo: books.docDongSo });
   for (const item of work) {
-    let k = quyetDinh(item, { payers: PAYERS });
-    let khac = null;
-    if (k.loai === "ghi" && k.p.amount > 0) {
-      const bk = k.rt.book;
-      if (!(bk in dongSoCua)) {
-        try { dongSoCua[bk] = await books.docDongSo(BOOKS[bk].sheetId, Object.values(BOOKS[bk].tabs || {})); }
-        catch (e) { dongSoCua[bk] = null; logLine(`✗ đọc dòng sổ ${BOOKS[bk].label} lỗi — lượt này không ghi khoản nào vào sổ đó (chưa kiểm được trùng), lượt sau quét lại: ${e?.message ?? e}`); }
-      }
-      if (!dongSoCua[bk]) continue;
-      const kt = chanTrung(k, dongSoCua[bk]);
-      if (kt !== k) { if (khacCua.has(item.id)) khac = khacCua.get(item.id); else k = kt; }
-      if (k.loai === "ghi") dongSoCua[bk].push(dongCuaKhoan(k));
+    const t = await xetTrung(item, quyetDinh(item, { payers: PAYERS }));
+    if (t.boQua) {
+      loiDocSo++;
+      if (t.boQua !== true) logLine(`✗ đọc dòng sổ ${BOOKS[item.book]?.label ?? item.book} lỗi — lượt này không ghi khoản nào vào sổ đó (chưa kiểm được trùng), lượt sau quét lại: ${t.boQua}`);
+      continue;
     }
+    const { k, khac } = t;
     if (k.loai === "het_han") {
       // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu). Từng ⚠️: còn lỗi/sửa-trễ → ⌛, nay im → dọn.
       if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(item);
@@ -954,24 +994,12 @@ async function scanPhase() {
         if (link) rt = route(item, p, link); // dựng lại dòng kèm link Drive
       } catch (e) { logLine(`  ⚠️ Lưu Drive lỗi (vẫn ghi sổ, link trống): ${e?.message ?? e}`); }
     }
-    // Khóa gom = book + tab: 1 file giờ ghi được vào 2 tab trong CÙNG một lần chạy (kênh chi Hiền có cả
-    // khoản có HĐ lẫn không HĐ). Gom theo book thôi là trộn 2 tab vào 1 commit → ghi sai sổ.
-    const key = `${rt.book}|${rt.tab}`;
-    (perBook[key] ||= { book: rt.book, tab: rt.tab, rows: [], msgIds: [], reactions: [] });
-    perBook[key].rows.push(rt.row); perBook[key].msgIds.push(item.id);
-    // React gom THEO CÙNG KHÓA với rows: ✅ chỉ được thả SAU khi commit của đúng khóa này thành công.
-    // Bất biến: ✅ = đã ghi sổ. Gom toàn cục là nói dối khi 1 trong 2 commit của cùng file hỏng.
-    perBook[key].reactions.push({ channelId: item.channelId, id: item.id, emoji: rt.emoji, wasRepped: item.wasRepped, repMsgId: item.repMsgId });
-    // Ghi nhờ trả lời "khác": trả lời đó cũng vào _state + ✅ CÙNG commit — chưa ghi được tin gốc thì trả lời không được ✅.
-    if (khac) {
-      perBook[key].msgIds.push(khac.id);
-      perBook[key].reactions.push({ channelId: khac.channelId, id: khac.id, emoji: "✅", wasRepped: khac.wasRepped, repMsgId: khac.repMsgId });
-    }
+    xepHang(perBook, item, rt, khac);
     writeCount++;
     logLine(`  ${rt.emoji} ${rt.summary}  [${item.channel}/${item.author}]${khac ? ` — nghi trùng nhưng tác giả trả lời "khác" (${khac.id})` : ""}`);
   }
 
-  logLine(`Kết quả: ${writeCount} ghi · ${manualCount} cần xử lý tay · ${chatSkip} bỏ qua (không phải giao dịch)${proofs.length ? ` · ${proofs.length} reply chứng từ` : ""}${staleClears.length ? ` · ${staleClears.length} dọn báo sai (nay im lặng)` : ""}${expiredWarns.length ? ` · ${expiredWarns.length} hết hạn (⌛)` : ""}${xBoQua.length ? ` · ${xBoQua.length} thiếu ảnh (📷)` : ""}.`);
+  logLine(`Kết quả: ${writeCount} ghi · ${manualCount} cần xử lý tay · ${chatSkip} bỏ qua (không phải giao dịch)${proofs.length ? ` · ${proofs.length} reply chứng từ` : ""}${staleClears.length ? ` · ${staleClears.length} dọn báo sai (nay im lặng)` : ""}${expiredWarns.length ? ` · ${expiredWarns.length} hết hạn (⌛)` : ""}${xBoQua.length ? ` · ${xBoQua.length} thiếu ảnh (📷)` : ""}${loiDocSo ? ` · ${loiDocSo} bỏ qua (lỗi đọc sổ)` : ""}.`);
 
   // ── Pha đính ảnh chứng từ từ reply của người thanh toán vào folder giao dịch GỐC ──
   // Reply KHÔNG tạo dòng sổ. Ảnh vào đúng folder giao dịch gốc (định vị theo msgId gốc, tên ảnh theo id
@@ -1055,7 +1083,7 @@ async function scanPhase() {
         try { await deleteMessage(w.channelId, w.repMsgId); }
         catch (e) { logLine(`✗ xoá rep cũ ${w.repMsgId} (tin ${w.id}): ${e.message}`); }
       }
-      const repMsgId = await reply(w.channelId, w.id, repText(w.authorId, EXPIRED_MARKER));
+      const repMsgId = await reply(w.channelId, w.id, repHetHan(w.authorId, w.repReason));
       await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: EXPIRED_MARKER }]);
       logLine(`  ⌛ hết hạn ${w.id} (${w.author}) → gỡ ⚠️, dán ⌛, đổi rep "quá hạn"`);
     } catch (e) { logLine(`✗ đổi rep hết hạn ${w.id}: ${e.message}`); }
@@ -1116,7 +1144,9 @@ async function scanPhase() {
       }
       // Lưu id tin rep + LÝ DO ngay cạnh msgId: id để xoá đúng tin về sau, lý do để lượt sau biết có đổi.
       const repMsgId = await reply(w.channelId, w.id, repText(w.authorId, w.reason));
-      await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: w.reason }]);
+      // Nhắc lại cùng lý do → giữ dấu "đã xét ảnh" (không thì quét bù lại đưa tin cho Bắp xem ảnh lần nữa).
+      const luu = !reasonChanged && String(w.repReason || "").endsWith(DA_XET_ANH) ? w.reason + DA_XET_ANH : w.reason;
+      await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: luu }]);
       logLine(`  ✉️ ${reasonChanged ? "rep" : "nhắc lại"} ${w.id}${w.wasRepped && reasonChanged ? " (lý do đổi)" : ""}${repMsgId ? ` → tin rep ${repMsgId}` : " (không lấy được id tin rep — sẽ không xoá được tự động)"}`);
     } catch (e) { logLine(`✗ rep ${w.id}: ${e.message}`); }
   }

@@ -39,7 +39,7 @@ Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
 | `khai mâu thuẫn` | Tin vừa ghi *tiền mặt* vừa ghi *có hóa đơn* — bot không biết trừ quỹ nào. Khoản **có** hóa đơn → ghi `có hóa đơn`. Khoản **không** có → bỏ trống. |
 | `hóa đơn khai chưa rõ` | Tin có nhắc *hóa đơn* nhưng không rõ là **có** hay **không** — bot không đoán. Khoản **có** hóa đơn → ghi đúng cụm `có hóa đơn`. Khoản **không** có → đừng nhắc chữ `hóa đơn`, hoặc ghi `không có hóa đơn`. |
 | `thấy` | Mỗi tin chỉ 1 khoản. Nếu là **một** khoản gồm nhiều phần, thêm `tổng <số>`. VD: `Lắp máy 300k công + 100k van, tổng 400k` |
-| `không thấy số tiền` | Bot **không đọc ảnh** — số tiền phải gõ bằng chữ, có `đ` hoặc `k`. VD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua. |
+| `không thấy số tiền` | Bắp chỉ đọc số tiền từ ảnh khi rõ ràng — tốt nhất gõ số tiền vào tin, có `đ` hoặc `k`. VD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua. |
 | `thiếu nội dung` | Tin này **chỉ có số tiền**, chưa có nội dung khoản. Gõ **nội dung + số tiền trong CÙNG một tin** (đừng tách rời). VD: `vật tư van giảm áp 3c 210k` |
 | `nghi trùng` | Sổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: <phần sau `đã có dòng` trong `reason`>. Đúng là khoản **khác** → trả lời tin này đúng một chữ `khác`, bot sẽ ghi. Là gửi lại cùng khoản → sửa tin, thêm chữ `không ghi sổ` để bot gỡ nhắc. (Lệnh không thêm câu "Sửa thẳng tin này…" cho lý do này.) |
 | lý do khác | Chép nguyên `reason`. |
@@ -74,7 +74,8 @@ Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đ�
 Chỉ ca này (Dũng chốt 2026-10-14). Không đọc ảnh cho lý do khác, và không dùng ảnh để đổi quỹ, thu/chi, hoá đơn, ngày hay diễn giải.
 - `xem_tin_quy` trả `nhac` với `reason` bắt đầu bằng `không thấy số tiền`, tin có ảnh → `xem_anh_quy(chat_id, message_id)`.
 - Chỉ ghi khi THẤY RÕ tổng tiền phải trả trên hoá đơn/chứng từ: một con số in sẵn (vd dòng tổng thanh toán), không phải cộng/suy từ nhiều dòng, không phải đơn giá hay tiền một mục → `ghi_tin_quy(chat_id, message_id, so_tien_anh: <số nguyên VND>)`. Lệnh chỉ thay số tiền; mọi thứ khác bộ máy đọc từ chữ; Ghi chú tự nối `Bắp đọc từ ảnh: <số>đ`. Lệnh ghi xong tự thả ✅, gỡ ⚠️ và xoá lời nhắc cũ của bot.
-- Nhiều số khả dĩ, ảnh mờ/bị che, không phải hoá đơn/chứng từ, hay `xem_anh_quy` không trả ảnh nào → nhắc như cũ (`nhac_sua_quy`, dòng `không thấy số tiền`).
+- Chữ của tin có số trơn (≥ 4 chữ số, vd `500000`) khác số trên ảnh → không truyền `so_tien_anh` (lệnh cũng từ chối: `số trong chữ khác số đọc từ ảnh`); nhắc như cũ.
+- Nhiều số khả dĩ, ảnh mờ/bị che, không phải hoá đơn/chứng từ, hay `xem_anh_quy` không trả ảnh nào → nhắc như cũ (`nhac_sua_quy`, dòng `không thấy số tiền`). Đã xem ảnh rồi nhắc thì lệnh tự ghi nhận "đã xét ảnh" — tin đó không vào lại danh sách `ca_thieu_so_tien` (mỗi tin chỉ xét ảnh một lần).
 - Số trên ảnh trùng một dòng đã ghi trong sổ → lệnh tự ĐÓNG tin (đánh dấu đã xử lý, không ghi dòng, không ✅, gỡ ⚠️ + lời nhắc cũ, một câu trả lời) và trả `đã đóng: …` → xong, không viết gì thêm.
 - Lệnh từ chối (`không ghi được …`) → `nhac_sua_quy` theo bảng "Lời nhắc", dựa trên lý do sau dấu `:` cuối (vd `hóa đơn khai chưa rõ…`). Lệnh trả `đã nhắc rồi` → xong.
 

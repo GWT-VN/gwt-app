@@ -233,7 +233,9 @@ test('discord.layTin: 404 → null, đúng đường REST; layGanDay đòi mản
 const FPT = 'Thanh toán cước mạng FPT tháng 9.2026 kho Nguyễn Xiển'
 const KHONG_SO = "không thấy số tiền — thêm 'đ' hoặc dấu chấm ngăn nghìn (vd 720.000đ)"
 // Dòng sổ của tin MỚI 54.194đ (đã ghi hôm sau) — cùng người, cùng số tiền, ngày gần, diễn giải gõ khác chút.
-const DONG_FPT = { tab: 'Sổ tiền mặt', ngay: '13/10/2026', dienGiai: 'Cước mạng FPT T9 kho Nguyễn Xiển', nguoi: 'a', thu: 0, chi: 54194 }
+// R1 (fix round 2): gõ lại NGẮN, khác hẳn chữ tin cũ — luật "tin gửi lại" không xét diễn giải nên vẫn bắt.
+const DONG_FPT = { tab: 'Sổ tiền mặt', ngay: '13/10/2026', dienGiai: 'Thanh toán FPT T9', nguoi: 'a', thu: 0, chi: 54194 }
+const GIU = () => new Map([[ID, { repMsgId: '555', reason: KHONG_SO }]]) // tin cũ đã bị ⚠️ "không thấy số tiền"
 test('so_tien_anh: tin "không thấy số tiền" + ảnh → ghi đúng bộ máy từ chữ, chỉ thay số tiền; Ghi chú "Bắp đọc từ ảnh"; dọn ⚠️ + lời nhắc cũ của bot', async () => {
   const t = moi(tin(FPT), { rep: new Map([[ID, { repMsgId: '555', reason: KHONG_SO }]]) })
   assert.equal((await t.s.xem(KCHI, ID)).reason, KHONG_SO)
@@ -262,11 +264,24 @@ test('so_tien_anh nháp: DM "Sẽ ghi (Bắp đọc số tiền từ ảnh)" d�
     dien_giai: FPT, ngay: '12/10/2026', ghi_chu: 'Bắp đọc từ ảnh: 54.194đ', doc_anh: true, tin: undefined })
   assert.equal(t.goi.length + t.anh.length, 0)
 })
-test('FPT thật: tin mới 54.194đ đã ghi → sửa tin cũ thêm 54.194đ ⇒ xem "nghi trùng", ghi từ chối; đọc ảnh ra 54.194đ cũng từ chối', async () => {
-  const sua = moi(tin(`${FPT} 54.194đ`), { dongSo: [DONG_FPT] })
+test('FPT thật: tin mới 54.194đ đã ghi (gõ ngắn "Thanh toán FPT T9") → sửa tin cũ (đã ⚠️) thêm 54.194đ ⇒ "nghi trùng", ghi từ chối', async () => {
+  const sua = moi(tin(`${FPT} 54.194đ`), { dongSo: [DONG_FPT], rep: GIU() })
   const x = await sua.s.xem(KCHI, ID)
-  assert.deepEqual([x.ket_qua, x.reason], ['nhac', 'nghi trùng: đã có dòng 13/10/2026 · Cước mạng FPT T9 kho Nguyễn Xiển · 54.194đ'])
+  assert.deepEqual([x.ket_qua, x.reason], ['nhac', 'nghi trùng: đã có dòng 13/10/2026 · Thanh toán FPT T9 · 54.194đ'])
   await assert.rejects(sua.s.ghi(KCHI, ID), /không ghi được.*nghi trùng/); assert.equal(sua.goi.length + sua.anh.length, 0)
+  // cùng tin nhưng CHƯA từng bị giữ (tin mới) → luật gửi đúp: khác diễn giải → ghi
+  assert.equal((await moi(tin(`${FPT} 54.194đ`), { dongSo: [DONG_FPT] }).s.xem(KCHI, ID)).ket_qua, 'ghi')
+})
+test('R1 (b) gửi đúp: tin mới cùng người/số/hướng/ngày + diễn giải bằng nhau (bỏ dấu, hoa, cách) → nghi trùng; khác ngày → ghi', async () => {
+  const d = { tab: 'Sổ tiền mặt', ngay: '12/10/2026', dienGiai: 'Mua mực in', nguoi: 'a', thu: 0, chi: 350000 }
+  assert.match((await moi(tin('MUA  muc in 350k'), { dongSo: [d] }).s.xem(KCHI, ID)).reason, /^nghi trùng: đã có dòng 12\/10\/2026 · Mua mực in · 350\.000đ/)
+  assert.equal((await moi(tin('Mua mực in 350k'), { dongSo: [{ ...d, ngay: '11/10/2026' }] }).s.xem(KCHI, ID)).ket_qua, 'ghi')
+})
+test('R3: so_tien_anh khác số trơn ≥ 4 chữ số trong chữ → từ chối "số trong chữ khác số đọc từ ảnh", 0 ghi; bằng → ghi', async () => {
+  const t = moi(tin('Tạm ứng 500000 cho anh Hùng'))
+  await assert.rejects(t.s.ghi(KCHI, ID, { soTienAnh: 5000000 }), /không ghi được.*số trong chữ khác số đọc từ ảnh/)
+  assert.equal(t.goi.length + t.anh.length, 0)
+  const t2 = moi(tin('Tạm ứng 500000 cho anh Hùng')); await t2.s.ghi(KCHI, ID, { soTienAnh: 500000 }); assert.equal(t2.goi[0][5], 500000)
 })
 // Fix round 1 (controller, Dũng 2026-10-14): ảnh đọc ra khoản ĐÃ ghi → ĐÓNG tin (đã xử lý, 0 dòng), không nhắc lại mỗi 20:30.
 test('FPT thật, đường ảnh: tin cũ không số + ảnh đọc 54.194 trùng dòng 13/10 → đóng: _state 0 dòng, gỡ ⚠️ + xoá lời nhắc cũ, 1 trả lời, KHÔNG ✅, _rep "trùng khoản đã ghi"', async () => {
@@ -275,7 +290,7 @@ test('FPT thật, đường ảnh: tin cũ không số + ảnh đọc 54.194 tr�
   const ten = (g) => (g[0] === 'commit' || g[0] === 'markRepped' ? g[0] : g[0] === 'xoa' ? `xoa ${g[2]}` : g[0] === 'reply' ? 'reply' : `${g[0]} ${g[3]}`)
   assert.deepEqual(t.goi.map(ten), ['commit', 'unreact ⚠️', 'xoa 555', 'reply', 'markRepped'])
   assert.deepEqual(t.goi[0].slice(1, 4), ['Sổ tiền mặt', undefined, [ID]]) // commit rows rỗng — chỉ _state
-  assert.equal(t.goi[3][3], '<@7> Khoản này trùng dòng 13/10/2026 «Cước mạng FPT T9 kho Nguyễn Xiển» 54.194đ đã ghi trong sổ — Bắp không ghi thêm. Nếu đây là khoản KHÁC, gửi tin mới có gõ số tiền.')
+  assert.equal(t.goi[3][3], '<@7> Khoản này trùng dòng 13/10/2026 «Thanh toán FPT T9» 54.194đ đã ghi trong sổ — Bắp không ghi thêm. Nếu đây là khoản KHÁC, gửi tin mới có gõ số tiền.')
   assert.deepEqual(t.goi[3][4], { mentions: ['7'] })
   assert.deepEqual(t.goi[4][1], [{ msgId: ID, repMsgId: '777', reason: 'trùng khoản đã ghi' }])
   assert.ok(!t.goi.some((g) => g[0] === 'react')); assert.equal(t.anh.length, 0) // không ✅, không lưu Drive
@@ -285,11 +300,11 @@ test('FPT thật, đường ảnh: tin cũ không số + ảnh đọc 54.194 tr�
   assert.equal((await t.s.xem(KCHI, ID)).ket_qua, 'da_xu_ly')
 })
 test('đóng trùng: nháp → DM "Sẽ đóng (trùng khoản đã ghi)" dữ liệu, 0 ghi; trả lời hỏng → vẫn đóng (đã _state), báo lưu ý', async () => {
-  const n = moi(tin(FPT), { dongSo: [DONG_FPT], che_do: 'nhap' })
+  const n = moi(tin(FPT), { dongSo: [DONG_FPT], rep: GIU(), che_do: 'nhap' })
   const { nhap } = await n.s.ghi(KCHI, ID, { soTienAnh: 54194 })
-  assert.deepEqual({ ...nhap, tin: undefined }, { viec: 'dong_trung', ngay: '13/10/2026', dien_giai: 'Cước mạng FPT T9 kho Nguyễn Xiển', tien: '54.194đ', tin: undefined })
+  assert.deepEqual({ ...nhap, tin: undefined }, { viec: 'dong_trung', ngay: '13/10/2026', dien_giai: 'Thanh toán FPT T9', tien: '54.194đ', tin: undefined })
   assert.equal(n.goi.length + n.anh.length, 0)
-  const t = moi(tin(FPT), { dongSo: [DONG_FPT], repId: new Error('429') })
+  const t = moi(tin(FPT), { dongSo: [DONG_FPT], rep: GIU(), repId: new Error('429') })
   assert.match(await t.s.ghi(KCHI, ID, { soTienAnh: 54194 }), /^đã đóng: .*lưu ý: trả lời lỗi/)
   assert.equal(t.goi[0][0], 'commit'); assert.ok(!t.goi.some((g) => g[0] === 'react'))
 })
@@ -303,18 +318,19 @@ test('đọc dòng sổ hỏng → ghi ném (không ghi khi chưa kiểm đượ
   await assert.rejects(t.s.ghi(KCHI, ID), /Sheets 503/); assert.equal(t.goi.length + t.anh.length, 0)
 })
 test('nhac nghi trùng: lời Claude, KHÔNG câu "sửa thẳng tin này"; _rep ghi đúng lý do bộ máy', async () => {
-  const t = moi(tin(`${FPT} 54.194đ`), { dongSo: [DONG_FPT] })
+  const t = moi(tin(`${FPT} 54.194đ`), { dongSo: [DONG_FPT], rep: GIU() })
   await t.s.nhac(KCHI, ID, 'Sổ đã có dòng này. Khoản khác thì trả lời `khác`.')
-  assert.equal(t.goi[1][3], '<@7> ⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng này. Khoản khác thì trả lời `khác`.')
-  assert.match(t.goi[2][1][0].reason, /^nghi trùng: đã có dòng 13\/10\/2026/)
+  assert.equal(t.goi.find((g) => g[0] === 'reply')[3], '<@7> ⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng này. Khoản khác thì trả lời `khác`.')
+  assert.match(t.goi.find((g) => g[0] === 'markRepped')[1][0].reason, /^nghi trùng: đã có dòng 13\/10\/2026/)
 })
 // Trả lời "khác": tin GỐC nghi trùng + trả lời của tác giả (vào tin gốc hoặc vào lời nhắc của bot) → ghi tin gốc.
-const ID_KHAC = '1600000000000000002', ID_REP = '1600000000000000003'
+const ID_REP = '1600000000000000002', ID_KHAC = '1600000000000000003' // R6: "khác" phải SAU lời nhắc nghi trùng
+const GIU_TRUNG = (repMsgId = ID_REP) => new Map([[ID, { repMsgId, reason: 'nghi trùng: x' }]])
 const goc = (o = {}) => tin(`${FPT} 54.194đ`, { id: ID, ...o })
 const khac = (ref, o = {}) => tin('khác', { id: ID_KHAC, attachments: [], message_reference: { message_id: ref }, referenced_message: { id: ref, author: { id: '1', bot: true } }, ...o })
 test('khác → xem trả xac_nhan_khac (du_kien của tin gốc); ghi: commit dòng tin gốc + _state cả hai, dọn ⚠️/lời nhắc gốc, ✅ gốc rồi ✅ trả lời', async () => {
   for (const ref of [ID, ID_REP]) { // trả lời thẳng tin gốc · trả lời lời nhắc của bot (repMsgId trong _rep)
-    const t = moi(khac(ref), { tins: { [ID]: goc() }, dongSo: [DONG_FPT], rep: new Map([[ID, { repMsgId: ID_REP, reason: 'nghi trùng: x' }]]) })
+    const t = moi(khac(ref), { tins: { [ID]: goc() }, dongSo: [DONG_FPT], rep: GIU_TRUNG() })
     const x = await t.s.xem(KCHI, ID_KHAC)
     assert.equal(x.ket_qua, 'xac_nhan_khac'); assert.deepEqual([x.du_kien.so_tien, x.du_kien.dien_giai], [54194, FPT])
     const kq = await t.s.ghi(KCHI, ID_KHAC)
@@ -325,12 +341,15 @@ test('khác → xem trả xac_nhan_khac (du_kien của tin gốc); ghi: commit d
     assert.match(kq, /^đã ghi: CHI 54\.194đ.*tác giả trả lời "khác"/)
   }
 })
-test('khác: của người khác / tin gốc không nghi trùng / tin gốc đã ghi / kèm chữ khác → không phải xác nhận (im), ghi từ chối, 0 ghi', async () => {
+test('khác: người khác / gốc không trùng / gốc đã ghi / kèm chữ khác / TRƯỚC lời nhắc (R6) / gốc chưa từng nhắc nghi trùng → im, ghi từ chối, 0 ghi', async () => {
+  const o = { tins: { [ID]: goc() }, dongSo: [DONG_FPT], rep: GIU_TRUNG() }
   const ca = [
-    [khac(ID, { author: { id: '8', username: 'b' } }), { tins: { [ID]: goc() }, dongSo: [DONG_FPT] }],
-    [khac(ID), { tins: { [ID]: goc() }, dongSo: [] }],
-    [khac(ID), { tins: { [ID]: goc() }, dongSo: [DONG_FPT], seen: [ID] }],
-    [khac(ID, { content: 'khác nhé' }), { tins: { [ID]: goc() }, dongSo: [DONG_FPT] }],
+    [khac(ID, { author: { id: '8', username: 'b' } }), o],
+    [khac(ID), { ...o, dongSo: [] }],
+    [khac(ID), { ...o, seen: [ID] }],
+    [khac(ID, { content: 'khác nhé' }), o],
+    [khac(ID), { ...o, rep: GIU_TRUNG('1600000000000000004') }], // lời nhắc mới hơn trả lời
+    [khac(ID), { ...o, rep: new Map([[ID, { repMsgId: ID_REP, reason: KHONG_SO }]]) }],
   ]
   for (const [m, o] of ca) {
     const t = moi(m, o)
@@ -339,11 +358,11 @@ test('khác: của người khác / tin gốc không nghi trùng / tin gốc đ�
   }
 })
 test('khác: đọc tin gốc hỏng → ném (lượt sau), không ✅ trả lời', async () => {
-  const t = moi(khac(ID), { tins: { [ID]: new Error('layTin 500') }, dongSo: [DONG_FPT] })
+  const t = moi(khac(ID), { tins: { [ID]: new Error('layTin 500') }, dongSo: [DONG_FPT], rep: GIU_TRUNG() })
   await assert.rejects(t.s.ghi(KCHI, ID_KHAC), /layTin 500/); assert.equal(t.goi.length, 0)
 })
 test('khác nháp: DM "Sẽ ghi (tác giả trả lời khác)" với tin GỐC, 0 ghi', async () => {
-  const t = moi(khac(ID), { tins: { [ID]: goc() }, dongSo: [DONG_FPT], che_do: 'nhap' })
+  const t = moi(khac(ID), { tins: { [ID]: goc() }, dongSo: [DONG_FPT], rep: GIU_TRUNG(), che_do: 'nhap' })
   const { nhap } = await t.s.ghi(KCHI, ID_KHAC)
   assert.equal(nhap.khac, true); assert.equal(nhap.tien, '54.194đ'); assert.equal(nhap.tin.chu, `${FPT} 54.194đ`); assert.equal(t.goi.length, 0)
 })
@@ -378,4 +397,29 @@ test('đè loai (kênh Trang) cũng qua chặn ghi trùng: bản sao ghi đượ
   const t = moi(m, { dongSo: [{ tab: 'Sổ quỹ', ngay: '12/10/2026', dienGiai: 'Mua nước cho khách', nguoi: 'a', thu: 0, chi: 50000 }] })
   await assert.rejects(t.s.ghi(KTRANG, ID, { loai: 'chi', ghiChuThem: 'chi.' }), /không ghi được.*nghi trùng/)
   assert.equal(t.goi.length + t.anh.length, 0)
+})
+
+// R8 (fix round 2): "xét lại 1 lần" — Bắp đã xem ảnh rồi nhắc → _rep mang dấu " · đã xét ảnh"; quét bù ca_thieu_so_tien bỏ tin đó.
+const XET = ' · đã xét ảnh'
+const taiGia = async () => new Response(new TextEncoder().encode('anh'))
+const ANH_CDN = [{ url: 'https://cdn.discordapp.com/attachments/1/2/hd.jpg', filename: 'hd.jpg', content_type: 'image/jpeg', size: 9 }]
+test('R8: đã xem_anh_quy rồi nhac → lý do lưu kèm dấu; tin đã nhắc cùng lý do → KHÔNG đăng lại, chỉ ghi _rep kèm dấu (giữ id lời nhắc)', async () => {
+  const t = moi(tin(FPT, { attachments: ANH_CDN }), { taiAnh: taiGia, repId: '777' })
+  await t.s.anh(KCHI, ID); await t.s.nhac(KCHI, ID, 'Chưa đọc rõ số tiền trên ảnh, gõ số nhé.')
+  assert.deepEqual(t.goi.find((g) => g[0] === 'markRepped')[1], [{ msgId: ID, repMsgId: '777', reason: KHONG_SO + XET }])
+  const t2 = moi(tin(FPT, { attachments: ANH_CDN }), { taiAnh: taiGia, rep: GIU() })
+  await t2.s.anh(KCHI, ID)
+  assert.match(await t2.s.nhac(KCHI, ID, 'x'), /^đã nhắc rồi.*đã xét ảnh/)
+  assert.deepEqual(t2.goi, [['markRepped', [{ msgId: ID, repMsgId: '555', reason: KHONG_SO + XET }]]])
+  // đã có dấu → im hẳn; chưa xem ảnh → như cũ (không dấu)
+  const t3 = moi(tin(FPT, { attachments: ANH_CDN }), { taiAnh: taiGia, rep: new Map([[ID, { repMsgId: '555', reason: KHONG_SO + XET }]]) })
+  await t3.s.anh(KCHI, ID); assert.match(await t3.s.nhac(KCHI, ID, 'x'), /^đã nhắc rồi/); assert.deepEqual(t3.goi, [])
+  const t4 = moi(tin(FPT), { repId: '777' }); await t4.s.nhac(KCHI, ID, 'x')
+  assert.equal(t4.goi.find((g) => g[0] === 'markRepped')[1][0].reason, KHONG_SO)
+})
+test('R8: chuaXuLy({ caThieuSoTien }) bỏ tin đã xét ảnh', async () => {
+  const m = (id) => tin(FPT, { id })
+  const rep = new Map([['2', { repMsgId: '9', reason: KHONG_SO }], ['3', { repMsgId: '9', reason: KHONG_SO + XET }]])
+  const t = moi(null, { rep, ganDay: { [KCHI]: [m('2'), m('3')] } })
+  assert.deepEqual(await t.s.chuaXuLy({ caThieuSoTien: true }), { ds: [{ chat_id: KCHI, message_id: '2' }], loi: [] })
 })

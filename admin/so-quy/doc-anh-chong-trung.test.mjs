@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 process.env.DISCORD_BOT_TOKEN ||= 'gia'
-const { quyetDinh, parseEntry, giongDienGiai, chanTrung, laChuKhac, xacNhanKhac, repText, REP_TAIL, NGHI_TRUNG } =
+const { quyetDinh, parseEntry, chanTrung, laChuKhac, xacNhanKhac, repText, repHetHan, nenRep, taoChanTrungLuot, xepHang, REP_TAIL, NGHI_TRUNG, DA_XET_ANH } =
   await import('../bo-may/xet-duyet-chi-phi/scanner.mjs')
 const { dongSoTuO } = await import('../bo-may/xet-duyet-chi-phi/books.mjs')
 
@@ -41,60 +41,127 @@ test('ảnh: soTienAnh không đổi ca nào khác — có số trong chữ, kh�
   assert.match(parseEntry(it({ content: '' }), { soTienAnh: 54194 }).reason, /^thiếu nội dung/)
 })
 
-// ── (B) chặn ghi trùng ──
-test('giongDienGiai: tỉ lệ từ chung (Jaccard) sau khi bỏ dấu, bỏ số, bỏ từ 1 chữ', () => {
-  assert.equal(giongDienGiai(FPT, FPT), 1)
-  assert.equal(giongDienGiai('Thanh toán cước mạng FPT tháng 9', 'thanh toan cuoc mang fpt thang 10'), 1)
-  assert.ok(giongDienGiai(FPT, 'Cước mạng FPT T9 kho Nguyễn Xiển') >= 0.6) // 6/9
-  assert.equal(giongDienGiai('Ship hàng cho khách Hà Đông', 'Ship hàng cho khách Cầu Giấy'), 0.5) // 4/8 — dưới ngưỡng
-  assert.equal(giongDienGiai('T9', 'T10'), 0); assert.equal(giongDienGiai('', 'x y'), 0)
+// R3 (fix round 2): số trơn ≥ 4 chữ số trong chữ phải BẰNG số đọc từ ảnh.
+test('ảnh: chữ có số trơn ≥ 4 chữ số khác số trên ảnh → không ghi ("số trong chữ khác số đọc từ ảnh"); bằng → ghi; năm/ngày không tính', () => {
+  const k = quyetDinh(it({ content: 'Tạm ứng 500000 cho anh Hùng' }), { ...P, soTienAnh: 5000000 })
+  assert.equal(k.loai, 'nhac'); assert.match(k.reason, /^số trong chữ khác số đọc từ ảnh/)
+  assert.equal(quyetDinh(it({ content: 'Tạm ứng 500000 cho anh Hùng' }), { ...P, soTienAnh: 500000 }).loai, 'ghi')
+  assert.equal(quyetDinh(it({ content: 'Cước FPT, sđt 0912345678' }), { ...P, soTienAnh: 54194 }).loai, 'nhac')
+  for (const c of [FPT, 'Cước FPT tháng 9 năm 2026', 'Cước FPT T9/2026 kho 3']) assert.equal(quyetDinh(it({ content: c }), { ...P, soTienAnh: 54194 }).loai, 'ghi', c)
 })
+
+// ── (B) chặn ghi trùng — R1 (fix round 2): theo TIN GỬI LẠI, không theo độ giống ──
 const dong = (o) => ({ tab: 'Sổ tiền mặt', ngay: '13/10/2026', dienGiai: FPT, nguoi: 'Chị Hiền', thu: 0, chi: 54194, ...o })
 const ghi = (content, o = {}) => quyetDinh(it({ content, date: '2026-10-12', ...o }), P)
-test('FPT thật: tin mới 54.194đ đã ghi; sửa tin cũ thêm 54.194đ → nghi trùng (lý do kèm ngày · diễn giải · số tiền)', () => {
-  const k = chanTrung(ghi(`${FPT} 54.194đ`), [dong()])
-  assert.deepEqual(k, { loai: 'nhac', reason: `nghi trùng: đã có dòng 13/10/2026 · ${FPT} · 54.194đ` })
-  assert.ok(k.reason.startsWith(NGHI_TRUNG))
-  // đường đọc ảnh cũng bị chặn y vậy
-  assert.equal(chanTrung(quyetDinh(it({ content: FPT }), { ...P, soTienAnh: 54194 }), [dong({ dienGiai: 'Cước mạng FPT T9 kho Nguyễn Xiển' })]).loai, 'nhac')
-  // tab khác cùng sổ (tạm ứng) vẫn tính
-  assert.equal(chanTrung(ghi(`${FPT} 54.194đ`), [dong({ tab: 'Sổ tạm ứng' })]).loai, 'nhac')
-})
-test('ship 31k hai lần khác nội dung → KHÔNG nghi trùng; lệch một điều kiện → không nghi trùng', () => {
-  const k = ghi('Ship hàng cho khách Hà Đông 31k')
-  assert.equal(chanTrung(k, [dong({ dienGiai: 'Ship hàng cho khách Cầu Giấy', chi: 31000 })]), k)
-  assert.equal(chanTrung(ghi('Ship đơn Shopee chị Lan 31k'), [dong({ dienGiai: 'Mua băng dính', chi: 31000 })]).loai, 'ghi')
+const GIU = { giu: true }
+test('(a) tin từng bị giữ (có _rep): cùng người + số + hướng, dòng ngày từ ngày tin tới +7 → trùng, KHÔNG xét diễn giải (FPT gõ lại ngắn)', () => {
+  for (const d of ['Thanh toán FPT T9', 'Cước mạng FPT', 'Cước internet FPT kho NX', 'x'])
+    assert.deepEqual(chanTrung(ghi(`${FPT} 54.194đ`), [dong({ dienGiai: d })], GIU), { loai: 'nhac', reason: `nghi trùng: đã có dòng 13/10/2026 · ${d} · 54.194đ` })
   const fpt = ghi(`${FPT} 54.194đ`)
-  for (const d of [dong({ chi: 54195 }), dong({ nguoi: 'Chị Trang' }), dong({ chi: 0, thu: 54194 }), dong({ ngay: '04/10/2026' }), dong({ ngay: '20/10/2026' }), dong({ ngay: '' })])
-    assert.equal(chanTrung(fpt, [d]), fpt, JSON.stringify(d))
-  assert.equal(chanTrung(fpt, [dong({ ngay: '05/10/2026' }), dong({ ngay: '19/10/2026' })]).loai, 'nhac') // đúng 7 ngày vẫn tính
-  // dòng $ (memo, amount 0) và verdict không phải ghi → không đụng
+  assert.equal(chanTrung(fpt, [dong({ ngay: '12/10/2026' })], GIU).loai, 'nhac') // cùng ngày
+  assert.equal(chanTrung(fpt, [dong({ ngay: '19/10/2026' })], GIU).loai, 'nhac') // +7
+  for (const d of [dong({ ngay: '11/10/2026' }), dong({ ngay: '20/10/2026' }), dong({ chi: 54195 }), dong({ nguoi: 'Chị Trang' }), dong({ chi: 0, thu: 54194 }), dong({ ngay: '' }), dong({ tab: 'Sổ tạm ứng', chi: 1 })])
+    assert.equal(chanTrung(fpt, [d], GIU), fpt, JSON.stringify(d))
+  // đường ảnh: tin cũ không số, ảnh đọc 54.194 → (a)
+  assert.equal(chanTrung(quyetDinh(it({ content: FPT }), { ...P, soTienAnh: 54194 }), [dong({ dienGiai: 'Thanh toán FPT T9', tab: 'Sổ tạm ứng' })], GIU).loai, 'nhac')
+})
+test('(b) tin MỚI: chỉ trùng khi cùng người + số + hướng + CÙNG ngày + diễn giải BẰNG nhau (bỏ dấu/cách/hoa) — gửi đúp', () => {
+  assert.equal(chanTrung(ghi('Mua mực in 350k'), [dong({ ngay: '12/10/2026', dienGiai: 'Mua mực in', chi: 350000 })]).loai, 'nhac')
+  assert.equal(chanTrung(ghi('MUA  muc in 350k'), [dong({ ngay: '12/10/2026', dienGiai: 'Mua mực in', chi: 350000 })]).loai, 'nhac')
+  assert.equal(chanTrung(ghi('Mua mực in 350k'), [dong({ ngay: '13/10/2026', dienGiai: 'Mua mực in', chi: 350000 })]).loai, 'ghi') // khác ngày
+  // Dương tính giả của review (cùng người, cùng số, cùng ngày) — tất cả phải QUA
+  const ca = [['Tạm ứng lương anh Hùng 2tr', 'Tạm ứng lương anh Tuấn'], ['Ứng lương cho Hùng 2tr', 'Ứng lương cho Tuấn'], ['Ship đơn cho khách Linh 2tr', 'Ship đơn cho khách Hùng'],
+    ['Vật tư lắp máy lọc nước nhà anh Nam 2tr', 'Vật tư lắp máy lọc nước nhà chị Hoa'], ['Tiền điện kho NX T9 2tr', 'Tiền nước kho NX T9'], ['Cước FPT tháng 9 2tr', 'Cước FPT tháng 10'],
+    ['Ship hàng cho khách Hà Đông 2tr', 'Ship hàng cho khách Cầu Giấy']]
+  for (const [moi, cu] of ca) { const k = ghi(moi); assert.equal(chanTrung(k, [dong({ ngay: '12/10/2026', dienGiai: cu, chi: 2000000 })]), k, moi) }
+  // việc lặp lại thật ngày khác: đổ xăng / gửi xe / phí chuyển khoản / văn phòng phẩm hôm qua và hôm nay
+  for (const d of ['Đổ xăng', 'Gửi xe kho NX', 'Phí chuyển khoản', 'Mua văn phòng phẩm']) { const k = ghi(`${d} 100k`); assert.equal(chanTrung(k, [dong({ ngay: '11/10/2026', dienGiai: d, chi: 100000 })]), k, d) }
+  // dòng $ (amount 0) và verdict không phải ghi → không đụng
   const usd = quyetDinh(it({ cfg: TRANG, book: 'trang', content: 'chi Gói Pro $20' }), P)
-  assert.equal(chanTrung(usd, [dong({ chi: 0, dienGiai: 'Gói Pro', nguoi: 'Thanh Hiền' })]), usd)
-  const nhac = ghi('Mua mực 350k hóa đơn'); assert.equal(chanTrung(nhac, [dong()]), nhac)
+  assert.equal(chanTrung(usd, [dong({ ngay: '12/10/2026', chi: 0, dienGiai: 'Gói Pro' })], GIU), usd)
+  const nhac = ghi('Mua mực 350k hóa đơn'); assert.equal(chanTrung(nhac, [dong()], GIU), nhac)
 })
 test('dòng trùng chọn dòng ĐẦU TIÊN khớp (lý do ổn định giữa các lượt — nenRep so lý do)', () => {
-  const k = chanTrung(ghi(`${FPT} 54.194đ`), [dong({ ngay: '11/10/2026' }), dong()])
-  assert.match(k.reason, /11\/10\/2026/)
+  assert.match(chanTrung(ghi(`${FPT} 54.194đ`), [dong({ ngay: '14/10/2026' }), dong()], GIU).reason, /14\/10\/2026/)
 })
 test('laChuKhac: đúng một chữ "khác" (có dấu hoặc không dấu "khac"; dấu thanh khác không tính; hoa thường, dấu câu, mention) — không kèm số/ngày/chữ khác', () => {
   for (const s of ['khác', 'Khác.', 'KHÁC!', 'khac', ' khác ', '<@123456789012345678> khác']) assert.equal(laChuKhac(s), true, s)
   for (const s of ['khác 50k', 'khác ngày 6/8', 'khác nhé', 'khách', 'ok khác', 'không khác', '', 'khắc', 'khạc']) assert.equal(laChuKhac(s), false, s)
 })
-test('xacNhanKhac: trả lời "khác" của TÁC GIẢ vào tin gốc hoặc lời nhắc của bot (_rep) → map tin gốc → trả lời; người khác → bỏ', () => {
-  const goc = it({ id: '100', authorId: '7', repMsgId: '555' }), goc2 = it({ id: '200', authorId: '7' })
-  const r1 = it({ id: '101', authorId: '7', content: 'khác', replyToId: '555' }) // trả lời lời nhắc của bot
-  const r2 = it({ id: '201', authorId: '8', content: 'khác', replyToId: '200' }) // người khác
-  const r3 = it({ id: '202', authorId: '7', content: 'khác 31k', replyToId: '200' }) // kèm số tiền
-  const m = xacNhanKhac([goc, goc2, r1, r2, r3])
-  assert.deepEqual([...m.keys()], ['100']); assert.equal(m.get('100').id, '101')
-  assert.deepEqual([...xacNhanKhac([goc2, it({ id: '203', authorId: '7', content: 'Khác', replyToId: '200' })]).keys()], ['200'])
+test('xacNhanKhac (R5, R6): "khác" THUẦN (không ảnh) của TÁC GIẢ, gửi SAU lời nhắc "nghi trùng" mới nhất — vào tin gốc hoặc vào lời nhắc', () => {
+  const goc = it({ id: '100', authorId: '7', wasRepped: true, repMsgId: '150', repReason: 'nghi trùng: x' })
+  const r = (o) => it({ authorId: '7', content: 'khác', replyToId: '150', images: [], hasDirectImg: false, ...o })
+  const m = (...rs) => [...xacNhanKhac([goc, ...rs]).entries()].map(([g, x]) => [g, x.id])
+  assert.deepEqual(m(r({ id: '160' })), [['100', '160']]) // vào lời nhắc
+  assert.deepEqual(m(r({ id: '161', replyToId: '100' })), [['100', '161']]) // vào tin gốc
+  assert.deepEqual(m(r({ id: '140' })), []) // R6: trước lời nhắc
+  assert.deepEqual(m(r({ id: '162', authorId: '8' })), []) // người khác
+  assert.deepEqual(m(r({ id: '163', images: [{ url: 'x', name: 'a.jpg' }], hasDirectImg: true })), []) // R5: kèm ảnh
+  assert.deepEqual(m(r({ id: '164', content: 'khác 31k' })), [])
+  // tin gốc không có lời nhắc nghi trùng → không xác nhận được
+  assert.deepEqual([...xacNhanKhac([{ ...goc, repReason: 'không thấy số tiền — x' }, r({ id: '165', replyToId: '100' })]).keys()], [])
+  assert.deepEqual([...xacNhanKhac([{ ...goc, repMsgId: '' }, r({ id: '166', replyToId: '100' })]).keys()], [])
 })
 test('repText nghi trùng: khuôn bộ máy, nêu dòng đã có + cách xác nhận "khác"; không có câu "sửa thẳng tin này"', () => {
   const s = repText('7', `nghi trùng: đã có dòng 13/10/2026 · ${FPT} · 54.194đ`)
   assert.equal(s, `<@7> ⚠️ **Khoản này CHƯA vào sổ.**\nSổ đã có dòng cùng người, cùng số tiền, ngày gần nhau: 13/10/2026 · ${FPT} · 54.194đ.\n` +
     'Đúng là khoản **khác** → trả lời tin này đúng một chữ `khác`, bot sẽ ghi.\nLà gửi lại cùng khoản → sửa tin, thêm chữ `không ghi sổ` để bot gỡ nhắc.')
   assert.ok(!s.includes(REP_TAIL.trim()))
+})
+test('R9: lời nhắc "không thấy số tiền" nói Bắp chỉ đọc ảnh khi rõ ràng (bỏ "không đọc ảnh")', () => {
+  const s = repText('7', "không thấy số tiền — thêm 'đ' hoặc dấu chấm ngăn nghìn (vd 720.000đ)")
+  assert.match(s, /Bắp chỉ đọc số tiền từ ảnh khi rõ ràng — tốt nhất gõ số tiền vào tin/); assert.doesNotMatch(s, /không đọc ảnh/)
+  assert.ok(s.endsWith(REP_TAIL))
+})
+test('R2: ⌛ của tin giữ vì "nghi trùng" KHÔNG mời gửi lại; lý do khác giữ mẫu cũ', () => {
+  assert.equal(repHetHan('7', 'nghi trùng: đã có dòng 13/10/2026 · x · 54.194đ'),
+    '<@7> ⌛ Khoản này đã quá hạn và được coi là TRÙNG với dòng đã ghi — không ghi thêm. Nếu đúng là khoản khác, báo chị Hiền ghi tay.')
+  assert.equal(repHetHan('7', 'hóa đơn khai chưa rõ: x'), repText('7', 'quá hạn sửa'))
+  assert.equal(repHetHan('7', ''), repText('7', 'quá hạn sửa'))
+})
+test('R8: nenRep so lý do đã bỏ dấu "đã xét ảnh" — cùng lý do + dấu không rep lại', () => {
+  const r = "không thấy số tiền — thêm 'đ' hoặc dấu chấm ngăn nghìn (vd 720.000đ)"
+  assert.equal(DA_XET_ANH, ' · đã xét ảnh')
+  assert.equal(nenRep({ wasRepped: true, repReason: r + DA_XET_ANH, reason: r }), false)
+  assert.equal(nenRep({ wasRepped: true, repReason: r, reason: r }), false)
+  assert.equal(nenRep({ wasRepped: true, repReason: 'hóa đơn khai chưa rõ' + DA_XET_ANH, reason: r }), true)
+})
+
+// ── R4: nối scanPhase — bộ nhớ đệm theo sổ, lỗi đọc, khoản cùng lượt, "khác" ──
+const BOOKS_GIA = { hien: { sheetId: 'S-HIEN', tabs: { tienmat: 'Sổ tiền mặt', tamung: 'Sổ tạm ứng' } }, trang: { sheetId: 'S-TRANG', tabs: { default: 'Sổ quỹ' } } }
+test('taoChanTrungLuot: đọc MỘT lần mỗi sổ cho cả lượt; khoản vừa xếp hàng được so (gửi đúp cùng lượt bị bắt); không ghi → không đọc', async () => {
+  const doc = []
+  const xet = taoChanTrungLuot([], { books: BOOKS_GIA, docDongSo: async (...a) => { doc.push(a); return [] } })
+  const a = it({ id: '1', content: 'Mua mực in 350k' }), b = it({ id: '2', content: 'Mua mực in 350k' }), c = it({ id: '3', content: 'Mua giấy 50k' })
+  assert.equal((await xet(a, quyetDinh(a, P))).k.loai, 'ghi')
+  assert.equal((await xet(b, quyetDinh(b, P))).k.loai, 'nhac') // gửi đúp trong cùng lượt
+  assert.equal((await xet(c, quyetDinh(c, P))).k.loai, 'ghi')
+  const t = it({ id: '4', cfg: TRANG, book: 'trang', content: 'chi mua nước 50k' }); await xet(t, quyetDinh(t, P))
+  const n = it({ id: '5', content: 'Mua mực 350k hóa đơn' }); assert.equal((await xet(n, quyetDinh(n, P))).k.loai, 'nhac')
+  assert.deepEqual(doc, [['S-HIEN', ['Sổ tiền mặt', 'Sổ tạm ứng']], ['S-TRANG', ['Sổ quỹ']]])
+})
+test('taoChanTrungLuot: đọc sổ hỏng → bỏ qua mọi khoản của sổ đó (lỗi chỉ báo lần đầu), không đọc lại; sổ khác vẫn chạy', async () => {
+  let lan = 0
+  const xet = taoChanTrungLuot([], { books: BOOKS_GIA, docDongSo: async (s) => { lan++; if (s === 'S-HIEN') throw new Error('Sheets 503'); return [] } })
+  const a = it({ id: '1', content: 'Mua mực in 350k' }), b = it({ id: '2', content: 'Mua giấy 50k' }), t = it({ id: '4', cfg: TRANG, book: 'trang', content: 'chi mua nước 50k' })
+  assert.deepEqual((await xet(a, quyetDinh(a, P))).boQua, 'Sheets 503')
+  assert.equal((await xet(b, quyetDinh(b, P))).boQua, true)
+  assert.equal((await xet(t, quyetDinh(t, P))).k.loai, 'ghi')
+  assert.equal(lan, 2)
+})
+test('taoChanTrungLuot + xepHang: trùng mà tác giả xác nhận "khác" → ghi; trả lời vào msgIds + ✅ CÙNG khoá sổ', async () => {
+  const goc = it({ id: '100', authorId: '7', wasRepped: true, repMsgId: '150', repReason: 'nghi trùng: x', content: 'Mua mực in 350k' })
+  const kh = it({ id: '160', authorId: '7', content: 'khác', replyToId: '150', images: [], hasDirectImg: false, channelId: KCHI })
+  const xet = taoChanTrungLuot([goc, kh], { books: BOOKS_GIA, docDongSo: async () => [dong({ ngay: '12/10/2026', dienGiai: 'Mua mực in', chi: 350000, nguoi: 'Thanh Hiền' })] })
+  const r = await xet(goc, quyetDinh(goc, P))
+  assert.equal(r.k.loai, 'ghi'); assert.equal(r.khac.id, '160')
+  const perBook = {}; xepHang(perBook, goc, r.k.rt, r.khac)
+  const d = perBook['hien|Sổ tiền mặt']
+  assert.deepEqual(d.msgIds, ['100', '160']); assert.equal(d.rows.length, 1)
+  assert.deepEqual(d.reactions.map((x) => [x.id, x.emoji]), [['100', '✅'], ['160', '✅']])
+  // không "khác" → giữ nghi trùng
+  const xet2 = taoChanTrungLuot([goc], { books: BOOKS_GIA, docDongSo: async () => [dong({ ngay: '12/10/2026', dienGiai: 'Mua mực in', chi: 350000, nguoi: 'Thanh Hiền' })] })
+  assert.match((await xet2(goc, quyetDinh(goc, P))).k.reason, /^nghi trùng/)
 })
 test('dongSoTuO: ô B..G (UNFORMATTED/SERIAL) → { ngay DD/MM/YYYY, dienGiai, nguoi, thu, chi }', () => {
   assert.deepEqual(dongSoTuO('Sổ tiền mặt', [46308, FPT, 'Chị Hiền', 'Không', '', 54194]),
