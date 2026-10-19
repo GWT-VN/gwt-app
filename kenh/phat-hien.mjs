@@ -77,12 +77,14 @@ async function lietKe(io) {
   }
   return ds
 }
-// 'co' = Bắp đọc được · 'khong' = 403/404 · null = chưa rõ (429, 5xx, lỗi mạng) → lượt này không đổi gì kênh đó.
+// kq: 'co' = Bắp đọc được · 'khong' = 403/404 · null = chưa rõ (429, 5xx, 400, lỗi mạng) → lượt này không đổi gì kênh đó.
+// ma: mã HTTP (hoặc lỗi mạng) để log/thông báo — khỏi phải đo tay bằng token khi probe lạ.
 async function doc(io, k) {
   try {
-    const r = await io.api('GET', k.kieu === 15 ? `/channels/${k.id}/threads/archived/public?limit=1` : `/channels/${k.id}/messages?limit=1`)
-    return r.status === 200 ? 'co' : r.status === 403 || r.status === 404 ? 'khong' : null
-  } catch { return null }
+    // Forum: limit=2 — archived threads trả 400 (50035 Invalid Form Body) với limit=1, limit=2 thì 200 (đo trên Mac mini 2026-10-19, S13).
+    const r = await io.api('GET', k.kieu === 15 ? `/channels/${k.id}/threads/archived/public?limit=2` : `/channels/${k.id}/messages?limit=1`)
+    return { kq: r.status === 200 ? 'co' : r.status === 403 || r.status === 404 ? 'khong' : null, ma: r.status }
+  } catch (e) { return { kq: null, ma: `lỗi mạng ${String(e?.message ?? e).slice(0, 80)}` } }
 }
 
 async function bao(io, noiDung) {
@@ -144,9 +146,14 @@ export async function chay(io, { dry = false } = {}) {
 async function quet(io, boHan, lam) {
   const ds = await lietKe(io), thuMuc = dsThuMuc(io)
   const song = new Set([...thuMuc].filter(([id, daGo]) => !daGo && !boHan.has(id)).map(([id]) => id))
+  const xet = async (k) => {
+    const { kq, ma } = await doc(io, k)
+    if (kq === null) io.log({ ts: new Date().toISOString(), viec: 'chua-ro', kenh: k.id, ma })
+    return kq
+  }
   for (const [id, daGo] of thuMuc) {
     if (boHan.has(id)) continue
-    const k = ds.get(id), kq = k ? await doc(io, k) : 'khong' // không còn trong server = kênh bị xoá / Bắp bị gỡ khỏi server
+    const k = ds.get(id), kq = k ? await xet(k) : 'khong' // không còn trong server = kênh bị xoá / Bắp bị gỡ khỏi server
     if (kq === 'khong' && !daGo) {
       song.delete(id)
       await lam('dung', id, async () => {
@@ -163,7 +170,7 @@ async function quet(io, boHan, lam) {
     }
   }
   for (const k of ds.values()) {
-    if (boHan.has(k.id) || thuMuc.has(k.id) || await doc(io, k) !== 'co') continue
+    if (boHan.has(k.id) || thuMuc.has(k.id) || await xet(k) !== 'co') continue
     if (song.size >= TRAN_KENH) {
       await lam('vuot-tran', k.id, async () => {
         appendFileSync(join(io.goc, 'bo-qua.txt'), `${k.id}  # vượt trần ${ngayVN()}, xoá dòng này để mở\n`)
@@ -194,8 +201,8 @@ export async function chup(io) {
   if (existsSync(f)) throw new Error(`${f} đã có — xoá file trước nếu muốn chụp lại`)
   const dong = []
   for (const k of (await lietKe(io)).values()) {
-    const kq = await doc(io, k)
-    if (kq === null) throw new Error(`chưa rõ Bắp có đọc được kênh ${k.id} (#${k.ten}) không — chạy lại sau`) // thiếu dòng = mở phiên cho kênh cũ
+    const { kq, ma } = await doc(io, k)
+    if (kq === null) throw new Error(`chưa rõ Bắp có đọc được kênh ${k.id} (#${k.ten}) không (Discord ${ma}) — chạy lại sau`) // thiếu dòng = mở phiên cho kênh cũ
     if (kq === 'co') dong.push(`${k.id}  # ${k.ten}`)
   }
   mkdirSync(io.goc, { recursive: true })

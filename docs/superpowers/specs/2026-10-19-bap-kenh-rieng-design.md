@@ -74,6 +74,11 @@ mini có thể khác bản). Chỗ nào ghi "chưa đo" phải đo ở Checklist
   theo symlink, đổi quyền file token chung (vốn đã 600) — vô hại (đọc mã).
 - **S12 GET messages** (tài liệu Discord): thiếu Read Message History thì trả 200 với 0 tin, không báo lỗi ⇒ probe 200 = có
   View Channel; phiên vẫn mở nhưng "đọc lại kênh" ra rỗng. Forum probe bằng `threads/archived/public` (cần Read Message History).
+- **S13 archived threads không nhận `limit=1`** (ĐO THẬT trên Mac mini 2026-10-19, token Bắp, kênh forum #pancake-test
+  `1560122398978613359`): `GET /channels/{id}` → 200 type 15; `/messages?limit=1` → 200; `/threads/archived/public?limit=1` →
+  **400 code 50035 Invalid Form Body**; `?limit=2` → 200. Bản đầu probe forum bằng `limit=1` → `--chup` dừng ở kênh forum
+  ("chưa rõ"), job thường bỏ qua mọi kênh forum mãi mãi. ⇒ probe forum dùng `limit=2`; probe chưa rõ ghi kèm mã HTTP (log
+  `chua-ro {kenh, ma}`, lỗi `--chup` "(Discord <mã>)") để lần sau khỏi đo tay.
 
 ## 5. Thiết kế
 
@@ -93,8 +98,8 @@ tmux, log}` để test bằng thư mục tạm + fake).
 - Chưa có `bo-qua.txt` → log `chua-chup`, không làm gì. Bỏ qua: `groups` chung + `bo-qua.txt` + khoá số của
   `admin/bo-may/xet-duyet-chi-phi/channels.json`. Đọc access.json chung lỗi → cả lượt không làm gì.
 - Liệt kê `GET /users/@me/guilds` → `GET /guilds/{g}/channels` (lỗi bất kỳ server nào → bỏ cả pha API, vì thiếu server = tưởng
-  kênh bị xoá), lọc 0/5/15. Probe: 0/5 → `messages?limit=1`; 15 → `threads/archived/public?limit=1`. 200 = đọc được; 403/404
-  = không; khác/lỗi mạng/429 = chưa rõ → không đổi gì kênh đó.
+  kênh bị xoá), lọc 0/5/15. Probe: 0/5 → `messages?limit=1`; 15 → `threads/archived/public?limit=2` (S13). 200 = đọc được; 403/404
+  = không; khác/lỗi mạng/429 = chưa rõ → không đổi gì kênh đó, log `chua-ro` kèm mã.
 - Kênh có thư mục: 403/404 hoặc không còn trong server → `.da-go` (một lần) + kill tmux + báo #ai; 200 lại → xoá `.da-go` +
   báo mở lại. Có trong nhóm bỏ qua → kill tmux, giữ dữ liệu.
 - Kênh mới đọc được: đủ `TRAN_KENH` → thêm dòng "vượt trần" vào `bo-qua.txt` + báo một lần; còn chỗ → `git init` nếu thiếu,
