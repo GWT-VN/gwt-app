@@ -25,6 +25,8 @@ function moTruong({ boQua = [BQ], kenh = [], tl = {} } = {}) {
     e.goi.push({ method, path, body })
     const key = `${method} ${path}`
     if (key in e.tl) { const v = e.tl[key]; if (v instanceof Error) throw v; return v }
+    // Như Discord thật (đo trên Mac mini 2026-10-19): archived threads không nhận limit=1.
+    if (/\/threads\/archived\/public\?limit=1$/.test(path)) return { status: 400, json: { code: 50035, message: 'Invalid Form Body' } }
     if (key === 'GET /users/@me/guilds') return { status: 200, json: [{ id: G }] }
     if (key === `GET /guilds/${G}/channels`) return { status: 200, json: e.kenh }
     return { status: 200, json: method === 'POST' ? { id: '1' } : [] } // probe mặc định: đọc được
@@ -108,6 +110,8 @@ test('429 / lỗi mạng → không đổi gì kênh đó, vẫn giữ sống tm
   e.tl[doc('1600000000000000010')] = new Error('mạng đứt')
   await chay(e.io)
   assert.ok(!existsSync(join(e.goc, MOI, '.da-go'))); assert.ok(!existsSync(join(e.goc, '1600000000000000010')))
+  assert.ok(e.logs.some((l) => l.viec === 'chua-ro' && l.kenh === MOI && l.ma === 429), 'log chưa rõ phải có mã HTTP')
+  assert.ok(e.logs.some((l) => l.viec === 'chua-ro' && l.kenh === '1600000000000000010' && /lỗi mạng mạng đứt/.test(l.ma)))
   assert.ok(e.phien.has(`kenh-bap-${MOI}`))
   e.phien.clear()
   e.tl['GET /users/@me/guilds'] = new Error('Discord sập')
@@ -143,13 +147,21 @@ test('--chup ghi đúng kênh đọc được (forum probe bằng threads), từ
   e.tl[doc(B)] = { status: 403, json: {} }
   assert.equal(await chup(e.io), 2)
   assert.equal(readFileSync(join(e.goc, 'bo-qua.txt'), 'utf8'), `${A}  # a\n${F}  # diễn-đàn\n`)
-  assert.ok(e.goi.some((g) => g.path === `/channels/${F}/threads/archived/public?limit=1`))
+  assert.ok(e.goi.some((g) => g.path === `/channels/${F}/threads/archived/public?limit=2`), 'forum probe limit=2 (limit=1 → 400)')
   assert.ok(!e.goi.some((g) => g.path.includes('1600000000000000024')), 'kênh thoại không xét')
   await assert.rejects(chup(e.io), /đã có/)
   const e2 = moTruong({ boQua: null, kenh: [k(A), k(B)] })
   e2.tl[doc(B)] = { status: 429, json: {} }
-  await assert.rejects(chup(e2.io), /chưa rõ/)
+  await assert.rejects(chup(e2.io), /chưa rõ.*\(Discord 429\)/)
   assert.ok(!existsSync(join(e2.goc, 'bo-qua.txt')))
+})
+
+test('kênh forum mới → mở phiên (probe archived threads limit=2, không kẹt 400)', async () => {
+  const F = '1560122398978613359' // #pancake-test, kênh forum làm lộ lỗi limit=1 khi --chup (2026-10-19)
+  const e = moTruong({ kenh: [k(F, 'pancake-test', 15)] })
+  await chay(e.io)
+  assert.ok(existsSync(join(e.goc, F, 'CLAUDE.md'))); assert.ok(e.phien.has(`kenh-bap-${F}`))
+  assert.ok(!e.logs.some((l) => l.viec === 'chua-ro'))
 })
 
 test('--dry: in việc sẽ làm, không ghi file, không mở/tắt tmux, không đăng', async () => {
