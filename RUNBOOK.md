@@ -183,6 +183,43 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - Quyền cần cho vai trò Bắp ở các kênh: **Create Public Threads** + **Send Messages in Threads**. Thiếu quyền thì
   lệnh báo lỗi và Bắp trả lời ngay trong kênh như cũ.
 
+## Kênh riêng (phiên theo kênh, từ 2026-10-19) — spec `docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md`
+
+Add Bắp vào một kênh MỚI của server GWT → trong ≤ 2 phút Mac mini tự mở một phiên Claude riêng cho kênh đó (cùng bot Bắp,
+nhớ + tasklist riêng), #ai có tin 🆕. Thread trong kênh dùng chung phiên của kênh. Phiên Bắp chung, phiên Admin, Pancake
+không đổi gì.
+
+- **Cài**: `zsh mac/cai-launchd.sh` (nhãn `com.gwt.bap.kenh`, mỗi 120 giây → `kenh/phat-hien.mjs`). TRƯỚC khi cài, làm một
+  lần trên màn hình Mac mini: `mkdir -p ~/Bots/bap-kenh && git init -q ~/Bots/bap-kenh` (thư mục nhà là git repo rỗng → claude
+  treo "requesting" nếu không), `cd ~/Bots/bap-kenh && claude` → "Yes, I trust this folder" → `/exit`, rồi
+  `node kenh/phat-hien.mjs --chup`.
+- **Chụp bo-qua**: `--chup` ghi `~/Bots/bap-kenh/bo-qua.txt` = mọi kênh Bắp ĐANG đọc được (dòng `<id>  # <tên>`). Chưa có
+  file này thì job KHÔNG làm gì (log `chua-chup`) — chặn chuyện mở phiên cho hơn chục kênh cũ, kể cả 4 kênh chi phí. Job còn
+  bỏ qua kênh trong `groups` của access.json chung và kênh trong `admin/bo-may/xet-duyet-chi-phi/channels.json`. Thử không
+  đụng gì: `node kenh/phat-hien.mjs --dry`.
+- **Dữ liệu một kênh**: `~/Bots/bap-kenh/<id>/` (`CLAUDE.md` tạo lúc mở, `nho.md`, `tasklist.md` — Bắp ghi qua lệnh MCP
+  `ghi_nho` / `luu_tasklist`, `huong-dan.md` chép từ `kenh/huong-dan.md` mỗi lần phiên chạy). State Discord:
+  `~/.claude/channels/discord-kenh-<id>/` (`access.json` chỉ kênh đó, `.env` là symlink tới token chung, `mcp.json`).
+- **Ai gọi được**: `kenh/nguoi-goi.json` (chỉ áp lúc mở kênh mới). Kênh đã mở: sửa `allowFrom` trong
+  `~/.claude/channels/discord-kenh-<id>/access.json` (plugin đọc lại mỗi tin).
+- **Tắt một kênh**: thêm ID vào `~/Bots/bap-kenh/bo-qua.txt` → ≤ 2 phút phiên tự dừng, giữ dữ liệu. Xoá dòng = mở lại.
+  Gỡ Bắp khỏi kênh / xoá kênh → job tự dừng phiên (marker `.da-go`), báo #ai; cấp lại quyền → tự mở lại.
+- **Tắt hẳn**: `launchctl bootout gui/$(id -u)/com.gwt.bap.kenh` RỒI
+  `tmux ls -F '#{session_name}' | grep '^kenh-bap-' | xargs -n1 tmux kill-session -t` (ngược lại thì job mở lại ngay).
+- **Kiểm sống**: `tmux ls | grep kenh-bap-`; `logs/com.gwt.bap.kenh.log` (mỗi việc 1 dòng JSON `{ts, viec, kenh}`);
+  `pgrep -fl discord-kenh`. Xem một phiên: `tmux attach -t kenh-bap-<id>` (Ctrl+B rồi D để thoát). Kẹt hỏi trust → chọn
+  trust trong đó.
+- **Tên tmux là `kenh-bap-<id>`, KHÔNG bắt đầu bằng "bap"**: tmux khớp `-t` theo tiền tố khi không có tên đúng →
+  `watchdog.sh` (`has-session -t bap`) sẽ tưởng Bắp chung còn sống, `tmux kill-session -t bap` giết nhầm phiên kênh.
+- **Trần** `TRAN_KENH = 4` phiên (`kenh/phat-hien.mjs`, chưa đo RAM). Vượt trần → kênh mới bị ghi vào bo-qua.txt
+  "vượt trần" + báo #ai một lần.
+- **Quyền Discord** cho Bắp ở kênh mới: View Channel, Send Messages, Send Messages in Threads, Read Message History, Add
+  Reactions. Job coi "đọc được" = gọi được API tin của kênh (cần View Channel); thiếu Read Message History thì phiên vẫn mở
+  nhưng "đọc lại kênh" ra rỗng (Discord trả 0 tin chứ không báo lỗi).
+- Cùng token với Bắp chung: mỗi lần một phiên khởi động là một lần IDENTIFY gateway (Discord ~1000 lần/24h/token, vượt là
+  reset token → MỌI phiên Bắp câm). `kenh/start-kenh.sh` giãn chờ tới 1 giờ khi claude thoát nhanh liên tục; thấy dòng
+  `phiên kênh … thoát` dồn dập trong `tmux attach -t kenh-bap-<id>` thì tắt kênh đó trước rồi mới tìm lỗi.
+
 ## Nhật ký
 
 `logs/` (gitignore): mỗi lần gọi công cụ một dòng `{ts, pha, tool, chat_id, message_id, ok}` hoặc `{chan: lý do}` khi bị chặn. Không có nội dung tin.

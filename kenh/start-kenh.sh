@@ -1,0 +1,42 @@
+#!/bin/zsh
+# Vòng lặp chạy phiên Bắp RIÊNG của một kênh Discord (spec docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md), BÊN
+# TRONG tmux "kenh-bap-<id>" do kenh/phat-hien.mjs mở (khuôn admin/mac/start-bot.sh). Đừng chạy tay từ SSH (Keychain).
+#   zsh kenh/start-kenh.sh <id kênh>
+# Cùng token Bắp (.env của state riêng là symlink tới ~/.claude/channels/discord/.env) nhưng DISCORD_STATE_DIR riêng →
+# access.json riêng CHỈ kênh này. Khoá quyền: --tools WebSearch+Read (Read chỉ trong thư mục kênh: ngoài cwd dontAsk từ chối),
+# --settings kenh/bot-settings.json (allow đúng Discord + 6 lệnh MCP kenh, deny như Bắp chung, hook chặn mention/file),
+# --permission-mode dontAsk VĨNH VIỄN (RUNBOOK "Luật cứng").
+ID=$1
+[[ $ID == <-> ]] || { echo "dùng: start-kenh.sh <id kênh (số)>" >&2; exit 2 }
+REPO="${0:A:h:h}"
+source "$REPO/mac/env.sh"
+# Plugin Discord ưu tiên biến môi trường thật hơn file .env → biến sót sẽ đè token/access của state riêng.
+unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE
+# BAP_REPO: hook trong kenh/bot-settings.json gọi theo biến này ($CLAUDE_PROJECT_DIR = thư mục kênh, không phải repo).
+export DISCORD_STATE_DIR="$HOME/.claude/channels/discord-kenh-$ID" BAP_REPO="$REPO"
+KD="$HOME/Bots/bap-kenh/$ID"
+[[ -d $KD && -d $DISCORD_STATE_DIR ]] || { echo "chưa mở kênh $ID (thiếu $KD hoặc $DISCORD_STATE_DIR) — để kenh/phat-hien.mjs tạo" >&2; exit 1 }
+mkdir -p "$REPO/logs"
+cd "$KD"
+# MCP kenh: sinh mỗi lần start để đường dẫn tuyệt đối luôn đúng máy. KHÔNG nạp MCP bap (Shopee) ở phiên kênh.
+print -r -- "{\"mcpServers\":{\"kenh\":{\"command\":\"node\",\"args\":[\"$REPO/shopee/mcp-kenh.mjs\"],\"env\":{\"KENH_ID\":\"$ID\",\"KENH_DIR\":\"$KD\"}}}}" > "$DISCORD_STATE_DIR/mcp.json"
+cho=15
+while true; do
+  # Hướng dẫn chung chép VÀO thư mục kênh: import ra ngoài cwd bật hộp thoại duyệt → kẹt trong tmux (S9). Chép mỗi lần để
+  # git pull xong, lần chạy lại là có bản mới.
+  cp "$REPO/kenh/huong-dan.md" "$KD/huong-dan.md"
+  # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
+  node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
+  bd=$SECONDS
+  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
+    --tools "WebSearch,Read" \
+    --settings "$REPO/kenh/bot-settings.json" \
+    --mcp-config "$DISCORD_STATE_DIR/mcp.json" \
+    --permission-mode dontAsk
+  ma=$?
+  # Giãn chờ khi claude thoát nhanh liên tục: mỗi lần chạy = 1 lần IDENTIFY gateway; Discord cho ~1000 lần/24h/TOKEN (dùng
+  # chung với Bắp chung), vượt là huỷ mọi phiên + reset token → MỌI phiên Bắp câm. Vòng 15s cố định ≈ 5760 lần/ngày (S3).
+  if (( SECONDS - bd >= 600 )); then cho=15; else (( cho = cho * 2 > 3600 ? 3600 : cho * 2 )); fi
+  echo "$(date '+%F %T') phiên kênh $ID thoát (mã $ma), chạy lại sau ${cho}s..."
+  sleep $cho
+done

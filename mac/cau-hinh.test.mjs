@@ -193,3 +193,56 @@ test('Pancake: script không git pull (spec §7), bí mật ở ENV_FILE ngoài 
   assert.match(sh, /ENV_FILE="\$HOME\/Bots\/\.secrets\/erp-pancake\.env"/)
   assert.match(sh, /scripts\/chatbot\/pancake-doc-bao\.mjs/)
 })
+
+// Phiên Bắp riêng theo kênh (spec docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md, chủ dự án chốt 2026-10-19).
+const kenhSt = JSON.parse(doc('kenh/bot-settings.json'))
+test('Kênh riêng: kenh/bot-settings.json allow ĐÚNG 10 mục, deny ⊇ deny của Bắp chung, không MCP bap', () => {
+  const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may']
+  assert.deepEqual([...kenhSt.permissions.allow].sort(), ['WebSearch', ...['reply', 'fetch_messages', 'react'].map((t) => `mcp__plugin_discord_discord__${t}`),
+    ...KENH.map((t) => `mcp__kenh__${t}`)].sort())
+  for (const d of settings.permissions.deny) assert.ok(kenhSt.permissions.deny.includes(d), `thiếu deny ${d}`)
+  assert.equal(kenhSt.permissions.defaultMode, 'dontAsk')
+  for (const k of ['enabledPlugins', 'syncClaudeAiPlugins', 'syncClaudeAiSkills', 'deniedMcpServers']) assert.deepEqual(kenhSt[k], settings[k], k)
+})
+
+test('Kênh riêng: hook gọi theo $BAP_REPO (cwd phiên là thư mục kênh), trỏ file có thật, chặn Discord fail-closed', () => {
+  const hooks = Object.entries(kenhSt.hooks).flatMap(([su, ds]) => ds.flatMap((h) => h.hooks.map((x) => ({ su, matcher: h.matcher, l: x.command }))))
+  assert.deepEqual(hooks.map((h) => h.su).sort(), Object.keys(settings.hooks).sort())
+  for (const { l } of hooks) {
+    const m = l.match(/^node "\$BAP_REPO\/(hooks\/[\w-]+\.mjs)"/)
+    assert.ok(m, `hook phải dùng $BAP_REPO: ${l}`); assert.ok(existsSync(join(GOC, m[1])), `không có file ${m[1]}`)
+  }
+  const chan = hooks.find((h) => h.su === 'PreToolUse')
+  assert.equal(chan.matcher, 'mcp__plugin_discord_discord__.*')
+  assert.match(chan.l, /chan-discord\.mjs" \|\| exit 2$/, 'BAP_REPO thiếu / node lỗi (exit 1 = không chặn) phải thành exit 2')
+})
+
+test('Kênh riêng: start-kenh.sh — state discord-kenh-<id>, BAP_REPO, dontAsk, vá plugin trước claude, giãn chờ, không MCP bap', () => {
+  const sh = doc('kenh/start-kenh.sh')
+  assert.match(sh, /DISCORD_STATE_DIR="\$HOME\/\.claude\/channels\/discord-kenh-\$ID"/)
+  assert.match(sh, /BAP_REPO="\$REPO"/); assert.match(sh, /unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE/)
+  assert.match(sh, /--permission-mode dontAsk/); assert.match(sh, /--tools "WebSearch,Read"/)
+  assert.match(sh, /--settings "\$REPO\/kenh\/bot-settings\.json"/); assert.match(sh, /shopee\/mcp-kenh\.mjs/)
+  assert.doesNotMatch(sh, /shopee\/mcp\.mjs|--strict-mcp-config|--add-dir/)
+  const vong = sh.indexOf('while true'), va = sh.indexOf('mac/va-plugin.mjs'), cl = sh.indexOf('claude --channels')
+  assert.ok(vong > 0 && vong < va && va < cl, 'vá plugin trong vòng lặp, trước claude')
+  assert.ok(sh.indexOf('huong-dan.md', vong) < cl, 'chép huong-dan.md trước claude')
+  assert.match(sh, /--permission-mode dontAsk\n\s*ma=\$\?\n/, 'lưu mã thoát NGAY sau claude')
+  assert.match(sh, /SECONDS - bd >= 600/); assert.match(sh, /3600/)
+})
+
+test('Kênh riêng: launchd com.gwt.bap.kenh mỗi 120 giây, có trong cả hai vòng for n; chay-dinh-ky có case kenh', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.bap\.kenh 120 true \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" kenh/)
+  const vong = cai.match(/^for n in .*; do$/gm) ?? []
+  assert.equal(vong.length, 2)
+  for (const v of vong) assert.match(v, /\bcom\.gwt\.bap\.kenh\b/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /kenh\)\s+exec node kenh\/phat-hien\.mjs/)
+})
+
+test('Kênh riêng: luồng Bắp chung không bị đụng — start-bot.sh không biết tới kenh/, tên tmux phiên kênh không bắt đầu bằng "bap"', async () => {
+  assert.doesNotMatch(doc('mac/start-bot.sh'), /kenh\/|discord-kenh/)
+  assert.doesNotMatch(doc('mac/watchdog.sh'), /kenh/)
+  const { tenTmux } = await import('../kenh/phat-hien.mjs')
+  assert.ok(!tenTmux('1').startsWith('bap'), 'watchdog.sh `has-session -t bap` khớp tiền tố')
+})
