@@ -2,7 +2,7 @@
 // MCP "admin" — lệnh của phiên Claude Admin (spec §6; khai qua admin/bot/mcp.json). File này CHỈ LÀ ROUTER (khuôn
 // shopee/mcp.mjs): mỗi tính năng một thư mục, `lenh.mjs` tự đăng ký 4 lệnh qua dangKy(s, ctx), kèm lenh.test.mjs +
 // huong-dan.md (nạp trong bot/CLAUDE.md). Tính năng mới = thêm vào TINH_NANG — tinh-nang.test.mjs kiểm đủ các thứ đó.
-//   so-quy/lenh.mjs    xem_tin_quy · ghi_tin_quy · nhac_sua_quy · tin_chua_xu_ly_quy · xem_anh_quy
+//   so-quy/lenh.mjs    xem_tin_quy · ghi_tin_quy · nhac_sua_quy · tin_chua_xu_ly_quy · xem_anh_quy · bao_cao_quy
 //   cham-cong/lenh.mjs xem_tin_cham_cong · ghi_tin_cham_cong · nhac_sua_cham_cong · tin_chua_xu_ly_cham_cong · xem_anh_cham_cong
 // Bộ máy KHÔNG import tĩnh ở đây: lenh.mjs nạp mot-tin.mjs ở lần gọi lệnh đầu — tức SAU khi entry (cuối file) đã
 // napBiMat (bộ máy đọc env) và giữ stdout cho JSON-RPC. tools/list không đụng bộ máy, không đụng mạng.

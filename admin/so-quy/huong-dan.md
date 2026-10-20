@@ -8,6 +8,7 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 - `nhac_sua_quy(chat_id, message_id, loi_nhan)`: khi `ket_qua` là `nhac`.
 - `xem_anh_quy(chat_id, message_id)`: chỉ khi `nhac` với `reason` bắt đầu bằng `không thấy số tiền` và tin có ảnh — trả chữ tin + ảnh đính trực tiếp để đọc số tiền. Chỉ đọc.
 - `tin_chua_xu_ly_quy(ca_thieu_so_tien?)`: quét bù khi phiên khởi động lại → `{ ds, loi }`; `ca_thieu_so_tien: true` → các tin đã nhắc `không thấy số tiền` (còn 7 ngày, có ảnh) để xét lại bằng `xem_anh_quy`.
+- `bao_cao_quy(chat_id, message_id, ky, tu?, den?)`: tin HỎI tình hình quỹ, xem mục "Hỏi báo cáo quỹ". Chỉ đọc sổ.
 
 ## Mỗi tin: `xem_tin_quy` → làm theo `ket_qua`
 | `ket_qua` | Làm |
@@ -81,6 +82,21 @@ Chỉ ca này (Dũng chốt 2026-10-14). Không đọc ảnh cho lý do khác, v
 
 ## Ảnh: sổ quỹ KHÔNG mượn ảnh gửi rời
 Ảnh và số tiền phải nằm CÙNG một tin, ảnh đính trực tiếp (ảnh của tin forward không tính). Tin có số tiền mà không có ảnh → `thieu_anh` (📷); đừng tìm ảnh ở tin khác. Kênh chấm công thì ngược lại.
+
+## Hỏi báo cáo quỹ (`bao_cao_quy`)
+Tin (trong kênh sổ quỹ hoặc tin nhắn riêng gửi bot) HỎI tồn quỹ / thu chi theo kỳ, không kèm khoản thu/chi nào → gọi `bao_cao_quy` thay cho `xem_tin_quy`. Lệnh tự kiểm người hỏi, tự gửi báo cáo qua tin nhắn riêng của người hỏi và tự trả lời một dòng dưới tin (đã gửi / từ chối). Bạn không viết gì thêm, không nhắc lại số liệu.
+
+| Người hỏi nói | `ky` |
+|---|---|
+| "tồn quỹ", "quỹ còn bao nhiêu" | `hien_tai` |
+| "hôm nay" | `hom_nay` |
+| "hôm qua" | `hom_qua` |
+| "tuần này" | `tuan_nay` |
+| "tháng này" | `thang_nay` |
+| ngày cụ thể, "từ 1/10 đến 15/10", "tuần trước", "tháng 9" | `khoang` + `tu`/`den` dạng dd/mm/yyyy (năm không nói = năm nay; một ngày thì chỉ `tu`; tuần = thứ Hai → Chủ nhật) |
+
+Không rõ kỳ → `hien_tai`. Lệnh trả `đã gửi báo cáo quỹ …` hoặc `đã từ chối …` → xong. Lệnh báo lỗi → im lặng.
+Tin vừa có khoản thu/chi vừa hỏi → xử lý khoản như mọi tin (`xem_tin_quy`), không gọi `bao_cao_quy`.
 
 ## Quét bù
 Gọi `tin_chua_xu_ly_quy()` rồi `tin_chua_xu_ly_quy({ ca_thieu_so_tien: true })`. Mỗi `ds` đã xếp từ cũ đến mới: xử lý từng `message_id` như một tin mới (`xem_tin_quy` → bảng trên; danh sách thứ hai là các tin `không thấy số tiền` đã nhắc, nên đi qua mục "Số tiền trên ảnh"). Có tên kênh trong `loi` → bỏ qua kênh đó, không nhắn gì ra kênh; lượt quét mỗi giờ sẽ quét lại. Tin 📷 có thể hiện lại ở mỗi lần quét bù; gọi lại `ghi_tin_quy` vô hại.

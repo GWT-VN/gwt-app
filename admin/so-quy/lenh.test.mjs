@@ -150,3 +150,15 @@ test('tin_chua_xu_ly_quy: ca_thieu_so_tien → chuaXuLy({ caThieuSoTien: true })
   await t.goiLenh('tin_chua_xu_ly_quy', {}); await t.goiLenh('tin_chua_xu_ly_quy', { ca_thieu_so_tien: true })
   assert.deepEqual(goi, [[{ caThieuSoTien: false }], [{ caThieuSoTien: true }]])
 })
+
+// ── Dũng 2026-10-19: bao_cao_quy (hỏi báo cáo quỹ theo kỳ, chỉ đọc) ──
+test('bao_cao_quy: tham số → baoCao(chat_id, message_id, ky, { tu, den }); zod chặn kỳ lạ / ngày sai dạng trước mot-tin', async () => {
+  const goi = []
+  const t = await moi({ may: { baoCao: async (...a) => { goi.push(a); return 'đã gửi báo cáo quỹ (x)' } } })
+  assert.equal((await t.goiLenh('bao_cao_quy', { chat_id: K, message_id: M, ky: 'tuan_nay' })).text, 'đã gửi báo cáo quỹ (x)')
+  await t.goiLenh('bao_cao_quy', { chat_id: K, message_id: M, ky: 'khoang', tu: '1/10/2026', den: '15/10/2026' })
+  assert.deepEqual(goi, [[K, M, 'tuan_nay', { tu: undefined, den: undefined }], [K, M, 'khoang', { tu: '1/10/2026', den: '15/10/2026' }]])
+  for (const a of [{ ky: 'nam_nay' }, { ky: 'khoang', tu: '2026-10-01' }, { ky: 'hom_nay', message_id: 'x' }])
+    assert.equal((await t.goiLenh('bao_cao_quy', { chat_id: K, message_id: M, ...a })).loi, true, JSON.stringify(a))
+  assert.equal(goi.length, 2)
+})

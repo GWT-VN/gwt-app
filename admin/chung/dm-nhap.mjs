@@ -70,6 +70,9 @@ function phanViec(n, ten, cap) {
     case 'gan_anh': return khoi(`**Sẽ gắn ảnh**${v(n.ngay) ? ` vào ngày ${v(n.ngay)}` : ''}`,
       dong([[v(n.ten), Number.isFinite(n.so_anh) && `${n.so_anh} ảnh`].filter(Boolean).join(' · ')]))
     case 'bo_qua': return khoi('**Sẽ bỏ qua** (tin thường)', dong(['Không ghi giờ, không nhắc — chỉ đánh dấu đã xử lý']))
+    // bao_cao_quy (Dũng 2026-10-19): chỉ đọc sổ — sẽ DM báo cáo cho người hỏi, hoặc từ chối dưới tin.
+    case 'bao_cao_quy': return n.tu_choi ? khoi('**Sẽ từ chối** dưới tin', dong(['Người hỏi không được xem báo cáo quỹ']))
+      : khoi(`**Sẽ gửi báo cáo quỹ**${v(n.ky) ? ` (${v(n.ky)})` : ''} qua tin nhắn riêng người hỏi:`, n.noi_dung && trich(catChu(sach(n.noi_dung, ten), cap * 3)))
     default: return khoi(`**Sẽ …** (việc lạ: ${v(n.viec) || 'trống'})`, '')
   }
 }

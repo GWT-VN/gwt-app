@@ -307,3 +307,20 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
      `zsh admin/mac/cai-launchd.sh` và để phiên quét bù — tin trong 7 ngày vẫn được ghi (sổ quỹ ⌛ sau 7 ngày, chấm công 4 ngày nhắc).
   2. Dài hạn (đường cuối): ở GWT-Admin-Portal `git revert` các commit xoá bot cũ (handoff §6), deploy lại Edge
      Function nếu cần nút, rồi bật workflow — đó là bản bot CŨ (luật cũ: không đọc tin gõ nhầm, UTC, ghi bù xa).
+- **Không phát sinh thì không gửi (từ 2026-10-19)** — spec `docs/superpowers/specs/2026-10-19-admin-khong-phat-sinh-design.md`.
+  - Báo cáo sổ quỹ 20:30 chỉ DM `REPORT_RECIPIENTS` khi ngày báo cáo có ≥ 1 dòng thu/chi ở BẤT KỲ quỹ nào; ngày trống → không
+    gửi gì (cả tồn quỹ). Có phát sinh → tin y như cũ.
+  - Chủ nhật mà cả tuần T2–CN trống → MỘT tin tổng kết "tuần này không phát sinh" (mỗi quỹ một dòng kèm tồn quỹ). Mốc chống gửi
+    đôi: `~/Bots/.khoa/admin-tuan-<ngày thứ Hai YYYY-MM-DD>` (xoá mốc = cho gửi lại tuần đó).
+  - Tin định kỳ khác (nhắc lại ⚠️ 20:30, ⌛ hết hạn, chấm công 00:30 `nhac`) vốn chỉ gửi khi có việc — không đổi. DM lỗi
+    (`dm-loi.mjs`) và DM nháp không đổi.
+  - Thử không gửi: `cd ~/Bots/gwt-discord-bot/admin/bo-may && node xet-duyet-chi-phi/report.mjs --dry [--date=dd/mm/yyyy]` →
+    in tin sẽ gửi, hoặc `[DRY] Không phát sinh … — không gửi` (Chủ nhật tuần trống: in thêm tin tổng kết). CLI tự nạp
+    `admin.env` + token; `--dry` không tạo mốc tuần.
+- **Hỏi báo cáo quỹ theo kỳ** — lệnh `bao_cao_quy` (CHỈ ĐỌC sổ): tồn quỹ hiện tại, hôm nay, hôm qua, tuần này (T2 → hôm nay),
+  tháng này, một khoảng ngày (≤ 366 ngày). Chỉ người trong `REPORT_RECIPIENTS` + `DUNG_USER_ID` (lệnh đọc tác giả tin thật);
+  người khác → bot trả lời một câu từ chối. Báo cáo LUÔN đi DM riêng người hỏi; hỏi trong kênh sổ quỹ thì kênh chỉ nhận dòng
+  "📬 Đã gửi báo cáo quỹ qua tin nhắn riêng." Muốn hỏi bằng DM bot: `~/.claude/channels/discord-admin/access.json` phải có
+  `dmPolicy: "allowlist"` + `allowFrom` = ID 3 người đó (KHÔNG "disabled"; plugin đọc lại mỗi tin).
+  - Đổi `admin/mcp.mjs` / lời dặn / `bot-settings.json` → nạp lại phiên Admin (trên màn hình Mac mini, không qua SSH):
+    `tmux kill-session -t admin` rồi `launchctl kickstart gui/$(id -u)/com.gwt.admin.watchdog`.

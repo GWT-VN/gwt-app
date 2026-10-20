@@ -1,4 +1,4 @@
-// admin/so-quy/lenh.mjs — 5 lệnh MCP sổ quỹ (spec §6; xem_anh_quy: Dũng 2026-10-14) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
+// admin/so-quy/lenh.mjs — 6 lệnh MCP sổ quỹ (spec §6; xem_anh_quy: Dũng 2026-10-14; bao_cao_quy: Dũng 2026-10-19) bọc mot-tin.mjs. Chỉ map tham số + mô tả; luật nằm ở bộ máy.
 // mot-tin.mjs (kéo theo bộ máy) nạp ở lần gọi đầu — xem đầu admin/mcp.mjs.
 import { z } from 'zod'
 
@@ -50,4 +50,15 @@ export function dangKy(s, ctx) {
       'ca_thieu_so_tien: true → thay vào đó liệt kê tin ĐÃ nhắc "không thấy số tiền" (còn 7 ngày, có ảnh) để xét lại bằng xem_anh_quy.',
     inputSchema: { ca_thieu_so_tien: z.boolean().optional() },
   }, (a) => chay({}, (m) => m.chuaXuLy({ caThieuSoTien: a.ca_thieu_so_tien === true })))
+
+  const ngay = z.string().regex(/^\d{1,2}\/\d{1,2}\/\d{4}$/)
+  s.registerTool('bao_cao_quy', {
+    description: 'CHỈ ĐỌC sổ. Tin HỎI tình hình quỹ (tồn quỹ, thu/chi theo kỳ) → lệnh tự kiểm người hỏi (người nhận báo cáo + anh Dũng), ' +
+      'gửi báo cáo qua tin nhắn riêng của người hỏi, hỏi trong kênh thì kênh chỉ nhận một dòng "đã gửi"; người khác → lệnh tự trả lời từ chối ngắn.',
+    inputSchema: {
+      chat_id: ctx.id.describe('chat_id của tin hỏi (kênh sổ quỹ hoặc tin nhắn riêng)'), message_id: tin.message_id,
+      ky: z.enum(['hien_tai', 'hom_nay', 'hom_qua', 'tuan_nay', 'thang_nay', 'khoang']).describe('hien_tai = chỉ tồn quỹ; tuan_nay = thứ Hai → hôm nay; thang_nay = ngày 1 → hôm nay'),
+      tu: ngay.optional().describe('ky khoang: ngày đầu dd/mm/yyyy'), den: ngay.optional().describe('ky khoang: ngày cuối dd/mm/yyyy (bỏ trống = một ngày)'),
+    },
+  }, (a) => chay(a, (m) => m.baoCao(a.chat_id, a.message_id, a.ky, { tu: a.tu, den: a.den })))
 }

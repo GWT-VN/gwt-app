@@ -1,4 +1,5 @@
-// admin/so-quy/mot-tin.mjs — sổ quỹ TỪNG TIN cho phiên Claude Admin (spec §6): xem / ghi / nhac / chuaXuLy (+ chế độ nháp).
+// admin/so-quy/mot-tin.mjs — sổ quỹ TỪNG TIN cho phiên Claude Admin (spec §6): xem / ghi / nhac / chuaXuLy (+ chế độ nháp)
+// + baoCao (hỏi báo cáo quỹ theo kỳ, CHỈ ĐỌC — spec 2026-10-19-admin-khong-phat-sinh).
 // Mọi phán quyết lấy từ bộ máy (quyetDinh / route / detectQuy / parseEntry) — file này chỉ nối I/O, KHÔNG chép luật.
 // Đầu vào đè (quy / loai / ghiChuThem) đến từ Claude = KHÔNG tin được: route() tự chặn quy; loai chỉ nhận đúng một ca.
 import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
@@ -6,6 +7,7 @@ import { tinNhap } from '../chung/dm-nhap.mjs'
 import * as discordThat from '../chung/discord.mjs'
 import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
+import { khoangKy, baoCaoKy, readBooks, dm } from '../bo-may/xet-duyet-chi-phi/report.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
 import { CHANS, BOOKS, PAYERS, laKenh, dungItem, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
   repText, soTienTuAnh, THE_TU_ANH, dangGiuNghiTrung, REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
@@ -24,7 +26,9 @@ const boThanh = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300\u0301\u
 // loai: tin MỞ ĐẦU bằng thu/chi dính liền "-" hoặc "." (dạng bộ máy không đọc) — chữ đó phải đúng loai đè.
 const TIEN_TO_DINH = /^\s*(thu|chi)[-.]/i
 
-export const phuThuocSoQuyThat = () => ({ discord: discordThat, books: booksThat, drive: { luuAnh: luuAnhChungTu }, mirror: mirrorThat })
+export const phuThuocSoQuyThat = () => ({ discord: discordThat, books: booksThat, drive: { luuAnh: luuAnhChungTu }, mirror: mirrorThat, bao: { docSo: readBooks, dm } })
+export const TU_CHOI_BAO_CAO = 'Báo cáo quỹ chỉ gửi cho người phụ trách sổ quỹ.'
+export const DA_GUI_DM = '📬 Đã gửi báo cáo quỹ qua tin nhắn riêng.'
 
 // Che chuỗi dài kiểu ID sheet/Drive/token trong lỗi lọt từ thư viện (id tin Discord ≤ 20 chữ số nên vẫn đọc được).
 const che = (e) => new Error(String(e?.message ?? e).replace(/[A-Za-z0-9_-]{25,}/g, '…'))
@@ -36,7 +40,7 @@ async function thu(fn, ten, canhBao) { try { await fn() } catch (e) { canhBao.pu
 const nhapQuy = (viec, m, item, truong = {}) => ({ nhap: { viec, ...truong, tin: tinNhap(m, { kenh: item.channel, chu: item.content }) } })
 const tienQuy = (p) => (p.usd ? `${p.usd.raw} (chưa quy VND)` : `${(Number(p.amount) || 0).toLocaleString('vi-VN')}đ`) // như route()
 
-export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now = Date.now, taiAnh = taiAnhThat, thuNho = thuNhoSips }) {
+export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', now = Date.now, taiAnh = taiAnhThat, thuNho = thuNhoSips, env = process.env }) {
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá (khỏi chờ lượt 20:30). Thật: khoá chung với job launchd (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
@@ -306,5 +310,29 @@ export function taoSoQuy({ discord, books, drive, mirror, che_do = 'nhap', now =
     return { chu: m.content ?? '', anh: ds, bo_qua }
   }
 
-  return { xem: boc(xem), ghi: boc(ghi), nhac: boc(nhac), chuaXuLy: boc(chuaXuLy), anh: boc(anh) }
+  // Báo cáo quỹ theo kỳ (Dũng 2026-10-19) — CHỈ ĐỌC sổ, không giữ khoá ghi. Người hỏi = tác giả tin THẬT (lệnh tự đọc tin, không theo
+  // chữ Claude truyền), chỉ REPORT_RECIPIENTS + DUNG_USER_ID. Báo cáo LUÔN đi DM riêng người hỏi (kênh sổ quỹ có nhân viên khác) —
+  // kể cả khi bị lừa truyền kênh khác, số liệu chỉ tới người được phép. Hỏi trong kênh → kênh chỉ nhận một dòng.
+  async function baoCao(chat_id, msgId, ky, khoang = {}) {
+    if (!ID.test(chat_id) || !ID.test(msgId)) throw new Error('chat_id/message_id phải là id Discord (15–21 chữ số)')
+    const k = khoangKy(ky, now(), khoang) // sai kỳ/khoảng → ném trước khi đọc gì
+    const m = await discord.layTin(chat_id, msgId)
+    if (!m || String(m.channel_id) !== chat_id || String(m.id) !== msgId) throw new Error(`không thấy tin ${msgId} trong kênh này`)
+    const ai = String(m.author?.id ?? '')
+    const duoc = new Set([...String(env.REPORT_RECIPIENTS ?? '').split(','), String(env.DUNG_USER_ID ?? '')].map((x) => x.trim()).filter(Boolean))
+    const tin = tinNhap(m, { kenh: CHANS[chat_id]?.name ?? 'tin nhắn riêng' })
+    if (m.author?.bot || !duoc.has(ai)) {
+      if (nhap) return { nhap: { viec: 'bao_cao_quy', tu_choi: true, tin } }
+      await discord.reply(chat_id, msgId, TU_CHOI_BAO_CAO, { mentions: [] })
+      return 'đã từ chối: người hỏi không được xem báo cáo quỹ — xong, không viết gì thêm'
+    }
+    const text = baoCaoKy(await bao.docSo(), k)
+    if (nhap) return { nhap: { viec: 'bao_cao_quy', ky: k.nhan, noi_dung: text, tin } }
+    const kenhDm = await bao.dm(ai, text)
+    const canhBao = []
+    if (kenhDm !== chat_id) await thu(() => discord.reply(chat_id, msgId, DA_GUI_DM, { mentions: [] }), 'trả lời trong kênh', canhBao)
+    return `đã gửi báo cáo quỹ (${k.nhan}) qua tin nhắn riêng người hỏi — xong, không viết gì thêm${canhBao.length ? ` — lưu ý: ${canhBao.join('; ')}` : ''}`
+  }
+
+  return { xem: boc(xem), ghi: boc(ghi), nhac: boc(nhac), chuaXuLy: boc(chuaXuLy), anh: boc(anh), baoCao: boc(baoCao) }
 }
