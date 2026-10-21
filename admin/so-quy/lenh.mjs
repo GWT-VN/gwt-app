@@ -11,7 +11,7 @@ export function dangKy(s, ctx) {
   const chay = (a, fn) => ctx.traLoi({ guild: ctx.guildId }, a, async () => fn(await may()))
 
   s.registerTool('xem_tin_quy', {
-    description: 'Đọc lại tin sổ quỹ + chạy bộ máy ở chế độ CHỈ TÍNH (không ghi). ket_qua: ghi · nhac · thieu_anh · im · da_xu_ly · reply_chung_tu · het_han, kèm du_kien (bản sẽ ghi) và khai_quy.',
+    description: 'Đọc lại tin sổ quỹ + chạy bộ máy ở chế độ CHỈ TÍNH (không ghi). ket_qua: ghi · nhac · thieu_anh · im · da_xu_ly · reply_chung_tu · het_han · cho (chờ tin gửi liền — im lặng), kèm du_kien (bản sẽ ghi) và khai_quy.',
     inputSchema: tin,
   }, (a) => chay(a, (m) => m.xem(a.chat_id, a.message_id)))
 

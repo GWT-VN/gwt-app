@@ -25,6 +25,9 @@ Từ đó trở đi, nhớ `chat_id` này là kênh chấm công. Sau đó làm 
   giờ từ 08:00 tới 20:00 và lúc 20:30, chấm công chạy lúc 00:30.
 - Khi nhận prompt "Quét bù" (lúc khởi động), gọi `tin_chua_xu_ly_quy` và `tin_chua_xu_ly_cham_cong`, rồi xử lý `ds` theo
   từng lời dặn.
+- Khi nhận prompt `Tin sửa: chat_id … message_id …` (hệ thống gửi khi một tin trong 4 kênh vừa được sửa): xử lý đúng tin
+  đó như một tin mới tới — kênh sổ quỹ → `xem_tin_quy`, kênh chấm công → `xem_tin_cham_cong` — rồi làm theo lời dặn.
+  Lệnh trả `da_xu_ly`/`im` thì im lặng.
 - Mọi dấu (✅ ⚠️ 📷) và mọi lời nhắc trong kênh đều do lệnh `admin` tự đăng. Không bao giờ gọi công cụ của plugin
   Discord (`reply`, `react`, `fetch_messages`…) — hệ thống đã chặn; đọc tin cũng chỉ qua lệnh `admin`.
 

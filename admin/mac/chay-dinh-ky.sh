@@ -2,6 +2,7 @@
 # launchd gọi: zsh admin/mac/chay-dinh-ky.sh soquy|soquy-bu|chamcong — thay 2 workflow GitHub của GWT-Admin-Portal:
 #   soquy    (20:30)          → node xet-duyet-chi-phi/scanner.mjs --days=7              (bots-so-tien.yml lịch "30 13 * * *")
 #   soquy-bu (mỗi giờ 8..20)  → node xet-duyet-chi-phi/scanner.mjs --days=7 --no-report  (bots-so-tien.yml các lịch còn lại)
+#                               (cả hai chạy chung/kiem-quyen.mjs trước: kênh mất quyền đọc → ✗)
 #   chamcong (00:30)          → chamcong.mjs run → fill-absent → sort → totals → sync-supabase → nhac (bots-cham-cong.yml:32-44;
 #                               sync-supabase lỗi KHÔNG chặn nhac, như continue-on-error cũ — nhưng vẫn báo lỗi)
 # Bí mật: admin.env đọc ĐÚNG luật napBiMat (KHÔNG `source`: shell bỏ nháy, vỡ JSON, chạy chữ sau dấu cách) + CHỈ khoá
@@ -95,8 +96,9 @@ else
   HAN=$(( $(date +%s) + ${ADMIN_HAN_GIAY:-900} ))
   cd "$ADMIN/bo-may"
   case $job in
-    soquy)    buoc xet-duyet-chi-phi/scanner.mjs --days=7 ;;
-    soquy-bu) buoc xet-duyet-chi-phi/scanner.mjs --days=7 --no-report ;;
+    # kiem-quyen trước (nhanh): Bắp mất quyền đọc kênh → dòng ✗ → DM anh Dũng trong giờ. Hỏng cũng không chặn quét (mã = bước quét).
+    soquy)    buoc ../chung/kiem-quyen.mjs; buoc xet-duyet-chi-phi/scanner.mjs --days=7 ;;
+    soquy-bu) buoc ../chung/kiem-quyen.mjs; buoc xet-duyet-chi-phi/scanner.mjs --days=7 --no-report ;;
     chamcong) chamcong ;;
   esac
   ma=$?

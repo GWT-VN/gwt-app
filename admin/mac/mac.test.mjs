@@ -148,6 +148,7 @@ function cayGia() {
   for (const f of ['chay-dinh-ky.sh', 'env.sh']) copyFileSync(join(MAC, f), join(a, 'mac', f))
   writeFileSync(join(a, 'bo-may/xet-duyet-chi-phi/scanner.mjs'), BO_MAY_GIA)
   writeFileSync(join(a, 'bo-may/cham-cong/chamcong.mjs'), BO_MAY_GIA)
+  writeFileSync(join(a, 'chung/kiem-quyen.mjs'), BO_MAY_GIA)
   // dm-loi giả: ghi chữ DM + khoá có đang bị giữ lúc DM không (M4: DM phải SAU khi nhả khoá)
   writeFileSync(join(a, 'chung/dm-loi.mjs'), `import { appendFileSync, existsSync } from 'node:fs'
 const H = process.env.HOME
@@ -174,7 +175,7 @@ test('soquy / soquy-bu: đúng lệnh + cờ như workflow cũ, cwd bo-may, TZ V
   const c = cayGia()
   assert.equal(c.chay('soquy').status, 0); assert.equal(c.chay('soquy-bu').status, 0)
   const dau = c.thu().filter((x) => x.pha === 'dau')
-  assert.deepEqual(dau.map((x) => x.buoc), ['xet-duyet-chi-phi/scanner.mjs --days=7', 'xet-duyet-chi-phi/scanner.mjs --days=7 --no-report'])
+  assert.deepEqual(dau.map((x) => x.buoc), ['../chung/kiem-quyen.mjs', 'xet-duyet-chi-phi/scanner.mjs --days=7', '../chung/kiem-quyen.mjs', 'xet-duyet-chi-phi/scanner.mjs --days=7 --no-report'])
   for (const x of dau) {
     assert.equal(realpathSync(x.cwd), realpathSync(join(c.a, 'bo-may')))
     assert.equal(x.tz, 'Asia/Ho_Chi_Minh'); assert.equal(x.tok, 'tok-gia'); assert.equal(x.khac, undefined); assert.equal(x.bao, '111,222')
@@ -204,6 +205,21 @@ test('chamcong: 6 bước đúng thứ tự dưới MỘT lần giữ khoá; syn
   assert.ok(!existsSync(c.khoa))
 })
 
+test('kiểm quyền kênh (bước đầu soquy / soquy-bu, trong khoá): ✗ → DM anh Dũng MỘT lần (dm-loi), quét vẫn chạy; kiem-quyen hỏng không chặn quét; chamcong không kiểm', () => {
+  let c = cayGia()
+  assert.equal(c.chay('soquy-bu', { GIA_IN: '✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)' }).status, 0)
+  assert.deepEqual(c.thu().filter((x) => x.pha === 'dau').map((x) => x.buoc), ['../chung/kiem-quyen.mjs', 'xet-duyet-chi-phi/scanner.mjs --days=7 --no-report'])
+  assert.ok(c.thu().every((x) => x.pha !== 'dau' || x.khoa))
+  assert.deepEqual(c.dm(), ['soquy-bu: ✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)'])
+  assert.equal(c.chay('soquy-bu', { GIA_IN: '✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)' }).status, 0)
+  assert.equal(c.dm().length, 1, 'cùng dòng lượt sau không DM lại')
+  c = cayGia()
+  assert.equal(c.chay('soquy', { GIA_HONG: 'kiem-quyen' }).status, 0, 'mã thoát lấy theo bước quét')
+  assert.deepEqual(c.thu().filter((x) => x.pha === 'dau').map((x) => x.buoc), ['../chung/kiem-quyen.mjs', 'xet-duyet-chi-phi/scanner.mjs --days=7'])
+  assert.match(c.dm()[0], /^soquy: ✗ \.\.\/chung\/kiem-quyen\.mjs thoát mã 1/)
+  c = cayGia(); c.chay('chamcong'); assert.ok(c.thu().every((x) => !x.buoc.includes('kiem-quyen')))
+})
+
 test('lỗi trong log lượt NÀY (✗ / LỖI, exit 0) → DM dòng lỗi đầu, cắt ngắn, che chuỗi giống token; lượt sau sạch thì không DM lại', () => {
   const c = cayGia(), tok = ['MTIzNDU2Nzg5MDEyMzQ1Njc4', 'GaBcDe', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('.') /* token giả ghép lúc chạy — tránh GitHub push protection */
   assert.equal(c.chay('soquy', { GIA_IN: `ok\n✗ report lỗi: Bot ${tok} ${'x'.repeat(600)}\nLỖI: thứ hai` }).status, 0)
@@ -217,11 +233,11 @@ test('lỗi trong log lượt NÀY (✗ / LỖI, exit 0) → DM dòng lỗi đ�
 
 test('khoá: hai lượt cùng lúc chạy nối đuôi, không xen', async () => {
   const c = cayGia()
-  await Promise.all([c.chayNen('soquy', { GIA_NGU: '1500' }), c.chayNen('soquy-bu', { GIA_NGU: '1500' })])
+  await Promise.all([c.chayNen('soquy', { GIA_NGU: '1500', GIA_NGU_BUOC: 'scanner' }), c.chayNen('soquy-bu', { GIA_NGU: '1500', GIA_NGU_BUOC: 'scanner' })])
   const t = c.thu()
-  assert.equal(t.length, 4)
-  assert.equal(t[0].buoc, t[1].buoc, `xen nhau: ${t.map((x) => `${x.buoc}/${x.pha}`).join(', ')}`)
-  assert.equal(t[1].pha, 'cuoi'); assert.ok(t[2].t >= t[1].t)
+  assert.equal(t.length, 8) // mỗi lượt: kiem-quyen + scanner, mỗi bước 2 dòng
+  assert.equal(t[2].buoc, t[3].buoc, `xen nhau: ${t.map((x) => `${x.buoc}/${x.pha}`).join(', ')}`)
+  assert.equal(t[3].pha, 'cuoi'); assert.ok(t[4].t >= t[3].t)
   assert.ok(!existsSync(c.khoa)); assert.deepEqual(c.dm(), [])
 })
 
@@ -229,7 +245,7 @@ test('khoá: bỏ quên > 20 phút thì lấy lại ngay; khoá còn mới mà h
   let c = cayGia()
   mkdirSync(c.khoa, { recursive: true }); const cu = (Date.now() - 21 * 60e3) / 1000; utimesSync(c.khoa, cu, cu)
   assert.equal(c.chay('soquy', { ADMIN_KHOA_LUOT: '1' }).status, 0, 'khoá chết phải gỡ ngay, không tốn lượt chờ')
-  assert.equal(c.thu().length, 2); assert.ok(!existsSync(c.khoa))
+  assert.equal(c.thu().length, 4); assert.ok(!existsSync(c.khoa))
 
   c = cayGia(); mkdirSync(c.khoa, { recursive: true })
   const r = c.chay('chamcong', { ADMIN_KHOA_LUOT: '1' })
@@ -319,4 +335,21 @@ test('dm-loi.mjs: thiếu token → không gọi mạng, không in gì (kể c�
     join(ADMIN, 'chung', 'dm-loi.mjs'), 'soquy:', '✗ thử'], { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, ''); assert.equal(r.stderr, '')
+})
+
+test('dm-loi.mjs (đường báo lỗi của job, gồm ✗ mất quyền kênh): CHỈ DM anh Dũng — không bao giờ tới người nhận báo cáo (chị Hiền / chị Trang)', () => {
+  const home = mkdtempSync(join(tmpdir(), 'h-'))
+  mkdirSync(join(home, 'Bots', '.secrets'), { recursive: true }); mkdirSync(join(home, '.claude/channels/discord-admin'), { recursive: true })
+  writeFileSync(join(home, 'Bots', '.secrets', 'admin.env'), 'DUNG_USER_ID=333333333333333333\nREPORT_RECIPIENTS=111111111111111111,222222222222222222\n')
+  writeFileSync(join(home, '.claude/channels/discord-admin/.env'), 'DISCORD_BOT_TOKEN=tok-gia\n')
+  // fetch giả ghi url + body từng lượt ra stderr; lượt 1 (mở kênh DM) trả id kênh DM.
+  const gia = 'globalThis.fetch=async(u,o)=>{process.stderr.write(JSON.stringify({u:String(u),b:o&&o.body})+"\\n");return new Response(JSON.stringify({id:"444444444444444444"}))}'
+  const r = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(gia)}`, join(ADMIN, 'chung', 'dm-loi.mjs'), 'soquy-bu:', '✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)'],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } })
+  assert.equal(r.status, 0, r.stderr)
+  const goi = r.stderr.split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  assert.equal(goi.length, 2)
+  assert.deepEqual(JSON.parse(goi[0].b), { recipient_id: '333333333333333333' })
+  assert.match(JSON.parse(goi[1].b).content, /mất quyền đọc kênh sổ-chi-chị-hiền/)
+  assert.ok(goi.every((g) => !/111111111111111111|222222222222222222/.test(g.u + g.b)))
 })

@@ -837,3 +837,27 @@ test('I1 mot-tin: trả lời vào lời nhắc ĐÃ XOÁ (đọc lời nhắc 4
   assert.deepEqual(await t.c.xem(KENH, TL), { ket_qua: 'xac_nhan_bu', goc: GOC, ten: 'An' })
   await t.c.ghi(KENH, TL); assert.deepEqual(t.goi.filter((g) => g[0] === 'upsert').map((g) => g[6].date), ['13/09/2026'])
 })
+
+// ── Tin SỬA tới realtime (prompt "Tin sửa", chung/nghe-sua.mjs) — như quetLaiTinDaSua của run 00:30 ─────────────────
+const SUA = '2026-10-12T04:00:00+00:00'
+test('tin đã xử lý (⚠️ lượt 00:30) được SỬA đúng → xem ghi; ghi: upsert KHÔNG lưu ảnh lại (link trống), gỡ ⚠️, ✅', async () => {
+  const m = tin('12/10 - check in - 8:12', { edited_timestamp: SUA })
+  assert.equal((await moi(m, { processed: [ID] }).c.xem(KENH, ID)).ket_qua, 'ghi')
+  const t = moi(m, { processed: [ID] }); const kq = await t.c.ghi(KENH, ID)
+  assert.match(kq, /^đã ghi: An · vào 12\/10\/2026 8:12/); assert.equal(t.anh.length, 0)
+  const up = t.goi.find((g) => g[0] === 'upsert'); assert.equal(up[7], ''); assert.equal(typeof up[6].postMs, 'number')
+  assert.deepEqual(t.goi.filter((g) => g[0] === 'react' || g[0] === 'unreact').map((g) => `${g[0]} ${g[3]}`), ['react ✅', 'unreact ⚠️'])
+})
+test('tin đã xử lý được sửa mà vẫn sai / chưa sửa / sửa quá 7 ngày → da_xu_ly như cũ; sửa còn dòng bù xa bị giữ → ghi, KHÔNG gỡ ⚠️', async () => {
+  assert.equal((await moi(tin('check in 8h12', { edited_timestamp: SUA }), { processed: [ID] }).c.xem(KENH, ID)).ket_qua, 'da_xu_ly')
+  assert.equal((await moi(tin('12/10 - check in - 8:12'), { processed: [ID] }).c.xem(KENH, ID)).ket_qua, 'da_xu_ly')
+  assert.equal((await moi(tin('12/10 - check in - 8:12', { edited_timestamp: SUA }), { processed: [ID], bayGio: Date.parse('2026-10-20T05:00:00Z') }).c.xem(KENH, ID)).ket_qua, 'da_xu_ly')
+  const t = moi(tin('12/10 - check in - 8:12\n1/10 - check out - 17:00', { edited_timestamp: SUA }), { processed: [ID] }); await t.c.ghi(KENH, ID)
+  assert.ok(ten(t).includes('upsert')); assert.ok(!ten(t).includes('unreact'))
+  // chấm lại tin sửa: KHÔNG thả thêm ⚠️ (như quetLaiTinDaSua — ⚠️ cũ còn thì để yên), chỉ ✅
+  assert.deepEqual(t.goi.filter((g) => g[0] === 'react').map((g) => g[3]), ['✅'])
+})
+test('tin chưa xử lý (đã nhắc trong phiên) được sửa đúng → ghi cũng gỡ ⚠️', async () => {
+  const t = moi(tin('12/10 - check in - 8:12', { edited_timestamp: SUA }), { reps: new Map([[`msg|${ID}`, { repMsgId: '5' }]]) }); await t.c.ghi(KENH, ID)
+  assert.deepEqual(t.goi.filter((g) => g[0] === 'unreact').map((g) => g[3]), ['⚠️'])
+})

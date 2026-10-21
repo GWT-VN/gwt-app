@@ -61,6 +61,8 @@ const NGUONG_BU_LUI = 7;
 // Cửa sổ của lệnh `nhac` (00:30): xét tin gửi trong N×24h gần nhất. Đường từng tin dùng CÙNG cửa sổ cho nhắc + quét bù —
 // nhắc tin cũ hơn thì 00:30 không thấy lỗi của nó (xoá oan lời nhắc hoặc bỏ treo mãi).
 export const NHAC_NGAY = 4;
+// Quét lại tin SỬA trong N ngày gần nhất (run 00:30 + đường từng tin khi tin vừa sửa tới realtime).
+export const RESUA_NGAY = 7;
 // Chỉ số cột 0-based → ký tự A1 (hỗ trợ >26: 26→AA) vì bố cục NGANG có thể vượt cột Z.
 const COL = (i) => { let s = "", n = i + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 // Bề rộng 1 khối tháng = ncol + 1 cột chừa (gap) giữa các tháng.
@@ -1145,7 +1147,6 @@ export async function run(args, io = ioThat()) {
   // giờ parse được nên tự xoá lời nhắc ⇒ người dùng tưởng đã xong mà công vẫn thiếu.
   // `upsert` idempotent (vào giữ sớm nhất, ra giữ muộn nhất, chi tiết bỏ trùng) nên quét lại an toàn.
   let reSua = 0;
-  const RESUA_NGAY = 7;                       // chỉ quét lại tin sửa trong N ngày gần nhất
   const resuaTu = Date.now() - RESUA_NGAY * 86400000;
   try {
     if (loiGanDay) throw loiGanDay;
