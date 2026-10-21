@@ -68,7 +68,7 @@ test('mcp.mjs thật qua stdio: initialize + tools/list, stdout chỉ có JSON-R
   const home = mkdtempSync(join(tmpdir(), 'h-')) // HOME giả: napBiMat không đọc bí mật thật của máy này
   const RAC = `process.stdin.once('data', () => { setTimeout(() => { throw new Error('NEM-DONG-BO ' + process.env.DISCORD_BOT_TOKEN) }); console.log('RAC-console-log'); console.info('RAC-info'); process.stdout.write('{"ok":true,"rac":1}\\n'); process.stderr.write('console-sang-stderr:' + ['log', 'info', 'warn', 'debug'].every((k) => console[k] === console.error) + '\\n') })`
   const p = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(RAC)}`, join(DIR, 'mcp.mjs')], {
-    cwd: tmpdir(), env: { PATH: process.env.PATH, HOME: home, DISCORD_STATE_DIR: home, DISCORD_BOT_TOKEN: 'gia-token-khong-dung', CHE_DO: 'nhap' },
+    cwd: tmpdir(), env: { PATH: process.env.PATH, HOME: home, DISCORD_STATE_DIR: home, DISCORD_BOT_TOKEN: 'gia-token-khong-dung', CHE_DO: 'nhap', ADMIN_NGHE_SUA: '0' },
   })
   let out = '', err = ''
   const cho = (dk) => new Promise((ok, loi) => {

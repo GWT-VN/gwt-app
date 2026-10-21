@@ -167,7 +167,13 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
     const goc = m.replyTo && laChuXacNhanBu(m.content) ? await layGoc(chat_id, m.replyTo) : null
     if (goc) m = { ...m, replyTo: goc.m.id } // đã đi qua lời nhắc → trỏ thẳng tin gốc
     const xacNhan = goc ? cc.xacNhanBu([goc.m, m], { cfg, byId }) : undefined
-    const d = cc.quyetDinhTin(m, { cfg, byId, processed, xacNhan })
+    let d = cc.quyetDinhTin(m, { cfg, byId, processed, xacNhan })
+    // Tin ĐÃ xử lý mà vừa SỬA (≤ RESUA_NGAY ngày — như quetLaiTinDaSua của run 00:30): chấm lại chữ mới; ghi được thì ghi
+    // (upsert idempotent, không lưu ảnh lại), không thì vẫn da_xu_ly. Nhờ vậy prompt "Tin sửa" không phải chờ tới 00:30.
+    if (d.ket_qua === 'da_xu_ly' && m.editedAt && Date.parse(m.timestamp) >= now() - cc.RESUA_NGAY * NGAY_MS) {
+      const lai = cc.quyetDinhTin(m, { cfg, byId, processed: new Set(), xacNhan })
+      if (lai.ket_qua === 'ghi') d = { ...lai, suaLai: true }
+    }
     if (d.ket_qua === 'xac_nhan_bu') return { d: { ...d, gocTin: goc.m, gocRaw: goc.raw, xacNhan }, m, raw }
     // Ảnh không cú pháp (chỉ ảnh / kiểu img) mà ngày GỬI đã có dòng trong sổ = ảnh minh chứng gửi sau chữ:
     // lệnh nhac 00:30 không nhắc ca này (luật IMG) → đường từng tin gắn ảnh vào ngày đó thay vì nhắc/bỏ.
@@ -212,7 +218,9 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       if (d.ket_qua !== 'ghi') throw new Error(`không ghi được tin ${msgId}: bộ máy báo "${d.ket_qua}"${d.ly_do ? ` (${d.ly_do})` : ''}`)
       const tomTat = tomTatGhi(d, m.id)
       if (nhap) return nhapCong('ghi_cong', raw, m, { ban_ghi: d.recs.map((r) => banGhi(d.member, r)), ...(d.nhacKem && { nhac_kem: d.nhacKem }) })
-      const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.nhacKem)
+      // Tin đã sửa ghi được hết → gỡ ⚠️ cũ (như quetLaiTinDaSua); còn dòng bị giữ (nhacKem) → ⚠️ ở lại.
+      const goCanh = m.editedAt && !d.nhacKem ? (cb) => thu(() => discord.unreact(chat_id, m.id, '⚠️'), 'gỡ ⚠️', cb) : undefined
+      const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.nhacKem, goCanh, Boolean(d.suaLai))
       return `${daXong ? 'đã ghi' : 'đã ghi một phần'}: ${tomTat}${kem(canhBao)}`
     })
   }

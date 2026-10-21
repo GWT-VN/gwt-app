@@ -569,3 +569,16 @@ test('khoản gộp đang giữ nghi trùng → tác giả trả lời "khác" v
   const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual(c[3], [C.id, A.id, B.id, R.id])
   assert.deepEqual(t.goi.filter((g) => g[0] === 'react').map((g) => g[2]), [C.id, A.id, B.id, R.id])
 })
+
+// Prompt "Tin sửa" (chung/nghe-sua.mjs) gọi lại xem/ghi/nhac ngay khi tin ⚠️ được sửa: lệnh ĐỌC LẠI tin theo id, không dừng ở "đã nhắc rồi".
+test('tin ⚠️ được SỬA tới realtime: sửa đúng → xem ghi, ghi gỡ ⚠️ + xoá lời nhắc cũ + ✅; sửa vẫn sai cùng lý do → "đã nhắc rồi", không đăng lại', async () => {
+  const sai = tin('350k', { edited_timestamp: '2026-10-12T04:00:00+00:00' })
+  const { reason } = await moi(sai).s.xem(KCHI, ID)
+  assert.match(reason, /^thiếu nội dung/)
+  const rep = new Map([[ID, { repMsgId: '555', reason }]])
+  const dung = tin('Mua mực in 350k', { edited_timestamp: '2026-10-12T04:00:00+00:00' })
+  assert.equal((await moi(dung, { rep }).s.xem(KCHI, ID)).ket_qua, 'ghi')
+  const t = moi(dung, { rep }); assert.match(await t.s.ghi(KCHI, ID), /^đã ghi: /)
+  assert.deepEqual(t.goi.map((g) => (g[0] === 'xoa' ? `xoa ${g[2]}` : g[0] === 'react' || g[0] === 'unreact' ? `${g[0]} ${g[3]}` : g[0])), ['commit', 'unreact ⚠️', 'xoa 555', 'react ✅', 'mirror'])
+  const t2 = moi(sai, { rep }); assert.match(await t2.s.nhac(KCHI, ID, 'Gõ thêm nội dung'), /^đã nhắc rồi/); assert.equal(t2.goi.length, 0)
+})

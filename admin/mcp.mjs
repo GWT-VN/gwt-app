@@ -114,4 +114,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const s = taoServer()
   await s.connect(new StdioServerTransport())
   console.error(`admin MCP sẵn sàng (CHE_DO=${taoCtx().che_do})`)
+  // Tin bị SỬA ở 4 kênh → prompt "Tin sửa" vào tmux admin (chung/nghe-sua.mjs). ADMIN_NGHE_SUA=0 tắt. Lỗi chỉ log stderr đã che.
+  if (process.env.ADMIN_NGHE_SUA !== '0' && process.env.DISCORD_BOT_TOKEN) {
+    try {
+      const { ngheSua, kenhTheoDoi } = await import('./chung/nghe-sua.mjs')
+      const n = ngheSua({ token: process.env.DISCORD_BOT_TOKEN, kenh: kenhTheoDoi(), log: (s) => console.error(che(s, process.env)) })
+      process.stdin.once('end', () => n.dung()) // phiên Claude đóng stdio → thôi nghe, không để process mồ côi gõ vào tmux phiên sau
+    } catch (e) { console.error('nghe-sua:', che(e?.stack ?? e, process.env)) }
+  }
 }
