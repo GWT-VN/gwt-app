@@ -190,18 +190,28 @@ export async function markRepped(sheetId, entries = []) {
 }
 
 // ── commit: ghi 1 sheet (1 tab) + đánh dấu đã xử lý ──────────────────────────
-export async function commit({ sheetId, tab, rows = [], msgIds = [] }) {
-  const sheets = sheetsApi();
+export async function commit({ sheetId, tab, rows = [], msgIds = [] }, { sheets = sheetsApi(), sep } = {}) {
   const written = {};
   if (rows.length) {
     // Thay dấu ngăn tham số theo LOCALE CỦA CHÍNH SHEET NÀY, ngay trước khi ghi: đây là chỗ duy nhất
     // vừa async vừa biết sheetId. Hỏi hỏng (mất quyền / Sheets 5xx) → ném → scanner không ✅, quét lại
     // lượt sau. Thà không ghi còn hơn ghi "#ERROR!" đè lên sổ thật.
-    const localized = localizeRows(rows, await argSepFor(sheetId));
-    await sheets.spreadsheets.values.append({
-      spreadsheetId: sheetId, range: `${tab}!A1`,
-      valueInputOption: "USER_ENTERED", insertDataOption: "OVERWRITE",
-      requestBody: { values: localized },
+    const localized = localizeRows(rows, sep ?? await argSepFor(sheetId));
+    // Ghi vào dòng NGAY DƯỚI dòng cuối có dữ liệu (B:M — bỏ cột A vì STT là công thức), bằng values.update đúng địa chỉ.
+    // KHÔNG dùng values.append: nó "dò bảng" từ A1 và dừng ở dòng trống đầu tiên giữa sổ — vụ bot Zalo 19/10/2026 (cùng khuôn
+    // books.mjs, NP-Bot-Chi-Phi aa78a0b): một dòng bị xoá trắng, append OVERWRITE ghi 5 khoản liền ĐÈ lên đúng dòng đó, mất 4
+    // khoản đã ✅. values.get bỏ dòng trống ở CUỐI nhưng giữ dòng trống ở giữa → length = số thứ tự dòng cuối có dữ liệu.
+    // Đọc-rồi-ghi không nguyên tử: phiên MCP và lượt định kỳ đều ghi dưới khoá chung admin-ghi (chung/khoa.mjs) nên không đua.
+    const da = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: `'${tab}'!B:M` });
+    const dau = (da.data.values || []).length + 1;
+    // values.update không tự nới lưới như append → chạm đáy (mặc định 1000 dòng) thì thêm dòng trước.
+    const meta = await sheets.spreadsheets.get({ spreadsheetId: sheetId, fields: "sheets.properties(sheetId,title,gridProperties.rowCount)" });
+    const p = (meta.data.sheets || []).find((s) => s.properties?.title === tab)?.properties;
+    const thieu = dau + rows.length - 1 - (p?.gridProperties?.rowCount ?? Infinity);
+    if (thieu > 0) await sheets.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: [{ appendDimension: { sheetId: p.sheetId, dimension: "ROWS", length: thieu + 100 } }] } });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: sheetId, range: `'${tab}'!A${dau}`,
+      valueInputOption: "USER_ENTERED", requestBody: { values: localized },
     });
     written[tab] = rows.length;
   }
