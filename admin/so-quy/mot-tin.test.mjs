@@ -16,10 +16,11 @@ const ANH = [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/j
 const tin = (content, o = {}) => ({ id: ID, channel_id: KCHI, timestamp: '2026-10-12T03:00:00+00:00', content,
   author: { id: '7', username: 'a' }, attachments: ANH, ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z')
-function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {}, repId = '999', dongSo = [], tins = {}, taiAnh } = {}) {
+function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {}, repId = '999', dongSo = [], tins = {}, taiAnh, lanCan = [] } = {}) {
   const goi = [], anh = [], doc = [], docSo = []
   const seenSet = new Set(seen)
   const discord = { layTin: async (...a) => { doc.push(a); const x = tins[a[1]]; if (x instanceof Error) throw x; return x !== undefined ? x : m }, layGanDay: async (cid) => { if (ganDay[cid] instanceof Error) throw ganDay[cid]; return ganDay[cid] ?? [] },
+    lanCan: async () => { if (lanCan instanceof Error) throw lanCan; return lanCan },
     react: async (...a) => goi.push(['react', ...a]), unreact: async (...a) => goi.push(['unreact', ...a]),
     reply: async (...a) => { goi.push(['reply', ...a]); if (repId instanceof Error) throw repId; return repId }, xoa: async (...a) => goi.push(['xoa', ...a]) }
   const books = { loadProcessed: async () => new Set(seenSet), loadRepped: async () => rep,
@@ -450,4 +451,121 @@ test('round 4: "khác" giải phóng tin giữ kể cả khi không còn dòng t
   assert.equal((await t.s.xem(KCHI, ID_KHAC)).ket_qua, 'xac_nhan_khac')
   await t.s.ghi(KCHI, ID_KHAC)
   assert.equal(t.goi.filter((g) => g[0] === 'commit').length, 1); assert.deepEqual(t.goi.find((g) => g[0] === 'commit')[3], [ID, ID_KHAC])
+})
+
+// ── Dũng 2026-10-21: gộp cụm tin gửi liền (ca chị Bình) — lệnh tự gộp, Bắp không ghép tay ──
+const anhCdn = (n, k = 'a') => Array.from({ length: n }, (_, i) => ({ url: `https://cdn.discordapp.com/attachments/1/2/${k}${i}.jpg`, filename: `${k}${i}.jpg`, content_type: 'image/jpeg', size: 9 }))
+// phut = số phút TRƯỚC NOW (05:00Z)
+const cum = (id, phut, content = '', nAnh = 0, o = {}) => tin(content, { id: `16000000000000002${String(id).padStart(2, '0')}`, timestamp: new Date(NOW() - phut * 60_000).toISOString(), attachments: anhCdn(nAnh, `m${id}-`), ...o })
+const KHONG_SO_REP = (repMsgId) => ({ repMsgId, reason: KHONG_SO })
+// Bình 21/10 09:35: A (2 ảnh) + B (1 ảnh) + C "Mua bảo ôn 110k" trong một phút; sau khởi động lại A/B đã bị ⚠️ "không thấy số tiền", C đã 📷.
+const binh = (phut = 1, chuC = 'Mua bảo ôn 110k') => [cum(1, phut + 0.6, '', 2), cum(2, phut + 0.3, '', 1), cum(3, phut, chuC)]
+const ma = (x) => x.id
+const tenGoi = (g) => (g[0] === 'commit' || g[0] === 'mirror' ? g[0] : g[0] === 'xoa' ? `xoa ${g[2]}` : `${g[0]} ${g[2].slice(-2)} ${g[3]}`)
+test('Bình: A(2 ảnh)+B(1 ảnh)+C "Mua bảo ôn 110k" trong 1 phút → MỘT dòng 110.000đ, 3 ảnh, _state A,B,C, ✅ cả ba, gỡ 📷/⚠️ + xoá lời nhắc cũ', async () => {
+  const [A, B, C] = binh()
+  const t = moi(C, { lanCan: [B, A], rep: new Map([[A.id, KHONG_SO_REP('555')], [B.id, KHONG_SO_REP('556')]]) })
+  const x = await t.s.xem(KCHI, C.id)
+  assert.equal(x.ket_qua, 'ghi'); assert.equal(x.du_kien.so_tien, 110000)
+  assert.match(await t.s.ghi(KCHI, C.id), /^đã ghi: CHI 110\.000đ/)
+  const commit = t.goi.filter((g) => g[0] === 'commit')
+  assert.equal(commit.length, 1); assert.deepEqual(commit[0].slice(1, 4), ['Sổ tiền mặt', 'Mua bảo ôn', [C.id, A.id, B.id]]); assert.equal(commit[0][5], 110000)
+  assert.equal(t.anh.length, 1); assert.equal(t.anh[0][0].id, C.id); assert.equal(t.anh[0][0].images.length, 3) // Drive: một folder giao dịch, đủ 3 ảnh
+  assert.deepEqual(t.goi.map(tenGoi), ['commit', 'unreact 03 📷', 'react 03 ✅', 'unreact 01 ⚠️', 'xoa 555', 'unreact 01 📷', 'react 01 ✅',
+    'unreact 02 ⚠️', 'xoa 556', 'unreact 02 📷', 'react 02 ✅', 'mirror'])
+})
+test('gộp: gọi bằng id tin ẢNH → cùng khoản (tin chính = tin chữ); gọi ghi lần hai → da_xu_ly, chỉ một dòng', async () => {
+  const [A, B, C] = binh(30)
+  const t = moi(A, { lanCan: [C, B], tins: { [B.id]: B, [C.id]: C } })
+  const x = await t.s.xem(KCHI, A.id)
+  assert.equal(x.ket_qua, 'ghi'); assert.equal(x.du_kien.dien_giai, 'Mua bảo ôn')
+  await t.s.ghi(KCHI, A.id)
+  const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual(c[3], [C.id, A.id, B.id])
+  for (const id of c[3]) t.seenSet.add(id)
+  for (const id of [A.id, B.id, C.id]) assert.match(await t.s.ghi(KCHI, id), /^da_xu_ly/)
+  assert.equal(t.goi.filter((g) => g[0] === 'commit').length, 1)
+})
+test('chữ trước, ảnh 2 phút sau → một dòng, tin chính = tin chữ (gọi từ tin ảnh vừa tới)', async () => {
+  const T = cum(1, 3, 'Mua bảo ôn 110k'), Pa = cum(2, 1, '', 1)
+  const t = moi(Pa, { lanCan: [T] })
+  await t.s.ghi(KCHI, Pa.id)
+  const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual([c[2], c[3], c[5]], ['Mua bảo ôn', [T.id, Pa.id], 110000])
+})
+test('không gộp khi cách > 5 phút (chữ → 📷, ảnh → nhắc như cũ) / người khác chen / hai tin chữ', async () => {
+  const xem = async (m, lan) => (await moi(m, { lanCan: lan }).s.xem(KCHI, m.id)).ket_qua
+  const T = cum(1, 20, 'Mua bảo ôn 110k'), Pa = cum(2, 14, '', 1) // 6 phút
+  assert.equal(await xem(T, [Pa]), 'thieu_anh'); assert.equal(await xem(Pa, [T]), 'nhac')
+  const A = cum(1, 20, '', 1), X = cum(2, 19.9, 'ok chị', 0, { author: { id: '8', username: 'x' } }), C = cum(3, 19.8, 'Mua bảo ôn 110k')
+  assert.equal(await xem(C, [X, A]), 'thieu_anh'); assert.equal(await xem(A, [X, C]), 'nhac')
+  const T1 = cum(1, 20, 'Mua dây 50k'), P2 = cum(2, 19.9, '', 1), T3 = cum(3, 19.8, 'Mua bảo ôn 110k')
+  assert.deepEqual([await xem(T1, [P2, T3]), await xem(P2, [T1, T3]), await xem(T3, [T1, P2])], ['thieu_anh', 'nhac', 'thieu_anh'])
+})
+test('chờ: tin chỉ ảnh 1 phút chưa có chữ → cho, không đụng gì; 6 phút → nhắc như cũ', async () => {
+  const t = moi(cum(1, 1, '', 1))
+  const x = await t.s.xem(KCHI, cum(1, 1).id)
+  assert.deepEqual([x.ket_qua, x.reason], ['cho', 'chờ tin gửi liền'])
+  await assert.rejects(t.s.ghi(KCHI, x && cum(1, 1).id), /không ghi được/); await assert.rejects(t.s.nhac(KCHI, cum(1, 1).id, 'x'), /không nhắc được/)
+  assert.deepEqual(t.goi, []); assert.equal(t.anh.length, 0)
+  const cu = cum(1, 6, '', 1); assert.equal((await moi(cu).s.xem(KCHI, cu.id)).ket_qua, 'nhac')
+})
+test('chờ: tin chữ không ảnh 1 phút chưa có ảnh → cho; 6 phút → thieu_anh 📷', async () => {
+  const moiT = cum(1, 1, 'Mua bảo ôn 110k'), cuT = cum(1, 6, 'Mua bảo ôn 110k')
+  assert.equal((await moi(moiT).s.xem(KCHI, moiT.id)).ket_qua, 'cho')
+  const t = moi(cuT); assert.equal((await t.s.xem(KCHI, cuT.id)).ket_qua, 'thieu_anh')
+  await t.s.ghi(KCHI, cuT.id); assert.deepEqual(t.goi.map((g) => `${g[0]} ${g[3]}`), ['unreact ❌', 'react 📷'])
+})
+test('đọc tin lân cận hỏng → xét tin lẻ như cũ (không chờ, không chặn)', async () => {
+  const T = cum(1, 1, 'Mua bảo ôn 110k')
+  assert.equal((await moi(T, { lanCan: new Error('lanCan 500') }).s.xem(KCHI, T.id)).ket_qua, 'thieu_anh')
+})
+test('khoản gộp chữ không có số tiền → nhac "không thấy số tiền"; xem_anh_quy trả ĐỦ ảnh cụm; so_tien_anh ghi một dòng cho cả cụm', async () => {
+  const [A, B, C] = binh(30, 'Mua bảo ôn')
+  const taiAnh = async (u) => new Response(new TextEncoder().encode(u.split('/').pop()))
+  const t = moi(C, { lanCan: [A, B, C], taiAnh, tins: { [A.id]: A } })
+  assert.match((await t.s.xem(KCHI, C.id)).reason, /^không thấy số tiền/)
+  const r = await t.s.anh(KCHI, A.id) // gọi bằng id tin ảnh vẫn ra cả cụm
+  assert.equal(r.chu, 'Mua bảo ôn')
+  assert.deepEqual(r.anh.map((x) => Buffer.from(x.data, 'base64').toString()), ['m1-0.jpg', 'm1-1.jpg', 'm2-0.jpg'])
+  await t.s.ghi(KCHI, C.id, { soTienAnh: 110000 })
+  const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual([c[3], c[4], c[5]], [[C.id, A.id, B.id], 'Bắp đọc từ ảnh: 110.000đ', 110000])
+})
+test('khoản gộp nghi trùng → giữ, ⚠️ + lời nhắc CHỈ trên tin chữ (gọi bằng id tin ảnh)', async () => {
+  const [A, B, C] = binh(30)
+  const d = { tab: 'Sổ tiền mặt', ngay: '12/10/2026', dienGiai: 'Mua bảo ôn', nguoi: 'a', thu: 0, chi: 110000 }
+  const t = moi(A, { lanCan: [B, C], dongSo: [d] })
+  assert.match((await t.s.xem(KCHI, A.id)).reason, /^nghi trùng/)
+  await t.s.nhac(KCHI, A.id, 'Sổ đã có dòng này.')
+  assert.deepEqual(t.goi.map((g) => g[0] === 'markRepped' ? [g[0], g[1][0].msgId] : [g[0], g[2]]), [['react', C.id], ['reply', C.id], ['markRepped', C.id]])
+})
+test('khoản gộp nhac/thieu_anh: chỉ tin chữ bị nhắc, tin ảnh im', async () => {
+  const [A, B, C] = binh(30, 'Mua bảo ôn 110k hóa đơn') // hoá đơn mơ hồ
+  const t = moi(B, { lanCan: [A, C] })
+  await t.s.nhac(KCHI, B.id, 'Ghi rõ có hay không có hóa đơn nhé.')
+  assert.ok(t.goi.every((g) => g[0] === 'markRepped' ? g[1][0].msgId === C.id : g[2] === C.id))
+})
+test('nháp khoản gộp: số ảnh = ảnh cả cụm, tin = tin chữ', async () => {
+  const [A, B, C] = binh(30)
+  const { nhap } = await moi(A, { lanCan: [B, C], che_do: 'nhap' }).s.ghi(KCHI, A.id)
+  assert.equal(nhap.viec, 'ghi_quy'); assert.equal(nhap.tin.so_anh, 3); assert.equal(nhap.tin.chu, 'Mua bảo ôn 110k'); assert.equal(nhap.tien, '110.000đ')
+})
+test('tin_chua_xu_ly_quy: cụm chỉ liệt kê MỘT lần theo tin chính; ca_thieu_so_tien xét theo khoản gộp', async () => {
+  const [A, B, C] = binh(30)
+  const L = cum(9, 2, 'Mua dây 50k', 1, { author: { id: '8', username: 'x' } })
+  const t = moi(null, { ganDay: { [KCHI]: [L, C, B, A] } })
+  assert.deepEqual((await t.s.chuaXuLy()).ds.map((x) => x.message_id), [C.id, L.id])
+  const [A2, B2, C2] = binh(30, 'Mua bảo ôn')
+  const rep = new Map([[C2.id, KHONG_SO_REP('9')], [A2.id, KHONG_SO_REP('8')]])
+  const t2 = moi(null, { rep, ganDay: { [KCHI]: [C2, B2, A2] } })
+  assert.deepEqual((await t2.s.chuaXuLy({ caThieuSoTien: true })).ds.map((x) => x.message_id), [C2.id])
+})
+test('khoản gộp đang giữ nghi trùng → tác giả trả lời "khác" vào tin chữ → ghi cả cụm, _state + ✅ tin chữ, tin ảnh và trả lời', async () => {
+  const [A, B, C] = binh(30)
+  const d = { tab: 'Sổ tiền mặt', ngay: '12/10/2026', dienGiai: 'Mua bảo ôn', nguoi: 'a', thu: 0, chi: 110000 }
+  const R = cum(5, 20, 'khác', 0, { message_reference: { message_id: C.id }, referenced_message: C })
+  const rep = new Map([[C.id, { repMsgId: cum(4, 25).id, reason: 'nghi trùng: x' }]])
+  const t = moi(R, { lanCan: [A, B, C, R], tins: { [C.id]: C }, dongSo: [d], rep })
+  assert.equal((await t.s.xem(KCHI, R.id)).ket_qua, 'xac_nhan_khac')
+  await t.s.ghi(KCHI, R.id)
+  const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual(c[3], [C.id, A.id, B.id, R.id])
+  assert.deepEqual(t.goi.filter((g) => g[0] === 'react').map((g) => g[2]), [C.id, A.id, B.id, R.id])
 })

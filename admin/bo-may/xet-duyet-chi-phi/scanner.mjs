@@ -192,11 +192,54 @@ export function dungItem(m, chanId, c, { expired = false, rep = null } = {}) {
     id: String(m.id), channelId: chanId, channel: c.name, cfg: c,
     book: c.book, expired, hasDirectImg,
     wasRepped: !!rep, repMsgId: rep?.repMsgId || "", repReason: rep?.reason || "", editedAt: m.edited_timestamp || "",
-    date: ngayTinVN(m.timestamp),
+    date: ngayTinVN(m.timestamp), ts: Date.parse(m.timestamp),
     authorId: m.author?.id, author: m.author?.global_name || m.author?.username || "",
     content: text, images: imgs.map((a) => ({ url: a.url, ct: a.content_type || "", name: a.filename || "" })),
     replyToId, refItem,
   };
+}
+
+// ── Gộp cụm tin gửi liền (Dũng 2026-10-21, ca chị Bình: 2 tin ảnh + 1 tin chữ trong một phút) ──────────────
+// Cụm = tin liền nhau trong kênh của CÙNG người, mỗi tin ≤ GOM_CUM_MS sau tin trước, không tin người khác chen (tin bot không tính).
+// Tin ghim / reply / đã xử lý (_state) / quá cửa sửa không vào cụm và cắt cụm. Chỉ gộp đúng một dạng: ĐÚNG MỘT tin có chữ + ≥1 tin CHỈ
+// ảnh đính trực tiếp → MỘT khoản (tin chính = tin chữ; ảnh cả cụm theo thứ tự; cumIds/cum = các tin ảnh). Dạng khác → từng tin xét lẻ.
+// Dùng chung lượt quét (buildWorklist) và đường từng tin (admin/so-quy/mot-tin.mjs) — KHÔNG chép luật này chỗ khác.
+export const GOM_CUM_MS = 5 * 60_000;
+// ponytail: trần 10 ảnh một khoản gộp (mỗi tin vẫn ≤ MAX_IMG_PER_MSG) — đủ bill nhiều trang; cần hơn thì nâng.
+const MAX_ANH_CUM = 10;
+const coChu = (it) => !!String(it.content || "").trim();
+// Tin thô một kênh → dòng cho gomCum: tin bot bỏ hẳn; đã xử lý / ghim / dung() trả null → vách ngăn { id, chen }.
+export function dongCum(msgs, { seen, dung }) {
+  const ds = [];
+  for (const m of msgs) {
+    if (m.author?.bot) continue;
+    const it = seen.has(String(m.id)) ? null : dung(m);
+    ds.push(it && !m.pinned ? it : { id: String(m.id), chen: true });
+  }
+  return ds;
+}
+// → { items: khoản gộp + tin lẻ (bỏ vách), cho: Set id các tin thuộc cụm có tin mới nhất < GOM_CUM_MS — người gửi có thể còn gửi tiếp }.
+export function gomCum(ds, { now }) {
+  const items = [], cho = new Set();
+  let run = [];
+  const dong = () => {
+    if (!run.length) return;
+    if (now - run[run.length - 1].ts < GOM_CUM_MS) for (const x of run) cho.add(x.id);
+    const chu = run.filter(coChu);
+    if (chu.length === 1 && run.length > 1 && run.every((x) => x === chu[0] || x.hasDirectImg)) {
+      const cum = run.filter((x) => x !== chu[0]);
+      items.push({ ...chu[0], images: run.flatMap((x) => x.images).slice(0, MAX_ANH_CUM), hasDirectImg: true, cumIds: cum.map((x) => x.id), cum });
+    } else items.push(...run);
+    run = [];
+  };
+  for (const x of [...ds].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))) {
+    const vao = !x.chen && !x.replyToId && !x.expired, cuoi = run[run.length - 1];
+    if (vao && cuoi && String(cuoi.authorId) === String(x.authorId) && x.ts - cuoi.ts <= GOM_CUM_MS) { run.push(x); continue; }
+    dong();
+    if (vao) run = [x]; else if (!x.chen) items.push(x);
+  }
+  dong();
+  return { items, cho };
 }
 
 async function buildWorklist() {
@@ -230,20 +273,21 @@ async function buildWorklist() {
       }
     } catch { continue; }
     if (!msgs.length) continue;
-    for (const m of msgs) {
-      if (m.author?.bot) continue;
-      if (!all && String(m.timestamp) < fetchFloor) continue;
-      if (seen[bk]?.has(String(m.id))) continue;
+    // Tin bot / đã xử lý / ghim / ngoài cửa fetch / rỗng hẳn → không xét (dongCum biến thành vách ngăn cụm).
+    const dung = (m) => {
+      if (!all && String(m.timestamp) < fetchFloor) return null;
       // Trong dải ân hạn (đã quá cửa ghi nhưng còn trong fetch) → đánh dấu để pha "hết hạn" dán ⌛, KHÔNG ghi sổ.
       const expired = !all && !sinceISO && String(m.timestamp) < recordFloor;
       // Tin ghim = bảng quy tắc kênh (chứa ví dụ số tiền) → KHÔNG phải giao dịch. Bỏ qua im lặng
       // với người nhắn (không react), nhưng ghi log: nếu lỡ ghim nhầm tin giao dịch thật thì còn truy ra.
-      if (m.pinned) { logLine(`  📌 BỎ QUA tin ghim ${c.name} ${m.id} (${m.author?.global_name || m.author?.username || ""}) — coi là nội quy kênh`); continue; }
+      if (m.pinned) { logLine(`  📌 BỎ QUA tin ghim ${c.name} ${m.id} (${m.author?.global_name || m.author?.username || ""}) — coi là nội quy kênh`); return null; }
       // Reply → replyToId + refItem; FORWARD (message_reference.type===1) KHÔNG phải reply. Xem dungItem.
-      const it = dungItem(m, id, c, { expired, rep: repped[bk]?.get(String(m.id)) || null });
-      if (!it) continue;                                   // tin rỗng hẳn → bỏ
-      work.push(it);
-    }
+      return dungItem(m, id, c, { expired, rep: repped[bk]?.get(String(m.id)) || null });
+    };
+    // Cụm gửi liền còn mới (< GOM_CUM_MS) → lượt này bỏ qua, lượt sau xét (người gửi có thể còn gửi tiếp).
+    const { items, cho } = gomCum(dongCum(msgs, { seen: seen[bk] || new Set(), dung }), { now: Date.now() });
+    if (cho.size) logLine(`  ⏳ ${c.name}: ${cho.size} tin gửi liền chưa đủ ${GOM_CUM_MS / 60_000} phút — lượt sau xét`);
+    work.push(...items.filter((it) => !cho.has(it.id)));
   }
   work.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   return work;
@@ -665,6 +709,7 @@ export function parseEntry(item, { soTienAnh } = {}) {
   // người ta bàn bạc thì không đính bill. Đây cũng đúng quy định nghiệp vụ (§0b: mỗi giao dịch phải có ảnh).
   // ĐÁNH ĐỔI CỐ Ý: khoản thật gửi TÁCH (ảnh một tin, chữ+số một tin) sẽ bị 📷 — Dũng chốt "ảnh + số phải
   // CÙNG 1 tin", không gộp theo người+ngày. Người gửi phải gộp lại; 📷 hiện rõ nên không mất im lặng.
+  // NGOẠI LỆ (Dũng 2026-10-21): tin gửi LIỀN cùng người (1 tin chữ + các tin chỉ ảnh, ≤5 phút) đến đây đã là MỘT khoản — xem gomCum.
   // Chiều ngược (có ảnh, thiếu số) KHÔNG đụng: vẫn ⚠️ nhắc gõ số như cũ — đó là bill thật quên số.
   if (!hasImg) return { skip: true, silent: true, boQua: true, reason: THIEU_ANH };
   // ≥2 số tiền trong 1 tin → KHÔNG tự cộng và KHÔNG tự chọn. Bot cộng bừa là sai: "tổng 985k đã cọc 250k
@@ -973,10 +1018,14 @@ export function xepHang(perBook, item, rt, khac = null) {
   // khoản có HĐ lẫn không HĐ). Gom theo book thôi là trộn 2 tab vào 1 commit → ghi sai sổ.
   const key = `${rt.book}|${rt.tab}`;
   const d = (perBook[key] ||= { book: rt.book, tab: rt.tab, rows: [], msgIds: [], reactions: [] });
-  d.rows.push(rt.row); d.msgIds.push(item.id);
+  d.rows.push(rt.row);
   // React gom THEO CÙNG KHÓA với rows: ✅ chỉ được thả SAU khi commit của đúng khóa này thành công.
   // Bất biến: ✅ = đã ghi sổ. Gom toàn cục là nói dối khi 1 trong 2 commit của cùng file hỏng.
-  d.reactions.push({ channelId: item.channelId, id: item.id, emoji: rt.emoji, wasRepped: item.wasRepped, repMsgId: item.repMsgId });
+  // Khoản gộp cụm (gomCum): tin ảnh vào _state + ✅ CÙNG commit; cờ cum → gỡ 📷 (tin chữ từng 📷 khi còn đứng lẻ).
+  for (const x of [item, ...(item.cum || [])]) {
+    d.msgIds.push(x.id);
+    d.reactions.push({ channelId: x.channelId, id: x.id, emoji: rt.emoji, wasRepped: x.wasRepped, repMsgId: x.repMsgId, ...(item.cum && { cum: true }) });
+  }
   if (khac) { d.msgIds.push(khac.id); d.reactions.push({ channelId: khac.channelId, id: khac.id, emoji: "✅", wasRepped: khac.wasRepped, repMsgId: khac.repMsgId }); }
 }
 
@@ -1156,6 +1205,7 @@ async function scanPhase() {
           catch (e) { logLine(`✗ xoá rep ${rc.repMsgId} (tin ${rc.id}): ${e.message}`); }
         } else logLine(`  ↷ tin ${rc.id}: dòng _rep cũ không lưu id tin rep — bỏ qua bước xoá, rep cần gỡ tay`);
       }
+      if (rc.cum) { try { await unreact(rc.channelId, rc.id, BOQUA_EMOJI); } catch {} }
       try { await react(rc.channelId, rc.id, rc.emoji); } catch (e) { logLine(`✗ react ${rc.id}: ${e.message}`); }
     }
   }

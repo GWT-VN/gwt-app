@@ -19,6 +19,7 @@ Bộ máy luật quyết định và ghi; bạn chỉ chọn lệnh theo `ket_qu
 | `nhac` | `reason` bắt đầu bằng `không thấy số tiền` mà tin có ảnh → mục "Số tiền trên ảnh" trước. Còn lại: viết `loi_nhan` theo `reason` (mục "Lời nhắc") → `nhac_sua_quy`. Trước đó, kênh Trang: xem mục "Gõ không dấu". |
 | `xac_nhan_khac` | Tin là lời trả lời `khác` của chính người gửi cho khoản `nghi trùng` → `ghi_tin_quy` trên chính tin trả lời này (lệnh ghi tin gốc, ✅ cả hai). |
 | `im`, `da_xu_ly` | Im lặng. |
+| `cho` | Im lặng — lệnh đang chờ tin gửi liền (xem mục "Ảnh: tin gửi liền"); lượt quét sau xử lý. |
 | `het_han` | Im lặng. Tin quá 7 ngày: `ghi_tin_quy` và `nhac_sua_quy` đều từ chối; dán ⌛ là việc của lượt 20:30. |
 
 Lệnh trả `đã ghi: …` (kể cả phần `lưu ý: …`), `đã dán 📷 …`, `đã nhắc …`, `đã nhắc rồi: …`, `đã giữ …`, `đang giữ nghi trùng: …`, `da_xu_ly: …` → xong, không viết gì thêm vào kênh.
@@ -80,8 +81,8 @@ Chỉ ca này (Dũng chốt 2026-10-14). Không đọc ảnh cho lý do khác, v
 - Số trên ảnh trùng một dòng đã có trong sổ → lệnh tự GIỮ tin `nghi trùng` (⚠️ + lời nhắc chuẩn nêu dòng đã có, không ghi dòng, không ✅) và trả `đã giữ …` → xong, không viết gì thêm. Tác giả trả lời `khác` → `xac_nhan_khac`, lệnh ghi bằng số đã đọc từ ảnh. Tin đang giữ như vậy: không đọc ảnh/truyền `so_tien_anh` lại (lệnh từ chối `tin đang giữ nghi trùng`); dòng trùng bị xoá/sửa thì lượt quét tự ghi bằng số đã ghi nhận.
 - Lệnh từ chối (`không ghi được …`) → `nhac_sua_quy` theo bảng "Lời nhắc", dựa trên lý do sau dấu `:` cuối (vd `hóa đơn khai chưa rõ…`). Lệnh trả `đã nhắc rồi` → xong.
 
-## Ảnh: sổ quỹ KHÔNG mượn ảnh gửi rời
-Ảnh và số tiền phải nằm CÙNG một tin, ảnh đính trực tiếp (ảnh của tin forward không tính). Tin có số tiền mà không có ảnh → `thieu_anh` (📷); đừng tìm ảnh ở tin khác. Kênh chấm công thì ngược lại.
+## Ảnh: tin gửi liền
+Tin gửi liền của cùng một người (mỗi tin cách tin trước ≤ 5 phút, không ai khác chen giữa) có đúng 1 tin chữ + các tin chỉ ảnh (ảnh đính trực tiếp) → lệnh tự gộp thành MỘT khoản: gọi `xem_tin_quy` / `ghi_tin_quy` bằng id tin nào trong cụm cũng ra cùng khoản, ✅ cả cụm. Bạn không tự ghép tay, không truyền thêm tham số. Dạng khác (2 tin chữ trở lên, không có tin chỉ ảnh) → từng tin xét lẻ: tin có số tiền mà không có ảnh → `thieu_anh` (📷); đừng tìm ảnh ở tin khác.
 
 ## Hỏi báo cáo quỹ (`bao_cao_quy`)
 Tin (trong kênh sổ quỹ hoặc tin nhắn riêng gửi bot) HỎI tồn quỹ / thu chi theo kỳ, không kèm khoản thu/chi nào → gọi `bao_cao_quy` thay cho `xem_tin_quy`. Lệnh tự kiểm người hỏi, tự gửi báo cáo qua tin nhắn riêng của người hỏi và tự trả lời một dòng dưới tin (đã gửi / từ chối). Bạn không viết gì thêm, không nhắc lại số liệu.
