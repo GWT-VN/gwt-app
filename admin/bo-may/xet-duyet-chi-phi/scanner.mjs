@@ -242,12 +242,13 @@ export function gomCum(ds, { now }) {
   return { items, cho };
 }
 
-async function buildWorklist() {
+// loadProcessed/loadRepped đè được (test) — mặc định sổ thật.
+export async function buildWorklist({ loadProcessed = books.loadProcessed, loadRepped = books.loadRepped } = {}) {
   // Dedup theo FILE, không theo quỹ: 1 file = 1 _state, mà quỹ chỉ biết được SAU khi parse.
   const seen = {};
-  for (const [bk, b] of Object.entries(BOOKS)) { try { seen[bk] = await books.loadProcessed(b.sheetId); } catch { seen[bk] = new Set(); } }
+  for (const [bk, b] of Object.entries(BOOKS)) { try { seen[bk] = await loadProcessed(b.sheetId); } catch { seen[bk] = new Set(); } }
   const repped = {}; // bk → Map<msgId, {repMsgId, reason}>. Chuỗi "" = dòng _rep cũ (chưa lưu cột đó).
-  for (const [bk, b] of Object.entries(BOOKS)) { try { repped[bk] = await books.loadRepped(b.sheetId); } catch { repped[bk] = new Map(); } }
+  for (const [bk, b] of Object.entries(BOOKS)) { try { repped[bk] = await loadRepped(b.sheetId); } catch { repped[bk] = new Map(); } }
   // recordFloor = sàn CỬA GHI (days): tin cũ hơn KHÔNG tự ghi. fetchFloor = sàn FETCH, lùi thêm GRACE_DAYS để
   // còn thấy tin vừa quá hạn mà dán ⌛. --all/--since không có khái niệm "hết hạn" → hai sàn bằng nhau.
   const recordFloor = sinceISO || new Date(Date.now() - days * 86400000).toISOString();
@@ -259,11 +260,15 @@ async function buildWorklist() {
     // PHÂN TRANG: Discord trả tối đa 100 tin/lần → lấy tiếp bằng con trỏ `before` cho tới khi CHẠM SÀN cửa sổ
     // (--days) hoặc hết tin. Trước đây fetch 1 lần (trần 100): chạm trần thì bỏ sót tin cũ trong cửa sổ — tin
     // ⚠️ sửa muộn trôi khỏi tầm, im lặng không vào sổ. Trần cứng MAX_PAGES chặn vòng lặp vô hạn khi API lỗi.
+    // Đọc hỏng (HTTP ≠ 2xx / lỗi mạng) → MỘT dòng ✗ rồi sang kênh khác. Trước đây `break`/`catch { continue }` nuốt im:
+    // 2026-10-20 Bắp mất quyền 2 kênh, lượt quét in "Tìm thấy 0 tin" mà không ai hay. Dòng ✗ → chay-dinh-ky.sh DM anh Dũng.
     const msgs = [];
     try {
       let before = null;
       for (let page = 0; page < MAX_PAGES; page++) {
-        const batch = await (await fetchLoTin(id, { before })).json();
+        const r = await fetchLoTin(id, { before });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const batch = await r.json();
         if (!Array.isArray(batch) || !batch.length) break;
         msgs.push(...batch);
         before = batch[batch.length - 1].id;
@@ -271,7 +276,7 @@ async function buildWorklist() {
         if (batch.length < 100 || (!all && String(batch[batch.length - 1].timestamp) < fetchFloor)) break;
         if (page === MAX_PAGES - 1) logLine(`⚠ ${c.name} vượt ${MAX_PAGES} trang (~${MAX_PAGES * 100} tin) — dừng, có thể còn sót; quét --all nếu cần`);
       }
-    } catch { continue; }
+    } catch (e) { logLine(`✗ không đọc được kênh ${c.name} (${e?.message ?? e}) — kiểm quyền của Bắp trong kênh`); continue; }
     if (!msgs.length) continue;
     // Tin bot / đã xử lý / ghim / ngoài cửa fetch / rỗng hẳn → không xét (dongCum biến thành vách ngăn cụm).
     const dung = (m) => {

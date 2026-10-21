@@ -324,3 +324,8 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   `dmPolicy: "allowlist"` + `allowFrom` = ID 3 người đó (KHÔNG "disabled"; plugin đọc lại mỗi tin).
   - Đổi `admin/mcp.mjs` / lời dặn / `bot-settings.json` → nạp lại phiên Admin (trên màn hình Mac mini, không qua SSH):
     `tmux kill-session -t admin` rồi `launchctl kickstart gui/$(id -u)/com.gwt.admin.watchdog`.
+- **Tin bị sửa tới phiên ngay (từ 2026-10-21):** plugin Discord không chuyển tin sửa, nên `admin/chung/nghe-sua.mjs` (chạy trong
+  MCP admin) nghe Gateway `MESSAGE_UPDATE` ở 4 kênh rồi gõ `Tin sửa: chat_id … message_id …` (chỉ id) vào tmux `admin`. Tắt:
+  `ADMIN_NGHE_SUA=0` trong `admin.env` rồi nạp lại phiên — tin sửa lại chờ lượt mỗi giờ / 00:30 như cũ.
+- **Kiểm quyền kênh mỗi giờ:** `soquy` / `soquy-bu` chạy `chung/kiem-quyen.mjs` trước; Bắp mất quyền đọc kênh → dòng `✗` → DM
+  **chỉ anh Dũng** (`DUNG_USER_ID`, một lần tới khi lượt sạch), không bao giờ DM chị Hiền / chị Trang (`REPORT_RECIPIENTS`).
