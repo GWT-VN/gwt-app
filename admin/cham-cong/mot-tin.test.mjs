@@ -854,6 +854,8 @@ test('tin đã xử lý được sửa mà vẫn sai / chưa sửa / sửa quá 
   assert.equal((await moi(tin('12/10 - check in - 8:12', { edited_timestamp: SUA }), { processed: [ID], bayGio: Date.parse('2026-10-20T05:00:00Z') }).c.xem(KENH, ID)).ket_qua, 'da_xu_ly')
   const t = moi(tin('12/10 - check in - 8:12\n1/10 - check out - 17:00', { edited_timestamp: SUA }), { processed: [ID] }); await t.c.ghi(KENH, ID)
   assert.ok(ten(t).includes('upsert')); assert.ok(!ten(t).includes('unreact'))
+  // chấm lại tin sửa: KHÔNG thả thêm ⚠️ (như quetLaiTinDaSua — ⚠️ cũ còn thì để yên), chỉ ✅
+  assert.deepEqual(t.goi.filter((g) => g[0] === 'react').map((g) => g[3]), ['✅'])
 })
 test('tin chưa xử lý (đã nhắc trong phiên) được sửa đúng → ghi cũng gỡ ⚠️', async () => {
   const t = moi(tin('12/10 - check in - 8:12', { edited_timestamp: SUA }), { reps: new Map([[`msg|${ID}`, { repMsgId: '5' }]]) }); await t.c.ghi(KENH, ID)

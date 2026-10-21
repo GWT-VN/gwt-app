@@ -219,8 +219,9 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       const tomTat = tomTatGhi(d, m.id)
       if (nhap) return nhapCong('ghi_cong', raw, m, { ban_ghi: d.recs.map((r) => banGhi(d.member, r)), ...(d.nhacKem && { nhac_kem: d.nhacKem }) })
       // Tin đã sửa ghi được hết → gỡ ⚠️ cũ (như quetLaiTinDaSua); còn dòng bị giữ (nhacKem) → ⚠️ ở lại.
+      // Chấm lại tin đã xử lý (suaLai): không thả thêm ⚠️ — quetLaiTinDaSua cũng không.
       const goCanh = m.editedAt && !d.nhacKem ? (cb) => thu(() => discord.unreact(chat_id, m.id, '⚠️'), 'gỡ ⚠️', cb) : undefined
-      const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.nhacKem, goCanh, Boolean(d.suaLai))
+      const { daXong, canhBao } = await ghiSo([d], m, raw, chat_id, d.suaLai ? null : d.nhacKem, goCanh, Boolean(d.suaLai))
       return `${daXong ? 'đã ghi' : 'đã ghi một phần'}: ${tomTat}${kem(canhBao)}`
     })
   }

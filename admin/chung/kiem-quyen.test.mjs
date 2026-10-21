@@ -17,7 +17,7 @@ test('kiemQuyen: GET limit=1 cho cả 4 kênh; ✗ chỉ kênh không 200 (tên 
   await kiemQuyen({ env, fetch, log: (s) => log.push(s) })
   assert.deepEqual(goi.map((g) => g.u).sort(), ds.map((k) => `https://discord.com/api/v10/channels/${k.id}/messages?limit=1`).sort())
   assert.ok(goi.every((g) => g.m === 'GET' && g.auth === 'Bot tok-gia'))
-  assert.deepEqual(log, ['✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)', '✗ Bắp mất quyền đọc kênh chấm-công-in-out (fetch failed)'])
+  assert.deepEqual(log, ['✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 403)', '✗ lỗi đọc kênh chấm-công-in-out (fetch failed) — có thể tạm thời'])
   assert.ok(log.every((l) => !l.includes('tok-gia') && !/\d{15,}/.test(l)))
 })
 
@@ -42,4 +42,13 @@ test('kiem-quyen.mjs chạy CLI: thiếu token vẫn thoát 0, chỉ in dòng �
   const home = mkdtempSync(join(tmpdir(), 'h-'))
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('./kiem-quyen.mjs', import.meta.url))], { env: { PATH: process.env.PATH, HOME: home }, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout, '✗ thiếu DISCORD_BOT_TOKEN — không kiểm được quyền đọc kênh\n')
+})
+
+test('kiemQuyen: chỉ 401/403/404 là "mất quyền"; mã khác (500, 429…) → "lỗi đọc kênh … có thể tạm thời"', async () => {
+  for (const [ma, dong] of [[401, '✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 401)'], [404, '✗ Bắp mất quyền đọc kênh sổ-chi-chị-hiền (HTTP 404)'],
+    [500, '✗ lỗi đọc kênh sổ-chi-chị-hiền (HTTP 500) — có thể tạm thời'], [429, '✗ lỗi đọc kênh sổ-chi-chị-hiền (HTTP 429) — có thể tạm thời']]) {
+    const env = { DISCORD_BOT_TOKEN: 't' }, mat = kenhTheoDoi(env).find((k) => k.ten === 'sổ-chi-chị-hiền').id, log = []
+    await kiemQuyen({ env, fetch: async (u) => new Response('[]', { status: String(u).includes(mat) ? ma : 200 }), log: (s) => log.push(s) })
+    assert.deepEqual(log, [dong], String(ma))
+  }
 })

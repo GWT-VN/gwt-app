@@ -156,8 +156,8 @@ export const PAYERS = new Set((Array.isArray(CHANS._payers) && CHANS._payers.len
 
 // Khoá nào trong channels.json thật sự là KÊNH: id Discord (toàn chữ số) + giá trị là object có `route`.
 // Lọc cũ ("bỏ khoá bắt đầu bằng _ / FILL_") để LỌT khoá `guildId` (chuỗi, không có tiền tố _) → bot gọi
-// GET /channels/guildId/messages → HTTP 400. buildWorklist nuốt im lặng (batch không phải mảng → break) nên
-// không ai thấy, chỉ tốn 1 call rác mỗi lượt; --requet thì in ✗ ra tận mặt (đó là cách phát hiện, 14/08/2026).
+// GET /channels/guildId/messages → HTTP 400 (phát hiện qua dòng ✗ của --requet, 14/08/2026). Nay buildWorklist
+// cũng in ✗ khi đọc kênh hỏng (từ 2026-10-21) — không còn nuốt im lặng.
 export const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.route;
 
 // Ngày gửi tin theo GIỜ VN (Dũng chốt 2026-10-12): trước đây slice(0,10) dấu thời gian UTC → tin 00:00–06:59 VN ghi hôm trước.
@@ -245,29 +245,31 @@ export function gomCum(ds, { now }) {
 // loadProcessed/loadRepped đè được (test) — mặc định sổ thật.
 export async function buildWorklist({ loadProcessed = books.loadProcessed, loadRepped = books.loadRepped } = {}) {
   // Dedup theo FILE, không theo quỹ: 1 file = 1 _state, mà quỹ chỉ biết được SAU khi parse.
-  const seen = {};
-  for (const [bk, b] of Object.entries(BOOKS)) { try { seen[bk] = await loadProcessed(b.sheetId); } catch { seen[bk] = new Set(); } }
-  const repped = {}; // bk → Map<msgId, {repMsgId, reason}>. Chuỗi "" = dòng _rep cũ (chưa lưu cột đó).
-  for (const [bk, b] of Object.entries(BOOKS)) { try { repped[bk] = await loadRepped(b.sheetId); } catch { repped[bk] = new Map(); } }
+  // _state/_rep đọc hỏng → bỏ MỌI kênh của sổ đó lượt này: coi là tập rỗng thì tin đã ghi bị ghi lại (trùng dòng sổ tiền).
+  const seen = {}, repped = {}, soHong = new Set(); // repped: bk → Map<msgId, {repMsgId, reason}>. Chuỗi "" = dòng _rep cũ (chưa lưu cột đó).
+  for (const [bk, b] of Object.entries(BOOKS)) {
+    try { seen[bk] = await loadProcessed(b.sheetId); repped[bk] = await loadRepped(b.sheetId); }
+    catch (e) { soHong.add(bk); logLine(`✗ không đọc được _state sổ ${b.label ?? bk} (${e?.message ?? e}) — bỏ qua sổ này lượt này`); }
+  }
   // recordFloor = sàn CỬA GHI (days): tin cũ hơn KHÔNG tự ghi. fetchFloor = sàn FETCH, lùi thêm GRACE_DAYS để
   // còn thấy tin vừa quá hạn mà dán ⌛. --all/--since không có khái niệm "hết hạn" → hai sàn bằng nhau.
   const recordFloor = sinceISO || new Date(Date.now() - days * 86400000).toISOString();
   const fetchFloor = (all || sinceISO) ? recordFloor : new Date(Date.now() - (days + GRACE_DAYS) * 86400000).toISOString();
   const work = [];
   for (const [id, c] of Object.entries(CHANS)) {
-    if (!laKenh(id, c)) continue;
+    if (!laKenh(id, c) || soHong.has(c.book)) continue;
     const bk = c.book;
     // PHÂN TRANG: Discord trả tối đa 100 tin/lần → lấy tiếp bằng con trỏ `before` cho tới khi CHẠM SÀN cửa sổ
     // (--days) hoặc hết tin. Trước đây fetch 1 lần (trần 100): chạm trần thì bỏ sót tin cũ trong cửa sổ — tin
     // ⚠️ sửa muộn trôi khỏi tầm, im lặng không vào sổ. Trần cứng MAX_PAGES chặn vòng lặp vô hạn khi API lỗi.
-    // Đọc hỏng (HTTP ≠ 2xx / lỗi mạng) → MỘT dòng ✗ rồi sang kênh khác. Trước đây `break`/`catch { continue }` nuốt im:
+    // Đọc hỏng → MỘT dòng ✗ rồi sang kênh khác: 401/403/404 = mất quyền; mã khác / lỗi mạng = có thể tạm thời. Trước đây `break`/`catch { continue }` nuốt im:
     // 2026-10-20 Bắp mất quyền 2 kênh, lượt quét in "Tìm thấy 0 tin" mà không ai hay. Dòng ✗ → chay-dinh-ky.sh DM anh Dũng.
     const msgs = [];
     try {
       let before = null;
       for (let page = 0; page < MAX_PAGES; page++) {
         const r = await fetchLoTin(id, { before });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
         const batch = await r.json();
         if (!Array.isArray(batch) || !batch.length) break;
         msgs.push(...batch);
@@ -276,7 +278,11 @@ export async function buildWorklist({ loadProcessed = books.loadProcessed, loadR
         if (batch.length < 100 || (!all && String(batch[batch.length - 1].timestamp) < fetchFloor)) break;
         if (page === MAX_PAGES - 1) logLine(`⚠ ${c.name} vượt ${MAX_PAGES} trang (~${MAX_PAGES * 100} tin) — dừng, có thể còn sót; quét --all nếu cần`);
       }
-    } catch (e) { logLine(`✗ không đọc được kênh ${c.name} (${e?.message ?? e}) — kiểm quyền của Bắp trong kênh`); continue; }
+    } catch (e) {
+      logLine([401, 403, 404].includes(e?.status) ? `✗ không đọc được kênh ${c.name} (${e.message}) — kiểm quyền của Bắp trong kênh`
+        : `✗ lỗi đọc kênh ${c.name} (${e?.message ?? e}) — có thể tạm thời`);
+      continue;
+    }
     if (!msgs.length) continue;
     // Tin bot / đã xử lý / ghim / ngoài cửa fetch / rỗng hẳn → không xét (dongCum biến thành vách ngăn cụm).
     const dung = (m) => {

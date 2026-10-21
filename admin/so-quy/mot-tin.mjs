@@ -9,7 +9,7 @@ import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { khoangKy, baoCaoKy, readBooks, dm } from '../bo-may/xet-duyet-chi-phi/report.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
-import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
+import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, GOM_CUM_MS, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
   repText, soTienTuAnh, THE_TU_ANH, dangGiuNghiTrung, REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
@@ -64,7 +64,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
 
   // Khoản chứa tin m — cụm gửi liền quanh nó (gomCum của bộ máy, Dũng 2026-10-21): id tin nào trong cụm cũng ra CÙNG khoản.
   // → { item, m (tin thô của khoản = tin chữ khi gộp), thanh (tin thô cả cụm, theo thứ tự), non (cụm còn mới < GOM_CUM_MS) }
-  // | { ket_qua: 'im' } (tin rỗng). Đọc tin lân cận hỏng → xét tin lẻ như cũ (không chặn).
+  // | { ket_qua: 'im' } (tin rỗng). Đọc tin lân cận hỏng: tin còn mới (< GOM_CUM_MS) → cho (lượt quét gộp sau); cũ hơn → xét lẻ như cũ.
   async function khoanCua(m, chat_id, c, seen, repped) {
     const dung = (x) => dungItem(x, chat_id, c, { expired: Date.parse(x.timestamp) < now() - CUA_SUA_MS, rep: repped.get(String(x.id)) || null })
     const item = dung(m)
@@ -72,7 +72,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     const le = { item, m, thanh: [m], non: false }
     if (item.replyToId || item.expired) return le
     let lan
-    try { lan = await discord.lanCan(chat_id, item.id) } catch { return le }
+    try { lan = await discord.lanCan(chat_id, item.id) } catch { return now() - item.ts < GOM_CUM_MS ? { ket_qua: 'cho', reason: 'chờ tin gửi liền' } : le }
     const tho = new Map([...lan, m].map((x) => [String(x.id), x]))
     const { items, cho } = gomCum(dongCum([...tho.values()], { seen, dung }), { now: now() })
     const k = items.find((x) => x.id === item.id || x.cumIds?.includes(item.id)) ?? item
@@ -99,6 +99,9 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     let k = quyetDinh(item, { payers: PAYERS })
     // Cụm còn mới mà chưa đủ (chỉ ảnh chưa có chữ / chữ thiếu ảnh) → chờ tin gửi liền, không đụng gì; lượt sau xử lý.
     if (non && !item.cum && ((!String(item.content).trim() && item.hasDirectImg) || k.loai === 'thieu_anh')) return { ket_qua: 'cho', reason: 'chờ tin gửi liền' }
+    // Cụm gộp còn mới mà tin CUỐI là tin ảnh (chữ trước, ảnh sau) → còn ảnh nữa có thể tới; ghi bây giờ thì ảnh sau mồ côi.
+    // Lượt quét ghi khi cụm đủ GOM_CUM_MS. Ảnh trước, chữ sau (ca Bình) → tin chữ là tin cuối → ghi ngay.
+    if (non && item.cum?.some((x) => BigInt(x.id) > BigInt(item.id))) return { ket_qua: 'cho', reason: 'chờ tin gửi liền' }
     let dongSo // đọc MỘT lần cho lần tính này
     const docSoMotLan = async () => (dongSo ??= await docSo(b))
     if (soTienAnh !== undefined) {

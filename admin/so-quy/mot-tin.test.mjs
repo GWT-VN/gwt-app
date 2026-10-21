@@ -16,14 +16,15 @@ const ANH = [{ url: 'https://x/a.jpg', filename: 'a.jpg', content_type: 'image/j
 const tin = (content, o = {}) => ({ id: ID, channel_id: KCHI, timestamp: '2026-10-12T03:00:00+00:00', content,
   author: { id: '7', username: 'a' }, attachments: ANH, ...o })
 const NOW = () => Date.parse('2026-10-12T05:00:00Z')
-function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {}, repId = '999', dongSo = [], tins = {}, taiAnh, lanCan = [] } = {}) {
+function moi(m, { seen = [], rep = new Map(), che_do = 'that', ganDay = {}, repId = '999', dongSo = [], tins = {}, taiAnh, lanCan = [], hongSo } = {}) {
   const goi = [], anh = [], doc = [], docSo = []
   const seenSet = new Set(seen)
   const discord = { layTin: async (...a) => { doc.push(a); const x = tins[a[1]]; if (x instanceof Error) throw x; return x !== undefined ? x : m }, layGanDay: async (cid) => { if (ganDay[cid] instanceof Error) throw ganDay[cid]; return ganDay[cid] ?? [] },
     lanCan: async () => { if (lanCan instanceof Error) throw lanCan; return lanCan },
     react: async (...a) => goi.push(['react', ...a]), unreact: async (...a) => goi.push(['unreact', ...a]),
     reply: async (...a) => { goi.push(['reply', ...a]); if (repId instanceof Error) throw repId; return repId }, xoa: async (...a) => goi.push(['xoa', ...a]) }
-  const books = { loadProcessed: async () => new Set(seenSet), loadRepped: async () => rep,
+  const hongNeu = (ten) => { if (hongSo === ten) throw new Error('Sheets 500') }
+  const books = { loadProcessed: async () => { hongNeu('loadProcessed'); return new Set(seenSet) }, loadRepped: async () => { hongNeu('loadRepped'); return rep },
     commit: async (o) => goi.push(['commit', o.tab, o.rows[0]?.[2], o.msgIds, o.rows[0]?.[12], o.rows[0]?.[6]]), markRepped: async (s, e) => goi.push(['markRepped', e]),
     docDongSo: async (...a) => { docSo.push(a); if (dongSo instanceof Error) throw dongSo; return dongSo.map((x) => ({ ...x })) } }
   const drive = { luuAnh: async (...a) => { anh.push(a); return 'https://drive/x' } }
@@ -485,8 +486,10 @@ test('gộp: gọi bằng id tin ẢNH → cùng khoản (tin chính = tin chữ
   for (const id of [A.id, B.id, C.id]) assert.match(await t.s.ghi(KCHI, id), /^da_xu_ly/)
   assert.equal(t.goi.filter((g) => g[0] === 'commit').length, 1)
 })
-test('chữ trước, ảnh 2 phút sau → một dòng, tin chính = tin chữ (gọi từ tin ảnh vừa tới)', async () => {
-  const T = cum(1, 3, 'Mua bảo ôn 110k'), Pa = cum(2, 1, '', 1)
+test('chữ trước, ảnh 2 phút sau: cụm còn mới → cho (ảnh nữa có thể tới); cụm đủ 5 phút → một dòng, tin chính = tin chữ (gọi từ tin ảnh)', async () => {
+  const T0 = cum(1, 3, 'Mua bảo ôn 110k'), P0 = cum(2, 1, '', 1)
+  assert.equal((await moi(P0, { lanCan: [T0] }).s.xem(KCHI, P0.id)).ket_qua, 'cho')
+  const T = cum(1, 8, 'Mua bảo ôn 110k'), Pa = cum(2, 6, '', 1)
   const t = moi(Pa, { lanCan: [T] })
   await t.s.ghi(KCHI, Pa.id)
   const c = t.goi.find((g) => g[0] === 'commit'); assert.deepEqual([c[2], c[3], c[5]], ['Mua bảo ôn', [T.id, Pa.id], 110000])
@@ -514,8 +517,8 @@ test('chờ: tin chữ không ảnh 1 phút chưa có ảnh → cho; 6 phút →
   const t = moi(cuT); assert.equal((await t.s.xem(KCHI, cuT.id)).ket_qua, 'thieu_anh')
   await t.s.ghi(KCHI, cuT.id); assert.deepEqual(t.goi.map((g) => `${g[0]} ${g[3]}`), ['unreact ❌', 'react 📷'])
 })
-test('đọc tin lân cận hỏng → xét tin lẻ như cũ (không chờ, không chặn)', async () => {
-  const T = cum(1, 1, 'Mua bảo ôn 110k')
+test('đọc tin lân cận hỏng → tin cũ hơn 5 phút xét lẻ như cũ (không chặn)', async () => {
+  const T = cum(1, 6, 'Mua bảo ôn 110k')
   assert.equal((await moi(T, { lanCan: new Error('lanCan 500') }).s.xem(KCHI, T.id)).ket_qua, 'thieu_anh')
 })
 test('khoản gộp chữ không có số tiền → nhac "không thấy số tiền"; xem_anh_quy trả ĐỦ ảnh cụm; so_tien_anh ghi một dòng cho cả cụm', async () => {
@@ -581,4 +584,29 @@ test('tin ⚠️ được SỬA tới realtime: sửa đúng → xem ghi, ghi g�
   const t = moi(dung, { rep }); assert.match(await t.s.ghi(KCHI, ID), /^đã ghi: /)
   assert.deepEqual(t.goi.map((g) => (g[0] === 'xoa' ? `xoa ${g[2]}` : g[0] === 'react' || g[0] === 'unreact' ? `${g[0]} ${g[3]}` : g[0])), ['commit', 'unreact ⚠️', 'xoa 555', 'react ✅', 'mirror'])
   const t2 = moi(sai, { rep }); assert.match(await t2.s.nhac(KCHI, ID, 'Gõ thêm nội dung'), /^đã nhắc rồi/); assert.equal(t2.goi.length, 0)
+})
+
+// Review fix: chữ trước rồi ≥ 2 tin ảnh — ghi ngay ở tin ảnh đầu thì tin ảnh sau thành mồ côi (nhắc "không thấy số tiền").
+test('chữ C rồi ảnh A +20s, ảnh B +40s, cụm còn mới → xem/ghi trên cả ba trả cho, không đụng gì (lượt quét ghi khi cụm đủ 5 phút)', async () => {
+  const C = cum(1, 1, 'Mua bảo ôn 110k'), A = cum(2, 1 - 20 / 60, '', 1), B = cum(3, 1 - 40 / 60, '', 1)
+  for (const [m, lan] of [[C, [A, B]], [A, [C, B]], [B, [C, A]]]) {
+    const t = moi(m, { lanCan: lan, tins: { [C.id]: C, [A.id]: A, [B.id]: B } })
+    assert.equal((await t.s.xem(KCHI, m.id)).ket_qua, 'cho', m.id)
+    await assert.rejects(t.s.ghi(KCHI, m.id), /không ghi được/); assert.deepEqual(t.goi, []); assert.equal(t.anh.length, 0)
+  }
+  // Ảnh trước, chữ sau (ca Bình) vẫn ghi ngay khi chữ tới
+  const [A1, B1, C1] = binh(); assert.equal((await moi(C1, { lanCan: [B1, A1] }).s.xem(KCHI, C1.id)).ket_qua, 'ghi')
+})
+test('đọc tin lân cận hỏng: tin < 5 phút → cho (lượt quét gộp sau); tin cũ hơn → xét lẻ như cũ', async () => {
+  const moiT = cum(1, 1, 'Mua bảo ôn 110k', 1)
+  assert.equal((await moi(moiT, { lanCan: new Error('lanCan 500') }).s.xem(KCHI, moiT.id)).ket_qua, 'cho')
+  const cuT = cum(1, 6, 'Mua bảo ôn 110k', 1)
+  assert.equal((await moi(cuT, { lanCan: new Error('lanCan 500') }).s.xem(KCHI, cuT.id)).ket_qua, 'ghi')
+})
+test('_state / _rep đọc hỏng → lệnh báo lỗi (không bao giờ chấm với tập rỗng), 0 ghi', async () => {
+  for (const hong of ['loadProcessed', 'loadRepped']) {
+    const t = moi(tin('Mua mực in 350k'), { hongSo: hong })
+    await assert.rejects(t.s.xem(KCHI, ID), /Sheets 500/, hong); await assert.rejects(t.s.ghi(KCHI, ID), /Sheets 500/, hong)
+    assert.deepEqual(t.goi, [])
+  }
 })

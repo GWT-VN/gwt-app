@@ -67,3 +67,13 @@ test('xepHang khoản gộp: _state + ✅ cho cả tin chính và tin ảnh CÙN
   const [l] = gom([tin(5, 30, 'Mua mực 350k', 1)]).items; const pb = {}; xepHang(pb, l, quyetDinh(l, P).rt)
   assert.equal(pb['hien|Sổ tiền mặt'].reactions[0].cum, undefined)
 })
+
+test('chữ C rồi ảnh A +20s, ảnh B +40s: lúc cụm còn mới → cả ba trong cho; 6 phút sau → MỘT khoản C với cumIds A,B, 3 ảnh', () => {
+  const C = tin(1, 10, 'Mua bảo ôn 110k'), A = tin(2, 10 - 20 / 60, '', 2), B = tin(3, 10 - 40 / 60, '', 1)
+  const non = gom([B, A, C], { now: NOW - 9 * 60_000 })
+  assert.deepEqual([...non.cho].sort(), [C.id, A.id, B.id])
+  const { items, cho } = gom([B, A, C], { now: NOW - 4 * 60_000 })
+  assert.equal(cho.size, 0); assert.equal(items.length, 1)
+  assert.deepEqual([items[0].id, items[0].cumIds, items[0].images.length], [C.id, [A.id, B.id], 3])
+  assert.equal(quyetDinh(items[0], P).loai, 'ghi')
+})
