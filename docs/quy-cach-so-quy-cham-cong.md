@@ -23,6 +23,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 
 ### 1.2 Quy cách nhắn tin (người gõ phải làm gì)
 - **Ảnh + số tiền CÙNG 1 tin**, ảnh **đính trực tiếp** (`m.attachments`); ảnh của tin forward KHÔNG tính; gửi tách 2 tin KHÔNG gộp (`xd/CLAUDE.md:151-170`, `xd/scanner.mjs:166,508,595`).
+  - **Đổi 2026-10-21 (Dũng):** tin gửi liền của cùng người, cùng kênh (≤ 5 phút giữa hai tin, không ai chen) có đúng 1 tin chữ + các tin chỉ ảnh → gộp thành MỘT khoản, ảnh lấy cả cụm, ✅ mọi tin (`gomCum` trong `admin/bo-may/xet-duyet-chi-phi/scanner.mjs`). Cụm còn dở (< 5 phút) thì chờ; cụm có ≥ 2 tin chữ thì xét từng tin như cũ. Ca gốc: anh Bình 21/10 gửi 2 ảnh + 1 ảnh + "Mua bảo ôn 110k" thành 3 tin.
 - Số tiền phải có dấu hiệu tiền: đuôi `đ/₫/vnđ/vnd/đồng`, hậu tố `k/nghìn/ngàn/tr/triệu/m/tỷ` (không dính chữ Việt), hoặc dấu chấm ngăn nghìn `350.000`. Dấu cách KHÔNG ngăn nghìn. Số trơn `350000` = không phải tiền (`xd/scanner.mjs:266-310`, `xd/HUONG-DAN-NHAN-TIN.md:46-52`).
   - `1tr5`/`1.5tr`/`2tr500`, `2m`=2.000.000, `1 tỷ`; ưu tiên số có đuôi đ rồi số lớn nhất (`xd/scanner.mjs:269-283,305`).
 - **1 tin = 1 khoản.** ≥2 mức tiền khác nhau → ⚠️ không ghi, TRỪ khi có đúng 1 cụm `tổng|tổng cộng|tất cả <số>` → lấy số đó, các số kia ở lại Diễn giải. Bot KHÔNG tự cộng, KHÔNG tự chọn (`xd/scanner.mjs:596-604`, `xd/CLAUDE.md:179`).
