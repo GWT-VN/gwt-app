@@ -100,7 +100,7 @@ export function taoTriThuc({ truyVan, coWiki = true }) {
   async function docTaiLieu({ ma }) {
     // Review I3: tim_tri_thuc trả nguồn tài liệu sản phẩm dạng 'san-pham/<MÃ>' → nhận lại được.
     const s = String(ma ?? '').trim().replace(/^san-pham\//i, '')
-    if (!coWiki && laWiki(s)) return chu('Bạn chưa có quyền đọc bài Wiki (cần vai wiki_reader).')
+    if (!coWiki && laWiki(s)) return chu('Anh/chị chưa có quyền đọc bài Wiki (cần vai wiki_reader).')
     const d = (await truyVan('select slug, title, hang, content_md from chatbot.knowledge_docs where slug = $1 and thay_boi is null', [s]))[0]
     if (d) return chu(`${d.slug}${d.hang ? ` (hạng ${d.hang})` : ''}\n\n${d.content_md}`)
     const ds = await maCua(s)

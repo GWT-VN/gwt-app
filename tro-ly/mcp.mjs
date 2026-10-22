@@ -18,7 +18,7 @@ import { taoTriThuc, truyVanThat } from '../shopee/tri-thuc.mjs'
 
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KENH = 'tro-ly' // chat_id giả: lệnh Shopee đòi tham số này; quyền theo vai ở donShopee
-export const KHONG_QUYEN_SHOPEE = 'Bạn chưa có quyền xem đơn và báo cáo Shopee (cần vai work_user).'
+export const KHONG_QUYEN_SHOPEE = 'Anh/chị chưa có quyền xem đơn và báo cáo Shopee (cần vai work_user).'
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 const docKhuyenMaiThat = () => readFileSync(join(GOC, 'du-lieu', 'khuyen-mai.md'), 'utf8')
 const luonDuoc = async () => true
