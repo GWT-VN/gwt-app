@@ -65,6 +65,17 @@ test('ghi với quy đè khi tin gõ thiếu dấu → Sổ tạm ứng + "Bot �
   const t2 = moi(tin('Mua mực in 350k tiền mặt'))
   await assert.rejects(t2.s.ghi(KCHI, ID, { quy: 'tienmat' }), /không được đè.*quỹ đè không hợp lệ/) // khớp cụm nhưng đã khai → route chặn; assert.equal(t2.goi.length, 0)
 })
+test('kênh Trang (2026-10-22): đè quỹ CHỈ tamung cho "tạm ưng"; tienmat / tin không cụm / tin đã khai → từ chối; hóa đơn không là khai_quy', async () => {
+  const tr = (c) => tin(c, { channel_id: KTRANG })
+  const t = moi(tr('chi Mua mực in 350k tạm ưng')); await t.s.ghi(KTRANG, ID, { quy: 'tamung', ghiChuThem: 'tạm ưng' })
+  assert.equal(t.goi[0][1], 'Sổ tạm ứng'); assert.equal(t.goi[0][4], 'Bot đọc: tạm ưng')
+  for (const [c, quy] of [['chi Mua mực in 350k tien mat', 'tienmat'], ['chi Mua mực in 350k', 'tamung'], ['chi Mua mực in 350k tạm ứng', 'tamung']]) {
+    const x = moi(tr(c)); await assert.rejects(x.s.ghi(KTRANG, ID, { quy }), /không được đè/, c); assert.equal(x.goi.length, 0)
+  }
+  assert.equal((await moi(tr('chi Mua mực in 350k có hóa đơn')).s.xem(KTRANG, ID)).khai_quy, false)
+  const x = await moi(tr('chi Mua mực in 350k tạm ứng')).s.xem(KTRANG, ID)
+  assert.equal(x.khai_quy, true); assert.equal(x.du_kien.tab, 'Sổ tạm ứng')
+})
 test('ghi với loai đè (kênh Trang thiếu tiền tố) → chạy bộ máy trên bản sao, diễn giải KHÔNG mang tiền tố', async () => {
   const m = tin('chi.50k Mua nước (bàn họp)', { channel_id: KTRANG })
   assert.match((await moi(m).s.xem(KTRANG, ID)).reason, /^kênh Trang: thiếu tiền tố/)

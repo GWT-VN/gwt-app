@@ -1,4 +1,4 @@
-// bots/xet-duyet-chi-phi/mirror.mjs — đọc 3 tab sheet -> full-refresh cashbook_entry theo (fund,book).
+// bots/xet-duyet-chi-phi/mirror.mjs — đọc 4 tab sheet -> full-refresh cashbook_entry theo (fund,book).
 //   node xet-duyet-chi-phi/mirror.mjs
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,23 +20,32 @@ function loadEnv() {
 }
 loadEnv()
 const BOOKS = JSON.parse(readFileSync(path.join(DIR, 'channels.json'), 'utf8'))._books || {}
-const SOURCES = [
+export const SOURCES = [
   { fund: 'trang', book: 'so_quy',   sheetId: BOOKS.trang.sheetId, tab: BOOKS.trang.tabs.default },
   { fund: 'hien',  book: 'tien_mat', sheetId: BOOKS.hien.sheetId,  tab: BOOKS.hien.tabs.tienmat },
   { fund: 'hien',  book: 'tam_ung',  sheetId: BOOKS.hien.sheetId,  tab: BOOKS.hien.tabs.tamung },
+  // Sổ tạm ứng Trang (2026-10-22). Thiếu trong config (lùi) → không mirror; tab chưa có/đọc lỗi → bỏ qua nguồn này, giữ bản chiếu cũ.
+  ...(BOOKS.trang.tabs.tamung ? [{ fund: 'trang', book: 'tam_ung', sheetId: BOOKS.trang.sheetId, tab: BOOKS.trang.tabs.tamung, tuyChon: true }] : []),
 ]
-export async function mirror() {
-  const sheets = google.sheets({ version: 'v4', auth: getAuthClient() })
+// sheets/xoa/chen: test thay Google Sheets + Supabase.
+export async function mirror({ sheets = google.sheets({ version: 'v4', auth: getAuthClient() }), xoa = sbDeleteCashbook, chen = sbInsertCashbook } = {}) {
   const summary = {}
   for (const s of SOURCES) {
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: s.sheetId, range: `'${s.tab}'!A2:M`,
-      valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING',
-    })
+    let res
+    try {
+      res = await sheets.spreadsheets.values.get({
+        spreadsheetId: s.sheetId, range: `'${s.tab}'!A2:M`,
+        valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING',
+      })
+    } catch (e) {
+      if (!s.tuyChon) throw e
+      summary[`${s.fund}/${s.book}`] = `bỏ qua: ${e?.message ?? e}`
+      continue
+    }
     const rows = res.data.values || []
     const entries = rows.map((row, i) => rowToEntry(row, { fund: s.fund, book: s.book, sheetRow: i + 2 })).filter(Boolean)
-    await sbDeleteCashbook(s.fund, s.book)
-    await sbInsertCashbook(entries)
+    await xoa(s.fund, s.book)
+    await chen(entries)
     summary[`${s.fund}/${s.book}`] = entries.length
   }
   return { ok: true, summary }

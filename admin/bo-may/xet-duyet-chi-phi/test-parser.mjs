@@ -15,7 +15,9 @@ const P = (t) => {
 
 // Cấu hình kênh THẬT (chép từ channels.json) — route() chỉ đọc cfg + _books, không đụng mạng.
 const CFG_HIEN_CHI = { name: "sổ-chi-chị-hiền", route: "fund", book: "hien", loai: "chi", splitQuy: true };
-const CFG_TRANG = { name: "sổ-chị-trang", route: "fund", book: "trang", loaiTuTienTo: true };
+const CFG_TRANG = { name: "sổ-chị-trang", route: "fund", book: "trang", loaiTuTienTo: true, quyTamUngTuChu: true };
+// Kênh Trang KHÔNG cờ quỹ (bản cũ / lùi config) → luôn Sổ quỹ.
+const CFG_TRANG_CU = { name: "sổ-chị-trang", route: "fund", book: "trang", loaiTuTienTo: true };
 // `t` là chuỗi content, HOẶC object { content, images } khi ca cần ảnh (vd ảnh bill không số).
 const item = (cfg, t) => {
   const o = typeof t === "string" ? { content: t } : t;
@@ -272,6 +274,20 @@ const ROUTE_CASES = [
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "chiều nay mua đồ 50k", "WARN-route:kênh Trang"],
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "thuê xe chở hàng 500k", "WARN-route:kênh Trang"],
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "thua độ trả 50k", "WARN-route:kênh Trang"],
+  // ── ROUTE-trang-tạm-ứng (Dũng 2026-10-22): kênh Trang CHỈ chữ "tạm ứng" (SAYS_TAM_UNG) chọn Sổ tạm ứng.
+  //    "có hóa đơn" chỉ là cột, "tiền mặt" không phải lời khai, không có ca mâu thuẫn.
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "chi Mua mực in 720k tạm ứng", "Sổ tạm ứng"],
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "chi mua giấy 350k tam ung", "Sổ tạm ứng"],
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "thu Công ty hoàn tạm ứng 2tr", "Sổ tạm ứng"],
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "chi Mua mực 350k tạm ứng có hóa đơn", "Sổ tạm ứng"],
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "chi Mua giấy 350k tạm ứng không hóa đơn", "Sổ tạm ứng"],
+  ["ROUTE-trang-tạm-ứng", CFG_TRANG, "chi Mua giấy 350k tạm ứng tiền mặt", "Sổ tạm ứng"],
+  ["ROUTE-trang-hd-không-chọn-quỹ", CFG_TRANG, "chi Mua mực in 720.000đ có hóa đơn", "Sổ quỹ"],
+  ["ROUTE-trang-hd-không-chọn-quỹ", CFG_TRANG, "chi Mua giấy 350k không có hóa đơn", "Sổ quỹ"],
+  ["ROUTE-trang-hd-không-chọn-quỹ", CFG_TRANG, "chi Mua giấy 350k tiền mặt", "Sổ quỹ"],
+  ["ROUTE-trang-không-bắt-nhầm", CFG_TRANG, "chi Phí trung tâm ứng dụng 350k", "Sổ quỹ"],
+  ["ROUTE-trang-không-bắt-nhầm", CFG_TRANG, "chi Mua giấy 350k tạm ưng", "Sổ quỹ"],
+  ["ROUTE-trang-không-cờ", CFG_TRANG_CU, "chi Mua mực in 720k tạm ứng", "Sổ quỹ"],
 ];
 
 // ── TIENTO: dạng trần CHỈ kênh loaiTuTienTo được ăn. Kênh Hiền phải GIỮ NGUYÊN chữ "Chi phí"/"Thu"

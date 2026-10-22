@@ -51,18 +51,18 @@ Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
 ## Gõ không dấu — luật DUY NHẤT được nới
 Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `tien mat`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
 
-**Quỹ (`quy`), chỉ kênh sổ-thu / sổ-chi chị Hiền.** Kênh Trang không tách quỹ nên lệnh từ chối.
+**Quỹ (`quy`).** Kênh chị Hiền: `tạm ứng` / `có hóa đơn` → Sổ tạm ứng, còn lại → Sổ tiền mặt. Kênh `sổ-chị-trang`: CHỈ chữ `tạm ứng` → Sổ tạm ứng, còn lại → Sổ quỹ; `có hóa đơn` chỉ điền cột Hóa đơn, KHÔNG chọn quỹ. Kênh Trang chỉ được đè `quy: "tamung"` cho đúng dòng `tạm ưng` của bảng dưới — không bao giờ `tienmat` (lệnh từ chối).
 - Chỉ đè khi `ket_qua` là `ghi`, `khai_quy=false`, VÀ tin có NGUYÊN cụm `tạm ứng` hoặc `tiền mặt` (hai chữ đứng liền nhau) chỉ rơi dấu thanh. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
 - Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. Các dạng đã đo mà bộ máy chưa đọc:
 
 | Tin viết | Bộ máy hiện tại | Đè |
 |---|---|---|
-| `tạm ưng` | không khai → Sổ tiền mặt | `quy: "tamung"` |
-| `tien mat`, `tiền mat` | Sổ tiền mặt (mặc định) | `quy: "tienmat"` |
+| `tạm ưng` | không khai → Sổ tiền mặt (kênh Trang: Sổ quỹ) | `quy: "tamung"` |
+| `tien mat`, `tiền mat` | Sổ tiền mặt (mặc định) — chỉ kênh Hiền | `quy: "tienmat"` |
 
 - Phản ví dụ: `trung tâm ứng dụng` không phải từ khoá quỹ (chữ `tâm`, `tiên` là từ đúng chính tả) → không đè.
-- **Tin có bất kỳ cụm nào nói về hóa đơn (có dấu hay không dấu) → KHÔNG BAO GIỜ truyền `quy`.** Làm đúng theo `ket_qua` của bộ máy: `ghi` thì gọi `ghi_tin_quy` không tham số, `nhac` thì nhắc theo bảng. Theo quy cách, `có hóa đơn` nghĩa là Sổ tạm ứng kèm hóa đơn `Có`, và trạng thái hóa đơn chỉ bộ máy được quyết định.
-- Bộ máy đã tự đọc hóa đơn gõ không dấu y như có dấu (vd `khong hoa don` → Không, `hoa don` trơn → hỏi lại); cụm khai có hóa đơn gõ không dấu → Có, Sổ tạm ứng. Vẫn không truyền `quy`.
+- **Kênh Hiền: tin có bất kỳ cụm nào nói về hóa đơn (có dấu hay không dấu) → KHÔNG BAO GIỜ truyền `quy`.** (Kênh Trang: hóa đơn không chọn quỹ, nên dòng `tạm ưng` ở bảng trên vẫn áp dụng.) Làm đúng theo `ket_qua` của bộ máy: `ghi` thì gọi `ghi_tin_quy` không tham số, `nhac` thì nhắc theo bảng. Theo quy cách, `có hóa đơn` nghĩa là Sổ tạm ứng kèm hóa đơn `Có` (kênh Hiền), và trạng thái hóa đơn chỉ bộ máy được quyết định.
+- Bộ máy đã tự đọc hóa đơn gõ không dấu y như có dấu (vd `khong hoa don` → Không, `hoa don` trơn → hỏi lại); cụm khai có hóa đơn gõ không dấu → Có, Sổ tạm ứng (kênh Trang: chỉ điền cột Hóa đơn, vẫn Sổ quỹ). Vẫn không truyền `quy` theo hóa đơn.
 
 **Thu/chi (`loai`), chỉ kênh `sổ-chị-trang`.**
 - Chỉ khi `ket_qua` là `nhac` và `reason` đúng là `kênh Trang: thiếu tiền tố 'thu'/'chi' đầu tin — cần gõ rõ`, VÀ tin MỞ ĐẦU bằng `thu` hoặc `chi` dính liền ngay sau là `-` hoặc `.` (đã đo: `thu-50k …`, `chi.50k …`) → `ghi_tin_quy(…, loai: "thu" | "chi", ghi_chu_them: "<chữ đó>")`.
