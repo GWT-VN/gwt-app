@@ -17,8 +17,8 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - 3 kênh, khoá là channelId; chỉ khoá toàn số + có `route` mới là kênh (`xd/scanner.mjs:157`). Kênh không có trong file = bỏ qua.
 - `sổ-thu-chị-hiền`: `book=hien, loai=thu, splitQuy` → hướng **Thu theo kênh**, tab theo lời khai (`xd/CLAUDE.md:43`).
 - `sổ-chi-chị-hiền`: `book=hien, loai=chi, splitQuy` → **Chi theo kênh**, tab theo lời khai (`xd/CLAUDE.md:44`).
-- `sổ-chị-trang`: `book=trang, loaiTuTienTo` → hướng theo tiền tố `thu`/`chi` ĐẦU tin, luôn tab `Sổ quỹ` (`xd/CLAUDE.md:45`).
-- `_books`: `trang {label "Quỹ chị Trang", tabs.default "Sổ quỹ"}`, `hien {label "Quỹ chị Hiền", tabs.tienmat "Sổ tiền mặt", tabs.tamung "Sổ tạm ứng"}` + sheetId/folderId mỗi book.
+- `sổ-chị-trang`: `book=trang, loaiTuTienTo, quyTamUngTuChu` → hướng theo tiền tố `thu`/`chi` ĐẦU tin; chữ `tạm ứng` (`SAYS_TAM_UNG`, có dấu hoặc `tam ung`) → tab `Sổ tạm ứng`, còn lại → `Sổ quỹ`. `có hóa đơn` chỉ điền cột, KHÔNG chọn quỹ; không có `tiền mặt`/khai mâu thuẫn. Thiếu `tabs.tamung` (lùi config) → luôn `Sổ quỹ`. Lý do (chị Trang qua Dũng, 2026-10-22): quỹ GWT tiền mặt thiếu thì chị chi tiền cá nhân, công ty phải hoàn — sổ tạm ứng là khoản công ty nợ chị.
+- `_books`: `trang {label "Quỹ chị Trang", tabs.default "Sổ quỹ", tabs.tamung "Sổ tạm ứng"}` (khoá `default` giữ nguyên — Portal/mirror/báo cáo phụ thuộc), `hien {label "Quỹ chị Hiền", tabs.tienmat "Sổ tiền mặt", tabs.tamung "Sổ tạm ứng"}` + sheetId/folderId mỗi book.
 - `_persons` (userId→"Chị Hiền"/"Chị Trang"), `_payers` (mặc định chỉ chị Hiền; `xd/scanner.mjs:151`), `guildId`.
 
 ### 1.2 Quy cách nhắn tin (người gõ phải làm gì)
@@ -33,6 +33,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - **Quỹ (chỉ kênh Hiền, `detectQuy`)**: `tạm ứng` hoặc Hóa đơn="Có" → `Sổ tạm ứng`; `tiền mặt` hoặc (nhắc HĐ + "Không") → `Sổ tiền mặt`; không khai → `Sổ tiền mặt`; khai cả hai lớp → ⚠️ "khai mâu thuẫn" (`xd/scanner.mjs:465-477,643-647`).
   - Chỉ hiểu chữ CÓ DẤU; chỉ đúng cụm `tạm ứng` (`hoàn ứng`/`cấp quỹ`/`ứng trước` KHÔNG tính); **cấm `TM`** (coi như không khai) (`xd/CLAUDE.md:57-66`). Từ khoá quỹ gõ không dấu: `tam ung` bộ máy đã đọc (regex `t[aạ]m\s*[uứ]ng`); `tien mat`/`tiền mat` KHÔNG chọn quỹ (rơi về `Sổ tiền mặt` mặc định, ✅) nhưng đi cùng hóa đơn "Có" thì ⚠️ "khai mâu thuẫn" (Dũng chốt 2026-10-13); dạng rơi dấu khác (`tạm ưng`…) → `Sổ tiền mặt`, Claude đè `quy` theo `admin/so-quy/huong-dan.md`.
   - Kênh **thu** + "có hóa đơn" → `Sổ tạm ứng` (giữ nguyên, rủi ro ngủ) (`xd/HANDOFF.md:63`).
+- **Quỹ kênh Trang (`quyTamUngTuChu`, 2026-10-22)**: chỉ `SAYS_TAM_UNG` → `Sổ tạm ứng`; hóa đơn không chọn quỹ, không ca mâu thuẫn. Claude chỉ được đè `quy: "tamung"` cho dạng rơi dấu `tạm ưng` (`khai_quy` kênh Trang = chỉ chữ `tạm ứng`); `tienmat` luôn bị từ chối (`route`, `khaiQuy`).
 - **Hóa đơn (`detectHoaDon`, 3 trạng thái)**: không nhắc `hóa đơn/hoá đơn/hđ` → "Không"; phủ định trong ≤3 chữ trước (`không/ko/k/kh/chẳng/chưa/…`) → "Không"; `có` + 0–2 động từ trong danh sách ĐÓNG `xuất·lấy·nhận·kèm·đính·đủ` → "Có"; mọi dạng khác → **"mơ hồ" → ⚠️ hỏi lại, cả 3 tab** (`xd/scanner.mjs:389-453,639-640`). Mơ hồ TRẦN không phủ quyết "Có"; mơ hồ TREO (`về·sau·chưa·chờ·…·xin·gửi`) thì phủ quyết (`xd/CLAUDE.md:81-94`). Không bắt `hd` trần, không bắt `VAT`.
   - Gõ không dấu / rơi dấu đọc y như có dấu ở cả 3 trạng thái (`co hoa don` → "Có" → `Sổ tạm ứng`; `khong hoa don` → "Không"; `hoa don` trơn → mơ hồ; từ phủ định/động từ/treo cũng thế). Danh sách chữ chọn THEO CHỖ NHẮC: nhắc có dấu (`hóa đơn`/`hđ`) → danh sách chặt như cũ, nên tin gõ lẫn `co hóa đơn` → mơ hồ; nhắc không dấu → danh sách rơi dấu (chỉ RƠI, không ĐỔI dấu: `cô`/`chùa` ≠ `có`/`chưa`; va chạm chấp nhận: `sua chua co hoa don` → "Không"). `hoa don` phải đứng đầu chữ và không trước `giản`, `hd` trần vẫn không bắt — Dũng chốt 2026-10-13 (`admin/bo-may/xet-duyet-chi-phi/scanner.mjs`, test `admin/so-quy/hoa-don.test.mjs`).
 - **Ngày** = ngày nhắn tin, TRỪ khi ĐẦU tin có ngày + dấu hiệu cố ý (chữ "ngày" / có năm / `:`·`-`·`.` sau ngày): `Ngày 6/8: chi …`; thiếu năm → năm của tin, ra tương lai thì lùi 1 năm; ngày gõ SAU tiền tố (`chi 1/2 thùng`) chỉ gỡ khỏi Diễn giải, không dùng (`xd/scanner.mjs:509-536,482-489`).
@@ -49,8 +50,8 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
   - Reply khác "trông như khoản" (có tiền/ảnh/tiền tố) → ⚠️ + rep "Reply này KHÔNG vào sổ… gửi một TIN NHẮN MỚI"; còn lại im (`xd/scanner.mjs:680-687,705-707`). Forward (`message_reference.type===1`) không phải reply (`xd/scanner.mjs:170`).
 
 ### 1.3 Quy cách ghi sổ
-- 3 tab cùng schema 13 cột: `STT·Ngày·Diễn giải·Người·Hóa đơn·Thu·Chi·Tồn quỹ·Đã hoàn ứng·Ngày hoàn·Link chứng từ·Link hóa đơn·Ghi chú` (`xd/CLAUDE.md:26`).
-- Dòng bot dựng (`xd/books.mjs:94-104`): A `=ROW()-1` · B `DD/MM/YYYY` · C Diễn giải · D Người · E Hóa đơn (dòng Thu = `—`) · F/G số (một trong hai; $ memo để trống cả hai) · H công thức Tồn `=SUM($F$2:INDEX($F:$F,ROW()))-SUM($G$2:INDEX($G:$G,ROW()))` · I Đã hoàn ứng **bot điền mặc định**: Chi+HĐ "Có" → `Chưa`, còn lại `—` · J "" · K link folder giao dịch · L "" · M Ghi chú.
+- 4 tab (Trang 2, Hiền 2) cùng schema 13 cột: `STT·Ngày·Diễn giải·Người·Hóa đơn·Thu·Chi·Tồn quỹ·Đã hoàn ứng·Ngày hoàn·Link chứng từ·Link hóa đơn·Ghi chú` (`xd/CLAUDE.md:26`).
+- Dòng bot dựng (`xd/books.mjs:94-104`): A `=ROW()-1` · B `DD/MM/YYYY` · C Diễn giải · D Người · E Hóa đơn (dòng Thu = `—`) · F/G số (một trong hai; $ memo để trống cả hai) · H công thức Tồn `=SUM($F$2:INDEX($F:$F,ROW()))-SUM($G$2:INDEX($G:$G,ROW()))` · I Đã hoàn ứng **bot điền mặc định**: Chi+HĐ "Có" → `Chưa`, còn lại `—`; riêng `Sổ tạm ứng` chị Trang: MỌI dòng Chi → `Chưa` (cả tab là tiền công ty nợ chị), Thu → `—` · J "" · K link folder giao dịch · L "" · M Ghi chú.
 - **Dấu ngăn tham số công thức theo locale của sheet** (`;` khi vi_VN): placeholder `\u001F` thay ở `commit()` sau khi hỏi `properties.locale` (`xd/books.mjs:57-84,172`). Sai dấu → `#ERROR!`.
 - Ghi `values.append` `range "<tab>!A1"`, `USER_ENTERED`, `OVERWRITE` → ngày thành **số serial** hiển thị dd/mm/yyyy (`xd/books.mjs:173-177`, `xd/HANDOFF.md:54`).
 - Người = `_persons[authorId]` hoặc `global_name || username` (không phải nickname server) (`xd/scanner.mjs:620,189`).
@@ -63,7 +64,8 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 ### 1.4 Ảnh / Drive
 - Cây (`xd/drive.mjs:130-177`, `xd/CLAUDE.md:121-147`) — **KHÔNG có cấp ngày**:
   - Hiền: `<folder Hiền>/<01. Sổ tiền mặt | 02. Sổ tạm ứng>/<YYYY.MM>/<01. Thu | 02. Chi>/<NN>. <diễn giải ≤60>/<6 số cuối msgId>_<NN>.<ext>`
-  - Trang: `<folder Trang>/<YYYY.MM>/<01. Thu | 02. Chi>/<NN>. <diễn giải ≤60>/…`
+  - Trang: `<folder Trang>/<YYYY.MM>/<01. Thu | 02. Chi>/<NN>. <diễn giải ≤60>/…` (Sổ quỹ — KHÔNG chèn cấp `01. …`, giữ cây cũ)
+  - Trang tạm ứng: `<folder Trang>/02. Sổ tạm ứng/<YYYY.MM>/<01. Thu | 02. Chi>/…`
 - `NN` 2 chữ số = số folder con hiện có + 1 (đếm riêng trong mỗi Thu/Chi của mỗi tháng) — không phải STT sổ.
 - **Danh tính folder giao dịch = `appProperties.msgId`** (tra theo msgId, không theo tên) → chạy lại không nhân đôi (`xd/drive.mjs:107-127`). Ảnh trùng tên trong folder → bỏ qua.
 - `cleanName`: thay `\ / : * ? " < > |` bằng `-`, cắt 60 cho tên folder giao dịch (`xd/drive.mjs:39-42`).
@@ -82,14 +84,14 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - Reaction retry 429 theo `retry_after` tối đa 5 lần (`xd/scanner.mjs:113-123`).
 
 ### 1.6 Supabase mirror
-- Full-refresh theo `(fund, book)`: DELETE rồi INSERT (không giao dịch) (`xd/mirror.mjs:28-43`, `xd/sb.mjs:8-21`). Khoá: `trang/so_quy`, `hien/tien_mat`, `hien/tam_ung` (`xd/mirror.mjs:23-27`).
+- Full-refresh theo `(fund, book)`: DELETE rồi INSERT (không giao dịch) (`xd/mirror.mjs:28-43`, `xd/sb.mjs:8-21`). Khoá: `trang/so_quy`, `hien/tien_mat`, `hien/tam_ung`, `trang/tam_ung` (`xd/mirror.mjs`). Nguồn `trang/tam_ung` tuỳ chọn: tab chưa có / đọc lỗi → bỏ qua nguồn đó (summary `bỏ qua: …`), giữ bản chiếu cũ, không ném.
 - Đọc `A2:M` UNFORMATTED + date FORMATTED_STRING; map: `seq=A, entry_date=B (dd/mm/yyyy→ISO), description, person, has_invoice, amount_in, amount_out, balance, refunded, refund_date, voucher_url, invoice_url, note, sheet_row`; `—` → null; dòng rỗng bỏ (`xd/mirror-map.mjs:20-43`).
 - Chạy: cuối MỌI lượt scanner thật (cả 11:00/15:00) + sau `--xoadong/--suadong` + workflow tay `bots-so-quy-mirror.yml` (`xd/scanner.mjs:1116-1119,1075,1099`).
 
 ### 1.7 DM báo cáo
 - Gửi khi scanner chạy KHÔNG `--no-report` = lượt cron 20:30 (`wf/bots-so-tien.yml:47-51`); người nhận = secret `REPORT_RECIPIENTS` (phẩy) — thiếu thì report `die` nhưng job vẫn xanh (`xd/report.mjs:29,44`).
 - Ngày báo cáo: giờ máy (TZ VN) < 06:00 → hôm trước; `--date=` thắng (`xd/books.mjs:48-54`).
-- Nội dung (`xd/report.mjs:63-111`): `📋 **SỔ QUỸ TIỀN MẶT GWT — dd/mm/yyyy**`; 3 khối "Quỹ chị Trang" / "Tiền mặt — chị Hiền" / "Tạm ứng — chị Hiền": Hôm nay Thu/Chi · Tồn quỹ (= ΣF−ΣG tự cộng, không đọc cột H) · "CÓ HĐ chưa hoàn ứng" (E="Có" và I≠"Đã hoàn", cộng cột Chi + đếm); dòng nhắc tick "Đã hoàn ứng"; 2 link sheet. Mỗi người 1 DM.
+- Nội dung (`xd/report.mjs:63-111`): `📋 **SỔ QUỸ TIỀN MẶT GWT — dd/mm/yyyy**`; 4 khối "Quỹ chị Trang" / "Tạm ứng — chị Trang" / "Tiền mặt — chị Hiền" / "Tạm ứng — chị Hiền": Hôm nay Thu/Chi · Tồn quỹ (= ΣF−ΣG tự cộng, không đọc cột H) · "CÓ HĐ chưa hoàn ứng" (E="Có" và I≠"Đã hoàn", cộng cột Chi + đếm) — riêng "Tạm ứng — chị Trang" dòng là "Chưa hoàn ứng" = MỌI dòng Chi có I≠"Đã hoàn"; `bao_cao_quy` và tổng kết tuần dùng cùng 4 nguồn; dòng nhắc tick "Đã hoàn ứng"; 2 link sheet. Mỗi người 1 DM.
 
 ### 1.8 Lịch / cờ
 - Cron 11:00 · 15:00 (`--no-report`) · 20:30 VN; luôn `--days=7`; chuỗi cron lặp 2 chỗ (`wf/bots-so-tien.yml:9-12,47-51`). Concurrency `bots-so-tien`.

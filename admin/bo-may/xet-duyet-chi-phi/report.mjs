@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Báo cáo sổ quỹ hằng ngày → DM nhiều người. THUẦN NODE (lượt 20:30: scanner.mjs gọi file này).
-// Đọc THẲNG 2 file Sheet / 3 tab (channels.json _books — Trang "Sổ quỹ"; Hiền "Sổ tiền mặt" + "Sổ tạm ứng"):
+// Đọc THẲNG 2 file Sheet / 4 tab (channels.json _books — Trang "Sổ quỹ" + "Sổ tạm ứng"; Hiền "Sổ tiền mặt" + "Sổ tạm ứng"):
 // Tồn quỹ mỗi quỹ · thu/chi hôm nay · CÓ-HĐ chưa hoàn ứng.
 // KHÔNG PHÁT SINH THÌ KHÔNG GỬI (Dũng 2026-10-19, spec docs/superpowers/specs/2026-10-19-admin-khong-phat-sinh-design.md):
-// ngày báo cáo không có dòng thu/chi nào ở cả 3 quỹ → im. Chủ nhật mà cả tuần T2–CN trống → MỘT tin tổng kết tuần.
+// ngày báo cáo không có dòng thu/chi nào ở mọi quỹ → im. Chủ nhật mà cả tuần T2–CN trống → MỘT tin tổng kết tuần.
 // Hàm thuần (tomTatQuy, khoangKy, buildMessage, baoCaoKy…) dùng chung với lệnh MCP bao_cao_quy (admin/so-quy/mot-tin.mjs).
 //   node xet-duyet-chi-phi/report.mjs [--dry] [--date=dd/mm/yyyy]
 // Cần env: DISCORD_BOT_TOKEN, REPORT_RECIPIENTS — CLI tự nạp ~/Bots/.secrets/admin.env + token discord-admin (chạy tay được).
@@ -93,9 +93,12 @@ export function khoangKy(ky, now, { tu, den } = {}) {
   }
 }
 
-// 3 quỹ = 3 (file, tab). Sổ Hiền có 2 tab trong CÙNG 1 file.
+// 4 quỹ = 4 (file, tab). Sổ Hiền và sổ Trang mỗi sổ 2 tab trong CÙNG 1 file.
+// hoanMoiChi: Sổ tạm ứng Trang — chưa hoàn = MỌI dòng chi chưa "Đã hoàn" (không chỉ HĐ "Có").
+// Thiếu tabs.tamung của Trang (lùi config) → không có nguồn đó, báo cáo y như cũ.
 export const SOURCES = [
   { key: "trang", label: "Quỹ chị Trang", book: "trang", tab: BOOKS.trang?.tabs.default },
+  ...(BOOKS.trang?.tabs.tamung ? [{ key: "trang_tamung", label: "Tạm ứng — chị Trang", book: "trang", tab: BOOKS.trang.tabs.tamung, hoanMoiChi: true }] : []),
   { key: "hien_tienmat", label: "Tiền mặt — chị Hiền", book: "hien", tab: BOOKS.hien?.tabs.tienmat },
   { key: "hien_tamung", label: "Tạm ứng — chị Hiền", book: "hien", tab: BOOKS.hien?.tabs.tamung },
 ];
@@ -114,7 +117,7 @@ export async function readBooks() {
 
 // Một quỹ: tồn (MỌI dòng = tồn hiện tại) · thu/chi + số khoản mang ngày trong [tu, den] · CÓ HĐ chưa hoàn ứng. tu rỗng = không tính kỳ.
 // Sổ quỹ: Ngày idx1 · Hóa đơn idx4 · Thu idx5 · Chi idx6 · Đã hoàn ứng idx8.
-export function tomTatQuy(rows, tu = "", den = tu) {
+export function tomTatQuy(rows, tu = "", den = tu, hoanMoiChi = false) {
   const a = soNgay(tu), b = soNgay(den);
   let thuAll = 0, chiAll = 0, thu = 0, chi = 0, soKhoan = 0, coUnpaid = 0, coUnpaidCount = 0;
   for (const row of rows) {
@@ -123,21 +126,21 @@ export function tomTatQuy(rows, tu = "", den = tu) {
     thuAll += t; chiAll += c;
     const k = soNgay(dmy(row[1]));
     if (a && k >= a && k <= b) { thu += t; chi += c; soKhoan++; }
-    if (String(row[4] ?? "").trim() === "Có" && String(row[8] ?? "").trim() !== "Đã hoàn") { coUnpaid += c; coUnpaidCount++; }
+    if ((hoanMoiChi ? c > 0 : String(row[4] ?? "").trim() === "Có") && String(row[8] ?? "").trim() !== "Đã hoàn") { coUnpaid += c; coUnpaidCount++; }
   }
   return { ton: thuAll - chiAll, thu, chi, soKhoan, coUnpaid, coUnpaidCount };
 }
-export const tomTat = (t, tu, den) => Object.fromEntries(SOURCES.map((src) => [src.key, tomTatQuy(t[src.key] || [], tu, den)]));
+export const tomTat = (t, tu, den) => Object.fromEntries(SOURCES.map((src) => [src.key, tomTatQuy(t[src.key] || [], tu, den, src.hoanMoiChi)]));
 // "Phát sinh" = ít nhất một dòng thu/chi mang ngày trong kỳ, ở BẤT KỲ quỹ nào.
 export const coPhatSinh = (s) => SOURCES.some((src) => s[src.key].soKhoan > 0);
 
 // ky: nhãn dòng thu/chi (null = bỏ dòng); ton: nhãn dòng tồn quỹ.
-function fundBlock(label, s, ky, ton) {
+function fundBlock(label, s, ky, ton, hoanMoiChi) {
   return [
     `💵 **${label}**`,
     ...(ky ? [`• ${ky} — Thu: **${vnd(s.thu)}đ** · Chi: **${vnd(s.chi)}đ**`] : []),
     `• ${ton}: **${vnd(s.ton)}đ**`,
-    `• CÓ HĐ chưa hoàn ứng: ${vnd(s.coUnpaid)}đ (${s.coUnpaidCount} khoản)`,
+    `• ${hoanMoiChi ? "Chưa hoàn ứng" : "CÓ HĐ chưa hoàn ứng"}: ${vnd(s.coUnpaid)}đ (${s.coUnpaidCount} khoản)`,
     ``,
   ];
 }
@@ -145,7 +148,7 @@ function fundBlock(label, s, ky, ton) {
 // Mặc định = báo cáo ngày (định dạng giữ nguyên từ trước 2026-10-19).
 export function buildMessage(s, { tieuDe, ky = "Hôm nay", ton = "Tồn quỹ" }) {
   const L = [`📋 **SỔ QUỸ TIỀN MẶT GWT — ${tieuDe}**`, ``];
-  for (const src of SOURCES) L.push(...fundBlock(src.label, s[src.key], ky, ton));
+  for (const src of SOURCES) L.push(...fundBlock(src.label, s[src.key], ky, ton, src.hoanMoiChi));
   L.push(`⏰ Nhắc **tick cột "Đã hoàn ứng"** khi công ty hoàn tiền cho quỹ.`, ``);
   L.push(`📊 Sổ Trang: https://docs.google.com/spreadsheets/d/${BOOKS.trang.sheetId}`);
   L.push(`📊 Sổ Hiền (2 tab): https://docs.google.com/spreadsheets/d/${BOOKS.hien.sheetId}`);

@@ -1,6 +1,6 @@
 // admin/so-quy/mot-tin.mjs — sổ quỹ TỪNG TIN cho phiên Claude Admin (spec §6): xem / ghi / nhac / chuaXuLy (+ chế độ nháp)
 // + baoCao (hỏi báo cáo quỹ theo kỳ, CHỈ ĐỌC — spec 2026-10-19-admin-khong-phat-sinh).
-// Mọi phán quyết lấy từ bộ máy (quyetDinh / route / detectQuy / parseEntry) — file này chỉ nối I/O, KHÔNG chép luật.
+// Mọi phán quyết lấy từ bộ máy (quyetDinh / route / khaiQuy / parseEntry) — file này chỉ nối I/O, KHÔNG chép luật.
 // Đầu vào đè (quy / loai / ghiChuThem) đến từ Claude = KHÔNG tin được: route() tự chặn quy; loai chỉ nhận đúng một ca.
 import { voiKhoa, KHOA_GHI } from '../chung/khoa.mjs'
 import { tinNhap } from '../chung/dm-nhap.mjs'
@@ -9,7 +9,7 @@ import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { khoangKy, baoCaoKy, readBooks, dm } from '../bo-may/xet-duyet-chi-phi/report.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
-import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, GOM_CUM_MS, quyetDinh, route, detectQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
+import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, GOM_CUM_MS, quyetDinh, route, khaiQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
   repText, soTienTuAnh, THE_TU_ANH, dangGiuNghiTrung, REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
@@ -149,7 +149,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
       reason: k.reason ?? k.rt?.reason,
       // reply_chung_tu: bản dự kiến là của giao dịch GỐC (rt từ quyetDinh, không tính lại).
       du_kien: rt && { so: b.label, tab: rt.tab, loai: rt.loai, so_tien: k.p.amount, hoa_don: k.p.hoaDon || 'Không', dien_giai: k.p.noiDung, ngay: k.p.ngay, ghi_chu: k.p.ghiChu || '' },
-      khai_quy: detectQuy(item.content).khai,
+      khai_quy: khaiQuy(item.cfg, item.content), // theo luật kênh: kênh Trang chỉ chữ "tạm ứng" là khai
     }
   }
 
