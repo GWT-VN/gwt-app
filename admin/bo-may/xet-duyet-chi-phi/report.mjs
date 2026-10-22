@@ -103,13 +103,19 @@ export const SOURCES = [
   { key: "hien_tamung", label: "Tạm ứng — chị Hiền", book: "hien", tab: BOOKS.hien?.tabs.tamung },
 ];
 
+// Đọc lại 1 lần sau ~2s: một lỗi tạm (429/5xx) ở MỘT tab là hỏng CẢ báo cáo. Hỏng lần hai thì ném — KHÔNG đổi thành
+// sổ rỗng: tồn 0 / "không phát sinh" giả là số sai im lặng.
+export async function docLai(fn, { ngu = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  try { return await fn(); } catch { await ngu(2000); return fn(); }
+}
+
 export async function readBooks() {
   const sheets = google.sheets({ version: "v4", auth: getAuthClient() });
   const out = {};
   for (const s of SOURCES) {
-    const r = await sheets.spreadsheets.values.get({
+    const r = await docLai(() => sheets.spreadsheets.values.get({
       spreadsheetId: BOOKS[s.book].sheetId, range: `${s.tab}!A2:M`, valueRenderOption: "UNFORMATTED_VALUE",
-    });
+    }));
     out[s.key] = r.data.values || [];
   }
   return out;

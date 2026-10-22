@@ -659,7 +659,7 @@ export function parseEntry(item, { soTienAnh } = {}) {
   const hoaDon = detectHoaDon(item.content || "");
   const found = extractAmount(text);
   if (!found) {
-    // Kênh loaiTuTienTo (Trang) — sổ 1 tab chứa CẢ thu lẫn chi nên tiền tố là BẮT BUỘC, thiếu nó
+    // Kênh loaiTuTienTo (Trang) — mỗi tab sổ chứa CẢ thu lẫn chi nên tiền tố là BẮT BUỘC, thiếu nó
     // route() không có hướng để ghi. Phải chặn ở ĐÂY, trước nhánh im lặng bên dưới: nhánh đó lấy
     // `loai` (chính là tiền tố) làm tín hiệu "đáng nhắc", nên ở kênh này nó nuốt đúng cái lỗi cần báo.
     // Người gõ theo phản xạ thường quên tiền tố VÀ gõ số trơn ("45000") cùng lúc → trúng cả hai cửa →
@@ -772,7 +772,7 @@ export function route(item, p, link = "", de = {}) {
       loai = p.loai;
     } else loai = "chi";
     // Hóa đơn khai MƠ HỒ (tin có nhắc "hóa đơn" nhưng không rõ CÓ hay KHÔNG) → KHÔNG ghi, hỏi lại.
-    // Chặn ở CẢ HAI kênh: kênh Trang không tách quỹ nhưng VẪN ghi cột Hóa đơn → hậu quả tiền y hệt.
+    // Chặn ở CẢ HAI kênh: kênh Trang không chọn quỹ theo hóa đơn nhưng VẪN ghi cột Hóa đơn → hậu quả tiền y hệt.
     // Chặn TRƯỚC detectQuy: lớp A của detectQuy đọc hd === "Có", đưa "mơ hồ" xuống đó là ghi nhầm quỹ.
     // KHÁC hẳn `conflict` của detectQuy (đó là khai quỹ mâu thuẫn — khai RÕ cả hai lớp).
     if (p.hoaDon === "mơ hồ")
