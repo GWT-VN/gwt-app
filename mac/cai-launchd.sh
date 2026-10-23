@@ -10,6 +10,7 @@
 #   com.gwt.troly         — lúc đăng nhập + mỗi phút: giữ tmux "troly" chạy trợ lý nội bộ ERP (tro-ly/worker.mjs)
 #   com.gwt.pancake       — mỗi phút: đọc/báo Pancake → Discord (mac/pancake-doc-bao.sh)
 #   com.gwt.bap.kenh      — lúc đăng nhập + mỗi 2 phút: Bắp vào kênh mới → mở phiên riêng, giữ sống tmux kenh-bap-* (kenh/phat-hien.mjs)
+#   com.gwt.bap.tondb     — mỗi 15 phút: ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP (shopee/ton-db.mjs)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
 DIR="${0:A:h:h}"
@@ -40,7 +41,7 @@ $(lich "$ky")
   <key>StandardErrorPath</key><string>$DIR/logs/$nhan.log</string>
 </dict></plist>" > "$LA/$nhan.plist"
 }
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake com.gwt.bap.kenh; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb; do
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
 done
@@ -54,7 +55,8 @@ viet com.gwt.bap.tuan      thu:1:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tua
 viet com.gwt.troly       60 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" troly
 viet com.gwt.pancake 60 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" pancake
 viet com.gwt.bap.kenh 120 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" kenh
-for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake com.gwt.bap.kenh; do
+viet com.gwt.bap.tondb 900 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tondb
+for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb; do
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
 done

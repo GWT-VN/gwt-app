@@ -20,7 +20,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 | Việc | Lệnh (chạy trong `~/Bots/gwt-discord-bot`) |
 | --- | --- |
 | Tự bật | launchd `com.gwt.bap.watchdog` (lúc đăng nhập + mỗi 10 phút) chạy `mac/watchdog.sh`: chưa có tmux `bap` thì mở và chạy `mac/start-bot.sh` (vòng lặp: bot thoát thì 15s sau chạy lại). Máy phải **tự đăng nhập** user `gwtai` (System Settings → Users & Groups) |
-| Cài / cài lại lịch | `zsh mac/cai-launchd.sh` (4 lịch: watchdog, ERP mỗi giờ, khuyến mại mỗi 2 giờ, bản tin Shopee 7h/18h). Gỡ hết: `zsh mac/cai-launchd.sh go` |
+| Cài / cài lại lịch | `zsh mac/cai-launchd.sh` (watchdog, khuyến mại mỗi 2 giờ, bản tin Shopee, wiki, tồn kho 8h, báo cáo tuần, trợ lý, Pancake, kênh riêng, tồn Shopee → Masterdata mỗi 15 phút). Gỡ hết: `zsh mac/cai-launchd.sh go` |
 | Xem bot đang làm gì | `tmux attach -t bap`; thoát mà bot vẫn chạy: **Ctrl+B rồi D** (đừng Ctrl+C: tắt bot) |
 | Bot hỏi "trust this folder" | `tmux attach -t bap`, chọn "Yes, I trust this folder". `logs/watchdog.log` có dòng `KẸT` là dấu hiệu đang chờ hộp thoại. Mac không tự mở lại như Windows: mở lại thì vẫn kẹt y vậy |
 | Tắt hẳn | `zsh mac/stop-bot.sh` (gỡ watchdog trước rồi đóng tmux). Bật lại: `zsh mac/cai-launchd.sh` |
@@ -128,6 +128,24 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   Có cột thực nhận/phí vì #bắp-mkt riêng tư.
 - **Chuyển sang #e-com**: đổi `KENH_DICH` trong `shopee/dinh-ky.mjs` (+ test `cau-hinh`) và đặt `TAI_CHINH_TUAN = false`
   (#e-com nhiều người; số tài chính chỉ dành cho 3 người). Lỗi → đăng đúng 1 dòng ⚠️.
+
+### Tồn kho Shopee → Masterdata cho chatbot GWT-ERP (từ 2026-10-23)
+
+- `shopee/ton-db.mjs` (launchd `com.gwt.bap.tondb` mỗi 15 phút; cài bằng `zsh mac/cai-launchd.sh`): CHỈ ĐỌC Shopee
+  (`danhSachSanPham` — đang bán + đang ẩn, mỗi phân loại một dòng) rồi gọi `sales.ghi_ton_shopee(jsonb)` trên Masterdata. Hàm
+  thay TRỌN ảnh tồn → đọc Shopee hỏng giữa chừng thì KHÔNG ghi (giữ ảnh cũ). Chatbot GWT-ERP đọc bảng `sales.shopee_stocks`,
+  chỉ nói khách còn / hết hàng, không nói số lượng; ảnh cũ quá 3 giờ thì chatbot coi là "chưa rõ" (job chết thì tự an toàn).
+- Kết nối bằng role **`shopee_stock_writer`** (CHỈ EXECUTE `sales.ghi_ton_shopee` — không đọc / ghi thẳng bảng nào; rào ở DB,
+  migration GWT-Masterdata `20261023074949`). Chuỗi kết nối `~/Bots/.secrets/shopee-ton.env` (`SHOPEE_TON_DB_URL`, 600),
+  xác minh chứng chỉ bằng `supabase-ca.crt` như `bap_doc`. Log: `logs/com.gwt.bap.tondb.log` (mỗi lượt 1 dòng JSON; lỗi đã che
+  token / chuỗi kết nối). Lỗi chỉ ghi log, không báo Discord.
+- **Cài lần đầu** (bí mật do chủ dự án làm, không qua chat):
+  1. SQL Editor Supabase GWT-Masterdata: `alter role shopee_stock_writer with login password '<mật khẩu>';` — chỉ dùng chữ +
+     số (chuỗi kết nối không phải mã hoá ký tự đặc biệt).
+  2. Mac mini: `cd ~/Bots/gwt-discord-bot && read -rs "P?Mật khẩu shopee_stock_writer: " && echo && printf 'SHOPEE_TON_DB_URL=postgresql://shopee_stock_writer.qynpywysgltspmgnhhga:%s@aws-1-ap-northeast-1.pooler.supabase.com:6543/postgres\n' "$P" > ~/Bots/.secrets/shopee-ton.env && chmod 600 ~/Bots/.secrets/shopee-ton.env && unset P`
+  3. `cd ~/Bots/gwt-discord-bot && git pull && node shopee/ton-db.mjs --dry` (chỉ đọc Shopee, in số dòng) → `node shopee/ton-db.mjs`
+     (ghi một lần, in `da_ghi`) → `zsh mac/cai-launchd.sh` (nạp lịch 15 phút).
+- Đổi mật khẩu: lặp bước 1–2. Tắt: bootout `com.gwt.bap.tondb` (chatbot tự về "chưa rõ" sau 3 giờ).
 
 ### Sửa shop (từ 2026-10-06) — spec `docs/superpowers/specs/2026-10-06-bap-shopee-sua-design.md`
 

@@ -246,3 +246,13 @@ test('Kênh riêng: luồng Bắp chung không bị đụng — start-bot.sh kh�
   const { tenTmux } = await import('../kenh/phat-hien.mjs')
   assert.ok(!tenTmux('1').startsWith('bap'), 'watchdog.sh `has-session -t bap` khớp tiền tố')
 })
+
+// Tồn Shopee → Masterdata cho chatbot GWT-ERP (2026-10-23): launchd com.gwt.bap.tondb mỗi 15 phút.
+test('Tồn DB: launchd com.gwt.bap.tondb mỗi 900 giây, có trong cả hai vòng for n; chay-dinh-ky có case tondb', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.bap\.tondb 900 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" tondb/)
+  const vong = cai.match(/for n in [^;]+;/g)
+  assert.equal(vong.length, 2)
+  for (const v of vong) assert.match(v, /\bcom\.gwt\.bap\.tondb\b/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /tondb\)\s+exec node shopee\/ton-db\.mjs/)
+})

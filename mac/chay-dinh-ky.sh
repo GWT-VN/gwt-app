@@ -1,5 +1,5 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh|tondb
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (7h + 18h; bản tin đơn Shopee vào #e-com)
@@ -10,6 +10,7 @@
 #               Bắp: đo 2026-10-08, claude -p chạy thẳng dưới launchd (không TTY) treo ngay sau "MDM settings load".
 #   pancake   → mac/pancake-doc-bao.sh (mỗi phút; đọc/báo Pancake → Discord)
 #   kenh      → kenh/phat-hien.mjs (mỗi 2 phút; Bắp vào kênh mới → mở phiên riêng tmux kenh-bap-<id>, giữ sống các phiên đó)
+#   tondb     → shopee/ton-db.mjs (mỗi 15 phút; ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP)
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 cd "$DIR"
@@ -24,5 +25,6 @@ case "$1" in
                ". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done" ;;
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
   kenh)      exec node kenh/phat-hien.mjs ;;
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh" >&2; exit 2 ;;
+  tondb)     exec node shopee/ton-db.mjs ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh|tondb" >&2; exit 2 ;;
 esac
