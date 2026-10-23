@@ -16,33 +16,31 @@ const HIEN = CH['1524362634768547851']
 const it = (cfg, content) => ({ content, date: '2026-10-12', authorId: '1479777814046834750', author: 'T', cfg, book: cfg.book, images: [{}], hasDirectImg: true })
 const rt = (cfg, content, de) => { const x = it(cfg, content); return route(x, parseEntry(x), '', de) }
 
-test('channels.json: Trang có tab tamung + cờ quyTamUngTuChu, giữ khoá default "Sổ quỹ", không splitQuy', () => {
+test('channels.json: Trang có tab tamung + cờ quyMacDinhTamUng, giữ khoá default "Sổ quỹ", không splitQuy', () => {
   assert.deepEqual(CH._books.trang.tabs, { default: 'Sổ quỹ', tamung: 'Sổ tạm ứng' })
-  assert.equal(TRANG.quyTamUngTuChu, true); assert.equal(TRANG.splitQuy, undefined)
+  assert.equal(TRANG.quyMacDinhTamUng, true); assert.equal(TRANG.splitQuy, undefined)
 })
 
 test('cột I: Trang tạm ứng — MỌI dòng chi "Chưa", thu "—"; Sổ quỹ Trang + Hiền giữ luật cũ (Chi + HĐ Có)', () => {
   assert.equal(rt(TRANG, 'chi Mua giấy 350k tạm ứng').row[8], 'Chưa')
   assert.equal(rt(TRANG, 'chi Mua giấy 350k tạm ứng có hóa đơn').row[8], 'Chưa')
   assert.equal(rt(TRANG, 'thu Công ty hoàn tạm ứng 2tr').row[8], '—')
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k').row[8], '—')
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k có hóa đơn').row[8], 'Chưa')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k').row[8], 'Chưa') // không ghi gì = tạm ứng (2026-10-23)
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k tiền mặt').row[8], '—')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k tiền mặt có hóa đơn').row[8], 'Chưa')
   assert.equal(rt(HIEN, 'Mua giấy 350k tạm ứng').row[8], '—')
   assert.equal(rt(HIEN, 'Mua giấy 350k có hóa đơn').row[8], 'Chưa')
   assert.equal(buildFundRow({ loai: 'chi', ngay: '12/10/2026', hoaDon: 'Không', amount: 1, hoanMoiChi: true })[8], 'Chưa')
   assert.equal(buildFundRow({ loai: 'thu', ngay: '12/10/2026', amount: 1, hoanMoiChi: true })[8], '—')
 })
 
-test('đè quỹ kênh Trang: chỉ tamung, chỉ khi tin chưa khai "tạm ứng"; hóa đơn không phải lời khai quỹ ở kênh Trang', () => {
+test('đè quỹ kênh Trang (2026-10-23): bộ máy tự quyết hết → mọi lời đè bị chặn; khaiQuy(Trang) luôn true; Hiền giữ nguyên', () => {
   const KHONG = { skip: true, reason: 'quỹ đè không hợp lệ' }
-  assert.equal(rt(TRANG, 'chi Mua mực 350k tạm ưng', { quy: 'tamung' }).tab, 'Sổ tạm ứng')
-  assert.deepEqual(rt(TRANG, 'chi Mua mực 350k tien mat', { quy: 'tienmat' }), KHONG)
-  assert.deepEqual(rt(TRANG, 'chi Mua mực 350k tạm ứng', { quy: 'tamung' }), KHONG) // đã khai
-  assert.deepEqual(rt(TRANG, 'chi Mua mực 350k tạm ưng', { quy: 'default' }), KHONG)
-  assert.deepEqual(rt({ ...TRANG, quyTamUngTuChu: undefined }, 'chi Mua mực 350k tạm ưng', { quy: 'tamung' }), KHONG)
-  assert.equal(khaiQuy(TRANG, 'chi Mua mực 350k có hóa đơn'), false)
-  assert.equal(khaiQuy(TRANG, 'chi Mua mực 350k tạm ứng'), true)
+  for (const [c, quy] of [['chi Mua mực 350k tạm ưng', 'tamung'], ['chi Mua mực 350k tien mat', 'tienmat'], ['chi Mua mực 350k', 'default']])
+    assert.deepEqual(rt(TRANG, c, { quy }), KHONG, c)
+  assert.equal(khaiQuy(TRANG, 'chi Mua mực 350k'), true)
   assert.equal(khaiQuy(HIEN, 'Mua mực 350k có hóa đơn'), true) // Hiền giữ nguyên detectQuy().khai
+  assert.equal(khaiQuy(HIEN, 'Mua mực 350k'), false)
 })
 
 test('lùi config (thiếu tabs.tamung) → kênh Trang y như cũ: luôn Sổ quỹ, đè tamung bị chặn', () => {
@@ -67,7 +65,8 @@ function driveGia() {
 test('Drive: Trang tạm ứng → 02. Sổ tạm ứng/<YYYY.MM>/…; Sổ quỹ Trang KHÔNG chèn cấp quỹ', async () => {
   const luu = async (r) => { const g = driveGia(); await archiveTransaction(g.drive, 'ROOT', { quy: r.quy, loai: r.loai, dmy: '12/10/2026', msgId: '1', desc: 'Mua giấy', buffers: [{ buffer: Buffer.from('x'), name: 'a.jpg' }] }); return g.ten }
   assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k tạm ứng')), ['02. Sổ tạm ứng', '2026.10', '02. Chi', '01. Mua giấy'])
-  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k')), ['2026.10', '02. Chi', '01. Mua giấy'])
+  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k')), ['02. Sổ tạm ứng', '2026.10', '02. Chi', '01. Mua giấy'])
+  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k tiền mặt')), ['2026.10', '02. Chi', '01. Mua giấy'])
 })
 
 // Dòng sổ: Ngày idx1 · Hóa đơn idx4 · Thu idx5 · Chi idx6 · Đã hoàn ứng idx8.

@@ -587,13 +587,20 @@ export function detectQuy(text) {
   if ((A && B) || (hd === "Có" && SAYS_TIEN_MAT_KHONG_DAU.test(t))) return { quy: "tienmat", conflict: true, khai };
   return { quy: A ? "tamung" : "tienmat", conflict: false, khai };
 }
-// Kênh Trang (quyTamUngTuChu, Dũng 2026-10-22): CHỈ chữ "tạm ứng" là lời khai quỹ → Sổ tạm ứng. Hóa đơn chỉ là cột,
-// không "tiền mặt", không ca mâu thuẫn. Dùng lại SAYS_TAM_UNG — không chép regex.
-const noiTamUng = (text) => SAYS_TAM_UNG.test(String(text || "").toLowerCase());
+// Kênh Trang (quyMacDinhTamUng — chị Trang chốt 2026-10-23): KHÔNG ghi gì = quỹ chị Trang tự ứng (Sổ tạm ứng); chữ
+// "tiền mặt" (có dấu hoặc không dấu HẲN — SAYS_TIEN_MAT_KHONG_DAU, "tiên mặt" không tính) = quỹ tiền mặt công ty (Sổ quỹ).
+// "tạm ứng" vẫn = Sổ tạm ứng; có CẢ HAI → mâu thuẫn, ⚠️ không đoán. Hóa đơn chỉ là cột, không chọn quỹ (khác kênh Hiền).
+// Dùng lại regex có sẵn — không chép.
+export function quyTrang(text) {
+  const t = String(text || "").toLowerCase();
+  const tienMat = SAYS_TIEN_MAT_KHONG_DAU.test(t);
+  return { quy: tienMat ? "default" : "tamung", conflict: tienMat && SAYS_TAM_UNG.test(t) };
+}
 // Tin ĐÃ khai quỹ theo luật của kênh c — có khai thì Claude không được đè `quy` (route, mot-tin xem.khai_quy).
+// Kênh Trang: bộ máy luôn tự quyết (mặc định Sổ tạm ứng, đọc được cả không dấu) → coi như đã khai, Claude không đè.
 export function khaiQuy(c, text) {
   if (c?.splitQuy) return detectQuy(text).khai;
-  return !!c?.quyTamUngTuChu && noiTamUng(text);
+  return !!c?.quyMacDinhTamUng;
 }
 
 // Dựng ngày giao dịch DD/MM/YYYY từ ngày người dùng GÕ ở ĐẦU tin. Suy NĂM: có năm (2/4 số) thì theo; không
@@ -777,26 +784,30 @@ export function route(item, p, link = "", de = {}) {
     // KHÁC hẳn `conflict` của detectQuy (đó là khai quỹ mâu thuẫn — khai RÕ cả hai lớp).
     if (p.hoaDon === "mơ hồ")
       return { skip: true, reason: "hóa đơn khai chưa rõ: tin có nhắc 'hóa đơn' nhưng không rõ là có hay không" };
-    // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang Sổ quỹ, chữ "tạm ứng" → Sổ tạm ứng.
+    // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang mặc định Sổ tạm ứng, chữ "tiền mặt" → Sổ quỹ (quyTrang).
     // Sổ Trang chưa khai tabs.tamung (lùi config) → kênh Trang y như cũ: luôn Sổ quỹ.
-    const tamUngTuChu = !!c.quyTamUngTuChu && Object.hasOwn(b.tabs ?? {}, "tamung");
+    const macDinhTamUng = !!c.quyMacDinhTamUng && Object.hasOwn(b.tabs ?? {}, "tamung");
     let tabKey = "default";
     if (de?.quy) {                                   // Claude đè quỹ (đầu vào KHÔNG tin được) — route tự chặn, không dựa vào caller
-      // Chỉ hợp lệ khi: sổ tách quỹ (kênh Trang: chỉ đè sang tamung), tab là khoá RIÊNG của b.tabs (không thừa kế
-      // prototype), và tin CHƯA khai quỹ (khai rồi thì lời khai quyết định; khai mâu thuẫn cũng có khai=true nên không đè để lách được).
-      if (!(c.splitQuy || (tamUngTuChu && de.quy === "tamung")) || !Object.hasOwn(b.tabs ?? {}, de.quy) || khaiQuy(c, item.content))
+      // Chỉ hợp lệ khi: kênh Hiền (splitQuy — kênh Trang bộ máy tự quyết hết, không đè), tab là khoá RIÊNG của b.tabs (không
+      // thừa kế prototype), và tin CHƯA khai quỹ (khai rồi thì lời khai quyết định; khai mâu thuẫn cũng có khai=true nên không đè để lách được).
+      if (!c.splitQuy || !Object.hasOwn(b.tabs ?? {}, de.quy) || khaiQuy(c, item.content))
         return { skip: true, reason: "quỹ đè không hợp lệ" };
       tabKey = de.quy;
     } else if (c.splitQuy) {
       const q = detectQuy(item.content || "");
       if (q.conflict) return { skip: true, reason: "khai mâu thuẫn: vừa 'tiền mặt' vừa 'có hóa đơn' — bot không biết trừ quỹ nào" };
       tabKey = q.quy;
-    } else if (tamUngTuChu && noiTamUng(item.content)) tabKey = "tamung";
+    } else if (macDinhTamUng) {
+      const q = quyTrang(item.content);
+      if (q.conflict) return { skip: true, reason: "khai mâu thuẫn: vừa 'tiền mặt' vừa 'tạm ứng' — bot không biết trừ quỹ nào" };
+      tabKey = q.quy;
+    }
     const tab = b.tabs?.[tabKey];
     if (!tab) return { skip: true, reason: `chưa cấu hình tab '${tabKey}' cho ${c.book}` };
     const hoaDon = p.hoaDon || "Không";
     // Sổ tạm ứng Trang = cả tab là tiền công ty nợ chị → mọi dòng chi mặc định "Chưa" hoàn ứng.
-    const hoanMoiChi = !!c.quyTamUngTuChu && tabKey === "tamung";
+    const hoanMoiChi = !!c.quyMacDinhTamUng && tabKey === "tamung";
     const row = books.buildFundRow({ loai, ngay, dienGiai: desc, nguoi, hoaDon, amount, link, ghiChu: p.ghiChu, hoanMoiChi });
     // Khoản $ (memo): amount=0 → buildFundRow để trống CẢ Thu lẫn Chi (Tồn quỹ không đổi); số $ đã nằm ở Ghi chú.
     const tien = p.usd ? `${p.usd.raw} (chưa quy VND)` : `${vnd(amount)}đ`;

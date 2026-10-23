@@ -1,5 +1,5 @@
 {
-  "_help": "Kênh Discord TẠO TAY → đăng ký channelId vào đây. Kênh KHÔNG có ở đây = bot bỏ qua. Mỗi kênh trỏ tới 1 'book' (1 file Sheet) trong _books; book có nhiều 'tabs'. splitQuy=true → tab chọn theo lời khai trong tin (detectQuy): 'tạm ứng'/'có hóa đơn' → tabs.tamung; 'tiền mặt'/'không hóa đơn' → tabs.tienmat; không khai → mặc định tabs.tienmat; khai CẢ HAI → ⚠️ không ghi. quyTamUngTuChu=true (kênh Trang): CHỈ chữ 'tạm ứng' → tabs.tamung, còn lại → tabs.default; hóa đơn chỉ điền cột, không chọn quỹ, không ca mâu thuẫn; thiếu tabs.tamung → luôn tabs.default. CẤM chữ tắt TM.",
+  "_help": "Kênh Discord TẠO TAY → đăng ký channelId vào đây. Kênh KHÔNG có ở đây = bot bỏ qua. Mỗi kênh trỏ tới 1 'book' (1 file Sheet) trong _books; book có nhiều 'tabs'. splitQuy=true → tab chọn theo lời khai trong tin (detectQuy): 'tạm ứng'/'có hóa đơn' → tabs.tamung; 'tiền mặt'/'không hóa đơn' → tabs.tienmat; không khai → mặc định tabs.tienmat; khai CẢ HAI → ⚠️ không ghi. quyMacDinhTamUng=true (kênh Trang, 2026-10-23): KHÔNG ghi gì → tabs.tamung (quỹ chị Trang ứng); chữ 'tiền mặt' → tabs.default (quỹ tiền mặt công ty); có cả 'tiền mặt' lẫn 'tạm ứng' → ⚠️ mâu thuẫn; hóa đơn chỉ điền cột, không chọn quỹ; thiếu tabs.tamung → luôn tabs.default. CẤM chữ tắt TM.",
   "guildId": "1484009253831315456",
   "_persons": {
     "1481522492966305882": "Chị Hiền",
@@ -13,5 +13,5 @@
   },
   "1524362785373552660": { "name": "sổ-thu-chị-hiền", "route": "fund", "book": "hien", "loai": "thu", "splitQuy": true },
   "1524362634768547851": { "name": "sổ-chi-chị-hiền", "route": "fund", "book": "hien", "loai": "chi", "splitQuy": true },
-  "1524362923881791509": { "name": "sổ-chị-trang", "route": "fund", "book": "trang", "loaiTuTienTo": true, "quyTamUngTuChu": true }
+  "1524362923881791509": { "name": "sổ-chị-trang", "route": "fund", "book": "trang", "loaiTuTienTo": true, "quyMacDinhTamUng": true }
 }
