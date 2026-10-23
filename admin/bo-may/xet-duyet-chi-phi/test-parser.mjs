@@ -81,6 +81,16 @@ const CASES = [
   // ── FIX-C: ≥2 số + có "tổng" → lấy số tổng (câu thật từ kênh cũ) ──
   ["FIX-C", "Em xin duyệt chi phí thuê stu tổng 985k đã cọc 250k còn 735k (bên stu lấy 730k) ạ", 985000],
   ["FIX-C", "Lắp máy CTS20 Hải Phòng: 300k công + 100k van, tổng 400k", 400000],
+  // ── TỶ-GIÁ / ĐƠN-GIÁ (Dũng 2026-10-23, ca thật Kiều Trang): số đứng ngay trước "/<đơn vị>" ("3.920/tệ", "50k/kg") hoặc
+  //    ngay sau chữ "tỷ giá" là GIÁ, không phải khoản ghi sổ → không tính vào "≥2 số tiền" khi tin còn số tiền khác.
+  //    Tin CHỈ có số dạng đó ("Thuê kho 5tr/tháng") → vẫn đọc như cũ (không làm mất số tiền duy nhất).
+  ["TỶ-GIÁ", "chi mua vòi nước 1.407.280đ (359 tệ, tỷ giá 3.920/tệ", 1407280],
+  ["TỶ-GIÁ", "Mua tệ taobao 3.930.000đ, tỷ giá 3.930đ", 3930000],
+  ["TỶ-GIÁ", "Mua thịt 2kg 300.000đ (150k/kg)", 300000],
+  ["TỶ-GIÁ", "Mua thịt 300k, giá 150k / kg", 300000],
+  ["TỶ-GIÁ", "Thuê kho 5tr/tháng", 5000000],
+  ["TỶ-GIÁ", "Mua đồ 1.000.000đ và 200.000đ", "WARN"],
+  ["TỶ-GIÁ", "Đổi tệ tỷ giá 3.920 và 3.950/tệ", "WARN"],
   ["FIX-C", "Xe xuống Hạ Long đi 340k về 280k, tổng cộng 620k", 620000],
 
   // ── FIX-D: dùng pick.amount (số tổng) chứ KHÔNG phải found.amount (số điểm cao nhất) ──

@@ -368,17 +368,28 @@ const MONEY_ANY = /(\d[\d.,]*\d|\d)\s*(?:(?:(đ|₫|vnđ|vnd)|(tr(?:iệu)?\d*|t
 // KHÔNG gộp trùng: "ăn trưa 23: 130k, 25: 130k" = 2 khoản thật, không phải 1 số lặp lại.
 // `totals` = số đứng ngay sau chữ "tổng" → nhiều số mà có đúng 1 tổng thì lấy tổng (xem parseEntry).
 const TOTAL_BEFORE = /(?:tổng|tổng\s+cộng|tất\s+cả)\s*(?:là|:|=)?\s*$/i;
+// GIÁ chứ không phải khoản (Dũng 2026-10-23, ca thật "1.407.280đ (359 tệ, tỷ giá 3.920/tệ"): số ĐỨNG NGAY trước
+// "/<đơn vị>" (đơn giá: 3.920/tệ, 150k / kg) hoặc ngay sau chữ "tỷ giá". Chỉ bỏ khi tin CÒN số tiền khác — tin chỉ có
+// số dạng đó ("Thuê kho 5tr/tháng") vẫn đọc như cũ, không làm mất số tiền duy nhất.
+const DON_GIA_SAU = /^\s*\/\s*[a-zà-ỹ]/i;
+const TY_GIA_TRUOC = /t[ỷy]\s*gi[áa]\s*[:=]?\s*$/i;
 function extractAmount(text) {
-  let best = null; const vals = []; const totals = [];
-  for (const m of String(text).matchAll(MONEY_ANY)) {
+  const s = String(text);
+  const hits = [];
+  for (const m of s.matchAll(MONEY_ANY)) {
     const cur = m[2], mag = m[3];
     const hasSep = /\d\.\d{3}(?!\d)/.test(m[1]);
     if (!cur && !mag && !hasSep) continue;
     const val = parseMoney(m[0].trim());
     if (val == null || val <= 0) continue;
-    const hit = { amount: val, index: m.index, len: m[0].length, score: (cur ? 1e15 : 0) + val };
-    vals.push(val);
-    if (TOTAL_BEFORE.test(String(text).slice(0, m.index))) totals.push(hit);
+    const gia = DON_GIA_SAU.test(s.slice(m.index + m[0].length)) || TY_GIA_TRUOC.test(s.slice(0, m.index));
+    hits.push({ amount: val, index: m.index, len: m[0].length, score: (cur ? 1e15 : 0) + val, gia });
+  }
+  const dung = hits.some((h) => !h.gia) ? hits.filter((h) => !h.gia) : hits;
+  let best = null; const vals = []; const totals = [];
+  for (const { gia, ...hit } of dung) {
+    vals.push(hit.amount);
+    if (TOTAL_BEFORE.test(s.slice(0, hit.index))) totals.push(hit);
     if (!best || hit.score > best.score) best = hit;
   }
   return best ? { ...best, vals, totals } : null;
