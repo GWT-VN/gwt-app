@@ -24,8 +24,8 @@ export const SOURCES = [
   { fund: 'trang', book: 'so_quy',   sheetId: BOOKS.trang.sheetId, tab: BOOKS.trang.tabs.default },
   { fund: 'hien',  book: 'tien_mat', sheetId: BOOKS.hien.sheetId,  tab: BOOKS.hien.tabs.tienmat },
   { fund: 'hien',  book: 'tam_ung',  sheetId: BOOKS.hien.sheetId,  tab: BOOKS.hien.tabs.tamung },
-  // Sổ tạm ứng Trang (2026-10-22). Thiếu trong config (lùi) → không mirror; tab chưa có/đọc lỗi → bỏ qua nguồn này, giữ bản chiếu cũ.
-  ...(BOOKS.trang.tabs.tamung ? [{ fund: 'trang', book: 'tam_ung', sheetId: BOOKS.trang.sheetId, tab: BOOKS.trang.tabs.tamung, tuyChon: true }] : []),
+  // Quỹ tiền mặt Trang (2026-10-23). Thiếu trong config (lùi) → không mirror; tab chưa có/đọc lỗi → bỏ qua nguồn này, giữ bản chiếu cũ.
+  ...(BOOKS.trang.tabs.tienmat ? [{ fund: 'trang', book: 'tien_mat', sheetId: BOOKS.trang.sheetId, tab: BOOKS.trang.tabs.tienmat, tuyChon: true }] : []),
 ]
 // sheets/xoa/chen: test thay Google Sheets + Supabase.
 export async function mirror({ sheets = google.sheets({ version: 'v4', auth: getAuthClient() }), xoa = sbDeleteCashbook, chen = sbInsertCashbook } = {}) {

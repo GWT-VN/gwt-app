@@ -39,12 +39,12 @@ test('ngày CÓ phát sinh → mỗi người một DM, định dạng y như c�
 💵 **Quỹ chị Trang**
 • Hôm nay — Thu: **0đ** · Chi: **50.000đ**
 • Tồn quỹ: **950.000đ**
-• CÓ HĐ chưa hoàn ứng: 0đ (0 khoản)
+• Chưa hoàn ứng: 50.000đ (1 khoản)
 
-💵 **Tạm ứng — chị Trang**
+💵 **Tiền mặt — chị Trang**
 • Hôm nay — Thu: **0đ** · Chi: **0đ**
 • Tồn quỹ: **0đ**
-• Chưa hoàn ứng: 0đ (0 khoản)
+• CÓ HĐ chưa hoàn ứng: 0đ (0 khoản)
 
 💵 **Tiền mặt — chị Hiền**
 • Hôm nay — Thu: **0đ** · Chi: **0đ**
@@ -77,7 +77,7 @@ test('Chủ nhật, cả tuần trống → đúng 1 tin tổng kết (mỗi qu�
 
 Tuần này không phát sinh thu/chi:
 • Quỹ chị Trang: không phát sinh · tồn quỹ **480.000đ**
-• Tạm ứng — chị Trang: không phát sinh · tồn quỹ **0đ**
+• Tiền mặt — chị Trang: không phát sinh · tồn quỹ **0đ**
 • Tiền mặt — chị Hiền: không phát sinh · tồn quỹ **0đ**
 • Tạm ứng — chị Hiền: không phát sinh · tồn quỹ **0đ**`
   assert.deepEqual(r.gui, NGUOI.map((u) => [u, TIN]))
@@ -160,7 +160,7 @@ test('bao_cao_quy: người nhận báo cáo hỏi trong kênh → DM riêng ng�
   assert.equal(uid, NGUOI[0])
   assert.match(text, /^📋 \*\*SỔ QUỸ TIỀN MẶT GWT — tuần này 12\/10–15\/10\/2026\*\*/)
   assert.match(text, /Quỹ chị Trang\*\*\n• Trong kỳ — Thu: \*\*0đ\*\* · Chi: \*\*50\.000đ\*\*\n• Tồn quỹ hiện tại: \*\*950\.000đ\*\*/)
-  assert.match(text, /Tạm ứng — chị Trang\*\*\n• Trong kỳ — Thu: \*\*0đ\*\* · Chi: \*\*0đ\*\*/) // bao_cao_quy cũng đọc sổ tạm ứng Trang
+  assert.match(text, /Tiền mặt — chị Trang\*\*\n• Trong kỳ — Thu: \*\*0đ\*\* · Chi: \*\*0đ\*\*/) // bao_cao_quy cũng đọc Quỹ tiền mặt Trang
   assert.match(text, /Tạm ứng — chị Hiền\*\*\n• Trong kỳ — Thu: \*\*0đ\*\* · Chi: \*\*200\.000đ\*\*/)
   assert.deepEqual(goi.filter((x) => x[0] === 'reply'), [['reply', KCHI, MID, DA_GUI_DM, { mentions: [] }]])
 })

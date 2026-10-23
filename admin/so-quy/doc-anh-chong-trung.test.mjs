@@ -29,7 +29,7 @@ test('ảnh: "không thấy số tiền" + ảnh đính trực tiếp + soTienAn
   const k2 = quyetDinh(it({ content: '6/10: Cước FPT có hóa đơn (kho NX)' }), { ...P, soTienAnh: 54194 })
   assert.deepEqual([k2.rt.tab, k2.p.hoaDon, k2.p.ngay, k2.p.noiDung, k2.p.ghiChu], ['Sổ tạm ứng', 'Có', '06/10/2026', 'Cước FPT có hóa đơn', 'kho NX; Bắp đọc từ ảnh: 54.194đ'])
   const k3 = quyetDinh(it({ cfg: TRANG, book: 'trang', content: 'thu tiền khách chuyển khoản' }), { ...P, soTienAnh: 1200000 })
-  assert.deepEqual([k3.rt.loai, k3.rt.tab, k3.rt.row[5], k3.p.ghiChu], ['thu', 'Sổ quỹ', 1200000, 'Bắp đọc từ ảnh: 1.200.000đ'])
+  assert.deepEqual([k3.rt.loai, k3.rt.tab, k3.rt.row[5], k3.p.ghiChu], ['thu', 'Quỹ chị Trang', 1200000, 'Bắp đọc từ ảnh: 1.200.000đ'])
 })
 test('ảnh: soTienAnh không đổi ca nào khác — có số trong chữ, không ảnh, mơ hồ, chỉ ảnh không chữ', () => {
   for (const c of ['Mua mực in 350k', 'Mua mực 350k hóa đơn', 'Mua mực 350k và giấy 100k', 'note: cước 50k'])

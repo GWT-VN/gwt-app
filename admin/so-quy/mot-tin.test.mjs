@@ -65,23 +65,23 @@ test('ghi với quy đè khi tin gõ thiếu dấu → Sổ tạm ứng + "Bot �
   const t2 = moi(tin('Mua mực in 350k tiền mặt'))
   await assert.rejects(t2.s.ghi(KCHI, ID, { quy: 'tienmat' }), /không được đè.*quỹ đè không hợp lệ/) // khớp cụm nhưng đã khai → route chặn; assert.equal(t2.goi.length, 0)
 })
-test('kênh Trang (2026-10-23): bộ máy tự chọn quỹ — mặc định Sổ tạm ứng, "tiền mặt" → Sổ quỹ; mọi lời đè quy bị từ chối; khai_quy luôn true', async () => {
+test('kênh Trang (2026-10-23): bộ máy tự chọn quỹ — mặc định Quỹ chị Trang, "tiền mặt" → Quỹ tiền mặt; mọi lời đè quy bị từ chối; khai_quy luôn true', async () => {
   const tr = (c) => tin(c, { channel_id: KTRANG })
   for (const [c, quy] of [['chi Mua mực in 350k tạm ưng', 'tamung'], ['chi Mua mực in 350k tien mat', 'tienmat'], ['chi Mua mực in 350k', 'default']]) {
     const x = moi(tr(c)); await assert.rejects(x.s.ghi(KTRANG, ID, { quy }), /không được đè/, c); assert.equal(x.goi.length, 0)
   }
   const a = await moi(tr('chi Mua mực in 350k có hóa đơn')).s.xem(KTRANG, ID)
-  assert.equal(a.khai_quy, true); assert.equal(a.du_kien.tab, 'Sổ tạm ứng')
+  assert.equal(a.khai_quy, true); assert.equal(a.du_kien.tab, 'Quỹ chị Trang')
   const b = await moi(tr('chi Mua mực in 350k tiền mặt')).s.xem(KTRANG, ID)
-  assert.equal(b.khai_quy, true); assert.equal(b.du_kien.tab, 'Sổ quỹ')
+  assert.equal(b.khai_quy, true); assert.equal(b.du_kien.tab, 'Quỹ tiền mặt')
   const t = moi(tr('chi Mua mực in 350k')); await t.s.ghi(KTRANG, ID)
-  assert.equal(t.goi[0][1], 'Sổ tạm ứng')
+  assert.equal(t.goi[0][1], 'Quỹ chị Trang')
 })
 test('ghi với loai đè (kênh Trang thiếu tiền tố) → chạy bộ máy trên bản sao, diễn giải KHÔNG mang tiền tố', async () => {
   const m = tin('chi.50k Mua nước (bàn họp)', { channel_id: KTRANG })
   assert.match((await moi(m).s.xem(KTRANG, ID)).reason, /^kênh Trang: thiếu tiền tố/)
   const t = moi(m); await t.s.ghi(KTRANG, ID, { loai: 'chi', ghiChuThem: 'chi.' })
-  assert.equal(t.goi[0][1], 'Sổ tạm ứng'); assert.equal(t.goi[0][2], 'Mua nước'); assert.doesNotMatch(t.goi[0][2], /chi/)
+  assert.equal(t.goi[0][1], 'Quỹ chị Trang'); assert.equal(t.goi[0][2], 'Mua nước'); assert.doesNotMatch(t.goi[0][2], /chi/)
   assert.equal(t.goi[0][4], 'bàn họp; Bot đọc: chi.')
   assert.equal(m.content, 'chi.50k Mua nước (bàn họp)') // tin gốc không đổi
   const t2 = moi(tin('Thu-200k bán hàng', { channel_id: KTRANG })); assert.match(await t2.s.ghi(KTRANG, ID, { loai: 'thu' }), /^đã ghi: THU 200\.000đ/)
@@ -419,7 +419,7 @@ test('anh: rào id / kênh / tin trước khi tải; chỉ ảnh đính trực t
 })
 test('đè loai (kênh Trang) cũng qua chặn ghi trùng: bản sao ghi được mà sổ đã có dòng giống → từ chối nghi trùng, 0 ghi', async () => {
   const m = tin('chi.50k Mua nước cho khách', { channel_id: KTRANG })
-  const t = moi(m, { dongSo: [{ tab: 'Sổ quỹ', ngay: '12/10/2026', dienGiai: 'Mua nước cho khách', nguoi: 'a', thu: 0, chi: 50000 }] })
+  const t = moi(m, { dongSo: [{ tab: 'Quỹ chị Trang', ngay: '12/10/2026', dienGiai: 'Mua nước cho khách', nguoi: 'a', thu: 0, chi: 50000 }] })
   await assert.rejects(t.s.ghi(KTRANG, ID, { loai: 'chi', ghiChuThem: 'chi.' }), /không ghi được.*nghi trùng/)
   assert.equal(t.goi.length + t.anh.length, 0)
 })

@@ -129,9 +129,9 @@ export async function ensureTxFolder(drive, parentId, msgId, desc) {
 // ── Lưu chứng từ 1 giao dịch (dùng bởi scanner) ──────────────────────────────
 // Cây Drive (rootId = folder QUỸ trong channels.json _books):
 //   Sổ Hiền (2 quỹ): <folder Hiền> / <01. Sổ tiền mặt|02. Sổ tạm ứng> / <YYYY.MM> / <01. Thu|02. Chi> / <NN>. <diễn giải> / <ảnh...>
-//   Sổ Trang:         <folder Trang> /                                  <YYYY.MM> / <01. Thu|02. Chi> / <NN>. <diễn giải> / <ảnh...>
-//   Trang tạm ứng:    <folder Trang> / 02. Sổ tạm ứng                 / <YYYY.MM> / …  (2026-10-22)
-// Cấp quỹ chỉ chèn khi quy = "tamung"|"tienmat". Sổ quỹ Trang đi tab "default" → quy không khớp
+//   Quỹ chị Trang:    <folder Trang> /                                  <YYYY.MM> / <01. Thu|02. Chi> / <NN>. <diễn giải> / <ảnh...>
+//   Quỹ tiền mặt Trang: <folder Trang> / 01. Sổ tiền mặt              / <YYYY.MM> / …  (2026-10-23)
+// Cấp quỹ chỉ chèn khi quy = "tamung"|"tienmat". Quỹ chị Trang đi tab "default" → quy không khớp
 // → KHÔNG có cấp quỹ (giữ y cây cũ, không chèn "01. …"). quy/loai = null → bỏ cấp tương ứng. KHÔNG còn cấp NGÀY.
 // buffers: [{buffer, name}] · quy: "tamung"|"tienmat"|"default"|null · loai: "thu"|"chi"|null
 // dmy: "dd/mm/yyyy" · msgId · desc: diễn giải (đặt tên folder giao dịch, cắt 60 ký tự)
@@ -145,7 +145,7 @@ export async function archiveTransaction(drive, rootId, { quy = null, loai = nul
   const [, mm, yyyy] = String(dmy || "").split("/");
   const monthSeg = (mm && yyyy) ? `${yyyy}.${mm}` : "khong-ro-ngay";
   const segs = [];
-  // Cấp quỹ: <folder Hiền>/01. Sổ tiền mặt/2026.07/02. Chi/01. Mua mực in/ · <folder Trang>/02. Sổ tạm ứng/…
+  // Cấp quỹ: <folder Hiền>/01. Sổ tiền mặt/2026.07/02. Chi/01. Mua mực in/ · <folder Trang>/01. Sổ tiền mặt/…
   if (quy === "tamung") segs.push("02. Sổ tạm ứng"); else if (quy === "tienmat") segs.push("01. Sổ tiền mặt");
   segs.push(monthSeg);
   if (loai === "thu") segs.push("01. Thu"); else if (loai === "chi") segs.push("02. Chi");

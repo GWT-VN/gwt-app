@@ -39,7 +39,7 @@ Lệnh tự dựng phần đầu và cuối, `loi_nhan` chỉ là phần giữa:
 | `kênh Trang thiếu cả` | Kênh này **chỉ ghi khoản thu/chi**, mỗi tin cần đủ **2 thứ**: 1. Chữ `thu` hoặc `chi` ở **đầu** tin. 2. Số tiền có `đ` hoặc `k` — gõ trơn `45000` bot không đọc được. VD: `chi Ship hàng cho khách 45.000đ` |
 | `kênh Trang` (còn lại) | Kênh này cần chữ `thu` hoặc `chi` ở **đầu** tin. VD: `chi Ship hàng cho khách 45.000đ` |
 | `khai mâu thuẫn` | Tin vừa ghi *tiền mặt* vừa ghi *có hóa đơn* — bot không biết trừ quỹ nào. Khoản **có** hóa đơn → ghi `có hóa đơn`. Khoản **không** có → bỏ trống. |
-| `khai mâu thuẫn: vừa 'tiền mặt' vừa 'tạm ứng'` (kênh Trang) | Tin vừa ghi *tiền mặt* vừa ghi *tạm ứng* — bot không biết trừ quỹ nào. Quỹ công ty trả → giữ chữ `tiền mặt`, bỏ `tạm ứng`. Chị tự ứng → bỏ chữ `tiền mặt`. |
+| `khai mâu thuẫn: vừa 'tiền mặt' vừa 'tạm ứng'` (kênh Trang) | Tin vừa ghi *tiền mặt* vừa ghi *tạm ứng* — bot không biết trừ quỹ nào. Quỹ tiền mặt công ty trả → giữ chữ `tiền mặt`, bỏ `tạm ứng`. Chị tự ứng → bỏ chữ `tiền mặt`. |
 | `hóa đơn khai chưa rõ` | Tin có nhắc *hóa đơn* nhưng không rõ là **có** hay **không** — bot không đoán. Khoản **có** hóa đơn → ghi đúng cụm `có hóa đơn`. Khoản **không** có → đừng nhắc chữ `hóa đơn`, hoặc ghi `không có hóa đơn`. |
 | `thấy` | Mỗi tin chỉ 1 khoản. Nếu là **một** khoản gồm nhiều phần, thêm `tổng <số>`. VD: `Lắp máy 300k công + 100k van, tổng 400k` |
 | `không thấy số tiền` | Bắp chỉ đọc số tiền từ ảnh khi rõ ràng — tốt nhất gõ số tiền vào tin, có `đ` hoặc `k`. VD: `45.000đ` · `45k`. Gõ trơn `45000` bot bỏ qua. |
@@ -52,7 +52,7 @@ Câu ngắn, tiếng Việt có dấu, xuống dòng như mẫu.
 ## Gõ không dấu — luật DUY NHẤT được nới
 Chỉ đè `quy`/`loai` theo đúng các ca dưới đây. Không bao giờ đổi số tiền, gán hóa đơn, hay suy quỹ từ `TM`, `cấp quỹ`, `hoàn ứng`, `ứng trước`. Mỗi lần đè đều truyền `ghi_chu_them` = đúng chữ trong tin (vd `tien mat`); lệnh nối "Bot đọc: …" vào cột Ghi chú.
 
-**Quỹ (`quy`).** Kênh chị Hiền: `tạm ứng` / `có hóa đơn` → Sổ tạm ứng, còn lại → Sổ tiền mặt. Kênh `sổ-chị-trang`: KHÔNG ghi gì → Sổ tạm ứng (quỹ chị Trang tự ứng); chữ `tiền mặt` (có dấu hoặc không dấu) → Sổ quỹ (quỹ tiền mặt công ty); `có hóa đơn` chỉ điền cột Hóa đơn, KHÔNG chọn quỹ. Kênh Trang bộ máy tự quyết quỹ hết (`khai_quy` luôn true) → **không bao giờ truyền `quy`** ở kênh Trang (lệnh từ chối). Phần dưới chỉ áp kênh Hiền.
+**Quỹ (`quy`).** Kênh chị Hiền: `tạm ứng` / `có hóa đơn` → Sổ tạm ứng, còn lại → Sổ tiền mặt. Kênh `sổ-chị-trang`: KHÔNG ghi gì → tab `Quỹ chị Trang` (tiền chị Trang tự ứng); chữ `tiền mặt` (có dấu hoặc không dấu) → tab `Quỹ tiền mặt` (quỹ tiền mặt công ty); `có hóa đơn` chỉ điền cột Hóa đơn, KHÔNG chọn quỹ. Kênh Trang bộ máy tự quyết quỹ hết (`khai_quy` luôn true) → **không bao giờ truyền `quy`** ở kênh Trang (lệnh từ chối). Phần dưới chỉ áp kênh Hiền.
 - Chỉ đè khi `ket_qua` là `ghi`, `khai_quy=false`, VÀ tin có NGUYÊN cụm `tạm ứng` hoặc `tiền mặt` (hai chữ đứng liền nhau) chỉ rơi dấu thanh. `khai_quy=true` nghĩa là bộ máy đã thấy tín hiệu quỹ; lúc đó lệnh từ chối đè, và bạn cũng không đè.
 - Bộ máy đã tự đọc `tam ung`, `tạm ung`, `tamung`, nên không cần đè. Các dạng đã đo mà bộ máy chưa đọc:
 

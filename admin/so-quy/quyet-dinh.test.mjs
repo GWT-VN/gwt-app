@@ -24,9 +24,9 @@ test('splitQuy: không khai tạm ứng → Sổ tiền mặt; kênh thu → loa
   assert.equal(k.loai, 'ghi'); assert.equal(k.rt.loai, 'thu'); assert.equal(k.rt.tab, 'Sổ tiền mặt')
 })
 test('ghi: rt dựng KHÔNG link (ảnh tải ở scanPhase)', () => assert.equal(quyetDinh(it({ content: 'Mua mực in 350k' }), P).rt.row[10], ''))
-test('kênh Trang có tiền tố → ghi Sổ quỹ', () => {
+test('kênh Trang có tiền tố, không ghi gì → ghi Quỹ chị Trang', () => {
   const k = quyetDinh(it({ channelId: KTRANG, book: 'trang', cfg: TRANG, content: 'chi mua nước 50k' }), P)
-  assert.equal(k.loai, 'ghi'); assert.equal(k.rt.tab, 'Sổ quỹ'); assert.equal(k.p.amount, 50000)
+  assert.equal(k.loai, 'ghi'); assert.equal(k.rt.tab, 'Quỹ chị Trang'); assert.equal(k.p.amount, 50000)
 })
 test('không ảnh đính trực tiếp → thieu_anh (📷)', () => assert.equal(quyetDinh(it({ content: 'Mua mực 350k', hasDirectImg: false, images: [] }), P).loai, 'thieu_anh'))
 test('hoá đơn mơ hồ → nhac với lý do bộ máy', () => {

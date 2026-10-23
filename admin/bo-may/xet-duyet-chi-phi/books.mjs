@@ -93,7 +93,7 @@ export function localizeRows(rows, sep) {
 // (lỗi KÊU TO), không bao giờ ra số sai im lặng.
 const TON_FUND = `=SUM($F$2:INDEX($F:$F${ARG_SEP}ROW()))-SUM($G$2:INDEX($G:$G${ARG_SEP}ROW()))`;
 // `=ROW()-1` (cột STT) không có dấu ngăn → không đụng tới.
-// hoanMoiChi (Sổ tạm ứng chị Trang): MỌI dòng Chi → "Chưa", không cần HĐ "Có".
+// hoanMoiChi ("Quỹ chị Trang" — tiền chị tự ứng): MỌI dòng Chi → "Chưa", không cần HĐ "Có".
 export function buildFundRow({ loai = "chi", ngay, dienGiai, nguoi = "", hoaDon = "Không", amount = 0, link = "", linkHD = "", ghiChu = "", hoanMoiChi = false }) {
   const isThu = loai === "thu";
   const hd = isThu ? "—" : (hoaDon || "Không");

@@ -94,11 +94,11 @@ export function khoangKy(ky, now, { tu, den } = {}) {
 }
 
 // 4 quỹ = 4 (file, tab). Sổ Hiền và sổ Trang mỗi sổ 2 tab trong CÙNG 1 file.
-// hoanMoiChi: Sổ tạm ứng Trang — chưa hoàn = MỌI dòng chi chưa "Đã hoàn" (không chỉ HĐ "Có").
-// Thiếu tabs.tamung của Trang (lùi config) → không có nguồn đó, báo cáo y như cũ.
+// hoanMoiChi: "Quỹ chị Trang" (tiền chị tự ứng) — chưa hoàn = MỌI dòng chi chưa "Đã hoàn" (không chỉ HĐ "Có").
+// Thiếu tabs.tienmat của Trang (lùi config) → một nguồn Trang như cũ.
 export const SOURCES = [
-  { key: "trang", label: "Quỹ chị Trang", book: "trang", tab: BOOKS.trang?.tabs.default },
-  ...(BOOKS.trang?.tabs.tamung ? [{ key: "trang_tamung", label: "Tạm ứng — chị Trang", book: "trang", tab: BOOKS.trang.tabs.tamung, hoanMoiChi: true }] : []),
+  { key: "trang", label: "Quỹ chị Trang", book: "trang", tab: BOOKS.trang?.tabs.default, hoanMoiChi: !!BOOKS.trang?.tabs.tienmat },
+  ...(BOOKS.trang?.tabs.tienmat ? [{ key: "trang_tienmat", label: "Tiền mặt — chị Trang", book: "trang", tab: BOOKS.trang.tabs.tienmat }] : []),
   { key: "hien_tienmat", label: "Tiền mặt — chị Hiền", book: "hien", tab: BOOKS.hien?.tabs.tienmat },
   { key: "hien_tamung", label: "Tạm ứng — chị Hiền", book: "hien", tab: BOOKS.hien?.tabs.tamung },
 ];
