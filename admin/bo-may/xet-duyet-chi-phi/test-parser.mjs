@@ -262,36 +262,33 @@ const ROUTE_CASES = [
   ["ROUTE-khai-rõ", CFG_HIEN_CHI, "Mua mực in 720.000đ có hóa đơn", "Sổ tạm ứng"],
   ["ROUTE-khai-rõ", CFG_HIEN_CHI, "Mua giấy 350k không có hóa đơn", "Sổ tiền mặt"],
   ["ROUTE-khai-rõ", CFG_HIEN_CHI, "Mua giấy 350k", "Sổ tiền mặt"],
-  ["ROUTE-khai-rõ", CFG_TRANG, "chi: Mua vật tư đóng gói 800.000đ có hóa đơn", "Quỹ chị Trang"],
-  ["ROUTE-khai-rõ", CFG_TRANG, "chi: Ship hàng cho khách 45.000đ", "Quỹ chị Trang"],
+  ["ROUTE-khai-rõ", CFG_TRANG, "chi: Mua vật tư đóng gói 800.000đ có hóa đơn", "Quỹ tiền mặt"],
+  ["ROUTE-khai-rõ", CFG_TRANG, "chi: Ship hàng cho khách 45.000đ", "Quỹ tiền mặt"],
   // ── ROUTE-tiền-tố-trần (nới 16/07, người dùng chốt): kênh Trang chỉ cần "thu"/"chi" ĐẦU tin, ":" tùy chọn ──
-  ["ROUTE-tiền-tố-trần", CFG_TRANG, "chi Mua vật tư đóng gói 800.000đ", "Quỹ chị Trang"],
-  ["ROUTE-tiền-tố-trần", CFG_TRANG, "thu tiền khách trả đơn hàng 500k", "Quỹ chị Trang"],
-  ["ROUTE-tiền-tố-trần", CFG_TRANG, "Chi mua thùng giấy 80k", "Quỹ chị Trang"],
+  ["ROUTE-tiền-tố-trần", CFG_TRANG, "chi Mua vật tư đóng gói 800.000đ", "Quỹ tiền mặt"],
+  ["ROUTE-tiền-tố-trần", CFG_TRANG, "thu tiền khách trả đơn hàng 500k", "Quỹ tiền mặt"],
+  ["ROUTE-tiền-tố-trần", CFG_TRANG, "Chi mua thùng giấy 80k", "Quỹ tiền mặt"],
   // "Chi phí …" cũng ăn — đúng hướng (chi phí LÀ khoản chi); diễn giải mất chữ "Chi" là đánh đổi chấp nhận.
-  ["ROUTE-tiền-tố-trần", CFG_TRANG, "Chi phí ship hàng 45k", "Quỹ chị Trang"],
+  ["ROUTE-tiền-tố-trần", CFG_TRANG, "Chi phí ship hàng 45k", "Quỹ tiền mặt"],
   // Chữ DÍNH LIỀN mở đầu bằng thu/chi KHÔNG phải tiền tố — vẫn ⚠️ thiếu tiền tố như cũ.
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "chiều nay mua đồ 50k", "WARN-route:kênh Trang"],
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "thuê xe chở hàng 500k", "WARN-route:kênh Trang"],
   ["ROUTE-tiền-tố-KHÔNG-bắt-nhầm", CFG_TRANG, "thua độ trả 50k", "WARN-route:kênh Trang"],
-  // ── ROUTE-trang-quỹ (Dũng 2026-10-23, chị Trang chốt): KHÔNG ghi gì = quỹ chị Trang ứng (Sổ tạm ứng); chữ "tiền mặt"
-  //    (có dấu hoặc không dấu hẳn) = quỹ tiền mặt công ty (Sổ quỹ). "tạm ứng" vẫn = Sổ tạm ứng. Có cả hai → ⚠️ mâu thuẫn.
-  //    Hóa đơn chỉ là cột, KHÔNG chọn quỹ (khác kênh Hiền).
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua giấy 350k", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "thu Công ty hoàn tiền 2tr", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua mực in 720.000đ có hóa đơn", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua giấy 350k không có hóa đơn", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua mực in 720k tạm ứng", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi mua giấy 350k tam ung", "Quỹ chị Trang"],
-  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua giấy 350k tạm ưng", "Quỹ chị Trang"],
-  ["ROUTE-trang-tiền-mặt", CFG_TRANG, "chi Mua giấy 350k tiền mặt", "Quỹ tiền mặt"],
-  ["ROUTE-trang-tiền-mặt", CFG_TRANG, "chi Mua giấy 350k tien mat", "Quỹ tiền mặt"],
-  ["ROUTE-trang-tiền-mặt", CFG_TRANG, "chi Mua giấy 350k Tiền Mặt có hóa đơn", "Quỹ tiền mặt"],
-  ["ROUTE-trang-tiền-mặt", CFG_TRANG, "thu Công ty nạp quỹ tiền mặt 5tr", "Quỹ tiền mặt"],
-  ["ROUTE-trang-mâu-thuẫn", CFG_TRANG, "chi Mua giấy 350k tạm ứng tiền mặt", "WARN-route:khai mâu thuẫn"],
-  ["ROUTE-trang-không-bắt-nhầm", CFG_TRANG, "chi Phí trung tâm ứng dụng 350k", "Quỹ chị Trang"],
-  ["ROUTE-trang-không-bắt-nhầm", CFG_TRANG, "chi Mua giấy 350k ưu tiên mặt hàng rẻ", "Quỹ chị Trang"],
-  ["ROUTE-trang-không-cờ", CFG_TRANG_CU, "chi Mua mực in 720k tạm ứng", "Quỹ chị Trang"],
+  // ── ROUTE-trang-quỹ (chị Trang chốt 2026-10-23, bản cuối): KHÔNG ghi gì = "Quỹ tiền mặt" (công ty trả); ghi rõ
+  //    "quỹ chị Trang" (có dấu hoặc không dấu) = "Quỹ chị Trang" (chị tự ứng). Có cả "tiền mặt" lẫn "quỹ chị Trang" → ⚠️.
+  //    Hóa đơn chỉ là cột, KHÔNG chọn quỹ; "tạm ứng" KHÔNG còn là chữ chọn quỹ ở kênh này.
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua giấy 350k", "Quỹ tiền mặt"],
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "thu Khách B thanh toán 2tr (đơn #1024)", "Quỹ tiền mặt"],
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua mực in 720.000đ có hóa đơn", "Quỹ tiền mặt"],
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua giấy 350k tiền mặt", "Quỹ tiền mặt"],
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua mực in 720k tạm ứng", "Quỹ tiền mặt"],
+  ["ROUTE-trang-mặc-định", CFG_TRANG, "chi Mua quà tặng chị Trang 200k", "Quỹ tiền mặt"],
+  ["ROUTE-trang-quỹ-chị", CFG_TRANG, "chi Mua tệ taobao 3.930.000đ quỹ chị Trang", "Quỹ chị Trang"],
+  ["ROUTE-trang-quỹ-chị", CFG_TRANG, "chi Cafe tiếp khách 170k quy chi trang", "Quỹ chị Trang"],
+  ["ROUTE-trang-quỹ-chị", CFG_TRANG, "chi Mua vật tư 800.000đ có hóa đơn Quỹ Chị Trang", "Quỹ chị Trang"],
+  ["ROUTE-trang-quỹ-chị", CFG_TRANG, "thu Công ty hoàn tiền 2tr quỹ chị Trang", "Quỹ chị Trang"],
+  ["ROUTE-trang-mâu-thuẫn", CFG_TRANG, "chi Mua giấy 350k tiền mặt quỹ chị Trang", "WARN-route:khai mâu thuẫn"],
+  ["ROUTE-trang-không-cờ", CFG_TRANG_CU, "chi Mua mực in 720k quỹ chị Trang", "Quỹ chị Trang"],
   ["ROUTE-trang-không-cờ", CFG_TRANG_CU, "chi Mua giấy 350k", "Quỹ chị Trang"],
 ];
 
@@ -448,22 +445,22 @@ const IMLANG_CASES = [
 // row của buildFundRow: [0]STT [1]Ngày [2]Diễn giải [3]Người [4]HĐ [5]Thu [6]Chi [7]Tồn [8]ĐãHoàn … [12]Ghi chú
 // [nhãn, cfg, input, { tab, loai, noiDung, usd(số), gc(chuỗi Ghi chú) }]
 const USD_CASES = [
-  ["USD-trang-chi", CFG_TRANG, "chi ChatGPT Plus $20", { tab: "Quỹ chị Trang", loai: "chi", noiDung: "ChatGPT Plus", usd: 20, gc: "$20 (chưa quy VND)" }],
-  ["USD-trang-thu", CFG_TRANG, "thu khách trả gói SaaS $150", { tab: "Quỹ chị Trang", loai: "thu", noiDung: "khách trả gói SaaS", usd: 150, gc: "$150 (chưa quy VND)" }],
+  ["USD-trang-chi", CFG_TRANG, "chi ChatGPT Plus $20", { tab: "Quỹ tiền mặt", loai: "chi", noiDung: "ChatGPT Plus", usd: 20, gc: "$20 (chưa quy VND)" }],
+  ["USD-trang-thu", CFG_TRANG, "thu khách trả gói SaaS $150", { tab: "Quỹ tiền mặt", loai: "thu", noiDung: "khách trả gói SaaS", usd: 150, gc: "$150 (chưa quy VND)" }],
   ["USD-hiền-thập-phân", CFG_HIEN_CHI, "Netflix Premium $10.99", { tab: "Sổ tiền mặt", loai: "chi", noiDung: "Netflix Premium", usd: 10.99, gc: "$10.99 (chưa quy VND)" }],
   // Phẩy = ngăn nghìn (chuẩn Mỹ, NGƯỢC VND): "$1,200" = 1200, KHÔNG phải 1,2.
   ["USD-nghìn-phẩy", CFG_HIEN_CHI, "Mua license Adobe $1,200", { tab: "Sổ tiền mặt", loai: "chi", noiDung: "Mua license Adobe", usd: 1200, gc: "$1,200 (chưa quy VND)" }],
   ["USD-hậu-tố-usd", CFG_HIEN_CHI, "Gia hạn domain 15 usd", { tab: "Sổ tiền mặt", loai: "chi", noiDung: "Gia hạn domain", usd: 15, gc: "15 usd (chưa quy VND)" }],
   ["USD-ký-hiệu-sau", CFG_HIEN_CHI, "Vps thuê tháng 8 20$", { tab: "Sổ tiền mặt", loai: "chi", noiDung: "Vps thuê tháng 8", usd: 20, gc: "20$ (chưa quy VND)" }],
   // Ngoặc () vẫn tách sang Ghi chú, nối SAU cờ $ bằng "; ".
-  ["USD-kèm-ngoặc", CFG_TRANG, "chi Spotify $5 (gói gia đình)", { tab: "Quỹ chị Trang", loai: "chi", noiDung: "Spotify", usd: 5, gc: "$5 (chưa quy VND); gói gia đình" }],
+  ["USD-kèm-ngoặc", CFG_TRANG, "chi Spotify $5 (gói gia đình)", { tab: "Quỹ tiền mặt", loai: "chi", noiDung: "Spotify", usd: 5, gc: "$5 (chưa quy VND); gói gia đình" }],
   // ≥2 số $ + đúng 1 cụm "tổng" → lấy số TỔNG (giống nhánh VND). Diễn giải được donDauThua() dọn sạch
   // dấu nối mồ côi + chữ "tổng" cụt nghĩa còn lại sau khi nhấc token số đi (trước ra "combo + tổng").
-  ["USD-nhiều-$-có-tổng→lấy-tổng", CFG_TRANG, "chi combo $10 + $15 tổng $25", { tab: "Quỹ chị Trang", loai: "chi", noiDung: "combo", usd: 25, gc: "$25 (chưa quy VND)" }],
+  ["USD-nhiều-$-có-tổng→lấy-tổng", CFG_TRANG, "chi combo $10 + $15 tổng $25", { tab: "Quỹ tiền mặt", loai: "chi", noiDung: "combo", usd: 25, gc: "$25 (chưa quy VND)" }],
   // Ca THẬT 14/08/2026 (khoản Supabase): trước khi có donDauThua, Diễn giải ghi vào sổ là "Gói Pro Supabase
   // - + - Tổng" — rác dấu nối + chữ "tổng" cụt nghĩa. Khoá lại hình dạng sạch.
   ["USD-dọn-dấu-thừa-ca-thật", CFG_TRANG, "chi Gói Pro Supabase - $20 + $14.85 - Tổng $34.85 (Project GWT)",
-    { tab: "Quỹ chị Trang", loai: "chi", noiDung: "Gói Pro Supabase", usd: 34.85, gc: "$34.85 (chưa quy VND); Project GWT" }],
+    { tab: "Quỹ tiền mặt", loai: "chi", noiDung: "Gói Pro Supabase", usd: 34.85, gc: "$34.85 (chưa quy VND); Project GWT" }],
 ];
 
 // ── ẢNH: khoản phải kèm ẢNH ĐÍNH TRỰC TIẾP trong CÙNG tin mới ghi (Dũng chốt 2026-08-14) ─────────────

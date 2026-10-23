@@ -1,5 +1,5 @@
-// admin/so-quy/trang-quy.test.mjs — sổ chị Trang 2 quỹ (chị Trang chốt 2026-10-23): tab 1 "Quỹ chị Trang" (KHÔNG ghi gì —
-// tiền chị tự ứng, công ty phải hoàn; tab có lịch sử từ trước), tab 2 "Quỹ tiền mặt" (chữ "tiền mặt" — quỹ tiền mặt công ty).
+// admin/so-quy/trang-quy.test.mjs — sổ chị Trang 2 quỹ (chị Trang chốt 2026-10-23, bản cuối): tab 1 "Quỹ chị Trang" (ghi RÕ
+// "quỹ chị Trang" — tiền chị tự ứng, công ty phải hoàn; tab có lịch sử từ trước), tab 2 "Quỹ tiền mặt" (KHÔNG ghi gì — công ty trả).
 // Bảng route ở test-parser.mjs (ROUTE-trang-*); file này canh cột I · đè quỹ · Drive · báo cáo · mirror · lùi config.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,11 +22,11 @@ test('channels.json: Trang tab default "Quỹ chị Trang" + tienmat "Quỹ ti�
 })
 
 test('cột I: Quỹ chị Trang — MỌI dòng chi "Chưa", thu "—"; Quỹ tiền mặt Trang + Hiền giữ luật cũ (Chi + HĐ Có)', () => {
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k').row[8], 'Chưa')
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k tạm ứng').row[8], 'Chưa')
-  assert.equal(rt(TRANG, 'thu Công ty hoàn 2tr').row[8], '—')
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k tiền mặt').row[8], '—')
-  assert.equal(rt(TRANG, 'chi Mua giấy 350k tiền mặt có hóa đơn').row[8], 'Chưa')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k quỹ chị Trang').row[8], 'Chưa')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k quỹ chị Trang có hóa đơn').row[8], 'Chưa')
+  assert.equal(rt(TRANG, 'thu Công ty hoàn 2tr quỹ chị Trang').row[8], '—')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k').row[8], '—')
+  assert.equal(rt(TRANG, 'chi Mua giấy 350k có hóa đơn').row[8], 'Chưa')
   assert.equal(rt(HIEN, 'Mua giấy 350k tạm ứng').row[8], '—')
   assert.equal(rt(HIEN, 'Mua giấy 350k có hóa đơn').row[8], 'Chưa')
 })
@@ -44,7 +44,7 @@ test('lùi config (thiếu tabs.tienmat) → kênh Trang luôn tab default, cộ
   const goc = BOOKS.trang.tabs.tienmat
   delete BOOKS.trang.tabs.tienmat
   try {
-    const r = rt(TRANG, 'chi Mua giấy 350k tiền mặt')
+    const r = rt(TRANG, 'chi Mua giấy 350k')
     assert.equal(r.tab, 'Quỹ chị Trang'); assert.equal(r.quy, 'default'); assert.equal(r.row[8], '—')
   } finally { BOOKS.trang.tabs.tienmat = goc }
 })
@@ -60,8 +60,8 @@ function driveGia() {
 }
 test('Drive: Quỹ chị Trang giữ đường cũ (không cấp quỹ — nối tiếp lịch sử); Quỹ tiền mặt → 01. Sổ tiền mặt/<YYYY.MM>/…', async () => {
   const luu = async (r) => { const g = driveGia(); await archiveTransaction(g.drive, 'ROOT', { quy: r.quy, loai: r.loai, dmy: '12/10/2026', msgId: '1', desc: 'Mua giấy', buffers: [{ buffer: Buffer.from('x'), name: 'a.jpg' }] }); return g.ten }
-  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k')), ['2026.10', '02. Chi', '01. Mua giấy'])
-  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k tiền mặt')), ['01. Sổ tiền mặt', '2026.10', '02. Chi', '01. Mua giấy'])
+  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k quỹ chị Trang')), ['2026.10', '02. Chi', '01. Mua giấy'])
+  assert.deepEqual(await luu(rt(TRANG, 'chi Mua giấy 350k')), ['01. Sổ tiền mặt', '2026.10', '02. Chi', '01. Mua giấy'])
 })
 
 // Dòng sổ: Ngày idx1 · Hóa đơn idx4 · Thu idx5 · Chi idx6 · Đã hoàn ứng idx8.

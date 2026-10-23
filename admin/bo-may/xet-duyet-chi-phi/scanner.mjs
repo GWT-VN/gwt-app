@@ -587,14 +587,15 @@ export function detectQuy(text) {
   if ((A && B) || (hd === "Có" && SAYS_TIEN_MAT_KHONG_DAU.test(t))) return { quy: "tienmat", conflict: true, khai };
   return { quy: A ? "tamung" : "tienmat", conflict: false, khai };
 }
-// Kênh Trang (quyTienMatTuChu — chị Trang chốt 2026-10-23): KHÔNG ghi gì = "Quỹ chị Trang" (tab default — tiền chị tự ứng,
-// công ty phải hoàn; cũng là tab có lịch sử từ trước); chữ "tiền mặt" (có dấu hoặc không dấu HẲN — SAYS_TIEN_MAT_KHONG_DAU,
-// "tiên mặt" không tính) = "Quỹ tiền mặt" công ty (tab tienmat). Có CẢ "tiền mặt" lẫn "tạm ứng" → mâu thuẫn, ⚠️ không đoán.
-// Hóa đơn chỉ là cột, không chọn quỹ (khác kênh Hiền). Dùng lại regex có sẵn — không chép.
+// Kênh Trang (quyTienMatTuChu — chị Trang chốt 2026-10-23, bản cuối sau 4 lần đổi): KHÔNG ghi gì = "Quỹ tiền mặt" (tab
+// tienmat — công ty trả); ghi RÕ "quỹ chị Trang" (có dấu hoặc không dấu HẲN từng chữ) = "Quỹ chị Trang" (tab default — tiền
+// chị tự ứng, công ty phải hoàn; cũng là tab có lịch sử từ trước). Có CẢ "tiền mặt" lẫn "quỹ chị Trang" → mâu thuẫn, ⚠️.
+// Hóa đơn chỉ là cột, "tạm ứng" không chọn quỹ (khác kênh Hiền). Cần chữ "quỹ": "mua quà chị Trang" không phải lời khai.
+const SAYS_QUY_CHI_TRANG = /(?<![a-zà-ỹ])(?:quỹ|quy)\s+(?:chị|chi)\s+trang(?![a-zà-ỹ])/;
 export function quyTrang(text) {
   const t = String(text || "").toLowerCase();
-  const tienMat = SAYS_TIEN_MAT_KHONG_DAU.test(t);
-  return { quy: tienMat ? "tienmat" : "default", conflict: tienMat && SAYS_TAM_UNG.test(t) };
+  const caNhan = SAYS_QUY_CHI_TRANG.test(t);
+  return { quy: caNhan ? "default" : "tienmat", conflict: caNhan && SAYS_TIEN_MAT_KHONG_DAU.test(t) };
 }
 // Tin ĐÃ khai quỹ theo luật của kênh c — có khai thì Claude không được đè `quy` (route, mot-tin xem.khai_quy).
 // Kênh Trang: bộ máy luôn tự quyết (mặc định Sổ tạm ứng, đọc được cả không dấu) → coi như đã khai, Claude không đè.
@@ -784,7 +785,7 @@ export function route(item, p, link = "", de = {}) {
     // KHÁC hẳn `conflict` của detectQuy (đó là khai quỹ mâu thuẫn — khai RÕ cả hai lớp).
     if (p.hoaDon === "mơ hồ")
       return { skip: true, reason: "hóa đơn khai chưa rõ: tin có nhắc 'hóa đơn' nhưng không rõ là có hay không" };
-    // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang mặc định "Quỹ chị Trang", chữ "tiền mặt" → "Quỹ tiền mặt" (quyTrang).
+    // Chọn TAB: kênh Hiền tách 2 quỹ theo lời khai; kênh Trang mặc định "Quỹ tiền mặt", ghi rõ "quỹ chị Trang" → "Quỹ chị Trang" (quyTrang).
     // Sổ Trang chưa khai tabs.tienmat (lùi config) → kênh Trang luôn tab default.
     const tachTienMat = !!c.quyTienMatTuChu && Object.hasOwn(b.tabs ?? {}, "tienmat");
     let tabKey = "default";
@@ -800,7 +801,7 @@ export function route(item, p, link = "", de = {}) {
       tabKey = q.quy;
     } else if (tachTienMat) {
       const q = quyTrang(item.content);
-      if (q.conflict) return { skip: true, reason: "khai mâu thuẫn: vừa 'tiền mặt' vừa 'tạm ứng' — bot không biết trừ quỹ nào" };
+      if (q.conflict) return { skip: true, reason: "khai mâu thuẫn: vừa 'tiền mặt' vừa 'quỹ chị Trang' — bot không biết trừ quỹ nào" };
       tabKey = q.quy;
     }
     const tab = b.tabs?.[tabKey];
