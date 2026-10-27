@@ -60,7 +60,14 @@ const CASES = [
   ["base", "Mua đồ 1tr5", 1500000],
   ["base", "Mua đồ 720.000đồng", 720000],
   ["base", "Nạp quỹ 1 tỷ", 1000000000],
-  ["base", "Mua đồ 2m", 2000000],
+  // ── MÉT (2026-10-27, ca thật sổ chi "16m dây thải" bị đọc 16 triệu): "m" là mét, KHÔNG phải triệu. Giá chỉ trên ảnh
+  //    → ⚠️ hỏi số (không ghi 16 triệu im lặng); "2m" muốn là tiền thì gõ "2tr". ──
+  ["MÉT", "Mua 16m dây thải 160.000đ", 160000],
+  ["MÉT", "Mua 16m dây thải 160k", 160000],
+  ["MÉT", "Mua dây thải 16m, 160.000đ", 160000],
+  ["MÉT", "Mua 16m dây thải", "WARN"],
+  ["MÉT", "Mua đồ 2m", "WARN"],
+  ["MÉT", "Mua đồ 2tr", 2000000],
   // Số TRẦN + không ảnh = tin trò chuyện → im (luật MONEY_ANY chặn SĐT/STK bị đọc thành tiền).
   ["base", { content: "Mua đồ 350000", hasDirectImg: false }, "SILENT"],
   ["base", "Mua 3 hộp giá 250k", 250000],

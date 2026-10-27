@@ -337,7 +337,9 @@ export async function luuAnhChungTu(item, p, rt, { vaoTin = null } = {}) {
 }
 
 // ── Parse SỐ TIỀN từ chữ (thuần node) ────────────────────────────────────────
-// Chấp nhận: 500000 · 500.000 · 1.500.000 · 500k · 1tr · 1tr5 · 1.5tr · 2m · 1 tỷ.
+// Chấp nhận: 500000 · 500.000 · 1.500.000 · 500k · 1tr · 1tr5 · 1.5tr · 1 tỷ.
+// KHÔNG nhận "m" là triệu (2026-10-27, ca thật sổ chi "16m dây thải" → 16 triệu): "m" ở đây là MÉT (dây, ống, vải).
+// Đọc nhầm triệu là ghi sai im lặng khi giá chỉ có trên ảnh; bỏ đi thì "2m" chỉ bị nhắc thêm 'đ'/'tr'.
 export function parseMoney(str) {
   const s = String(str).trim().toLowerCase().replace(/đồng|vnđ|vnd|đ/g, "").trim();
   let m;
@@ -349,21 +351,19 @@ export function parseMoney(str) {
     return Math.round(parseFloat(m[1].replace(",", ".")) * 1e9);
   if ((m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:k|nghìn|nghin|ngàn|ngan)/)))
     return Math.round(parseFloat(m[1].replace(",", ".")) * 1e3);
-  if ((m = s.match(/^(\d+(?:[.,]\d+)?)\s*m\b/)))
-    return Math.round(parseFloat(m[1].replace(",", ".")) * 1e6);
   if ((m = s.match(/^(\d[\d.,\s]*)/))) {
     const n = Number(m[1].replace(/[.,\s]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : null;
   }
   return null;
 }
-// Tìm SỐ TIỀN ở BẤT KỲ đâu, CHỈ nhận số có "dấu hiệu tiền": đuôi đ/₫/vnđ/vnd · hậu tố k/tr/m/tỷ (không dính
+// Tìm SỐ TIỀN ở BẤT KỲ đâu, CHỈ nhận số có "dấu hiệu tiền": đuôi đ/₫/vnđ/vnd · hậu tố k/tr/tỷ (không dính
 // chữ Việt) · dấu chấm/cách ngăn nghìn. → SĐT/STK/mã GD/ngày tự loại. Nhiều số → ưu tiên có đuôi đ, rồi lớn nhất.
-// Lookahead "không dính chữ Việt" áp cho CẢ đuôi tiền tệ lẫn hậu tố: "2 đơn" / "2 mét" không phải 2đ / 2 triệu.
+// Lookahead "không dính chữ Việt" áp cho CẢ đuôi tiền tệ lẫn hậu tố: "2 đơn" không phải 2đ.
 // DẤU CÁCH KHÔNG phải ngăn nghìn (chỉ dấu chấm): "tủ a02 106k" từng bị gom thành số "02 106" = 2.106đ và
 // vứt mất đuôi "k" — ghi sai gấp 50 lần mà vẫn ✅. Quét 286 tin thật: không ai gõ "1 500 000", nên cấm
 // dấu cách là thuần lợi. Vẫn cho cách GIỮA số và đuôi ("500 k", "1 tỷ", "500 vnđ").
-const MONEY_ANY = /(\d[\d.,]*\d|\d)\s*(?:(?:(đ|₫|vnđ|vnd)|(tr(?:iệu)?\d*|triệu|k|nghìn|nghin|ngàn|ngan|m|tỷ|ty))(?![a-zA-ZÀ-ỹ]))?/gi;
+const MONEY_ANY = /(\d[\d.,]*\d|\d)\s*(?:(?:(đ|₫|vnđ|vnd)|(tr(?:iệu)?\d*|triệu|k|nghìn|nghin|ngàn|ngan|tỷ|ty))(?![a-zA-ZÀ-ỹ]))?/gi;
 // Trả thêm `vals` = các MỨC TIỀN KHÁC NHAU tìm thấy (đã gộp trùng: "350k" và "350.000đ" = 1 mức).
 // KHÔNG gộp trùng: "ăn trưa 23: 130k, 25: 130k" = 2 khoản thật, không phải 1 số lặp lại.
 // `totals` = số đứng ngay sau chữ "tổng" → nhiều số mà có đúng 1 tổng thì lấy tổng (xem parseEntry).
