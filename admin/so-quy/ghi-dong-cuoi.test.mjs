@@ -47,3 +47,12 @@ test('sổ chạm đáy lưới: nới thêm dòng trước khi ghi (values.upda
   assert.ok(luoi[1][0].appendDimension.length >= 1)
   assert.ok(sheets.goi.indexOf(luoi) < sheets.goi.findIndex((g) => g[0] === 'ghi'))
 })
+
+// Công thức Tồn KHÔNG neo ô F2/G2 cố định (sự cố 2026-10-27): xoá dòng 2 của tab làm mọi "$F$2" thành #REF! → cả cột Tồn hỏng.
+// INDEX($F:$F;2) luôn trỏ dòng 2 hiện tại dù dòng cũ bị xoá.
+test('buildFundRow: Tồn = SUM(INDEX(F;2):INDEX(F;ROW())) — không có $F$2/$G$2', async () => {
+  const { buildFundRow, localizeRows } = await import('../bo-may/xet-duyet-chi-phi/books.mjs')
+  const [row] = localizeRows([buildFundRow({ loai: 'chi', ngay: '27/10/2026', amount: 1 })], ';')
+  assert.equal(row[7], '=SUM(INDEX($F:$F;2):INDEX($F:$F;ROW()))-SUM(INDEX($G:$G;2):INDEX($G:$G;ROW()))')
+  assert.doesNotMatch(row[7], /\$[FG]\$2/)
+})

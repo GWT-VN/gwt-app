@@ -91,7 +91,9 @@ export function localizeRows(rows, sep) {
 // Dấu ngăn = ARG_SEP (placeholder) — buildFundRow ĐỒNG BỘ (route() gọi nó, route() không async được),
 // mà dấu thật chỉ biết sau khi hỏi sheet. commit() thay ở biên ghi. Placeholder sót lại → "#ERROR!"
 // (lỗi KÊU TO), không bao giờ ra số sai im lặng.
-const TON_FUND = `=SUM($F$2:INDEX($F:$F${ARG_SEP}ROW()))-SUM($G$2:INDEX($G:$G${ARG_SEP}ROW()))`;
+// Đầu dải là INDEX($F:$F;2), KHÔNG neo $F$2: xoá dòng 2 của tab (chuyển/xoá khoản đầu sổ) làm mọi "$F$2" thành #REF! →
+// cả cột Tồn hỏng (sự cố sổ chị Trang 2026-10-27). INDEX luôn trỏ dòng 2 hiện tại.
+const TON_FUND = `=SUM(INDEX($F:$F${ARG_SEP}2):INDEX($F:$F${ARG_SEP}ROW()))-SUM(INDEX($G:$G${ARG_SEP}2):INDEX($G:$G${ARG_SEP}ROW()))`;
 // `=ROW()-1` (cột STT) không có dấu ngăn → không đụng tới.
 // hoanMoiChi ("Quỹ chị Trang" — tiền chị tự ứng): MỌI dòng Chi → "Chưa", không cần HĐ "Có".
 export function buildFundRow({ loai = "chi", ngay, dienGiai, nguoi = "", hoaDon = "Không", amount = 0, link = "", linkHD = "", ghiChu = "", hoanMoiChi = false }) {
@@ -240,7 +242,8 @@ export async function commit({ sheetId, tab, rows = [], msgIds = [] }, { sheets 
 //   • ngày phải khớp `expectDMY` nếu truyền
 // Lệch một thứ là NÉM LỖI kèm nội dung dòng thật, không xoá. Vì sao cần: số dòng có thể LỆCH bất cứ lúc nào
 // (ai đó chèn/xoá dòng tay giữa lúc mình đọc và lúc mình xoá) — xoá theo số dòng trần là cách mất dòng đúng.
-// Công thức KHÔNG cần sửa sau khi xoá: STT là `=ROW()-1` và Tồn quỹ dùng INDEX(...ROW()) nên tự co lại.
+// Công thức KHÔNG cần sửa sau khi xoá: STT là `=ROW()-1` và Tồn quỹ dùng INDEX(...ROW()) nên tự co lại. NGOẠI LỆ: dòng ghi
+// TRƯỚC 2026-10-27 còn công thức neo $F$2 — xoá DÒNG 2 trên tab cũ là các dòng đó ra #REF! (viết lại cột H bằng TON_FUND).
 export async function xoaDongSo({ sheetId, tab, rowNum, expectAmount, expectDMY = null, dry = false }) {
   const sheets = sheetsApi();
   const rng = `'${tab}'!A${rowNum}:M${rowNum}`;
