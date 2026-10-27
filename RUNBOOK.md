@@ -132,7 +132,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 ### Giá Shopee ngày sale (từ 2026-10-27, đăng #bắp-mkt)
 
 - `shopee/dinh-ky.mjs gia` (launchd `com.gwt.bap.gia`, mỗi ngày lúc `GIO_GIA_SALE` giờ; giờ chỉ đặt ở `mac/cai-launchd.sh`,
-  đang 9h, chờ chốt; đổi xong chạy lại `zsh mac/cai-launchd.sh`). Script tự lọc ngày sale theo giờ VN (`laNgaySale`): ngày
+  chốt 9h ngày 2026-10-27; đổi xong chạy lại `zsh mac/cai-launchd.sh`). Script tự lọc ngày sale theo giờ VN (`laNgaySale`): ngày
   đôi (10/10, 11/11…) + ngày 15 + ngày 25. Ngày thường không đọc Shopee, không đăng.
 - "Ngày 15–25" đang hiểu là ngày 15 và ngày 25 (chờ chốt). Nếu là cả dải 15→25 thì đổi đúng một dòng trong `laNgaySale`.
 - CHỈ ĐỌC Shopee (`danhSachSanPham` + chương trình giảm giá đang/sắp chạy), không dùng bảng CTKM (bảng có lúc cũ). Máy trong

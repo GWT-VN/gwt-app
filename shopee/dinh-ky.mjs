@@ -142,9 +142,10 @@ export function laNgaySale(nowMs) {
 // Không SKU nào khớp mới xét tên. Bỏ sản phẩm ẩn và "[Quà tặng không bán]".
 export function chonMay(dsSp, ma) {
   const ban = dsSp.filter((p) => p.trang_thai === 'NORMAL' && !/quà tặng/i.test(p.ten))
-  const theoSku = ban.flatMap((p) => p.phan_loai.filter((x) => (x.sku || p.sku || '').toUpperCase().startsWith(ma)).map((x) => [p, x]))
+  const theoSku = ban.flatMap((p) => p.phan_loai.filter((x) => (x.sku || p.sku || '').toUpperCase().replace(/[^A-Z0-9]/g, '').startsWith(ma)).map((x) => [p, x]))
   const hop = theoSku.length ? theoSku : ban.filter((p) => boDau(p.ten).includes(boDau(ma))).flatMap((p) => p.phan_loai.map((x) => [p, x]))
-  return hop.map(([p, x]) => ({ nhan: x.sku || p.sku || gon(x.ten ? `${p.ten} · ${x.ten}` : p.ten), gia: x.gia, gia_hien: x.gia_hien, ton: Number(x.ton) || 0 }))
+  // Shopee không trả giá đang bán → coi như bán đúng giá gốc.
+  return hop.map(([p, x]) => ({ nhan: x.sku || p.sku || gon(x.ten ? `${p.ten} · ${x.ten}` : p.ten), gia: x.gia, gia_hien: x.gia_hien ?? x.gia, ton: Number(x.ton) || 0 }))
 }
 // Mẫu "giá Shopee đọc trực tiếp" của CLAUDE.md; chương trình giảm giá ghi MỘT lần ở cuối.
 export function vietGia(dsSp, giamGia, nowMs) {

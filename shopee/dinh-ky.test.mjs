@@ -104,6 +104,11 @@ const spSale = [
   { item_id: 5, ten: 'Máy lọc nước để bàn GE CTS10', sku: 'CTS10NW', trang_thai: 'NORMAL', phan_loai: [pl('CTS10NW', 6490000, 5990000, 12)] },
   { item_id: 6, ten: 'Máy lọc nước GE GN610', sku: '', trang_thai: 'NORMAL', phan_loai: [pl('', 9990000, 9990000, 3)] },
 ]
+test('chonMay: SKU có ký tự lạ / chữ thường vẫn khớp; Shopee không trả giá đang bán → coi là giá gốc', () => {
+  const ds = [{ item_id: 7, ten: 'Máy lọc nước để bàn', sku: '', trang_thai: 'NORMAL', phan_loai: [pl('cts-20nb', 5990000, null, 4)] }]
+  assert.deepEqual(chonMay(ds, 'CTS20'), [{ nhan: 'cts-20nb', gia: 5990000, gia_hien: 5990000, ton: 4 }])
+  assert.match(vietGia(ds, [], 0), /^• Giá gốc: 5\.990\.000đ · Đang bán: \*\*5\.990\.000đ\*\* \(= giá gốc\) · Tồn: 4$/m)
+})
 test('chonMay: SKU thắng tên (lõi tên có CTD50 bị bỏ); bỏ quà tặng + sản phẩm ẩn; không SKU nào khớp mới xét tên', () => {
   assert.deepEqual(MAY_SALE, ['CTD50', 'CTS20', 'CTS10', 'GN610'])
   assert.deepEqual(chonMay(spSale, 'CTD50').map((x) => x.nhan), ['CTD50NG', 'CTD50NW'])

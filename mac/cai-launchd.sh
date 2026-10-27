@@ -17,7 +17,7 @@
 DIR="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 mkdir -p "$LA" "$DIR/logs"
-GIO_GIA_SALE=9 # giờ đăng giá ngày sale (chờ chốt) — chỉ đặt ở đây; đổi xong chạy lại script này
+GIO_GIA_SALE=9 # giờ đăng giá ngày sale (chốt 9h 2026-10-27) — chỉ đặt ở đây; đổi xong chạy lại script này
 lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN)
   if [[ $1 == thu:* ]]; then
     local p=(${(s.:.)1})
