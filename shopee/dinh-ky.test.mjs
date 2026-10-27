@@ -84,3 +84,63 @@ test('báo cáo tuần: thêm mục sức khoẻ + quảng cáo, mục lỗi bá
     them: [['Sức khoẻ shop', async () => 'SK OK'], ['Quảng cáo tuần', async () => { throw new Error('ads lỗi') }]] })
   assert.equal(r.ok, true); assert.equal(da[1], 'SK OK'); assert.match(da[2], /⚠️ Quảng cáo tuần chưa đọc được: ads lỗi/)
 })
+
+// Giá ngày sale (sổ yêu cầu tính năng 26/10): chỉ số đọc trực tiếp từ Shopee, đăng #bắp-mkt.
+import { laNgaySale, chonMay, vietGia, chayGia, MAY_SALE } from './dinh-ky.mjs'
+const vn = (y, m, d, h = 0, mi = 0) => Date.UTC(y, m - 1, d, h - 7, mi) // giờ VN → ms
+test('laNgaySale: ngày đôi + ngày 15 + ngày 25, tính theo giờ VN ở cả hai mép ngày', () => {
+  for (const [d, m] of [[10, 10], [11, 11], [12, 12], [1, 1], [15, 11], [25, 10]]) assert.equal(laNgaySale(vn(2026, m, d, 9)), true, `${d}/${m}`)
+  for (const [d, m] of [[27, 10], [16, 11], [24, 10], [26, 10], [14, 11]]) assert.equal(laNgaySale(vn(2026, m, d, 9)), false, `${d}/${m}`)
+  assert.equal(laNgaySale(vn(2026, 10, 25, 0, 0)), true); assert.equal(laNgaySale(vn(2026, 10, 24, 23, 59)), false) // 24/10 16:59 UTC
+  assert.equal(laNgaySale(vn(2026, 10, 25, 23, 59)), true); assert.equal(laNgaySale(vn(2026, 10, 26, 0, 0)), false)
+  assert.equal(laNgaySale(vn(2026, 11, 11, 6)), true) // 10/11 23:00 UTC vẫn là 11/11 giờ VN
+})
+const pl = (sku, gia, gia_hien, ton, model_id = 0, ten = '') => ({ model_id, ten, sku, gia, gia_hien, ton })
+const spSale = [
+  { item_id: 1, ten: 'Lõi lọc thay thế cho máy CTD50', sku: 'LX-CPF-005-G', trang_thai: 'NORMAL', phan_loai: [pl('LX-CPF-005-G', 900000, 900000, 40)] },
+  { item_id: 2, ten: 'Máy lọc nước GE CTD50', sku: '', trang_thai: 'NORMAL', phan_loai: [pl('CTD50NG', 20648250, 17436300, 7, 21, 'Xám'), pl('CTD50NW', 20648250, 20648250, 2, 22, 'Trắng')] },
+  { item_id: 3, ten: '[Quà tặng không bán] Máy lọc CTD50', sku: 'CTD50QT', trang_thai: 'NORMAL', phan_loai: [pl('CTD50QT', 1, 1, 9)] },
+  { item_id: 4, ten: 'Máy lọc CTD50 đời cũ', sku: 'CTD50OLD', trang_thai: 'UNLIST', phan_loai: [pl('CTD50OLD', 1, 1, 9)] },
+  { item_id: 5, ten: 'Máy lọc nước để bàn GE CTS10', sku: 'CTS10NW', trang_thai: 'NORMAL', phan_loai: [pl('CTS10NW', 6490000, 5990000, 12)] },
+  { item_id: 6, ten: 'Máy lọc nước GE GN610', sku: '', trang_thai: 'NORMAL', phan_loai: [pl('', 9990000, 9990000, 3)] },
+]
+test('chonMay: SKU thắng tên (lõi tên có CTD50 bị bỏ); bỏ quà tặng + sản phẩm ẩn; không SKU nào khớp mới xét tên', () => {
+  assert.deepEqual(MAY_SALE, ['CTD50', 'CTS20', 'CTS10', 'GN610'])
+  assert.deepEqual(chonMay(spSale, 'CTD50').map((x) => x.nhan), ['CTD50NG', 'CTD50NW'])
+  assert.deepEqual(chonMay(spSale, 'CTS10'), [{ nhan: 'CTS10NW', gia: 6490000, gia_hien: 5990000, ton: 12 }])
+  assert.deepEqual(chonMay(spSale, 'GN610').map((x) => [x.gia, x.ton]), [[9990000, 3]]) // không SKU → khớp theo tên
+  assert.deepEqual(chonMay(spSale, 'CTS20'), [])
+})
+test('vietGia: đúng mẫu CLAUDE.md, "(= giá gốc)" khi chưa giảm, chương trình ghi MỘT lần ở cuối, máy không thấy vẫn có dòng', () => {
+  const gg = [{ discount_name: '11.11 Siêu sale', status: 'upcoming', start_time: vn(2026, 11, 11) / 1000, end_time: vn(2026, 11, 11, 23, 59) / 1000 },
+    { discount_name: 'Sale 25/10', status: 'ongoing', start_time: vn(2026, 10, 25) / 1000, end_time: vn(2026, 10, 25, 23, 59) / 1000 }]
+  const t = vietGia(spSale, gg, vn(2026, 10, 25, 9))
+  assert.match(t, /^\*\*CTD50 · Shopee\*\* _\(đọc trực tiếp từ Shopee\)_$/m)
+  assert.match(t, /^• CTD50NG · Giá gốc: 20\.648\.250đ · Đang bán: \*\*17\.436\.300đ\*\* · Tồn: 7$/m)
+  assert.match(t, /^• CTD50NW · Giá gốc: 20\.648\.250đ · Đang bán: \*\*20\.648\.250đ\*\* \(= giá gốc\) · Tồn: 2$/m)
+  assert.match(t, /^• Giá gốc: 6\.490\.000đ · Đang bán: \*\*5\.990\.000đ\*\* · Tồn: 12$/m) // 1 phân loại → không cần nhãn
+  assert.match(t, /^\*\*CTS20 · Shopee\*\*: không thấy sản phẩm đang bán khớp mã này$/m)
+  assert.ok(!/LX-CPF|CTD50QT|CTD50OLD|900\.000/.test(t), t)
+  assert.equal(t.match(/Chương trình giảm giá/g).length, 1)
+  assert.ok(t.indexOf('Sale 25/10 · đang chạy') < t.indexOf('11.11 Siêu sale · sắp chạy'), 'xếp theo giờ bắt đầu')
+  assert.ok(t.lastIndexOf('GN610') < t.indexOf('Chương trình giảm giá'), 'chương trình ở cuối')
+  assert.ok(t.length <= 1990)
+})
+test('chayGia: ngày thường không đọc, không đăng; ngày sale đăng 1 tin; --dry bỏ qua kiểm ngày', async () => {
+  const goi = [], da = []
+  const khach = { danhSachSanPham: async () => { goi.push('sp'); return spSale }, dsGiamGia: async (st) => { goi.push(st); return [] } }
+  let r = await chayGia({ khach, dangTin: async (t) => da.push(t), nowMs: vn(2026, 10, 27, 9) })
+  assert.deepEqual([r.ok, r.dang, goi.length, da.length], [true, false, 0, 0])
+  r = await chayGia({ khach, dangTin: async (t) => da.push(t), nowMs: vn(2026, 11, 11, 9) })
+  assert.deepEqual([r.ok, r.dang, da.length], [true, true, 1]); assert.deepEqual(goi, ['sp', 'ongoing', 'upcoming'])
+  assert.match(da[0], /Không có chương trình giảm giá/)
+  r = await chayGia({ khach, dangTin: async (t) => da.push(t), nowMs: vn(2026, 10, 27, 9), boQuaNgay: true })
+  assert.equal(r.dang, true); assert.equal(da.length, 2)
+})
+test('chayGia: lỗi Shopee → đăng ĐÚNG 1 dòng ⚠️, đã che token', async () => {
+  const da = []
+  const r = await chayGia({ khach: { danhSachSanPham: async () => { throw new Error('Shopee 500 access_token=SEC&sign=SIG') } },
+    dangTin: async (t) => da.push(t), nowMs: vn(2026, 10, 25, 9) })
+  assert.equal(r.ok, false); assert.equal(da.length, 1); assert.match(da[0], /^⚠️ Giá Shopee ngày sale/)
+  assert.ok(!/SEC|SIG/.test(da[0])); assert.ok(!da[0].includes('\n'))
+})

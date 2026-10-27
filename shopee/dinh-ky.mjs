@@ -2,12 +2,14 @@
 // Việc định kỳ Shopee của Bắp (Dũng chốt 2026-10-06; giai đoạn thử đăng vào #bắp-mkt):
 //   node shopee/dinh-ky.mjs ton  [--dry]   cảnh báo tồn kho + sức khoẻ shop (chỉ cái mới) — launchd com.gwt.bap.ton, 8:00 mỗi ngày
 //   node shopee/dinh-ky.mjs tuan [--dry]   báo cáo tuần trước + sức khoẻ shop + quảng cáo — launchd com.gwt.bap.tuan, 8:00 thứ Hai
+//   node shopee/dinh-ky.mjs gia  [--dry]   giá Shopee 4 máy vào ngày sale (ngày thường không đăng; --dry bỏ qua kiểm ngày) — launchd com.gwt.bap.gia
 // Lỗi → đăng ĐÚNG 1 dòng ⚠️ (không im lặng: không thấy tin phải biết là do lỗi hay do không có gì để báo).
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { lyDoVN, gon } from './bao-cao.mjs'
+import { boDau } from './duyet.mjs'
 import { docSucKhoe, vietSucKhoe, canhBaoMoi } from './suc-khoe.mjs'
 import { docQuangCao, vietQuangCao } from './quang-cao.mjs'
 
@@ -126,6 +128,50 @@ export async function chayTuan({ layKy, dangTin, nowMs, coTaiChinh, them = [] })
   }
 }
 
+// ── Giá ngày sale (sổ yêu cầu tính năng 26/10) ─────────────────────────────────────────────────────────────────────
+// CHỈ số đọc trực tiếp từ Shopee (bảng CTKM đã cũ). Chỉ shop GWT: giá Hannah Olala (live/affiliate) không đọc được qua API.
+export const MAY_SALE = ['CTD50', 'CTS20', 'CTS10', 'GN610']
+const tien = (n) => (n == null ? '—' : `${Number(n).toLocaleString('vi-VN')}đ`)
+// Lịch sale shop GWT theo giờ VN: ngày đôi (10/10, 11/11…) + "ngày 15–25". Chờ chốt: đang hiểu là ngày 15 và ngày 25;
+// nếu là cả dải 15→25 thì đổi `d === 15 || d === 25` thành `(d >= 15 && d <= 25)`.
+export function laNgaySale(nowMs) {
+  const vn = new Date(nowMs + 7 * 3600e3), d = vn.getUTCDate()
+  return d === vn.getUTCMonth() + 1 || d === 15 || d === 25
+}
+// Mỗi phân loại đang bán của một máy. Khớp SKU (mã nội bộ, vd CTS10NW) trước: tên lõi lọc cũng chứa "CTD50".
+// Không SKU nào khớp mới xét tên. Bỏ sản phẩm ẩn và "[Quà tặng không bán]".
+export function chonMay(dsSp, ma) {
+  const ban = dsSp.filter((p) => p.trang_thai === 'NORMAL' && !/quà tặng/i.test(p.ten))
+  const theoSku = ban.flatMap((p) => p.phan_loai.filter((x) => (x.sku || p.sku || '').toUpperCase().startsWith(ma)).map((x) => [p, x]))
+  const hop = theoSku.length ? theoSku : ban.filter((p) => boDau(p.ten).includes(boDau(ma))).flatMap((p) => p.phan_loai.map((x) => [p, x]))
+  return hop.map(([p, x]) => ({ nhan: x.sku || p.sku || gon(x.ten ? `${p.ten} · ${x.ten}` : p.ten), gia: x.gia, gia_hien: x.gia_hien, ton: Number(x.ton) || 0 }))
+}
+// Mẫu "giá Shopee đọc trực tiếp" của CLAUDE.md; chương trình giảm giá ghi MỘT lần ở cuối.
+export function vietGia(dsSp, giamGia, nowMs) {
+  const khoi = MAY_SALE.map((ma) => {
+    const ds = chonMay(dsSp, ma)
+    if (!ds.length) return `**${ma} · Shopee**: không thấy sản phẩm đang bán khớp mã này`
+    return [`**${ma} · Shopee** _(đọc trực tiếp từ Shopee)_`, ...ds.map((x) => `• ${ds.length > 1 ? `${x.nhan} · ` : ''}Giá gốc: ${tien(x.gia)} · ` +
+      `Đang bán: **${tien(x.gia_hien)}**${x.gia_hien === x.gia ? ' (= giá gốc)' : ''} · Tồn: ${x.ton}`)].join('\n')
+  })
+  const ct = [...giamGia].sort((a, b) => a.start_time - b.start_time)
+    .map((g) => `• ${g.discount_name} · ${g.status === 'ongoing' ? 'đang chạy' : 'sắp chạy'} · ${gioVN(g.start_time * 1000)} → ${gioVN(g.end_time * 1000)}`)
+  return [`🏷️ **Giá Shopee shop GWT · ngày sale** · ${gioVN(nowMs)}`, ...khoi,
+    ct.length ? ['**Chương trình giảm giá Shopee**', ...ct].join('\n') : '_Không có chương trình giảm giá đang chạy hay sắp chạy._'].join('\n\n').slice(0, 1990)
+}
+export async function chayGia({ khach, dangTin, nowMs, boQuaNgay = false }) {
+  if (!boQuaNgay && !laNgaySale(nowMs)) return { ok: true, dang: false }
+  try {
+    const ds = await khach.danhSachSanPham()
+    const giamGia = [...await khach.dsGiamGia('ongoing'), ...await khach.dsGiamGia('upcoming')]
+    await dangTin(vietGia(ds, giamGia, nowMs))
+    return { ok: true, dang: true }
+  } catch (e) {
+    await dangTin(`⚠️ Giá Shopee ngày sale ${gioVN(nowMs)} chưa đọc được: ${che(e)}`)
+    return { ok: false }
+  }
+}
+
 // ── Chạy thật ───────────────────────────────────────────────────────────────────────────────────────────────────────
 function tokenDiscord() {
   const m = /^DISCORD_BOT_TOKEN=(.+)$/m.exec(readFileSync(join(homedir(), '.claude', 'channels', 'discord', '.env'), 'utf8'))
@@ -168,5 +214,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       ['Sức khoẻ shop', async () => vietSucKhoe(await docSucKhoe(khach))],
       ['Quảng cáo tuần', async () => vietQuangCao(await docQuangCao(khach, { soNgay: 7, nowMs }))]] })
     process.exit(r.ok ? 0 : 1)
-  } else { console.error('dùng: node shopee/dinh-ky.mjs ton|tuan [--dry]'); process.exit(2) }
+  } else if (viec === 'gia') {
+    const r = await chayGia({ khach, dangTin, nowMs, boQuaNgay: thu })
+    if (!r.dang && r.ok) console.log('không phải ngày sale — không đăng')
+    process.exit(r.ok ? 0 : 1)
+  } else { console.error('dùng: node shopee/dinh-ky.mjs ton|tuan|gia [--dry]'); process.exit(2) }
 }
