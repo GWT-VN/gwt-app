@@ -132,8 +132,8 @@ export async function chayTuan({ layKy, dangTin, nowMs, coTaiChinh, them = [] })
 // CHỈ số đọc trực tiếp từ Shopee (bảng CTKM đã cũ). Chỉ shop GWT: giá Hannah Olala (live/affiliate) không đọc được qua API.
 export const MAY_SALE = ['CTD50', 'CTS20', 'CTS10', 'GN610']
 const tien = (n) => (n == null ? '—' : `${Number(n).toLocaleString('vi-VN')}đ`)
-// Lịch sale shop GWT theo giờ VN: ngày đôi (10/10, 11/11…) + "ngày 15–25". Chờ chốt: đang hiểu là ngày 15 và ngày 25;
-// nếu là cả dải 15→25 thì đổi `d === 15 || d === 25` thành `(d >= 15 && d <= 25)`.
+// Lịch sale shop GWT theo giờ VN: ngày đôi (10/10, 11/11…) + "ngày 15–25" = chỉ ngày 15 và ngày 25, không phải cả dải
+// 15→25 (đã chốt 2026-10-27).
 export function laNgaySale(nowMs) {
   const vn = new Date(nowMs + 7 * 3600e3), d = vn.getUTCDate()
   return d === vn.getUTCMonth() + 1 || d === 15 || d === 25
