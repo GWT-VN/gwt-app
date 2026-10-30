@@ -18,6 +18,17 @@ const fail = code => { throw new Error(code) }
 const dayVN = s => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(s))
 const serialDate = d => (Date.parse(`${d}T00:00:00Z`) - Date.UTC(1899,11,30)) / 86400000
 const marker = (id, n) => `[Bap:${id}:${n}]`
+const GENERIC_NAMES=new Set(['bo','loc','loi','may','nuoc','uong','ge','cho','cua','va','dung','voi','the','filter','water','system'])
+function tenNguonKhopDuyNhat(refs,content,canonical) {
+  const words=new Set(content.split(/[^a-z0-9]+/)), scores=new Map()
+  for(const r of refs) {
+    const tokens=[...new Set(norm(r[2]).split(/[^a-z0-9]+/).filter(t=>t.length>=2&&!GENERIC_NAMES.has(t)))]
+    if(tokens.length&&tokens.every(t=>words.has(t))) scores.set(norm(r[1]),Math.max(scores.get(norm(r[1]))??0,tokens.length))
+  }
+  const max=Math.max(0,...scores.values()), best=[...scores].filter(([,n])=>n===max).map(([code])=>code)
+  // "NF + DN810" cụ thể hơn máy "DN810"; ngang điểm khác mã thì không đoán.
+  return best.length===1&&best[0]===norm(canonical)
+}
 
 // Chỉ snapshot có hợp đồng đã đo: công thức khác/đổi vị trí phải được Sales xem lại trước.
 export function inspect(snapshot) {
@@ -65,7 +76,8 @@ export function taoWriter(io) {
     async ghi(a) {
       return io.lock(async()=>{
         const m=await verifySource(a), content=norm(m.content)
-        if((!a.tu_anh&&!/(?:^|\W)da\s+(?:xuat\s+)?tang(?:\W|$)/.test(content)) || /\?|khong ghi so|(?:chua|se|du kien|xin|de xuat|khong|can|muon)\s.{0,20}tang/.test(content)) fail('CHUA_PHAI_BAO_DA_TANG')
+        // Nhóm này báo việc đã làm; không ép thêm chữ "đã", nhưng lời hỏi/dự kiến vẫn bị chặn.
+        if((!a.tu_anh&&!/(?:^|\W)tang(?:\W|$)/.test(content)) || /\?|khong ghi so|(?:chua|se|du kien|xin|de xuat|khong|can|muon|nen|co the)\s.{0,20}tang/.test(content)) fail('CHUA_PHAI_BAO_DA_TANG')
         if(!a.nguoi_nhan?.trim() || (!a.tu_anh&&!content.includes(norm(a.nguoi_nhan)))) fail('NGUOI_NHAN_KHONG_CO_TRONG_TIN')
         if(!Array.isArray(a.hang)||!a.hang.length||a.hang.length>20) fail('THIEU_HANG')
         const sourceHash=hash({content:m.content,edited:m.edited_timestamp,attachments:(m.attachments??[]).map(x=>x.id),items:a.hang,recipient:a.nguoi_nhan,purpose:a.muc_dich,cost:a.nguon_chi_phi})
@@ -93,7 +105,7 @@ export function taoWriter(io) {
             if(!a.tu_anh&&!new RegExp(`(?:^|[^a-z0-9])0?${it.so_luong}(?:$|[^a-z0-9])`).test(quantityText)) fail('SO_LUONG_KHONG_CO_TRONG_TIN')
             const matches=s.refs.filter(r=>norm(r[0])===norm(it.ma_sp))
             if(matches.length!==1 || !matches[0][1] || String(matches[0][1]).startsWith('⚠')) fail('MA_SP_CHUA_RO')
-            if(!a.tu_anh&&!content.replace(/[^a-z0-9]/g,'').includes(norm(it.ma_sp).replace(/[^a-z0-9]/g,''))) fail('MA_SP_KHONG_CO_TRONG_TIN')
+            if(!a.tu_anh&&!content.replace(/[^a-z0-9]/g,'').includes(norm(it.ma_sp).replace(/[^a-z0-9]/g,''))&&!tenNguonKhopDuyNhat(s.refs,content,matches[0][1])) fail('MA_SP_KHONG_CO_TRONG_TIN')
             if(it.serial && !a.tu_anh&&!content.includes(norm(it.serial))) fail('SERIAL_KHONG_CO_TRONG_TIN')
             return {...it,ma_sp:String(matches[0][0]),ma_chuan:String(matches[0][1])}
           })

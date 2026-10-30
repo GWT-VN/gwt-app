@@ -137,12 +137,33 @@ test('image extraction must first be read through the bot; model digits/dates ar
 })
 
 test('a question, planned gift or opt-out message is not a report of a completed gift', async () => {
-  for (const content of ['Chưa tặng khách thử CTS10NB SL 2', 'Sẽ tặng khách thử CTS10NB SL 2', 'Tặng khách thử CTS10NB SL 2 được không?', 'Không ghi sổ: đã tặng khách thử CTS10NB SL 2', 'Cần tặng khách thử CTS10NB SL 2', 'Tặng khách thử CTS10NB SL 2']) {
+  for (const content of ['Chưa tặng khách thử CTS10NB SL 2', 'Sẽ tặng khách thử CTS10NB SL 2', 'Tặng khách thử CTS10NB SL 2 được không?', 'Không ghi sổ: đã tặng khách thử CTS10NB SL 2', 'Cần tặng khách thử CTS10NB SL 2']) {
     const f=fixture(), base=await f.io.message()
     const w=taoWriter({...f.io,channelId:CH,message:async()=>({...base,content})})
     await assert.rejects(w.ghi({...input,hang:[{ma_sp:'CTS10NB',so_luong:2}],muc_dich:undefined}),/CHUA_PHAI_BAO_DA_TANG/)
     assert.equal(f.writes(),0)
   }
+})
+
+test('a plain gift report in this reporting channel does not need to contain the word da',async()=>{
+  const f=fixture(), m=await f.io.message()
+  const w=taoWriter({...f.io,channelId:CH,message:async()=>({...m,content:m.content.replace('Đã tặng','Tặng')})})
+  assert.equal((await w.ghi(input)).ma_don,'261030-T001')
+})
+
+test('descriptive filter plus machine name resolves only a unique more-specific REF product',async()=>{
+  const f=fixture(), m=await f.io.message()
+  const refs=f.snapshot.sheets[1].data[0].rowData
+  refs.push({values:['GT-NF800-F01G','GT-NF800-F01G','Bộ lọc GE NF cho máy DN810'].map(text)})
+  refs.push({values:['DN810','GTUN-8500XDS-G','Máy lọc nước GE DN810'].map(text)})
+  const source={...m,content:'Tặng khách thử 1 lõi NF cho máy DN810.'}
+  const w=taoWriter({...f.io,channelId:CH,message:async()=>source})
+  assert.equal((await w.ghi({...input,hang:[{ma_sp:'GT-NF800-F01G',so_luong:1}],muc_dich:undefined})).ma_don,'261030-T001')
+  const g=fixture(), r=g.snapshot.sheets[1].data[0].rowData
+  r.push(...structuredClone(refs.slice(2)))
+  r.push({values:['OTHER-NF','OTHER-NF','Bộ lọc GE NF cho máy DN810'].map(text)})
+  await assert.rejects(taoWriter({...g.io,channelId:CH,message:async()=>source}).ghi({...input,hang:[{ma_sp:'GT-NF800-F01G',so_luong:1}],muc_dich:undefined}),/MA_SP_KHONG_CO_TRONG_TIN/)
+  assert.equal(g.writes(),0)
 })
 
 test('reply additions and a repeated item cannot become extra gift order lines', async()=>{
