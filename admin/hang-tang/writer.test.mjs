@@ -114,6 +114,14 @@ test('legacy data beyond the current headers is preserved and makes that row occ
   assert.equal(f.rows[3].values[0].userEnteredValue.stringValue,'261030-T001')
 })
 
+test('pre-filled unchecked warranty boxes do not make every unused row look occupied',async()=>{
+  const f=fixture()
+  for(const r of f.rows.slice(1)) r.values[22]={userEnteredValue:{boolValue:false}}
+  await f.writer.ghi(input)
+  assert.equal(f.rows[2].values[0].userEnteredValue.stringValue,'261030-T001')
+  assert.equal(f.rows[2].values[22].userEnteredValue.boolValue,false)
+})
+
 test('parallel reports use different rows and increment order codes', async () => {
   const f = fixture(), base=await f.io.message()
   const w=taoWriter({...f.io,channelId:CH,message:async id=>({...base,id,content:id===MSG?base.content:base.content.replace('khách thử','khách khác')})})

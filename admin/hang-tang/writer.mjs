@@ -18,6 +18,8 @@ const fail = code => { throw new Error(code) }
 const dayVN = s => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(s))
 const serialDate = d => (Date.parse(`${d}T00:00:00Z`) - Date.UTC(1899,11,30)) / 86400000
 const marker = (id, n) => `[Bap:${id}:${n}]`
+// W has an unchecked warranty checkbox pre-filled down the live grid; preserve it but it is not an order.
+const occupied=row=>(row?.values??[]).some((c,j)=>!FORMULAS[j]&&c?.userEnteredValue&&val(c)!==''&&!(j===22&&c.userEnteredValue.boolValue===false))
 const GENERIC_NAMES=new Set(['bo','loc','loi','may','nuoc','uong','ge','cho','cua','va','dung','voi','the','filter','water','system'])
 function tenNguonKhopDuyNhat(refs,content,canonical) {
   const words=new Set(content.split(/[^a-z0-9]+/)), scores=new Map()
@@ -122,7 +124,7 @@ export function taoWriter(io) {
           const max=Math.max(0,...s.rows.map(r=>String(val(r.values?.[0]))).filter(x=>x.startsWith(prefix)).map(x=>Number(x.slice(prefix.length))||0))
           if(max>=999) fail('HET_MA_DON_TRONG_NGAY')
           const code=prefix+String(max+1).padStart(3,'0')
-          let row=Math.max(1,...s.rows.map((r,i)=>(r.values??[]).some((c,j)=>!FORMULAS[j]&&c?.userEnteredValue&&val(c)!=='')?i:0))+1
+          let row=Math.max(1,...s.rows.map((r,i)=>occupied(r)?i:0))+1
           if(row+goods.length>s.capacity) fail('HET_HANG_TRONG_GRID')
           const lines=goods.map((it,i)=>{
             const note=[marker(a.message_id,i+1),`Nguồn: https://discord.com/channels/1484009253831315456/${CHANNEL}/${a.message_id}`,
@@ -136,7 +138,7 @@ export function taoWriter(io) {
         }
         // Re-read before the atomic batch; never overwrite an existing input value, including manual price/note.
         const current=inspect(await io.read())
-        for(const line of plan.lines) if((current.rows[line.row]?.values??[]).some((c,j)=>!FORMULAS[j]&&c?.userEnteredValue&&val(c)!=='')) fail('DONG_DICH_DA_CO_DU_LIEU')
+        for(const line of plan.lines) if(occupied(current.rows[line.row])) fail('DONG_DICH_DA_CO_DU_LIEU')
         const fresh=await verifySource(a)
         if(fresh.content!==m.content || fresh.edited_timestamp!==m.edited_timestamp || hash((fresh.attachments??[]).map(x=>x.id))!==hash((m.attachments??[]).map(x=>x.id))) fail('TIN_NGUON_VUA_THAY_DOI')
         const requests=plan.lines.flatMap(line=>Object.entries(line.cells).map(([c,v])=>({updateCells:{start:{sheetId:SHEET,rowIndex:line.row,columnIndex:Number(c)},rows:[{values:[{userEnteredValue:v}]}],fields:'userEnteredValue'}})))
