@@ -122,6 +122,45 @@ test('pre-filled unchecked warranty boxes do not make every unused row look occu
   assert.equal(f.rows[2].values[22].userEnteredValue.boolValue,false)
 })
 
+test('an exact unnumbered manual row is linked by filling only its empty order code and source note',async()=>{
+  const f=fixture()
+  f.rows[2].values[2]={userEnteredValue:{numberValue:46325}}
+  f.rows[2].values[5]=text('khách thử')
+  f.rows[2].values[9]=text('CTS10NB')
+  f.rows[2].values[12]={userEnteredValue:{numberValue:2}}
+  f.rows[2].values[13]={userEnteredValue:{numberValue:123}}
+  const before=structuredClone(f.rows[2])
+  const found=await f.writer.xem('khách thử')
+  assert.equal(found.don[0]?.thieu_ma_don,true)
+  const r=await f.writer.ghi(input)
+  assert.equal(r.bo_sung_dong_co_san,true)
+  assert.deepEqual(r.dong,[3])
+  assert.equal(f.rows[2].values[0].userEnteredValue.stringValue,'261030-T001')
+  assert.match(f.rows[2].values[21].userEnteredValue.stringValue,/Bap:1564828421220077610:1/)
+  for(const c of [2,5,9,12,13])assert.deepEqual(f.rows[2].values[c],before.values[c])
+  assert.equal(f.rows[3].values[0],undefined)
+})
+
+test('manual rows with a different date or existing code/note stay untouched for reconciliation',async()=>{
+  for(const extra of [{2:{numberValue:46324}},{0:{stringValue:'EXISTING'}},{21:{stringValue:'manual note'}}]){
+    const f=fixture()
+    const cells={2:{numberValue:46325},5:{stringValue:'khách thử'},9:{stringValue:'CTS10NB'},12:{numberValue:2},...extra}
+    for(const [c,v]of Object.entries(cells))f.rows[2].values[c]={userEnteredValue:v}
+    await assert.rejects(f.writer.ghi(input),/NGHI_TRUNG/)
+    assert.equal(f.writes(),0)
+  }
+})
+
+test('a manual row changed after matching is not linked with stale information',async()=>{
+  const f=fixture()
+  for(const[c,v]of Object.entries({2:{numberValue:46325},5:{stringValue:'khách thử'},9:{stringValue:'CTS10NB'},12:{numberValue:2}}))f.rows[2].values[c]={userEnteredValue:v}
+  let reads=0
+  const w=taoWriter({...f.io,channelId:CH,read:async()=>{if(++reads===2)f.rows[2].values[12]={userEnteredValue:{numberValue:3}};return f.io.read()}})
+  await assert.rejects(w.ghi(input),/DONG_DICH_VUA_THAY_DOI/)
+  assert.equal(f.writes(),0)
+  assert.equal(f.rows[2].values[12].userEnteredValue.numberValue,3)
+})
+
 test('parallel reports use different rows and increment order codes', async () => {
   const f = fixture(), base=await f.io.message()
   const w=taoWriter({...f.io,channelId:CH,message:async id=>({...base,id,content:id===MSG?base.content:base.content.replace('khách thử','khách khác')})})

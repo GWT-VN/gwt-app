@@ -36,7 +36,7 @@ export function dangKyDonTang(server,{kenhId,kenhDir,api,writer:injected}) {
       if(anh.length) images.set(m.id,stamp(m))
       return {content:[{type:'text',text:JSON.stringify({id:m.id,noi_dung:m.content,bo_qua})},...anh.map(x=>({type:'image',...x}))]}
     }))
-  server.registerTool('ghi_don_tang',{description:'Ghi báo hàng ĐÃ TẶNG vào đúng DON_TANG: chỉ thêm mới, giữ công thức, chống trùng. Không phải lệnh duyệt. Đọc tin nguồn + xem_so_don_tang trước; thiếu/không rõ thì hỏi, không đoán. Serial chỉ ở Ghi chú.',inputSchema:{
+  server.registerTool('ghi_don_tang',{description:'Ghi báo hàng ĐÃ TẶNG vào đúng DON_TANG, giữ công thức và chống trùng. Dòng nhập tay khớp duy nhất ngày/người/mã/SL mà thiếu cả mã đơn và ghi chú thì chỉ bổ sung hai ô đó; không sửa thông tin đã có. Không phải lệnh duyệt. Đọc tin nguồn + xem_so_don_tang trước; thiếu/không rõ thì hỏi. Serial chỉ ở Ghi chú.',inputSchema:{
     message_id:z.string().regex(/^\d{5,25}$/),nguoi_nhan:z.string().min(1).max(200),
     muc_dich:z.string().max(500).optional(),nguon_chi_phi:z.string().max(200).optional(),tu_anh:z.boolean().optional(),
     hang:z.array(z.object({ma_sp:z.string().min(1).max(80),so_luong:z.number().int().min(1).max(1000),serial:z.string().min(1).max(120).optional()})).min(1).max(20),

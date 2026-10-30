@@ -20,6 +20,7 @@ const serialDate = d => (Date.parse(`${d}T00:00:00Z`) - Date.UTC(1899,11,30)) / 
 const marker = (id, n) => `[Bap:${id}:${n}]`
 // W has an unchecked warranty checkbox pre-filled down the live grid; preserve it but it is not an order.
 const occupied=row=>(row?.values??[]).some((c,j)=>!FORMULAS[j]&&c?.userEnteredValue&&val(c)!==''&&!(j===22&&c.userEnteredValue.boolValue===false))
+const rowHash=row=>hash((row?.values??[]).map((c,j)=>FORMULAS[j]?null:c?.userEnteredValue))
 const GENERIC_NAMES=new Set(['bo','loc','loi','may','nuoc','uong','ge','cho','cua','va','dung','voi','the','filter','water','system'])
 function tenNguonKhopDuyNhat(refs,content,canonical) {
   const words=new Set(content.split(/[^a-z0-9]+/)), scores=new Map()
@@ -70,8 +71,8 @@ export function taoWriter(io) {
       const s=inspect(await io.read()), q=norm(tu_khoa)
       return {
         ma_sp:s.refs.filter(r=>!q||norm(r.join(' ')).includes(q)).slice(0,25).map(r=>({ma:r[0],ma_chuan:r[1],ten:r[2]})),
-        don:s.rows.slice(1).map((r,i)=>({dong:i+2,ma_don:val(r.values?.[0]),nguoi_nhan:val(r.values?.[5]),ma_sp:val(r.values?.[9]),so_luong:val(r.values?.[12])}))
-          .filter(r=>r.ma_don&&q&&norm(`${r.nguoi_nhan} ${r.ma_sp}`).includes(q)).slice(0,25),
+        don:s.rows.slice(1).map((r,i)=>({dong:i+2,ma_don:val(r.values?.[0]),thieu_ma_don:!val(r.values?.[0]),nguoi_nhan:val(r.values?.[5]),ma_sp:val(r.values?.[9]),so_luong:val(r.values?.[12])}))
+          .filter(r=>(r.ma_don||r.nguoi_nhan||r.ma_sp)&&q&&norm(`${r.nguoi_nhan} ${r.ma_sp}`).includes(q)).slice(0,25),
         cho_doi_soat:(await io.pending()).map(x=>x.id),
       }
     },
@@ -93,7 +94,7 @@ export function taoWriter(io) {
             for(const line of plan.lines) for(const [c,v] of Object.entries(line.cells))
               if(JSON.stringify(s.rows[line.row]?.values?.[c]?.userEnteredValue)!==JSON.stringify(v)) fail('DONG_DA_GHI_BI_SUA_CAN_DOI_SOAT')
             await io.save(a.message_id,{...plan,status:'DONE'})
-            return {ma_don:plan.code,dong:plan.lines.map(x=>x.row+1),da_co:true}
+            return {ma_don:plan.code,dong:plan.lines.map(x=>x.row+1),da_co:true,bo_sung_dong_co_san:plan.mode==='LINK_EXISTING'}
           }
           if(hits.length || plan.status==='DONE') fail('TRANG_THAI_KHONG_KHOP_CAN_DOI_SOAT')
         } else {
@@ -116,29 +117,40 @@ export function taoWriter(io) {
             if((a.serial&&b.serial&&norm(a.serial)===norm(b.serial)) || (norm(a.ma_chuan)===norm(b.ma_chuan)&&(!a.serial||!b.serial))) fail('HANG_LAP_TRONG_TIN')
           }
           for(const k of ['muc_dich','nguon_chi_phi']) if(a[k]&&!a.tu_anh&&!content.includes(norm(a[k]))) fail('NOI_DUNG_KHONG_CO_TRONG_TIN')
-          for(const item of goods) if(s.rows.slice(1).some(r=>{
+          const existing=goods.map(item=>s.rows.slice(1).flatMap((r,i)=>{
             const existing=val(r.values?.[9]),ref=s.refs.find(x=>norm(x[0])===norm(existing))
-            return norm(val(r.values?.[5]))===norm(a.nguoi_nhan)&&norm(ref?.[1]||existing)===norm(item.ma_chuan)&&Number(val(r.values?.[12]))===item.so_luong
-          })) fail('NGHI_TRUNG_DON_CU_CAN_DOI_SOAT')
+            return norm(val(r.values?.[5]))===norm(a.nguoi_nhan)&&norm(ref?.[1]||existing)===norm(item.ma_chuan)&&Number(val(r.values?.[12]))===item.so_luong?[i+1]:[]
+          }))
+          let linkRow=null
+          if(existing.some(x=>x.length)) {
+            if(goods.length!==1||existing[0].length!==1) fail('NGHI_TRUNG_DON_CU_CAN_DOI_SOAT')
+            linkRow=existing[0][0]
+            const v=s.rows[linkRow].values
+            if(val(v[0])!==''||val(v[21])!==''||Number(val(v[2]))!==serialDate(date)) fail('NGHI_TRUNG_DON_CU_CAN_DOI_SOAT')
+          }
           const prefix=date.slice(2).replaceAll('-','')+'-T'
           const max=Math.max(0,...s.rows.map(r=>String(val(r.values?.[0]))).filter(x=>x.startsWith(prefix)).map(x=>Number(x.slice(prefix.length))||0))
           if(max>=999) fail('HET_MA_DON_TRONG_NGAY')
           const code=prefix+String(max+1).padStart(3,'0')
-          let row=Math.max(1,...s.rows.map((r,i)=>occupied(r)?i:0))+1
+          const row=linkRow??Math.max(1,...s.rows.map((r,i)=>occupied(r)?i:0))+1
           if(row+goods.length>s.capacity) fail('HET_HANG_TRONG_GRID')
           const lines=goods.map((it,i)=>{
             const note=[marker(a.message_id,i+1),`Nguồn: https://discord.com/channels/1484009253831315456/${CHANNEL}/${a.message_id}`,
-              `Ngày nhận thông báo tặng: ${date}; ngày xuất thực tế chưa xác minh.`,a.tu_anh&&'Dữ liệu trích từ ảnh nguồn; chưa xác minh độc lập.',a.muc_dich&&`Mục đích: ${a.muc_dich}`,
+              `Ngày nhận thông báo tặng: ${date}; ngày xuất thực tế chưa xác minh.`,linkRow!==null&&'Đối soát dòng nhập sẵn; chỉ bổ sung mã đơn và nguồn.',a.tu_anh&&'Dữ liệu trích từ ảnh nguồn; chưa xác minh độc lập.',a.muc_dich&&`Mục đích: ${a.muc_dich}`,
               a.nguon_chi_phi&&`Nguồn chi phí: ${a.nguon_chi_phi}`,it.serial&&`Serial: ${it.serial}`].filter(Boolean).join('\n')
-            const cells={0:{stringValue:code},2:{numberValue:serialDate(date)},5:{stringValue:a.nguoi_nhan.trim()},9:{stringValue:it.ma_sp},12:{numberValue:it.so_luong},21:{stringValue:note}}
-            return {row:row+i,cells}
+            const cells=linkRow!==null?{0:{stringValue:code},21:{stringValue:note}}:{0:{stringValue:code},2:{numberValue:serialDate(date)},5:{stringValue:a.nguoi_nhan.trim()},9:{stringValue:it.ma_sp},12:{numberValue:it.so_luong},21:{stringValue:note}}
+            return {row:row+i,cells,...(linkRow!==null?{expected:rowHash(s.rows[linkRow])}:{})}
           })
-          plan={hash:sourceHash,code,lines,status:'PREPARED'}
+          plan={hash:sourceHash,code,lines,status:'PREPARED',mode:linkRow!==null?'LINK_EXISTING':'NEW'}
           await io.save(a.message_id,plan)
         }
         // Re-read before the atomic batch; never overwrite an existing input value, including manual price/note.
         const current=inspect(await io.read())
-        for(const line of plan.lines) if(occupied(current.rows[line.row])) fail('DONG_DICH_DA_CO_DU_LIEU')
+        for(const line of plan.lines) {
+          if(line.expected) {
+            if(rowHash(current.rows[line.row])!==line.expected) fail('DONG_DICH_VUA_THAY_DOI')
+          } else if(occupied(current.rows[line.row])) fail('DONG_DICH_DA_CO_DU_LIEU')
+        }
         const fresh=await verifySource(a)
         if(fresh.content!==m.content || fresh.edited_timestamp!==m.edited_timestamp || hash((fresh.attachments??[]).map(x=>x.id))!==hash((m.attachments??[]).map(x=>x.id))) fail('TIN_NGUON_VUA_THAY_DOI')
         const requests=plan.lines.flatMap(line=>Object.entries(line.cells).map(([c,v])=>({updateCells:{start:{sheetId:SHEET,rowIndex:line.row,columnIndex:Number(c)},rows:[{values:[{userEnteredValue:v}]}],fields:'userEnteredValue'}})))
@@ -147,7 +159,7 @@ export function taoWriter(io) {
         for(const line of plan.lines) for(const [c,v] of Object.entries(line.cells))
           if(JSON.stringify(after.rows[line.row]?.values?.[c]?.userEnteredValue)!==JSON.stringify(v)) fail('CHUA_XAC_MINH_GHI_SHEET')
         await io.save(a.message_id,{...plan,status:'DONE'})
-        return {ma_don:plan.code,dong:plan.lines.map(x=>x.row+1),da_co:false}
+        return {ma_don:plan.code,dong:plan.lines.map(x=>x.row+1),da_co:false,bo_sung_dong_co_san:plan.mode==='LINK_EXISTING'}
       })
     },
   }

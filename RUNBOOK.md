@@ -359,6 +359,7 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Journal `~/Bots/bap-kenh/1491298082510475264/.don-tang-state.json` (600), khoá
   `~/Bots/.khoa/don-tang-ghi`; mất mạng sau ghi thì đối chiếu marker, không tạo đơn lần hai.
 - Nhóm này `requireMention:false`, giữ nguyên allowFrom; nhóm khác vẫn cần gọi Bắp.
-- Chỉ thêm mới. Tin sửa/ảnh bổ sung/serial cho đơn cũ, mã mơ hồ, nghi trùng và tin quá 7 ngày chuyển đối soát.
+- Chỉ thêm mới hoặc hoàn thiện A/V còn trống trên đúng một dòng nhập tay khớp ngày/người/mã/SL;
+  giữ nguyên các trường khác. Tin sửa/ảnh bổ sung/serial cho đơn cũ, mã mơ hồ, nghi trùng và tin quá 7 ngày chuyển đối soát.
 - Triển khai: cập nhật repo + chỉ khởi động lại phiên `kenh-bap-1491298082510475264`.
   start-kenh tự chép quy-dinh.md và import vào CLAUDE.md. Chưa chạy quét nhập lịch sử tự động.

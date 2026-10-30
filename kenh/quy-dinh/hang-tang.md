@@ -19,6 +19,7 @@ Không hỏi người duyệt như một điều kiện ghi sổ. Không gửi g
    đọc từ ảnh phải bật `tu_anh: true` và chỉ dùng sau khi đã xem ảnh bằng lệnh ở bước 1.
    Mục đích/nguồn chi phí/serial có thì truyền, không có thì bỏ; không tự chế giá, VAT, người duyệt.
 5. Lệnh thành công mới reply ngắn vào **tin gốc trong đúng nhóm**: mã đơn đã ghi và số món.
+   Nếu có `bo_sung_dong_co_san: true`, nói đã bổ sung mã/nguồn cho dòng đã nhập, không nói tạo đơn mới.
    Không chép SĐT/địa chỉ/serial/ảnh ra lời reply. Lệnh nói đã có thì không ghi lại.
    `NGHI_TRUNG`, tin đã ghi mà sửa, hoặc lỗi chưa rõ: báo cần đối soát; không dùng công cụ khác để ghi vòng.
 
@@ -33,6 +34,10 @@ model không có lệnh ghi range hay công thức. Không chạy buildAll, khô
 Mã đơn + ID tin/món trong Ghi chú chống trùng. Serial tạm ghi trong Ghi chú, **chưa ghi App**.
 C dùng ngày nhận tin báo tặng theo giờ VN, Ghi chú nói rõ đó là ngày thông báo, chưa xác minh ngày xuất.
 Giá/VAT và thông tin người nhận còn thiếu để người phụ trách Sales bổ sung theo quy trình hiện hữu.
+
+Ngoại lệ đối soát: một dòng nhập tay khớp duy nhất **ngày + người nhận + mã + SL**, A và V còn trống,
+thì writer chỉ bổ sung mã đơn A và nguồn V; giữ nguyên mọi dữ liệu khác. Dòng thiếu mã cũng hiện
+trong `xem_so_don_tang`. Có dữ liệu A/V hoặc khác ngày thì không tự bổ sung.
 
 ## Mẫu báo đề xuất cho người trong nhóm
 
