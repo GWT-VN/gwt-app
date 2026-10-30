@@ -11,7 +11,10 @@
       "mcp__kenh__ghi_nho",
       "mcp__kenh__tim_tri_thuc",
       "mcp__kenh__doc_tai_lieu",
-      "mcp__kenh__so_lieu_may"
+      "mcp__kenh__so_lieu_may",
+      "mcp__kenh__xem_so_don_tang",
+      "mcp__kenh__xem_tin_don_tang",
+      "mcp__kenh__ghi_don_tang"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",

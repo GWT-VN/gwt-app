@@ -13,7 +13,7 @@ const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KENH = '1600000000000000001', THREAD = '1600000000000000002', KHAC = '1484058295806459914'
 const tin = (id, content, extra = {}) => ({ id, content, timestamp: '2026-10-19T05:00:00.000000+00:00', author: { username: 'nv1', global_name: 'Nhân viên A' }, ...extra })
 
-async function moi(tl = {}) {
+async function moi(tl = {}, options = {}) {
   const goi = [], dir = mkdtempSync(join(tmpdir(), 'mcp-kenh-'))
   const api = async (method, path) => {
     goi.push(path)
@@ -21,7 +21,7 @@ async function moi(tl = {}) {
     return key in tl ? tl[key] : { status: 404, json: {} }
   }
   const [a, b] = InMemoryTransport.createLinkedPair()
-  await taoServer({ kenhId: KENH, kenhDir: dir, api, triThuc: {} }).connect(a)
+  await taoServer({ kenhId: KENH, kenhDir: dir, api, triThuc: {}, ...options }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   const goiLenh = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
   return { c, goi, dir, goiLenh }
@@ -34,7 +34,17 @@ test('đúng 6 lệnh, khớp đúng các mcp__kenh__* được mở trong kenh/
   assert.deepEqual(lenh, ['doc_lich_su_kenh', 'doc_tai_lieu', 'ghi_nho', 'luu_tasklist', 'so_lieu_may', 'tim_tri_thuc'])
   const mo = JSON.parse(readFileSync(join(GOC, 'kenh', 'bot-settings.json'), 'utf8')).permissions.allow
     .filter((x) => x.startsWith('mcp__kenh__')).map((x) => x.slice('mcp__kenh__'.length)).sort()
-  assert.deepEqual(mo, lenh)
+  assert.deepEqual(mo, [...lenh, 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang'].sort())
+})
+
+test('gift tools exist only in the gift channel and route typed arguments to its writer', async () => {
+  const regular=await moi()
+  assert.ok(!(await regular.c.listTools()).tools.some(t=>t.name==='ghi_don_tang'))
+  const f=await moi({}, {kenhId:'1491298082510475264',donTang:{xem:async()=>({ma_sp:[]}),ghi:async a=>({ma_don:'261030-T001',dong:[42],input:a})}})
+  const tools=(await f.c.listTools()).tools.map(t=>t.name)
+  assert.ok(tools.includes('ghi_don_tang')); assert.ok(tools.includes('xem_tin_don_tang'))
+  const r=await f.goiLenh('ghi_don_tang',{message_id:'1564828421220077610',nguoi_nhan:'Khách thử',hang:[{ma_sp:'CTS10NB',so_luong:1}]})
+  assert.equal(r.loi,false); assert.equal(JSON.parse(r.text).ma_don,'261030-T001')
 })
 
 test('chat_id kênh khác bị từ chối, không đọc tin; thread của kênh thì được', async () => {

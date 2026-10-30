@@ -196,8 +196,8 @@ test('Pancake: script không git pull (spec §7), bí mật ở ENV_FILE ngoài 
 
 // Phiên Bắp riêng theo kênh (spec docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md, chủ dự án chốt 2026-10-19).
 const kenhSt = JSON.parse(doc('kenh/bot-settings.json'))
-test('Kênh riêng: kenh/bot-settings.json allow ĐÚNG 10 mục, deny ⊇ deny của Bắp chung, không MCP bap', () => {
-  const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may']
+test('Kênh riêng: allow lệnh chung và DON_TANG, deny ⊇ deny của Bắp chung, không MCP bap', () => {
+  const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may', 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang']
   assert.deepEqual([...kenhSt.permissions.allow].sort(), ['WebSearch', ...['reply', 'fetch_messages', 'react'].map((t) => `mcp__plugin_discord_discord__${t}`),
     ...KENH.map((t) => `mcp__kenh__${t}`)].sort())
   for (const d of settings.permissions.deny) assert.ok(kenhSt.permissions.deny.includes(d), `thiếu deny ${d}`)

@@ -122,7 +122,7 @@ function moKenh(io, k) {
   const chung = docJson(join(io.chung, 'access.json')), nguoi = docJson(join(io.repo, 'kenh', 'nguoi-goi.json')).ids
   ghiDe(join(st, 'access.json'), JSON.stringify({
     dmPolicy: 'allowlist', allowFrom: [], // KHÔNG "disabled": plugin bỏ MỌI tin (RUNBOOK)
-    groups: { [k.id]: { requireMention: true, allowFrom: nguoi } }, pending: {},
+    groups: { [k.id]: { requireMention: k.id !== '1491298082510475264', allowFrom: nguoi } }, pending: {},
     ...(chung.mentionPatterns ? { mentionPatterns: chung.mentionPatterns } : {}),
   }, null, 2) + '\n', 0o600)
   try { symlinkSync(join(io.chung, '.env'), join(st, '.env')) } catch (e) { if (e.code !== 'EEXIST') throw e }

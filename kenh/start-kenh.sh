@@ -16,6 +16,9 @@ unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE
 export DISCORD_STATE_DIR="$HOME/.claude/channels/discord-kenh-$ID" BAP_REPO="$REPO"
 KD="$HOME/Bots/bap-kenh/$ID"
 [[ -d $KD && -d $DISCORD_STATE_DIR ]] || { echo "chưa mở kênh $ID (thiếu $KD hoặc $DISCORD_STATE_DIR) — để kenh/phat-hien.mjs tạo" >&2; exit 1 }
+if [[ $ID == 1491298082510475264 ]]; then
+  node "$REPO/kenh/cau-hinh-hang-tang.mjs" "$DISCORD_STATE_DIR/access.json" || exit 1
+fi
 mkdir -p "$REPO/logs"
 cd "$KD"
 # MCP kenh: sinh mỗi lần start để đường dẫn tuyệt đối luôn đúng máy. KHÔNG nạp MCP bap (Shopee) ở phiên kênh.
@@ -25,6 +28,10 @@ while true; do
   # Hướng dẫn chung chép VÀO thư mục kênh: import ra ngoài cwd bật hộp thoại duyệt → kẹt trong tmux (S9). Chép mỗi lần để
   # git pull xong, lần chạy lại là có bản mới.
   cp "$REPO/kenh/huong-dan.md" "$KD/huong-dan.md"
+  if [[ $ID == 1491298082510475264 ]]; then
+    cp "$REPO/kenh/quy-dinh/hang-tang.md" "$KD/quy-dinh.md"
+    [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
+  fi
   # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
   bd=$SECONDS

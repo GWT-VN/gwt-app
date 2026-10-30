@@ -14,6 +14,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { apiThat } from './thread.mjs'
 import * as triThuc from './tri-thuc.mjs'
+import { dangKyDonTang } from '../admin/hang-tang/mcp.mjs'
 
 const ID = /^\d{5,25}$/
 export const TRAN = { 'tasklist.md': 20000, 'nho.md': 6000 }
@@ -61,7 +62,7 @@ export function ghiFile(kenhDir, ten, noiDung) {
   return chu(`Đã lưu (${noiDung.length} ký tự).`)
 }
 
-export function taoServer({ kenhId, kenhDir, api, triThuc: tt } = {}) {
+export function taoServer({ kenhId, kenhDir, api = apiThat, triThuc: tt, donTang } = {}) {
   const s = new McpServer({ name: 'kenh', version: '1.0.0' })
   s.registerTool('doc_lich_su_kenh', { description: 'Đọc lịch sử tin của kênh này (mặc định) hoặc một thread trong kênh, cũ → mới, tối đa 100 tin/lần. Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp tin cũ hơn" của lần trước. CHỈ ĐỌC, chỉ kênh của phiên này.',
     inputSchema: { chat_id: z.string().regex(ID).optional().describe('bỏ trống = kênh của phiên; id thread trong kênh để đọc thread'),
@@ -72,6 +73,7 @@ export function taoServer({ kenhId, kenhDir, api, triThuc: tt } = {}) {
   s.registerTool('ghi_nho', { description: `GHI ĐÈ TOÀN BỘ phần nhớ của kênh (nho.md, tối đa ${TRAN['nho.md']} ký tự). Phải gửi bản ĐẦY ĐỦ đã cập nhật (gồm cả điều cũ còn giữ).`,
     inputSchema: { noi_dung: z.string() } }, (a) => ghiFile(kenhDir, 'nho.md', a.noi_dung))
   triThuc.dangKy(s, { tuyChon: { triThuc: tt } })
+  dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
   return s
 }
 

@@ -347,3 +347,18 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   `ADMIN_NGHE_SUA=0` trong `admin.env` rồi nạp lại phiên — tin sửa lại chờ lượt mỗi giờ / 00:30 như cũ.
 - **Kiểm quyền kênh mỗi giờ:** `soquy` / `soquy-bu` chạy `chung/kiem-quyen.mjs` trước; Bắp mất quyền đọc kênh → dòng `✗` → DM
   **chỉ anh Dũng** (`DUNG_USER_ID`, một lần tới khi lượt sạch), không bao giờ DM chị Hiền / chị Trang (`REPORT_RECIPIENTS`).
+
+### Hàng-tặng → DON_TANG (2026-10-30)
+
+- Quy định riêng: `kenh/quy-dinh/hang-tang.md`, chỉ nạp ở nhóm `1491298082510475264`.
+- Đây là báo đã tặng, không phải quy trình duyệt. Ba lệnh MCP chỉ có ở nhóm này:
+  `xem_tin_don_tang` (chữ + ảnh), `xem_so_don_tang`, `ghi_don_tang`.
+- Google dùng OAuth sẵn của Admin, nạp trong tiến trình MCP; không trả credential cho model.
+- Writer `admin/hang-tang/writer.mjs` chỉ thêm A/C/F/J/M/V; giữ toàn cột K/L/P/Q/R và dữ liệu cũ.
+  Serial ở Ghi chú, chưa ghi App; giá/VAT để Sales hoàn thiện.
+- Journal `~/Bots/bap-kenh/1491298082510475264/.don-tang-state.json` (600), khoá
+  `~/Bots/.khoa/don-tang-ghi`; mất mạng sau ghi thì đối chiếu marker, không tạo đơn lần hai.
+- Nhóm này `requireMention:false`, giữ nguyên allowFrom; nhóm khác vẫn cần gọi Bắp.
+- Chỉ thêm mới. Tin sửa/ảnh bổ sung/serial cho đơn cũ, mã mơ hồ, nghi trùng và tin quá 7 ngày chuyển đối soát.
+- Triển khai: cập nhật repo + chỉ khởi động lại phiên `kenh-bap-1491298082510475264`.
+  start-kenh tự chép quy-dinh.md và import vào CLAUDE.md. Chưa chạy quét nhập lịch sử tự động.
