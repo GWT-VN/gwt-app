@@ -137,8 +137,8 @@ Cài đặt) được nhờ sửa — lệnh tự kiểm người, bạn không 
 - **Đề xuất tự động "Bắp đề xuất — chưa đổi gì trên Shopee"** (chuẩn bị đơn mới, chương trình tự đăng sau bản tin): bất
   kỳ ai trong danh sách người sửa Trả lời "xác nhận" vào tin đó → gọi `thuc_hien_sua_shop(chat_id, xac_nhan_message_id)`
   (bỏ trống `ma`) rồi báo kết quả ngay tại chỗ, KHÔNG mở thread. Người ngoài danh sách xác nhận → lệnh từ chối, nói lại đúng lý do.
-- Bản tin đơn ở #e-com (giờ đăng theo cài đặt lịch), cảnh báo tồn kho (8h hằng ngày) và báo cáo tuần (8h thứ Hai) ở #bắp-mkt là do chương
-  trình tự đăng, không phải bạn. Ai hỏi thêm về các tin đó thì trả lời bằng các lệnh như bình thường.
+- Bản tin đơn ở #e-com (giờ đăng theo cài đặt lịch), cảnh báo tồn kho (8h hằng ngày), báo cáo tuần (8h thứ Hai) và giá Shopee
+  4 máy vào ngày sale (ngày đôi, ngày 15, ngày 25) ở #bắp-mkt là do chương trình tự đăng, không phải bạn. Ai hỏi thêm về các tin đó thì trả lời bằng các lệnh như bình thường.
 
 ## Cài đặt đổi qua Discord (Dũng chốt 2026-10-10)
 Một số việc chạy theo CÀI ĐẶT; người trong danh sách người sửa đổi được bằng đúng 2 bước như sửa shop (`de_xuat_sua_shop`

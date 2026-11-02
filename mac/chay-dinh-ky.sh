@@ -1,11 +1,12 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh|tondb
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (7h + 18h; bản tin đơn Shopee vào #e-com)
 #   wiki      → mac/dong-bo-wiki.sh (mỗi giờ; đồng bộ wiki → kho tri thức chatbot trên Masterdata)
 #   ton       → shopee/dinh-ky.mjs ton (8:00 mỗi ngày; cảnh báo tồn kho Shopee — đang thử ở #bắp-mkt)
 #   tuan      → shopee/dinh-ky.mjs tuan (8:00 thứ Hai; báo cáo tuần trước — đang thử ở #bắp-mkt)
+#   gia       → shopee/dinh-ky.mjs gia (mỗi ngày một lần; script tự lọc ngày sale rồi đăng giá Shopee 4 máy vào #bắp-mkt)
 #   troly     → giữ tmux "troly" chạy tro-ly/worker.mjs (mỗi phút; trợ lý nội bộ ERP). Worker PHẢI chạy trong tmux như
 #               Bắp: đo 2026-10-08, claude -p chạy thẳng dưới launchd (không TTY) treo ngay sau "MDM settings load".
 #   pancake   → mac/pancake-doc-bao.sh (mỗi phút; đọc/báo Pancake → Discord)
@@ -21,10 +22,11 @@ case "$1" in
   wiki)      exec /bin/zsh mac/dong-bo-wiki.sh ;;
   ton)       exec node shopee/dinh-ky.mjs ton ;;
   tuan)      exec node shopee/dinh-ky.mjs tuan ;;
+  gia)       exec node shopee/dinh-ky.mjs gia ;;
   troly)     tmux has-session -t troly 2>/dev/null || exec tmux new-session -d -s troly -c "$DIR" \
                ". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done" ;;
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
   kenh)      exec node kenh/phat-hien.mjs ;;
   tondb)     exec node shopee/ton-db.mjs ;;
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|troly|pancake|kenh|tondb" >&2; exit 2 ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb" >&2; exit 2 ;;
 esac

@@ -129,6 +129,22 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Chuyển sang #e-com**: đổi `KENH_DICH` trong `shopee/dinh-ky.mjs` (+ test `cau-hinh`) và đặt `TAI_CHINH_TUAN = false`
   (#e-com nhiều người; số tài chính chỉ dành cho 3 người). Lỗi → đăng đúng 1 dòng ⚠️.
 
+### Giá Shopee ngày sale (từ 2026-10-27, đăng #bắp-mkt)
+
+- `shopee/dinh-ky.mjs gia` (launchd `com.gwt.bap.gia`, mỗi ngày lúc `GIO_GIA_SALE` giờ; giờ chỉ đặt ở `mac/cai-launchd.sh`,
+  chốt 9h ngày 2026-10-27; đổi xong chạy lại `zsh mac/cai-launchd.sh`). Script tự lọc ngày sale theo giờ VN (`laNgaySale`): ngày
+  đôi (10/10, 11/11…) + ngày 15 + ngày 25. Ngày thường không đọc Shopee, không đăng.
+- "Ngày 15–25" = chỉ ngày 15 và ngày 25, cùng các ngày đôi (đã chốt 2026-10-27), không phải cả dải 15→25.
+- CHỈ ĐỌC Shopee (`danhSachSanPham` + chương trình giảm giá đang/sắp chạy), không dùng bảng CTKM (bảng có lúc cũ). Máy trong
+  `MAY_SALE` (CTD50, CTS20, CTS10, GN610): mỗi phân loại đang bán một dòng giá gốc · đang bán · tồn, theo mẫu giá Shopee
+  của `CLAUDE.md`; chương trình giảm giá ghi một lần ở cuối. Máy không thấy vẫn có một dòng "không thấy".
+- Chọn máy theo SKU trước (SKU bắt đầu bằng mã máy, vd `CTS10NW`), vì tên lõi lọc cũng chứa "CTD50"; không SKU nào khớp mới
+  xét tên. Bỏ sản phẩm đang ẩn và "[Quà tặng không bán]".
+- Chỉ giá shop GWT. Giá kênh Hannah Olala (ngày đôi + daily live) không đọc được: AMS/Livestream không có quyền
+  (`docs/shopee-api-quyen.md`).
+- Thử tay vào ngày thường (bỏ qua kiểm ngày, chỉ in ra, không đăng): `node shopee/dinh-ky.mjs gia --dry`. Lỗi → đúng 1
+  dòng ⚠️. Log: `logs/com.gwt.bap.gia.log`.
+
 ### Tồn kho Shopee → Masterdata cho chatbot GWT-ERP (từ 2026-10-23)
 
 - `shopee/ton-db.mjs` (launchd `com.gwt.bap.tondb` mỗi 15 phút; cài bằng `zsh mac/cai-launchd.sh`): CHỈ ĐỌC Shopee
