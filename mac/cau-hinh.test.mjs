@@ -196,8 +196,10 @@ test('Pancake: script không git pull (spec §7), bí mật ở ENV_FILE ngoài 
 
 // Phiên Bắp riêng theo kênh (spec docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md, chủ dự án chốt 2026-10-19).
 const kenhSt = JSON.parse(doc('kenh/bot-settings.json'))
-test('Kênh riêng: allow lệnh chung và DON_TANG, deny ⊇ deny của Bắp chung, không MCP bap', () => {
-  const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may', 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang']
+test('Kênh riêng: allow lệnh chung, DON_TANG và kho serial, deny ⊇ deny của Bắp chung, không MCP bap', () => {
+  const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may', 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang',
+    'kho_tra_serial', 'kho_ton', 'kho_may_can_xu_ly', 'kho_doi_chieu_so', 'kho_tim_ma', 'kho_dia_diem', 'kho_kiem_ke_doi_chieu', 'kho_nhat_ky',
+    'kho_kiem_ke_nhap', 'kho_kiem_ke_tu_sheet', 'kho_phan_tich', 'kho_de_xuat', 'kho_xac_nhan', 'kho_dong_bo']
   assert.deepEqual([...kenhSt.permissions.allow].sort(), ['WebSearch', ...['reply', 'fetch_messages', 'react'].map((t) => `mcp__plugin_discord_discord__${t}`),
     ...KENH.map((t) => `mcp__kenh__${t}`)].sort())
   for (const d of settings.permissions.deny) assert.ok(kenhSt.permissions.deny.includes(d), `thiếu deny ${d}`)

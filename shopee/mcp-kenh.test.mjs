@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer, TRAN } from './mcp-kenh.mjs'
+import { KHO_LENH } from './kho.mjs'
 
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const KENH = '1600000000000000001', THREAD = '1600000000000000002', KHAC = '1484058295806459914'
@@ -34,7 +35,7 @@ test('đúng 6 lệnh, khớp đúng các mcp__kenh__* được mở trong kenh/
   assert.deepEqual(lenh, ['doc_lich_su_kenh', 'doc_tai_lieu', 'ghi_nho', 'luu_tasklist', 'so_lieu_may', 'tim_tri_thuc'])
   const mo = JSON.parse(readFileSync(join(GOC, 'kenh', 'bot-settings.json'), 'utf8')).permissions.allow
     .filter((x) => x.startsWith('mcp__kenh__')).map((x) => x.slice('mcp__kenh__'.length)).sort()
-  assert.deepEqual(mo, [...lenh, 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang'].sort())
+  assert.deepEqual(mo, [...lenh, 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang', ...KHO_LENH].sort())
 })
 
 test('gift tools exist only in the gift channel and route typed arguments to its writer', async () => {

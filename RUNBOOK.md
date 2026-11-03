@@ -379,3 +379,24 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   giữ nguyên các trường khác. Tin sửa/ảnh bổ sung/serial cho đơn cũ, mã mơ hồ, nghi trùng và tin quá 7 ngày chuyển đối soát.
 - Triển khai: cập nhật repo + chỉ khởi động lại phiên `kenh-bap-1491298082510475264`.
   start-kenh tự chép quy-dinh.md và import vào CLAUDE.md. Chưa chạy quét nhập lịch sử tự động.
+
+## Kho theo serial (từ 2026-11-02, CHƯA BẬT) — spec `docs/superpowers/specs/2026-11-02-kho-serial-design.md`
+
+- Phiên kênh (`shopee/kho.mjs`, đăng ký từ `shopee/mcp-kenh.mjs`) CHỈ ở kênh trong `kenh/kho.json` (`kenh_ids` rỗng → tắt).
+  Lời dặn `kenh/quy-dinh/kho.md` (start-kenh.sh tự chép). Hướng dẫn người dùng: `docs/kho-serial-huong-dan.md`.
+- DB GWT-Masterdata (bảng `wh_*`) là nguồn; nối sổ số lượng kho v2 (`wh_master`, dòng `discord_msg_id LIKE 'serial:%'`).
+  Google Sheet (`sheet_id` trong `kenh/kho.json`) là bảng theo dõi, ghi bằng OAuth của Admin (`admin/kho/google.mjs`).
+- Ghi 2 bước: `kho_de_xuat` (DB chạy thử rồi hoàn tác, lệnh tự đăng bản xem trước có mã) → người có vai "xác nhận" →
+  `kho_xac_nhan` (ghi DB → đồng bộ Sheet → đăng kết quả). Bản chờ: `~/Bots/bap-kenh/<id>/.kho-cho.json`. Hàng đợi Sheet nằm
+  trong DB (`wh_dong_bo`): Sheet lỗi / bot khởi động lại không mất; `kho_dong_bo` hoặc lần xác nhận sau tự đẩy tiếp.
+- Bật lần đầu: các bước trong `db/kho-serial/README.md` (migration qua GWT-Masterdata + CI, mật khẩu `kho_serial_writer` →
+  `~/Bots/.secrets/kho-serial.env`, quản trị đầu tiên), rồi:
+  1. Tạo Google Sheet theo dõi (hoặc chọn file có sẵn), chia quyền SỬA cho tài khoản Google của token Admin; ghi `sheet_id`.
+     Bot tự tạo 6 tab + tiêu đề nếu chưa có; tab trùng tên mà tiêu đề khác mẫu → bot dừng (không ghi lệch).
+  2. Thêm Bắp vào kênh kho trên Discord, chờ phiên `kenh-bap-<id>` mở; thêm id vào `kenh_ids` → push → `git pull` trên màn hình
+     Mac mini → `tmux kill-session -t kenh-bap-<id>`. Giữ `requireMention` mặc định (gọi @Bắp / "Bắp …") để tin trò chuyện
+     không bị đọc thành nghiệp vụ.
+  3. Mã máy: bật `chuan_bi` → kiểm kê/định danh → `kho_doi_chieu_so` sạch → `bat_buoc` (`da_san_sang`) — chỉ lúc đó Portal mới
+     bị chặn ghi tồn mã đó.
+- Test trên máy dev: `cd shopee && npm ci && node --test kho-db.test.mjs kho-sheet.test.mjs kho.test.mjs kho-phan-tich.test.mjs`
+  (PGlite — Postgres trong Node; Sheets giả).

@@ -1,0 +1,8 @@
+{
+  "_help": "Kho theo serial. kenh_ids: kênh Discord chạy lệnh mcp__kenh__kho_* (rỗng = tắt). sheet_id: Google Sheet theo dõi (bot ghi bằng OAuth của Admin; null = chưa đồng bộ, phiếu vẫn ghi DB và chờ). cho_hang_khong_serial: false = kênh kho chỉ ghi máy theo serial, hàng số lượng ghi ở luồng cũ (tránh ghi hai nơi). Quyền người dùng nằm ở DB (wh_vai). Sửa xong: khởi động lại phiên kenh-bap-<id>.",
+  "kenh_ids": [
+    "1566765911690575983"
+  ],
+  "sheet_id": "1-_WhTjNPrm-JWLqBo8QZZE1D8cFjq8rELKgc_m_L6jg",
+  "cho_hang_khong_serial": false
+}

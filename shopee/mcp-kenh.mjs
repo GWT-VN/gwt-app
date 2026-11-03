@@ -6,6 +6,7 @@
 //   doc_lich_su_kenh  đọc lùi trang lịch sử kênh của phiên (fetch_messages của plugin chỉ 100 tin mới nhất, không có before)
 //   luu_tasklist · ghi_nho   ghi đè KENH_DIR/tasklist.md · nho.md
 //   tim_tri_thuc · doc_tai_lieu · so_lieu_may   (tri-thuc.mjs, như MCP bap)
+//   kho_*   kho theo serial (kho.mjs) — chỉ ở kênh trong kenh/kho.json
 import { writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,6 +16,7 @@ import { z } from 'zod'
 import { apiThat } from './thread.mjs'
 import * as triThuc from './tri-thuc.mjs'
 import { dangKyDonTang } from '../admin/hang-tang/mcp.mjs'
+import { dangKyKho } from './kho.mjs'
 
 const ID = /^\d{5,25}$/
 export const TRAN = { 'tasklist.md': 20000, 'nho.md': 6000 }
@@ -62,7 +64,7 @@ export function ghiFile(kenhDir, ten, noiDung) {
   return chu(`Đã lưu (${noiDung.length} ký tự).`)
 }
 
-export function taoServer({ kenhId, kenhDir, api = apiThat, triThuc: tt, donTang } = {}) {
+export function taoServer({ kenhId, kenhDir, api = apiThat, triThuc: tt, donTang, kho } = {}) {
   const s = new McpServer({ name: 'kenh', version: '1.0.0' })
   s.registerTool('doc_lich_su_kenh', { description: 'Đọc lịch sử tin của kênh này (mặc định) hoặc một thread trong kênh, cũ → mới, tối đa 100 tin/lần. Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp tin cũ hơn" của lần trước. CHỈ ĐỌC, chỉ kênh của phiên này.',
     inputSchema: { chat_id: z.string().regex(ID).optional().describe('bỏ trống = kênh của phiên; id thread trong kênh để đọc thread'),
@@ -74,6 +76,7 @@ export function taoServer({ kenhId, kenhDir, api = apiThat, triThuc: tt, donTang
     inputSchema: { noi_dung: z.string() } }, (a) => ghiFile(kenhDir, 'nho.md', a.noi_dung))
   triThuc.dangKy(s, { tuyChon: { triThuc: tt } })
   dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
+  dangKyKho(s, { kenhId, kenhDir, api, ...kho })
   return s
 }
 
