@@ -1,6 +1,7 @@
 // Bot đọc kênh kho Nguyễn Xiển → sổ kho v2 (wh_master, DB GWT-Masterdata) + bảng theo dõi. Anh Dũng chốt 03/11/2026:
 // không gọi Bắp; 2 anh kỹ thuật nhắn "<ngày> kho xuất/nhập" + "tên : SL lý do". Spec: docs/kho-nx-doc-tin.md.
 //   node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD]   CHỈ ĐỌC: ghi tab "Xem trước bot" trên Sheet, không ghi sổ, không thả biểu tượng
+//   node admin/kho/nx-chay.mjs dong-bo-sheet                  ghi các tab sổ từ DB; áp ô "Mã duyệt" / "SL đếm" người dùng đã gõ
 // (chế độ ghi thật `chay` bật sau khi anh Dũng duyệt bản xem trước.)
 // Khoá: Discord = token Bắp (~/.claude/channels/discord/.env); Supabase = ~/Bots/.secrets/admin.env; Google = OAuth admin/bo-may.
 import { existsSync, readFileSync } from 'node:fs'
@@ -9,6 +10,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
 import { dungDongSo } from './nx-so.mjs'
+import { dongBoSheet } from './nx-sheet.mjs'
 
 export const KENH_NX = '1484056527173062737'
 export const GUILD = '1484009253831315456'
@@ -53,6 +55,16 @@ function sb() {
     tenGoiDb: async () => goi('wh_alias?select=raw_norm,internal_code'),
     tenMa: async () => goi(`catalog_item?select=${encodeURIComponent('"Mã nội bộ","Tên ngắn gọn (đề xuất)"')}`),
     goiY: async (ten) => goi('rpc/search_catalog', { method: 'POST', body: JSON.stringify({ query: ten, limit_n: 5 }) }),
+    // ---- cho các tab sổ trên Sheet (admin/kho/nx-sheet.mjs)
+    tonNX: async () => goi('v_wh_stock_nguyen_xien?select=*'),
+    nhatKyNX: async () => goi('v_wh_log?select=*&warehouse=eq.NX&order=ngay.desc,created_at.desc&limit=5000'),
+    choDuyetNX: async () => goi('v_wh_pending?select=*&warehouse=eq.NX&order=ngay.asc,id.asc'),
+    baoCao: async (thang) => goi('rpc/v_wh_bao_cao_thang', { method: 'POST', body: JSON.stringify({ p_warehouse: 'NX', p_thang: thang }) }),
+    danhMuc: async () => goi(`catalog_item?select=${encodeURIComponent('"Mã nội bộ","Tên ngắn gọn (đề xuất)","Danh mục cấp 2"')}`),
+    // Ghi — CHỈ khi người dùng gõ ô "Mã duyệt" / "SL đếm" trên Sheet.
+    duyet: async (id, ma, rawNorm) => goi('rpc/approve_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_internal_code: ma, p_make_alias: !!rawNorm, p_raw_norm: rawNorm || null, p_reviewer: 'sheet' }) }),
+    boQua: async (id) => goi('rpc/reject_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_note: 'BỎ QUA (không phải hàng kho) — duyệt trên Sheet', p_reviewer: 'sheet' }) }),
+    kiemKe: async (items, nguoi) => goi('rpc/apply_kiemke', { method: 'POST', body: JSON.stringify({ p_warehouse: 'NX', p_items: items, p_nguon: 'sheet', p_nguoi: nguoi }) }),
   }
 }
 
@@ -144,7 +156,11 @@ async function xemTruoc({ tu }) {
 if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
   const [lenh, ...a] = process.argv.slice(2)
   const tu = a.includes('--tu') ? a[a.indexOf('--tu') + 1] : undefined
-  const viec = { 'xem-truoc': () => xemTruoc({ tu }) }[lenh]
-  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD]'); process.exit(2) }
+  const viec = {
+    'xem-truoc': () => xemTruoc({ tu }),
+    // Đồng bộ các tab sổ (Tồn, Nhật ký, Chờ duyệt, Kiểm kê, Báo cáo tháng, Danh mục mã); áp ô "Mã duyệt"/"SL đếm" người dùng đã gõ.
+    'dong-bo-sheet': async () => JSON.stringify(await dongBoSheet({ api: await sheets(), db: sb(), sheetId: SHEET_NX, chuanTen }), null, 1),
+  }[lenh]
+  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet'); process.exit(2) }
   viec().then((x) => console.log(x)).catch((e) => { console.error(String(e?.message ?? e).replace(/(key|token|secret)["'=:\s]+[^\s"',}]+/gi, '$1=***')); process.exit(1) })
 }

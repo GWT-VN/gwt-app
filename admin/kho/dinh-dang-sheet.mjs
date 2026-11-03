@@ -87,6 +87,12 @@ const HD = [
   ['dong', 'Tồn — Nguyễn Xiển', 'Tồn hiện tại theo mã: tổng nhập, tổng xuất, tồn cuối.'],
   ['dong', 'Nhật ký', 'Mỗi dòng hàng trong mỗi tin: ngày, nhập/xuất, mã, tên ghi trong tin, số lượng, lý do, ai nhắn, link tin Discord.'],
   ['dong', 'Báo cáo tháng', 'Đầu kỳ · nhập · xuất · điều chỉnh · cuối kỳ theo mã.'],
+  ['dong', 'Chờ duyệt', 'Dòng có tên hàng bot chưa biết mã. Ô vàng "Mã duyệt": chọn "Tên — Mã" (hoặc gõ BỎ QUA) → lượt đồng bộ sau bot ghi sổ + nhớ tên.'],
+  ['dong', 'Kiểm kê', 'Tồn hệ thống theo mã. Ô vàng "SL đếm": gõ số đếm thực tế → bot ghi điều chỉnh để tồn khớp số đếm.'],
+  ['dong', 'Ghép tên gọi', 'Các cách gọi tắt đã gặp + mã gợi ý. Gõ cột "Mã đúng" một lần để bot tự nhận tên đó.'],
+  ['dong', 'Xem trước bot', 'Bot đọc thử tin kênh kho (chưa ghi sổ) để kiểm tra trước khi bật ghi thật.'],
+  ['dong', 'Danh mục mã', 'Danh sách mã nội bộ để chọn ở ô "Mã duyệt". Không sửa tab này.'],
+  ['dong', 'Tab "Serial · …" (ẩn)', 'Luồng quản lý máy theo serial — đang tạm dừng ở kho NX.'],
   ['dong', 'Hỏi nhanh', 'Trong kênh Bắp có thể hỏi: "Bắp còn bao nhiêu lõi pcf 610?".'],
 ]
 
