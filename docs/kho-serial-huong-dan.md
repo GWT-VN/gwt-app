@@ -39,6 +39,11 @@ không vào hệ thống.
 
 ## Bảng theo dõi (Google Sheet)
 
+Sheet "Kho máy GWT – theo dõi" (`1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0`, đặt ở `kenh/kho.json`). Tab đầu **📘 Hướng dẫn** có
+cú pháp nhắn Bắp + mẫu tin (mẫu tin nằm trong `admin/kho/dinh-dang-sheet.mjs`, test kiểm bot hiểu đúng từng câu). Định dạng
+(màu, ô chọn Kho/Tình trạng ở Nháp kiểm kê, khoá cảnh báo tab chỉ xem) do `node admin/kho/dinh-dang-sheet.mjs <sheet_id>`
+dựng — chạy lại bao nhiêu lần cũng được; Sheet mới: `--tao-moi "<tên>"`. Lệnh chỉ đổi định dạng, không đổi dữ liệu/tiêu đề.
+
 | Tab | Xem gì |
 |---|---|
 | Giao dịch | Mỗi máy trong mỗi lần nhập/xuất/chuyển/kiểm kê một dòng: ngày nghiệp vụ, ghi nhận lúc, loại, mục đích, model, serial, từ → đến, tình trạng trước/sau, người giao/nhận/phụ trách, người đề xuất/xác nhận, link tin Discord |

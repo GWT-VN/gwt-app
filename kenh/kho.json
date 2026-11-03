@@ -3,6 +3,7 @@
   "kenh_ids": [
     "1566765911690575983"
   ],
-  "sheet_id": "1-_WhTjNPrm-JWLqBo8QZZE1D8cFjq8rELKgc_m_L6jg",
-  "cho_hang_khong_serial": false
+  "sheet_id": null,
+  "cho_hang_khong_serial": false,
+  "_ghi_chu_2026_11_03": "Luồng serial TẠM DỪNG ở kho NX (anh Dũng chốt 03/11: kênh kho NX ghi theo tên + số lượng, bot tự đọc). Sheet \"Kho máy GWT – theo dõi\" giờ là sổ kho NX; tab serial đã đổi tên \"Serial · …\" và ẩn."
 }
