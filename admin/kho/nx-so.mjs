@@ -10,7 +10,7 @@ import { chuanTen } from '../../shopee/kho-nx-doc.mjs'
  * @param ctx   { tenGoi: Map(raw_norm → {ma, ten}), boQua: Set(raw_norm), goiY: Map(raw_norm → [{internal_code,name,sim,match_kind}]) }
  * @returns { dong: rows, bo_qua: [tên], loi, trang_thai: 'xong'|'cho_duyet'|'loi'|'khong_phai_phieu', bieu_tuong: '✅'|'⏳'|'❌'|null }
  */
-export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = 'NX' }) {
+export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = 'NX', testBatch = null }) {
   if (!tach.la_phieu) return { dong: [], bo_qua: [], loi: [], trang_thai: 'khong_phai_phieu', bieu_tuong: null }
   const dong = [], bo_qua = []
   // Khớp thêm theo tên BỎ HẾT dấu cách: "Pcf610" = "Pcf 610" (cùng một cách gọi, gõ khác nhau).
@@ -32,6 +32,7 @@ export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = '
         suggest_code: a ? a.ma : (top?.internal_code ?? null), suggest_name: a ? a.ten : (top?.name ?? null),
         suggest_candidates: a ? null : (ung.length ? ung : null),
         review_status: a ? 'approved' : 'need_review', reviewed_by: a ? 'bot:ten-goi' : null, source_ts: tin.luc,
+        ...(testBatch ? { test_batch: testBatch } : {}),
       })
     }
   }
@@ -49,7 +50,7 @@ export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = '
  */
 export function keHoachLuot(trangThai, tin, { kyThuat, daCoTrongSo, tuMs = null }) {
   const daXuLy = trangThai.tin ?? {}, batDau = Date.parse(trangThai.bat_dau)
-  const cua = tin.filter((m) => !m.bot && kyThuat.has(m.ai_id))
+  const cua = tin.filter((m) => !m.bot && (kyThuat == null || kyThuat.has(m.ai_id)))   // kyThuat null = chế độ test: mọi người
   const moi = cua.filter((m) => !daXuLy[m.id] && !daCoTrongSo.has(m.id) && Date.parse(m.luc) >= batDau)
   const sua = cua.filter((m) => daXuLy[m.id] && (m.sua ?? null) !== (daXuLy[m.id].sua ?? null))
   const conId = new Set(tin.map((m) => m.id))

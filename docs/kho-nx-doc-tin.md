@@ -35,6 +35,13 @@ Sheet "Kho máy GWT – theo dõi" `1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0
 - Chỉ ghi tin MỚI từ mốc bật. Tồn đầu kỳ chưa chốt → chưa ghi bù 06/08 → 03/11. Ghi bù có chủ đích: `node admin/kho/nx-chay.mjs chay --tu 2026-08-06`.
 - Tắt: `launchctl bootout gui/$(id -u)/com.gwt.bap.khonx`.
 
+## Chế độ test / thật (`kenh/kho-nx.json`)
+- **03/11/2026 17:30: đang TEST** — đọc kênh **Kho test** `1566765911690575983`, tin của MỌI người, dòng sổ gắn nhãn
+  `test_batch = kenh-test` (vẫn hiện trên Sheet / app / tồn để thấy kết quả). Phiên Bắp ở kênh test đã bỏ lệnh ghi kho
+  serial (`kenh/kho.json` kenh_ids = []), lời dặn kênh chỉ hướng dẫn cú pháp.
+- **Chuyển sang thật:** `node admin/kho/nx-chay.mjs don-test` (xoá sạch dòng nhãn test; tên đã học giữ lại) → sửa
+  `kenh/kho-nx.json` `che_do` thành `"that"`. Lượt sau bot tự đặt mốc mới = lúc đổi, chỉ đọc kênh kho NX, chỉ tin 2 anh kỹ thuật.
+
 ## Còn lại
 1. Anh Dũng / chị Hiền điền "Mã đúng" ở tab "Ghép tên gọi" (càng nhiều → càng ít dòng chờ duyệt).
 2. Chốt tồn đầu kỳ (ghi bù hay kiểm kê lại).

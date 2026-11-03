@@ -21,7 +21,8 @@ const BO_QUA = /^b[oỏ]\s*qua$/i
 
 const so = (x) => (x == null || x === '' ? '' : Number(x))
 const ngayVi = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
-const linkTin = (id) => (/^\d{15,22}$/.test(String(id ?? '')) ? `https://discord.com/channels/${GUILD}/${KENH_NX}/${id}` : '')
+let KENH_LINK = KENH_NX   // kênh để dựng link tin (đổi theo chế độ test/thật trong dongBoSheet)
+const linkTin = (id) => (/^\d{15,22}$/.test(String(id ?? '')) ? `https://discord.com/channels/${GUILD}/${KENH_LINK}/${id}` : '')
 const TRANG_THAI = { approved: 'đã vào sổ', need_review: 'chờ duyệt mã', rejected: 'bỏ qua', none: '' }
 
 export const dongTon = (rows) => [...rows].sort((a, b) => a.internal_code.localeCompare(b.internal_code)).map((r) => {
@@ -82,7 +83,8 @@ const THU_TU = ['📘 Hướng dẫn', 'ton', 'nhat_ky', 'cho_duyet', 'kiem_ke',
  * Một lượt: áp ô người gõ (duyệt mã, kiểm kê) → đọc lại sổ → ghi 6 tab + định dạng. `db`: {tonNX, nhatKyNX, choDuyetNX, baoCao(thang),
  * danhMuc, duyet(id, ma, rawNorm), boQua(id), kiemKe(items)}. Trả tóm tắt.
  */
-export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet' }) {
+export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet', kenh = KENH_NX }) {
+  KENH_LINK = kenh
   const get = async (r) => (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: r })).data.values ?? []
   let meta = (await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title,index))' })).data.sheets.map((s) => s.properties)
   const thieu = Object.values(TAB_NX).filter((t) => !meta.some((p) => p.title === t.ten))

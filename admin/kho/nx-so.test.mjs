@@ -89,3 +89,16 @@ test('lượt chạy: tin đã xử lý nằm TRONG khoảng vừa đọc mà kh
   const k = keHoachLuot(tt, [tinM('2', '2026-11-03T09:30:00Z'), tinM('9', '2026-11-03T09:50:00Z')], { kyThuat: new Set([KT]), daCoTrongSo: new Set(), tuMs: Date.parse('2026-11-01T00:00:00Z') })
   assert.deepEqual(k.xoa, ['7'])
 })
+
+test('chế độ test: dòng sổ gắn nhãn test_batch (để dọn sạch khi chuyển sang kênh thật)', () => {
+  const r = chay('3/11 kho nhập\nGas đen : 1', { testBatch: 'kenh-test' })
+  assert.equal(r.dong[0].test_batch, 'kenh-test')
+  assert.equal(chay('3/11 kho nhập\nGas đen : 1').dong[0].test_batch, undefined, 'chế độ thật: không có nhãn')
+})
+
+test('chế độ test: kyThuat = null → đọc tin của MỌI người (trừ bot)', () => {
+  const k = keHoachLuot({ bat_dau: '2026-11-01T00:00:00Z', tin: {} },
+    [tinM('2', '2026-11-03T09:30:00Z', 'x', { ai_id: '1199368921485164674' }), tinM('3', '2026-11-03T09:31:00Z', 'x', { bot: true })],
+    { kyThuat: null, daCoTrongSo: new Set() })
+  assert.deepEqual(k.moi.map((m) => m.id), ['2'])
+})

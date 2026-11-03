@@ -1,0 +1,9 @@
+{
+  "_help": "Bot đọc kênh kho → sổ kho v2 (admin/kho/nx-chay.mjs, launchd com.gwt.bap.khonx 5 phút). che_do 'test': đọc kenh_test, tin của MỌI người, dòng sổ gắn nhãn test_batch (dọn bằng: node admin/kho/nx-chay.mjs don-test). che_do 'that': đọc kenh_that, chỉ tin của nguoi_that (2 anh kỹ thuật). Đổi che_do → lượt sau bot tự đặt mốc mới = lúc đổi (không ghi lại tin cũ). CHUYỂN SANG THẬT: chạy don-test rồi đổi che_do thành 'that'.",
+  "che_do": "test",
+  "kenh_test": "1566765911690575983",
+  "test_batch": "kenh-test",
+  "kenh_that": "1484056527173062737",
+  "nguoi_that": ["592039352138203139", "1484044185479811234"],
+  "_nguoi_that": "Ngọc Bình, DPLinh"
+}
