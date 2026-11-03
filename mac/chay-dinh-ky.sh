@@ -12,7 +12,7 @@
 #   pancake   → mac/pancake-doc-bao.sh (mỗi phút; đọc/báo Pancake → Discord)
 #   kenh      → kenh/phat-hien.mjs (mỗi 2 phút; Bắp vào kênh mới → mở phiên riêng tmux kenh-bap-<id>, giữ sống các phiên đó)
 #   tondb     → shopee/ton-db.mjs (mỗi 15 phút; ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP)
-#   khonx     → admin/kho/nx-chay.mjs dong-bo-sheet (mỗi 10 phút; sổ kho NX → Sheet, áp ô "Mã duyệt"/"SL đếm" người gõ)
+#   khonx     → admin/kho/nx-chay.mjs chay (mỗi 5 phút; đọc kênh kho NX → sổ wh_master + ✅/⏳/❌ → đồng bộ Sheet)
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 cd "$DIR"
@@ -29,6 +29,6 @@ case "$1" in
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
   kenh)      exec node kenh/phat-hien.mjs ;;
   tondb)     exec node shopee/ton-db.mjs ;;
-  khonx)     exec node admin/kho/nx-chay.mjs dong-bo-sheet ;;
+  khonx)     exec node admin/kho/nx-chay.mjs chay ;;
   *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx" >&2; exit 2 ;;
 esac

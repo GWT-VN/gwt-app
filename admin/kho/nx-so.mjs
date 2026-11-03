@@ -39,3 +39,21 @@ export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = '
   const trang_thai = tach.loi.length ? 'loi' : choDuyet ? 'cho_duyet' : 'xong'
   return { dong, bo_qua, loi: tach.loi, trang_thai, bieu_tuong: { loi: '❌', cho_duyet: '⏳', xong: '✅' }[trang_thai] }
 }
+
+/**
+ * Kế hoạch một lượt chạy thật (thuần). `trangThai` = { bat_dau: ISO mốc bật bot, tin: { [id]: {sua, luc, ...} } } (tin bot đã ghi).
+ * `tin` = các tin vừa đọc liên tục từ `tuMs` tới hiện tại. Trả { moi, sua, xoa }:
+ *  - moi: tin của anh kỹ thuật, gửi sau mốc bật, chưa xử lý và chưa có trong sổ (kể cả các dòng kho v2 ghi tay hồi 08/2026)
+ *  - sua: tin bot đã ghi mà bị sửa sau đó (edited_timestamp đổi) → xoá dòng cũ, ghi lại
+ *  - xoa: tin bot đã ghi, nằm trong khoảng vừa đọc mà không còn trên kênh → huỷ dòng của tin đó
+ */
+export function keHoachLuot(trangThai, tin, { kyThuat, daCoTrongSo, tuMs = null }) {
+  const daXuLy = trangThai.tin ?? {}, batDau = Date.parse(trangThai.bat_dau)
+  const cua = tin.filter((m) => !m.bot && kyThuat.has(m.ai_id))
+  const moi = cua.filter((m) => !daXuLy[m.id] && !daCoTrongSo.has(m.id) && Date.parse(m.luc) >= batDau)
+  const sua = cua.filter((m) => daXuLy[m.id] && (m.sua ?? null) !== (daXuLy[m.id].sua ?? null))
+  const conId = new Set(tin.map((m) => m.id))
+  const xoa = tuMs == null ? [] : Object.entries(daXuLy)
+    .filter(([id, v]) => !v.da_xoa && !conId.has(id) && Date.parse(v.luc) >= tuMs).map(([id]) => id)
+  return { moi, sua, xoa }
+}

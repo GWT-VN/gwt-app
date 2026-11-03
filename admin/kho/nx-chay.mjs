@@ -2,14 +2,15 @@
 // không gọi Bắp; 2 anh kỹ thuật nhắn "<ngày> kho xuất/nhập" + "tên : SL lý do". Spec: docs/kho-nx-doc-tin.md.
 //   node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD]   CHỈ ĐỌC: ghi tab "Xem trước bot" trên Sheet, không ghi sổ, không thả biểu tượng
 //   node admin/kho/nx-chay.mjs dong-bo-sheet                  ghi các tab sổ từ DB; áp ô "Mã duyệt" / "SL đếm" người dùng đã gõ
+//   node admin/kho/nx-chay.mjs chay [--tu YYYY-MM-DD]          CHẠY THẬT (launchd 5 phút): lần đầu lấy mốc = lúc bật; --tu = ghi bù từ ngày đó
 // (chế độ ghi thật `chay` bật sau khi anh Dũng duyệt bản xem trước.)
 // Khoá: Discord = token Bắp (~/.claude/channels/discord/.env); Supabase = ~/Bots/.secrets/admin.env; Google = OAuth admin/bo-may.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
-import { dungDongSo } from './nx-so.mjs'
+import { dungDongSo, keHoachLuot } from './nx-so.mjs'
 import { dongBoSheet } from './nx-sheet.mjs'
 
 export const KENH_NX = '1484056527173062737'
@@ -64,6 +65,14 @@ function sb() {
     // Ghi — CHỈ khi người dùng gõ ô "Mã duyệt" / "SL đếm" trên Sheet.
     duyet: async (id, ma, rawNorm) => goi('rpc/approve_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_internal_code: ma, p_make_alias: !!rawNorm, p_raw_norm: rawNorm || null, p_reviewer: 'sheet' }) }),
     boQua: async (id) => goi('rpc/reject_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_note: 'BỎ QUA (không phải hàng kho) — duyệt trên Sheet', p_reviewer: 'sheet' }) }),
+    // ---- chạy thật
+    daCoTrongSo: async () => new Set((await goi('wh_master?select=discord_msg_id&warehouse=eq.NX&discord_msg_id=not.is.null&limit=20000')).map((x) => x.discord_msg_id)),
+    ghiDong: async (rows) => rows.length ? goi('wh_master?on_conflict=discord_msg_id,line_no', { method: 'POST', body: JSON.stringify(rows),
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } }) : null,
+    xoaDongCuaTin: async (id) => goi(`wh_master?warehouse=eq.NX&discord_msg_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }),
+    conChoDuyet: async (id) => (await goi(`wh_master?select=id&warehouse=eq.NX&review_status=eq.need_review&discord_msg_id=eq.${encodeURIComponent(id)}`)).length,
+    hocTen: async (raw_norm, ma) => goi('wh_alias?on_conflict=raw_norm', { method: 'POST', body: JSON.stringify([{ raw_norm, internal_code: ma, source: 'seed', created_by: 'sheet:ghep-ten-goi' }]),
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }),
     kiemKe: async (items, nguoi) => goi('rpc/apply_kiemke', { method: 'POST', body: JSON.stringify({ p_warehouse: 'NX', p_items: items, p_nguon: 'sheet', p_nguoi: nguoi }) }),
   }
 }
@@ -94,6 +103,74 @@ export function docTenGoi(values, { tamDung = false } = {}) {
     else ma.set(k, { ma: chon.split(/\s+[—-]\s+/)[0].trim(), nguon: dung ? 'đã soát' : 'tạm (gợi ý chắc)' })
   }
   return { ma, boQua }
+}
+
+// ---------------------------------------------------------------- chạy thật
+const FILE_TT = join(homedir(), 'Bots', '.state', 'kho-nx.json')
+const CUA_SO_MS = 3 * 86400e3                       // đọc lại 3 ngày gần nhất mỗi lượt: bắt tin sửa / xoá
+const docTT = () => (existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : null)
+const ghiTT = (tt) => { mkdirSync(dirname(FILE_TT), { recursive: true }); writeFileSync(`${FILE_TT}.tmp`, JSON.stringify(tt, null, 1)); renameSync(`${FILE_TT}.tmp`, FILE_TT) }
+async function bieuTuong(token, id, them, bo) {
+  const u = (e) => `https://discord.com/api/v10/channels/${KENH_NX}/messages/${id}/reactions/${encodeURIComponent(e)}/@me`
+  const h = { Authorization: `Bot ${token}` }
+  if (bo && bo !== them) await fetch(u(bo), { method: 'DELETE', headers: h }).catch(() => {})
+  if (them) { const r = await fetch(u(them), { method: 'PUT', headers: h }); if (!r.ok && r.status !== 204) throw new Error(`thả ${them} lỗi ${r.status}`) }
+}
+
+async function chay({ tu }) {
+  const token = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
+  if (!token) throw new Error('Thiếu token Discord của Bắp')
+  const db = sb(), api = await sheets()
+  const tt = docTT() ?? { bat_dau: new Date().toISOString(), tin: {} }   // lần đầu: chỉ ghi tin MỚI từ lúc bật
+  if (tu) tt.bat_dau = new Date(`${tu}T00:00:00+07:00`).toISOString()      // ghi bù có chủ đích
+  const kq = { moi: 0, sua: 0, xoa: 0, dong: 0, len_xanh: 0, hoc_ten: 0, loi: [] }
+
+  // 1) Học tên gọi đã soát (cột "Mã đúng" ở tab Ghép tên gọi) → wh_alias.
+  const [catalog, aliasDb, tab] = await Promise.all([db.tenMa(), db.tenGoiDb(),
+    api.spreadsheets.values.get({ spreadsheetId: SHEET_NX, range: `'${TAB_TEN_GOI}'!A1:J` }).then((r) => r.data.values ?? [])])
+  const tenMa = new Map(catalog.map((c) => [c['Mã nội bộ'], c['Tên ngắn gọn (đề xuất)']]))
+  const daHoc = new Map(aliasDb.map((a) => [a.raw_norm, a.internal_code]))
+  const tg = docTenGoi(tab)                                                // CHỈ "Mã đúng" (không dùng gợi ý tạm)
+  for (const [k, v] of tg.ma) {
+    if (!tenMa.has(v.ma)) { kq.loi.push(`Ghép tên gọi: mã "${v.ma}" không có trong danh mục`); continue }
+    if (daHoc.get(k) !== v.ma) { await db.hocTen(k, v.ma); daHoc.set(k, v.ma); kq.hoc_ten++ }
+  }
+  const tenGoi = new Map([...daHoc].map(([k, ma]) => [k, { ma, ten: tenMa.get(ma) }]))
+
+  // 2) Đọc kênh, lập kế hoạch.
+  const tuMs = Math.max(Date.parse(tt.bat_dau), Date.now() - CUA_SO_MS)
+  const tin = await docKenh(token, { tuMs })
+  const k = keHoachLuot(tt, tin, { kyThuat: KY_THUAT, daCoTrongSo: await db.daCoTrongSo(), tuMs })
+  const goiY = new Map()
+  const ghiTin = async (m, laSua) => {
+    const tach = tachTin(m.noi_dung, { thoiDiemGui: m.luc })
+    for (const d of tach.doan) for (const h of d.hang) {
+      const c = chuanTen(h.ten)
+      if (!tenGoi.has(c) && !tg.boQua.has(c) && !goiY.has(c)) goiY.set(c, await db.goiY(h.ten).catch(() => []))
+    }
+    const r = dungDongSo(m, tach, { tenGoi, boQua: tg.boQua, goiY })
+    const cu = tt.tin[m.id]
+    if (laSua) await db.xoaDongCuaTin(m.id)
+    const bayGio = new Date().toISOString()
+    await db.ghiDong(r.dong.map((d) => ({ ...d, reviewed_at: d.review_status === 'approved' ? bayGio : null })))
+    try { await bieuTuong(token, m.id, r.bieu_tuong, cu?.bieu_tuong) } catch (e) { kq.loi.push(`tin ${m.id}: ${e.message}`) }
+    tt.tin[m.id] = { luc: m.luc, sua: m.sua ?? null, so_dong: r.dong.length, bieu_tuong: r.bieu_tuong, la_phieu: r.trang_thai !== 'khong_phai_phieu' }
+    kq.dong += r.dong.length
+  }
+  for (const m of k.moi) { try { await ghiTin(m, false); kq.moi++ } catch (e) { kq.loi.push(`tin ${m.id}: ${String(e.message).slice(0, 160)}`) } }
+  for (const m of k.sua) { try { await ghiTin(m, true); kq.sua++ } catch (e) { kq.loi.push(`sửa tin ${m.id}: ${String(e.message).slice(0, 160)}`) } }
+  for (const id of k.xoa) { try { await db.xoaDongCuaTin(id); tt.tin[id] = { ...tt.tin[id], da_xoa: true }; kq.xoa++ } catch (e) { kq.loi.push(`xoá tin ${id}: ${e.message}`) } }
+
+  // 3) Tin ⏳ đã được duyệt hết mã (trên Sheet / Portal) → đổi thành ✅.
+  for (const [id, v] of Object.entries(tt.tin)) {
+    if (v.bieu_tuong !== '⏳' || v.da_xoa) continue
+    if ((await db.conChoDuyet(id)) === 0) { try { await bieuTuong(token, id, '✅', '⏳'); v.bieu_tuong = '✅'; kq.len_xanh++ } catch (e) { kq.loi.push(`tin ${id}: ${e.message}`) } }
+  }
+  ghiTT(tt)
+
+  // 4) Đồng bộ các tab sổ (áp ô "Mã duyệt"/"SL đếm" người gõ, ghi lại bảng).
+  const so = await dongBoSheet({ api, db, sheetId: SHEET_NX, chuanTen })
+  return JSON.stringify({ ...kq, sheet: { duyet: so.duyet, bo_qua: so.bo_qua, kiem_ke: so.kiem_ke, loi: so.loi } })
 }
 
 async function xemTruoc({ tu }) {
@@ -159,8 +236,10 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
   const viec = {
     'xem-truoc': () => xemTruoc({ tu }),
     // Đồng bộ các tab sổ (Tồn, Nhật ký, Chờ duyệt, Kiểm kê, Báo cáo tháng, Danh mục mã); áp ô "Mã duyệt"/"SL đếm" người dùng đã gõ.
+    // Chạy thật: học tên gọi đã soát → đọc kênh → ghi sổ + thả ✅/⏳/❌ → đọc lại tin sửa / huỷ tin xoá → đồng bộ Sheet.
+    chay: () => chay({ tu }),
     'dong-bo-sheet': async () => JSON.stringify(await dongBoSheet({ api: await sheets(), db: sb(), sheetId: SHEET_NX, chuanTen }), null, 1),
   }[lenh]
-  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet'); process.exit(2) }
+  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet | chay [--tu YYYY-MM-DD]'); process.exit(2) }
   viec().then((x) => console.log(x)).catch((e) => { console.error(String(e?.message ?? e).replace(/(key|token|secret)["'=:\s]+[^\s"',}]+/gi, '$1=***')); process.exit(1) })
 }

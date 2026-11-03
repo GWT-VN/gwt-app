@@ -24,7 +24,17 @@ Tên hàng SL [đơn vị]                              (vd "Kép ren 1/2 10 cá
 Sheet "Kho máy GWT – theo dõi" `1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0`: tab Hướng dẫn (cú pháp), "Ghép tên gọi"
 (157 cách gọi + mã gợi ý; người soát gõ cột "Mã đúng", "BỎ QUA" = không phải hàng kho), "Xem trước bot".
 
-## Còn lại trước khi chạy thật
-1. Anh Dũng soát tab "Xem trước bot" + điền "Mã đúng" ở "Ghép tên gọi".
-2. Lệnh `nap-ten-goi` (Mã đúng → `wh_alias`), `chay` (ghi sổ + thả biểu tượng + đọc lại tin đã sửa), lịch launchd 5 phút.
-3. Quyết định ghi bù tin 06/08 → nay hay bắt đầu từ kiểm kê mới.
+## Chạy thật (bật 03/11/2026 17:02 giờ VN)
+- launchd `com.gwt.bap.khonx` mỗi 5 phút → `node admin/kho/nx-chay.mjs chay`; nhật ký `logs/com.gwt.bap.khonx.log`;
+  trạng thái `~/Bots/.state/kho-nx.json` (mốc bật + tin đã ghi). Mỗi lượt:
+  1. Học tên đã soát: cột "Mã đúng" ở tab "Ghép tên gọi" → `wh_alias` ("BỎ QUA" = không ghi). KHÔNG dùng gợi ý tạm.
+  2. Đọc kênh 3 ngày gần nhất (không sớm hơn mốc bật): tin mới của 2 anh kỹ thuật → ghi `wh_master` + thả ✅/⏳/❌;
+     tin sửa → xoá dòng cũ, ghi lại; tin xoá → huỷ dòng.
+  3. Tin ⏳ đã duyệt hết mã → đổi ✅.
+  4. Đồng bộ các tab sổ trên Sheet (áp ô "Mã duyệt" / "SL đếm").
+- Chỉ ghi tin MỚI từ mốc bật. Tồn đầu kỳ chưa chốt → chưa ghi bù 06/08 → 03/11. Ghi bù có chủ đích: `node admin/kho/nx-chay.mjs chay --tu 2026-08-06`.
+- Tắt: `launchctl bootout gui/$(id -u)/com.gwt.bap.khonx`.
+
+## Còn lại
+1. Anh Dũng / chị Hiền điền "Mã đúng" ở tab "Ghép tên gọi" (càng nhiều → càng ít dòng chờ duyệt).
+2. Chốt tồn đầu kỳ (ghi bù hay kiểm kê lại).

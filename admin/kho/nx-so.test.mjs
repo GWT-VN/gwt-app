@@ -59,3 +59,33 @@ test('tên khớp cả khi khác dấu cách ("Pcf610" = "Pcf 610", "nf620" = "N
   const r = chay('3/11 kho xuất\nPcf610 : 1\ngas  đen : 1')
   assert.deepEqual(r.dong.map((d) => d.internal_code), ['GT-PCF10-F02G', 'GASDEN'])
 })
+
+// ---------------------------------------------------------------- kế hoạch mỗi lượt chạy thật
+import { keHoachLuot } from './nx-so.mjs'
+const KT = '592039352138203139'
+const tinM = (id, luc, noi_dung = '3/11 kho xuất\nGas đen : 1', them = {}) => ({ id, luc, sua: null, ai: 'Bình', ai_id: KT, bot: false, noi_dung, ...them })
+
+test('lượt chạy: tin mới của kỹ thuật → ghi; tin người khác / bot / trước mốc bật → bỏ', () => {
+  const tt = { bat_dau: '2026-11-03T09:00:00Z', tin: {} }
+  const k = keHoachLuot(tt, [tinM('1', '2026-11-03T08:00:00Z'), tinM('2', '2026-11-03T09:30:00Z'), tinM('3', '2026-11-03T09:31:00Z', 'x', { ai_id: '999' }),
+    tinM('4', '2026-11-03T09:32:00Z', 'x', { bot: true })], { kyThuat: new Set([KT]), daCoTrongSo: new Set() })
+  assert.deepEqual(k.moi.map((m) => m.id), ['2']); assert.deepEqual(k.sua, []); assert.deepEqual(k.xoa, [])
+})
+
+test('lượt chạy: tin đã có trong sổ (lần chạy kho v2 cũ) → không ghi lại', () => {
+  const k = keHoachLuot({ bat_dau: '2026-11-01T00:00:00Z', tin: {} }, [tinM('2', '2026-11-03T09:30:00Z')], { kyThuat: new Set([KT]), daCoTrongSo: new Set(['2']) })
+  assert.deepEqual(k.moi, [])
+})
+
+test('lượt chạy: tin đã xử lý mà bị sửa (edited_timestamp khác) → đọc lại; không đổi → bỏ', () => {
+  const tt = { bat_dau: '2026-11-01T00:00:00Z', tin: { 2: { sua: null, luc: '2026-11-03T09:30:00Z' }, 5: { sua: '2026-11-03T10:00:00Z', luc: '2026-11-03T09:40:00Z' } } }
+  const k = keHoachLuot(tt, [tinM('2', '2026-11-03T09:30:00Z', 'a', { sua: '2026-11-03T10:05:00Z' }), tinM('5', '2026-11-03T09:40:00Z', 'b', { sua: '2026-11-03T10:00:00Z' })],
+    { kyThuat: new Set([KT]), daCoTrongSo: new Set(['2', '5']) })
+  assert.deepEqual(k.sua.map((m) => m.id), ['2']); assert.deepEqual(k.moi, [])
+})
+
+test('lượt chạy: tin đã xử lý nằm TRONG khoảng vừa đọc mà không còn → đã bị xoá; ngoài khoảng đọc → không đụng', () => {
+  const tt = { bat_dau: '2026-11-01T00:00:00Z', tin: { 7: { sua: null, luc: '2026-11-03T09:35:00Z' }, 8: { sua: null, luc: '2026-10-20T09:00:00Z' } } }
+  const k = keHoachLuot(tt, [tinM('2', '2026-11-03T09:30:00Z'), tinM('9', '2026-11-03T09:50:00Z')], { kyThuat: new Set([KT]), daCoTrongSo: new Set(), tuMs: Date.parse('2026-11-01T00:00:00Z') })
+  assert.deepEqual(k.xoa, ['7'])
+})
