@@ -55,8 +55,9 @@ function sb() {
   const h = { apikey: e.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${e.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }
   const goi = async (path, init = {}) => {
     const r = await fetch(`${e.SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { ...h, ...(init.headers ?? {}) } })
-    if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 200)}`)
-    return r.status === 204 ? null : r.json()
+    const txt = await r.text()
+    if (!r.ok) throw new Error(`Supabase ${r.status}: ${txt.slice(0, 200)}`)
+    return txt ? JSON.parse(txt) : null      // 201/204 với Prefer return=minimal: thân rỗng
   }
   return {
     tinDaGhi: async () => goi(`wh_master?select=discord_msg_id,source_ts&warehouse=eq.NX&discord_msg_id=not.is.null&order=source_ts.desc&limit=5000`),

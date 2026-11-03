@@ -72,9 +72,11 @@ test('lượt chạy: tin mới của kỹ thuật → ghi; tin người khác /
   assert.deepEqual(k.moi.map((m) => m.id), ['2']); assert.deepEqual(k.sua, []); assert.deepEqual(k.xoa, [])
 })
 
-test('lượt chạy: tin đã có trong sổ (lần chạy kho v2 cũ) → không ghi lại', () => {
-  const k = keHoachLuot({ bat_dau: '2026-11-01T00:00:00Z', tin: {} }, [tinM('2', '2026-11-03T09:30:00Z')], { kyThuat: new Set([KT]), daCoTrongSo: new Set(['2']) })
-  assert.deepEqual(k.moi, [])
+test('lượt chạy: tin cũ trước mốc đã có trong sổ (kho v2 ghi tay) → không đụng; tin sau mốc có dòng trong sổ mà bot chưa ghi nhận (lượt trước lỗi giữa chừng) → ghi LẠI', () => {
+  const k = keHoachLuot({ bat_dau: '2026-11-03T09:00:00Z', tin: {} },
+    [tinM('1', '2026-11-01T09:30:00Z'), tinM('2', '2026-11-03T09:30:00Z'), tinM('3', '2026-11-03T09:40:00Z')], { kyThuat: new Set([KT]), daCoTrongSo: new Set(['1', '2']) })
+  assert.deepEqual(k.moi.map((m) => m.id), ['3'])
+  assert.deepEqual(k.sua.map((m) => m.id), ['2'])
 })
 
 test('lượt chạy: tin đã xử lý mà bị sửa (edited_timestamp khác) → đọc lại; không đổi → bỏ', () => {

@@ -51,8 +51,11 @@ export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = '
 export function keHoachLuot(trangThai, tin, { kyThuat, daCoTrongSo, tuMs = null }) {
   const daXuLy = trangThai.tin ?? {}, batDau = Date.parse(trangThai.bat_dau)
   const cua = tin.filter((m) => !m.bot && (kyThuat == null || kyThuat.has(m.ai_id)))   // kyThuat null = chế độ test: mọi người
-  const moi = cua.filter((m) => !daXuLy[m.id] && !daCoTrongSo.has(m.id) && Date.parse(m.luc) >= batDau)
-  const sua = cua.filter((m) => daXuLy[m.id] && (m.sua ?? null) !== (daXuLy[m.id].sua ?? null))
+  const sauMoc = (m) => Date.parse(m.luc) >= batDau
+  const moi = cua.filter((m) => !daXuLy[m.id] && !daCoTrongSo.has(m.id) && sauMoc(m))
+  // Sửa sau khi ghi, HOẶC đã có dòng trong sổ mà bot chưa ghi nhận (lượt trước lỗi sau khi ghi) → xoá dòng cũ, ghi lại.
+  const sua = cua.filter((m) => (daXuLy[m.id] && (m.sua ?? null) !== (daXuLy[m.id].sua ?? null))
+    || (!daXuLy[m.id] && daCoTrongSo.has(m.id) && sauMoc(m)))
   const conId = new Set(tin.map((m) => m.id))
   const xoa = tuMs == null ? [] : Object.entries(daXuLy)
     .filter(([id, v]) => !v.da_xoa && !conId.has(id) && Date.parse(v.luc) >= tuMs).map(([id]) => id)
