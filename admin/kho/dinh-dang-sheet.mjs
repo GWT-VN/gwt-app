@@ -66,6 +66,7 @@ const HD = [
   ['dong', 'Dòng đầu', 'Ngày + "kho xuất" hoặc "kho nhập" / "kho nhận". Vd: 3/11 kho xuất · 3/11-kho nhận · 3/11: kho nhập. Không ghi ngày = bot lấy ngày gửi tin.'],
   ['dong', 'Mỗi món một dòng', 'Tên hàng : số lượng   (vd  Pcf 610 : 2)   hoặc   số lượng tên hàng   (vd  02 lõi pcf 610). Gõ tên quen dùng là được.'],
   ['dong', 'Lý do / cho ai', 'Viết SAU số lượng, cùng dòng. Vd: Gas đen : 1 ship vtp · Pre : 1 lắp nhà anh Quang · Cts10 : 1 bảo hành.'],
+  ['dong', 'Ảnh', 'Gửi ảnh kèm tin kho, hoặc gửi ảnh thành tin riêng ngay trước / sau (trong 15 phút) — bot tự đưa lên Google Drive (thư mục "Ảnh kho NX (bot)") và gắn link ở cột "Ảnh" của tab Nhật ký.'],
   ['dong', 'Xuất và nhập cùng lúc', 'Một tin có thể có nhiều đoạn: "kho xuất" ... rồi "kho nhập" ... — mỗi đoạn tính riêng.'],
   ['dong', 'Không ghi ở đây', 'Tin hỏi han, nhờ việc ("xuất giúp chị…"), mã vận đơn — bot bỏ qua. Chỉ tin có dòng "kho xuất/nhập/nhận" mới được ghi sổ.'],
   ['trong', '', ''],

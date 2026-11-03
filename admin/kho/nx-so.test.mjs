@@ -104,3 +104,25 @@ test('chế độ test: kyThuat = null → đọc tin của MỌI người (tr�
     { kyThuat: null, daCoTrongSo: new Set() })
   assert.deepEqual(k.moi.map((m) => m.id), ['2'])
 })
+
+// ---------------------------------------------------------------- ảnh kèm tin kho
+import { ghepAnh } from './nx-so.mjs'
+const anh = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://cdn/x${i}.jpg`, filename: `x${i}.jpg` }))
+
+test('ghép ảnh: ảnh trong chính tin kho + tin CHỈ có ảnh của cùng người trong ±15 phút (gần nhất); người khác / xa hơn → không', () => {
+  const kho = [tinM('10', '2026-11-03T09:00:00Z', 'k', { anh: anh(1) }), tinM('20', '2026-11-03T10:00:00Z', 'k')]
+  const tinAnh = [
+    tinM('11', '2026-11-03T09:02:00Z', '', { anh: anh(2) }),                       // → 10
+    tinM('12', '2026-11-03T09:20:00Z', '', { anh: anh(1) }),                       // 20 phút → không
+    tinM('21', '2026-11-03T09:58:00Z', '', { anh: anh(1) }),                       // gần 20 hơn 10 → 20
+    tinM('22', '2026-11-03T10:01:00Z', '', { anh: anh(1), ai_id: '999' }),         // người khác → không
+  ]
+  const g = ghepAnh(kho, tinAnh)
+  assert.deepEqual(g.get('10').map((a) => a.tu), ['10', '11', '11'])
+  assert.deepEqual(g.get('20').map((a) => a.tu), ['21'])
+})
+
+test('ghép ảnh: tin chỉ có ảnh mà CÓ chữ kho (là phiếu) thì không coi là ảnh kèm', () => {
+  const g = ghepAnh([tinM('10', '2026-11-03T09:00:00Z', 'k')], [tinM('11', '2026-11-03T09:01:00Z', '3/11 kho xuất\nPre : 1', { anh: anh(1) })])
+  assert.equal(g.get('10'), undefined)
+})

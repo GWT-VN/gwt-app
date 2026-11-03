@@ -35,6 +35,12 @@ Sheet "Kho máy GWT – theo dõi" `1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0
 - Chỉ ghi tin MỚI từ mốc bật. Tồn đầu kỳ chưa chốt → chưa ghi bù 06/08 → 03/11. Ghi bù có chủ đích: `node admin/kho/nx-chay.mjs chay --tu 2026-08-06`.
 - Tắt: `launchctl bootout gui/$(id -u)/com.gwt.bap.khonx`.
 
+## Ảnh kèm tin
+Ảnh trong tin kho + ảnh gửi thành tin riêng của cùng người trong ±15 phút (ghép vào tin kho gần nhất, `nx-so.mjs ghepAnh`) →
+Google Drive (OAuth ai@gwt.vn) `Ảnh kho NX (bot)` [`/TEST` khi chế độ test] `/MM-YYYY/DD-MM-YYYY_<Nhập|Xuất>_<người>_<mã tin>/01.jpg…`;
+link thư mục ghi vào `wh_master.image_folder_url` (mọi dòng của tin) → cột "Ảnh" ở tab Nhật ký / Chờ duyệt. Ảnh gửi SAU lượt ghi
+được up bổ sung ở lượt kế. Đã up gì lưu trong `~/Bots/.state/kho-nx.json` (không up trùng).
+
 ## Chế độ test / thật (`kenh/kho-nx.json`)
 - **03/11/2026 17:30: đang TEST** — đọc kênh **Kho test** `1566765911690575983`, tin của MỌI người, dòng sổ gắn nhãn
   `test_batch = kenh-test` (vẫn hiện trên Sheet / app / tồn để thấy kết quả). Phiên Bắp ở kênh test đã bỏ lệnh ghi kho

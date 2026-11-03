@@ -2,7 +2,7 @@
 // buildRow), để Portal "Duyệt kho", tab Sheet và khu Kho app đọc chung một sổ.
 // Khác kho v2 (anh Dũng chốt 03/11/2026): tên đã học (wh_alias, người đã ghép mã) → TỰ VÀO SỔ (approved). Tên lạ → chờ duyệt
 // kèm gợi ý mã; người duyệt chọn mã 1 lần → học tên → lần sau tự vào. Thuần, không IO.
-import { chuanTen } from '../../shopee/kho-nx-doc.mjs'
+import { chuanTen, tachTin } from '../../shopee/kho-nx-doc.mjs'
 
 /**
  * @param tin   {id, luc, ai, ai_id}
@@ -60,4 +60,26 @@ export function keHoachLuot(trangThai, tin, { kyThuat, daCoTrongSo, tuMs = null 
   const xoa = tuMs == null ? [] : Object.entries(daXuLy)
     .filter(([id, v]) => !v.da_xoa && !conId.has(id) && Date.parse(v.luc) >= tuMs).map(([id]) => id)
   return { moi, sua, xoa }
+}
+
+/**
+ * Ảnh kèm tin kho (thuần). Ảnh trong chính tin + ảnh ở tin RIÊNG (không phải phiếu) của cùng người, gửi trong ±15 phút
+ * — gắn vào tin kho gần nhất. `tinKho`/`tinKhac`: [{id, luc, ai_id, noi_dung, anh: [{url, filename}]}].
+ * Trả Map(id tin kho → [{url, filename, tu: id tin chứa ảnh}]).
+ */
+export function ghepAnh(tinKho, tinKhac, { cuaSoMs = 15 * 60e3 } = {}) {
+  const ra = new Map()
+  const them = (id, a, tu) => { if (!ra.has(id)) ra.set(id, []); ra.get(id).push(...a.map((x) => ({ ...x, tu }))) }
+  for (const k of tinKho) if (k.anh?.length) them(k.id, k.anh, k.id)
+  for (const m of tinKhac) {
+    if (!m.anh?.length || tachTin(m.noi_dung ?? '', { thoiDiemGui: m.luc }).la_phieu) continue
+    let gan = null, dt = Infinity
+    for (const k of tinKho) {
+      if (k.ai_id !== m.ai_id) continue
+      const d = Math.abs(Date.parse(m.luc) - Date.parse(k.luc))
+      if (d <= cuaSoMs && d < dt) { gan = k; dt = d }
+    }
+    if (gan) them(gan.id, m.anh, m.id)
+  }
+  return ra
 }

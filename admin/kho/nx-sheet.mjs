@@ -9,10 +9,10 @@ const GUILD = '1484009253831315456'
 export const TAB_NX = {
   ton: { ten: 'Tồn — Nguyễn Xiển', mau: '#1F4E79', cot: ['Mã', 'Tên', 'Danh mục', 'ĐVT', 'Tổng nhập', 'Tổng xuất', 'Tồn cuối', 'Tồn tối thiểu', 'Cảnh báo', 'Cập nhật gần nhất'],
     rong: [140, 280, 120, 60, 80, 80, 80, 90, 90, 120] },
-  nhat_ky: { ten: 'Nhật ký', mau: '#1F4E79', cot: ['Ngày', 'Nhập/Xuất', 'Mã', 'Tên mã', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Ghi chú', 'Người nhắn', 'Trạng thái', 'Link tin Discord'],
-    rong: [90, 75, 130, 220, 180, 50, 200, 200, 100, 110, 110] },
-  cho_duyet: { ten: 'Chờ duyệt', mau: '#C55A11', cot: ['id', 'Ngày', 'Nhập/Xuất', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Gợi ý mã', 'Gợi ý tên', 'Người nhắn', 'Link tin', 'Mã duyệt (chọn / gõ)', 'Kết quả (bot ghi)'],
-    rong: [50, 90, 75, 200, 50, 180, 130, 220, 100, 80, 260, 220], nhap: 10 },
+  nhat_ky: { ten: 'Nhật ký', mau: '#1F4E79', cot: ['Ngày', 'Nhập/Xuất', 'Mã', 'Tên mã', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Ghi chú', 'Người nhắn', 'Trạng thái', 'Link tin Discord', 'Ảnh'],
+    rong: [90, 75, 130, 220, 180, 50, 200, 200, 100, 110, 110, 90] },
+  cho_duyet: { ten: 'Chờ duyệt', mau: '#C55A11', cot: ['id', 'Ngày', 'Nhập/Xuất', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Gợi ý mã', 'Gợi ý tên', 'Người nhắn', 'Link tin', 'Mã duyệt (chọn / gõ)', 'Kết quả (bot ghi)', 'Ảnh'],
+    rong: [50, 90, 75, 200, 50, 180, 130, 220, 100, 80, 260, 220, 90], nhap: 10 },
   kiem_ke: { ten: 'Kiểm kê', mau: '#C55A11', cot: ['Mã', 'Tên', 'ĐVT', 'Tồn hệ thống', 'SL đếm (gõ)', 'Kết quả (bot ghi)'], rong: [140, 280, 60, 100, 100, 260], nhap: 4 },
   bao_cao: { ten: 'Báo cáo tháng', mau: '#1F4E79', cot: ['Mã', 'Tên', 'ĐVT', 'Đầu kỳ', 'Nhập', 'Xuất', 'Điều chỉnh', 'Cuối kỳ'], rong: [140, 280, 60, 80, 80, 80, 90, 80] },
   danh_muc: { ten: 'Danh mục mã', mau: '#7F7F7F', cot: ['Tên — Mã', 'Mã', 'Tên', 'Danh mục'], rong: [340, 150, 280, 140] },
@@ -34,11 +34,11 @@ export const dongTon = (rows) => [...rows].sort((a, b) => a.internal_code.locale
 export const dongNhatKy = (rows) => [...rows]
   .sort((a, b) => String(b.ngay).localeCompare(String(a.ngay)) || String(b.created_at).localeCompare(String(a.created_at)))
   .map((r) => [ngayVi(r.ngay), r.loai, r.internal_code ?? '', r.name ?? '', r.raw_name ?? '', so(r.qty), r.purpose ?? '', r.note ?? '',
-    r.keeper ?? '', TRANG_THAI[r.review_status] ?? r.review_status ?? '', linkTin(r.discord_msg_id)])
+    r.keeper ?? '', TRANG_THAI[r.review_status] ?? r.review_status ?? '', linkTin(r.discord_msg_id), r.image_folder_url ?? ''])
 
 export const dongChoDuyet = (rows) => [...rows].sort((a, b) => String(a.ngay).localeCompare(String(b.ngay)) || a.id - b.id)
   .map((r) => [r.id, ngayVi(r.ngay), r.loai, r.raw_name ?? '', so(r.qty), r.purpose ?? '', r.suggest_code ?? '', r.suggest_name ?? '',
-    r.keeper ?? '', linkTin(r.discord_msg_id), '', ''])
+    r.keeper ?? '', linkTin(r.discord_msg_id), '', '', r.image_folder_url ?? ''])
 
 export const dongKiemKe = (rows) => [...rows].sort((a, b) => a.internal_code.localeCompare(b.internal_code))
   .map((r) => [r.internal_code, r.name ?? '', r.don_vi ?? '', so(r.ton_cuoi), '', ''])
@@ -99,7 +99,7 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet',
   const maCo = new Set(danhMuc.map((r) => r['Mã nội bộ']))
   const ketQua = { duyet: 0, bo_qua: 0, kiem_ke: 0, loi: [] }
   const ghiKQ = []
-  for (const v of docMaDuyet(thieu.includes(TAB_NX.cho_duyet) ? [] : await get(`${q(TAB_NX.cho_duyet.ten)}!A1:L`), maCo)) {
+  for (const v of docMaDuyet(thieu.includes(TAB_NX.cho_duyet) ? [] : await get(`${q(TAB_NX.cho_duyet.ten)}!A1:M`), maCo)) {
     try {
       if (v.bo_qua) { await db.boQua(v.id); ketQua.bo_qua++ }
       else if (v.ma) { await db.duyet(v.id, v.ma, chuanTen(v.ten)); ketQua.duyet++ }
