@@ -77,3 +77,63 @@ test('role kho_app_doc: gọi được hàm đọc; KHÔNG gọi được hàm g
   await assert.rejects(() => db.query('select * from wh_may'), /permission denied/)
   await db.exec('reset role')
 })
+
+// ---------------------------------------------------------------- sổ SỐ LƯỢNG kho v2 (wh_master) — khu Kho app đọc từ 03/11/2026
+async function dbSo() {
+  const db = await dbMoi({ cheDo: null })                 // sổ số lượng thuần: không mã nào bật chế độ serial
+  await db.exec(`insert into wh_item_meta (internal_code, don_vi, ton_toi_thieu) values ('CTD50NG','Cái',5);`)
+  await db.exec(APP_DOC)
+  const dong = (id, ngay, loai, ma, qty, st = 'approved', ten = ma) => db.query(`insert into wh_master (warehouse,discord_msg_id,line_no,ngay,loai,internal_code,raw_name,qty,keeper,review_status,purpose)
+    values ('NX',$1,1,$2,$3,$4,$5,$6,'Bình',$7,'lý do ' || $1)`, [id, ngay, loai, ma, ten, qty, st])
+  await dong('m1', '2026-10-01', 'Nhập', 'CTD50NG', 6)
+  await dong('m2', '2026-10-20', 'Xuất', 'CTD50NG', 2)
+  await dong('m3', '2026-11-02', 'Xuất', 'CTD50NG', 1)
+  await dong('m4', '2026-11-02', 'Điều chỉnh', 'CTD50NG', -1)
+  await dong('m5', '2026-11-03', 'Nhập', 'CTS10NW', 3)
+  await dong('m6', '2026-11-03', 'Xuất', null, 1, 'need_review', 'Pre')
+  await dong('m7', '2026-11-03', 'Xuất', null, 9, 'rejected', 'Gel')
+  return db
+}
+const fn = async (db, q) => (await doc(db, q))[0].r
+
+test('wh_app_ton: tồn = nhập − xuất + điều chỉnh, CHỈ dòng đã duyệt; cảnh báo dưới tồn tối thiểu; số dòng chờ duyệt', async () => {
+  const db = await dbSo()
+  const r = await fn(db, `select wh_app_ton('{"kho":"NX"}') r`)
+  assert.equal(r.cho_duyet, 1)
+  const c = r.dong.find((x) => x.internal_code === 'CTD50NG')
+  assert.deepEqual([Number(c.tong_nhap), Number(c.tong_xuat), Number(c.dieu_chinh), Number(c.ton), c.don_vi, c.canh_bao], [6, 3, -1, 2, 'Cái', 'sap_het'])
+  assert.equal(Number(r.dong.find((x) => x.internal_code === 'CTS10NW').ton), 3)
+  assert.equal(r.dong.length, 2, 'không tính dòng chờ duyệt / bỏ qua')
+})
+
+test('wh_app_nhat_ky: mới nhất trước, lọc loại / trạng thái / từ khoá / ngày, phân trang', async () => {
+  const db = await dbSo()
+  const tat = await fn(db, `select wh_app_nhat_ky('{"kho":"NX"}') r`)
+  assert.equal(tat.tong, 7); assert.equal(tat.dong[0].ngay, '2026-11-03')
+  assert.equal((await fn(db, `select wh_app_nhat_ky('{"kho":"NX","loai":"Nhập"}') r`)).tong, 2)
+  assert.equal((await fn(db, `select wh_app_nhat_ky('{"kho":"NX","trang_thai":"need_review"}') r`)).dong[0].raw_name, 'Pre')
+  assert.equal((await fn(db, `select wh_app_nhat_ky('{"kho":"NX","tu_khoa":"cts10"}') r`)).tong, 1)
+  assert.equal((await fn(db, `select wh_app_nhat_ky('{"kho":"NX","tu_ngay":"2026-11-01","den_ngay":"2026-11-02"}') r`)).tong, 2)
+  const trang = await fn(db, `select wh_app_nhat_ky('{"kho":"NX","gioi_han":3,"bo_qua":3}') r`)
+  assert.equal(trang.dong.length, 3)
+})
+
+test('wh_app_cho_duyet + wh_app_bao_cao (đầu kỳ / nhập / xuất / điều chỉnh / cuối kỳ của tháng) + wh_app_the_kho (số dư chạy)', async () => {
+  const db = await dbSo()
+  assert.deepEqual((await fn(db, `select wh_app_cho_duyet('{"kho":"NX"}') r`)).map((x) => x.raw_name), ['Pre'])
+  const bc = await fn(db, `select wh_app_bao_cao('{"kho":"NX","thang":"2026-11"}') r`)
+  const c = bc.find((x) => x.internal_code === 'CTD50NG')
+  assert.deepEqual([c.dau_ky, c.nhap, c.xuat, c.dieu_chinh, c.cuoi_ky].map(Number), [4, 0, 1, -1, 2])
+  const tk = await fn(db, `select wh_app_the_kho('{"kho":"NX","ma":"CTD50NG"}') r`)
+  assert.equal(tk.ten, 'Máy lọc nước GE CTD50')
+  assert.deepEqual(tk.dong.map((x) => Number(x.so_du)), [6, 4, 3, 2])
+})
+
+test('role kho_app_doc gọi được các hàm sổ số lượng; vẫn không đọc thẳng bảng', async () => {
+  const db = await dbSo()
+  await db.exec('set role kho_app_doc')
+  for (const q of [`select wh_app_ton('{}')`, `select wh_app_nhat_ky('{}')`, `select wh_app_cho_duyet('{}')`, `select wh_app_bao_cao('{"thang":"2026-11"}')`,
+    `select wh_app_the_kho('{"ma":"CTD50NG"}')`]) await db.query(q)
+  await assert.rejects(() => db.query('select * from wh_master'), /permission denied/)
+  await db.exec('reset role')
+})

@@ -65,6 +65,9 @@ create table public.wh_master (
   unique (discord_msg_id, line_no)
 );
 
+-- Thuộc tính vật tư kho v2 (đơn vị, tồn tối thiểu…) — có trên live (Portal "Định mức & BOM").
+create table public.wh_item_meta (internal_code text primary key, don_vi text, ton_toi_thieu numeric, gia_tieu_chuan numeric, nhom text, active boolean default true);
+
 create table public.wh_alias (
   id            bigserial primary key,
   raw_norm      text not null unique,
