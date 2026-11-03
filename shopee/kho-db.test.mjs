@@ -266,14 +266,14 @@ test('quyền + cấu hình mã: chỉ quản trị xác nhận, có nhật ký 
 test('luật repo Masterdata: mọi bảng mới có created_at/updated_at + trigger set_updated_at (CI smoke 7a); RLS bật', async () => {
   const db = await dbMoi()
   const thieu = await doc(db, `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where c.relkind = 'r' and n.nspname = 'public' and c.relname like 'wh\\_%' and c.relname not in ('wh_master','wh_alias')
+    where c.relkind = 'r' and n.nspname = 'public' and c.relname like 'wh\\_%' and c.relname not in ('wh_master','wh_alias','wh_item_meta')
       and (not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'created_at' and not a.attisdropped)
         or not exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'updated_at' and not a.attisdropped)
         or not exists (select 1 from pg_trigger tg join pg_proc f on f.oid = tg.tgfoid where tg.tgrelid = c.oid and not tg.tgisinternal
                        and (tg.tgtype::int & 16) = 16 and f.proname = 'set_updated_at')
         or not c.relrowsecurity)`)
   assert.deepEqual(thieu, [])
-  assert.equal((await doc(db, `select count(*)::int n from pg_class where relname like 'wh\\_%' and relkind = 'r'`))[0].n, 14)
+  assert.equal((await doc(db, `select count(*)::int n from pg_class where relname like 'wh\\_%' and relkind = 'r'`))[0].n, 15, '12 bảng mới + 3 bảng kho v2 có sẵn trên live (wh_master, wh_alias, wh_item_meta)')
 })
 
 test('không xoá vật lý: bỏ dòng kiểm kê nháp = xoá mềm; tắt serial cho mã = che_do tat', async () => {
