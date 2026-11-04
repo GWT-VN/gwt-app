@@ -24,3 +24,4 @@ admin/bot/mcp.json
 admin/bo-may/**/tmp/
 admin/**/token.json
 admin/**/credentials.json
+admin/bo-may/token-script.json
