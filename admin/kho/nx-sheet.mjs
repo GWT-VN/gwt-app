@@ -3,7 +3,14 @@
 // ĐỌC + ÁP các ô đó trước (duyệt mã → học tên gọi; kiểm kê → bút toán Điều chỉnh), rồi mới ghi lại bảng.
 // Dựng dòng = hàm thuần (test); dongBoSheet() = IO (Sheets + REST Supabase truyền vào).
 
+import { createHash } from 'node:crypto'
+
 export const KENH_NX = '1484056527173062737'
+/** Dấu vân tay nội dung một tab (tiêu đề + dòng) — giống lần trước thì KHÔNG ghi lại tab đó (tiết kiệm lượt ghi Google, chạy được mỗi ~20 giây). */
+export const dauTab = (t) => createHash('sha1').update(JSON.stringify([t.cot, t.dong, t.tieu_de ?? null])).digest('hex').slice(0, 16)
+/** Tab nào cần ghi lại: nội dung đổi, tab mới, tab vừa có ô người dùng gõ được xử lý (phải xoá ô đó), hoặc ép ghi toàn bộ. */
+export const tabCanGhi = (tabs, dauCu = {}, { ep = false, buoc = new Set() } = {}) =>
+  new Set(tabs.filter((t) => ep || buoc.has(t.ten) || dauCu[t.ten] !== dauTab(t)).map((t) => t.ten))
 const GUILD = '1484009253831315456'
 
 // Cột "Sửa bởi (tự ghi)": script gắn trong Sheet (admin/kho/sheet-dong-dau.gs) tự đóng dấu "email · giờ" khi ai sửa ô trên dòng đó.
@@ -202,7 +209,7 @@ const THU_TU = ['📘 Hướng dẫn', 'ton', 'NHAT_KY', 'cho_duyet', 'kiem_ke',
  *        sua(id, sua, nguoi), huy(id, lyDo, nguoi), lichSuSua()}. `dot3` = DB đã có hàm sửa hai chiều (bật sửa ở Nhật ký + tab Lịch sử sửa).
  * `anhChup` = ảnh chụp Nhật ký lần ghi trước (để biết ô nào người dùng sửa). Trả tóm tắt + `anh_chup` mới.
  */
-export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, serial = null, dot3 = false, anhChup = {} }) {
+export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, serial = null, dot3 = false, anhChup = {}, dauCu = {}, epGhi = false }) {
   KENH_LINK = kenh
   const get = async (r) => (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: r })).data.values ?? []
   const docMeta = async () => (await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title,index))' })).data.sheets.map((s) => s.properties)
@@ -218,9 +225,10 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   const danhMuc = await db.danhMuc()
   const maCo = new Set(danhMuc.map((r) => r['Mã nội bộ']))
   const ketQua = { duyet: 0, bo_qua: 0, kiem_ke: 0, loi: [] }
-  const ghiKQ = []
+  const ghiKQ = [], buoc = new Set()   // buoc: tab vừa có ô người dùng gõ được xử lý → bắt buộc ghi lại (xoá ô đã áp)
   for (const v of docMaDuyet(thieu.includes(TAB_NX.cho_duyet) ? [] : await get(`${q(TAB_NX.cho_duyet.ten)}!A1:N`), maCo)) {
     try {
+      buoc.add(TAB_NX.cho_duyet.ten)
       if (v.bo_qua) { await db.boQua(v.id, v.nguoi); ketQua.bo_qua++ }
       else if (v.ma) { await db.duyet(v.id, v.ma, chuanTen(v.ten), v.nguoi); ketQua.duyet++ }
       else { ketQua.loi.push(`Chờ duyệt dòng ${v.hang}: ${v.loi}`); ghiKQ.push({ range: `${q(TAB_NX.cho_duyet.ten)}!L${v.hang}`, values: [[`❌ ${v.loi}`]] }) }
@@ -228,6 +236,7 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   }
   const dem = docSoDem(thieu.includes(TAB_NX.kiem_ke) ? [] : await get(`${q(TAB_NX.kiem_ke.ten)}!A1:G`))
   const demHop = dem.filter((d) => maCo.has(d.ma))
+  if (demHop.length) buoc.add(TAB_NX.kiem_ke.ten)
   for (const ai of [...new Set(demHop.map((d) => d.nguoi))]) {          // mỗi người một lượt (lịch sử ghi đúng người)
     const cua = demHop.filter((d) => d.nguoi === ai)
     try { await db.kiemKe(cua.map((d) => ({ internal_code: d.ma, so_dem: d.so_dem })), ai); ketQua.kiem_ke += cua.length }
@@ -240,6 +249,7 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
     for (const p of meta.filter((x) => LA_TAB_NHAT_KY.test(x.title))) {
       const vals = (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: `${q(p.title)}!A1:O`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []
       for (const v of docSuaNhatKy(p.title, vals, anhChup, maCo)) {
+        buoc.add(p.title)   // sửa đúng hay sai đều ghi lại tab (sai → trả ô về giá trị trong sổ + báo ❌)
         try {
           if (v.loi) throw new Error(v.loi)
           if (v.huy) { await db.huy(v.id, v.huy, v.nguoi); ketQua.huy++ } else { await db.sua(v.id, v.sua, v.nguoi); ketQua.sua++ }
@@ -269,29 +279,35 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   if (rqTab.length) { await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rqTab } }); meta = await docMeta() }
   const tabs = [...Object.entries(TAB_NX).map(([k, t]) => ({ k, ...t, dong: data[k] })),
     ...nk.map((t) => ({ k: 'nhat_ky', ...NHAT_KY, ten: t.ten, dong: t.dong, tieu_de: t.tieu_de })), ...tabSerial]
-  for (const t of tabs) {
+  const moiTao = new Set(rqTab.filter((r) => r.addSheet).map((r) => r.addSheet.properties.title))
+  const canGhi = tabCanGhi(tabs, dauCu, { ep: epGhi, buoc: new Set([...buoc, ...moiTao]) })
+  const dauMoi = Object.fromEntries(tabs.map((t) => [t.ten, dauTab(t)]))
+  if (!canGhi.size && !ghiKQ.length) {          // không có gì đổi → không ghi gì lên Google
+    return { ...ketQua, ghi: [], dong: {}, anh_chup: anhChupNhatKy(tabs.filter((t) => t.k === 'nhat_ky')), dau: dauMoi }
+  }
+  for (const t of tabs.filter((x) => canGhi.has(x.ten))) {
     await api.spreadsheets.values.clear({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1:Z` })
     await api.spreadsheets.values.update({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1`, valueInputOption: 'RAW',
       requestBody: { values: [t.cot, ...(t.dong.length ? t.dong : [[t.k === 'cho_duyet' ? '(không có dòng nào chờ duyệt)' : '(chưa có dữ liệu)']])] } })
   }
-  for (const t of tabs.filter((x) => x.k === 'nhat_ky')) t.dong.forEach((r, i) => {
+  for (const t of tabs.filter((x) => x.k === 'nhat_ky' && canGhi.has(x.ten))) t.dong.forEach((r, i) => {
     if (loiDong.has(String(r[NK.id]))) ghiKQ.push({ range: `${q(t.ten)}!N${i + 2}`, values: [[`❌ ${loiDong.get(String(r[NK.id]))} — sửa lại ô cho đúng`]] })
   })
   if (ghiKQ.length) await api.spreadsheets.values.batchUpdate({ spreadsheetId: sheetId, requestBody: { valueInputOption: 'RAW', data: ghiKQ } })
 
   // 3) Định dạng (chạy lại được: đặt lại toàn bộ thuộc tính mỗi lượt).
   const full = await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title),bandedRanges(bandedRangeId),protectedRanges(protectedRangeId,description))' })
-  const rq = []
+  const rq = [], daGhi = tabs.filter((t) => canGhi.has(t.ten))
   for (const s of full.data.sheets) {
     // Chống tràn chữ cả ở các tab bot không dựng lại (Hướng dẫn, Ghép tên gọi, Xem trước bot): xuống dòng trong ô.
-    if (['📘 Hướng dẫn', 'Ghép tên gọi', 'Xem trước bot'].includes(s.properties.title))
+    if (epGhi && ['📘 Hướng dẫn', 'Ghép tên gọi', 'Xem trước bot'].includes(s.properties.title))
       rq.push({ repeatCell: { range: { sheetId: s.properties.sheetId }, cell: { userEnteredFormat: { wrapStrategy: 'WRAP', verticalAlignment: 'TOP' } },
         fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)' } })
-    if (!tabs.some((t) => t.ten === s.properties.title)) continue
+    if (!daGhi.some((t) => t.ten === s.properties.title)) continue
     for (const b of s.bandedRanges ?? []) rq.push({ deleteBanding: { bandedRangeId: b.bandedRangeId } })
     for (const p of s.protectedRanges ?? []) if (p.description === 'kho-nx: chỉ xem') rq.push({ deleteProtectedRange: { protectedRangeId: p.protectedRangeId } })
   }
-  for (const t of tabs) {
+  for (const t of daGhi) {
     const k = t.k, sid = id(t), n = t.cot.length, mau = rgb(t.mau)
     rq.push(
       { updateSheetProperties: { properties: { sheetId: sid, tabColor: mau, gridProperties: { frozenRowCount: 1, frozenColumnCount: k === 'cho_duyet' || k === 'nhat_ky' ? 0 : 1   /* Nhật ký: gộp ô dòng ngày — không gộp qua cột cố định được */ } },
@@ -341,14 +357,15 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
     }
   }
   // Ô "Mã duyệt": chọn từ tab Danh mục mã (vẫn gõ tay được); cột id ẩn.
-  rq.push({ setDataValidation: { range: { sheetId: id(TAB_NX.cho_duyet), startRowIndex: 1, endRowIndex: 1000, startColumnIndex: 10, endColumnIndex: 11 },
+  if (canGhi.has(TAB_NX.cho_duyet.ten)) rq.push({ setDataValidation: { range: { sheetId: id(TAB_NX.cho_duyet), startRowIndex: 1, endRowIndex: 1000, startColumnIndex: 10, endColumnIndex: 11 },
     rule: { condition: { type: 'ONE_OF_RANGE', values: [{ userEnteredValue: `=${q(TAB_NX.danh_muc.ten)}!$A$2:$A` }] }, strict: false, showCustomUi: true,
       inputMessage: 'Chọn "Tên — Mã" hoặc gõ mã. Gõ BỎ QUA nếu không phải hàng kho.' } } })
-  rq.push({ updateDimensionProperties: { range: { sheetId: id(TAB_NX.cho_duyet), dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } })
+  if (canGhi.has(TAB_NX.cho_duyet.ten)) rq.push({ updateDimensionProperties: { range: { sheetId: id(TAB_NX.cho_duyet), dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } })
   // Thứ tự tab: Hướng dẫn → sổ → Ghép tên gọi → Xem trước bot → Danh mục mã.
-  THU_TU.flatMap((k) => (k === 'NHAT_KY' ? nk.map((t) => t.ten) : [TAB_NX[k]?.ten ?? k]))
+  if (epGhi || moiTao.size || rqTab.length) THU_TU.flatMap((k) => (k === 'NHAT_KY' ? nk.map((t) => t.ten) : [TAB_NX[k]?.ten ?? k]))
     .map((ten) => meta.find((x) => x.title === ten)).filter(Boolean)
     .forEach((p, i) => rq.push({ updateSheetProperties: { properties: { sheetId: p.sheetId, index: i }, fields: 'index' } }))
-  await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rq } })
-  return { ...ketQua, dong: Object.fromEntries(tabs.map((t) => [t.ten, t.dong.length])), anh_chup: anhChupNhatKy(tabs.filter((t) => t.k === 'nhat_ky')) }
+  if (rq.length) await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rq } })
+  return { ...ketQua, ghi: daGhi.map((t) => t.ten), dong: Object.fromEntries(daGhi.map((t) => [t.ten, t.dong.length])),
+    anh_chup: anhChupNhatKy(tabs.filter((t) => t.k === 'nhat_ky')), dau: dauMoi }
 }
