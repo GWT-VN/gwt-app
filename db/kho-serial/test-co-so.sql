@@ -71,7 +71,12 @@ create table public.wh_item_meta (internal_code text primary key, don_vi text, t
 create table public.wh_alias (
   id            bigserial primary key,
   raw_norm      text not null unique,
-  internal_code text not null references public.catalog_item("Mã nội bộ")
+  internal_code text not null references public.catalog_item("Mã nội bộ"),
+  source        text not null default 'seed',          -- khớp DB live (04/11/2026)
+  created_by    text,
+  raw_display   text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
 );
 
 -- Mô phỏng luồng duyệt kho v2 (approve_wh_movement đặt review_status='approved') để test trigger chặn tính đôi.

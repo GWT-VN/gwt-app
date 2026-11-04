@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -32,7 +32,7 @@ test('Chờ duyệt: cột A = id (khoá), ô "Mã duyệt" để trống cho ng
 })
 
 test('Kiểm kê + Báo cáo + Danh mục mã', () => {
-  assert.deepEqual(dongKiemKe([{ internal_code: 'A', name: 'Aa', don_vi: 'Cái', ton_cuoi: '3' }]), [['A', 'Aa', 'Cái', 3, '', '']])
+  assert.deepEqual(dongKiemKe([{ internal_code: 'A', name: 'Aa', don_vi: 'Cái', ton_cuoi: '3' }]), [['A', 'Aa', 'Cái', 3, '', '', '']])
   assert.deepEqual(dongBaoCao([{ internal_code: 'A', name: 'Aa', don_vi: null, dau_ky: '1', nhap: '2', xuat: '1', dieu_chinh: '0', cuoi_ky: '2' }]), [['A', 'Aa', '', 1, 2, 1, 0, 2]])
   assert.deepEqual(dongDanhMuc([{ 'Mã nội bộ': 'PRE', 'Tên ngắn gọn (đề xuất)': 'Lõi pre', 'Danh mục cấp 2': 'Filter' }]), [['Lõi pre — PRE', 'PRE', 'Lõi pre', 'Filter']])
 })
@@ -41,7 +41,7 @@ test('đọc ô "Mã duyệt": "Tên — Mã" hoặc mã gõ tay; "BỎ QUA" = t
   const ma = new Set(['GTEP-50A01-G', 'GASDEN'])
   const r = docMaDuyet([
     ['id', 'Ngày', '', '', '', '', '', '', '', '', 'Mã duyệt', 'Kết quả'],
-    [42, '', '', 'Pre', '', '', '', '', '', '', 'Tiền lọc GE — GTEP-50A01-G', ''],
+    [42, '', '', 'Pre', '', '', '', '', '', '', 'Tiền lọc GE — GTEP-50A01-G', '', '', 'hien@gwt.vn · 04/11 14:02'],
     [43, '', '', 'Gas đen', '', '', '', '', '', '', 'gasden', ''],
     [44, '', '', 'Gel', '', '', '', '', '', '', 'bỏ qua', ''],
     [45, '', '', 'X', '', '', '', '', '', '', 'MA-LA', ''],
@@ -49,14 +49,14 @@ test('đọc ô "Mã duyệt": "Tên — Mã" hoặc mã gõ tay; "BỎ QUA" = t
     [47, '', '', 'Z', '', '', '', '', '', '', 'GASDEN', '✅ đã duyệt'],
   ], ma)
   assert.deepEqual(r, [
-    { id: 42, ten: 'Pre', ma: 'GTEP-50A01-G', hang: 2 }, { id: 43, ten: 'Gas đen', ma: 'GASDEN', hang: 3 },
-    { id: 44, ten: 'Gel', bo_qua: true, hang: 4 }, { id: 45, ten: 'X', loi: 'Mã "MA-LA" không có trong danh mục', hang: 5 },
+    { id: 42, ten: 'Pre', ma: 'GTEP-50A01-G', hang: 2, nguoi: 'hien@gwt.vn' }, { id: 43, ten: 'Gas đen', ma: 'GASDEN', hang: 3, nguoi: 'sheet (không rõ người)' },
+    { id: 44, ten: 'Gel', bo_qua: true, hang: 4, nguoi: 'sheet (không rõ người)' }, { id: 45, ten: 'X', loi: 'Mã "MA-LA" không có trong danh mục', hang: 5, nguoi: 'sheet (không rõ người)' },
   ])
 })
 
 test('đọc "SL đếm" ở Kiểm kê: chỉ ô có số (≥ 0)', () => {
   assert.deepEqual(docSoDem([['Mã', 'Tên', 'ĐVT', 'Tồn hệ thống', 'SL đếm', 'Kết quả'], ['A', '', '', 3, '2', ''], ['B', '', '', 1, '', ''], ['C', '', '', 0, 'abc', ''], ['D', '', '', 5, '0', '']]),
-    [{ ma: 'A', so_dem: 2, hang: 2 }, { ma: 'D', so_dem: 0, hang: 5 }])
+    [{ ma: 'A', so_dem: 2, hang: 2, nguoi: 'sheet (không rõ người)' }, { ma: 'D', so_dem: 0, hang: 5, nguoi: 'sheet (không rõ người)' }])
 })
 
 test('Nhật ký tách theo tháng: tháng mới nhất trước; trong tháng gom theo NGÀY (mới nhất trước), mỗi ngày một dòng tiêu đề đếm nhập/xuất', () => {
@@ -98,4 +98,27 @@ test('link gọn: URL → nhãn ngắn có link; ô không phải URL giữ nguy
     { chu: 'Tình trạng CTS10: thiếu gas', anh: 'https://drive.google.com/a' })
   const [r] = dongLichSuMay([{ luc: '2026-11-04T02:24:08Z', serial: 'F1', su_kien: 'tinh_trang', ghi_chu: 'x · Ảnh/video: https://drive.google.com/a', boi: 'bot-kho:A', discord_msg_id: '1567363793040842913' }])
   assert.equal(r[4], 'x'); assert.equal(r[7], 'https://drive.google.com/a')
+})
+
+test('Nhật ký sửa trên Sheet: so với ảnh chụp lần ghi trước → sửa đúng trường; huỷ có lý do; lỗi rõ ràng; dòng tiêu đề / không đổi → bỏ', () => {
+  const dong = (id, x = {}) => { const r = ['03/11/2026', 'Xuất', 'CTD50NG', 'Máy CTD50', 'ctd50', 2, 'ship vtp', '', 'A', 'đã vào sổ', '', '', '', '', id]; for (const [k, v] of Object.entries(x)) r[NK[k]] = v; return r }
+  const anh = anhChupNhatKy([{ dong: [dong(1), dong(2), dong(3), dong(4), dong(5), ['📅 03/11/2026 · 0 nhập · 5 xuất', ...Array(14).fill('')]] }])
+  assert.deepEqual(Object.keys(anh), ['1', '2', '3', '4', '5'])
+  const vals = [NK, dong(1, { sl: 3, ly_do: 'ship vtp HN', sua_boi: 'hien@gwt.vn · 04/11 14:02' }), dong(2, { huy: 'nhắn trùng' }),
+    dong(3, { ngay: '4/11/2026', loai: 'nhập', ma: 'Lõi PP — LX-PP-003' }), dong(4, { sl: 'abc', ma: 'KHONGCO' }), dong(5)]
+  const r = docSuaNhatKy('Nhật ký 11/2026', vals, anh, new Set(['CTD50NG', 'LX-PP-003']))
+  assert.deepEqual(r.map(({ tab, ...x }) => x), [
+    { id: 1, nguoi: 'hien@gwt.vn', hang: 2, sua: { qty: 3, purpose: 'ship vtp HN' } },
+    { id: 2, nguoi: 'sheet (không rõ người)', hang: 3, huy: 'nhắn trùng' },
+    { id: 3, nguoi: 'sheet (không rõ người)', hang: 4, sua: { ngay: '2026-11-04', loai: 'Nhập', internal_code: 'LX-PP-003' } },
+    { id: 4, nguoi: 'sheet (không rõ người)', hang: 5, loi: 'Mã "KHONGCO" không có trong danh mục; SL "abc" không hợp lệ' },
+  ])
+})
+
+test('Lịch sử sửa: trước → sau dễ đọc, bỏ trường không đổi; nhãn hành động / nguồn tiếng Việt', () => {
+  assert.equal(truocSau({ qty: 5, purpose: null }, { qty: 4, purpose: 'hàng về' }), 'SL: 5 → 4; lý do: (trống) → hàng về')
+  assert.equal(truocSau({ internal_code: 'A', ton: 4 }, { internal_code: 'A', so_dem: 2, chenh: -2 }), 'tồn sổ: 4; đếm: 2; chênh: -2')
+  const [r] = dongLichSuSua([{ luc: '2026-11-04T07:02:00Z', hanh_dong: 'sua', nguon: 'sheet', nguoi: 'hien@gwt.vn', dong_id: '12', internal_code: 'CTD50NG',
+    raw_name: 'ctd50', truoc: { qty: 5 }, sau: { qty: 4 }, ly_do: 'sua' }])
+  assert.deepEqual(r, ['04/11/2026, 14:02', 'Sửa', 'Sheet', 'hien@gwt.vn', '12', 'CTD50NG', 'ctd50', 'SL: 5 → 4', ''])
 })
