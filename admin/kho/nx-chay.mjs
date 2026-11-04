@@ -24,7 +24,8 @@ export const KY_THUAT = new Set(['592039352138203139', '1484044185479811234'])  
 export function cauHinhNX(file = fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url))) {
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { che_do: 'that' }
   const chung = { dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
-  if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test' }
+  // test_tin_bot (CHỈ chế độ test): đọc cả tin do CHÍNH Bắp gửi — để tự chạy kịch bản kiểm thử (gửi / sửa / xoá tin qua API). Tắt sau khi test.
+  if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test', testTinBot: !!c.test_tin_bot }
   return { ...chung, cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
 }
 export const SHEET_NX = '1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0'
@@ -243,6 +244,11 @@ async function dongBoSheetCoAnh({ api, db, ch, serial = null, epGhi = false }) {
 }
 const docTT = () => (existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : null)
 const ghiTT = (tt) => { mkdirSync(dirname(FILE_TT), { recursive: true }); writeFileSync(`${FILE_TT}.tmp`, JSON.stringify(tt, null, 1)); renameSync(`${FILE_TT}.tmp`, FILE_TT) }
+let ID_BOT = null
+async function layIdBot(token) {
+  if (!ID_BOT) ID_BOT = (await (await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${token}` } })).json()).id
+  return ID_BOT
+}
 async function bieuTuong(token, id, them, bo, kenh = KENH_NX) {
   const u = (e) => `https://discord.com/api/v10/channels/${kenh}/messages/${id}/reactions/${encodeURIComponent(e)}/@me`
   const h = { Authorization: `Bot ${token}` }
@@ -273,11 +279,17 @@ async function chay({ tu }) {
     if (!tenMa.has(v.ma)) { kq.loi.push(`Ghép tên gọi: mã "${v.ma}" không có trong danh mục`); continue }
     if (daHoc.get(k) !== v.ma) { await db.hocTen(k, v.ma); daHoc.set(k, v.ma); kq.hoc_ten++ }
   }
-  const tenGoi = new Map([...daHoc].map(([k, ma]) => [k, { ma, ten: tenMa.get(ma) }]))
+  // Tên gọi đã học + CHÍNH MÃ NỘI BỘ (anh em gõ đúng mã, vd "CTS10NB : 1" → nhận luôn, không bắt duyệt). Tên đã học ưu tiên.
+  const tenGoi = new Map([...[...tenMa.keys()].filter(Boolean).map((ma) => [chuanTen(ma), { ma, ten: tenMa.get(ma) }]),
+    ...[...daHoc].map(([k, ma]) => [k, { ma, ten: tenMa.get(ma) }])])
 
   // 2) Đọc kênh, lập kế hoạch.
   const tuMs = Math.max(Date.parse(tt.bat_dau), Date.now() - CUA_SO_MS)
   const tin = await docKenh(token, { tuMs, kenh: ch.kenh })
+  if (ch.testTinBot) {                                   // kiểm thử tự động: tin của chính Bắp coi như tin người
+    const toi = await layIdBot(token)
+    for (const m of tin) if (m.bot && m.ai_id === toi) m.bot = false
+  }
   const k = keHoachLuot(tt, tin, { kyThuat: ch.kyThuat, daCoTrongSo: await db.daCoTrongSo(), tuMs })
   const goiY = new Map()
   // Ảnh: tin kho (đã ghi + sắp ghi) trong cửa sổ đọc ↔ ảnh trong tin / tin chỉ-ảnh kề bên của cùng người.

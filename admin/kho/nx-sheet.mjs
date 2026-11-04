@@ -143,7 +143,10 @@ export function docSoDem(values) {
 }
 
 /** Ô "Sửa bởi (tự ghi)" = "email · dd/mm hh:mm" → email; trống → 'sheet (không rõ người)'. */
-export const nguoiSua = (o) => String(o ?? '').split(' · ')[0].trim() || 'sheet (không rõ người)'
+export const nguoiSua = (o) => {
+  const t = String(o ?? '').split(' · ')[0].trim()
+  return !t || t.startsWith('❌') ? 'sheet (không rõ người)' : t     // ô đang chứa lời báo lỗi của bot → không phải tên người
+}
 
 const LOAI = { nhap: 'Nhập', 'nhập': 'Nhập', xuat: 'Xuất', 'xuất': 'Xuất', 'dieu chinh': 'Điều chỉnh', 'điều chỉnh': 'Điều chỉnh' }
 const chuoi = (x) => String(x ?? '').trim()
@@ -225,8 +228,14 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   const danhMuc = await db.danhMuc()
   const maCo = new Set(danhMuc.map((r) => r['Mã nội bộ']))
   const ketQua = { duyet: 0, bo_qua: 0, kiem_ke: 0, loi: [] }
-  const ghiKQ = [], buoc = new Set()   // buoc: tab vừa có ô người dùng gõ được xử lý → bắt buộc ghi lại (xoá ô đã áp)
-  for (const v of docMaDuyet(thieu.includes(TAB_NX.cho_duyet) ? [] : await get(`${q(TAB_NX.cho_duyet.ten)}!A1:N`), maCo)) {
+  const ghiKQ = [], buoc = new Set()
+  // Ảnh chụp các tab có ô người gõ, đọc LÚC ĐẦU lượt — trước khi ghi đè, đọc lại: khác → có người vừa gõ trong lúc bot chạy → KHÔNG ghi đè
+  // tab đó lượt này (lượt sau ~20 giây xử lý ô vừa gõ). Lỗi 04/11: gõ "Mã duyệt" đúng lúc bot đang chạy → ô bị xoá mất.
+  const docLuc = new Map(), VUNG_GO = { [TAB_NX.cho_duyet.ten]: 'A1:N', [TAB_NX.kiem_ke.ten]: 'A1:G' }
+  const docVung = async (ten, vung, tho = false) => (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: `${q(ten)}!${vung}`,
+    ...(tho ? { valueRenderOption: 'UNFORMATTED_VALUE' } : {}) })).data.values ?? []   // buoc: tab vừa có ô người dùng gõ được xử lý → bắt buộc ghi lại (xoá ô đã áp)
+  const vCho = thieu.includes(TAB_NX.cho_duyet) ? [] : await docVung(TAB_NX.cho_duyet.ten, 'A1:N'); docLuc.set(TAB_NX.cho_duyet.ten, JSON.stringify(vCho))
+  for (const v of docMaDuyet(vCho, maCo)) {
     try {
       buoc.add(TAB_NX.cho_duyet.ten)
       if (v.bo_qua) { await db.boQua(v.id, v.nguoi); ketQua.bo_qua++ }
@@ -234,7 +243,8 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
       else { ketQua.loi.push(`Chờ duyệt dòng ${v.hang}: ${v.loi}`); ghiKQ.push({ range: `${q(TAB_NX.cho_duyet.ten)}!L${v.hang}`, values: [[`❌ ${v.loi}`]] }) }
     } catch (e) { ketQua.loi.push(`Chờ duyệt dòng ${v.hang}: ${String(e.message).slice(0, 120)}`) }
   }
-  const dem = docSoDem(thieu.includes(TAB_NX.kiem_ke) ? [] : await get(`${q(TAB_NX.kiem_ke.ten)}!A1:G`))
+  const vKk = thieu.includes(TAB_NX.kiem_ke) ? [] : await docVung(TAB_NX.kiem_ke.ten, 'A1:G'); docLuc.set(TAB_NX.kiem_ke.ten, JSON.stringify(vKk))
+  const dem = docSoDem(vKk)
   const demHop = dem.filter((d) => maCo.has(d.ma))
   if (demHop.length) buoc.add(TAB_NX.kiem_ke.ten)
   for (const ai of [...new Set(demHop.map((d) => d.nguoi))]) {          // mỗi người một lượt (lịch sử ghi đúng người)
@@ -247,7 +257,7 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   ketQua.sua = 0; ketQua.huy = 0
   if (dot3) {
     for (const p of meta.filter((x) => LA_TAB_NHAT_KY.test(x.title))) {
-      const vals = (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: `${q(p.title)}!A1:O`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []
+      const vals = await docVung(p.title, 'A1:O', true); docLuc.set(p.title, JSON.stringify(vals)); VUNG_GO[p.title] = 'A1:O'
       for (const v of docSuaNhatKy(p.title, vals, anhChup, maCo)) {
         buoc.add(p.title)   // sửa đúng hay sai đều ghi lại tab (sai → trả ô về giá trị trong sổ + báo ❌)
         try {
@@ -282,6 +292,12 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   const moiTao = new Set(rqTab.filter((r) => r.addSheet).map((r) => r.addSheet.properties.title))
   const canGhi = tabCanGhi(tabs, dauCu, { ep: epGhi, buoc: new Set([...buoc, ...moiTao]) })
   const dauMoi = Object.fromEntries(tabs.map((t) => [t.ten, dauTab(t)]))
+  ketQua.hoan = []
+  for (const ten of [...canGhi]) {
+    if (!docLuc.has(ten)) continue
+    const lai = await docVung(ten, VUNG_GO[ten], /^Nhật ký/.test(ten))
+    if (JSON.stringify(lai) !== docLuc.get(ten)) { canGhi.delete(ten); dauMoi[ten] = dauCu[ten] ?? ''; ketQua.hoan.push(ten) }   // ai vừa gõ → để lượt sau
+  }
   if (!canGhi.size && !ghiKQ.length) {          // không có gì đổi → không ghi gì lên Google
     return { ...ketQua, ghi: [], dong: {}, anh_chup: anhChupNhatKy(tabs.filter((t) => t.k === 'nhat_ky')), dau: dauMoi }
   }

@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK, dauTab, tabCanGhi } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK, dauTab, tabCanGhi, nguoiSua } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -131,4 +131,10 @@ test('chỉ ghi tab có thay đổi: nội dung giống lần trước → bỏ;
   assert.deepEqual([...tabCanGhi([a, b], cu, { buoc: new Set(['Chờ duyệt']) })], ['Chờ duyệt'])
   assert.deepEqual([...tabCanGhi([a, b], cu, { ep: true })], ['Tồn', 'Chờ duyệt'])
   assert.deepEqual([...tabCanGhi([a, b], {})], ['Tồn', 'Chờ duyệt'], 'chưa có dấu (lần đầu) → ghi hết')
+})
+
+test('người sửa: lấy email trong dấu; ô trống hoặc đang chứa lời báo ❌ của bot → không rõ người', () => {
+  assert.equal(nguoiSua('hien@gwt.vn · 04/11 14:02'), 'hien@gwt.vn')
+  assert.equal(nguoiSua('❌ Mã "ABC" không có trong danh mục — sửa lại ô cho đúng'), 'sheet (không rõ người)')
+  assert.equal(nguoiSua(''), 'sheet (không rõ người)')
 })
