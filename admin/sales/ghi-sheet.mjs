@@ -66,7 +66,8 @@ export function phang(o) {
     const v = o[k]
     truong[k] = kieu === 'd' ? ngaySerial(v) : kieu === 'b' ? !!v : kieu === 'n' ? so(v) : (v ?? '')
   }
-  truong.note = [o.note, `[App] nhập bởi ${o.created_by || '?'}`].filter(Boolean).join(' · ')
+  const ghiChu = String(o.note ?? '').split(' · ').filter((x) => x.trim() && !/^\[App\] (nhập bởi|Đã xoá trên app)/.test(x.trim())).join(' · ')
+  truong.note = [ghiChu, `[App] nhập bởi ${o.created_by || '?'}`].filter(Boolean).join(' · ')
   truong.qua_tang = [o.qua_tang, ...quaChu].filter(Boolean).join(' · ')
   const dong = (o.items ?? []).filter((i) => !(i.is_gift && !laMaSp(i.internal_code))).map((i) => ({
     ma: i.internal_code ?? '', sl: so(i.quantity), gia: so(i.unit_price_vat),

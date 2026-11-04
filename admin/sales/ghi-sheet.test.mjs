@@ -141,3 +141,7 @@ test('oNgay: chỉ ô ngày có số mới đặt định dạng', async () => {
   const data = [{ range: "'DON_POE'!A5:C5", values: [['X', 46316, '']] }, { range: "'DON_POE'!H5:H5", values: [[46330]] }]
   assert.deepEqual(oNgay(data, new Set([1, 2, 7])), [['DON_POE', 5, 1], ['DON_POE', 5, 7]])
 })
+
+test('ghi chú đã có dấu [App] (form nạp từ Sheet) → không nhân đôi dấu', () => {
+  assert.equal(phang(don({ note: 'giao sáng · [App] nhập bởi hien@gwt.vn' })).truong.note, 'giao sáng · [App] nhập bởi hien@gwt.vn')
+})
