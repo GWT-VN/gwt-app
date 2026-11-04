@@ -64,7 +64,7 @@ const so = (x) => (x == null || x === '' ? '' : Number(x))
 const ngayVi = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
 let KENH_LINK = KENH_NX   // kênh để dựng link tin (đổi theo chế độ test/thật trong dongBoSheet)
 const linkTin = (id) => (/^\d{15,22}$/.test(String(id ?? '')) ? `https://discord.com/channels/${GUILD}/${KENH_LINK}/${id}` : '')
-const TRANG_THAI = { approved: 'đã vào sổ', need_review: 'chờ duyệt mã', rejected: 'bỏ qua', none: '' }
+const TRANG_THAI = { approved: 'đã vào sổ', need_review: 'chờ duyệt mã', rejected: 'bỏ qua / huỷ', none: '' }
 
 export const dongTon = (rows) => [...rows].sort((a, b) => a.internal_code.localeCompare(b.internal_code)).map((r) => {
   const ton = so(r.ton_cuoi), min = so(r.ton_toi_thieu)
@@ -180,7 +180,7 @@ const NHAN_HD = { sua: 'Sửa', huy: 'Huỷ dòng', duyet: 'Duyệt mã', bo_qua
 const NHAN_NGUON = { sheet: 'Sheet', app: 'App', portal: 'Portal', bot: 'Bot', discord: 'Discord' }
 const NHAN_TRUONG = { ngay: 'ngày', loai: 'loại', internal_code: 'mã', qty: 'SL', purpose: 'lý do', note: 'ghi chú', trang_thai: 'trạng thái', ton: 'tồn sổ',
   so_dem: 'đếm', chenh: 'chênh', nho_ten: 'nhớ tên' }
-const giaTri = (v) => (v == null || v === '' ? '(trống)' : String(v))
+const giaTri = (v) => (v == null || v === '' ? '(trống)' : TRANG_THAI[v] || String(v))   // approved → đã vào sổ…
 /** "SL: 5 → 4; lý do: (trống) → hàng về". */
 export function truocSau(truoc = {}, sau = {}) {
   const k = [...new Set([...Object.keys(truoc ?? {}), ...Object.keys(sau ?? {})])]

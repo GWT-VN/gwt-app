@@ -14,5 +14,7 @@
   "ten_kho": "Nguyễn Xiển",
   "video_toi_da_mb": 200,
   "serial_bat": true,
-  "_serial_bat": "Đợt 2 (04/11/2026): đọc serial trong phiếu + tin tình trạng máy → lịch sử máy trên app (DB app, role kho_bot_serial, ~/Bots/.secrets/kho-bot-serial.env)"
+  "_serial_bat": "Đợt 2 (04/11/2026): đọc serial trong phiếu + tin tình trạng máy → lịch sử máy trên app (DB app, role kho_bot_serial, ~/Bots/.secrets/kho-bot-serial.env)",
+  "dot3_bat": true,
+  "_dot3_bat": "Đợt 3 (04/11/2026): sửa hai chiều Sheet ↔ app + lịch sử sửa (migration GWT-Masterdata 20261104140000_wh_sua_hai_chieu đã áp)"
 }
