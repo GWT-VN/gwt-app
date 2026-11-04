@@ -29,6 +29,6 @@ case "$1" in
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
   kenh)      exec node kenh/phat-hien.mjs ;;
   tondb)     exec node shopee/ton-db.mjs ;;
-  khonx)     exec node admin/kho/nx-chay.mjs theo-doi ;;   # vòng ~4m30s, lượt mỗi 20 giây (launchd gọi lại mỗi 5 phút)
+  khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây
   *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx" >&2; exit 2 ;;
 esac

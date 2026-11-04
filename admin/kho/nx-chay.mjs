@@ -12,7 +12,7 @@ import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
-import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem } from './nx-so.mjs'
+import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem, duyetTheoTenDaHoc } from './nx-so.mjs'
 import { dongBoSheet, oLink } from './nx-sheet.mjs'
 import { suKienSerial, bieuTuongCoSerial, laTinTinhTrang, chiMucSerial, ketNoiSerial } from '../../shopee/kho-nx-serial.mjs'
 
@@ -90,6 +90,9 @@ function sb({ dot3 = false } = {}) {   // dot3 = DB đã có hàm sửa hai chi�
     boQua: async (id, nguoi) => (dot3
       ? goi('rpc/wh_bo_qua_dong', { method: 'POST', body: JSON.stringify({ p: { id, nguon: 'sheet', nguoi, ly_do: 'gõ BỎ QUA trên Sheet' } }) })
       : goi('rpc/reject_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_note: 'BỎ QUA (không phải hàng kho) — duyệt trên Sheet', p_reviewer: 'sheet' }) })),
+    duyetTuDong: async (id, ma) => (dot3
+      ? goi('rpc/wh_duyet_dong', { method: 'POST', body: JSON.stringify({ p: { id, ma, nguon: 'bot', nguoi: 'bot (tên đã học)' } }) })
+      : goi('rpc/approve_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_internal_code: ma, p_reviewer: 'bot:ten-goi' }) })),
     sua: async (id, sua, nguoi) => goi('rpc/wh_sua_dong', { method: 'POST', body: JSON.stringify({ p: { id, sua, nguon: 'sheet', nguoi, ly_do: 'sửa trên Sheet' } }) }),
     huy: async (id, lyDo, nguoi) => goi('rpc/wh_huy_dong', { method: 'POST', body: JSON.stringify({ p: { id, nguon: 'sheet', nguoi, ly_do: lyDo } }) }),
     lichSuSua: async () => (await goi('rpc/wh_app_lich_su_sua', { method: 'POST', body: JSON.stringify({ p: { gioi_han: 500 } }) }))?.dong ?? [],
@@ -342,7 +345,14 @@ async function chay({ tu }) {
     if (link && (tt.tin[m.id].anh?.da_up?.length ?? 0) > truoc) { try { await db.ganAnh(m.id, link) } catch (e) { kq.loi.push(`gắn ảnh tin ${m.id}: ${e.message}`) } }
   }
 
-  // 3) Tin ⏳ đã được duyệt hết mã (trên Sheet / Portal) → đổi thành ✅.
+  // 2c) Dòng đang CHỜ DUYỆT mà tên đã được học (vừa duyệt kèm "nhớ tên" / gõ Mã đúng ở tab Ghép tên gọi) → duyệt luôn theo tên đã học.
+  try {
+    for (const d of duyetTheoTenDaHoc(await db.choDuyetNX(), tenGoi)) {
+      try { await db.duyetTuDong(d.id, d.ma); kq.tu_duyet = (kq.tu_duyet ?? 0) + 1 } catch (e) { kq.loi.push(`tự duyệt dòng #${d.id}: ${String(e.message).slice(0, 120)}`) }
+    }
+  } catch (e) { kq.loi.push(`tự duyệt: ${String(e.message).slice(0, 120)}`) }
+
+  // 3) Tin ⏳ đã được duyệt hết mã (trên Sheet / Portal / app / tự duyệt theo tên đã học) → đổi thành ✅.
   for (const [id, v] of Object.entries(tt.tin)) {
     if (v.bieu_tuong !== '⏳' || v.da_xoa || v.canh_bao_serial?.length) continue   // ⏳ vì serial: chờ duyệt ở /serial, không tự đổi
     if ((await db.conChoDuyet(id)) === 0) { try { await bieuTuong(token, id, '✅', '⏳', ch.kenh); v.bieu_tuong = '✅'; kq.len_xanh++ } catch (e) { kq.loi.push(`tin ${id}: ${e.message}`) } }
@@ -433,8 +443,14 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     'theo-doi': async () => {
       const trong = Number(a.includes('--trong') ? a[a.indexOf('--trong') + 1] : 270) * 1000, moi = Number(a.includes('--moi') ? a[a.indexOf('--moi') + 1] : 20) * 1000
       const khoa = join(homedir(), 'Bots', '.state', 'kho-nx.khoa')
-      if (existsSync(khoa) && Date.now() - Number(readFileSync(khoa, 'utf8')) < trong + 60e3) return 'đang có vòng khác chạy — thoát'
-      writeFileSync(khoa, String(Date.now()))
+      // Khoá = PID tiến trình đang chạy. Tiến trình đó còn sống → thoát; đã chết (bị tắt đột ngột) → khoá mồ côi, lấy lại.
+      if (existsSync(khoa)) {
+        const pid = Number(readFileSync(khoa, 'utf8'))
+        let song = false
+        try { process.kill(pid, 0); song = pid !== process.pid } catch {}
+        if (song) { await new Promise((ok) => setTimeout(ok, 30e3)); return `vòng khác (PID ${pid}) đang chạy — thoát` }
+      }
+      writeFileSync(khoa, String(process.pid))
       const den = Date.now() + trong
       let luot = 0
       try {
