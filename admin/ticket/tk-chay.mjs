@@ -38,7 +38,7 @@ async function docKenh(token, kenh) {
 }
 
 /** Một lượt. `tra(sdt, serials, ma)` = gọi bot_tra_ticket; `chiMuc` = danh sách serial chuẩn. Trả tóm tắt. */
-export async function chayTicket({ token, tra, chiMuc, sheet = null, ch = cauHinhTicket() }) {
+export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket = null, ch = cauHinhTicket() }) {
   const tt = existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : { thu: {} }
   tt.thu ??= {}
   const kq = { thu_tra_loi: 0, that_doc: 0, loi: [] }
@@ -50,7 +50,7 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, ch = cauHin
     return { tach, xem: xemTruocTicket(tach, r, { chiMuc, thoiDiemGui: m.timestamp }) }
   }
   // 1) Kênh thử: trả lời bản xem trước (tin của người; tin bot tự gửi chỉ khi bật test_tin_bot).
-  if (ch.kenh_thu) {
+  if (ch.kenh_thu && ch.che_do !== 'that') {
     for (const m of await docKenh(token, ch.kenh_thu)) {
       if (m.author.id === toi && !ch.test_tin_bot) continue
       if (m.author.bot && m.author.id !== toi) continue
@@ -71,7 +71,32 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, ch = cauHin
       } catch (e) { kq.loi.push(`thử ${m.id}: ${String(e.message).slice(0, 140)}`) }
     }
   }
-  // 2) Kênh thật: CHỈ ĐỌC → Sheet "Ticket bot — chạy thử".
+  // 2') CHẠY THẬT (che_do 'that'): #chăm-sóc-khách-hàng — đọc tin ticket MỚI (từ lúc bật), tạo ticket trên app (linh hoạt: thiếu khách / máy
+  //     vẫn tạo), trả lời ngay dưới tin + thả ✅ (đủ) / ⏳ (cần bổ sung). Tin sửa → cập nhật ghi chú / gắn khách-máy + sửa câu trả lời.
+  if (ch.kenh_that && ch.che_do === 'that' && taoTicket) {
+    tt.that ??= { bat_dau: new Date().toISOString(), tin: {} }
+    for (const m of await docKenh(token, ch.kenh_that)) {
+      if (m.author.bot || Date.parse(m.timestamp) < Date.parse(tt.that.bat_dau) || !laTinTicket(m.content)) continue
+      const cu = tt.that.tin[m.id]
+      if (cu && cu.sua === (m.edited_timestamp ?? null)) continue
+      try {
+        const { tach, xem } = await xuLy(m)
+        const r = await taoTicket(goiTaoTicket(m, tach, xem, link(ch.kenh_that, m.id)))
+        const noiDung = tinDaTao(r, xem)
+        if (cu?.tra_loi) await dc(token, `/channels/${ch.kenh_that}/messages/${cu.tra_loi}`, { method: 'PATCH', body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
+        else {
+          const tl = await dc(token, `/channels/${ch.kenh_that}/messages`, { method: 'POST', body: JSON.stringify({ content: noiDung, message_reference: { message_id: m.id }, allowed_mentions: { parse: [] } }) })
+          tt.that.tin[m.id] = { tra_loi: tl.id }
+        }
+        const bt = r.co_khach && r.co_may ? '✅' : '⏳', btCu = cu?.bieu_tuong
+        if (btCu && btCu !== bt) await dc(token, `/channels/${ch.kenh_that}/messages/${m.id}/reactions/${encodeURIComponent(btCu)}/@me`, { method: 'DELETE' }).catch(() => {})
+        if (btCu !== bt) await dc(token, `/channels/${ch.kenh_that}/messages/${m.id}/reactions/${encodeURIComponent(bt)}/@me`, { method: 'PUT' })
+        tt.that.tin[m.id] = { ...tt.that.tin[m.id], sua: m.edited_timestamp ?? null, ma: r.ticket_code, bieu_tuong: bt }
+        kq.tao = (kq.tao ?? 0) + (r.moi ? 1 : 0); kq.cap_nhat = (kq.cap_nhat ?? 0) + (r.moi ? 0 : 1)
+      } catch (e) { kq.loi.push(`thật ${m.id}: ${String(e.message).slice(0, 140)}`) }
+    }
+  }
+  // 2) Kênh thật — GIAI ĐOẠN THỬ: CHỈ ĐỌC → Sheet "Ticket bot — chạy thử".
   if (ch.kenh_that && ch.che_do === 'thu' && sheet) {
     const dong = []
     for (const m of await docKenh(token, ch.kenh_that)) {
@@ -90,6 +115,28 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, ch = cauHin
   }
   const tam = `${FILE_TT}.tam`; writeFileSync(tam, JSON.stringify(tt)); renameSync(tam, FILE_TT)
   return kq
+}
+
+/** Gói gửi hàm bot_tao_ticket. Thiếu khách / máy → ghi rõ "tin ghi gì" vào mô tả để CSKH gắn sau (chế độ linh hoạt). */
+export function goiTaoTicket(m, tach, xem, linkTin) {
+  const t = xem.ticket, thieuGhi = []
+  if (!t.khach) thieuGhi.push(`Chưa gắn khách — tin ghi: ${[tach.ten_khach, tach.sdt].filter(Boolean).join(' · ') || '(không có)'}`)
+  if (!t.serial || xem.thieu.some((x) => /hồ sơ lắp|serial máy/.test(x))) thieuGhi.push(`Chưa gắn máy — tin ghi: ${[tach.may_ten, tach.ma, tach.serial_go].filter(Boolean).join(' · ') || '(không có)'}`)
+  if (tach.dia_chi) thieuGhi.push(`Địa chỉ (theo tin): ${tach.dia_chi}`)
+  return { discord_msg_id: m.id, link: linkTin, customer_id: t.khach?.id ?? null, serial: t.serial, source_serial: tach.serial_go ? (t.serial ?? tach.serial_go) : null,
+    ticket_type: t.loai, description: [t.mo_ta ?? '(tin không có mô tả)', ...thieuGhi.map((x) => `[Bot] ${x}`)].join('\n'),
+    ngay_tao: t.ngay_tao, nguoi_nhan_email: 'tk@gwt.vn', tac_gia: m.author?.global_name ?? m.author?.username ?? 'bot Discord', ghi_chu: t.ghi_chu }
+}
+/** Câu trả lời dưới tin ở #chăm-sóc-khách-hàng sau khi tạo / cập nhật ticket. */
+export function tinDaTao(r, xem) {
+  const t = xem.ticket, du = r.co_khach && r.co_may
+  return [
+    `${du ? '✅' : '⏳'} ${r.moi ? 'Đã tạo' : 'Đã cập nhật'} ticket **${r.ticket_code}** · [mở trên app](<https://cs-admin.gwt.vn/ticket/${encodeURIComponent(r.ticket_code)}>) · phụ trách: chị Hiền`,
+    `• Khách: ${t.khach ? t.khach.ten : 'CHƯA GẮN'} · Máy: ${r.co_may ? t.serial : 'CHƯA GẮN'}${t.ma ? ` (${t.ma})` : ''} · Loại: ${t.loai}`,
+    ...(r.them_ghi_chu ? [`• Thêm ${r.them_ghi_chu} ghi chú`] : []),
+    ...(du ? [] : [`⏳ **Cần bổ sung:** ${xem.thieu.join('; ')} — bổ sung trên app rồi SỬA tin này, bot sẽ gắn lại.`]),
+    ...(xem.canh_bao.length ? [`⚠️ ${xem.canh_bao.join('; ')}`] : []),
+  ].join('\n')
 }
 
 export const COT_SHEET = ['Lúc gửi', 'Người nhắn', 'Link tin', 'Kết quả', 'Khách (trên app)', 'Serial', 'Mã máy', 'Loại ticket (gợi ý)', 'Ngày tạo',
@@ -114,5 +161,6 @@ export async function ketNoiTicket(ch = cauHinhTicket()) {
       await api.spreadsheets.values.update({ spreadsheetId: ch.sheet_thu, range: "'Xem trước'!A1", valueInputOption: 'RAW', requestBody: { values: [COT_SHEET, ...dong] } })
     }
   }
-  return { tra, chiMuc, sheet }
+  const taoTicket = async (p) => (await q('select bot_tao_ticket($1::jsonb) r', [JSON.stringify(p)]))[0].r
+  return { tra, chiMuc, sheet, taoTicket }
 }
