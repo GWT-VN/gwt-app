@@ -17,26 +17,34 @@ export const TAB_DON = ['DON_POE', 'DON_POU', 'DON_OTHERS', 'DON_TANG']
 export const TAB_NHAT_KY = 'NHAT_KY_APP'
 const MAU_HUY = 'Huỷ'
 
-/** Trường cấp ĐƠN (ghi giống nhau ở mọi dòng của đơn) → tiền tố tên cột trên Sheet. */
+/** Trường cấp ĐƠN (ghi giống nhau ở mọi dòng của đơn) → tên cột trên Sheet (các tab gọi khác nhau thì liệt kê đủ). Kiểu: d = ngày, b = ô tích, n = số. */
 export const TRUONG_DON = [
-  ['partner_order_code', 'Mã đơn đối tác'], ['order_date', 'Ngày nhận đơn'], ['kenh', 'Kênh'], ['kenh_chi_tiet', 'Chi tiết kênh'],
+  ['partner_order_code', 'Mã đơn đối tác'], ['order_date', 'Ngày nhận đơn', 'd'], ['kenh', 'Kênh'], ['kenh_chi_tiet', 'Chi tiết kênh'],
   ['customer_name', 'Khách hàng'], ['phone', 'SĐT'], ['address', 'Địa chỉ'], ['province', 'Tỉnh/Thành'], ['status', 'Tình trạng hàng'],
   ['payment_status', 'Tình trạng thanh toán'], ['note', 'Ghi chú'], ['shipping_code', 'Mã vận đơn'], ['tracking_url', 'Link Tracking'],
-  ['install_date', 'Ngày lắp đặt'], ['kich_hoat_bh', 'Kích hoạt BH'], ['gui_hdsd', 'Gửi HDSD'], ['qua_tang', 'Quà tặng'],
-  ['su_dung_qua_tang', 'Sử dụng quà tặng'], ['payment_method', 'Hình thức thanh toán'], ['tien_coc', 'Số tiền đã cọc'],
-  ['xuat_hoa_don', 'Xuất hóa đơn'], ['da_doi_soat', 'Đã đối soát'],
+  ['install_date', 'Ngày lắp đặt', 'd'], ['kich_hoat_bh', 'Kích hoạt BH', 'b'], ['gui_hdsd', 'Gửi HDSD', 'b'], ['qua_tang', 'Quà tặng'],
+  ['su_dung_qua_tang', 'Sử dụng quà tặng'], ['payment_method', 'Hình thức thanh toán'], ['tien_coc', ['Số tiền đã cọc', 'Tiền cọc đã thu'], 'n'],
+  ['xuat_hoa_don', ['Xuất hóa đơn', 'Xuất HĐ'], 'b'], ['da_doi_soat', 'Đã đối soát', 'b'], ['ngay_doi_soat', 'Ngày nhận đối soát', 'd'],
+  // DON_POE
+  ['so_hd', 'Số HĐ'], ['ten_goi_khach', 'Tên gọi khách hàng'], ['ten_folder', 'Tên folder'], ['ten_khach_theo_doi', 'Tên khách theo dõi'],
+  ['tien_se_thu', 'Tiền sẽ thu', 'n'], ['bien_ban_xac_nhan', 'Biên bản xác nhận', 'b'], ['bao_cao_lap_dat', 'Báo cáo lắp đặt', 'b'],
+  ['tien_do_lap_dat', 'Tiến độ lắp đặt'], ['ngay_hoan_thanh_lap', 'Ngày hoàn thành lắp đặt', 'd'], ['tu_dien', 'Tủ điện'], ['version', 'Version'],
+  ['nghe_nghiep', 'Nghề nghiệp'], ['ngay_sinh', 'Ngày sinh', 'd'], ['gioi_tinh', 'Giới tính'], ['do_tuoi', 'Độ tuổi'], ['loai_nha', 'Loại nhà'],
+  ['tinh_trang_nha', 'Tình trạng nhà'], ['cong_ty_xuat_hd', 'Công ty xuất HĐ'], ['mst', 'MST'], ['dia_chi_xuat_hd', 'Địa chỉ xuất HĐ'],
 ]
 /** Trường cấp SẢN PHẨM (mỗi dòng một sản phẩm). */
 export const TRUONG_SP = [['ma', 'Mã SP'], ['sl', 'Số lượng'], ['gia', 'Đơn giá sau VAT'], ['vat', 'VAT %']]
 const COT_MA = 'Mã đơn nội bộ', COT_THANG = 'Tháng báo cáo'
-const TEN_TRUONG = Object.fromEntries([...TRUONG_DON, ...TRUONG_SP])
+const TEN_TRUONG = Object.fromEntries([...TRUONG_DON, ...TRUONG_SP].map(([k, t]) => [k, [t].flat()[0]]))
 
 export const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim()
 
 /** Dòng tiêu đề → { khoá trường: chỉ số cột (0-based) }. Cột không có trên tab (vd DON_TANG thiếu "Mã vận đơn") thì vắng mặt. */
 export function chiSoCot(tieuDe) {
   const td = tieuDe.map(boDau), out = {}
-  const tim = (ten) => { const b = boDau(ten); const i = td.findIndex((x) => x === b || x.startsWith(b)); return i < 0 ? undefined : i }
+  const tim1 = (ten, khop) => { const b = boDau(ten); const i = td.findIndex((x) => khop(x, b)); return i < 0 ? undefined : i }
+  const tim = (ten) => { const ds = [ten].flat()
+    for (const khop of [(x, b) => x === b, (x, b) => x.startsWith(`${b} `) || x.startsWith(`${b}(`)]) for (const t of ds) { const i = tim1(t, khop); if (i !== undefined) return i } }
   for (const [k, ten] of [...TRUONG_DON, ...TRUONG_SP, ['_ma', COT_MA], ['_thang', COT_THANG]]) { const i = tim(ten); if (i !== undefined) out[k] = i }
   return out
 }
@@ -53,15 +61,13 @@ const so = (v) => (v === null || v === undefined || v === '' ? '' : Number(v))
 /** Đơn app (một phần tử của bot_ds_don_app) → giá trị ĐÚNG như sẽ nằm trên Sheet. */
 export function phang(o) {
   const quaChu = (o.items ?? []).filter((i) => i.is_gift && !laMaSp(i.internal_code)).map((i) => String(i.internal_code || i.product_name || '').trim()).filter(Boolean)
-  const truong = {
-    partner_order_code: o.partner_order_code ?? '', order_date: ngaySerial(o.order_date), kenh: o.kenh ?? '', kenh_chi_tiet: o.kenh_chi_tiet ?? '',
-    customer_name: o.customer_name ?? '', phone: o.phone ?? '', address: o.address ?? '', province: o.province ?? '', status: o.status ?? '',
-    payment_status: o.payment_status ?? '', note: [o.note, `[App] nhập bởi ${o.created_by || '?'}`].filter(Boolean).join(' · '),
-    shipping_code: o.shipping_code ?? '', tracking_url: o.tracking_url ?? '', install_date: ngaySerial(o.install_date),
-    kich_hoat_bh: !!o.kich_hoat_bh, gui_hdsd: !!o.gui_hdsd, qua_tang: [o.qua_tang, ...quaChu].filter(Boolean).join(' · '),
-    su_dung_qua_tang: o.su_dung_qua_tang ?? '', payment_method: o.payment_method ?? '', tien_coc: so(o.tien_coc),
-    xuat_hoa_don: !!o.xuat_hoa_don, da_doi_soat: !!o.da_doi_soat,
+  const truong = {}
+  for (const [k, , kieu] of TRUONG_DON) {
+    const v = o[k]
+    truong[k] = kieu === 'd' ? ngaySerial(v) : kieu === 'b' ? !!v : kieu === 'n' ? so(v) : (v ?? '')
   }
+  truong.note = [o.note, `[App] nhập bởi ${o.created_by || '?'}`].filter(Boolean).join(' · ')
+  truong.qua_tang = [o.qua_tang, ...quaChu].filter(Boolean).join(' · ')
   const dong = (o.items ?? []).filter((i) => !(i.is_gift && !laMaSp(i.internal_code))).map((i) => ({
     ma: i.internal_code ?? '', sl: so(i.quantity), gia: so(i.unit_price_vat),
     vat: ['KCT', 'KAD'].includes(i.vat_loai) ? i.vat_loai : so(i.vat_pct),
@@ -125,6 +131,16 @@ export function docTab(values) {
   return { cot, dong, cuoi, values }
 }
 
+/** Các ô ngày (có giá trị số) trong dữ liệu sắp ghi → [[tab, dòng, cột]]. */
+export function oNgay(data, cotNgay) {
+  const out = []
+  for (const d of data) {
+    const m = d.range.match(/^'(.+)'!([A-Z]+)(\d+):/); if (!m) continue
+    const c0 = [...m[2]].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1
+    d.values[0].forEach((v, i) => { if (cotNgay.has(c0 + i) && typeof v === 'number') out.push([m[1], Number(m[3]), c0 + i]) })
+  }
+  return out
+}
 const ngayVN = (d = new Date()) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
 const lucVN = (d = new Date()) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
 export const tenTruong = (ks) => ks.map((k) => TEN_TRUONG[k] ?? k).join(', ')
@@ -156,7 +172,18 @@ export async function ghiSheet({ ch = cauHinhGhiSheet(), ketNoi, api, gui, doc =
   const sid = ch.sheet_id
   const meta = async () => Object.fromEntries((await api.spreadsheets.get({ spreadsheetId: sid, fields: 'sheets(properties(sheetId,title,gridProperties(rowCount)))' })).data.sheets.map((s) => [s.properties.title, s.properties]))
   const docBang = async (tab) => docTab((await api.spreadsheets.values.get({ spreadsheetId: sid, range: `'${tab}'!A1:AZ`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [])
-  const ghi = async (data) => { if (data.length) await api.spreadsheets.values.batchUpdate({ spreadsheetId: sid, requestBody: { valueInputOption: 'RAW', data } }) }
+  // Ghi RAW (chữ từ app không bao giờ bị Sheet hiểu thành công thức; SĐT giữ số 0). Ô ngày ghi dạng số ngày → đặt định dạng dd/mm/yyyy cho đúng ô đó.
+  const ghi = async (data, cot) => {
+    if (!data.length) return
+    await api.spreadsheets.values.batchUpdate({ spreadsheetId: sid, requestBody: { valueInputOption: 'RAW', data } })
+    const cotNgay = new Set(TRUONG_DON.filter(([, , k]) => k === 'd').map(([k]) => cot?.[k]).filter((i) => i !== undefined))
+    const o = oNgay(data, cotNgay)
+    if (!o.length) return
+    const m = await meta()
+    await api.spreadsheets.batchUpdate({ spreadsheetId: sid, requestBody: { requests: o.map(([tab, r, c]) => ({ repeatCell: {
+      range: { sheetId: m[tab].sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: c, endColumnIndex: c + 1 },
+      cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } } }, fields: 'userEnteredFormat.numberFormat' } })) } })
+  }
   const timTab = async (ma, uuTien) => { for (const t of [uuTien, ...TAB_DON.filter((x) => x !== uuTien)]) { const b = await docBang(t); if (b.dong.has(ma)) return [t, b] } return [uuTien, null] }
 
   const lam = [], canhBao = [], nhatKy = []
@@ -179,7 +206,7 @@ export async function ghiSheet({ ch = cauHinhGhiSheet(), ketNoi, api, gui, doc =
         const thang = v.ph.truong.order_date ? String(ds.find((o) => o.order_code === v.ma)?.order_date ?? '').slice(0, 7) : ''
         const data = []
         for (let i = 0; i < n; i++) data.push(...vungGhi(v.ph.tab, tu + i, oDong(b.cot, v.ph, v.ph.dong[i] ?? {}, { ma: v.ma, thang })))
-        await ghi(data)
+        await ghi(data, b.cot)
         tt.don[v.ma] = { nguon: 'app', ph: v.ph }
         lam.push({ viec: 'Tạo', ma: v.ma, tab: v.ph.tab, chi_tiet: `${n} dòng (dòng ${tu}${n > 1 ? `–${tu + n - 1}` : ''})`, nguoi: v.ph.nguoi })
       } else if (v.loai === 'sua') {
@@ -206,11 +233,11 @@ export async function ghiSheet({ ch = cauHinhGhiSheet(), ketNoi, api, gui, doc =
           hang.forEach((h, i) => data.push(...vungGhi(tab, h, moi.includes(h)
             ? oDong(bang.cot, v.ph, v.ph.dong[i] ?? {}, { ma: v.ma, thang: thangCu })
             : oDong(bang.cot, v.ph, v.ph.dong[i] ?? {}, { chiTruong: v.truongDoi }))))
-          await ghi(data)
+          await ghi(data, bang.cot)
         } else {
           const data = []
           hang.forEach((h, i) => data.push(...vungGhi(tab, h, oDong(bang.cot, v.ph, v.dongDoi ? (v.ph.dong[i] ?? {}) : null, { chiTruong: v.truongDoi }))))
-          await ghi(data)
+          await ghi(data, bang.cot)
         }
         tt.don[v.ma] = { ...tt.don[v.ma], ph: { ...v.ph, tab }, mat_dong: false }
         const doi = [...(v.truongDoi.length ? [tenTruong(v.truongDoi)] : []), ...(v.dongDoi ? [`sản phẩm (${n} dòng)`] : [])]

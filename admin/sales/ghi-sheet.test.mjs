@@ -126,3 +126,18 @@ test('mã trùng đơn KHÁC trên Sheet → không ghi, cảnh báo; đổi She
   assert.deepEqual((await chay([don({ order_code: 'CU-0', customer_name: 'Người Khác', status: 'Huỷ' })])).lam, [])   // 'trung': bỏ qua mãi
   assert.equal((await chay([don()], 'Y')).khoi_tao, 1)
 })
+
+test('DON_POE / DON_OTHERS: tên cột khác (Tiền cọc đã thu, Xuất HĐ, Ngày nhận đối soát) + cột riêng POE; khớp đúng tên trước khớp đầu', () => {
+  const poe = ['Mã đơn nội bộ', 'Ngày nhận đơn', 'Khách hàng', 'Số HĐ', 'Tên gọi khách hàng', 'Tiền cọc đã thu', 'Tiền sẽ thu', 'Ngày lắp đặt', 'Ngày hoàn thành lắp đặt', 'MST', 'Xuất HĐ', 'Kích hoạt BH']
+  const c = chiSoCot(poe)
+  assert.equal(c.tien_coc, 5); assert.equal(c.xuat_hoa_don, 10); assert.equal(c.install_date, 7); assert.equal(c.ngay_hoan_thanh_lap, 8); assert.equal(c.mst, 9); assert.equal(c.so_hd, 3)
+  assert.equal(chiSoCot(['Mã đơn nội bộ', 'Ngày nhận đối soát']).ngay_doi_soat, 1)
+  const p = phang(don({ source_tab: 'DON_POE', so_hd: 'HĐ-01', ngay_hoan_thanh_lap: '2026-10-21', bien_ban_xac_nhan: true, tien_se_thu: '5000000' }))
+  assert.equal(p.truong.so_hd, 'HĐ-01'); assert.equal(p.truong.ngay_hoan_thanh_lap, 46316); assert.equal(p.truong.bien_ban_xac_nhan, true); assert.equal(p.truong.tien_se_thu, 5000000)
+})
+
+test('oNgay: chỉ ô ngày có số mới đặt định dạng', async () => {
+  const { oNgay } = await import('./ghi-sheet.mjs')
+  const data = [{ range: "'DON_POE'!A5:C5", values: [['X', 46316, '']] }, { range: "'DON_POE'!H5:H5", values: [[46330]] }]
+  assert.deepEqual(oNgay(data, new Set([1, 2, 7])), [['DON_POE', 5, 1], ['DON_POE', 5, 7]])
+})
