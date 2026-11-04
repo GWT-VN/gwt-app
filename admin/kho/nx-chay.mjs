@@ -23,7 +23,7 @@ export const KY_THUAT = new Set(['592039352138203139', '1484044185479811234'])  
 /** kenh/kho-nx.json: chế độ test (kênh Kho test, mọi người, nhãn test_batch) hay thật (kênh kho NX, 2 anh kỹ thuật). */
 export function cauHinhNX(file = fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url))) {
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { che_do: 'that' }
-  const chung = { daChotDauKy: !!c.da_chot_dau_ky, dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
+  const chung = { baoDon: !!c.bao_don_bat, daChotDauKy: !!c.da_chot_dau_ky, dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
   // test_tin_bot (CHỈ chế độ test): đọc cả tin do CHÍNH Bắp gửi — để tự chạy kịch bản kiểm thử (gửi / sửa / xoá tin qua API). Tắt sau khi test.
   if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test', testTinBot: !!c.test_tin_bot }
   return { ...chung, cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
@@ -471,6 +471,16 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
           try {
             const r = JSON.parse(await chay({}))
             luot++
+            // Báo đơn mới vào #chăm-sóc-khách-hàng (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat.
+            if (cauHinhNX().baoDon && Date.now() - (globalThis.__baoDonLuc ?? 0) > 55e3) {
+              globalThis.__baoDonLuc = Date.now()
+              try {
+                const { baoDon, ketNoiThat } = await import('../sales/bao-don.mjs')
+                globalThis.__ketNoiDon ??= await ketNoiThat()
+                const b = await baoDon({ token: env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN, ketNoi: globalThis.__ketNoiDon })
+                if (b.moi || b.khoi_tao) console.log(new Date().toISOString(), 'báo đơn:', JSON.stringify(b))
+              } catch (e) { console.error(new Date().toISOString(), 'lỗi báo đơn:', String(e?.message ?? e).slice(0, 200)) }
+            }
             const coViec = r.moi || r.sua || r.xoa || r.len_xanh || r.loi.length || r.sheet.ghi?.length || r.sheet.loi.length
             if (coViec) console.log(new Date().toISOString(), JSON.stringify(r))
           } catch (e) { console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300)) }
