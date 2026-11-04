@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK, dauTab, tabCanGhi } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -121,4 +121,14 @@ test('Lịch sử sửa: trước → sau dễ đọc, bỏ trường không đ�
   const [r] = dongLichSuSua([{ luc: '2026-11-04T07:02:00Z', hanh_dong: 'sua', nguon: 'sheet', nguoi: 'hien@gwt.vn', dong_id: '12', internal_code: 'CTD50NG',
     raw_name: 'ctd50', truoc: { qty: 5 }, sau: { qty: 4 }, ly_do: 'sua' }])
   assert.deepEqual(r, ['04/11/2026, 14:02', 'Sửa', 'Sheet', 'hien@gwt.vn', '12', 'CTD50NG', 'ctd50', 'SL: 5 → 4', ''])
+})
+
+test('chỉ ghi tab có thay đổi: nội dung giống lần trước → bỏ; đổi / ép ghi / tab vừa có ô người dùng gõ → ghi', () => {
+  const a = { ten: 'Tồn', cot: ['Mã'], dong: [['A']] }, b = { ten: 'Chờ duyệt', cot: ['id'], dong: [[1]] }
+  const cu = { 'Tồn': dauTab(a), 'Chờ duyệt': dauTab(b) }
+  assert.deepEqual([...tabCanGhi([a, b], cu)], [])
+  assert.deepEqual([...tabCanGhi([{ ...a, dong: [['A'], ['B']] }, b], cu)], ['Tồn'])
+  assert.deepEqual([...tabCanGhi([a, b], cu, { buoc: new Set(['Chờ duyệt']) })], ['Chờ duyệt'])
+  assert.deepEqual([...tabCanGhi([a, b], cu, { ep: true })], ['Tồn', 'Chờ duyệt'])
+  assert.deepEqual([...tabCanGhi([a, b], {})], ['Tồn', 'Chờ duyệt'], 'chưa có dấu (lần đầu) → ghi hết')
 })

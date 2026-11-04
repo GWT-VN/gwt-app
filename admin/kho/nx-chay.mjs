@@ -2,6 +2,7 @@
 // không gọi Bắp; 2 anh kỹ thuật nhắn "<ngày> kho xuất/nhập" + "tên : SL lý do". Spec: docs/kho-nx-doc-tin.md.
 //   node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD]   CHỈ ĐỌC: ghi tab "Xem trước bot" trên Sheet, không ghi sổ, không thả biểu tượng
 //   node admin/kho/nx-chay.mjs dong-bo-sheet                  ghi các tab sổ từ DB; áp ô "Mã duyệt" / "SL đếm" người dùng đã gõ
+//   node admin/kho/nx-chay.mjs theo-doi [--trong 270] [--moi 20]  CHẠY LIÊN TỤC (launchd 5 phút gọi): lặp `chay` mỗi 20 giây, chỉ ghi tab Sheet có đổi
 //   node admin/kho/nx-chay.mjs chuyen-anh                     chuyển thư mục ảnh đã up (cây cũ) sang cây mới trong drive_goc ("7. Tồn kho")
 //   node admin/kho/nx-chay.mjs chay [--tu YYYY-MM-DD]          CHẠY THẬT (launchd 5 phút): lần đầu lấy mốc = lúc bật; --tu = ghi bù từ ngày đó
 // (chế độ ghi thật `chay` bật sau khi anh Dũng duyệt bản xem trước.)
@@ -225,11 +226,16 @@ const FILE_TT = join(homedir(), 'Bots', '.state', 'kho-nx.json')
 const CUA_SO_MS = 3 * 86400e3                       // đọc lại 3 ngày gần nhất mỗi lượt: bắt tin sửa / xoá
 // Ảnh chụp các ô sửa được ở tab Nhật ký lần ghi trước — để biết ô nào người dùng SỬA trên Sheet (Đợt 3).
 const FILE_ANH_CHUP = join(homedir(), 'Bots', '.state', 'kho-nx-sheet.json')
-async function dongBoSheetCoAnh({ api, db, ch, serial = null }) {
-  const anhChup = existsSync(FILE_ANH_CHUP) ? JSON.parse(readFileSync(FILE_ANH_CHUP, 'utf8')).anh_chup ?? {} : {}
-  const so = await dongBoSheet({ api, db, sheetId: SHEET_NX, chuanTen, kenh: ch.kenh, serial, dot3: ch.dot3, anhChup })
+// Cùng file: dấu vân tay từng tab (chỉ ghi tab đổi) + lúc ghi toàn bộ gần nhất (ép ghi lại hết mỗi 30 phút — sửa nếu ai lỡ tay phá tab).
+const EP_GHI_MS = 30 * 60e3
+async function dongBoSheetCoAnh({ api, db, ch, serial = null, epGhi = false }) {
+  const cu = existsSync(FILE_ANH_CHUP) ? JSON.parse(readFileSync(FILE_ANH_CHUP, 'utf8')) : {}
+  const ep = epGhi || !cu.ghi_het_luc || Date.now() - Date.parse(cu.ghi_het_luc) > EP_GHI_MS
+  const so = await dongBoSheet({ api, db, sheetId: SHEET_NX, chuanTen, kenh: ch.kenh, serial, dot3: ch.dot3, anhChup: cu.anh_chup ?? {},
+    dauCu: cu.dau ?? {}, epGhi: ep })
   const tam = `${FILE_ANH_CHUP}.tam`
-  writeFileSync(tam, JSON.stringify({ luc: new Date().toISOString(), anh_chup: so.anh_chup })); renameSync(tam, FILE_ANH_CHUP)
+  writeFileSync(tam, JSON.stringify({ luc: new Date().toISOString(), ghi_het_luc: ep ? new Date().toISOString() : cu.ghi_het_luc,
+    anh_chup: so.anh_chup, dau: so.dau })); renameSync(tam, FILE_ANH_CHUP)
   return so
 }
 const docTT = () => (existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : null)
@@ -351,7 +357,7 @@ async function chay({ tu }) {
     finally { await sr.dong() }
   }
   const so = await dongBoSheetCoAnh({ api, db, ch, serial })
-  return JSON.stringify({ che_do: ch.cheDo, ...kq, sheet: { duyet: so.duyet, bo_qua: so.bo_qua, kiem_ke: so.kiem_ke, sua: so.sua, huy: so.huy, loi: so.loi } })
+  return JSON.stringify({ che_do: ch.cheDo, ...kq, sheet: { duyet: so.duyet, bo_qua: so.bo_qua, kiem_ke: so.kiem_ke, sua: so.sua, huy: so.huy, ghi: so.ghi, loi: so.loi } })
 }
 
 async function xemTruoc({ tu }) {
@@ -422,6 +428,31 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     // Chạy thật: học tên gọi đã soát → đọc kênh → ghi sổ + thả ✅/⏳/❌ → đọc lại tin sửa / huỷ tin xoá → đồng bộ Sheet.
     chay: () => chay({ tu }),
     // Xoá SẠCH các dòng sổ ghi từ kênh test (nhãn test_batch) — chạy TRƯỚC khi đổi che_do sang 'that'. Tên đã học giữ lại.
+    // CHẠY LIÊN TỤC (launchd khởi động mỗi 5 phút): lặp `chay` mỗi ~20 giây trong ~4 phút 30 giây rồi thoát. Lượt không có gì mới
+    // chỉ đọc (Discord + DB + vài ô Sheet), không ghi gì lên Google. Khoá file chống hai vòng chạy chồng.
+    'theo-doi': async () => {
+      const trong = Number(a.includes('--trong') ? a[a.indexOf('--trong') + 1] : 270) * 1000, moi = Number(a.includes('--moi') ? a[a.indexOf('--moi') + 1] : 20) * 1000
+      const khoa = join(homedir(), 'Bots', '.state', 'kho-nx.khoa')
+      if (existsSync(khoa) && Date.now() - Number(readFileSync(khoa, 'utf8')) < trong + 60e3) return 'đang có vòng khác chạy — thoát'
+      writeFileSync(khoa, String(Date.now()))
+      const den = Date.now() + trong
+      let luot = 0
+      try {
+        while (Date.now() < den) {
+          const t0 = Date.now()
+          try {
+            const r = JSON.parse(await chay({}))
+            luot++
+            const coViec = r.moi || r.sua || r.xoa || r.len_xanh || r.loi.length || r.sheet.ghi?.length || r.sheet.loi.length
+            if (coViec) console.log(new Date().toISOString(), JSON.stringify(r))
+          } catch (e) { console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300)) }
+          const nghi = moi - (Date.now() - t0)
+          if (Date.now() + Math.max(nghi, 0) >= den) break
+          if (nghi > 0) await new Promise((ok) => setTimeout(ok, nghi))
+        }
+      } finally { try { (await import('node:fs')).unlinkSync(khoa) } catch {} }
+      return `${new Date().toISOString()} theo-doi xong ${luot} lượt`
+    },
     'don-test': async () => {
       const n = cauHinhNX(), nhan = JSON.parse(readFileSync(fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url)), 'utf8')).test_batch || 'kenh-test'
       const x = await sb().donTest(nhan)
@@ -443,6 +474,6 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     },
     'dong-bo-sheet': async () => { const ch = cauHinhNX(); const { anh_chup, ...r } = await dongBoSheetCoAnh({ api: await sheets(), db: sb({ dot3: ch.dot3 }), ch }); return JSON.stringify(r, null, 1) },
   }[lenh]
-  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet | chay [--tu YYYY-MM-DD] | don-test | chuyen-anh'); process.exit(2) }
+  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet | chay [--tu YYYY-MM-DD] | theo-doi [--trong 270] [--moi 20] | don-test | chuyen-anh'); process.exit(2) }
   viec().then((x) => console.log(x)).catch((e) => { console.error(String(e?.message ?? e).replace(/(key|token|secret)["'=:\s]+[^\s"',}]+/gi, '$1=***')); process.exit(1) })
 }
