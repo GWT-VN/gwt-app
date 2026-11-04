@@ -114,7 +114,8 @@ export function xemTruocTicket(tach, tra, { chiMuc = new Map(), thoiDiemGui } = 
   const dau = tach.muc[0]
   const ticket = {
     khach: k ? { id: k.id, ten: k.full_name, ma: k.customer_code } : null, serial, ma: may?.internal_code ?? tach.ma,
-    loai: goiYLoai(tach.muc.map((m) => m.noi_dung).join(' '), tra?.loai ?? []),
+    // Đoán loại theo MÔ TẢ CHÍNH (mục đầu); không ra gì mới xét cả các mục sau (mục sau hay nói chuyện xử lý, dễ lệch loại).
+    loai: (() => { const l1 = goiYLoai(dau?.noi_dung ?? '', tra?.loai ?? []); return l1 !== 'Khác' ? l1 : goiYLoai(tach.muc.map((m) => m.noi_dung).join(' '), tra?.loai ?? []) })(),
     mo_ta: dau?.noi_dung ?? null, ngay_tao: dau?.ngay ?? (thoiDiemGui ? String(thoiDiemGui).slice(0, 10) : null),
     ghi_chu: tach.muc.slice(1).map((m) => `${m.ngay ? m.ngay.split('-').reverse().join('/') + ': ' : ''}${m.noi_dung}`),
   }
@@ -126,7 +127,7 @@ export function tinXemTruoc(x) {
   const t = x.ticket
   return [
     x.du ? '🧪 **Xem trước ticket** — chế độ THỬ, chưa tạo trên app' : '🧪 **Xem trước ticket** — ⏳ CHƯA ĐỦ để tạo (chế độ thử)',
-    `• Khách: ${t.khach ? `${t.khach.ten} (${t.khach.ma ?? '—'})` : '—'}`,
+    `• Khách: ${t.khach ? `${t.khach.ten}${t.khach.ma ? ` (${t.khach.ma})` : ''}` : '—'}`,
     `• Máy: ${t.serial ?? '—'}${t.ma ? ` · ${t.ma}` : ''}`,
     `• Loại: ${t.loai}`,
     `• Ngày tạo: ${t.ngay_tao ? t.ngay_tao.split('-').reverse().join('/') : '—'}`,

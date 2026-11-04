@@ -1,9 +1,10 @@
 {
   "_help": "Bot ticket (admin/ticket/tk-chay.mjs). che_do 'thu': kênh thử (Kho test) → trả lời bản xem trước; kênh thật (#chăm-sóc-khách-hàng) CHỈ ĐỌC → Sheet 'Ticket bot — chạy thử'. CHƯA tạo ticket trên app. Duyệt xong mới chuyển 'that'. bat=true sau khi chạy SQL db/ticket/bot-tra-ticket.sql.",
-  "bat": false,
+  "bat": true,
   "che_do": "thu",
   "kenh_thu": "1566765911690575983",
   "kenh_that": "1484054530202271915",
   "sheet_thu": "1i6hdZyhOvCddgDOkHvb_fOqmdtUVKu4Ay54HPP4C6RI",
-  "test_tin_bot": false
+  "test_tin_bot": false,
+  "_che_do_that": "Khi chạy thật (che_do 'that'): #chăm-sóc-khách-hàng VỪA là nơi đọc tin ticket VỪA là nơi bot trả lời (✅ mã ticket / ⏳ thiếu gì). Kho test chỉ dùng giai đoạn thử."
 }

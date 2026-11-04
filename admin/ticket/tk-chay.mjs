@@ -80,7 +80,7 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, ch = cauHin
         const { tach, xem } = await xuLy(m)
         const t = xem.ticket
         dong.push([new Date(m.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }), m.author.global_name ?? m.author.username, link(ch.kenh_that, m.id),
-          xem.du ? '✅ đủ' : '⏳ thiếu', t.khach ? `${t.khach.ten} (${t.khach.ma ?? '—'})` : `— (${tach.ten_khach ?? '?'})`, t.serial ?? '—', t.ma ?? '—', t.loai,
+          xem.du ? '✅ đủ' : '⏳ thiếu', t.khach ? `${t.khach.ten}${t.khach.ma ? ` (${t.khach.ma})` : ''}` : `— (tin ghi: ${tach.ten_khach ?? '?'})`, t.serial ?? '—', t.ma ?? '—', t.loai,
           t.ngay_tao ? t.ngay_tao.split('-').reverse().join('/') : '—', t.mo_ta ?? '', t.ghi_chu.join('\n'), xem.thieu.join('; '), xem.canh_bao.join('; ')])
         kq.that_doc++
       } catch (e) { kq.loi.push(`thật ${m.id}: ${String(e.message).slice(0, 140)}`) }

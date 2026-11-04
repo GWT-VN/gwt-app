@@ -70,3 +70,9 @@ test('xem trước: tin quên serial mà khách có đúng 1 máy mã đó → g
   const d = xemTruocTicket(t1, { khach: [{ id: 'k1', full_name: 'Chị Mai Test' }], may: [{ serial: 'F00000270UC600010004', customer_id: 'k9', ten_khach: 'Người khác' }], may_cua_khach: [], loai: LOAI }, { chiMuc: CHI_MUC })
   assert.match(d.canh_bao.join(), /đang thuộc khách Người khác/)
 })
+
+test('loại đoán theo mô tả chính (mục đầu), mục sau có chữ khác loại không làm lệch', () => {
+  const t = tachTicket(`Chị A - 0900111222\nMáy CTS10 - CTS10NB - F00000270UC600010004\n- Ticket:\n+ Ngày 22/7: nghi ngờ hỏng bơm lạnh, mang về bảo hành\n+ Ngày 28/7: khách bấm phím không phản hồi`, { thoiDiemGui: GUI })
+  const LOAI2 = [...LOAI, 'Màn hình bấm phím không phản hồi (máy để bàn)']
+  assert.equal(xemTruocTicket(t, { khach: [], may: [], may_cua_khach: [], loai: LOAI2 }).ticket.loai, 'Yêu cầu bảo hành')
+})
