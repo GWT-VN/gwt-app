@@ -4,6 +4,13 @@
   "kenh_test": "1566765911690575983",
   "test_batch": "kenh-test",
   "kenh_that": "1484056527173062737",
-  "nguoi_that": ["592039352138203139", "1484044185479811234"],
-  "_nguoi_that": "Ngọc Bình, DPLinh"
+  "nguoi_that": [
+    "592039352138203139",
+    "1484044185479811234"
+  ],
+  "_nguoi_that": "Ngọc Bình, DPLinh",
+  "drive_goc": "1MjQ-6tLBq3BVn2-XgWHPXlMu0bZ8qQVE",
+  "_drive_goc": "Thư mục \"7. Tồn kho\" (chủ: tk@gwt.vn). Ảnh/video/chứng từ: <Kho>[ (TEST)] / YYYY / MM/YYYY / DD/MM / <ngày>_<loại>_<người>_<id tin>",
+  "ten_kho": "Nguyễn Xiển",
+  "video_toi_da_mb": 200
 }

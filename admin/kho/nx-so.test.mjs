@@ -1,7 +1,7 @@
 // Ghi sổ kho NX từ tin đã tách (admin/kho/nx-so.mjs) — dòng wh_master đúng khuôn kho v2, tên đã học tự vào sổ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dungDongSo } from './nx-so.mjs'
+import { dungDongSo, duongDanAnh, tepKem } from './nx-so.mjs'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
 
 const TIN = { id: '1500000000000000001', luc: '2026-11-03T03:00:00Z', ai: 'Ngọc Bình', ai_id: '592039352138203139', link: 'https://discord.com/channels/1/2/3' }
@@ -125,4 +125,25 @@ test('ghép ảnh: ảnh trong chính tin kho + tin CHỈ có ảnh của cùng 
 test('ghép ảnh: tin chỉ có ảnh mà CÓ chữ kho (là phiếu) thì không coi là ảnh kèm', () => {
   const g = ghepAnh([tinM('10', '2026-11-03T09:00:00Z', 'k')], [tinM('11', '2026-11-03T09:01:00Z', '3/11 kho xuất\nPre : 1', { anh: anh(1) })])
   assert.equal(g.get('10'), undefined)
+})
+
+test('thư mục Drive: Nguyễn Xiển / Năm / Tháng / Ngày theo NGÀY NHẬP XUẤT; chế độ test vào nhánh riêng', () => {
+  assert.deepEqual(duongDanAnh('2026-10-02', { cheDo: 'that', tenKho: 'Nguyễn Xiển' }), ['Nguyễn Xiển', '2026', '10/2026', '02/10'])
+  assert.deepEqual(duongDanAnh('2026-01-15', { cheDo: 'test', tenKho: 'Nguyễn Xiển' }), ['Nguyễn Xiển (TEST)', '2026', '01/2026', '15/01'])
+})
+
+test('tệp kèm: nhận ảnh VÀ video (theo content_type hoặc đuôi file); file khác bỏ; giữ dung lượng', () => {
+  const r = tepKem([
+    { url: 'u1', filename: 'a.png', content_type: 'image/png', size: 10 },
+    { url: 'u2', filename: 'b.MOV', size: 300e6 },
+    { url: 'u3', filename: 'c.mp4', content_type: 'video/mp4', size: 5e6 },
+    { url: 'u4', filename: 'd.pdf', content_type: 'application/pdf', size: 1 },
+  ])
+  assert.deepEqual(r.map((x) => [x.filename, x.loai, x.size]), [['a.png', 'anh', 10], ['b.MOV', 'video', 300e6], ['c.mp4', 'video', 5e6]])
+})
+
+test('tin không ghi ngày (lấy ngày gửi) → ghi chú "(ngày gửi tin)" để kiểm lại', () => {
+  const r = chay('kho xuất\nGas đen : 1 ship')
+  assert.match(r.dong[0].note, /ngày gửi tin/)
+  assert.equal(chay('03/11 kho xuất\nGas đen : 1 ship').dong[0].note, null)
 })

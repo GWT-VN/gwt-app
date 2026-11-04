@@ -23,7 +23,7 @@ export function dungDongSo(tin, tach, { tenGoi, boQua, goiY = new Map(), kho = '
       const a = tenGoi.get(k) ?? tenGon.get(gon(k))
       const ung = a ? null : (goiY.get(k) ?? [])
       const top = ung?.[0] ?? null
-      const ghiChu = [h.ghi_chu, doan.ghi_chu].filter(Boolean).join('; ') || null
+      const ghiChu = [h.ghi_chu, doan.ghi_chu, doan.nguon_ngay === 'ngay_gui_tin' ? '(ngày gửi tin — tin không ghi ngày)' : null].filter(Boolean).join('; ') || null
       dong.push({
         warehouse: kho, discord_msg_id: tin.id, line_no: dong.length + 1, ngay: doan.ngay, loai: doan.loai,
         internal_code: a ? a.ma : null, raw_name: h.ten, qty: h.sl, purpose: h.ly_do ?? null, note: ghiChu, counterparty: null,
@@ -82,4 +82,20 @@ export function ghepAnh(tinKho, tinKhac, { cuaSoMs = 15 * 60e3 } = {}) {
     if (gan) them(gan.id, m.anh, m.id)
   }
   return ra
+}
+
+/** Cây thư mục Drive cho ảnh / video / chứng từ: <Kho>[ (TEST)] / YYYY / MM/YYYY / DD/MM — theo NGÀY NHẬP XUẤT ghi trong tin. */
+export function duongDanAnh(ngayIso, { cheDo, tenKho = 'Nguyễn Xiển' }) {
+  const [y, m, d] = ngayIso.slice(0, 10).split('-')
+  return [cheDo === 'test' ? `${tenKho} (TEST)` : tenKho, y, `${m}/${y}`, `${d}/${m}`]
+}
+
+const DUOI_ANH = /\.(jpe?g|png|webp|heic|heif|gif)$/i, DUOI_VIDEO = /\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i
+/** Tệp kèm của tin Discord → ảnh + video (bỏ file khác), giữ dung lượng để chặn video quá lớn. */
+export function tepKem(attachments = []) {
+  return attachments.map((a) => {
+    const ct = a.content_type ?? ''
+    const loai = /^image\//.test(ct) || DUOI_ANH.test(a.filename ?? '') ? 'anh' : /^video\//.test(ct) || DUOI_VIDEO.test(a.filename ?? '') ? 'video' : null
+    return loai && { url: a.url, filename: a.filename, loai, size: a.size ?? 0 }
+  }).filter(Boolean)
 }

@@ -1,10 +1,10 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang } from './nx-sheet.mjs'
 
-test('đủ 6 tab sổ, đúng tên mà tab Hướng dẫn nhắc tới', () => {
-  assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Nhật ký', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
+test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
+  assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
   for (const t of Object.values(TAB_NX)) assert.ok(t.cot.length > 0)
 })
 
@@ -57,4 +57,19 @@ test('đọc ô "Mã duyệt": "Tên — Mã" hoặc mã gõ tay; "BỎ QUA" = t
 test('đọc "SL đếm" ở Kiểm kê: chỉ ô có số (≥ 0)', () => {
   assert.deepEqual(docSoDem([['Mã', 'Tên', 'ĐVT', 'Tồn hệ thống', 'SL đếm', 'Kết quả'], ['A', '', '', 3, '2', ''], ['B', '', '', 1, '', ''], ['C', '', '', 0, 'abc', ''], ['D', '', '', 5, '0', '']]),
     [{ ma: 'A', so_dem: 2, hang: 2 }, { ma: 'D', so_dem: 0, hang: 5 }])
+})
+
+test('Nhật ký tách theo tháng: tháng mới nhất trước; trong tháng gom theo NGÀY (mới nhất trước), mỗi ngày một dòng tiêu đề đếm nhập/xuất', () => {
+  const r = (ngay, loai, ten, t) => ({ ngay, loai, internal_code: null, name: null, raw_name: ten, qty: 1, purpose: 'lý do ' + ten, note: null, keeper: 'A', review_status: 'approved', discord_msg_id: 'x', created_at: t })
+  const ds = nhatKyTheoThang([
+    r('2026-10-30', 'Xuất', 'a', '2026-11-04T01:00:00Z'), r('2026-11-02', 'Nhập', 'b', '2026-11-02T01:00:00Z'),
+    r('2026-11-04', 'Xuất', 'c', '2026-11-04T02:00:00Z'), r('2026-11-04', 'Nhập', 'd', '2026-11-04T03:00:00Z'), r('2026-11-04', 'Xuất', 'e', '2026-11-04T04:00:00Z'),
+  ])
+  assert.deepEqual(ds.map((t) => t.ten), ['Nhật ký 11/2026', 'Nhật ký 10/2026'])
+  const t = ds[0]
+  assert.equal(t.dong[0][0], '📅 04/11/2026 · 1 nhập · 2 xuất'); assert.deepEqual(t.tieu_de, [0, 4])
+  assert.deepEqual(t.dong.slice(1, 4).map((d) => d[4]), ['c', 'd', 'e'])           // trong ngày: theo thứ tự ghi
+  assert.equal(t.dong[1][6], 'lý do c')                                              // cột Lý do / cho ai
+  assert.equal(t.dong[4][0], '📅 02/11/2026 · 1 nhập · 0 xuất')
+  assert.equal(ds[1].dong.length, 2)
 })

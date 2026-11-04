@@ -2,6 +2,7 @@
 // không gọi Bắp; 2 anh kỹ thuật nhắn "<ngày> kho xuất/nhập" + "tên : SL lý do". Spec: docs/kho-nx-doc-tin.md.
 //   node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD]   CHỈ ĐỌC: ghi tab "Xem trước bot" trên Sheet, không ghi sổ, không thả biểu tượng
 //   node admin/kho/nx-chay.mjs dong-bo-sheet                  ghi các tab sổ từ DB; áp ô "Mã duyệt" / "SL đếm" người dùng đã gõ
+//   node admin/kho/nx-chay.mjs chuyen-anh                     chuyển thư mục ảnh đã up (cây cũ) sang cây mới trong drive_goc ("7. Tồn kho")
 //   node admin/kho/nx-chay.mjs chay [--tu YYYY-MM-DD]          CHẠY THẬT (launchd 5 phút): lần đầu lấy mốc = lúc bật; --tu = ghi bù từ ngày đó
 // (chế độ ghi thật `chay` bật sau khi anh Dũng duyệt bản xem trước.)
 // Khoá: Discord = token Bắp (~/.claude/channels/discord/.env); Supabase = ~/Bots/.secrets/admin.env; Google = OAuth admin/bo-may.
@@ -10,7 +11,7 @@ import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
-import { dungDongSo, keHoachLuot, ghepAnh } from './nx-so.mjs'
+import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem } from './nx-so.mjs'
 import { dongBoSheet } from './nx-sheet.mjs'
 
 export const KENH_NX = '1484056527173062737'
@@ -20,8 +21,9 @@ export const KY_THUAT = new Set(['592039352138203139', '1484044185479811234'])  
 /** kenh/kho-nx.json: chế độ test (kênh Kho test, mọi người, nhãn test_batch) hay thật (kênh kho NX, 2 anh kỹ thuật). */
 export function cauHinhNX(file = fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url))) {
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { che_do: 'that' }
-  if (c.che_do === 'test') return { cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test' }
-  return { cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
+  const chung = { driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
+  if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test' }
+  return { ...chung, cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
 }
 export const SHEET_NX = '1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0'
 const TAB_TEN_GOI = 'Ghép tên gọi', TAB_XEM = 'Xem trước bot'
@@ -46,8 +48,7 @@ export async function docKenh(token, { tuMs, kenh = KENH_NX }) {
   }
   return ra.map((m) => ({ id: m.id, luc: m.timestamp, sua: m.edited_timestamp, ai: m.author?.global_name || m.author?.username, ai_id: m.author?.id,
     bot: !!m.author?.bot, noi_dung: m.content ?? '', link: `https://discord.com/channels/${GUILD}/${kenh}/${m.id}`,
-    anh: (m.attachments ?? []).filter((a) => /^image\//.test(a.content_type ?? '') || /\.(jpe?g|png|webp|heic|gif)$/i.test(a.filename ?? ''))
-      .map((a) => ({ url: a.url, filename: a.filename })) }))
+    anh: tepKem(m.attachments) }))                       // ảnh + video kèm tin
 }
 
 // ---------------------------------------------------------------- Supabase (REST, service_role — chỉ GET + rpc đọc ở xem-truoc)
@@ -86,13 +87,16 @@ function sb() {
       body: JSON.stringify({ image_folder_url: link }), headers: { Prefer: 'return=minimal' } }),
     hocTen: async (raw_norm, ma) => goi('wh_alias?on_conflict=raw_norm', { method: 'POST', body: JSON.stringify([{ raw_norm, internal_code: ma, source: 'seed', created_by: 'sheet:ghep-ten-goi' }]),
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }),
+    ngayCuaTin: async (id) => (await goi(`wh_master?select=ngay&warehouse=eq.NX&discord_msg_id=eq.${encodeURIComponent(id)}&limit=1`))[0]?.ngay ?? null,
     kiemKe: async (items, nguoi) => goi('rpc/apply_kiemke', { method: 'POST', body: JSON.stringify({ p_warehouse: 'NX', p_items: items, p_nguon: 'sheet', p_nguoi: nguoi }) }),
   }
 }
 
 // ---------------------------------------------------------------- Google Drive — ảnh kèm tin kho
-// Cây thư mục: "Ảnh kho NX (bot)" [/ TEST] / MM-YYYY / DD-MM-YYYY_<Nhập|Xuất>_<người>_<mã tin> / 01.jpg …
-const THU_MUC_GOC = 'Ảnh kho NX (bot)'
+// Cây thư mục (trong thư mục gốc kenh/kho-nx.json drive_goc = "7. Tồn kho"):
+//   Nguyễn Xiển[ (TEST)] / YYYY / MM/YYYY / DD/MM / DD-MM-YYYY_<Nhập|Xuất>_<người>_<mã tin> / 01.jpg, 02.mp4 …
+// Ngày = ngày nhập xuất ghi trong tin. Thư mục cũ "Ảnh kho NX (bot)" chỉ còn dùng khi chưa đặt drive_goc.
+const THU_MUC_GOC_CU = 'Ảnh kho NX (bot)'
 async function drive() {
   await sheets()                                         // nạp credential OAuth (cùng tài khoản, có scope drive)
   const { google } = await import('googleapis')
@@ -100,39 +104,57 @@ async function drive() {
   const d = google.drive({ version: 'v3', auth: getAuthClient() })
   const thuMuc = async (ten, cha) => {
     const q = `name='${ten.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false` + (cha ? ` and '${cha}' in parents` : ` and 'root' in parents`)
-    const co = (await d.files.list({ q, fields: 'files(id,webViewLink)', pageSize: 1 })).data.files?.[0]
+    const co = (await d.files.list({ q, fields: 'files(id,webViewLink)', pageSize: 1, supportsAllDrives: true, includeItemsFromAllDrives: true })).data.files?.[0]
     if (co) return co
-    return (await d.files.create({ requestBody: { name: ten, mimeType: 'application/vnd.google-apps.folder', ...(cha ? { parents: [cha] } : {}) }, fields: 'id,webViewLink' })).data
+    return (await d.files.create({ requestBody: { name: ten, mimeType: 'application/vnd.google-apps.folder', ...(cha ? { parents: [cha] } : {}) }, fields: 'id,webViewLink', supportsAllDrives: true })).data
   }
+  const cay = async (ds, goc) => { let cha = goc; for (const ten of ds) cha = (await thuMuc(ten, cha)).id; return cha }
   const { Readable } = await import('node:stream')
   return {
-    thuMuc,
+    thuMuc, cay,
+    // Tải từ Discord rồi đẩy thẳng lên Drive theo luồng (video lớn không phải nạp hết vào bộ nhớ).
     taiLen: async (url, ten, cha) => {
       const r = await fetch(url)
-      if (!r.ok) throw new Error(`tải ảnh Discord ${r.status}`)
-      const buf = Buffer.from(await r.arrayBuffer())
-      await d.files.create({ requestBody: { name: ten, parents: [cha] }, media: { mimeType: r.headers.get('content-type') ?? 'image/jpeg', body: Readable.from(buf) }, fields: 'id' })
+      if (!r.ok) throw new Error(`tải tệp Discord ${r.status}`)
+      await d.files.create({ requestBody: { name: ten, parents: [cha] }, media: { mimeType: r.headers.get('content-type') ?? 'application/octet-stream', body: Readable.fromWeb(r.body) },
+        fields: 'id', supportsAllDrives: true })
+    },
+    ghiChu: async (ten, noiDung, cha) => d.files.create({ requestBody: { name: ten, parents: [cha] }, media: { mimeType: 'text/plain', body: Readable.from([noiDung]) },
+      fields: 'id', supportsAllDrives: true }),
+    chuyen: async (id, chaMoi) => {
+      const cu = (await d.files.get({ fileId: id, fields: 'parents', supportsAllDrives: true })).data.parents ?? []
+      await d.files.update({ fileId: id, addParents: chaMoi, removeParents: cu.join(','), fields: 'id', supportsAllDrives: true })
     },
   }
 }
 
-/** Đưa ảnh của một tin kho lên Drive (chỉ ảnh chưa up), trả link thư mục. Ghi nhớ vào tt.tin[id].anh. */
+/** Thư mục ngày (theo cây mới) của một tin kho. */
+const thuMucNgay = async (dv, ch, ngayIso) => dv.cay(duongDanAnh(ngayIso, ch), ch.driveGoc)
+const tenThuMucTin = (m, tach, ngayIso) => `${ngayIso.split('-').reverse().join('-')}_${tach.doan.map((d) => d.loai).filter((x, i, l) => l.indexOf(x) === i).join('+') || 'Kho'}_${(m.ai ?? '').replace(/[\/:*?"<>|]/g, '')}_${m.id}`
+
+/** Đưa ảnh / video của một tin kho lên Drive (chỉ tệp chưa up), trả link thư mục. Ghi nhớ vào tt.tin[id].anh. Video quá lớn → ghi chú .txt kèm link tin. */
 async function upAnh(dv, tt, ch, m, tach, ds) {
   const ghi = tt.tin[m.id] ?? (tt.tin[m.id] = { luc: m.luc })
   const a = ghi.anh ?? (ghi.anh = { da_up: [] })
   const moi = ds.filter((x) => !a.da_up.includes(`${x.tu}/${x.filename}`))
   if (!moi.length) return a.link ?? null
   if (!a.thu_muc) {
-    tt.thu_muc_goc ??= (await dv.thuMuc(THU_MUC_GOC)).id
-    const goc = ch.cheDo === 'test' ? (await dv.thuMuc('TEST', tt.thu_muc_goc)).id : tt.thu_muc_goc
-    const ngay = (tach.doan[0]?.ngay ?? new Date(m.luc).toISOString().slice(0, 10)).split('-').reverse().join('-')
-    const thang = (await dv.thuMuc(ngay.slice(3), goc)).id
-    const f = await dv.thuMuc(`${ngay}_${tach.doan.map((d) => d.loai).filter((x, i, l) => l.indexOf(x) === i).join('+') || 'Kho'}_${(m.ai ?? '').replace(/[\/:*?"<>|]/g, '')}_${m.id}`, thang)
-    a.thu_muc = f.id; a.link = f.webViewLink
+    const ngayIso = tach.doan[0]?.ngay ?? new Date(m.luc).toISOString().slice(0, 10)
+    let cha
+    if (ch.driveGoc) cha = await thuMucNgay(dv, ch, ngayIso)
+    else {                                               // chưa đặt drive_goc: cây cũ trong My Drive
+      tt.thu_muc_goc ??= (await dv.thuMuc(THU_MUC_GOC_CU)).id
+      cha = ch.cheDo === 'test' ? (await dv.thuMuc('TEST', tt.thu_muc_goc)).id : tt.thu_muc_goc
+    }
+    const f = await dv.thuMuc(tenThuMucTin(m, tach, ngayIso), cha)
+    a.thu_muc = f.id; a.link = f.webViewLink; a.cay = ch.driveGoc ? 'moi' : 'cu'
   }
   for (const x of moi) {
     const so = String(a.da_up.length + 1).padStart(2, '0')
-    await dv.taiLen(x.url, `${so}${(x.filename.match(/\.[a-z0-9]+$/i)?.[0] ?? '.jpg').toLowerCase()}`, a.thu_muc)
+    const duoi = (x.filename.match(/\.[a-z0-9]+$/i)?.[0] ?? (x.loai === 'video' ? '.mp4' : '.jpg')).toLowerCase()
+    if (x.loai === 'video' && x.size > ch.videoToiDa) {
+      await dv.ghiChu(`${so}_video-qua-lon.txt`, `Video "${x.filename}" (${Math.round(x.size / 1e6)} MB) quá ${Math.round(ch.videoToiDa / 1e6)} MB nên bot không tải lên.\nXem trên Discord: https://discord.com/channels/${GUILD}/${ch.kenh}/${x.tu}\n`, a.thu_muc)
+    } else await dv.taiLen(x.url, `${so}${duoi}`, a.thu_muc)
     a.da_up.push(`${x.tu}/${x.filename}`)
   }
   return a.link
@@ -323,8 +345,20 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     chay: () => chay({ tu }),
     // Xoá SẠCH các dòng sổ ghi từ kênh test (nhãn test_batch) — chạy TRƯỚC khi đổi che_do sang 'that'. Tên đã học giữ lại.
     'don-test': async () => { const n = cauHinhNX(); const x = await sb().donTest(JSON.parse(readFileSync(fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url)), 'utf8')).test_batch || 'kenh-test'); return `Đã xoá ${x?.length ?? 0} dòng sổ test (chế độ hiện tại: ${n.cheDo})` },
+    // Chuyển thư mục ảnh của các tin đã ghi (cây cũ "Ảnh kho NX (bot)") sang cây mới trong drive_goc. Giữ nguyên id thư mục → link trên sổ / Sheet không đổi.
+    'chuyen-anh': async () => {
+      const ch = cauHinhNX(); if (!ch.driveGoc) throw new Error('Chưa đặt drive_goc trong kenh/kho-nx.json')
+      const tt = docTT(), dv = await drive(), db = sb(), ra = []
+      for (const [id, v] of Object.entries(tt?.tin ?? {})) {
+        if (!v.anh?.thu_muc || v.anh.cay === 'moi') continue
+        const ngay = (await db.ngayCuaTin(id)) ?? new Date(v.luc).toISOString().slice(0, 10)
+        await dv.chuyen(v.anh.thu_muc, await thuMucNgay(dv, ch, ngay)); v.anh.cay = 'moi'; ra.push(`${id} → ${duongDanAnh(ngay, ch).join(' / ')}`)
+      }
+      ghiTT(tt)
+      return `Đã chuyển ${ra.length} thư mục ảnh sang cây mới:\n${ra.join('\n')}`
+    },
     'dong-bo-sheet': async () => JSON.stringify(await dongBoSheet({ api: await sheets(), db: sb(), sheetId: SHEET_NX, chuanTen, kenh: cauHinhNX().kenh }), null, 1),
   }[lenh]
-  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet | chay [--tu YYYY-MM-DD] | don-test'); process.exit(2) }
+  if (!viec) { console.error('dùng: node admin/kho/nx-chay.mjs xem-truoc [--tu YYYY-MM-DD] | dong-bo-sheet | chay [--tu YYYY-MM-DD] | don-test | chuyen-anh'); process.exit(2) }
   viec().then((x) => console.log(x)).catch((e) => { console.error(String(e?.message ?? e).replace(/(key|token|secret)["'=:\s]+[^\s"',}]+/gi, '$1=***')); process.exit(1) })
 }
