@@ -17,24 +17,36 @@ export const TAB_NX = {
 }
 // Nhật ký: MỖI THÁNG MỘT TAB "Nhật ký MM/YYYY" (tháng mới nhất đứng trước), gom theo ngày nhập xuất thực tế.
 export const NHAT_KY = { mau: '#1F4E79', cot: ['Ngày', 'Nhập/Xuất', 'Mã', 'Tên mã', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Ghi chú', 'Người nhắn', 'Trạng thái', 'Link tin Discord', 'Ảnh / video'],
-  rong: [180, 75, 130, 220, 180, 50, 220, 200, 100, 110, 110, 100] }
+  rong: [180, 75, 130, 220, 180, 50, 220, 200, 100, 110, 80, 90] }
 // Serial (Đợt 2): danh sách chuẩn serial_registry của app GWT + lịch sử máy bot ghi. Chỉ xem.
 export const TAB_SERIAL = {
   serial_ma: { ten: 'Serial theo mã', mau: '#375623', cot: ['Mã', 'Tên', 'Serial', 'Trạng thái (app)', 'Sự kiện gần nhất', 'Ngày', 'Ghi chú gần nhất', 'Xem máy trên app'],
-    rong: [130, 240, 190, 150, 120, 90, 320, 120] },
-  lich_su_may: { ten: 'Lịch sử máy', mau: '#375623', cot: ['Ngày giờ', 'Serial', 'Mã', 'Sự kiện', 'Ghi chú', 'Người nhắn', 'Link tin Discord', 'Dữ liệu'],
-    rong: [120, 190, 120, 100, 420, 110, 110, 70] },
+    rong: [130, 240, 190, 150, 120, 90, 320, 90] },
+  lich_su_may: { ten: 'Lịch sử máy', mau: '#375623', cot: ['Ngày giờ', 'Serial', 'Mã', 'Sự kiện', 'Ghi chú', 'Người nhắn', 'Link tin Discord', 'Ảnh / video', 'Dữ liệu'],
+    rong: [120, 190, 120, 100, 420, 110, 80, 90, 70] },
 }
 const NHAN_SK = { kho_nhap: 'Nhập kho', kho_xuat: 'Xuất kho', tinh_trang: 'Tình trạng', lap_dat: 'Lắp đặt', dat_trung_bay: 'Trưng bày', dat_thu_hoi_bao_hanh: 'Thu hồi bảo hành' }
 const gioVi = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '')
 const ngayVN = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)) : '')
 export const APP_MAY = 'https://cs-admin.gwt.vn/may/'
+// Ghi chú sự kiện trong DB kèm link (app hiện đủ); trên Sheet tách link ra cột riêng cho gọn.
+const RE_ANH = /\s*·?\s*Ảnh\/video:\s*(https?:\/\/\S+)/, RE_TIN = /\s*·?\s*Tin:\s*https?:\/\/\S+/g
+export const tachLinkGhiChu = (g) => ({ chu: String(g ?? '').replace(RE_ANH, '').replace(RE_TIN, '').trim(), anh: RE_ANH.exec(String(g ?? ''))?.[1] ?? '' })
 export const dongSerialTheoMa = (rows) => [...rows]
   .sort((a, b) => String(a.internal_code ?? '').localeCompare(String(b.internal_code ?? '')) || a.serial.localeCompare(b.serial))
   .map((r) => [r.internal_code ?? '', r.ten ?? '', r.serial, r.trang_thai_nhan ?? r.trang_thai ?? '', NHAN_SK[r.su_kien_cuoi] ?? r.su_kien_cuoi ?? '',
-    ngayVN(r.luc_cuoi), r.ghi_chu_cuoi ?? '', r.cho_duyet ? '' : APP_MAY + encodeURIComponent(r.serial)])
-export const dongLichSuMay = (rows) => rows.map((r) => [gioVi(r.luc), r.serial, r.internal_code ?? '', NHAN_SK[r.su_kien] ?? r.su_kien, r.ghi_chu ?? '',
-  String(r.boi ?? '').replace(/^bot-kho:/, ''), linkTin(r.discord_msg_id), r.test_batch ? 'TEST' : ''])
+    ngayVN(r.luc_cuoi), tachLinkGhiChu(r.ghi_chu_cuoi).chu, r.cho_duyet ? '' : APP_MAY + encodeURIComponent(r.serial)])
+export const dongLichSuMay = (rows) => rows.map((r) => {
+  const g = tachLinkGhiChu(r.ghi_chu)
+  return [gioVi(r.luc), r.serial, r.internal_code ?? '', NHAN_SK[r.su_kien] ?? r.su_kien, g.chu,
+    String(r.boi ?? '').replace(/^bot-kho:/, ''), linkTin(r.discord_msg_id), g.anh, r.test_batch ? 'TEST' : '']
+})
+
+// Cột link: thay URL dài (tràn ô, xấu) bằng nhãn ngắn bấm được.
+export const NHAN_LINK = { 'Link tin Discord': 'tin ↗', 'Link tin': 'tin ↗', 'Ảnh / video': 'ảnh/video ↗', 'Ảnh': 'ảnh ↗', 'Xem máy trên app': 'mở máy ↗' }
+export const oLink = (v, nhan) => (/^https?:\/\//.test(String(v ?? ''))
+  ? { userEnteredValue: { stringValue: nhan }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: String(v) } } }] }
+  : { userEnteredValue: { stringValue: String(v ?? '') } })
 
 const LA_TAB_NHAT_KY = /^Nhật ký( \d{2}\/\d{4})?$/
 const BO_QUA = /^b[oỏ]\s*qua$/i
@@ -204,6 +216,12 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet',
     if (t.nhap != null) rq.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: t.nhap, endColumnIndex: t.nhap + 1 },
       cell: { userEnteredFormat: { backgroundColor: rgb('#FFF2CC') } }, fields: 'userEnteredFormat.backgroundColor' } })
     else rq.push({ addProtectedRange: { protectedRange: { range: { sheetId: sid }, description: 'kho-nx: chỉ xem', warningOnly: true } } })
+    // Cột link → nhãn ngắn bấm được (giá trị đã ghi RAW là URL ở bước trên).
+    t.cot.forEach((ten, c) => {
+      if (!NHAN_LINK[ten] || !t.dong.length) return
+      rq.push({ updateCells: { range: { sheetId: sid, startRowIndex: 1, endRowIndex: 1 + t.dong.length, startColumnIndex: c, endColumnIndex: c + 1 },
+        rows: t.dong.map((r) => ({ values: [oLink(r[c], NHAN_LINK[ten])] })), fields: 'userEnteredValue,textFormatRuns' } })
+    })
     // Nhật ký: dòng tiêu đề mỗi ngày — gộp ô cả hàng, nền xanh nhạt, chữ đậm (dòng 0 của dữ liệu = hàng 2 trên Sheet).
     if (k === 'nhat_ky') {
       rq.push({ unmergeCells: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: n } } })

@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
 import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem } from './nx-so.mjs'
-import { dongBoSheet } from './nx-sheet.mjs'
+import { dongBoSheet, oLink } from './nx-sheet.mjs'
 import { suKienSerial, bieuTuongCoSerial, laTinTinhTrang, chiMucSerial, ketNoiSerial } from '../../shopee/kho-nx-serial.mjs'
 
 export const KENH_NX = '1484056527173062737'
@@ -373,6 +373,8 @@ async function xemTruoc({ tu }) {
     { repeatCell: { range: { sheetId: tab.sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColor: { red: 0.6, green: 0.2, blue: 0 } } } }, fields: 'userEnteredFormat.textFormat' } },
     { repeatCell: { range: { sheetId: tab.sheetId, startRowIndex: 1, endRowIndex: 2 }, cell: { userEnteredFormat: { backgroundColor: { red: 0.35, green: 0.35, blue: 0.35 }, textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } },
     ...W.map((px, i) => ({ updateDimensionProperties: { range: { sheetId: tab.sheetId, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } })),
+    ...(out.length ? [{ updateCells: { range: { sheetId: tab.sheetId, startRowIndex: 2, endRowIndex: 2 + out.length, startColumnIndex: 12, endColumnIndex: 13 },
+      rows: out.map((r) => ({ values: [oLink(r[12], 'tin ↗')] })), fields: 'userEnteredValue,textFormatRuns' } }] : []),   // link gọn
   ] } })
   return tom
 }

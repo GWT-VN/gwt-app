@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -87,6 +87,15 @@ test('Serial theo mã: sắp theo mã rồi serial, nhãn trạng thái + sự k
 
 test('Lịch sử máy: giờ VN, bỏ tiền tố bot-kho:, nhãn sự kiện, đánh dấu TEST', () => {
   const [r] = dongLichSuMay([{ luc: '2026-11-04T02:24:08Z', serial: 'F1', internal_code: 'CTS10NB', su_kien: 'kho_xuat', ghi_chu: 'x', boi: 'bot-kho:Thanh Hiền', discord_msg_id: '1567363793040842913', test_batch: 'kenh-test' }])
-  assert.equal(r[0], '04/11/2026, 09:24'); assert.equal(r[3], 'Xuất kho'); assert.equal(r[5], 'Thanh Hiền'); assert.equal(r[7], 'TEST')
+  assert.equal(r[0], '04/11/2026, 09:24'); assert.equal(r[3], 'Xuất kho'); assert.equal(r[5], 'Thanh Hiền'); assert.equal(r[8], 'TEST')
   assert.match(r[6], /1567363793040842913$/)
+})
+
+test('link gọn: URL → nhãn ngắn có link; ô không phải URL giữ nguyên; ghi chú tách link ảnh + bỏ link tin', () => {
+  assert.deepEqual(oLink('https://discord.com/x', 'tin ↗'), { userEnteredValue: { stringValue: 'tin ↗' }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: 'https://discord.com/x' } } }] })
+  assert.deepEqual(oLink('', 'tin ↗'), { userEnteredValue: { stringValue: '' } })
+  assert.deepEqual(tachLinkGhiChu('Tình trạng CTS10: thiếu gas · Ảnh/video: https://drive.google.com/a · Tin: https://discord.com/b'),
+    { chu: 'Tình trạng CTS10: thiếu gas', anh: 'https://drive.google.com/a' })
+  const [r] = dongLichSuMay([{ luc: '2026-11-04T02:24:08Z', serial: 'F1', su_kien: 'tinh_trang', ghi_chu: 'x · Ảnh/video: https://drive.google.com/a', boi: 'bot-kho:A', discord_msg_id: '1567363793040842913' }])
+  assert.equal(r[4], 'x'); assert.equal(r[7], 'https://drive.google.com/a')
 })
