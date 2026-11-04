@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -72,4 +72,21 @@ test('Nhật ký tách theo tháng: tháng mới nhất trước; trong tháng g
   assert.equal(t.dong[1][6], 'lý do c')                                              // cột Lý do / cho ai
   assert.equal(t.dong[4][0], '📅 02/11/2026 · 1 nhập · 0 xuất')
   assert.equal(ds[1].dong.length, 2)
+})
+
+test('Serial theo mã: sắp theo mã rồi serial, nhãn trạng thái + sự kiện tiếng Việt, link máy trên app (serial chờ duyệt: không link)', () => {
+  const d = dongSerialTheoMa([
+    { serial: 'F2', internal_code: 'CTS10NW', ten: 'CTS10 trắng', trang_thai_nhan: 'Tồn kho', su_kien_cuoi: 'tinh_trang', luc_cuoi: '2026-11-04T02:24:08Z', ghi_chu_cuoi: 'vỏ ố' },
+    { serial: 'F1', internal_code: 'CTS10NB', ten: 'CTS10 đen', trang_thai_nhan: 'Đã lắp (khách)', su_kien_cuoi: null },
+    { serial: 'NEW1', internal_code: 'CTS10NB', ten: null, trang_thai_nhan: 'Chờ duyệt (chưa có trong danh sách)', cho_duyet: true },
+  ])
+  assert.deepEqual(d.map((r) => r[2]), ['F1', 'NEW1', 'F2'])
+  assert.deepEqual(d[2].slice(3, 7), ['Tồn kho', 'Tình trạng', '04/11/2026', 'vỏ ố']); assert.equal(d[2][7], 'https://cs-admin.gwt.vn/may/F2')
+  assert.equal(d[1][7], '')
+})
+
+test('Lịch sử máy: giờ VN, bỏ tiền tố bot-kho:, nhãn sự kiện, đánh dấu TEST', () => {
+  const [r] = dongLichSuMay([{ luc: '2026-11-04T02:24:08Z', serial: 'F1', internal_code: 'CTS10NB', su_kien: 'kho_xuat', ghi_chu: 'x', boi: 'bot-kho:Thanh Hiền', discord_msg_id: '1567363793040842913', test_batch: 'kenh-test' }])
+  assert.equal(r[0], '04/11/2026, 09:24'); assert.equal(r[3], 'Xuất kho'); assert.equal(r[5], 'Thanh Hiền'); assert.equal(r[7], 'TEST')
+  assert.match(r[6], /1567363793040842913$/)
 })

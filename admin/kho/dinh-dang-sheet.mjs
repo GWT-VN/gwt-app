@@ -67,6 +67,8 @@ const HD = [
   ['dong', 'Mỗi món một dòng', 'Tên hàng : số lượng   (vd  Pcf 610 : 2)   hoặc   số lượng tên hàng   (vd  02 lõi pcf 610). Gõ tên quen dùng là được.'],
   ['dong', 'Lý do / cho ai', 'Viết SAU số lượng, cùng dòng. Vd: Gas đen : 1 ship vtp · Pre : 1 lắp nhà anh Quang · Cts10 : 1 bảo hành.'],
   ['dong', 'Ảnh / video / chứng từ', 'Gửi ảnh hoặc video kèm tin kho, hoặc gửi thành tin riêng ngay trước / sau (trong 15 phút) — bot tự đưa lên Google Drive, thư mục "7. Tồn kho / Nguyễn Xiển / Năm / Tháng / Ngày" (theo ngày nhập xuất ghi trong tin), và gắn link ở cột "Ảnh / video" của tab Nhật ký. Video tối đa 200 MB.'],
+  ['dong', 'Serial máy', 'Ghi serial ngay trên dòng món, sau lý do. Vd: CTS10NB : 1 cho anh Huy Quảng Trị, serial F00000270UC600010040. Máy cũ chưa ghi serial thì khi XUẤT nhớ ghi kèm. Bot kiểm với danh sách serial chuẩn của app (gõ thiếu số 0 / nhầm 1 với I bot tự sửa).'],
+  ['dong', 'Ghi tình trạng máy', 'Không phải nhập/xuất, chỉ ghi hiện trạng một máy: mỗi máy một dòng "<tên> (<mã>) - <serial>: <tình trạng>". Vd: CTS10 đen (CTS10NB) - F00000270UC600010040: thu hồi, thiếu bình tạo gas, xước màn. Bot ghi vào lịch sử máy trên app + tab "Lịch sử máy".'],
   ['dong', 'Xuất và nhập cùng lúc', 'Một tin có thể có nhiều đoạn: "kho xuất" ... rồi "kho nhập" ... — mỗi đoạn tính riêng.'],
   ['dong', 'Không ghi ở đây', 'Tin hỏi han, nhờ việc ("xuất giúp chị…"), mã vận đơn — bot bỏ qua. Chỉ tin có dòng "kho xuất/nhập/nhận" mới được ghi sổ.'],
   ['trong', '', ''],
@@ -75,7 +77,7 @@ const HD = [
   ['trong', '', ''],
   ['muc', '3. BOT BÁO LẠI THẾ NÀO (biểu tượng trên tin)', ''],
   ['dong', '✅', 'Đã ghi sổ đủ các dòng.'],
-  ['dong', '⏳', 'Đã ghi, nhưng có tên hàng bot chưa biết là mã nào → chờ người quản lý ghép mã 1 lần (tab "Chờ duyệt"). Lần sau gõ tên đó bot tự nhận.'],
+  ['dong', '⏳', 'Đã ghi, nhưng có tên hàng bot chưa biết là mã nào → chờ người quản lý ghép mã 1 lần (tab "Chờ duyệt"). Lần sau gõ tên đó bot tự nhận. Hoặc: serial chưa có trong danh sách (chờ duyệt ở trang Serial của app) / serial không đúng mã ghi trong tin.'],
   ['dong', '❌', 'Không đọc được (thiếu số lượng / thiếu dòng "kho xuất/nhập"). Sửa lại tin là bot đọc lại.'],
   ['dong', 'Sửa / xoá tin', 'Trong 3 ngày: sửa tin đã gửi → bot đọc lại và ghi lại sổ; xoá tin → huỷ các dòng của tin đó. Quá 3 ngày: nhắn tin mới để bù trừ.'],
   ['dong', 'Bot chạy khi nào', 'Mỗi 5 phút. Nhắn xong vài phút sau sẽ thấy biểu tượng trên tin và số trên bảng này.'],
@@ -94,7 +96,9 @@ const HD = [
   ['dong', 'Ghép tên gọi', 'Các cách gọi tắt đã gặp + mã gợi ý. Gõ cột "Mã đúng" một lần để bot tự nhận tên đó.'],
   ['dong', 'Xem trước bot', 'Bot đọc thử tin kênh kho (chưa ghi sổ) để kiểm tra trước khi bật ghi thật.'],
   ['dong', 'Danh mục mã', 'Danh sách mã nội bộ để chọn ở ô "Mã duyệt". Không sửa tab này.'],
-  ['dong', 'Tab "Serial · …" (ẩn)', 'Luồng quản lý máy theo serial — đang tạm dừng ở kho NX.'],
+  ['dong', 'Serial theo mã', 'Toàn bộ serial chuẩn (danh sách của app GWT) theo mã: trạng thái trên app, sự kiện gần nhất, link mở máy trên app. Lọc cột Mã để xem một mã có những serial nào.'],
+  ['dong', 'Lịch sử máy', 'Các sự kiện bot đọc từ kênh kho theo serial: nhập kho, xuất kho, tình trạng — kèm ghi chú, người nhắn, link tin.'],
+  ['dong', 'Tab "Serial · …" (ẩn)', 'Bản thử luồng serial cũ — không dùng nữa.'],
   ['dong', 'Hỏi nhanh', 'Trong kênh Bắp có thể hỏi: "Bắp còn bao nhiêu lõi pcf 610?".'],
 ]
 

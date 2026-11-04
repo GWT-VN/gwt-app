@@ -18,6 +18,24 @@ export const TAB_NX = {
 // Nhật ký: MỖI THÁNG MỘT TAB "Nhật ký MM/YYYY" (tháng mới nhất đứng trước), gom theo ngày nhập xuất thực tế.
 export const NHAT_KY = { mau: '#1F4E79', cot: ['Ngày', 'Nhập/Xuất', 'Mã', 'Tên mã', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Ghi chú', 'Người nhắn', 'Trạng thái', 'Link tin Discord', 'Ảnh / video'],
   rong: [180, 75, 130, 220, 180, 50, 220, 200, 100, 110, 110, 100] }
+// Serial (Đợt 2): danh sách chuẩn serial_registry của app GWT + lịch sử máy bot ghi. Chỉ xem.
+export const TAB_SERIAL = {
+  serial_ma: { ten: 'Serial theo mã', mau: '#375623', cot: ['Mã', 'Tên', 'Serial', 'Trạng thái (app)', 'Sự kiện gần nhất', 'Ngày', 'Ghi chú gần nhất', 'Xem máy trên app'],
+    rong: [130, 240, 190, 150, 120, 90, 320, 120] },
+  lich_su_may: { ten: 'Lịch sử máy', mau: '#375623', cot: ['Ngày giờ', 'Serial', 'Mã', 'Sự kiện', 'Ghi chú', 'Người nhắn', 'Link tin Discord', 'Dữ liệu'],
+    rong: [120, 190, 120, 100, 420, 110, 110, 70] },
+}
+const NHAN_SK = { kho_nhap: 'Nhập kho', kho_xuat: 'Xuất kho', tinh_trang: 'Tình trạng', lap_dat: 'Lắp đặt', dat_trung_bay: 'Trưng bày', dat_thu_hoi_bao_hanh: 'Thu hồi bảo hành' }
+const gioVi = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '')
+const ngayVN = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)) : '')
+export const APP_MAY = 'https://cs-admin.gwt.vn/may/'
+export const dongSerialTheoMa = (rows) => [...rows]
+  .sort((a, b) => String(a.internal_code ?? '').localeCompare(String(b.internal_code ?? '')) || a.serial.localeCompare(b.serial))
+  .map((r) => [r.internal_code ?? '', r.ten ?? '', r.serial, r.trang_thai_nhan ?? r.trang_thai ?? '', NHAN_SK[r.su_kien_cuoi] ?? r.su_kien_cuoi ?? '',
+    ngayVN(r.luc_cuoi), r.ghi_chu_cuoi ?? '', r.cho_duyet ? '' : APP_MAY + encodeURIComponent(r.serial)])
+export const dongLichSuMay = (rows) => rows.map((r) => [gioVi(r.luc), r.serial, r.internal_code ?? '', NHAN_SK[r.su_kien] ?? r.su_kien, r.ghi_chu ?? '',
+  String(r.boi ?? '').replace(/^bot-kho:/, ''), linkTin(r.discord_msg_id), r.test_batch ? 'TEST' : ''])
+
 const LA_TAB_NHAT_KY = /^Nhật ký( \d{2}\/\d{4})?$/
 const BO_QUA = /^b[oỏ]\s*qua$/i
 
@@ -98,13 +116,13 @@ export function docSoDem(values) {
 // ---------------------------------------------------------------- IO
 const rgb = (hex) => ({ red: parseInt(hex.slice(1, 3), 16) / 255, green: parseInt(hex.slice(3, 5), 16) / 255, blue: parseInt(hex.slice(5, 7), 16) / 255 })
 const q = (t) => `'${t.replaceAll("'", "''")}'`
-const THU_TU = ['📘 Hướng dẫn', 'ton', 'NHAT_KY', 'cho_duyet', 'kiem_ke', 'bao_cao', 'Ghép tên gọi', 'Xem trước bot', 'danh_muc']
+const THU_TU = ['📘 Hướng dẫn', 'ton', 'NHAT_KY', 'cho_duyet', 'kiem_ke', 'bao_cao', 'Serial theo mã', 'Lịch sử máy', 'Ghép tên gọi', 'Xem trước bot', 'danh_muc']
 
 /**
  * Một lượt: áp ô người gõ (duyệt mã, kiểm kê) → đọc lại sổ → ghi 6 tab + định dạng. `db`: {tonNX, nhatKyNX, choDuyetNX, baoCao(thang),
  * danhMuc, duyet(id, ma, rawNorm), boQua(id), kiemKe(items)}. Trả tóm tắt.
  */
-export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet', kenh = KENH_NX }) {
+export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet', kenh = KENH_NX, serial = null }) {
   KENH_LINK = kenh
   const get = async (r) => (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: r })).data.values ?? []
   const docMeta = async () => (await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title,index))' })).data.sheets.map((s) => s.properties)
@@ -145,13 +163,16 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet',
   // Nhật ký theo tháng: tạo tab tháng còn thiếu, xoá tab "Nhật ký" chung cũ + tab tháng không còn dòng nào (vd sau khi dọn dữ liệu test).
   const nk = nhatKyTheoThang(nhatKy)
   if (!nk.length) nk.push({ thang: thang, ten: `Nhật ký ${thang.slice(5)}/${thang.slice(0, 4)}`, dong: [], tieu_de: [] })
+  // serial = { ds, lichSu } (đã đọc từ DB app) → thêm 2 tab; null = chưa bật serial, không đụng.
+  const tabSerial = serial ? [{ k: 'serial_ma', ...TAB_SERIAL.serial_ma, dong: dongSerialTheoMa(serial.ds) },
+    { k: 'lich_su_may', ...TAB_SERIAL.lich_su_may, dong: dongLichSuMay(serial.lichSu) }] : []
   const rqTab = [
-    ...nk.filter((t) => !meta.some((p) => p.title === t.ten)).map((t) => ({ addSheet: { properties: { title: t.ten } } })),
+    ...[...nk, ...tabSerial].filter((t) => !meta.some((p) => p.title === t.ten)).map((t) => ({ addSheet: { properties: { title: t.ten } } })),
     ...meta.filter((p) => LA_TAB_NHAT_KY.test(p.title) && !nk.some((t) => t.ten === p.title)).map((p) => ({ deleteSheet: { sheetId: p.sheetId } })),
   ]
   if (rqTab.length) { await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rqTab } }); meta = await docMeta() }
   const tabs = [...Object.entries(TAB_NX).map(([k, t]) => ({ k, ...t, dong: data[k] })),
-    ...nk.map((t) => ({ k: 'nhat_ky', ...NHAT_KY, ten: t.ten, dong: t.dong, tieu_de: t.tieu_de }))]
+    ...nk.map((t) => ({ k: 'nhat_ky', ...NHAT_KY, ten: t.ten, dong: t.dong, tieu_de: t.tieu_de })), ...tabSerial]
   for (const t of tabs) {
     await api.spreadsheets.values.clear({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1:Z` })
     await api.spreadsheets.values.update({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1`, valueInputOption: 'RAW',
