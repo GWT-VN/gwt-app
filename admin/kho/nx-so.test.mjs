@@ -1,7 +1,7 @@
 // Ghi sổ kho NX từ tin đã tách (admin/kho/nx-so.mjs) — dòng wh_master đúng khuôn kho v2, tên đã học tự vào sổ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dungDongSo, duongDanAnh, tepKem } from './nx-so.mjs'
+import { dungDongSo, duongDanAnh, tepKem, duyetTheoTenDaHoc } from './nx-so.mjs'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
 
 const TIN = { id: '1500000000000000001', luc: '2026-11-03T03:00:00Z', ai: 'Ngọc Bình', ai_id: '592039352138203139', link: 'https://discord.com/channels/1/2/3' }
@@ -146,4 +146,9 @@ test('tin không ghi ngày (lấy ngày gửi) → ghi chú "(ngày gửi tin)" 
   const r = chay('kho xuất\nGas đen : 1 ship')
   assert.match(r.dong[0].note, /ngày gửi tin/)
   assert.equal(chay('03/11 kho xuất\nGas đen : 1 ship').dong[0].note, null)
+})
+
+test('tự duyệt dòng chờ theo tên đã học (kể cả khác dấu cách / hoa thường); tên chưa học → giữ nguyên', () => {
+  const r = duyetTheoTenDaHoc([{ id: 1, raw_name: 'gas ĐEN' }, { id: 2, raw_name: 'Pcf610' }, { id: 3, raw_name: 'Lõi lạ' }], tenGoi)
+  assert.deepEqual(r, [{ id: 1, ma: 'GASDEN' }, { id: 2, ma: 'GT-PCF10-F02G' }])
 })

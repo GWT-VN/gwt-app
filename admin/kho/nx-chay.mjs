@@ -12,7 +12,7 @@ import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
-import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem } from './nx-so.mjs'
+import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem, duyetTheoTenDaHoc } from './nx-so.mjs'
 import { dongBoSheet, oLink } from './nx-sheet.mjs'
 import { suKienSerial, bieuTuongCoSerial, laTinTinhTrang, chiMucSerial, ketNoiSerial } from '../../shopee/kho-nx-serial.mjs'
 
@@ -24,7 +24,8 @@ export const KY_THUAT = new Set(['592039352138203139', '1484044185479811234'])  
 export function cauHinhNX(file = fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url))) {
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { che_do: 'that' }
   const chung = { dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
-  if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test' }
+  // test_tin_bot (CHỈ chế độ test): đọc cả tin do CHÍNH Bắp gửi — để tự chạy kịch bản kiểm thử (gửi / sửa / xoá tin qua API). Tắt sau khi test.
+  if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test', testTinBot: !!c.test_tin_bot }
   return { ...chung, cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
 }
 export const SHEET_NX = '1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0'
@@ -90,6 +91,9 @@ function sb({ dot3 = false } = {}) {   // dot3 = DB đã có hàm sửa hai chi�
     boQua: async (id, nguoi) => (dot3
       ? goi('rpc/wh_bo_qua_dong', { method: 'POST', body: JSON.stringify({ p: { id, nguon: 'sheet', nguoi, ly_do: 'gõ BỎ QUA trên Sheet' } }) })
       : goi('rpc/reject_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_note: 'BỎ QUA (không phải hàng kho) — duyệt trên Sheet', p_reviewer: 'sheet' }) })),
+    duyetTuDong: async (id, ma) => (dot3
+      ? goi('rpc/wh_duyet_dong', { method: 'POST', body: JSON.stringify({ p: { id, ma, nguon: 'bot', nguoi: 'bot (tên đã học)' } }) })
+      : goi('rpc/approve_wh_movement', { method: 'POST', body: JSON.stringify({ p_id: id, p_internal_code: ma, p_reviewer: 'bot:ten-goi' }) })),
     sua: async (id, sua, nguoi) => goi('rpc/wh_sua_dong', { method: 'POST', body: JSON.stringify({ p: { id, sua, nguon: 'sheet', nguoi, ly_do: 'sửa trên Sheet' } }) }),
     huy: async (id, lyDo, nguoi) => goi('rpc/wh_huy_dong', { method: 'POST', body: JSON.stringify({ p: { id, nguon: 'sheet', nguoi, ly_do: lyDo } }) }),
     lichSuSua: async () => (await goi('rpc/wh_app_lich_su_sua', { method: 'POST', body: JSON.stringify({ p: { gioi_han: 500 } }) }))?.dong ?? [],
@@ -240,6 +244,11 @@ async function dongBoSheetCoAnh({ api, db, ch, serial = null, epGhi = false }) {
 }
 const docTT = () => (existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : null)
 const ghiTT = (tt) => { mkdirSync(dirname(FILE_TT), { recursive: true }); writeFileSync(`${FILE_TT}.tmp`, JSON.stringify(tt, null, 1)); renameSync(`${FILE_TT}.tmp`, FILE_TT) }
+let ID_BOT = null
+async function layIdBot(token) {
+  if (!ID_BOT) ID_BOT = (await (await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${token}` } })).json()).id
+  return ID_BOT
+}
 async function bieuTuong(token, id, them, bo, kenh = KENH_NX) {
   const u = (e) => `https://discord.com/api/v10/channels/${kenh}/messages/${id}/reactions/${encodeURIComponent(e)}/@me`
   const h = { Authorization: `Bot ${token}` }
@@ -270,11 +279,17 @@ async function chay({ tu }) {
     if (!tenMa.has(v.ma)) { kq.loi.push(`Ghép tên gọi: mã "${v.ma}" không có trong danh mục`); continue }
     if (daHoc.get(k) !== v.ma) { await db.hocTen(k, v.ma); daHoc.set(k, v.ma); kq.hoc_ten++ }
   }
-  const tenGoi = new Map([...daHoc].map(([k, ma]) => [k, { ma, ten: tenMa.get(ma) }]))
+  // Tên gọi đã học + CHÍNH MÃ NỘI BỘ (anh em gõ đúng mã, vd "CTS10NB : 1" → nhận luôn, không bắt duyệt). Tên đã học ưu tiên.
+  const tenGoi = new Map([...[...tenMa.keys()].filter(Boolean).map((ma) => [chuanTen(ma), { ma, ten: tenMa.get(ma) }]),
+    ...[...daHoc].map(([k, ma]) => [k, { ma, ten: tenMa.get(ma) }])])
 
   // 2) Đọc kênh, lập kế hoạch.
   const tuMs = Math.max(Date.parse(tt.bat_dau), Date.now() - CUA_SO_MS)
   const tin = await docKenh(token, { tuMs, kenh: ch.kenh })
+  if (ch.testTinBot) {                                   // kiểm thử tự động: tin của chính Bắp coi như tin người
+    const toi = await layIdBot(token)
+    for (const m of tin) if (m.bot && m.ai_id === toi) m.bot = false
+  }
   const k = keHoachLuot(tt, tin, { kyThuat: ch.kyThuat, daCoTrongSo: await db.daCoTrongSo(), tuMs })
   const goiY = new Map()
   // Ảnh: tin kho (đã ghi + sắp ghi) trong cửa sổ đọc ↔ ảnh trong tin / tin chỉ-ảnh kề bên của cùng người.
@@ -342,7 +357,14 @@ async function chay({ tu }) {
     if (link && (tt.tin[m.id].anh?.da_up?.length ?? 0) > truoc) { try { await db.ganAnh(m.id, link) } catch (e) { kq.loi.push(`gắn ảnh tin ${m.id}: ${e.message}`) } }
   }
 
-  // 3) Tin ⏳ đã được duyệt hết mã (trên Sheet / Portal) → đổi thành ✅.
+  // 2c) Dòng đang CHỜ DUYỆT mà tên đã được học (vừa duyệt kèm "nhớ tên" / gõ Mã đúng ở tab Ghép tên gọi) → duyệt luôn theo tên đã học.
+  try {
+    for (const d of duyetTheoTenDaHoc(await db.choDuyetNX(), tenGoi)) {
+      try { await db.duyetTuDong(d.id, d.ma); kq.tu_duyet = (kq.tu_duyet ?? 0) + 1 } catch (e) { kq.loi.push(`tự duyệt dòng #${d.id}: ${String(e.message).slice(0, 120)}`) }
+    }
+  } catch (e) { kq.loi.push(`tự duyệt: ${String(e.message).slice(0, 120)}`) }
+
+  // 3) Tin ⏳ đã được duyệt hết mã (trên Sheet / Portal / app / tự duyệt theo tên đã học) → đổi thành ✅.
   for (const [id, v] of Object.entries(tt.tin)) {
     if (v.bieu_tuong !== '⏳' || v.da_xoa || v.canh_bao_serial?.length) continue   // ⏳ vì serial: chờ duyệt ở /serial, không tự đổi
     if ((await db.conChoDuyet(id)) === 0) { try { await bieuTuong(token, id, '✅', '⏳', ch.kenh); v.bieu_tuong = '✅'; kq.len_xanh++ } catch (e) { kq.loi.push(`tin ${id}: ${e.message}`) } }
@@ -433,8 +455,14 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     'theo-doi': async () => {
       const trong = Number(a.includes('--trong') ? a[a.indexOf('--trong') + 1] : 270) * 1000, moi = Number(a.includes('--moi') ? a[a.indexOf('--moi') + 1] : 20) * 1000
       const khoa = join(homedir(), 'Bots', '.state', 'kho-nx.khoa')
-      if (existsSync(khoa) && Date.now() - Number(readFileSync(khoa, 'utf8')) < trong + 60e3) return 'đang có vòng khác chạy — thoát'
-      writeFileSync(khoa, String(Date.now()))
+      // Khoá = PID tiến trình đang chạy. Tiến trình đó còn sống → thoát; đã chết (bị tắt đột ngột) → khoá mồ côi, lấy lại.
+      if (existsSync(khoa)) {
+        const pid = Number(readFileSync(khoa, 'utf8'))
+        let song = false
+        try { process.kill(pid, 0); song = pid !== process.pid } catch {}
+        if (song) { await new Promise((ok) => setTimeout(ok, 30e3)); return `vòng khác (PID ${pid}) đang chạy — thoát` }
+      }
+      writeFileSync(khoa, String(process.pid))
       const den = Date.now() + trong
       let luot = 0
       try {

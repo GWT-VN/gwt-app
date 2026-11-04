@@ -99,3 +99,11 @@ export function tepKem(attachments = []) {
     return loai && { url: a.url, filename: a.filename, loai, size: a.size ?? 0 }
   }).filter(Boolean)
 }
+
+/** Dòng đang chờ duyệt (v_wh_pending: {id, raw_name}) mà tên đã có trong `tenGoi` (khớp như lúc ghi tin: chuanTen, rồi bỏ hết dấu cách)
+ *  → [{id, ma}] để duyệt luôn. Vd: duyệt "Lõi thử C2" kèm nhớ tên → các tin "Lõi thử C2" gửi TRƯỚC đó cũng được duyệt. */
+export function duyetTheoTenDaHoc(choDuyet, tenGoi) {
+  const gon = (k) => k.replace(/\s+/g, '')
+  const tenGon = new Map([...tenGoi].map(([k, v]) => [gon(k), v]))
+  return (choDuyet ?? []).map((r) => { const k = chuanTen(r.raw_name ?? ''); const a = tenGoi.get(k) ?? tenGon.get(gon(k)); return a ? { id: r.id, ma: a.ma } : null }).filter(Boolean)
+}
