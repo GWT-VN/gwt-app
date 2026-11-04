@@ -1,7 +1,7 @@
 // Sổ kho NX trên Google Sheet (admin/kho/nx-sheet.mjs): dựng dòng các tab từ dữ liệu sổ wh_master + đọc ô người dùng gõ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK, dauTab, tabCanGhi, nguoiSua } from './nx-sheet.mjs'
+import { TAB_NX, dongTon, dongNhatKy, dongChoDuyet, dongKiemKe, dongBaoCao, dongDanhMuc, docMaDuyet, docSoDem, nhatKyTheoThang, dongSerialTheoMa, dongLichSuMay, oLink, tachLinkGhiChu, docSuaNhatKy, anhChupNhatKy, truocSau, dongLichSuSua, NK, dauTab, tabCanGhi, nguoiSua, tomTatKho, dongTomTat } from './nx-sheet.mjs'
 
 test('đủ các tab sổ cố định (Nhật ký tách theo tháng, dựng riêng), đúng tên mà tab Hướng dẫn nhắc tới', () => {
   assert.deepEqual(Object.values(TAB_NX).map((t) => t.ten), ['Tồn — Nguyễn Xiển', 'Chờ duyệt', 'Kiểm kê', 'Báo cáo tháng', 'Danh mục mã'])
@@ -137,4 +137,28 @@ test('người sửa: lấy email trong dấu; ô trống hoặc đang chứa l�
   assert.equal(nguoiSua('hien@gwt.vn · 04/11 14:02'), 'hien@gwt.vn')
   assert.equal(nguoiSua('❌ Mã "ABC" không có trong danh mục — sửa lại ô cho đúng'), 'sheet (không rõ người)')
   assert.equal(nguoiSua(''), 'sheet (không rõ người)')
+})
+
+test('tóm tắt CEO: đếm mã có tồn / sắp hết / âm, nhập-xuất 7 ngày, top xuất 30 ngày, chờ duyệt; cảnh báo khi chưa chốt đầu kỳ', () => {
+  const homNay = new Date('2026-11-04T05:00:00Z')
+  const t = tomTatKho({ homNay,
+    ton: [{ internal_code: 'A', name: 'Máy A', ton_cuoi: 5, ton_toi_thieu: 10 }, { internal_code: 'B', name: 'Lõi B', ton_cuoi: 20, ton_toi_thieu: 2 },
+          { internal_code: 'C', name: 'Gas C', ton_cuoi: -2 }, { internal_code: 'D', name: 'Hết D', ton_cuoi: 0 }],
+    nhatKy: [{ ngay: '2026-11-03', loai: 'Xuất', internal_code: 'A', name: 'Máy A', qty: 2, review_status: 'approved' },
+             { ngay: '2026-11-02', loai: 'Nhập', internal_code: 'B', name: 'Lõi B', qty: 10, review_status: 'approved' },
+             { ngay: '2026-10-20', loai: 'Xuất', internal_code: 'B', name: 'Lõi B', qty: 6, review_status: 'approved' },
+             { ngay: '2026-11-03', loai: 'Xuất', internal_code: null, raw_name: 'lạ', qty: 1, review_status: 'need_review' }],
+    choDuyet: [{ id: 1 }] })
+  const m = Object.fromEntries(t.so.map((r) => [r[0], r[1]]))
+  assert.equal(m['Mã hàng đang có tồn'], 2)                       // A, B (C âm, D = 0)
+  assert.equal(m['Mã sắp hết (dưới mức tối thiểu)'], 1)           // A: 5 < 10
+  assert.equal(m['Mã tồn ÂM (sổ đang lệch)'], 1)                  // C
+  assert.equal(m['Nhập 7 ngày qua'], '1 lần'); assert.equal(m['Xuất 7 ngày qua'], '1 lần')   // dòng chờ duyệt KHÔNG tính
+  assert.equal(m['Xuất nhiều nhất 30 ngày'], 'Lõi B')
+  assert.equal(m['Đang chờ xác nhận mã'], '1 dòng')
+  assert.match(t.canhBao, /CHƯA CHỐT ĐẦU KỲ/)
+  assert.equal(tomTatKho({ homNay, daChotDauKy: true }).canhBao, null)
+  assert.ok(t.cau.some((c) => /2 mã hàng còn tồn/.test(c)))
+  const h = dongTomTat(t)
+  assert.equal(h[0][1], 'tieu_de'); assert.equal(h[1][1], 'canh_bao'); assert.ok(h.every(([r]) => r.length === 3))
 })
