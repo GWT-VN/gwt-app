@@ -12,5 +12,7 @@
   "drive_goc": "1MjQ-6tLBq3BVn2-XgWHPXlMu0bZ8qQVE",
   "_drive_goc": "Thư mục \"7. Tồn kho\" (chủ: tk@gwt.vn). Ảnh/video/chứng từ: <Kho>[ (TEST)] / YYYY / MM/YYYY / DD/MM / <ngày>_<loại>_<người>_<id tin>",
   "ten_kho": "Nguyễn Xiển",
-  "video_toi_da_mb": 200
+  "video_toi_da_mb": 200,
+  "serial_bat": true,
+  "_serial_bat": "Đợt 2 (04/11/2026): đọc serial trong phiếu + tin tình trạng máy → lịch sử máy trên app (DB app, role kho_bot_serial, ~/Bots/.secrets/kho-bot-serial.env)"
 }
