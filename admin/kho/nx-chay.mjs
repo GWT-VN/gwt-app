@@ -23,7 +23,7 @@ export const KY_THUAT = new Set(['592039352138203139', '1484044185479811234'])  
 /** kenh/kho-nx.json: chế độ test (kênh Kho test, mọi người, nhãn test_batch) hay thật (kênh kho NX, 2 anh kỹ thuật). */
 export function cauHinhNX(file = fileURLToPath(new URL('../../kenh/kho-nx.json', import.meta.url))) {
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { che_do: 'that' }
-  const chung = { dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
+  const chung = { daChotDauKy: !!c.da_chot_dau_ky, dot3: !!c.dot3_bat, serialBat: !!c.serial_bat, driveGoc: c.drive_goc ?? null, tenKho: c.ten_kho || 'Nguyễn Xiển', videoToiDa: (c.video_toi_da_mb ?? 200) * 1e6 }
   // test_tin_bot (CHỈ chế độ test): đọc cả tin do CHÍNH Bắp gửi — để tự chạy kịch bản kiểm thử (gửi / sửa / xoá tin qua API). Tắt sau khi test.
   if (c.che_do === 'test') return { ...chung, cheDo: 'test', kenh: c.kenh_test, kyThuat: null, testBatch: c.test_batch || 'kenh-test', testTinBot: !!c.test_tin_bot }
   return { ...chung, cheDo: 'that', kenh: c.kenh_that || KENH_NX, kyThuat: new Set(c.nguoi_that?.length ? c.nguoi_that : [...KY_THUAT]), testBatch: null }
@@ -235,7 +235,7 @@ const EP_GHI_MS = 30 * 60e3
 async function dongBoSheetCoAnh({ api, db, ch, serial = null, epGhi = false }) {
   const cu = existsSync(FILE_ANH_CHUP) ? JSON.parse(readFileSync(FILE_ANH_CHUP, 'utf8')) : {}
   const ep = epGhi || !cu.ghi_het_luc || Date.now() - Date.parse(cu.ghi_het_luc) > EP_GHI_MS
-  const so = await dongBoSheet({ api, db, sheetId: SHEET_NX, chuanTen, kenh: ch.kenh, serial, dot3: ch.dot3, anhChup: cu.anh_chup ?? {},
+  const so = await dongBoSheet({ api, db, sheetId: SHEET_NX, chuanTen, kenh: ch.kenh, serial, dot3: ch.dot3, anhChup: cu.anh_chup ?? {}, daChotDauKy: ch.daChotDauKy,
     dauCu: cu.dau ?? {}, epGhi: ep })
   const tam = `${FILE_ANH_CHUP}.tam`
   writeFileSync(tam, JSON.stringify({ luc: new Date().toISOString(), ghi_het_luc: ep ? new Date().toISOString() : cu.ghi_het_luc,
