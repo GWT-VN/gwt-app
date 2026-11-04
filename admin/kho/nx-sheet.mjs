@@ -285,6 +285,11 @@ export async function dongBoSheet({ api, db, sheetId, chuanTen, kenh = KENH_NX, 
   if (!canGhi.size && !ghiKQ.length) {          // không có gì đổi → không ghi gì lên Google
     return { ...ketQua, ghi: [], dong: {}, anh_chup: anhChupNhatKy(tabs.filter((t) => t.k === 'nhat_ky')), dau: dauMoi }
   }
+  // GỠ Ô GỘP TRƯỚC khi ghi: dòng tiêu đề ngày (📅) của lần ghi trước gộp cả hàng — dòng mới đẩy xuống mà ghi vào chỗ còn gộp thì Google
+  // BỎ các ô phía sau ô đầu (lỗi 04/11: dòng "test C1" chỉ còn ô ngày). Gộp lại đúng chỗ ở bước định dạng.
+  const goGop = tabs.filter((t) => t.k === 'nhat_ky' && canGhi.has(t.ten))
+    .map((t) => ({ unmergeCells: { range: { sheetId: id(t), startRowIndex: 0, startColumnIndex: 0, endColumnIndex: t.cot.length } } }))
+  if (goGop.length) await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: goGop } })
   for (const t of tabs.filter((x) => canGhi.has(x.ten))) {
     await api.spreadsheets.values.clear({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1:Z` })
     await api.spreadsheets.values.update({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1`, valueInputOption: 'RAW',
