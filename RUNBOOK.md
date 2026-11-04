@@ -315,6 +315,13 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
 ## Phiên Admin — sổ quỹ + chấm công (từ 2026-10-12) — spec `docs/superpowers/specs/2026-10-12-bot-admin-so-quy-cham-cong-design.md`
 
 Lịch launchd: `zsh admin/mac/cai-launchd.sh` (4 nhãn `com.gwt.admin.*`: watchdog + 3 job sổ quỹ 20:30 / mỗi giờ / chấm công 00:30).
+
+**Thêm người vào chấm công (chuẩn từ 04/11/2026)** — MỘT lệnh, từ `admin/bo-may`:
+`node cham-cong/them-nguoi.mjs --id <Discord user id> --ten "<Tên tab>" --loai official|intern [--tu YYYY-MM] [--chay-thu]`
+→ tạo tab trong Sheet nhóm + thư mục ảnh, thêm `members.json` (Bắp nhận ngay, không cần khởi động lại), ghi bù tin đã nhắn từ tháng `--tu`,
+đánh dấu các tin đó đã xử lý (để lượt quét bù không ghi lại), rồi BÁO GIỜ ĐÁNG NGỜ (giờ gõ kiểu 12 giờ "6:33" ý 18:33; dòng giờ ra không ghi
+ngày trong tin nhiều dòng) — sửa tay các ô đó trên Sheet. Lấy Discord id: người đó đã nhắn trong kênh chấm công → xem tác giả tin.
+Đã thêm theo cách này: Hồ Tùng Hiệp (làm tay 04/11), Vũ Ngân Hà (04/11).
 Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 
 - **Nháp = chỉ phiên.** Giai đoạn `admin.che-do` = `nhap` (hoặc không có file): `zsh admin/mac/cai-launchd.sh --chi-phien` —

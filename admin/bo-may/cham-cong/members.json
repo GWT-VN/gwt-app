@@ -25,6 +25,7 @@
     { "userId": "1484044185479811234", "name": "Anh Linh",   "type": "official", "tab": "Anh Linh",   "imageFolderId": "1dTXt-ohc8tjxe4zrb0g-GqkO9nFYXa6y", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1K7qt813iRy9w_AotfcPZfWRZlB1ZQQWWdn-HVu4VKdM", "imageFolderId": "1ThxlWqk_xcpcBom-ZUOxErpzqFc8LvS4" } },
     { "userId": "751262484253507614", "name": "Kiều Trang", "type": "official", "tab": "Kiều Trang", "imageFolderId": "1EYZyBQVsdJt-fSRTykYdb01PlEw4IyGz", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "1263167420152021140", "name": "Phạm Đức", "type": "official", "tab": "Phạm Đức", "imageFolderId": "1cXXayv-PpAfAtymANBMSmlI6vz3VfGah", "email": "", "hop_dong": "", "trang_thai": "" },
-    { "userId": "598530482224889856", "name": "Hồ Tùng Hiệp", "type": "official", "tab": "Hồ Tùng Hiệp", "imageFolderId": "12o6-Z9nLjMF69vAo0xa59IA1cQObHZwL", "email": "", "hop_dong": "", "trang_thai": "" }
+    { "userId": "598530482224889856", "name": "Hồ Tùng Hiệp", "type": "official", "tab": "Hồ Tùng Hiệp", "imageFolderId": "12o6-Z9nLjMF69vAo0xa59IA1cQObHZwL", "email": "", "hop_dong": "", "trang_thai": "" },
+    { "userId": "852895572725727283", "name": "Vũ Ngân Hà", "type": "official", "tab": "Vũ Ngân Hà", "imageFolderId": "1irOPg0YtODBxMaekq9Etwupxw6UhTdJl", "email": "", "hop_dong": "", "trang_thai": "" }
   ]
 }
