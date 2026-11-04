@@ -31,6 +31,10 @@ while true; do
   if [[ $ID == 1491298082510475264 ]]; then
     cp "$REPO/kenh/quy-dinh/hang-tang.md" "$KD/quy-dinh.md"
     [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
+  elif grep -q "\"$ID\"" "$REPO/kenh/kho.json"; then
+    # Kênh kho serial (spec docs/superpowers/specs/2026-11-02-kho-serial-design.md): lệnh kho_* do mcp-kenh tự bật theo kho.json.
+    cp "$REPO/kenh/quy-dinh/kho.md" "$KD/quy-dinh.md"
+    [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
   fi
   # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1

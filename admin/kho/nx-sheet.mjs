@@ -1,0 +1,247 @@
+// Sổ kho Nguyễn Xiển trên Google Sheet — các tab mà tab "📘 Hướng dẫn" nhắc tới, dựng từ sổ kho v2 (wh_master, DB GWT-Masterdata).
+// DB là nguồn; Sheet là bảng theo dõi. Ô người dùng gõ: "Mã duyệt" (tab Chờ duyệt) và "SL đếm" (tab Kiểm kê) — mỗi lượt đồng bộ
+// ĐỌC + ÁP các ô đó trước (duyệt mã → học tên gọi; kiểm kê → bút toán Điều chỉnh), rồi mới ghi lại bảng.
+// Dựng dòng = hàm thuần (test); dongBoSheet() = IO (Sheets + REST Supabase truyền vào).
+
+export const KENH_NX = '1484056527173062737'
+const GUILD = '1484009253831315456'
+
+export const TAB_NX = {
+  ton: { ten: 'Tồn — Nguyễn Xiển', mau: '#1F4E79', cot: ['Mã', 'Tên', 'Danh mục', 'ĐVT', 'Tổng nhập', 'Tổng xuất', 'Tồn cuối', 'Tồn tối thiểu', 'Cảnh báo', 'Cập nhật gần nhất'],
+    rong: [140, 280, 120, 60, 80, 80, 80, 90, 90, 120] },
+  cho_duyet: { ten: 'Chờ duyệt', mau: '#C55A11', cot: ['id', 'Ngày', 'Nhập/Xuất', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Gợi ý mã', 'Gợi ý tên', 'Người nhắn', 'Link tin', 'Mã duyệt (chọn / gõ)', 'Kết quả (bot ghi)', 'Ảnh'],
+    rong: [50, 90, 75, 200, 50, 180, 130, 220, 100, 80, 260, 220, 90], nhap: 10 },
+  kiem_ke: { ten: 'Kiểm kê', mau: '#C55A11', cot: ['Mã', 'Tên', 'ĐVT', 'Tồn hệ thống', 'SL đếm (gõ)', 'Kết quả (bot ghi)'], rong: [140, 280, 60, 100, 100, 260], nhap: 4 },
+  bao_cao: { ten: 'Báo cáo tháng', mau: '#1F4E79', cot: ['Mã', 'Tên', 'ĐVT', 'Đầu kỳ', 'Nhập', 'Xuất', 'Điều chỉnh', 'Cuối kỳ'], rong: [140, 280, 60, 80, 80, 80, 90, 80] },
+  danh_muc: { ten: 'Danh mục mã', mau: '#7F7F7F', cot: ['Tên — Mã', 'Mã', 'Tên', 'Danh mục'], rong: [340, 150, 280, 140] },
+}
+// Nhật ký: MỖI THÁNG MỘT TAB "Nhật ký MM/YYYY" (tháng mới nhất đứng trước), gom theo ngày nhập xuất thực tế.
+export const NHAT_KY = { mau: '#1F4E79', cot: ['Ngày', 'Nhập/Xuất', 'Mã', 'Tên mã', 'Tên ghi trong tin', 'SL', 'Lý do / cho ai', 'Ghi chú', 'Người nhắn', 'Trạng thái', 'Link tin Discord', 'Ảnh / video'],
+  rong: [180, 75, 130, 220, 180, 50, 220, 200, 100, 110, 80, 90] }
+// Serial (Đợt 2): danh sách chuẩn serial_registry của app GWT + lịch sử máy bot ghi. Chỉ xem.
+export const TAB_SERIAL = {
+  serial_ma: { ten: 'Serial theo mã', mau: '#375623', cot: ['Mã', 'Tên', 'Serial', 'Trạng thái (app)', 'Sự kiện gần nhất', 'Ngày', 'Ghi chú gần nhất', 'Xem máy trên app'],
+    rong: [130, 240, 190, 150, 120, 90, 320, 90] },
+  lich_su_may: { ten: 'Lịch sử máy', mau: '#375623', cot: ['Ngày giờ', 'Serial', 'Mã', 'Sự kiện', 'Ghi chú', 'Người nhắn', 'Link tin Discord', 'Ảnh / video', 'Dữ liệu'],
+    rong: [120, 190, 120, 100, 420, 110, 80, 90, 70] },
+}
+const NHAN_SK = { kho_nhap: 'Nhập kho', kho_xuat: 'Xuất kho', tinh_trang: 'Tình trạng', lap_dat: 'Lắp đặt', dat_trung_bay: 'Trưng bày', dat_thu_hoi_bao_hanh: 'Thu hồi bảo hành' }
+const gioVi = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '')
+const ngayVN = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)) : '')
+export const APP_MAY = 'https://cs-admin.gwt.vn/may/'
+// Ghi chú sự kiện trong DB kèm link (app hiện đủ); trên Sheet tách link ra cột riêng cho gọn.
+const RE_ANH = /\s*·?\s*Ảnh\/video:\s*(https?:\/\/\S+)/, RE_TIN = /\s*·?\s*Tin:\s*https?:\/\/\S+/g
+export const tachLinkGhiChu = (g) => ({ chu: String(g ?? '').replace(RE_ANH, '').replace(RE_TIN, '').trim(), anh: RE_ANH.exec(String(g ?? ''))?.[1] ?? '' })
+export const dongSerialTheoMa = (rows) => [...rows]
+  .sort((a, b) => String(a.internal_code ?? '').localeCompare(String(b.internal_code ?? '')) || a.serial.localeCompare(b.serial))
+  .map((r) => [r.internal_code ?? '', r.ten ?? '', r.serial, r.trang_thai_nhan ?? r.trang_thai ?? '', NHAN_SK[r.su_kien_cuoi] ?? r.su_kien_cuoi ?? '',
+    ngayVN(r.luc_cuoi), tachLinkGhiChu(r.ghi_chu_cuoi).chu, r.cho_duyet ? '' : APP_MAY + encodeURIComponent(r.serial)])
+export const dongLichSuMay = (rows) => rows.map((r) => {
+  const g = tachLinkGhiChu(r.ghi_chu)
+  return [gioVi(r.luc), r.serial, r.internal_code ?? '', NHAN_SK[r.su_kien] ?? r.su_kien, g.chu,
+    String(r.boi ?? '').replace(/^bot-kho:/, ''), linkTin(r.discord_msg_id), g.anh, r.test_batch ? 'TEST' : '']
+})
+
+// Cột link: thay URL dài (tràn ô, xấu) bằng nhãn ngắn bấm được.
+export const NHAN_LINK = { 'Link tin Discord': 'tin ↗', 'Link tin': 'tin ↗', 'Ảnh / video': 'ảnh/video ↗', 'Ảnh': 'ảnh ↗', 'Xem máy trên app': 'mở máy ↗' }
+export const oLink = (v, nhan) => (/^https?:\/\//.test(String(v ?? ''))
+  ? { userEnteredValue: { stringValue: nhan }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: String(v) } } }] }
+  : { userEnteredValue: { stringValue: String(v ?? '') } })
+
+const LA_TAB_NHAT_KY = /^Nhật ký( \d{2}\/\d{4})?$/
+const BO_QUA = /^b[oỏ]\s*qua$/i
+
+const so = (x) => (x == null || x === '' ? '' : Number(x))
+const ngayVi = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '')
+let KENH_LINK = KENH_NX   // kênh để dựng link tin (đổi theo chế độ test/thật trong dongBoSheet)
+const linkTin = (id) => (/^\d{15,22}$/.test(String(id ?? '')) ? `https://discord.com/channels/${GUILD}/${KENH_LINK}/${id}` : '')
+const TRANG_THAI = { approved: 'đã vào sổ', need_review: 'chờ duyệt mã', rejected: 'bỏ qua', none: '' }
+
+export const dongTon = (rows) => [...rows].sort((a, b) => a.internal_code.localeCompare(b.internal_code)).map((r) => {
+  const ton = so(r.ton_cuoi), min = so(r.ton_toi_thieu)
+  return [r.internal_code, r.name ?? '', r.category_l2 ?? '', r.don_vi ?? '', so(r.tong_nhap), so(r.tong_xuat), ton, min,
+    min !== '' && ton < min ? 'Sắp hết' : ton < 0 ? 'Âm — kiểm lại' : '', ngayVi(r.cap_nhat_gan_nhat ?? r.cap_nhat)]
+})
+
+export const dongNhatKy = (rows, { giuThuTu = false } = {}) => (giuThuTu ? [...rows] : [...rows]
+  .sort((a, b) => String(b.ngay).localeCompare(String(a.ngay)) || String(b.created_at).localeCompare(String(a.created_at))))
+  .map((r) => [ngayVi(r.ngay), r.loai, r.internal_code ?? '', r.name ?? '', r.raw_name ?? '', so(r.qty), r.purpose ?? '', r.note ?? '',
+    r.keeper ?? '', TRANG_THAI[r.review_status] ?? r.review_status ?? '', linkTin(r.discord_msg_id), r.image_folder_url ?? ''])
+
+/** Dòng sổ → [{thang, ten, dong, tieu_de}] — tháng mới nhất trước; trong tháng: ngày mới nhất trước, mỗi ngày một dòng tiêu đề
+ *  "📅 dd/mm/yyyy · x nhập · y xuất" (tieu_de = chỉ số các dòng đó, để tô màu); trong ngày giữ thứ tự ghi. */
+export function nhatKyTheoThang(rows) {
+  const theoNgay = new Map()
+  for (const r of rows) { const k = String(r.ngay).slice(0, 10); if (!theoNgay.has(k)) theoNgay.set(k, []); theoNgay.get(k).push(r) }
+  const thang = new Map()
+  for (const ngay of [...theoNgay.keys()].sort().reverse()) {
+    const ds = theoNgay.get(ngay).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+    const t = ngay.slice(0, 7)
+    if (!thang.has(t)) thang.set(t, { thang: t, ten: `Nhật ký ${t.slice(5)}/${t.slice(0, 4)}`, dong: [], tieu_de: [] })
+    const o = thang.get(t)
+    const dem = (l) => ds.filter((r) => r.loai === l).length
+    o.tieu_de.push(o.dong.length)
+    o.dong.push([`📅 ${ngayVi(ngay)} · ${dem('Nhập')} nhập · ${dem('Xuất')} xuất${dem('Điều chỉnh') ? ` · ${dem('Điều chỉnh')} điều chỉnh` : ''}`, ...Array(NHAT_KY.cot.length - 1).fill('')])
+    o.dong.push(...dongNhatKy(ds, { giuThuTu: true }))
+  }
+  return [...thang.values()]
+}
+
+export const dongChoDuyet = (rows) => [...rows].sort((a, b) => String(a.ngay).localeCompare(String(b.ngay)) || a.id - b.id)
+  .map((r) => [r.id, ngayVi(r.ngay), r.loai, r.raw_name ?? '', so(r.qty), r.purpose ?? '', r.suggest_code ?? '', r.suggest_name ?? '',
+    r.keeper ?? '', linkTin(r.discord_msg_id), '', '', r.image_folder_url ?? ''])
+
+export const dongKiemKe = (rows) => [...rows].sort((a, b) => a.internal_code.localeCompare(b.internal_code))
+  .map((r) => [r.internal_code, r.name ?? '', r.don_vi ?? '', so(r.ton_cuoi), '', ''])
+
+export const dongBaoCao = (rows) => rows.map((r) => [r.internal_code, r.name ?? '', r.don_vi ?? '', so(r.dau_ky), so(r.nhap), so(r.xuat), so(r.dieu_chinh), so(r.cuoi_ky)])
+
+export const dongDanhMuc = (rows) => [...rows].sort((a, b) => String(a['Mã nội bộ']).localeCompare(String(b['Mã nội bộ'])))
+  .map((r) => [`${r['Tên ngắn gọn (đề xuất)'] ?? ''} — ${r['Mã nội bộ']}`, r['Mã nội bộ'], r['Tên ngắn gọn (đề xuất)'] ?? '', r['Danh mục cấp 2'] ?? ''])
+
+/** Ô "Mã duyệt" người dùng gõ → việc cần làm. `maCo`: Set mã có trong danh mục. Dòng đã có "Kết quả" thì bỏ (đã xử lý). */
+export function docMaDuyet(values, maCo) {
+  const ra = [], c = TAB_NX.cho_duyet.nhap
+  const hoa = new Map([...maCo].map((m) => [m.toUpperCase(), m]))
+  values.slice(1).forEach((r, i) => {
+    const o = String(r[c] ?? '').trim(), daXong = String(r[c + 1] ?? '').trim()
+    if (!o || daXong || r[0] === '' || r[0] == null) return
+    const base = { id: Number(r[0]), ten: r[3], hang: i + 2 }
+    if (BO_QUA.test(o.normalize('NFC'))) return ra.push({ ...base, bo_qua: true })
+    const ma = hoa.get((o.includes(' — ') ? o.split(' — ').at(-1) : o).trim().toUpperCase())
+    ra.push(ma ? { ...base, ma } : { ...base, loi: `Mã "${o}" không có trong danh mục` })
+  })
+  return ra
+}
+
+/** Ô "SL đếm" ở tab Kiểm kê → [{ma, so_dem, hang}] (chỉ số ≥ 0). */
+export function docSoDem(values) {
+  const c = TAB_NX.kiem_ke.nhap, ra = []
+  values.slice(1).forEach((r, i) => {
+    const s = String(r[c] ?? '').trim().replace(',', '.')
+    if (!/^\d+(\.\d+)?$/.test(s) || !r[0]) return
+    ra.push({ ma: String(r[0]).trim(), so_dem: Number(s), hang: i + 2 })
+  })
+  return ra
+}
+
+// ---------------------------------------------------------------- IO
+const rgb = (hex) => ({ red: parseInt(hex.slice(1, 3), 16) / 255, green: parseInt(hex.slice(3, 5), 16) / 255, blue: parseInt(hex.slice(5, 7), 16) / 255 })
+const q = (t) => `'${t.replaceAll("'", "''")}'`
+const THU_TU = ['📘 Hướng dẫn', 'ton', 'NHAT_KY', 'cho_duyet', 'kiem_ke', 'bao_cao', 'Serial theo mã', 'Lịch sử máy', 'Ghép tên gọi', 'Xem trước bot', 'danh_muc']
+
+/**
+ * Một lượt: áp ô người gõ (duyệt mã, kiểm kê) → đọc lại sổ → ghi 6 tab + định dạng. `db`: {tonNX, nhatKyNX, choDuyetNX, baoCao(thang),
+ * danhMuc, duyet(id, ma, rawNorm), boQua(id), kiemKe(items)}. Trả tóm tắt.
+ */
+export async function dongBoSheet({ api, db, sheetId, chuanTen, nguoi = 'sheet', kenh = KENH_NX, serial = null }) {
+  KENH_LINK = kenh
+  const get = async (r) => (await api.spreadsheets.values.get({ spreadsheetId: sheetId, range: r })).data.values ?? []
+  const docMeta = async () => (await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title,index))' })).data.sheets.map((s) => s.properties)
+  let meta = await docMeta()
+  const thieu = Object.values(TAB_NX).filter((t) => !meta.some((p) => p.title === t.ten))
+  if (thieu.length) {
+    await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: thieu.map((t) => ({ addSheet: { properties: { title: t.ten } } })) } })
+    meta = await docMeta()
+  }
+  const id = (t) => meta.find((p) => p.title === t.ten).sheetId
+
+  // 1) Áp ô người gõ — trước khi ghi lại bảng (ghi lại sẽ xoá ô gõ).
+  const danhMuc = await db.danhMuc()
+  const maCo = new Set(danhMuc.map((r) => r['Mã nội bộ']))
+  const ketQua = { duyet: 0, bo_qua: 0, kiem_ke: 0, loi: [] }
+  const ghiKQ = []
+  for (const v of docMaDuyet(thieu.includes(TAB_NX.cho_duyet) ? [] : await get(`${q(TAB_NX.cho_duyet.ten)}!A1:M`), maCo)) {
+    try {
+      if (v.bo_qua) { await db.boQua(v.id); ketQua.bo_qua++ }
+      else if (v.ma) { await db.duyet(v.id, v.ma, chuanTen(v.ten)); ketQua.duyet++ }
+      else { ketQua.loi.push(`Chờ duyệt dòng ${v.hang}: ${v.loi}`); ghiKQ.push({ range: `${q(TAB_NX.cho_duyet.ten)}!L${v.hang}`, values: [[`❌ ${v.loi}`]] }) }
+    } catch (e) { ketQua.loi.push(`Chờ duyệt dòng ${v.hang}: ${String(e.message).slice(0, 120)}`) }
+  }
+  const dem = docSoDem(thieu.includes(TAB_NX.kiem_ke) ? [] : await get(`${q(TAB_NX.kiem_ke.ten)}!A1:F`))
+  const demHop = dem.filter((d) => maCo.has(d.ma))
+  if (demHop.length) {
+    try { await db.kiemKe(demHop.map((d) => ({ internal_code: d.ma, so_dem: d.so_dem })), nguoi); ketQua.kiem_ke = demHop.length }
+    catch (e) { ketQua.loi.push(`Kiểm kê: ${String(e.message).slice(0, 160)}`) }
+  }
+
+  // 2) Đọc lại sổ, ghi 6 tab (xoá vùng cũ, ghi mới).
+  const thang = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).slice(0, 7)
+  const [ton, nhatKy, choDuyet, baoCao] = await Promise.all([db.tonNX(), db.nhatKyNX(), db.choDuyetNX(), db.baoCao(thang)])
+  const data = {
+    ton: dongTon(ton), cho_duyet: dongChoDuyet(choDuyet), kiem_ke: dongKiemKe(ton),
+    bao_cao: dongBaoCao(baoCao), danh_muc: dongDanhMuc(danhMuc),
+  }
+  // Nhật ký theo tháng: tạo tab tháng còn thiếu, xoá tab "Nhật ký" chung cũ + tab tháng không còn dòng nào (vd sau khi dọn dữ liệu test).
+  const nk = nhatKyTheoThang(nhatKy)
+  if (!nk.length) nk.push({ thang: thang, ten: `Nhật ký ${thang.slice(5)}/${thang.slice(0, 4)}`, dong: [], tieu_de: [] })
+  // serial = { ds, lichSu } (đã đọc từ DB app) → thêm 2 tab; null = chưa bật serial, không đụng.
+  const tabSerial = serial ? [{ k: 'serial_ma', ...TAB_SERIAL.serial_ma, dong: dongSerialTheoMa(serial.ds) },
+    { k: 'lich_su_may', ...TAB_SERIAL.lich_su_may, dong: dongLichSuMay(serial.lichSu) }] : []
+  const rqTab = [
+    ...[...nk, ...tabSerial].filter((t) => !meta.some((p) => p.title === t.ten)).map((t) => ({ addSheet: { properties: { title: t.ten } } })),
+    ...meta.filter((p) => LA_TAB_NHAT_KY.test(p.title) && !nk.some((t) => t.ten === p.title)).map((p) => ({ deleteSheet: { sheetId: p.sheetId } })),
+  ]
+  if (rqTab.length) { await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rqTab } }); meta = await docMeta() }
+  const tabs = [...Object.entries(TAB_NX).map(([k, t]) => ({ k, ...t, dong: data[k] })),
+    ...nk.map((t) => ({ k: 'nhat_ky', ...NHAT_KY, ten: t.ten, dong: t.dong, tieu_de: t.tieu_de })), ...tabSerial]
+  for (const t of tabs) {
+    await api.spreadsheets.values.clear({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1:Z` })
+    await api.spreadsheets.values.update({ spreadsheetId: sheetId, range: `${q(t.ten)}!A1`, valueInputOption: 'RAW',
+      requestBody: { values: [t.cot, ...(t.dong.length ? t.dong : [[t.k === 'cho_duyet' ? '(không có dòng nào chờ duyệt)' : '(chưa có dữ liệu)']])] } })
+  }
+  if (ghiKQ.length) await api.spreadsheets.values.batchUpdate({ spreadsheetId: sheetId, requestBody: { valueInputOption: 'RAW', data: ghiKQ } })
+
+  // 3) Định dạng (chạy lại được: đặt lại toàn bộ thuộc tính mỗi lượt).
+  const full = await api.spreadsheets.get({ spreadsheetId: sheetId, fields: 'sheets(properties(sheetId,title),bandedRanges(bandedRangeId),protectedRanges(protectedRangeId,description))' })
+  const rq = []
+  for (const s of full.data.sheets) {
+    if (!tabs.some((t) => t.ten === s.properties.title)) continue
+    for (const b of s.bandedRanges ?? []) rq.push({ deleteBanding: { bandedRangeId: b.bandedRangeId } })
+    for (const p of s.protectedRanges ?? []) if (p.description === 'kho-nx: chỉ xem') rq.push({ deleteProtectedRange: { protectedRangeId: p.protectedRangeId } })
+  }
+  for (const t of tabs) {
+    const k = t.k, sid = id(t), n = t.cot.length, mau = rgb(t.mau)
+    rq.push(
+      { updateSheetProperties: { properties: { sheetId: sid, tabColor: mau, gridProperties: { frozenRowCount: 1, frozenColumnCount: k === 'cho_duyet' || k === 'nhat_ky' ? 0 : 1   /* Nhật ký: gộp ô dòng ngày — không gộp qua cột cố định được */ } },
+        fields: 'tabColor,gridProperties.frozenRowCount,gridProperties.frozenColumnCount' } },
+      { repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: n }, cell: { userEnteredFormat: {
+        backgroundColor: mau, wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE', horizontalAlignment: 'CENTER', textFormat: { bold: true, foregroundColor: rgb('#FFFFFF') } } },
+        fields: 'userEnteredFormat(backgroundColor,wrapStrategy,verticalAlignment,horizontalAlignment,textFormat)' } },
+      { addBanding: { bandedRange: { range: { sheetId: sid, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: n },
+        rowProperties: { headerColor: mau, firstBandColor: rgb('#FFFFFF'), secondBandColor: rgb(t.nhap != null ? '#FDF0E6' : '#EAF1F8') } } } },
+      { setBasicFilter: { filter: { range: { sheetId: sid, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: n } } } },
+      ...t.rong.map((px, i) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } })),
+    )
+    if (t.nhap != null) rq.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: t.nhap, endColumnIndex: t.nhap + 1 },
+      cell: { userEnteredFormat: { backgroundColor: rgb('#FFF2CC') } }, fields: 'userEnteredFormat.backgroundColor' } })
+    else rq.push({ addProtectedRange: { protectedRange: { range: { sheetId: sid }, description: 'kho-nx: chỉ xem', warningOnly: true } } })
+    // Cột link → nhãn ngắn bấm được (giá trị đã ghi RAW là URL ở bước trên).
+    t.cot.forEach((ten, c) => {
+      if (!NHAN_LINK[ten] || !t.dong.length) return
+      rq.push({ updateCells: { range: { sheetId: sid, startRowIndex: 1, endRowIndex: 1 + t.dong.length, startColumnIndex: c, endColumnIndex: c + 1 },
+        rows: t.dong.map((r) => ({ values: [oLink(r[c], NHAN_LINK[ten])] })), fields: 'userEnteredValue,textFormatRuns' } })
+    })
+    // Nhật ký: dòng tiêu đề mỗi ngày — gộp ô cả hàng, nền xanh nhạt, chữ đậm (dòng 0 của dữ liệu = hàng 2 trên Sheet).
+    if (k === 'nhat_ky') {
+      rq.push({ unmergeCells: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: n } } })
+      for (const i of t.tieu_de ?? []) {
+        const range = { sheetId: sid, startRowIndex: i + 1, endRowIndex: i + 2, startColumnIndex: 0, endColumnIndex: n }
+        rq.push({ mergeCells: { range, mergeType: 'MERGE_ALL' } },
+          { repeatCell: { range, cell: { userEnteredFormat: { backgroundColor: rgb('#D9E2F3'), textFormat: { bold: true, foregroundColor: rgb('#1F3864') } } },
+            fields: 'userEnteredFormat(backgroundColor,textFormat)' } })
+      }
+    }
+  }
+  // Ô "Mã duyệt": chọn từ tab Danh mục mã (vẫn gõ tay được); cột id ẩn.
+  rq.push({ setDataValidation: { range: { sheetId: id(TAB_NX.cho_duyet), startRowIndex: 1, endRowIndex: 1000, startColumnIndex: 10, endColumnIndex: 11 },
+    rule: { condition: { type: 'ONE_OF_RANGE', values: [{ userEnteredValue: `=${q(TAB_NX.danh_muc.ten)}!$A$2:$A` }] }, strict: false, showCustomUi: true,
+      inputMessage: 'Chọn "Tên — Mã" hoặc gõ mã. Gõ BỎ QUA nếu không phải hàng kho.' } } })
+  rq.push({ updateDimensionProperties: { range: { sheetId: id(TAB_NX.cho_duyet), dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } })
+  // Thứ tự tab: Hướng dẫn → sổ → Ghép tên gọi → Xem trước bot → Danh mục mã.
+  THU_TU.flatMap((k) => (k === 'NHAT_KY' ? nk.map((t) => t.ten) : [TAB_NX[k]?.ten ?? k]))
+    .map((ten) => meta.find((x) => x.title === ten)).filter(Boolean)
+    .forEach((p, i) => rq.push({ updateSheetProperties: { properties: { sheetId: p.sheetId, index: i }, fields: 'index' } }))
+  await api.spreadsheets.batchUpdate({ spreadsheetId: sheetId, requestBody: { requests: rq } })
+  return { ...ketQua, dong: Object.fromEntries(tabs.map((t) => [t.ten, t.dong.length])) }
+}

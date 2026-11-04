@@ -14,7 +14,21 @@
       "mcp__kenh__so_lieu_may",
       "mcp__kenh__xem_so_don_tang",
       "mcp__kenh__xem_tin_don_tang",
-      "mcp__kenh__ghi_don_tang"
+      "mcp__kenh__ghi_don_tang",
+      "mcp__kenh__kho_tra_serial",
+      "mcp__kenh__kho_ton",
+      "mcp__kenh__kho_may_can_xu_ly",
+      "mcp__kenh__kho_doi_chieu_so",
+      "mcp__kenh__kho_tim_ma",
+      "mcp__kenh__kho_dia_diem",
+      "mcp__kenh__kho_kiem_ke_doi_chieu",
+      "mcp__kenh__kho_nhat_ky",
+      "mcp__kenh__kho_kiem_ke_nhap",
+      "mcp__kenh__kho_kiem_ke_tu_sheet",
+      "mcp__kenh__kho_phan_tich",
+      "mcp__kenh__kho_de_xuat",
+      "mcp__kenh__kho_xac_nhan",
+      "mcp__kenh__kho_dong_bo"
     ],
     "deny": [
       "mcp__plugin_discord_discord__edit_message",
