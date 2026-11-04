@@ -471,6 +471,19 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
           try {
             const r = JSON.parse(await chay({}))
             luot++
+            // Bot ticket (admin/ticket/tk-chay.mjs) — mỗi ~30 giây, bật bằng kenh/ticket.json bat (giai đoạn thử: chỉ xem trước).
+            if (Date.now() - (globalThis.__ticketLuc ?? 0) > 28e3) {
+              globalThis.__ticketLuc = Date.now()
+              try {
+                const { cauHinhTicket, chayTicket, ketNoiTicket } = await import('../ticket/tk-chay.mjs')
+                const chT = cauHinhTicket()
+                if (chT.bat) {
+                  if (!globalThis.__ketNoiTk || Date.now() - globalThis.__ketNoiTk.luc > 30 * 60e3) globalThis.__ketNoiTk = { ...(await ketNoiTicket(chT)), luc: Date.now() }
+                  const t = await chayTicket({ token: env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN, ...globalThis.__ketNoiTk, ch: chT })
+                  if (t.thu_tra_loi || t.loi.length) console.log(new Date().toISOString(), 'ticket:', JSON.stringify(t))
+                }
+              } catch (e) { console.error(new Date().toISOString(), 'lỗi ticket:', String(e?.message ?? e).slice(0, 200)) }
+            }
             // Báo đơn mới vào #chăm-sóc-khách-hàng (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat.
             if (cauHinhNX().baoDon && Date.now() - (globalThis.__baoDonLuc ?? 0) > 55e3) {
               globalThis.__baoDonLuc = Date.now()
