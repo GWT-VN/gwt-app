@@ -3,11 +3,11 @@
   "bat": true,
   "che_do": "that",
   "kenh_thu": "1566765911690575983",
-  "kenh_that": "1566765911690575983",
+  "kenh_that": "1484054530202271915",
   "sheet_thu": "1i6hdZyhOvCddgDOkHvb_fOqmdtUVKu4Ay54HPP4C6RI",
   "test_tin_bot": false,
   "_che_do_that": "Khi chạy thật (che_do 'that'): #chăm-sóc-khách-hàng VỪA là nơi đọc tin ticket VỪA là nơi bot trả lời (✅ mã ticket / ⏳ thiếu gì). Kho test chỉ dùng giai đoạn thử.",
   "_chay_that": "Chạy thật từ 04/11/2026: #chăm-sóc-khách-hàng đọc + tạo ticket + trả lời. Chỉ tin MỚI từ lúc bật (mốc ở ~/Bots/.state/ticket.json that.bat_dau).",
   "_kenh_that_that": "1484054530202271915",
-  "_thu_05_11": "05/11/2026: quy tắc mọi bot thử ở Kho test trước → kenh_that tạm = Kho test: đọc tin ticket MỚI ở Kho test, tạo ticket THẬT trên app (mô tả có [THỬ — Kho test]), trả lời ở Kho test. Duyệt xong đổi kenh_that về 1484054530202271915 (#chăm-sóc-khách-hàng)."
+  "_thu_05_11": "05/11/2026 sáng: thử ở Kho test (đạt: tạo, cập nhật, thiếu thông tin, khách thật). 05/11 14:5x: Hiệp duyệt → kenh_that về #chăm-sóc-khách-hàng (mốc bat_dau tự đặt lại = lúc đổi kênh, không quét tin cũ)."
 }
