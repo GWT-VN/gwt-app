@@ -14,7 +14,12 @@ const TOI_DA_MOT_LUOT = 8                                     // nhiều hơn �
 
 const tien = (n) => `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(n) || 0))}đ`
 const gio = (iso) => (iso ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).format(new Date(iso)) : '')
-const ngay = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '')
+// order_date từ pg là Date (nửa đêm giờ máy) hoặc chuỗi 'YYYY-MM-DD' → dd/mm/yyyy. (05/11: String(Date) ra "Thu Nov 05".)
+const ngay = (d) => {
+  if (!d) return ''
+  if (d instanceof Date) return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
+  return String(d).slice(0, 10).split('-').reverse().join('/')
+}
 
 /** Đơn chưa báo (mỗi mã một lần; cùng mã có cả bản Sheet lẫn app → lấy bản app). Sắp theo ngày đơn. */
 export function donCanBao(ds, daBao) {
@@ -24,19 +29,24 @@ export function donCanBao(ds, daBao) {
     .sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)) || a.order_code.localeCompare(b.order_code))
 }
 
-/** Nội dung một tin báo đơn (Discord markdown). Không có SĐT / địa chỉ. */
+/** Kênh dễ đọc: "Ecom (Shopee)", "Trực tiếp". */
+const tenKenh = (d) => (d.channel ? `${d.channel}${d.channel_detail && d.channel_detail !== d.channel ? ` (${d.channel_detail})` : ''}` : d.channel_detail || '')
+
+/**
+ * Nội dung một tin báo đơn (Discord markdown). Mẫu CEO dễ theo dõi (05/11/2026): TIỀN · KHÁCH · TỈNH · KÊNH lên đầu, in đậm;
+ * sản phẩm bằng tên; mã đơn + nguồn + link ở dòng cuối. Không có SĐT / địa chỉ.
+ */
 export function tinBaoDon(d) {
   const loai = LOAI[d.source_tab] ?? d.source_tab ?? ''
-  const kenh = [d.channel, d.channel_detail].filter(Boolean).join(' · ')
   const link = d.nguon === 'app' ? `https://cs-admin.gwt.vn/sales/don/${encodeURIComponent(d.order_code)}`
     : `https://docs.google.com/spreadsheets/d/${SHEET_SALES}/edit#gid=${GID[d.source_tab] ?? 0}`
-  const nguon = d.nguon === 'app' ? `App GWT — nhập bởi ${d.nguoi_tao ?? '?'}` : `Google Sheet Sales — đồng bộ ${gio(d.tao_luc)}`
+  const nguon = d.nguon === 'app' ? `nhập trên app (${d.nguoi_tao ?? '?'})` : 'nhập trên Sheet Sales'
   return [
-    `🆕 **Đơn mới ${d.order_code}**${loai ? ` (${loai})` : ''} · ngày ${ngay(d.order_date)}`,
-    `👤 ${d.customer_name || '(chưa ghi tên khách)'}${d.province ? ` · ${d.province}` : ''}`,
-    `🛒 ${d.san_pham || '(chưa có sản phẩm)'}`,
-    `💰 ${tien(d.tong_vat)} (gồm VAT)${kenh ? ` · Kênh: ${kenh}` : ''}${d.tinh_trang_hang ? ` · Hàng: ${d.tinh_trang_hang}` : ''}${d.thanh_toan ? ` · Thanh toán: ${d.thanh_toan}` : ''}`,
-    `📥 ${nguon} · [xem đơn](<${link}>)`,
+    `🆕 **Đơn mới · ${tien(d.tong_vat)}**`,
+    `👤 Khách: **${d.customer_name || 'chưa ghi tên'}** · 📍 **${d.province || 'chưa ghi tỉnh'}**`,
+    `🛍️ Kênh: **${tenKenh(d) || 'chưa ghi kênh'}**`,
+    `📦 ${d.san_pham || 'chưa có sản phẩm'}`,
+    `-# ${d.order_code}${loai ? ` · ${loai}` : ''} · ngày ${ngay(d.order_date)} · ${nguon} · [xem đơn](<${link}>)`,
   ].join('\n')
 }
 
@@ -44,7 +54,7 @@ export function tinBaoDon(d) {
 export function tinGopDon(ds) {
   const tong = ds.reduce((a, d) => a + (Number(d.tong_vat) || 0), 0)
   return [`🆕 **${ds.length} đơn mới** vừa vào hệ thống · tổng ${tien(tong)} (gồm VAT)`,
-    ...ds.slice(0, 20).map((d) => `• ${d.order_code} · ${d.customer_name || '?'} · ${tien(d.tong_vat)}`),
+    ...ds.slice(0, 20).map((d) => `• **${tien(d.tong_vat)}** · ${d.customer_name || 'chưa ghi tên'} · ${d.province || 'chưa ghi tỉnh'} · ${tenKenh(d) || 'chưa ghi kênh'} (${d.order_code})`),
     ...(ds.length > 20 ? [`… và ${ds.length - 20} đơn nữa`] : [])].join('\n')
 }
 

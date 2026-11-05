@@ -12,16 +12,22 @@ test('chọn đơn chưa báo; trùng mã Sheet + app → lấy bản app; đã 
   assert.deepEqual(r.map((d) => [d.order_code, d.nguon]), [['U1', 'sheet'], ['U2', 'app']])
 })
 
-test('tin báo: mã, loại đơn, khách, SP, tiền VN, kênh, nguồn + link đúng nơi; không lộ SĐT', () => {
+test('tin báo (mẫu CEO): tiền, khách, tỉnh, kênh lên đầu; SP; mã + nguồn + link dòng cuối; không lộ SĐT', () => {
   const s = tinBaoDon(D('261104-U001'))
-  assert.match(s, /Đơn mới 261104-U001\*\* \(POU\) · ngày 04\/11\/2026/)
-  assert.match(s, /7\.290\.000đ \(gồm VAT\) · Kênh: Ecom · Shopee/)
-  assert.match(s, /Google Sheet Sales — đồng bộ/); assert.match(s, /gid=1711217276/)
-  const a = tinBaoDon(D('261104-U002', 'app', { nguoi_tao: 'hien@gwt.vn' }))
-  assert.match(a, /App GWT — nhập bởi hien@gwt\.vn/); assert.match(a, /cs-admin\.gwt\.vn\/sales\/don\/261104-U002/)
+  const dong = s.split('\n')
+  assert.equal(dong[0], '🆕 **Đơn mới · 7.290.000đ**')
+  assert.equal(dong[1], '👤 Khách: **Chị A** · 📍 **Hà Nội**')
+  assert.equal(dong[2], '🛍️ Kênh: **Ecom (Shopee)**')
+  assert.equal(dong[3], '📦 CTD50NG ×1')
+  assert.match(dong[4], /^-# 261104-U001 · POU · ngày 04\/11\/2026 · nhập trên Sheet Sales · \[xem đơn\]\(<.*gid=1711217276>\)$/)
+  const a = tinBaoDon(D('261104-U002', 'app', { nguoi_tao: 'hien@gwt.vn', order_date: new Date(2026, 10, 5), channel: 'Trực tiếp', channel_detail: null, province: null }))
+  assert.match(a, /📍 \*\*chưa ghi tỉnh\*\*/); assert.match(a, /Kênh: \*\*Trực tiếp\*\*\n/)
+  assert.match(a, /ngày 05\/11\/2026 · nhập trên app \(hien@gwt\.vn\)/); assert.match(a, /cs-admin\.gwt\.vn\/sales\/don\/261104-U002/)
+  assert.ok(!/0\d{9}/.test(s + a))
 })
 
-test('nhiều đơn một lúc → một tin gộp', () => {
+test('nhiều đơn → một tin gộp, mỗi đơn có tiền · khách · tỉnh · kênh', () => {
   const s = tinGopDon([D('A', 'sheet', { tong_vat: 1000 }), D('B', 'sheet', { tong_vat: 2000 })])
   assert.match(s, /2 đơn mới\*\* vừa vào hệ thống · tổng 3\.000đ/)
+  assert.match(s, /• \*\*1\.000đ\*\* · Chị A · Hà Nội · Ecom \(Shopee\) \(A\)/)
 })
