@@ -82,7 +82,7 @@ export async function ketNoiThat() {
   const { default: pg } = await import('../../shopee/node_modules/pg/lib/index.js')
   const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
   return async (tuNgay) => {
-    const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl }); await c.connect()
+    const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect()
     try { return (await c.query('select * from bot_ds_don($1::date)', [tuNgay])).rows } finally { await c.end() }
   }
 }

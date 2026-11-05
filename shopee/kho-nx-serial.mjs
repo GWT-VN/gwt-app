@@ -111,7 +111,7 @@ export { bo as boDauSerial }
 export async function ketNoiSerial(url) {
   const { default: pg } = await import('pg')
   const { cauHinhSsl } = await import('./tri-thuc.mjs')
-  const pool = new pg.Pool({ connectionString: url, ssl: cauHinhSsl().ssl, max: 2, idleTimeoutMillis: 5000 })   // CA gốc Supabase (dùng chung mọi dự án)
+  const pool = new pg.Pool({ connectionString: url, ssl: cauHinhSsl().ssl, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true })   // CA gốc Supabase (dùng chung mọi dự án)
   const q = async (sql, a = []) => (await pool.query(sql, a)).rows
   return {
     dsSerial: async (caTest) => q('select * from kho_bot_ds_serial($1)', [!!caTest]),
