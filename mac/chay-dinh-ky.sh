@@ -31,9 +31,9 @@ case "$1" in
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
   kenh)      node kenh/phat-hien.mjs; exec /bin/zsh mac/chay-dinh-ky.sh nhomcv ;;
   nhomcv)    if node kenh/nhom-cv.mjs nghe-bat; then
-               tmux has-session -t =nhomcv 2>/dev/null || tmux new-session -d -s nhomcv -c "$DIR" "/bin/zsh '$DIR/kenh/start-nhom.sh'"
-             else tmux kill-session -t =nhomcv 2>/dev/null; fi
-             tmux has-session -t =nhomcv-bao 2>/dev/null || tmux new-session -d -s nhomcv-bao -c "$DIR" \
+               tmux has-session -t '=nhomcv' 2>/dev/null || tmux new-session -d -s nhomcv -c "$DIR" "/bin/zsh '$DIR/kenh/start-nhom.sh'"
+             else tmux kill-session -t '=nhomcv' 2>/dev/null; fi
+             tmux has-session -t '=nhomcv-bao' 2>/dev/null || tmux new-session -d -s nhomcv-bao -c "$DIR" \
                ". mac/env.sh; while true; do node kenh/nhom-cv.mjs bao --lich >> logs/nhomcv-bao.log 2>&1; sleep 60; done" ;;
   tondb)     exec node shopee/ton-db.mjs ;;
   khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây

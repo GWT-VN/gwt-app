@@ -242,7 +242,7 @@ test('Kênh riêng: launchd com.gwt.bap.kenh mỗi 120 giây, có trong cả hai
   const dk = doc('mac/chay-dinh-ky.sh')
   assert.match(dk, /kenh\)\s+node kenh\/phat-hien\.mjs; exec \/bin\/zsh mac\/chay-dinh-ky\.sh nhomcv/)
   // Phiên nhóm công việc: tmux tên đúng (=), KHÔNG bắt đầu bằng "bap" (watchdog/stop-bot khớp tiền tố).
-  assert.match(dk, /has-session -t =nhomcv 2/); assert.match(dk, /has-session -t =nhomcv-bao 2/)
+  assert.match(dk, /has-session -t '=nhomcv' 2/); assert.match(dk, /has-session -t '=nhomcv-bao' 2/)
   assert.match(dk, /kenh\/nhom-cv\.mjs bao --lich/)
 })
 
