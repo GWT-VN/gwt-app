@@ -43,7 +43,8 @@ begin
   end if;
   for g in select jsonb_array_elements_text(coalesce(p->'ghi_chu', '[]')) loop
     if btrim(g) <> '' and not exists (select 1 from ticket_note where ticket_code = v_code and noi_dung = g) then
-      insert into ticket_note (ticket_code, noi_dung, tac_gia) values (v_code, g, coalesce(nullif(p->>'tac_gia', ''), 'bot Discord'));
+      -- clock_timestamp(): mỗi ghi chú một thời điểm riêng → app xếp đúng thứ tự trong tin (now() giống nhau cả lệnh → đảo lộn, 05/11/2026)
+      insert into ticket_note (ticket_code, noi_dung, tac_gia, created_at) values (v_code, g, coalesce(nullif(p->>'tac_gia', ''), 'bot Discord'), clock_timestamp());
       v_them := v_them + 1;
     end if;
   end loop;

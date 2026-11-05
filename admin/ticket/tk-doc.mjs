@@ -53,7 +53,8 @@ export function tachTicket(noiDung, { thoiDiemGui } = {}) {
     }
     if (/^\s*[-•]\s*dia chi\s*:/.test(b)) { kq.dia_chi = s.replace(/^\s*[-•]\s*(địa chỉ|dia chi)\s*:\s*/i, '').trim(); continue }
     if (/^\s*[-•]\s*ticket\b/.test(b)) { trongTicket = true; const sau = s.replace(/^\s*[-•]\s*ticket\s*:?\s*/i, '').trim(); if (sau) kq.muc.push({ ngay: null, noi_dung: sau }); continue }
-    const m = /^\s*\+\s*ng[aà]y\s*([\d/\s]+?)\s*[:\-–]\s*(.*)$/i.exec(s)
+    // "+ Ngày 22/7: …" — dấu ":" / "-" sau ngày có thể thiếu ("+ Ngày 4/11 màn hình tối đen…", tin chị Hiền 04/11/2026)
+    const m = /^\s*\+\s*ng[aà]y\s*(\d{1,2}\s*\/\s*\d{1,2}(?:\s*\/\s*\d{2,4})?)\s*[:\-–]?\s*(.*)$/i.exec(s)
     if (m) { kq.muc.push({ ngay: ngayIso(m[1], thoiDiemGui), noi_dung: m[2].trim() }); trongTicket = true; continue }
     if (/^\s*\+/.test(s)) { kq.muc.push({ ngay: null, noi_dung: s.replace(/^\s*\+\s*/, '') }); continue }
     if (trongTicket && kq.muc.length) kq.muc[kq.muc.length - 1].noi_dung += ` ${s}`        // dòng tiếp nối của mục trước
