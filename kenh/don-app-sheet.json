@@ -1,0 +1,8 @@
+{
+  "_help": "Đơn nhập trên app GWT → ghi về Google Sheet Sales (admin/sales/ghi-sheet.mjs, chạy trong vòng bot kho ~60 giây). Cần hàm DB bot_ds_don_app (db/sales/bot-don-app.sql). Đổi sheet_id → lượt sau bot CHỤP LẠI từ đầu (không ghi đơn cũ). CHUYỂN SANG THẬT: sheet_id = 1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk, kenh_bao = 1484054530202271915, ten_sheet = \"\".",
+  "bat": true,
+  "sheet_id": "1unk7NsbTq2cpVBL3ywreadJSf4W_5glXXmU8S9N-B6E",
+  "ten_sheet": "BẢN SAO THỬ",
+  "kenh_bao": "1566765911690575983",
+  "_kenh_bao": "Giai đoạn thử: báo vào Kho test. Chạy thật: #chăm-sóc-khách-hàng 1484054530202271915"
+}

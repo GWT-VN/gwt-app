@@ -494,6 +494,25 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 if (b.moi || b.khoi_tao) console.log(new Date().toISOString(), 'báo đơn:', JSON.stringify(b))
               } catch (e) { console.error(new Date().toISOString(), 'lỗi báo đơn:', String(e?.message ?? e).slice(0, 200)) }
             }
+            // Đơn nhập trên app → ghi về Google Sheet Sales (admin/sales/ghi-sheet.mjs) — mỗi ~60 giây, bật bằng kenh/don-app-sheet.json bat.
+            if (Date.now() - (globalThis.__ghiSheetLuc ?? 0) > 55e3) {
+              globalThis.__ghiSheetLuc = Date.now()
+              try {
+                const G = await import('../sales/ghi-sheet.mjs')
+                const chG = G.cauHinhGhiSheet()
+                if (chG.bat) {
+                  globalThis.__ghiSheetKn ??= { ketNoi: await G.ketNoiThat(), api: await G.sheetsApi() }
+                  const tokenG = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
+                  const g = await G.ghiSheet({ ch: chG, ...globalThis.__ghiSheetKn, gui: chG.kenh_bao ? G.guiDiscordKenh(tokenG, chG.kenh_bao) : null })
+                  if (g.khoi_tao !== undefined || g.lam.length || g.canh_bao.length) console.log(new Date().toISOString(), 'ghi Sheet Sales:', JSON.stringify(g))
+                }
+                globalThis.__ghiSheetLoi = null
+              } catch (e) {
+                const loi = String(e?.message ?? e).slice(0, 200)                 // cùng lỗi (vd chưa chạy SQL bot_ds_don_app) chỉ ghi log một lần
+                if (loi !== globalThis.__ghiSheetLoi) console.error(new Date().toISOString(), 'lỗi ghi Sheet Sales:', loi)
+                globalThis.__ghiSheetLoi = loi
+              }
+            }
             const coViec = r.moi || r.sua || r.xoa || r.len_xanh || r.loi.length || r.sheet.ghi?.length || r.sheet.loi.length
             if (coViec) console.log(new Date().toISOString(), JSON.stringify(r))
           } catch (e) { console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300)) }
