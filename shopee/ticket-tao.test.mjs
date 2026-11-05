@@ -56,3 +56,10 @@ test('quyền: bot gọi được, anon không', async () => {
   await d.exec('set role kho_bot_serial'); assert.equal((await tao(d, DU)).moi, true)
   await d.exec('reset role; set role anon'); await assert.rejects(tao(d, { ...DU, discord_msg_id: '9' }), /permission denied/)
 })
+
+test('ghi chú nhiều mục: mỗi mục một thời điểm, đúng thứ tự trong tin', async () => {
+  const d = await db()
+  await d.query('select bot_tao_ticket($1)', [{ discord_msg_id: 'thu-thu-tu', ngay_tao: '2026-07-22', description: 'x', ghi_chu: ['G1', 'G2', 'G3'], tac_gia: 'A' }])
+  const r = (await d.query("select noi_dung from ticket_note where ticket_code = (select ticket_code from tickets where discord_msg_id = 'thu-thu-tu') order by created_at")).rows
+  assert.deepEqual(r.map((x) => x.noi_dung), ['G1', 'G2', 'G3'])
+})

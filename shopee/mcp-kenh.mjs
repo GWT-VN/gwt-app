@@ -7,7 +7,9 @@
 //   luu_tasklist · ghi_nho   ghi đè KENH_DIR/tasklist.md · nho.md
 //   tim_tri_thuc · doc_tai_lieu · so_lieu_may   (tri-thuc.mjs, như MCP bap)
 //   kho_*   kho theo serial (kho.mjs) — chỉ ở kênh trong kenh/kho.json
-import { writeFileSync, renameSync } from 'node:fs'
+// Phiên NHÓM công việc (kenh/nhom-cv.mjs, env KENH_IDS = "id,id,…"): một phiên nhiều kênh. chat_id / kenh_id BẮT BUỘC và phải
+// thuộc danh sách; nhớ/tasklist ở KENH_DIR/<id>/; không lệnh đơn tặng / kho.
+import { writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -33,14 +35,16 @@ export function dongTin(m) {
   return `[${new Date(m.timestamp).toISOString()}] ${ai}: ${phan.filter(Boolean).join('\n')}  (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
 }
 
-export async function docLichSu({ chat_id, truoc, so_tin = 100 }, { kenhId, api = apiThat }) {
+export async function docLichSu({ chat_id, truoc, so_tin = 100 }, { kenhId, kenhIds, api = apiThat }) {
+  const duoc = new Set(kenhIds ?? [kenhId])
+  if (!chat_id && kenhIds) return chu('Phiên nhóm: phải truyền chat_id (id kênh đang hỏi, hoặc id thread trong kênh đó).', true)
   const ch = String(chat_id || kenhId)
   if (!ID.test(ch)) return chu('chat_id không đúng dạng id Discord.', true)
   try {
     const k = await api('GET', `/channels/${ch}`)
     if (k.status !== 200) return chu(`Không đọc được kênh (Discord ${k.status}).`, true)
     // Chỉ kênh của phiên + thread trong kênh đó (S2): kênh khác có thể có người ngoài không được xem.
-    if (ch !== kenhId && String(k.json.parent_id) !== kenhId) return chu('Phiên này chỉ đọc được kênh của mình và thread trong kênh đó.', true)
+    if (!duoc.has(ch) && !duoc.has(String(k.json.parent_id))) return chu('Phiên này chỉ đọc được kênh của mình và thread trong kênh đó.', true)
     if (k.json.type === 15) return chu('Kênh forum không có tin ở cấp kênh: đọc từng bài bằng doc_lich_su_kenh với chat_id của bài (id bài = chat_id khi có người nhắn trong bài).')
     const q = new URLSearchParams({ limit: String(so_tin), ...(truoc ? { before: truoc } : {}) })
     const r = await api('GET', `/channels/${ch}/messages?${q}`)
@@ -64,24 +68,44 @@ export function ghiFile(kenhDir, ten, noiDung) {
   return chu(`Đã lưu (${noiDung.length} ký tự).`)
 }
 
-export function taoServer({ kenhId, kenhDir, api = apiThat, triThuc: tt, donTang, kho } = {}) {
+export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt, donTang, kho } = {}) {
   const s = new McpServer({ name: 'kenh', version: '1.0.0' })
-  s.registerTool('doc_lich_su_kenh', { description: 'Đọc lịch sử tin của kênh này (mặc định) hoặc một thread trong kênh, cũ → mới, tối đa 100 tin/lần. Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp tin cũ hơn" của lần trước. CHỈ ĐỌC, chỉ kênh của phiên này.',
-    inputSchema: { chat_id: z.string().regex(ID).optional().describe('bỏ trống = kênh của phiên; id thread trong kênh để đọc thread'),
+  const nhom = Array.isArray(kenhIds)
+  // Phiên nhóm: thư mục con theo kênh, kenh_id bắt buộc và phải thuộc danh sách (rào trong lệnh, không trong hướng dẫn).
+  const ghi = (ten) => async (a) => {
+    if (!nhom) return ghiFile(kenhDir, ten, a.noi_dung)
+    let id = a.kenh_id
+    if (id && ID.test(id) && !kenhIds.includes(id)) { // thread: plugin chỉ đưa chat_id của thread → tra kênh cha
+      try { const k = await api('GET', `/channels/${id}`); if (k.status === 200) id = String(k.json.parent_id) } catch {}
+    }
+    if (!kenhIds.includes(id)) return chu('kenh_id phải là chat_id của tin đang hỏi (kênh trong nhóm hoặc thread của nó).', true)
+    mkdirSync(join(kenhDir, id), { recursive: true })
+    return ghiFile(join(kenhDir, id), ten, a.noi_dung)
+  }
+  const kenhIdSchema = nhom ? { kenh_id: z.string().regex(ID).optional().describe('BẮT BUỘC: chat_id của tin đang hỏi (kênh hoặc thread)') } : {}
+  s.registerTool('doc_lich_su_kenh', { description: nhom
+    ? 'Đọc lịch sử tin của MỘT kênh trong nhóm (hoặc thread trong kênh đó), cũ → mới, tối đa 100 tin/lần. chat_id BẮT BUỘC. Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp tin cũ hơn" của lần trước. CHỈ ĐỌC.'
+    : 'Đọc lịch sử tin của kênh này (mặc định) hoặc một thread trong kênh, cũ → mới, tối đa 100 tin/lần. Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp tin cũ hơn" của lần trước. CHỈ ĐỌC, chỉ kênh của phiên này.',
+    inputSchema: { chat_id: z.string().regex(ID).optional().describe(nhom ? 'id kênh đang hỏi, hoặc id thread trong kênh đó' : 'bỏ trống = kênh của phiên; id thread trong kênh để đọc thread'),
       truoc: z.string().regex(ID).optional().describe('chỉ lấy tin cũ hơn tin có id này'), so_tin: z.number().int().min(1).max(100).optional() } },
-  (a) => docLichSu(a, { kenhId, api }))
+  (a) => docLichSu(a, { kenhId, kenhIds, api }))
   s.registerTool('luu_tasklist', { description: `GHI ĐÈ TOÀN BỘ tasklist của kênh (tasklist.md, tối đa ${TRAN['tasklist.md']} ký tự). Phải gửi bản ĐẦY ĐỦ đã cập nhật (gồm cả việc cũ còn giữ), không gửi riêng phần thay đổi.`,
-    inputSchema: { noi_dung: z.string() } }, (a) => ghiFile(kenhDir, 'tasklist.md', a.noi_dung))
+    inputSchema: { ...kenhIdSchema, noi_dung: z.string() } }, ghi('tasklist.md'))
   s.registerTool('ghi_nho', { description: `GHI ĐÈ TOÀN BỘ phần nhớ của kênh (nho.md, tối đa ${TRAN['nho.md']} ký tự). Phải gửi bản ĐẦY ĐỦ đã cập nhật (gồm cả điều cũ còn giữ).`,
-    inputSchema: { noi_dung: z.string() } }, (a) => ghiFile(kenhDir, 'nho.md', a.noi_dung))
+    inputSchema: { ...kenhIdSchema, noi_dung: z.string() } }, ghi('nho.md'))
   triThuc.dangKy(s, { tuyChon: { triThuc: tt } })
-  dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
-  dangKyKho(s, { kenhId, kenhDir, api, ...kho })
+  if (!nhom) {
+    dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
+    dangKyKho(s, { kenhId, kenhDir, api, ...kho })
+  }
   return s
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { KENH_ID, KENH_DIR } = process.env
-  if (!ID.test(KENH_ID ?? '') || !KENH_DIR) { process.stderr.write('mcp-kenh: thiếu env KENH_ID / KENH_DIR (kenh/start-kenh.sh sinh)\n'); process.exit(1) }
-  await taoServer({ kenhId: KENH_ID, kenhDir: KENH_DIR }).connect(new StdioServerTransport())
+  const { KENH_ID, KENH_IDS, KENH_DIR } = process.env
+  const ids = KENH_IDS ? KENH_IDS.split(',').map((x) => x.trim()).filter(Boolean) : null
+  if (ids ? (!ids.length || !ids.every((x) => ID.test(x)) || !KENH_DIR) : (!ID.test(KENH_ID ?? '') || !KENH_DIR)) {
+    process.stderr.write('mcp-kenh: thiếu env KENH_ID (hoặc KENH_IDS) / KENH_DIR (kenh/start-kenh.sh, kenh/start-nhom.sh sinh)\n'); process.exit(1)
+  }
+  await taoServer(ids ? { kenhIds: ids, kenhDir: KENH_DIR } : { kenhId: KENH_ID, kenhDir: KENH_DIR }).connect(new StdioServerTransport())
 }

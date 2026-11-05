@@ -76,3 +76,10 @@ test('loại đoán theo mô tả chính (mục đầu), mục sau có chữ kh�
   const LOAI2 = [...LOAI, 'Màn hình bấm phím không phản hồi (máy để bàn)']
   assert.equal(xemTruocTicket(t, { khach: [], may: [], may_cua_khach: [], loai: LOAI2 }).ticket.loai, 'Yêu cầu bảo hành')
 })
+
+test('"+ Ngày 4/11 màn hình…" thiếu dấu ":" sau ngày vẫn tách được ngày (tin thật 04/11/2026)', async () => {
+  const { tachTicket } = await import('./tk-doc.mjs')
+  const r = tachTicket('Chị A - 0900000001\n- Ticket:\n+ Ngày 22/7: bơm lạnh hỏng\n+ Ngày 4/11 màn hình tối đen, không lên nguồn\n+ Ngày 6/11: kỹ thuật qua',
+    { thoiDiemGui: '2026-11-04T08:00:00Z' })
+  assert.deepEqual(r.muc.map((m) => [m.ngay, m.noi_dung]), [['2026-07-22', 'bơm lạnh hỏng'], ['2026-11-04', 'màn hình tối đen, không lên nguồn'], ['2026-11-06', 'kỹ thuật qua']])
+})

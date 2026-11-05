@@ -1,6 +1,6 @@
 {
   "_help": "Bot đọc kênh kho → sổ kho v2 (admin/kho/nx-chay.mjs, launchd com.gwt.bap.khonx 5 phút). che_do 'test': đọc kenh_test, tin của MỌI người, dòng sổ gắn nhãn test_batch (dọn bằng: node admin/kho/nx-chay.mjs don-test). che_do 'that': đọc kenh_that, chỉ tin của nguoi_that (2 anh kỹ thuật). Đổi che_do → lượt sau bot tự đặt mốc mới = lúc đổi (không ghi lại tin cũ). CHUYỂN SANG THẬT: chạy don-test rồi đổi che_do thành 'that'.",
-  "che_do": "test",
+  "che_do": "that",
   "kenh_test": "1566765911690575983",
   "test_batch": "kenh-test",
   "kenh_that": "1484056527173062737",
@@ -18,5 +18,8 @@
   "dot3_bat": true,
   "_dot3_bat": "Đợt 3 (04/11/2026): sửa hai chiều Sheet ↔ app + lịch sử sửa (migration GWT-Masterdata 20261104140000_wh_sua_hai_chieu đã áp)",
   "bao_don_bat": true,
-  "_bao_don_bat": "Báo đơn mới (Sheet Sales + app) vào #chăm-sóc-khách-hàng — admin/sales/bao-don.mjs, hàm bot_ds_don đã áp 04/11"
+  "_bao_don_bat": "Báo đơn mới (Sheet Sales + app) vào #chăm-sóc-khách-hàng — admin/sales/bao-don.mjs, hàm bot_ds_don đã áp 04/11",
+  "bao_don_kenh": "1484054530202271915",
+  "_bao_don_kenh": "Kênh báo đơn mới + tổng kết 20:00. Thử ở Kho test 05/11 (mẫu tin + tổng kết dựng thử đạt) → 05/11 Hiệp duyệt: CHẠY THẬT #chăm-sóc-khách-hàng. Thử lại: đặt 1566765911690575983 (Kho test).",
+  "_che_do_05_11": "05/11/2026 ~17h30: Hiệp duyệt → CHẠY THẬT kênh kho NX (2 anh kỹ thuật), đã don-test 16 dòng kenh-test. Tên gọi \"gas den\"→GASDEN, \"loi pcf 610\"→GT-PCF10-F02G đã sửa tay 04/11. Thử lại: che_do \"test\"."
 }

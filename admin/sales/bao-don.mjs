@@ -6,15 +6,24 @@ import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const KENH_BAO_DON = '1484054530202271915'          // #chăm-sóc-khách-hàng
+// Kênh báo đơn: kenh/kho-nx.json bao_don_kenh. Quy tắc 05/11/2026: MỌI bot gửi vào Kho test trước, người dùng duyệt mới chuyển
+// sang #chăm-sóc-khách-hàng (1484054530202271915).
+const KENH_KHO_TEST = '1566765911690575983'
+export const KENH_BAO_DON = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).bao_don_kenh || KENH_KHO_TEST } catch { return KENH_KHO_TEST } })()
 const SHEET_SALES = '1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk'
 const GID = { DON_POE: 638190233, DON_POU: 1711217276, DON_OTHERS: 1555361261, DON_TANG: 457279497 }
 const LOAI = { DON_POE: 'POE', DON_POU: 'POU', DON_OTHERS: 'Khác', DON_TANG: 'Đơn tặng' }
-const TOI_DA_MOT_LUOT = 8                                     // nhiều hơn → gộp thành 1 tin tóm tắt (vd đồng bộ cả tháng một lúc)
+const GIO_TONG_KET = 20                                       // 20:00 giờ VN: tin tổng kết doanh số ngày + tháng (05/11/2026)
+const CACH_TIN_MS = 1200                                      // mỗi đơn một tin (bỏ tin gộp 05/11) — giãn ra cho khỏi vượt giới hạn Discord
 
 const tien = (n) => `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(n) || 0))}đ`
 const gio = (iso) => (iso ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).format(new Date(iso)) : '')
-const ngay = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '')
+// order_date từ pg là Date (nửa đêm giờ máy) hoặc chuỗi 'YYYY-MM-DD' → dd/mm/yyyy. (05/11: String(Date) ra "Thu Nov 05".)
+const ngay = (d) => {
+  if (!d) return ''
+  if (d instanceof Date) return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
+  return String(d).slice(0, 10).split('-').reverse().join('/')
+}
 
 /** Đơn chưa báo (mỗi mã một lần; cùng mã có cả bản Sheet lẫn app → lấy bản app). Sắp theo ngày đơn. */
 export function donCanBao(ds, daBao) {
@@ -24,49 +33,98 @@ export function donCanBao(ds, daBao) {
     .sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)) || a.order_code.localeCompare(b.order_code))
 }
 
-/** Nội dung một tin báo đơn (Discord markdown). Không có SĐT / địa chỉ. */
+/** Kênh dễ đọc: "Ecom (Shopee)", "Trực tiếp". */
+const tenKenh = (d) => (d.channel ? `${d.channel}${d.channel_detail && d.channel_detail !== d.channel ? ` (${d.channel_detail})` : ''}` : d.channel_detail || '')
+
+/**
+ * Nội dung một tin báo đơn (Discord markdown). Mẫu CEO dễ theo dõi (05/11/2026): TIỀN · KHÁCH · TỈNH · KÊNH lên đầu, in đậm;
+ * sản phẩm bằng tên; mã đơn + nguồn + link ở dòng cuối. Không có SĐT / địa chỉ.
+ */
 export function tinBaoDon(d) {
   const loai = LOAI[d.source_tab] ?? d.source_tab ?? ''
-  const kenh = [d.channel, d.channel_detail].filter(Boolean).join(' · ')
   const link = d.nguon === 'app' ? `https://cs-admin.gwt.vn/sales/don/${encodeURIComponent(d.order_code)}`
     : `https://docs.google.com/spreadsheets/d/${SHEET_SALES}/edit#gid=${GID[d.source_tab] ?? 0}`
-  const nguon = d.nguon === 'app' ? `App GWT — nhập bởi ${d.nguoi_tao ?? '?'}` : `Google Sheet Sales — đồng bộ ${gio(d.tao_luc)}`
+  const nguon = d.nguon === 'app' ? `nhập trên app (${d.nguoi_tao ?? '?'})` : 'nhập trên Sheet Sales'
   return [
-    `🆕 **Đơn mới ${d.order_code}**${loai ? ` (${loai})` : ''} · ngày ${ngay(d.order_date)}`,
-    `👤 ${d.customer_name || '(chưa ghi tên khách)'}${d.province ? ` · ${d.province}` : ''}`,
-    `🛒 ${d.san_pham || '(chưa có sản phẩm)'}`,
-    `💰 ${tien(d.tong_vat)} (gồm VAT)${kenh ? ` · Kênh: ${kenh}` : ''}${d.tinh_trang_hang ? ` · Hàng: ${d.tinh_trang_hang}` : ''}${d.thanh_toan ? ` · Thanh toán: ${d.thanh_toan}` : ''}`,
-    `📥 ${nguon} · [xem đơn](<${link}>)`,
+    `🆕 **Đơn mới · ${tien(d.tong_vat)}**`,
+    `👤 Khách: **${d.customer_name || 'chưa ghi tên'}** · 📍 **${d.province || 'chưa ghi tỉnh'}**`,
+    `🛍️ Kênh: **${tenKenh(d) || 'chưa ghi kênh'}**`,
+    `📦 ${d.san_pham || 'chưa có sản phẩm'}`,
+    `-# ${d.order_code}${loai ? ` · ${loai}` : ''} · ngày ${ngay(d.order_date)} · ${nguon} · [xem đơn](<${link}>)`,
   ].join('\n')
 }
 
-/** Nhiều đơn một lúc → 1 tin gộp. */
-export function tinGopDon(ds) {
-  const tong = ds.reduce((a, d) => a + (Number(d.tong_vat) || 0), 0)
-  return [`🆕 **${ds.length} đơn mới** vừa vào hệ thống · tổng ${tien(tong)} (gồm VAT)`,
-    ...ds.slice(0, 20).map((d) => `• ${d.order_code} · ${d.customer_name || '?'} · ${tien(d.tong_vat)}`),
-    ...(ds.length > 20 ? [`… và ${ds.length - 20} đơn nữa`] : [])].join('\n')
+/** Ngày theo giờ VN dạng YYYY-MM-DD (nhận Date của pg hoặc chuỗi). */
+export const isoVN = (d) => (d instanceof Date ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d) : String(d ?? '').slice(0, 10))
+const boDau = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
+/** Đơn không tính doanh số: Huỷ, Hoàn hàng. */
+export const khongTinh = (d) => /huy|hoan hang/.test(boDau(d.tinh_trang_hang))
+
+/**
+ * Tổng kết doanh số (gồm VAT) cho ngày `ngay` (YYYY-MM-DD giờ VN) và tháng chứa ngày đó. Mỗi mã đơn một lần; mã có cả bản
+ * Sheet lẫn app → lấy bản SHEET (nguồn chuẩn). Bỏ đơn Huỷ / Hoàn hàng. Gom theo kênh.
+ */
+export function tongKet(ds, ngay) {
+  const theoMa = new Map()
+  for (const d of ds) { const cu = theoMa.get(d.order_code); if (!cu || (d.nguon === 'sheet' && cu.nguon !== 'sheet')) theoMa.set(d.order_code, d) }
+  const moi = () => ({ so: 0, tien: 0, kenh: new Map() })
+  const kq = { ngay: moi(), thang: moi(), huy_ngay: 0 }
+  for (const d of theoMa.values()) {
+    const nd = isoVN(d.order_date)
+    if (nd.slice(0, 7) !== ngay.slice(0, 7)) continue
+    if (khongTinh(d)) { if (nd === ngay) kq.huy_ngay++; continue }
+    for (const [khoa, dung] of [['thang', true], ['ngay', nd === ngay]]) {
+      if (!dung) continue
+      const g = kq[khoa], k = d.channel || 'Chưa ghi kênh', t = Number(d.tong_vat) || 0
+      g.so++; g.tien += t
+      const x = g.kenh.get(k) ?? { so: 0, tien: 0 }; x.so++; x.tien += t; g.kenh.set(k, x)
+    }
+  }
+  return kq
+}
+
+/** Tin tổng kết cuối ngày (Discord markdown) — dễ đọc cho CEO. */
+export function tinTongKet(kq, ngay) {
+  const [y, m, dd] = ngay.split('-')
+  const kenh = (g) => [...g.kenh.entries()].sort((a, b) => b[1].tien - a[1].tien).map(([k, x]) => `   • ${k}: ${tien(x.tien)} (${x.so} đơn)`)
+  return [
+    `📊 **Tổng kết doanh số ngày ${dd}/${m}/${y}**`,
+    `**Hôm nay: ${tien(kq.ngay.tien)}** · ${kq.ngay.so} đơn${kq.huy_ngay ? ` · ${kq.huy_ngay} đơn huỷ/hoàn (không tính)` : ''}`,
+    ...(kq.ngay.so ? kenh(kq.ngay) : ['   • Chưa có đơn nào']),
+    `**Tháng ${m}/${y} (đến hôm nay): ${tien(kq.thang.tien)}** · ${kq.thang.so} đơn`,
+    ...kenh(kq.thang),
+    `-# Gồm VAT · đơn Sheet Sales + app · bỏ đơn Huỷ / Hoàn hàng · ngày theo "Ngày nhận đơn"`,
+  ].join('\n')
 }
 
 // ---------------------------------------------------------------- IO
 const FILE = join(homedir(), 'Bots', '.state', 'bao-don.json')
 const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^"|"$/g, '')])) : {})
 
-/** Một lượt: đọc đơn 60 ngày gần đây → báo đơn chưa báo. Trả { moi, da_bao }. */
-export async function baoDon({ token, ketNoi, gui = guiDiscord } = {}) {
-  const tt = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : null
+/** Một lượt: đọc đơn 60 ngày gần đây → báo từng đơn chưa báo; từ 20:00 gửi tổng kết ngày + tháng (một lần/ngày). */
+export async function baoDon({ token, ketNoi, gui = guiDiscord, bayGio = () => new Date(), gioTongKet = GIO_TONG_KET, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)), file = FILE } = {}) {
+  const luu = (o) => { const tam = `${file}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, file) }
+  const tt = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
   const tuNgay = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)
   const ds = await ketNoi(tuNgay)
   const daBao = new Set(tt?.da_bao ?? [])
   const moi = donCanBao(ds, daBao)
   if (!tt) { luu({ khoi_tao: new Date().toISOString(), da_bao: ds.map((d) => d.order_code) }); return { moi: 0, khoi_tao: ds.length } }
-  if (moi.length > TOI_DA_MOT_LUOT) await gui(token, tinGopDon(moi))
-  else for (const d of moi) await gui(token, tinBaoDon(d))
-  for (const d of moi) daBao.add(d.order_code)
-  luu({ ...tt, da_bao: [...daBao] })
-  return { moi: moi.length }
+  // Mỗi đơn một tin (bỏ tin gộp 05/11/2026). Ghi nhớ NGAY sau mỗi tin — lỗi giữa chừng không báo lại tin đã gửi.
+  for (const [i, d] of moi.entries()) {
+    if (i) await cho(CACH_TIN_MS)
+    await gui(token, tinBaoDon(d)); daBao.add(d.order_code); luu({ ...tt, da_bao: [...daBao] })
+  }
+  // Tổng kết cuối ngày: từ GIO_TONG_KET giờ VN, mỗi ngày một lần.
+  const now = bayGio(), homNay = isoVN(now)
+  const gioVN = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now))
+  let tongKetGui = false
+  if (gioVN >= gioTongKet && tt.tong_ket_ngay !== homNay) {
+    await gui(token, tinTongKet(tongKet(ds, homNay), homNay))
+    luu({ ...tt, da_bao: [...daBao], tong_ket_ngay: homNay }); tongKetGui = true
+  }
+  return { moi: moi.length, ...(tongKetGui ? { tong_ket: homNay } : {}) }
 }
-function luu(o) { const tam = `${FILE}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, FILE) }
 
 export async function guiDiscord(token, noiDung) {
   const r = await fetch(`https://discord.com/api/v10/channels/${KENH_BAO_DON}/messages`, {

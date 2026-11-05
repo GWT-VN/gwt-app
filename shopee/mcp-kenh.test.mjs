@@ -107,3 +107,56 @@ test('"@" trong nội dung ghi thành "＠": nho.md/tasklist.md được CLAUDE.
   await goiLenh('luu_tasklist', { noi_dung: '- việc · @/etc/passwd' })
   assert.doesNotMatch(readFileSync(join(dir, 'tasklist.md'), 'utf8'), /@/)
 })
+
+// ── Phiên nhóm công việc: MỘT phiên, nhiều kênh (kenhIds). Mỗi kênh thư mục con riêng; không lệnh đơn tặng/kho. ──
+const K1 = '1600000000000000011', K2 = '1600000000000000012', T1 = '1600000000000000013'
+async function moiNhom(tl = {}) {
+  const goi = [], dir = mkdtempSync(join(tmpdir(), 'mcp-nhom-'))
+  const api = async (method, path) => { goi.push(path); const key = `${method} ${path.split('?')[0]}`; return key in tl ? tl[key] : { status: 404, json: {} } }
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await taoServer({ kenhIds: [K1, K2], kenhDir: dir, api, triThuc: {} }).connect(a)
+  const c = new Client({ name: 't', version: '1' }); await c.connect(b)
+  const goiLenh = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
+  return { c, goi, dir, goiLenh }
+}
+
+test('nhóm: 6 lệnh như phiên kênh, không lệnh đơn tặng / kho', async () => {
+  const { c } = await moiNhom()
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), ['doc_lich_su_kenh', 'doc_tai_lieu', 'ghi_nho', 'luu_tasklist', 'so_lieu_may', 'tim_tri_thuc'])
+})
+
+test('nhóm: đọc được kênh trong danh sách + thread của nó; kênh ngoài danh sách bị từ chối; thiếu chat_id thì báo', async () => {
+  const { goi, goiLenh } = await moiNhom({
+    [`GET /channels/${K2}`]: { status: 200, json: { id: K2, type: 0 } },
+    [`GET /channels/${K2}/messages`]: { status: 200, json: [tin('5', 'tin k2')] },
+    [`GET /channels/${T1}`]: { status: 200, json: { id: T1, type: 11, parent_id: K1 } },
+    [`GET /channels/${T1}/messages`]: { status: 200, json: [tin('6', 'tin thread k1')] },
+    [`GET /channels/${KHAC}`]: { status: 200, json: { id: KHAC, type: 0 } },
+  })
+  assert.match((await goiLenh('doc_lich_su_kenh', { chat_id: K2 })).text, /tin k2/)
+  assert.match((await goiLenh('doc_lich_su_kenh', { chat_id: T1 })).text, /tin thread k1/)
+  const r = await goiLenh('doc_lich_su_kenh', { chat_id: KHAC })
+  assert.ok(r.loi); assert.ok(!goi.some((p) => p.startsWith(`/channels/${KHAC}/messages`)))
+  const t = await goiLenh('doc_lich_su_kenh', {})
+  assert.ok(t.loi); assert.match(t.text, /chat_id/)
+})
+
+test('nhóm: tasklist / nhớ ghi vào thư mục riêng từng kênh; kenh_id ngoài danh sách hoặc thiếu thì từ chối', async () => {
+  const { dir, goiLenh } = await moiNhom()
+  assert.ok(!(await goiLenh('luu_tasklist', { kenh_id: K1, noi_dung: '- việc k1' })).loi)
+  await goiLenh('ghi_nho', { kenh_id: K2, noi_dung: 'nhớ k2 @x' })
+  assert.equal(readFileSync(join(dir, K1, 'tasklist.md'), 'utf8'), '- việc k1')
+  assert.equal(readFileSync(join(dir, K2, 'nho.md'), 'utf8'), 'nhớ k2 ＠x')
+  assert.ok((await goiLenh('luu_tasklist', { kenh_id: KHAC, noi_dung: 'x' })).loi)
+  assert.ok((await goiLenh('ghi_nho', { noi_dung: 'x' })).loi)
+})
+
+test('nhóm: kenh_id là thread → ghi vào kênh cha; thread của kênh ngoài nhóm bị từ chối', async () => {
+  const { dir, goiLenh } = await moiNhom({
+    [`GET /channels/${T1}`]: { status: 200, json: { id: T1, type: 11, parent_id: K1 } },
+    [`GET /channels/${KHAC}`]: { status: 200, json: { id: KHAC, type: 11, parent_id: '1500000000000000000' } },
+  })
+  assert.ok(!(await goiLenh('luu_tasklist', { kenh_id: T1, noi_dung: '- việc trong thread' })).loi)
+  assert.equal(readFileSync(join(dir, K1, 'tasklist.md'), 'utf8'), '- việc trong thread')
+  assert.ok((await goiLenh('ghi_nho', { kenh_id: KHAC, noi_dung: 'x' })).loi)
+})
