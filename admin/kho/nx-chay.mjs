@@ -464,6 +464,9 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
       }
       writeFileSync(khoa, String(process.pid))
       const den = Date.now() + trong
+      // Chó canh (05/11/2026: lượt bị treo 5,5 giờ vì kết nối DB chết ngầm sau khi mạng chập chờn): quá hạn + 10 phút → tự
+      // thoát; launchd KeepAlive bật lại vòng mới. Khoá mang PID tiến trình chết → vòng sau tự lấy lại.
+      setTimeout(() => { console.error(new Date().toISOString(), 'theo-doi TREO quá hạn → tự thoát để launchd chạy lại'); process.exit(3) }, trong + 10 * 60e3).unref()
       let luot = 0
       try {
         while (Date.now() < den) {
