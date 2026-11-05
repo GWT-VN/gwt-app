@@ -74,14 +74,18 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket =
   // 2') CHẠY THẬT (che_do 'that'): #chăm-sóc-khách-hàng — đọc tin ticket MỚI (từ lúc bật), tạo ticket trên app (linh hoạt: thiếu khách / máy
   //     vẫn tạo), trả lời ngay dưới tin + thả ✅ (đủ) / ⏳ (cần bổ sung). Tin sửa → cập nhật ghi chú / gắn khách-máy + sửa câu trả lời.
   if (ch.kenh_that && ch.che_do === 'that' && taoTicket) {
-    tt.that ??= { bat_dau: new Date().toISOString(), tin: {} }
+    // Mốc gắn với KÊNH: đổi kênh (vd thật → Kho test để thử, 05/11/2026) → đặt mốc mới = lúc đổi, không đọc lại tin cũ của kênh đó.
+    if (!tt.that || (tt.that.kenh ?? '1484054530202271915') !== ch.kenh_that) tt.that = { kenh: ch.kenh_that, bat_dau: new Date().toISOString(), tin: {} }
+    const laKenhThu = ch.kenh_that === ch.kenh_thu
     for (const m of await docKenh(token, ch.kenh_that)) {
       if (m.author.bot || Date.parse(m.timestamp) < Date.parse(tt.that.bat_dau) || !laTinTicket(m.content)) continue
       const cu = tt.that.tin[m.id]
       if (cu && cu.sua === (m.edited_timestamp ?? null)) continue
       try {
         const { tach, xem } = await xuLy(m)
-        const r = await taoTicket(goiTaoTicket(m, tach, xem, link(ch.kenh_that, m.id)))
+        const goi = goiTaoTicket(m, tach, xem, link(ch.kenh_that, m.id))
+        if (laKenhThu) goi.description = `[THỬ — Kho test] ${goi.description}`   // ticket thật trên app nhưng đánh dấu để dọn
+        const r = await taoTicket(goi)
         const noiDung = tinDaTao(r, xem)
         if (cu?.tra_loi) await dc(token, `/channels/${ch.kenh_that}/messages/${cu.tra_loi}`, { method: 'PATCH', body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
         else {

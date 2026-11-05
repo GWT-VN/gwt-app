@@ -1,7 +1,10 @@
 // Báo đơn mới vào Discord (admin/sales/bao-don.mjs): chọn đơn chưa báo, soạn tin, lần đầu chỉ ghi nhớ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { donCanBao, tinBaoDon, tinGopDon } from './bao-don.mjs'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { donCanBao, tinBaoDon, tongKet, tinTongKet, baoDon } from './bao-don.mjs'
 
 const D = (ma, nguon = 'sheet', x = {}) => ({ order_code: ma, nguon, source_tab: 'DON_POU', order_date: '2026-11-04', channel: 'Ecom', channel_detail: 'Shopee',
   customer_name: 'Chị A', province: 'Hà Nội', so_dong: 2, tong_vat: 7290000, san_pham: 'CTD50NG ×1', nguoi_tao: null, tao_luc: '2026-11-04T09:00:00Z',
@@ -26,8 +29,33 @@ test('tin báo (mẫu CEO): tiền, khách, tỉnh, kênh lên đầu; SP; mã +
   assert.ok(!/0\d{9}/.test(s + a))
 })
 
-test('nhiều đơn → một tin gộp, mỗi đơn có tiền · khách · tỉnh · kênh', () => {
-  const s = tinGopDon([D('A', 'sheet', { tong_vat: 1000 }), D('B', 'sheet', { tong_vat: 2000 })])
-  assert.match(s, /2 đơn mới\*\* vừa vào hệ thống · tổng 3\.000đ/)
-  assert.match(s, /• \*\*1\.000đ\*\* · Chị A · Hà Nội · Ecom \(Shopee\) \(A\)/)
+test('tổng kết: ngày + tháng, Sheet thắng app, bỏ Huỷ/Hoàn hàng, gom theo kênh, ngày Date của pg đúng giờ VN', () => {
+  const ds = [
+    D('N1', 'sheet', { order_date: '2026-11-05', tong_vat: 10e6, channel: 'Ecom' }),
+    D('N2', 'app', { order_date: new Date(2026, 10, 5), tong_vat: 5e6, channel: 'Trực tiếp' }),
+    D('N3', 'sheet', { order_date: '2026-11-05', tong_vat: 1e6, channel: 'Ecom', tinh_trang_hang: 'Huỷ' }),
+    D('T1', 'sheet', { order_date: '2026-11-01', tong_vat: 2e6, channel: 'Ecom' }),
+    D('T1', 'app', { order_date: '2026-11-01', tong_vat: 9e9, channel: 'Ecom' }),
+    D('C1', 'sheet', { order_date: '2026-10-31', tong_vat: 7e6 }),
+  ]
+  const k = tongKet(ds, '2026-11-05')
+  assert.deepEqual([k.ngay.so, k.ngay.tien, k.thang.so, k.thang.tien, k.huy_ngay], [2, 15e6, 3, 17e6, 1])
+  const s = tinTongKet(k, '2026-11-05')
+  assert.match(s, /Tổng kết doanh số ngày 05\/11\/2026/)
+  assert.match(s, /\*\*Hôm nay: 15\.000\.000đ\*\* · 2 đơn · 1 đơn huỷ\/hoàn/)
+  assert.match(s, /\*\*Tháng 11\/2026 \(đến hôm nay\): 17\.000\.000đ\*\* · 3 đơn/)
+  assert.match(s, /• Ecom: 12\.000\.000đ \(2 đơn\)/)
+})
+
+test('lượt chạy: mỗi đơn một tin (không gộp); tổng kết chỉ sau 20:00, một lần mỗi ngày', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
+  const tin = [], ds = [D('A')]
+  const chay = (gio, them = []) => baoDon({ token: 'x', ketNoi: async () => [...ds, ...them], gui: async (_, s) => tin.push(s), file, cho: async () => {},
+    bayGio: () => new Date(`2026-11-05T${String(gio - 7).padStart(2, '0')}:30:00Z`) })
+  assert.equal((await chay(10)).khoi_tao, 1); assert.equal(tin.length, 0)
+  const nhieu = Array.from({ length: 12 }, (_, i) => D(`M${i}`))
+  assert.equal((await chay(10, nhieu)).moi, 12); assert.equal(tin.length, 12); assert.ok(tin.every((t) => t.startsWith('🆕')))
+  assert.equal((await chay(19, nhieu)).tong_ket, undefined)
+  assert.equal((await chay(20, nhieu)).tong_ket, '2026-11-05'); assert.match(tin.at(-1), /^📊/)
+  assert.equal((await chay(21, nhieu)).tong_ket, undefined); assert.equal(tin.length, 13)
 })
