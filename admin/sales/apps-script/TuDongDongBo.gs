@@ -9,6 +9,7 @@
  *   3. buildKhachHang()  — dựng DM_KHACH (giữ chặn "đánh số lại mã khách": nếu định cấp mã mới quá nhiều, nó cần người bấm xác nhận →
  *                          chạy tự động thì DỪNG, báo Discord để người làm tay).
  *   4. syncCsData()      — khách + lịch sử mua cho CSKH (tự kiểm SĐT trùng + dọn mã khách chết như khi bấm tay).
+ *   5. dongBoOSheetBoSung() — SĐT, địa chỉ, tiền cọc, mã vận đơn, quà, ô POE… cho app (DongBoBoSung.gs).
  * Lỗi ở bước nào → dừng, báo Discord (webhook DISCORD_WEBHOOK_URL đang dùng cho báo cáo) MỘT lần cho mỗi lỗi khác nhau.
  */
 var TDB_TABS = ['DON_POE', 'DON_POU', 'DON_OTHERS', 'DON_TANG', 'DM_KHACH_CTY'];
@@ -38,6 +39,7 @@ function tuDongDongBo() {
     buoc = 'Đồng bộ doanh thu (đơn)'; syncToSupabase();
     buoc = 'Dựng lại DM_KHACH'; buildKhachHang();
     buoc = 'Đồng bộ khách + lịch sử mua'; syncCsData();
+    buoc = 'Đồng bộ ô bổ sung (SĐT, địa chỉ, cọc, ô POE…)'; dongBoOSheetBoSung();   // DongBoBoSung.gs (05/11/2026)
     props.setProperty('TDB_DAU', dauVanTayDon_());
     props.setProperty('TDB_LUC', new Date().toISOString());
     if (props.getProperty('TDB_LOI')) { props.deleteProperty('TDB_LOI'); baoDiscordTdb_('✅ Tự đồng bộ Sheet Sales → app đã chạy lại bình thường.'); }
