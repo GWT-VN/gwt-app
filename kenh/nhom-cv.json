@@ -1,0 +1,118 @@
+{
+  "_help": "Phiên NHÓM công việc (kenh/nhom-cv.mjs): MỘT phiên Bắp nghe mọi kênh trong `kenh` (trả lời khi @Bắp, tasklist/nhớ riêng từng kênh) + tin nhắn riêng 8h/17h cho Hiệp và anh Dũng. `them_doc_bao`: kênh chỉ đọc cho bản tin riêng (phiên không nghe). nghe_bat: false = CHƯA chạy phiên nghe kênh (chỉ có tin riêng). che_do \"test\" = cả hai bản chỉ gửi Hiệp; \"that\" = mỗi người bản của mình. Sửa xong: node kenh/nhom-cv.mjs mo rồi tmux kill-session -t =nhomcv (tự mở lại). Mọi kênh ở đây phải có trong ~/Bots/bap-kenh/bo-qua.txt (không mở phiên riêng).",
+  "nghe_bat": false,
+  "guild": "1484009253831315456",
+  "kenh": [
+    {
+      "id": "1485464743828258856",
+      "ten": "báo-cáo-công-việc"
+    },
+    {
+      "id": "1517122864766124122",
+      "ten": "báo-cáo-doanh-thu"
+    },
+    {
+      "id": "1484011603778211962",
+      "ten": "sales-pou"
+    },
+    {
+      "id": "1484011858666197193",
+      "ten": "sales-poe"
+    },
+    {
+      "id": "1484056858489655326",
+      "ten": "thu-tiền-khách-hàng"
+    },
+    {
+      "id": "1484054249305538700",
+      "ten": "lắp-đặt-pou"
+    },
+    {
+      "id": "1484054316166811790",
+      "ten": "lắp-đặt-poe"
+    },
+    {
+      "id": "1484054367895289866",
+      "ten": "trao-đổi-kĩ-thuật-sản-phẩm"
+    },
+    {
+      "id": "1484058535015743588",
+      "ten": "lịch-làm-viêc-kĩ-thuật-hn"
+    },
+    {
+      "id": "1484012279878909962",
+      "ten": "anh-nhu-tu-van-ki-thuat"
+    },
+    {
+      "id": "1484059792619339877",
+      "ten": "chị-trang-và-kĩ-thuật"
+    },
+    {
+      "id": "1561624678215192637",
+      "ten": "sơn-book-lịch-làm-việc"
+    },
+    {
+      "id": "1561624977839751168",
+      "ten": "sơn-trao-đổi-công-việc"
+    },
+    {
+      "id": "1561625684135125162",
+      "ten": "sơn-kho-hcm"
+    },
+    {
+      "id": "1561625842650456184",
+      "ten": "sơn-công-việc-hoàn-thành"
+    },
+    {
+      "id": "1484059596770508821",
+      "ten": "nhập-hàng"
+    },
+    {
+      "id": "1561633287120752710",
+      "ten": "hàng-bảo-hành-trưng-bày-đã-dùng-test"
+    },
+    {
+      "id": "1517364228527226952",
+      "ten": "kho-eton"
+    },
+    {
+      "id": "1515961718617014302",
+      "ten": "kho-kim-giang"
+    },
+    {
+      "id": "1484054181953273897",
+      "ten": "bảo-hành-pou"
+    },
+    {
+      "id": "1493174726476955820",
+      "ten": "showroom"
+    },
+    {
+      "id": "1567742854070013973",
+      "ten": "vận-hành-kênh-drnhu"
+    },
+    {
+      "id": "1506957895772803142",
+      "ten": "công-nợ-khách-hàng"
+    }
+  ],
+  "them_doc_bao": [
+    {
+      "id": "1567427656117657611",
+      "ten": "tùng-hiệp"
+    },
+    {
+      "id": "1567428558249267231",
+      "ten": "ai-team"
+    }
+  ],
+  "nguoi": {
+    "hiep": "598530482224889856",
+    "dung": "1199368921485164674"
+  },
+  "che_do": "test",
+  "gio": [
+    8,
+    17
+  ]
+}

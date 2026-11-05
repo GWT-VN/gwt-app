@@ -239,7 +239,11 @@ test('Kênh riêng: launchd com.gwt.bap.kenh mỗi 120 giây, có trong cả hai
   const vong = cai.match(/^for n in .*; do$/gm) ?? []
   assert.equal(vong.length, 2)
   for (const v of vong) assert.match(v, /\bcom\.gwt\.bap\.kenh\b/)
-  assert.match(doc('mac/chay-dinh-ky.sh'), /kenh\)\s+exec node kenh\/phat-hien\.mjs/)
+  const dk = doc('mac/chay-dinh-ky.sh')
+  assert.match(dk, /kenh\)\s+node kenh\/phat-hien\.mjs; exec \/bin\/zsh mac\/chay-dinh-ky\.sh nhomcv/)
+  // Phiên nhóm công việc: tmux tên đúng (=), KHÔNG bắt đầu bằng "bap" (watchdog/stop-bot khớp tiền tố).
+  assert.match(dk, /has-session -t =nhomcv 2/); assert.match(dk, /has-session -t =nhomcv-bao 2/)
+  assert.match(dk, /kenh\/nhom-cv\.mjs bao --lich/)
 })
 
 test('Kênh riêng: luồng Bắp chung không bị đụng — start-bot.sh không biết tới kenh/, tên tmux phiên kênh không bắt đầu bằng "bap"', async () => {
