@@ -26,10 +26,19 @@ const ngay = (d) => {
 }
 
 /** Đơn chưa báo (mỗi mã một lần; cùng mã có cả bản Sheet lẫn app → lấy bản app). Sắp theo ngày đơn. */
-export function donCanBao(ds, daBao) {
+/** Tên khách chuẩn hoá để so (bỏ dấu, hoa thường, khoảng trắng thừa). */
+export const tenKhach = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * Đơn cần báo. `daBaoKhach` = { mã: tên khách lúc đã báo }: cùng mã mà KHÁC khách là một đơn khác dùng lại mã (05/11/2026:
+ * đơn thử "Khách Thử Bot" trên app chiếm 261105-U001, tối đó đơn thật trên Sheet cũng là 261105-U001 → bị bỏ sót) → vẫn báo.
+ * Mã cũ chưa ghi tên khách → coi như đã báo (như trước).
+ */
+export function donCanBao(ds, daBao, daBaoKhach = {}) {
   const theoMa = new Map()
   for (const d of ds) { const cu = theoMa.get(d.order_code); if (!cu || (d.nguon === 'app' && cu.nguon !== 'app')) theoMa.set(d.order_code, d) }
-  return [...theoMa.values()].filter((d) => !daBao.has(d.order_code))
+  const daBaoRoi = (d) => daBao.has(d.order_code) && (!(d.order_code in daBaoKhach) || daBaoKhach[d.order_code] === tenKhach(d.customer_name))
+  return [...theoMa.values()].filter((d) => !daBaoRoi(d))
     .sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)) || a.order_code.localeCompare(b.order_code))
 }
 
@@ -107,13 +116,17 @@ export async function baoDon({ token, ketNoi, gui = guiDiscord, bayGio = () => n
   const tt = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
   const tuNgay = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)
   const ds = await ketNoi(tuNgay)
-  const daBao = new Set(tt?.da_bao ?? [])
-  const moi = donCanBao(ds, daBao)
-  if (!tt) { luu({ khoi_tao: new Date().toISOString(), da_bao: ds.map((d) => d.order_code) }); return { moi: 0, khoi_tao: ds.length } }
+  const daBao = new Set(tt?.da_bao ?? []), baoKhach = { ...(tt?.bao_khach ?? {}) }
+  const moi = donCanBao(ds, daBao, baoKhach)
+  if (!tt) {
+    luu({ khoi_tao: new Date().toISOString(), da_bao: ds.map((d) => d.order_code), bao_khach: Object.fromEntries(ds.map((d) => [d.order_code, tenKhach(d.customer_name)])) })
+    return { moi: 0, khoi_tao: ds.length }
+  }
   // Mỗi đơn một tin (bỏ tin gộp 05/11/2026). Ghi nhớ NGAY sau mỗi tin — lỗi giữa chừng không báo lại tin đã gửi.
   for (const [i, d] of moi.entries()) {
     if (i) await cho(CACH_TIN_MS)
-    await gui(token, tinBaoDon(d)); daBao.add(d.order_code); luu({ ...tt, da_bao: [...daBao] })
+    await gui(token, tinBaoDon(d)); daBao.add(d.order_code); baoKhach[d.order_code] = tenKhach(d.customer_name)
+    luu({ ...tt, da_bao: [...daBao], bao_khach: baoKhach })
   }
   // Tổng kết cuối ngày: từ GIO_TONG_KET giờ VN, mỗi ngày một lần.
   const now = bayGio(), homNay = isoVN(now)
@@ -121,7 +134,7 @@ export async function baoDon({ token, ketNoi, gui = guiDiscord, bayGio = () => n
   let tongKetGui = false
   if (gioVN >= gioTongKet && tt.tong_ket_ngay !== homNay) {
     await gui(token, tinTongKet(tongKet(ds, homNay), homNay))
-    luu({ ...tt, da_bao: [...daBao], tong_ket_ngay: homNay }); tongKetGui = true
+    luu({ ...tt, da_bao: [...daBao], bao_khach: baoKhach, tong_ket_ngay: homNay }); tongKetGui = true
   }
   return { moi: moi.length, ...(tongKetGui ? { tong_ket: homNay } : {}) }
 }

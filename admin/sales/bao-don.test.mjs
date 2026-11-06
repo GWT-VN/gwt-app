@@ -59,3 +59,22 @@ test('lượt chạy: mỗi đơn một tin (không gộp); tổng kết chỉ s
   assert.equal((await chay(20, nhieu)).tong_ket, '2026-11-05'); assert.match(tin.at(-1), /^📊/)
   assert.equal((await chay(21, nhieu)).tong_ket, undefined); assert.equal(tin.length, 13)
 })
+
+test('cùng mã nhưng KHÁC khách (đơn thử chiếm mã của đơn thật, ca 261105-U001 ngày 05/11) → vẫn báo; cùng khách → không báo lại', () => {
+  const daBao = new Set(['U1', 'U2', 'U3'])
+  const khach = { U1: 'khach thu bot', U2: 'chi a' }               // U3: mã cũ chưa ghi tên khách → coi như đã báo (như trước)
+  const r = donCanBao([D('U1', 'sheet', { customer_name: 'Công ty NVC' }), D('U2', 'sheet', { customer_name: ' Chị  A ' }), D('U3')], daBao, khach)
+  assert.deepEqual(r.map((d) => d.order_code), ['U1'])
+})
+
+test('lượt chạy: nhớ tên khách theo mã; mã bị đơn khác dùng lại thì báo đơn mới', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
+  const tin = []
+  let ds = [D('Z0')]
+  const chay = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => tin.push(s), file, cho: async () => {}, bayGio: () => new Date('2026-11-05T03:00:00Z') })
+  await chay()                                                       // lần đầu: chỉ ghi nhớ
+  ds = [D('Z0'), D('X1', 'app', { customer_name: 'Khách Thử Bot' })]; await chay(); assert.equal(tin.length, 1)
+  ds = [D('Z0'), D('X1', 'sheet', { customer_name: 'Công ty NVC', tong_vat: 151821600 })]; await chay()
+  assert.equal(tin.length, 2); assert.match(tin[1], /Công ty NVC/)
+  await chay(); assert.equal(tin.length, 2)                          // đã báo bản mới → không báo lại
+})
