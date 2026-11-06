@@ -15,8 +15,9 @@ import { docQuangCao, vietQuangCao } from './quang-cao.mjs'
 
 // Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
 // (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem danh sách người sửa trong quyen.mjs).
-export const KENH_DICH = '1556863437219430491'
-export const TAI_CHINH_TUAN = true
+// 06/11/2026 Hiệp chốt: mọi bot chạy thật, đúng kênh → #e-com, ẩn số thực nhận/phí trong báo cáo tuần.
+export const KENH_DICH = '1484059123959205948'
+export const TAI_CHINH_TUAN = false
 const NGAY_DU_BAN = 14   // tồn không đủ bán 14 ngày (theo tốc độ 30 ngày qua) → sắp hết
 const TON_TOI_THIEU = 3  // hoặc tồn ≤ 3 → sắp hết (món bán chậm vẫn được nhắc trước khi về 0)
 const DIR = dirname(fileURLToPath(import.meta.url))
