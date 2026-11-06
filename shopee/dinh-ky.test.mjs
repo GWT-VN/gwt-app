@@ -12,7 +12,7 @@ const sp = [
 ]
 const ban30 = { '2/21': 30, '2/22': 10 } // NF bán 30 cái/30 ngày → 4 cái đủ ~4 ngày
 
-test('kênh đích giai đoạn thử = #bắp-mkt', () => assert.equal(KENH_DICH, '1556863437219430491'))
+test('kênh đích chạy thật = #e-com (06/11/2026)', () => assert.equal(KENH_DICH, '1484059123959205948'))
 
 test('chonTon: hết hàng (đang hiện) + sắp hết (< 14 ngày bán hoặc ≤ 3); bỏ sản phẩm đang ẩn', () => {
   const r = chonTon(sp, ban30)
