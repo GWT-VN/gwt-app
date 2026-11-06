@@ -132,6 +132,41 @@ export function docTab(values) {
   return { cot, dong, cuoi, values }
 }
 
+// ---------------------------------------------------------------- Khách tạo trên app (mã KA…)
+// Lỗi trùng mã khách (06/11/2026): app tạo khách mới mã `KA…`; đơn lên Sheet thì buildKhachHang (Code.gs) cấp thêm `KH…` cho cùng SĐT →
+// Supabase chặn một SĐT hai mã (customers_phone_chuan_duy_nhat) → syncCsData 15 phút hỏng. buildKhachHang giữ mã cũ THEO SĐT đọc từ chính
+// DM_KHACH (readExistingKhach_ nhận cả mã không phải KH…) → bot thêm một dòng DM_KHACH mang mã KA cho SĐT đó là Sheet tự giữ mã. Không sửa Code.gs.
+export const TAB_KHACH = 'DM_KHACH'
+const APP_KHACH = /^KA\d+$/
+/** Bản JS của normalizePhoneKH_ (Code.gs) — phải khớp từng bước. */
+export function chuanSdt(v) {
+  let s = String(v ?? '').replace(/\D/g, '')
+  if (!s) return ''
+  if (s.startsWith('84') && s.length > 10) s = s.slice(2)
+  if (s.length === 9 && /^[35789]/.test(s)) s = `0${s}`
+  if (s && s[0] !== '0') s = `0${s}`
+  return s
+}
+/**
+ * Đơn app (bot_ds_don_app) + các dòng DM_KHACH (A:Q, có tiêu đề) → { viec: 'bo_qua' | 'canh_bao' | 'them', hang?, dong?, ma_sheet? }.
+ * Cột theo KHACH_HEADERS của Code.gs: 1 Mã · 2 Tên · 3 SĐT · 4 Địa chỉ · 5 Tỉnh · 6 Cty · 7 MST · 8 Kênh · … · 14 Mã đơn · 15 Ghi chú · 17 SĐT không 0.
+ */
+export function dongKhachApp(o, values) {
+  const ma = String(o.customer_code ?? '').trim(), sdt = chuanSdt(o.phone)
+  if (!APP_KHACH.test(ma) || !sdt) return { viec: 'bo_qua' }
+  let cuoi = 1
+  for (let i = 1; i < values.length; i++) {
+    const r = values[i] ?? [], maR = String(r[0] ?? '').trim()
+    if (!maR) continue
+    cuoi = i + 1
+    if (chuanSdt(r[2]) === sdt) return maR === ma ? { viec: 'bo_qua' } : { viec: 'canh_bao', ma_sheet: maR }
+  }
+  const dong = Array(17).fill('')
+  Object.assign(dong, { 0: ma, 1: o.customer_name ?? '', 2: sdt, 3: o.address ?? '', 4: o.province ?? '', 5: o.company_invoice ?? '', 6: o.tax_code ?? '',
+    7: o.kenh ?? '', 13: o.order_code ?? '', 14: `[App] khách tạo trên app — giữ mã ${ma}`, 16: sdt.replace(/^0+/, '') })
+  return { viec: 'them', hang: cuoi + 1, dong }
+}
+
 /** Các ô ngày (có giá trị số) trong dữ liệu sắp ghi → [[tab, dòng, cột]]. */
 export function oNgay(data, cotNgay) {
   const out = []
@@ -210,6 +245,18 @@ export async function ghiSheet({ ch = cauHinhGhiSheet(), ketNoi, api, gui, doc =
         await ghi(data, b.cot)
         tt.don[v.ma] = { nguon: 'app', ph: v.ph }
         lam.push({ viec: 'Tạo', ma: v.ma, tab: v.ph.tab, chi_tiet: `${n} dòng (dòng ${tu}${n > 1 ? `–${tu + n - 1}` : ''})`, nguoi: v.ph.nguoi })
+        const goc = ds.find((o) => o.order_code === v.ma)
+        if (goc && APP_KHACH.test(String(goc.customer_code ?? '').trim())) {
+          const kv = (await api.spreadsheets.values.get({ spreadsheetId: sid, range: `'${TAB_KHACH}'!A1:Q`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []
+          const k = dongKhachApp(goc, kv)
+          if (k.viec === 'canh_bao') canhBao.push(`⚠️ ${v.ma}: SĐT khách đã có mã ${k.ma_sheet} trên Sheet, app lại tạo mã ${goc.customer_code} — cần gộp một mã, kẻo đồng bộ khách bị chặn.`)
+          if (k.viec === 'them') {
+            const mk = (await meta())[TAB_KHACH]
+            if (mk && k.hang > mk.gridProperties.rowCount) await api.spreadsheets.batchUpdate({ spreadsheetId: sid, requestBody: { requests: [{ appendDimension: { sheetId: mk.sheetId, dimension: 'ROWS', length: k.hang - mk.gridProperties.rowCount + 50 } }] } })
+            await api.spreadsheets.values.update({ spreadsheetId: sid, range: `'${TAB_KHACH}'!A${k.hang}:Q${k.hang}`, valueInputOption: 'RAW', requestBody: { values: [k.dong] } })
+            lam.push({ viec: 'Thêm khách', ma: goc.customer_code, tab: TAB_KHACH, chi_tiet: `dòng ${k.hang}: giữ mã app ${goc.customer_code} cho SĐT của đơn ${v.ma}` })
+          }
+        }
       } else if (v.loai === 'sua') {
         const [tab, b] = await timTab(v.ma, v.tab)
         if (!b) {
