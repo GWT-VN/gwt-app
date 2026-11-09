@@ -1,6 +1,6 @@
 {
   "_help": "Đồng bộ hai chiều Sheet lỗi CTS20 (261026-CTS20 Updated Issues) ↔ ticket CSKH trên app (admin/ticket/sheet-cts20.mjs), chạy trong vòng bot kho ~10 phút (phut). Chưa áp db/ticket/bot-dong-bo-cts20.sql → chỉ cập nhật Sheet. Tắt: bat=false. Chạy tay: node admin/ticket/sheet-cts20.mjs chay-mot-lan [--thu]. Trạng thái: ~/Bots/.state/ticket-sheet-cts20.json (moc = lượt trước; xoá file → lượt sau đọc lại ticket từ 'tu').",
-  "bat": false,
+  "bat": true,
   "sheet": "1YblDwOrYfaNTFB0k_YGHsZbjwrulBNGdHcfjlczPZBY",
   "phut": 10,
   "tu": "2026-10-26",
