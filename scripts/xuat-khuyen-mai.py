@@ -58,6 +58,7 @@ def doc_sheet():
     import gspread
     from google.oauth2.credentials import Credentials
     gc = gspread.authorize(Credentials.from_authorized_user_file(str(duong_token())))
+    gc.set_timeout(60)  # 09/11/2026: mạng chập chờn làm 1 lượt treo 2 ngày (chặn launchd chạy lại) — quá 60 s thì lỗi, lượt sau thử lại
     return gc.open_by_key(SHEET).worksheet(TAB).get_all_values()
 
 
@@ -65,6 +66,7 @@ def doc_loi():
     import gspread
     from google.oauth2.credentials import Credentials
     gc = gspread.authorize(Credentials.from_authorized_user_file(str(duong_token())))
+    gc.set_timeout(60)  # 09/11/2026: mạng chập chờn làm 1 lượt treo 2 ngày (chặn launchd chạy lại) — quá 60 s thì lỗi, lượt sau thử lại
     sh = gc.open_by_key(SHEET_LOI)
     ws = sh.get_worksheet_by_id(TAB_LOI_GID)
     return sh.title, ws.title, ws.get_all_values()
