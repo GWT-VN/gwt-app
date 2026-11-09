@@ -38,7 +38,7 @@ async function docKenh(token, kenh) {
 }
 
 /** Một lượt. `tra(sdt, serials, ma)` = gọi bot_tra_ticket; `chiMuc` = danh sách serial chuẩn. Trả tóm tắt. */
-export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket = null, ch = cauHinhTicket() }) {
+export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket = null, phienBan = 1, ch = cauHinhTicket() }) {
   const tt = existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : { thu: {} }
   tt.thu ??= {}
   const kq = { thu_tra_loi: 0, that_doc: 0, loi: [] }
@@ -83,7 +83,7 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket =
       if (cu && cu.sua === (m.edited_timestamp ?? null)) continue
       try {
         const { tach, xem } = await xuLy(m)
-        const goi = goiTaoTicket(m, tach, xem, link(ch.kenh_that, m.id))
+        const goi = goiTaoTicket(m, tach, xem, link(ch.kenh_that, m.id), { phienBan })
         if (laKenhThu) goi.description = `[THỬ — Kho test] ${goi.description}`   // ticket thật trên app nhưng đánh dấu để dọn
         const r = await taoTicket(goi)
         const noiDung = tinDaTao(r, xem)
@@ -121,15 +121,17 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket =
   return kq
 }
 
-/** Gói gửi hàm bot_tao_ticket. Thiếu khách / máy → ghi rõ "tin ghi gì" vào mô tả để CSKH gắn sau (chế độ linh hoạt). */
-export function goiTaoTicket(m, tach, xem, linkTin) {
+/** Gói gửi hàm bot_tao_ticket. Thiếu khách / máy → ghi rõ "tin ghi gì" vào mô tả để CSKH gắn sau (chế độ linh hoạt).
+ *  phienBan ≥ 2 (DB đã áp bot-tao-ticket-v2.sql) → ghi chú gửi { noi_dung, ngay } để lưu đúng ngày của mục; bản 1 → chuỗi. */
+export function goiTaoTicket(m, tach, xem, linkTin, { phienBan = 1 } = {}) {
   const t = xem.ticket, thieuGhi = []
   if (!t.khach) thieuGhi.push(`Chưa gắn khách — tin ghi: ${[tach.ten_khach, tach.sdt].filter(Boolean).join(' · ') || '(không có)'}`)
   if (!t.serial || xem.thieu.some((x) => /hồ sơ lắp|serial máy/.test(x))) thieuGhi.push(`Chưa gắn máy — tin ghi: ${[tach.may_ten, tach.ma, tach.serial_go].filter(Boolean).join(' · ') || '(không có)'}`)
   if (tach.dia_chi) thieuGhi.push(`Địa chỉ (theo tin): ${tach.dia_chi}`)
   return { discord_msg_id: m.id, link: linkTin, customer_id: t.khach?.id ?? null, serial: t.serial, source_serial: tach.serial_go ? (t.serial ?? tach.serial_go) : null,
     ticket_type: t.loai, description: [t.mo_ta ?? '(tin không có mô tả)', ...thieuGhi.map((x) => `[Bot] ${x}`)].join('\n'),
-    ngay_tao: t.ngay_tao, nguoi_nhan_email: 'tk@gwt.vn', tac_gia: m.author?.global_name ?? m.author?.username ?? 'bot Discord', ghi_chu: t.ghi_chu }
+    ngay_tao: t.ngay_tao, nguoi_nhan_email: 'tk@gwt.vn', tac_gia: m.author?.global_name ?? m.author?.username ?? 'bot Discord',
+    ghi_chu: phienBan >= 2 && t.ghi_chu_ngay ? t.ghi_chu_ngay : t.ghi_chu }
 }
 /** Câu trả lời dưới tin ở #chăm-sóc-khách-hàng sau khi tạo / cập nhật ticket. */
 export function tinDaTao(r, xem) {
@@ -166,5 +168,8 @@ export async function ketNoiTicket(ch = cauHinhTicket()) {
     }
   }
   const taoTicket = async (p) => (await q('select bot_tao_ticket($1::jsonb) r', [JSON.stringify(p)]))[0].r
-  return { tra, chiMuc, sheet, taoTicket }
+  // Bản hàm tạo ticket: có bot_tao_ticket_phien_ban() (db/ticket/bot-tao-ticket-v2.sql) → gửi ghi chú kèm ngày; không có → 1.
+  const coPb = (await q(`select to_regprocedure('public.bot_tao_ticket_phien_ban()') is not null as co`))[0].co
+  const phienBan = coPb ? (await q('select public.bot_tao_ticket_phien_ban() v'))[0].v : 1
+  return { tra, chiMuc, sheet, taoTicket, phienBan }
 }

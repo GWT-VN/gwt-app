@@ -28,3 +28,10 @@ test('đủ khách + máy → ✅; tin sửa → "Đã cập nhật"', () => {
   const s = tinDaTao({ ticket_code: 'TK-2611-001', moi: false, them_ghi_chu: 0, co_khach: true, co_may: true }, xem)
   assert.match(s, /^✅ Đã cập nhật ticket/); assert.doesNotMatch(s, /Cần bổ sung/)
 })
+
+test('DB có bot_tao_ticket bản 2 (phienBan ≥ 2) → ghi chú gửi kèm ngày { noi_dung, ngay }; bản 1 → chuỗi như cũ', () => {
+  const tach = tachTicket(TIN, { thoiDiemGui: GUI }), xem = xemTruocTicket(tach, { khach: [], may: [], may_cua_khach: [], loai: LOAI })
+  assert.deepEqual(goiTaoTicket(M, tach, xem, 'x').ghi_chu, ['05/11/2026: hẹn kỹ thuật'])
+  assert.deepEqual(goiTaoTicket(M, tach, xem, 'x', { phienBan: 1 }).ghi_chu, ['05/11/2026: hẹn kỹ thuật'])
+  assert.deepEqual(goiTaoTicket(M, tach, xem, 'x', { phienBan: 2 }).ghi_chu, [{ noi_dung: '05/11/2026: hẹn kỹ thuật', ngay: '2026-11-05' }])
+})

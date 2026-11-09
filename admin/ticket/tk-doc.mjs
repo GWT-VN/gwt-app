@@ -19,11 +19,11 @@ export function laTinTicket(noiDung) {
   return dauHieu && (RE_SDT.test(t) || timSerial(t).length > 0)
 }
 
-/** Ngày "22/7" / "22/7/2026" → ISO, năm suy theo lúc gửi (xa hơn 60 ngày về sau → lùi một năm). */
+/** Ngày "22/7" / "22/7/2026" → ISO, năm suy theo NGÀY GỬI (giờ VN) (xa hơn 60 ngày về sau → lùi một năm). */
 export function ngayIso(chu, thoiDiemGui) {
   const m = /(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/.exec(chu ?? '')
   if (!m) return null
-  const gui = new Date(thoiDiemGui ?? Date.now())
+  const gui = new Date(new Date(thoiDiemGui ?? Date.now()).getTime() + 7 * 36e5)        // giờ VN: gửi 01:00 ngày 1/1 VN vẫn là năm mới
   let y = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : gui.getUTCFullYear()
   const iso = (yy) => `${yy}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
   // Ngày hẹn sắp tới (≤ 60 ngày sau lúc gửi, vd "+ Ngày 6/11: kỹ thuật qua") giữ năm nay; xa hơn → năm trước (vd gửi 4/1 ghi "20/12").
@@ -56,6 +56,10 @@ export function tachTicket(noiDung, { thoiDiemGui } = {}) {
     // "+ Ngày 22/7: …" — dấu ":" / "-" sau ngày có thể thiếu ("+ Ngày 4/11 màn hình tối đen…", tin chị Hiền 04/11/2026)
     const m = /^\s*\+\s*ng[aà]y\s*(\d{1,2}\s*\/\s*\d{1,2}(?:\s*\/\s*\d{2,4})?)\s*[:\-–]?\s*(.*)$/i.exec(s)
     if (m) { kq.muc.push({ ngay: ngayIso(m[1], thoiDiemGui), noi_dung: m[2].trim() }); trongTicket = true; continue }
+    // "+ 21/10: …" (không chữ "Ngày") hoặc, trong khối Ticket, dòng "21/10: …" / "21/10/2026: …" — PHẢI có dấu ":" / "-" sau ngày
+    // (dòng "26/12 sẽ sửa" không dấu là phần tiếp của mục trước)
+    const m2 = /^\s*(\+)?\s*(\d{1,2}\s*\/\s*\d{1,2}(?:\s*\/\s*\d{2,4})?)\s*[:\-–]\s*(.*)$/.exec(s)
+    if (m2 && (m2[1] || trongTicket)) { kq.muc.push({ ngay: ngayIso(m2[2], thoiDiemGui), noi_dung: m2[3].trim() }); trongTicket = true; continue }
     if (/^\s*\+/.test(s)) { kq.muc.push({ ngay: null, noi_dung: s.replace(/^\s*\+\s*/, '') }); continue }
     if (trongTicket && kq.muc.length) kq.muc[kq.muc.length - 1].noi_dung += ` ${s}`        // dòng tiếp nối của mục trước
   }
@@ -120,6 +124,8 @@ export function xemTruocTicket(tach, tra, { chiMuc = new Map(), thoiDiemGui } = 
     mo_ta: dau?.noi_dung ?? null, ngay_tao: dau?.ngay ?? (thoiDiemGui ? String(thoiDiemGui).slice(0, 10) : null),
     ghi_chu: tach.muc.slice(1).map((m) => `${m.ngay ? m.ngay.split('-').reverse().join('/') + ': ' : ''}${m.noi_dung}`),
   }
+  // cùng nội dung + ngày riêng của từng mục → bot_tao_ticket bản 2 lưu created_at = ngày đó (db/ticket/bot-tao-ticket-v2.sql)
+  ticket.ghi_chu_ngay = tach.muc.slice(1).map((m, i) => ({ noi_dung: ticket.ghi_chu[i], ngay: m.ngay ?? null }))
   return { du: !thieu.length, ticket, thieu, canh_bao }
 }
 
