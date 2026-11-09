@@ -83,3 +83,23 @@ test('"+ Ngày 4/11 màn hình…" thiếu dấu ":" sau ngày vẫn tách đư�
     { thoiDiemGui: '2026-11-04T08:00:00Z' })
   assert.deepEqual(r.muc.map((m) => [m.ngay, m.noi_dung]), [['2026-07-22', 'bơm lạnh hỏng'], ['2026-11-04', 'màn hình tối đen, không lên nguồn'], ['2026-11-06', 'kỹ thuật qua']])
 })
+
+// ───── ngày riêng của từng ghi chú (09/11: ghi chú mang ngày của mục, không phải lúc gửi tin) ─────
+test('năm suy theo NGÀY GỬI GIỜ VN (gửi 01:00 ngày 1/1 giờ VN = 18:00 UTC 31/12)', () => {
+  assert.equal(ngayIso('2/1', '2026-12-31T18:00:00Z'), '2027-01-02')
+  assert.equal(ngayIso('20/12', '2026-12-31T18:00:00Z'), '2026-12-20')
+})
+
+test('mục có ngày dạng "+ 21/10: …" và "21/10: …" (trong khối Ticket) cũng tách ngày; "26/12 sẽ sửa" (không dấu ":") là dòng tiếp nối', () => {
+  const r = tachTicket('Chị A - 0900000001\n- Ticket:\n+ Ngày 17/10: máy chảy nước\n+ 21/10: KT qua kiểm tra\n22/10/2026: gọi lại khách\nhẹn 26/12 sẽ sửa',
+    { thoiDiemGui: '2026-11-04T08:00:00Z' })
+  assert.deepEqual(r.muc.map((m) => [m.ngay, m.noi_dung]), [['2026-10-17', 'máy chảy nước'], ['2026-10-21', 'KT qua kiểm tra'], ['2026-10-22', 'gọi lại khách hẹn 26/12 sẽ sửa']])
+})
+
+test('xem trước: ghi_chu_ngay = [{ noi_dung (giống ghi_chu), ngay }] — mục không ngày có ngay null', () => {
+  const t = tachTicket('Chị A - 0900000001\nMáy CTS10 - CTS10NB - F00000270UC600010004\n- Ticket:\n+ Ngày 17/10: máy chảy nước\n+ Ngày 21/10: KT qua\n+ gọi lại sau',
+    { thoiDiemGui: '2026-11-04T08:00:00Z' })
+  const x = xemTruocTicket(t, { khach: [], may: [], may_cua_khach: [], loai: LOAI })
+  assert.deepEqual(x.ticket.ghi_chu, ['21/10/2026: KT qua', 'gọi lại sau'])
+  assert.deepEqual(x.ticket.ghi_chu_ngay, [{ noi_dung: '21/10/2026: KT qua', ngay: '2026-10-21' }, { noi_dung: 'gọi lại sau', ngay: null }])
+})
