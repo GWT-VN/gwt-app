@@ -480,7 +480,7 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
       if (d.ma) p.ghi_chu = locGhiChuGui(p.ghi_chu, ghiChuCua.get(d.ma) ?? [], tt.tu_app[d.ma] ?? [])
       const dau = dauDong(p)
       if (d.ma && tt.dau[p.khoa] === dau) continue                       // dòng không đổi từ lượt trước
-      if (thu) { kq.viec.push(`[thử] nối ticket dòng ${d.hang}${d.ma ? ` (${d.ma})` : ''}`); continue }
+      if (thu) { kq.viec.push(`[thử] nối ticket dòng ${d.hang}${d.ma ? ` (${d.ma})` : ''}, gửi ${p.ghi_chu.length} ghi chú`); continue }
       const r = await db.ghi(p)
       if (r.loi === 'khong_tao') { kq.canh_bao.push(`dòng ${d.hang}: không có ticket cùng serial ±7 ngày, DB không cho tạo`); continue }
       if (r.loi) { kq.canh_bao.push(`dòng ${d.hang}: mã ${r.ticket_code} không có trên app`); continue }
