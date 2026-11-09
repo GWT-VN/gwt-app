@@ -12,8 +12,8 @@
     "Rò nước đáy": "rò|rỉ|chảy|leak"
   },
   "_loai": "loai: Loại lỗi trên Sheet → loại ticket trên app (không có trong bảng thì dùng nguyên chữ). mau: regex tìm ticket có sẵn cùng serial (theo loại hoặc mô tả) để nối thay vì tạo mới.",
-  "bo_qua_ticket": ["TK-2609-001"],
-  "_bo_qua_ticket": "Ticket dữ liệu thử (Hiệp 09/11: TK-2609-001 (…030041) là test): không thêm / cập nhật dòng Sheet, không gửi ghi chú, không dùng so trùng. Ticket state Cancel cũng không được thêm dòng (dòng đã nối giữ nguyên, log một lần).",
+  "bo_qua_ticket": [],
+  "_bo_qua_ticket": "Ticket dữ liệu thử (09/11: TK-2609-001 từng bị coi là test, Hiệp xác nhận lại là ca THẬT → đã bỏ khỏi danh sách): không thêm / cập nhật dòng Sheet, không gửi ghi chú, không dùng so trùng. Ticket state Cancel cũng không được thêm dòng (dòng đã nối giữ nguyên, log một lần).",
   "loai_bo_qua": [
     "Đăng ký bảo hành",
     "Hướng dẫn sử dụng",
