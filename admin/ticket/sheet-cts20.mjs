@@ -340,6 +340,17 @@ export function keHoachSongNgu(values, ct) {
   return { o, them: hangMoi.length, hang_moi: hangMoi, mau: cu.at(-1)?.hang ?? hs, thua: Math.max(0, cu.length - ct.dong.length) }
 }
 
+/**
+ * Dòng Sheet có thể chính là máy của ticket dù serial khác: CHỈ dòng chưa có mã ticket mà serial SAI (thiếu / sai độ dài / sai dạng —
+ * gõ nhầm) và lệch ≤1 ký tự so với serial ticket. Hai serial đúng dạng 20 ký tự cùng lô chỉ khác vài số cuối là HAI MÁY KHÁC NHAU
+ * (vd …030041 và …030047) → không bao giờ coi là trùng.
+ */
+export function dongGanTrung(ct, serialTicket) {
+  const st = kiemSerial(serialTicket)
+  if (!st.serial) return null
+  return ct.dong.find((x) => { const k = kiemSerial(x.serial); return !x.ma && !k.hop_le && k.serial && khoangCach(k.serial, st.serial) <= 1 }) ?? null
+}
+
 // ───────────── nối Sheet ↔ ticket ─────────────
 const thoatRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Loại lỗi trên Sheet → loại ticket trên app (cấu hình "loai"), và ngược lại. */
@@ -461,8 +472,8 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
         if (them.length) { oNoi.push([d.hang, ct.cot.huong, [d.huong.replace(/\s+$/, ''), ...them].filter(Boolean).join('\n')]); dem.ghi_chu_sheet += them.length }
         continue
       }
-      const gan = ct.dong.find((x) => !x.ma && t.serial && khoangCach(kiemSerial(x.serial).serial, String(t.serial).toUpperCase()) <= 1)
-      if (gan) { kq.canh_bao.push(`${t.ticket_code}: có thể trùng dòng ${gan.hang} (serial lệch ≤1 ký tự, chưa có mã ticket) — không thêm dòng`); continue }
+      const gan = dongGanTrung(ct, t.serial)
+      if (gan) { kq.canh_bao.push(`${t.ticket_code}: có thể trùng dòng ${gan.hang} (serial trên Sheet sai dạng, lệch ≤1 ký tự, chưa có mã ticket) — không thêm dòng`); continue }
       moi.push(t)
     }
     if (thu) { if (oNoi.length || moi.length) kq.viec.push(`[thử] nối ghi chú ${oNoi.length} dòng, thêm ${moi.length} dòng: ${moi.map((t) => t.ticket_code).join(' ')}`) }

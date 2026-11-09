@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   kiemSerial, tachGhiChu, ghiChuDb, ghiChuThieu, dongSheetTuGhiChu, soTuIso, isoTuSo, ngayVN, docChiTiet, keHoachChiTiet, serialSai, viTriChen,
   cacThang, cacLoai, keHoachTanSuat, suaBieuDo, keHoachSongNgu, thoiGianChay, goiGhiTicket, dongTuTicket, boQuaTicket, khoangCach, chayCts20,
-  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong,
+  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong, dongGanTrung,
 } from './sheet-cts20.mjs'
 
 const CH = { bat: true, sheet: 'S', tu: '2026-10-26', loai: { 'Rò nước đáy': 'Rò rỉ nước' }, mau: { 'Rò nước đáy': 'rò|rỉ|chảy|leak' },
@@ -297,4 +297,16 @@ test('lượt chạy CÓ hàm DB: dòng serial đúng → ticket + mã ghi lại
   goi.length = 0
   await chayCts20({ ch: CH, api: g.api, db, tt: r2.tt, homNay: '2026-11-09' })
   assert.deepEqual(goi, [])
+})
+
+test('gần trùng: CHỈ khi dòng Sheet có serial SAI (thiếu / sai độ dài) lệch ≤1 ký tự; hai serial đúng 20 ký tự không bao giờ coi là trùng', () => {
+  const ct = docChiTiet(chiTiet())
+  assert.equal(dongGanTrung(ct, 'F00000266V9400030066')?.hang, 7)              // dòng 7: 21 ký tự …0300660 → cảnh báo
+  assert.equal(dongGanTrung(ct, 'F00000266V9400030095'), null)                 // lệch 1 số với dòng 4 (…030093, đúng dạng) → máy khác
+  assert.equal(dongGanTrung(ct, 'F00000266V9400030041'), null)
+  const v = chiTiet(); v[3][10] = 'TK-1'; v[2][10] = 'Mã ticket'
+  assert.equal(dongGanTrung(docChiTiet(v), 'F00000266V9400030066')?.hang, 7)
+  v[6][10] = 'TK-2'                                                              // dòng sai serial đã có mã ticket → không cảnh báo
+  assert.equal(dongGanTrung(docChiTiet(v), 'F00000266V9400030066'), null)
+  assert.equal(dongGanTrung(ct, null), null)
 })
