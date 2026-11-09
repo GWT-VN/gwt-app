@@ -592,7 +592,15 @@ export async function ketNoiCts20() {
     coHam: async () => (await q(`select to_regprocedure('public.bot_dong_bo_cts20_doc(timestamptz,text[])') is not null
       and to_regprocedure('public.bot_dong_bo_cts20_ghi(jsonb)') is not null as co`))[0].co,
     doc: async (tu, serials) => (await q('select bot_dong_bo_cts20_doc($1, $2) r', [tu, serials]))[0].r,
-    ghi: async (p) => (await q('select bot_dong_bo_cts20_ghi($1::jsonb) r', [JSON.stringify(p)]))[0].r,
+    // Ghi phải mở giao dịch READ WRITE: role của bot mặc định read-only (09/11: "cannot execute INSERT in a read-only transaction").
+    ghi: async (p) => {
+      const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect()
+      try {
+        await c.query('begin read write')
+        const r = (await c.query('select bot_dong_bo_cts20_ghi($1::jsonb) r', [JSON.stringify(p)])).rows[0].r
+        await c.query('commit'); return r
+      } catch (e) { await c.query('rollback').catch(() => {}); throw e } finally { await c.end() }
+    },
   }
 }
 
