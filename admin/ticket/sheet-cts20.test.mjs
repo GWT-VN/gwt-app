@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   kiemSerial, tachGhiChu, ghiChuDb, ghiChuThieu, dongSheetTuGhiChu, soTuIso, isoTuSo, ngayVN, docChiTiet, keHoachChiTiet, serialSai, viTriChen,
   cacThang, cacLoai, keHoachTanSuat, suaBieuDo, keHoachSongNgu, thoiGianChay, goiGhiTicket, dongTuTicket, boQuaTicket, khoangCach, chayCts20,
-  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong, dongGanTrung,
+  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong, dongGanTrung, chuanGhiChu, locGhiChuGui, dongCungCa,
 } from './sheet-cts20.mjs'
 
 const CH = { bat: true, sheet: 'S', tu: '2026-10-26', loai: { 'Rò nước đáy': 'Rò rỉ nước' }, mau: { 'Rò nước đáy': 'rò|rỉ|chảy|leak' },
@@ -264,16 +264,16 @@ test('lượt chạy CÓ hàm DB: dòng serial đúng → ticket + mã ghi lại
   const g = sheetGia(), goi = []
   let so = 0
   const db = {
-    coHam: async () => true,
-    ghi: async (p) => { goi.push(p); return { ticket_code: p.ticket_code ?? `TK-26XX-00${++so}`, moi: !p.ticket_code, lien_ket: p.ticket_code ? 'ma' : 'tao', them_ghi_chu: p.ticket_code ? 0 : p.ghi_chu.length } },
-    doc: async (tu) => ({ luc: '2026-11-09T07:00:00Z', doi: tu === '2026-10-26T00:00:00+07:00' ? [
+    coHam: async () => ({ co: true, v2: true }),
+    ghi: async (p) => { goi.push(p); return { ticket_code: p.ticket_code ?? `TK-26XX-00${++so}`, moi: !p.ticket_code, lien_ket: p.ticket_code ? 'ma' : 'tao', them_ghi_chu: p.ticket_code ? 0 : p.ghi_chu.length, phien_ban: 2 } },
+    doc: async () => ({ luc: '2026-11-09T07:00:00Z', doi: [
       { ticket_code: 'TK-26XX-002', serial: 'F00000266V9400030015', ticket_type: 'Rò rỉ nước', created_at: '2026-06-14T02:00:00Z', ghi_chu: [
         { noi_dung: '08/11/2026: Máy đổi tiếp tục chảy nước.', created_at: '2026-11-09T06:00:00Z' }, { noi_dung: 'hẹn KT 12/11', created_at: '2026-11-09T06:30:00Z' }] },
       { ticket_code: 'TK-2610-050', serial: 'F00000266V9400030047', ticket_type: 'Rò rỉ nước', description: 'Chảy nước đáy', created_at: '2026-07-01T02:00:00Z',
-        ten_khach: 'Khách F', install_date: '2026-02-01', ghi_chu: [] },
+        ten_khach: 'Khách F', install_date: '2026-02-01', ghi_chu: [{ noi_dung: '[Nhập từ file tổng hợp] Ngày báo lỗi 01/07', created_at: '2026-11-08T02:00:00Z' }] },
       { ticket_code: 'TK-2611-060', serial: 'F00000266V9400030066', ticket_type: 'Rò rỉ nước', created_at: '2026-11-01T02:00:00Z', ghi_chu: [] },
       { ticket_code: 'TK-2611-070', serial: 'F00000266V9400030011', ticket_type: 'Yêu cầu thay lõi lọc', created_at: '2026-11-01T02:00:00Z', ghi_chu: [] },
-    ] : [] }),
+    ] }),
   }
   const { kq, tt } = await chayCts20({ ch: CH, api: g.api, db, homNay: '2026-11-09' })
   assert.equal(kq.loi, undefined); assert.equal(kq.chua_ap_db, undefined)
@@ -292,8 +292,9 @@ test('lượt chạy CÓ hàm DB: dòng serial đúng → ticket + mã ghi lại
   // lượt 2: dòng không đổi → không gọi DB ghi; mốc mới → không có ticket mới
   goi.length = 0
   const r2 = await chayCts20({ ch: CH, api: g.api, db, tt, homNay: '2026-11-09' })
-  // dòng vừa nối ghi chú từ app + dòng mới chèn từ app: gửi lại một lần để lưu dấu (ghi chú trùng bị DB bỏ qua)
+  // dòng vừa nối ghi chú từ app + dòng mới chèn từ app: gửi lại một lần để lưu dấu — nhưng KHÔNG mang ghi chú gốc từ app về lại app
   assert.deepEqual(goi.map((p) => p.ticket_code), ['TK-26XX-002', 'TK-2610-050'])
+  assert.deepEqual(goi.map((p) => p.ghi_chu), [[], []])
   goi.length = 0
   await chayCts20({ ch: CH, api: g.api, db, tt: r2.tt, homNay: '2026-11-09' })
   assert.deepEqual(goi, [])
@@ -309,4 +310,43 @@ test('gần trùng: CHỈ khi dòng Sheet có serial SAI (thiếu / sai độ d�
   v[6][10] = 'TK-2'                                                              // dòng sai serial đã có mã ticket → không cảnh báo
   assert.equal(dongGanTrung(docChiTiet(v), 'F00000266V9400030066'), null)
   assert.equal(dongGanTrung(ct, null), null)
+})
+
+test('chuẩn hoá ghi chú: bỏ ngày đầu (dd/mm, dd/mm/yyyy, "Ngày dd/mm[/yyyy]"), chữ thường, NFC, gộp khoảng trắng, bỏ dấu câu cuối', () => {
+  const goc = '[Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/09/2026. Nước chảy'
+  const c = chuanGhiChu(goc)
+  for (const x of ['16/09: [Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/09/2026. Nước chảy.', '16/09/2026: [nhập từ  file tổng hợp CTS20] ngày báo lỗi 14/09/2026. Nước chảy',
+    'Ngày 16/9: [Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/09/2026. Nước chảy…', 'ngày 16/09/2026 - [Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/09/2026. Nước chảy;',
+    '+ 16/09: [Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/09/2026. Nước chảy'.normalize('NFD')]) assert.equal(chuanGhiChu(x), c, x)
+  assert.equal(c, '[nhập từ file tổng hợp cts20] ngày báo lỗi 14/09/2026. nước chảy')
+  assert.notEqual(chuanGhiChu('Ngày báo lỗi 14/09'), chuanGhiChu('14/09'))
+})
+
+test('ghi chú gửi lên app: bỏ mục đã có trên ticket (so chuẩn hoá) và mục gốc từ app (theo dõi nguồn)', () => {
+  const tren = [{ noi_dung: 'Đã gọi khách.', created_at: '2026-06-15T02:00:00Z' }]
+  const gui = ['15/06/2026: đã gọi khách', '16/09/2026: [Nhập từ file] ngày báo lỗi 14/09', '20/10/2026: Máy chảy nước đục']
+  assert.deepEqual(locGhiChuGui(gui, tren, [chuanGhiChu('[Nhập từ file] Ngày báo lỗi 14/09')]), ['20/10/2026: Máy chảy nước đục'])
+  assert.deepEqual(locGhiChuGui(gui, [], []), gui)
+  assert.deepEqual(locGhiChuGui(['a', 'A.'], [], []), ['a'])
+})
+
+test('ticket → Sheet: ticket cùng serial, ngày tạo trong ±7 ngày của "Ngày báo lỗi" một dòng có sẵn = cùng ca → không thêm dòng', () => {
+  const ct = docChiTiet(chiTiet())                                              // dòng 5: …030015, báo lỗi 14/06/2026 (46187)
+  assert.equal(dongCungCa(ct, { serial: 'F00000266V9400030015', created_at: '2026-06-14T02:42:00Z' })?.hang, 5)
+  assert.equal(dongCungCa(ct, { serial: 'F00000266V9400030015', created_at: '2026-06-20T20:00:00Z' })?.hang, 5)   // 21/06 giờ VN = +7
+  assert.equal(dongCungCa(ct, { serial: 'F00000266V9400030015', created_at: '2026-06-22T02:00:00Z' }), null)      // +8 ngày → ca khác
+  assert.equal(dongCungCa(ct, { serial: 'F00000266V9400030016', created_at: '2026-06-14T02:00:00Z' }), null)
+})
+
+test('CHƯA có hàm v2 (DB chưa áp bot-dong-bo-cts20-v2.sql): KHÔNG gửi dòng chưa có mã ticket (không thể tạo ticket); dòng có mã vẫn đồng bộ ghi chú', async () => {
+  const g = sheetGia(), goi = []
+  g.tab['Chi tiết máy'][2][9] = 'Loại lỗi'; g.tab['Chi tiết máy'][2][10] = 'Mã ticket'
+  for (const r of [3, 4, 5, 6]) g.tab['Chi tiết máy'][r][9] = 'Rò nước đáy'
+  g.tab['Chi tiết máy'][4][10] = 'GWT-260033'
+  const db = { coHam: async () => ({ co: true, v2: false }), doc: async () => ({ luc: '2026-11-09T07:00:00Z', doi: [] }),
+    ghi: async (p) => { goi.push(p); return { ticket_code: p.ticket_code, moi: false, lien_ket: 'ma', them_ghi_chu: 0 } } }
+  const { kq } = await chayCts20({ ch: CH, api: g.api, db, homNay: '2026-11-09' })
+  assert.deepEqual(goi.map((p) => p.ticket_code), ['GWT-260033'])
+  assert.equal(goi[0].cho_tao, false)
+  assert.ok(kq.canh_bao.some((x) => /v2/.test(x)))
 })

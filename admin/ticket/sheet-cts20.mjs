@@ -95,7 +95,18 @@ export function tachGhiChu(text, ngayGoc = null) {
 /** Mục ghi chú → nội dung lưu ở ticket_note ("dd/mm/yyyy: …", giống bot ticket Discord). */
 export const ghiChuDb = (x) => (x.ngay ? `${ddmmyyyy(x.ngay)}: ${x.noi_dung}` : x.noi_dung)
 /** So trùng ghi chú: bỏ ngày đầu, chữ thường, gộp khoảng trắng. */
-export const chuanGhiChu = (s) => String(s ?? '').normalize('NFC').replace(RE_NGAY, '').toLowerCase().replace(/\s+/g, ' ').trim()
+// Ngày đầu ghi chú ở mọi dạng hai chiều sinh ra: "dd/mm", "dd/mm/yyyy", "Ngày dd/mm[/yyyy]", có thể có "+"/"-" đầu dòng.
+// Cùng quy tắc với bot__chuan_ghi_chu trong db/ticket/bot-dong-bo-cts20-v2.sql.
+const RE_DAU_NGAY = /^\s*[+•-]?\s*(?:ngày\s+)?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*[:：–-]?\s*/
+export const chuanGhiChu = (s) => String(s ?? '').normalize('NFC').toLowerCase().replace(RE_DAU_NGAY, '').replace(/\s+/g, ' ').trim().replace(/[\s.,;:!?…]+$/, '')
+/**
+ * Ghi chú (dạng "dd/mm/yyyy: …") định gửi lên app → bỏ mục rỗng, mục đã có trên ticket (so chuẩn hoá), mục vốn TỪ APP xuống Sheet
+ * (tuApp = dạng chuẩn hoá các dòng bot đã chép từ app), và mục trùng nhau trong chính danh sách.
+ */
+export function locGhiChuGui(gui, tren = [], tuApp = []) {
+  const bo = new Set([...tren.map((n) => chuanGhiChu(n.noi_dung)), ...tuApp])
+  return gui.filter((g) => { const c = chuanGhiChu(g); if (!c || bo.has(c)) return false; bo.add(c); return true })
+}
 /** Ghi chú trên app → một dòng trên Sheet "dd/mm: …" (ngày trong nội dung, không có thì ngày tạo ghi chú giờ VN). */
 export function dongSheetTuGhiChu(n) {
   const m = String(n.noi_dung).match(RE_NGAY)
@@ -351,6 +362,14 @@ export function dongGanTrung(ct, serialTicket) {
   return ct.dong.find((x) => { const k = kiemSerial(x.serial); return !x.ma && !k.hop_le && k.serial && khoangCach(k.serial, st.serial) <= 1 }) ?? null
 }
 
+/** Ticket cùng serial (đúng dạng) với một dòng, ngày tạo (giờ VN) trong ±7 ngày của "Ngày báo lỗi" = cùng ca → dòng đó. */
+export function dongCungCa(ct, t) {
+  const st = kiemSerial(t.serial)
+  if (!st.hop_le || !t.created_at) return null
+  const ngay = soTuIso(ngayVN(t.created_at))
+  return ct.dong.find((x) => x.bao !== null && kiemSerial(x.serial).serial === st.serial && Math.abs(x.bao - ngay) <= 7) ?? null
+}
+
 // ───────────── nối Sheet ↔ ticket ─────────────
 const thoatRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Loại lỗi trên Sheet → loại ticket trên app (cấu hình "loai"), và ngược lại. */
@@ -437,20 +456,33 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
   else ct = { ...ct, cot: kh.cot, dong: ct.dong.map((d) => (kh.dien_loai && !d.loai ? { ...d, loai: LOAI_MAC_DINH } : d)) }   // chạy thử: coi như đã ghi
 
   // 2) + 3) đồng bộ với ticket trên app
-  let coHam = false
-  if (db) { try { coHam = await db.coHam() } catch (e) { kq.canh_bao.push(`DB: ${String(e.message).slice(0, 120)}`) } }
+  let coHam = false, v2 = false
+  if (db) {
+    try { const h = await db.coHam(); coHam = typeof h === 'object' ? !!h?.co : !!h; v2 = typeof h === 'object' ? !!h?.v2 : false }
+    catch (e) { kq.canh_bao.push(`DB: ${String(e.message).slice(0, 120)}`) }
+  }
   if (!coHam) kq.chua_ap_db = true
   else {
     const dem = { tao: 0, noi: 0, ghi_chu_app: 0, ma_ghi: 0, dong_moi: 0, ghi_chu_sheet: 0 }
+    tt.tu_app ??= {}
+    // Đọc MỘT lần mọi ticket CTS20 kèm ghi chú (để lọc ghi chú đã có) — thay đổi từ lượt trước lọc theo mốc ở dưới.
+    const moc = tt.moc ?? (ch.tu ? `${ch.tu}T00:00:00+07:00` : '1970-01-01T00:00:00Z')
+    const r = await db.doc('1970-01-01T00:00:00Z', [])
+    const ghiChuCua = new Map((r.doi ?? []).map((t) => [t.ticket_code, t.ghi_chu ?? []]))
     const maTrenSheet = new Map(ct.dong.filter((d) => d.ma).map((d) => [d.ma, d.hang]))
     const oMa = []
+    let chuaV2 = 0
     for (const d of ct.dong) {
       if (!kiemSerial(d.serial).hop_le) continue
+      if (!v2 && !d.ma) { chuaV2++; continue }                            // bản 1 có thể tạo ticket trùng → chỉ đồng bộ dòng đã có mã
       const p = goiGhiTicket(d, ch, [...maTrenSheet.keys()].filter((x) => x !== d.ma))
+      p.cho_tao = v2
+      if (d.ma) p.ghi_chu = locGhiChuGui(p.ghi_chu, ghiChuCua.get(d.ma) ?? [], tt.tu_app[d.ma] ?? [])
       const dau = dauDong(p)
       if (d.ma && tt.dau[p.khoa] === dau) continue                       // dòng không đổi từ lượt trước
       if (thu) { kq.viec.push(`[thử] nối ticket dòng ${d.hang}${d.ma ? ` (${d.ma})` : ''}`); continue }
       const r = await db.ghi(p)
+      if (r.loi === 'khong_tao') { kq.canh_bao.push(`dòng ${d.hang}: không có ticket cùng serial ±7 ngày, DB không cho tạo`); continue }
       if (r.loi) { kq.canh_bao.push(`dòng ${d.hang}: mã ${r.ticket_code} không có trên app`); continue }
       if (r.moi) dem.tao++; else if (!d.ma) dem.noi++
       dem.ghi_chu_app += r.them_ghi_chu
@@ -458,20 +490,27 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
       if (d.ma !== r.ticket_code) { oMa.push([d.hang, ct.cot.ma, r.ticket_code]); maTrenSheet.set(r.ticket_code, d.hang); dem.ma_ghi++ }
       tt.dau[p.khoa] = dauDong({ ...p, ticket_code: r.ticket_code })
     }
+    if (chuaV2) kq.canh_bao.push(`chưa áp db/ticket/bot-dong-bo-cts20-v2.sql — bỏ qua ${chuaV2} dòng chưa có mã ticket (không tạo / nối ticket mới)`)
     await ghiO(TAB_CT, oMa)
     if (oMa.length) { vCT = await doc(TAB_CT); ct = docChiTiet(vCT) }
-    // ticket → Sheet
-    const r = await db.doc(tt.moc ?? (ch.tu ? `${ch.tu}T00:00:00+07:00` : null), [])
+    // ticket → Sheet: ticket tạo mới / có ghi chú mới từ mốc
+    const doi = (r.doi ?? []).filter((t) => Date.parse(t.created_at) >= Date.parse(moc) || (t.ghi_chu ?? []).some((n) => Date.parse(n.created_at) >= Date.parse(moc)))
     const theoMa = new Map(ct.dong.filter((d) => d.ma).map((d) => [d.ma, d]))
     const oNoi = [], moi = []
-    for (const t of r.doi ?? []) {
+    const ghiNguon = (code, ds) => { tt.tu_app[code] = [...new Set([...(tt.tu_app[code] ?? []), ...ds.map((n) => chuanGhiChu(n.noi_dung)).filter(Boolean)])] }
+    for (const t of doi) {
       if (boQuaTicket(t, ch)) continue
       const d = theoMa.get(t.ticket_code)
       if (d) {
         const them = ghiChuThieu(d.huong, t.ghi_chu, d.bao !== null ? isoTuSo(d.bao) : null)
-        if (them.length) { oNoi.push([d.hang, ct.cot.huong, [d.huong.replace(/\s+$/, ''), ...them].filter(Boolean).join('\n')]); dem.ghi_chu_sheet += them.length }
+        if (them.length) {
+          oNoi.push([d.hang, ct.cot.huong, [d.huong.replace(/\s+$/, ''), ...them].filter(Boolean).join('\n')]); dem.ghi_chu_sheet += them.length
+          if (!thu) ghiNguon(t.ticket_code, (t.ghi_chu ?? []).filter((n) => them.includes(dongSheetTuGhiChu(n))))
+        }
         continue
       }
+      const ca = dongCungCa(ct, t)
+      if (ca) { kq.canh_bao.push(`${t.ticket_code}: cùng serial, ngày tạo ±7 ngày với dòng ${ca.hang}${ca.ma ? ` (${ca.ma})` : ''} — ticket trùng ca, không thêm dòng`); continue }
       const gan = dongGanTrung(ct, t.serial)
       if (gan) { kq.canh_bao.push(`${t.ticket_code}: có thể trùng dòng ${gan.hang} (serial trên Sheet sai dạng, lệch ≤1 ký tự, chưa có mã ticket) — không thêm dòng`); continue }
       moi.push(t)
@@ -488,6 +527,7 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
           ...(ct.dong.length ? [{ copyPaste: { source: vung(idCT, mauSau, mauSau, 0, maxC), destination: vung(idCT, h, h, 0, maxC), pasteType: 'PASTE_FORMAT' } }] : []),
           dinhDangNgay(vung(idCT, h, h, ct.cot.mua, ct.cot.mua)), dinhDangNgay(vung(idCT, h, h, ct.cot.bao, ct.cot.bao))], 'chèn dòng')
         await ghiO(TAB_CT, Object.entries(gia_tri).filter(([k]) => ct.cot[k] !== undefined).map(([k, v]) => [h, ct.cot[k], v]))
+        ghiNguon(t.ticket_code, t.ghi_chu ?? [])
         dem.dong_moi++; kq.viec.push(`thêm dòng ${h} ← ${t.ticket_code}`)
       }
       if (moi.length) {                                                     // STT + công thức F/G sau khi chèn
@@ -589,8 +629,10 @@ export async function ketNoiCts20() {
   const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
   const q = async (sql, a) => { const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect(); try { return (await c.query(sql, a)).rows } finally { await c.end() } }
   return {
+    // co = có hàm bản 1; v2 = đã áp bot-dong-bo-cts20-v2.sql (nối ±7 ngày, so ghi chú chuẩn hoá) — chỉ khi đó bot mới cho tạo ticket.
     coHam: async () => (await q(`select to_regprocedure('public.bot_dong_bo_cts20_doc(timestamptz,text[])') is not null
-      and to_regprocedure('public.bot_dong_bo_cts20_ghi(jsonb)') is not null as co`))[0].co,
+      and to_regprocedure('public.bot_dong_bo_cts20_ghi(jsonb)') is not null as co,
+      to_regprocedure('public.bot_dong_bo_cts20_phien_ban()') is not null as v2`))[0],
     doc: async (tu, serials) => (await q('select bot_dong_bo_cts20_doc($1, $2) r', [tu, serials]))[0].r,
     // Ghi phải mở giao dịch READ WRITE: role của bot mặc định read-only (09/11: "cannot execute INSERT in a read-only transaction").
     ghi: async (p) => {

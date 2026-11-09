@@ -108,3 +108,64 @@ test('quyền: bot gọi được, anon không', async () => {
   await d.exec('reset role; set role anon')
   await assert.rejects(ghi(d, P()), /permission denied/); await assert.rejects(doc(d, null), /permission denied/)
 })
+
+// ───── v2 (db/ticket/bot-dong-bo-cts20-v2.sql): nối theo serial + ngày báo lỗi ±7 ngày (mọi loại / trạng thái), ghi chú so chuẩn hoá, chỉ tạo khi cho_tao ─────
+const SQL2 = readFileSync(new URL('../db/ticket/bot-dong-bo-cts20-v2.sql', import.meta.url), 'utf8')
+const S4 = 'F00000266V9400030015', S5 = 'F00000266V9400030084'
+async function db2() {
+  const d = await db()
+  await d.exec(`insert into installed_base values ('${S4}','CTS20NG',null,'2026-02-04'), ('${S5}','CTS20NG',null,'2026-03-11');
+    insert into tickets (ticket_code, serial, source_serial, ticket_type, state, description, created_at) values
+      ('GWT-260033', '${S4}', '${S4}', 'Yêu cầu bảo hành', 'Done', 'khách báo máy có vấn đề', '2026-06-14 16:42+07'),
+      ('GWT-260049', '${S5}', '${S5}', 'Khác', 'Open', 'ảnh', '2026-07-30 23:41+07'),
+      ('GWT-260060', '${S5}', '${S5}', 'Rò rỉ nước', 'Open', 'rò', '2026-08-03 10:00+07'),
+      ('GWT-250001', '${S4}', '${S4}', 'Rò rỉ nước', 'Open', 'rò năm ngoái', '2025-06-14 10:00+07');
+    insert into ticket_note (ticket_code, noi_dung, tac_gia, created_at) values
+      ('GWT-260033', '[Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/06/2026. Nước chảy', 'Hiền', '2026-09-16 11:55+07');`)
+  await d.exec(SQL2)
+  return d
+}
+const P2 = (o = {}) => P({ khoa: `sheet-cts20:${S4}:2026-06-14`, serial: S4, ngay_tao: '2026-06-14', ghi_chu: [], cho_tao: true, ...o })
+
+test('v2: ticket Done, loại "Yêu cầu bảo hành", cùng ngày → NỐI (không tạo); trả phien_ban 2', async () => {
+  const d = await db2()
+  assert.deepEqual(await ghi(d, P2()), { ticket_code: 'GWT-260033', moi: false, lien_ket: 'serial', them_ghi_chu: 0, phien_ban: 2 })
+  assert.equal((await d.query(`select count(*)::int n from tickets where serial = '${S4}'`)).rows[0].n, 2)
+})
+
+test('v2: ±7 ngày — ưu tiên đúng ngày, rồi Open, rồi mới nhất; loại rò chỉ phân định khi hoà', async () => {
+  const d = await db2()
+  // báo lỗi 30/07: GWT-260049 (Khác, 30/07 đúng ngày) thắng GWT-260060 (rò, Open, 03/08)
+  assert.equal((await ghi(d, P2({ khoa: `sheet-cts20:${S5}:2026-07-30`, serial: S5, ngay_tao: '2026-07-30' }))).ticket_code, 'GWT-260049')
+  // báo lỗi 01/08: không ticket nào đúng ngày; cả hai Open → mới nhất GWT-260060
+  assert.equal((await ghi(d, P2({ khoa: `sheet-cts20:${S5}:2026-08-01`, serial: S5, ngay_tao: '2026-08-01' }))).ticket_code, 'GWT-260060')
+  // báo lỗi 20/09 — ngoài ±7 ngày của mọi ticket cùng serial → tạo mới
+  const r = await ghi(d, P2({ khoa: `sheet-cts20:${S5}:2026-09-20`, serial: S5, ngay_tao: '2026-09-20' }))
+  assert.equal(r.lien_ket, 'tao'); assert.equal(r.moi, true)
+})
+
+test('v2: không có cho_tao → KHÔNG tạo, trả loi khong_tao', async () => {
+  const d = await db2()
+  const r = await ghi(d, P2({ khoa: `sheet-cts20:${S5}:2026-10-20`, serial: S5, ngay_tao: '2026-10-20', cho_tao: undefined }))
+  assert.deepEqual(r, { loi: 'khong_tao', phien_ban: 2 })
+  assert.equal((await d.query(`select count(*)::int n from tickets where serial = '${S5}'`)).rows[0].n, 2)
+})
+
+test('v2: ghi chú so theo dạng chuẩn hoá (ngày đầu dd/mm, dd/mm/yyyy, "Ngày …", hoa thường, khoảng trắng, dấu câu cuối) → không thêm trùng', async () => {
+  const d = await db2()
+  const r = await ghi(d, P2({ ghi_chu: ['16/09/2026: [Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/06/2026. Nước chảy.', 'Ngày 16/9:  [nhập từ file tổng hợp CTS20] ngày báo lỗi 14/06/2026. nước chảy',
+    '20/10/2026: KT qua kiểm tra', '20/10: KT qua kiểm tra.'] }))
+  assert.equal(r.them_ghi_chu, 1)
+  assert.deepEqual((await d.query(`select noi_dung from ticket_note where ticket_code = 'GWT-260033' order by created_at`)).rows.map((x) => x.noi_dung),
+    ['[Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/06/2026. Nước chảy', '20/10/2026: KT qua kiểm tra'])
+  assert.equal((await d.query(`select bot__chuan_ghi_chu('+ 16/09: A  b.') c`)).rows[0].c, 'a b')
+})
+
+test('v2: mã ticket trên Sheet vẫn ưu tiên; khoá dòng đã tạo vẫn dùng; quyền như v1; hàm phiên bản', async () => {
+  const d = await db2()
+  assert.equal((await ghi(d, P2({ ticket_code: 'GWT-260049' }))).lien_ket, 'ma')
+  await d.exec(`set role kho_bot_serial`)
+  assert.equal((await d.query('select bot_dong_bo_cts20_phien_ban() v')).rows[0].v, 2)
+  assert.equal((await ghi(d, P2())).ticket_code, 'GWT-260033')
+  await d.exec('reset role; set role anon'); await assert.rejects(ghi(d, P2()), /permission denied/)
+})

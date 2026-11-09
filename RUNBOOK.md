@@ -416,3 +416,5 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Hai chiều ticket cần hàm DB: áp `db/ticket/bot-dong-bo-cts20.sql` trên GWT-SalesTracking (SQL Editor, dán cả file, Run; rollback ở đầu file).
   Chưa áp → bot chỉ cập nhật Sheet và log một lần "chưa áp db/ticket/bot-dong-bo-cts20.sql — chỉ cập nhật Sheet".
 - Ô bot cần ghi mà có chữ gõ tay lạ → bot DỪNG lượt đó, log `loi`; sửa ô trên Sheet là lượt sau tự chạy tiếp.
+- Bản 2 `db/ticket/bot-dong-bo-cts20-v2.sql` (áp sau bản 1): nối ticket cùng serial ±7 ngày mọi loại / trạng thái, so ghi chú chuẩn hoá.
+  Bot thấy hàm `bot_dong_bo_cts20_phien_ban()` mới cho tạo ticket; chưa có → chỉ đồng bộ dòng đã có "Mã ticket".
