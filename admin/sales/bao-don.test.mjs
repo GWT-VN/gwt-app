@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { donCanBao, tinBaoDon, tongKet, tinTongKet, baoDon } from './bao-don.mjs'
+import { donCanBao, tinBaoDon, tongKet, tinTongKet, baoDon, guiTongKetDiscord } from './bao-don.mjs'
 
 const D = (ma, nguon = 'sheet', x = {}) => ({ order_code: ma, nguon, source_tab: 'DON_POU', order_date: '2026-11-04', channel: 'Ecom', channel_detail: 'Shopee',
   customer_name: 'Chị A', province: 'Hà Nội', so_dong: 2, tong_vat: 7290000, san_pham: 'CTD50NG ×1', nguoi_tao: null, tao_luc: '2026-11-04T09:00:00Z',
@@ -49,15 +49,29 @@ test('tổng kết: ngày + tháng, Sheet thắng app, bỏ Huỷ/Hoàn hàng, g
 
 test('lượt chạy: mỗi đơn một tin (không gộp); tổng kết chỉ sau 20:00, một lần mỗi ngày', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
-  const tin = [], ds = [D('A')]
-  const chay = (gio, them = []) => baoDon({ token: 'x', ketNoi: async () => [...ds, ...them], gui: async (_, s) => tin.push(s), file, cho: async () => {},
+  const tin = [], tongKetTin = [], ds = [D('A')]
+  const chay = (gio, them = []) => baoDon({ token: 'x', ketNoi: async () => [...ds, ...them], gui: async (_, s) => tin.push(s),
+    guiTongKet: async (_, s) => tongKetTin.push(s), file, cho: async () => {},
     bayGio: () => new Date(`2026-11-05T${String(gio - 7).padStart(2, '0')}:30:00Z`) })
   assert.equal((await chay(10)).khoi_tao, 1); assert.equal(tin.length, 0)
   const nhieu = Array.from({ length: 12 }, (_, i) => D(`M${i}`))
   assert.equal((await chay(10, nhieu)).moi, 12); assert.equal(tin.length, 12); assert.ok(tin.every((t) => t.startsWith('🆕')))
   assert.equal((await chay(19, nhieu)).tong_ket, undefined)
-  assert.equal((await chay(20, nhieu)).tong_ket, '2026-11-05'); assert.match(tin.at(-1), /^📊/)
-  assert.equal((await chay(21, nhieu)).tong_ket, undefined); assert.equal(tin.length, 13)
+  assert.equal((await chay(20, nhieu)).tong_ket, '2026-11-05'); assert.equal(tongKetTin.length, 1); assert.match(tongKetTin[0], /^📊/)
+  assert.equal((await chay(21, nhieu)).tong_ket, undefined); assert.equal(tin.length, 12); assert.equal(tongKetTin.length, 1)   // tổng kết KHÔNG vào kênh báo đơn
+})
+
+test('tổng kết vào kênh riêng; kênh đó chặn bot (403/404) → gửi tạm kênh báo đơn + cảnh báo; lỗi khác → ném', async () => {
+  const goi = [], log = []
+  const gui = (loi) => async (_, kenh, s) => { goi.push(kenh); if (kenh === 'TK' && loi) throw new Error(`gửi Discord ${loi}: x`) }
+  await guiTongKetDiscord('x', '📊', { kenh: 'TK', duPhong: 'BD', gui: gui(null), canhBao: (m) => log.push(m) })
+  assert.deepEqual(goi, ['TK']); assert.equal(log.length, 0)
+  goi.length = 0
+  await guiTongKetDiscord('x', '📊', { kenh: 'TK', duPhong: 'BD', gui: gui(403), canhBao: (m) => log.push(m) })
+  assert.deepEqual(goi, ['TK', 'BD']); assert.match(log[0], /chặn bot/)
+  goi.length = 0
+  await assert.rejects(guiTongKetDiscord('x', '📊', { kenh: 'TK', duPhong: 'BD', gui: gui(500), canhBao: () => {} }), /500/)
+  assert.deepEqual(goi, ['TK'])
 })
 
 test('cùng mã nhưng KHÁC khách (đơn thử chiếm mã của đơn thật, ca 261105-U001 ngày 05/11) → vẫn báo; cùng khách → không báo lại', () => {

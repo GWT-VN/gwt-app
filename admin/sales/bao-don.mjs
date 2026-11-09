@@ -10,6 +10,8 @@ import { join } from 'node:path'
 // sang #chăm-sóc-khách-hàng (1484054530202271915).
 const KENH_KHO_TEST = '1566765911690575983'
 export const KENH_BAO_DON = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).bao_don_kenh || KENH_KHO_TEST } catch { return KENH_KHO_TEST } })()
+// Tin TỔNG KẾT doanh số 20:00 → kênh riêng (kho-nx.json tong_ket_kenh; 09/11/2026 Hiệp: #báo-cáo-doanh-thu). Chưa đặt → như báo đơn.
+export const KENH_TONG_KET = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).tong_ket_kenh || KENH_BAO_DON } catch { return KENH_BAO_DON } })()
 const SHEET_SALES = '1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk'
 const GID = { DON_POE: 638190233, DON_POU: 1711217276, DON_OTHERS: 1555361261, DON_TANG: 457279497 }
 const LOAI = { DON_POE: 'POE', DON_POU: 'POU', DON_OTHERS: 'Khác', DON_TANG: 'Đơn tặng' }
@@ -111,7 +113,7 @@ const FILE = join(homedir(), 'Bots', '.state', 'bao-don.json')
 const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^"|"$/g, '')])) : {})
 
 /** Một lượt: đọc đơn 60 ngày gần đây → báo từng đơn chưa báo; từ 20:00 gửi tổng kết ngày + tháng (một lần/ngày). */
-export async function baoDon({ token, ketNoi, gui = guiDiscord, bayGio = () => new Date(), gioTongKet = GIO_TONG_KET, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)), file = FILE } = {}) {
+export async function baoDon({ token, ketNoi, gui = guiDiscord, guiTongKet = guiTongKetDiscord, bayGio = () => new Date(), gioTongKet = GIO_TONG_KET, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)), file = FILE } = {}) {
   const luu = (o) => { const tam = `${file}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, file) }
   const tt = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
   const tuNgay = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)
@@ -133,17 +135,30 @@ export async function baoDon({ token, ketNoi, gui = guiDiscord, bayGio = () => n
   const gioVN = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now))
   let tongKetGui = false
   if (gioVN >= gioTongKet && tt.tong_ket_ngay !== homNay) {
-    await gui(token, tinTongKet(tongKet(ds, homNay), homNay))
+    await guiTongKet(token, tinTongKet(tongKet(ds, homNay), homNay))
     luu({ ...tt, da_bao: [...daBao], bao_khach: baoKhach, tong_ket_ngay: homNay }); tongKetGui = true
   }
   return { moi: moi.length, ...(tongKetGui ? { tong_ket: homNay } : {}) }
 }
 
-export async function guiDiscord(token, noiDung) {
-  const r = await fetch(`https://discord.com/api/v10/channels/${KENH_BAO_DON}/messages`, {
+export async function guiKenh(token, kenh, noiDung) {
+  const r = await fetch(`https://discord.com/api/v10/channels/${kenh}/messages`, {
     method: 'POST', headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
   if (!r.ok) throw new Error(`gửi Discord ${r.status}: ${(await r.text()).slice(0, 120)}`)
+}
+export const guiDiscord = (token, noiDung) => guiKenh(token, KENH_BAO_DON, noiDung)
+
+/**
+ * Gửi tin tổng kết vào kênh tổng kết. Kênh đó chặn bot (403 / 404 — chưa cấp quyền xem/gửi) → gửi TẠM vào kênh báo đơn kèm
+ * cảnh báo log, để không mất tin 20:00. Lỗi khác (mạng, 5xx) → ném lên như cũ (lượt sau thử lại).
+ */
+export async function guiTongKetDiscord(token, noiDung, { kenh = KENH_TONG_KET, duPhong = KENH_BAO_DON, gui = guiKenh, canhBao = console.error } = {}) {
+  try { await gui(token, kenh, noiDung) } catch (e) {
+    if (kenh === duPhong || !/Discord (403|404):/.test(String(e?.message))) throw e
+    canhBao(`Tổng kết doanh số: kênh ${kenh} chặn bot (${String(e.message).slice(0, 40)}) — gửi tạm kênh ${duPhong}. Cấp quyền Xem + Gửi tin cho bot ở kênh ${kenh}.`)
+    await gui(token, duPhong, noiDung)
+  }
 }
 
 /** Kết nối thật: role kho_bot_serial (cùng tài khoản DB app của bot), gọi hàm bot_ds_don. */
