@@ -407,3 +407,12 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
      bị chặn ghi tồn mã đó.
 - Test trên máy dev: `cd shopee && npm ci && node --test kho-db.test.mjs kho-sheet.test.mjs kho.test.mjs kho-phan-tich.test.mjs`
   (PGlite — Postgres trong Node; Sheets giả).
+
+## Sheet lỗi CTS20 ↔ ticket CSKH (từ 2026-11-09)
+- Code `admin/ticket/sheet-cts20.mjs` (test `admin/ticket/sheet-cts20.test.mjs`, SQL test `shopee/ticket-cts20.test.mjs`), chạy trong vòng
+  `admin/kho/nx-chay.mjs theo-doi` ~10 phút; cấu hình `kenh/ticket-sheet-cts20.json` (`bat`, `sheet`, `phut`, `tu`, `loai`, `mau`, `loai_bo_qua`);
+  trạng thái `~/Bots/.state/ticket-sheet-cts20.json`; log `Sheet CTS20:` trong `logs/com.gwt.bap.khonx.log` (chỉ số dòng / mã ticket).
+- Chạy tay: `source mac/env.sh && node admin/ticket/sheet-cts20.mjs chay-mot-lan [--thu]` (`--thu` = chỉ in việc sẽ làm).
+- Hai chiều ticket cần hàm DB: áp `db/ticket/bot-dong-bo-cts20.sql` trên GWT-SalesTracking (SQL Editor, dán cả file, Run; rollback ở đầu file).
+  Chưa áp → bot chỉ cập nhật Sheet và log một lần "chưa áp db/ticket/bot-dong-bo-cts20.sql — chỉ cập nhật Sheet".
+- Ô bot cần ghi mà có chữ gõ tay lạ → bot DỪNG lượt đó, log `loi`; sửa ô trên Sheet là lượt sau tự chạy tiếp.

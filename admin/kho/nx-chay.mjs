@@ -516,6 +516,25 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 globalThis.__ghiSheetLoi = loi
               }
             }
+            // Sheet lỗi CTS20 ↔ ticket CSKH (admin/ticket/sheet-cts20.mjs) — mỗi ~10 phút, bật bằng kenh/ticket-sheet-cts20.json bat.
+            if (Date.now() - (globalThis.__cts20Luc ?? 0) > 55e3) {
+              globalThis.__cts20Luc = Date.now()
+              try {
+                const C = await import('../ticket/sheet-cts20.mjs')
+                const k = await C.chayDinhKy()
+                if (k) {
+                  if (k.chua_ap_db && !globalThis.__cts20ChuaAp) console.log(new Date().toISOString(), 'Sheet CTS20:', C.CHUA_AP_DB)
+                  globalThis.__cts20ChuaAp = !!k.chua_ap_db
+                  const { chua_ap_db, ...gon } = k
+                  if (k.loi || k.viec.length || k.canh_bao.length) console.log(new Date().toISOString(), 'Sheet CTS20:', JSON.stringify(gon))
+                }
+                globalThis.__cts20Loi = null
+              } catch (e) {
+                const loi = String(e?.message ?? e).slice(0, 200)
+                if (loi !== globalThis.__cts20Loi) console.error(new Date().toISOString(), 'lỗi Sheet CTS20:', loi)
+                globalThis.__cts20Loi = loi
+              }
+            }
             const coViec = r.moi || r.sua || r.xoa || r.len_xanh || r.loi.length || r.sheet.ghi?.length || r.sheet.loi.length
             if (coViec) console.log(new Date().toISOString(), JSON.stringify(r))
           } catch (e) { console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300)) }

@@ -1,0 +1,13 @@
+{
+  "_help": "Đồng bộ hai chiều Sheet lỗi CTS20 (261026-CTS20 Updated Issues) ↔ ticket CSKH trên app (admin/ticket/sheet-cts20.mjs), chạy trong vòng bot kho ~10 phút (phut). Chưa áp db/ticket/bot-dong-bo-cts20.sql → chỉ cập nhật Sheet. Tắt: bat=false. Chạy tay: node admin/ticket/sheet-cts20.mjs chay-mot-lan [--thu]. Trạng thái: ~/Bots/.state/ticket-sheet-cts20.json (moc = lượt trước; xoá file → lượt sau đọc lại ticket từ 'tu').",
+  "bat": true,
+  "sheet": "1YblDwOrYfaNTFB0k_YGHsZbjwrulBNGdHcfjlczPZBY",
+  "phut": 10,
+  "tu": "2026-10-26",
+  "_tu": "Lần đầu có hàm DB: ticket CTS20 tạo / có ghi chú mới từ ngày này (Sheet cập nhật lần cuối 26/10/2026) mới được đưa lên Sheet.",
+  "loai": { "Rò nước đáy": "Rò rỉ nước" },
+  "mau": { "Rò nước đáy": "rò|rỉ|chảy|leak" },
+  "_loai": "loai: Loại lỗi trên Sheet → loại ticket trên app (không có trong bảng thì dùng nguyên chữ). mau: regex tìm ticket có sẵn cùng serial (theo loại hoặc mô tả) để nối thay vì tạo mới.",
+  "loai_bo_qua": ["Đăng ký bảo hành", "Hướng dẫn sử dụng", "Tra cứu thông tin", "Yêu cầu bảo trì", "Yêu cầu thay lõi lọc"],
+  "_loai_bo_qua": "Ticket máy CTS20 thuộc các loại này không phải báo lỗi → không thêm dòng lên Sheet."
+}
