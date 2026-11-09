@@ -405,3 +405,36 @@ test('sắp xếp một lần: chỉ các dòng có serial được chọn, ch�
   v[4][8] = '14/06: a\n15/06: b'
   assert.deepEqual(keHoachSapXep(docChiTiet(v), ['F00000266V9400030015']), [])
 })
+
+// ───── ticket thử / Cancel (09/11: TK-2609-001 là dữ liệu thử) ─────
+test('bo_qua_ticket: dòng mang mã đó không gửi ghi chú; ticket đó không thêm / cập nhật dòng; không dùng để so trùng; mã đó nằm trong "tranh" để DB không nối. Ticket Cancel không thêm dòng; dòng đã nối với ticket vừa Cancel giữ nguyên, báo một lần', async () => {
+  const ch = { ...CH, bo_qua_ticket: ['TK-2609-001'] }
+  assert.equal(boQuaTicket({ ticket_code: 'TK-2609-001', ticket_type: 'Rò rỉ nước' }, ch), true)
+  assert.equal(boQuaTicket({ ticket_code: 'TK-2609-002', ticket_type: 'Rò rỉ nước' }, ch), false)
+  const g = sheetGia(), goi = []
+  const t = g.tab['Chi tiết máy']
+  t[2][9] = 'Loại lỗi'; t[2][10] = 'Mã ticket'
+  for (const r of [3, 4, 5, 6]) t[r][9] = 'Rò nước đáy'
+  t[3][10] = 'TK-2609-001'; t[3][8] = '17/10: ghi chú thử'                         // dòng 4: ticket thử
+  t[4][10] = 'GWT-260033'                                                          // dòng 5: ticket sẽ thành Cancel
+  const doi = [
+    { ticket_code: 'TK-2609-001', serial: 'F00000266V9400030093', ticket_type: 'Rò rỉ nước', state: 'Open', created_at: '2026-05-08T02:00:00Z', ghi_chu: [{ noi_dung: 'thử mới', created_at: '2026-11-09T05:00:00Z' }] },
+    { ticket_code: 'GWT-260033', serial: 'F00000266V9400030015', ticket_type: 'Rò rỉ nước', state: 'Cancel', created_at: '2026-06-14T02:00:00Z', ghi_chu: [{ noi_dung: 'huỷ', created_at: '2026-11-09T05:00:00Z' }] },
+    { ticket_code: 'TK-2611-090', serial: 'F00000266V9400030047', ticket_type: 'Rò rỉ nước', state: 'Cancel', created_at: '2026-11-01T02:00:00Z', ghi_chu: [] },
+    // ticket thật cùng serial ±7 ngày với dòng của ticket thử → KHÔNG bị coi là trùng (dòng thử không tính) → được thêm
+    { ticket_code: 'TK-2605-050', serial: 'F00000266V9400030093', ticket_type: 'Rò rỉ nước', state: 'Open', created_at: '2026-05-09T02:00:00Z', ghi_chu: [{ noi_dung: 'KT kiểm tra', created_at: '2026-11-09T05:00:00Z' }] },
+  ]
+  const db = { coHam: async () => ({ co: true, v2: true, v3: false }), doc: async () => ({ luc: '2026-11-09T07:00:00Z', doi }),
+    ghi: async (p) => { goi.push(p); return { ticket_code: p.ticket_code ?? 'TK-X', moi: false, lien_ket: 'ma', them_ghi_chu: 0 } } }
+  const r1 = await chayCts20({ ch, api: g.api, db, homNay: '2026-11-09' })
+  assert.ok(!goi.some((p) => p.ticket_code === 'TK-2609-001'))
+  assert.ok(goi.every((p) => p.tranh.includes('TK-2609-001')))
+  const ct = docChiTiet(g.tab['Chi tiết máy'])
+  const ma = ct.dong.map((d) => d.ma)
+  assert.equal(ma.filter((x) => x === 'TK-2609-001').length, 1); assert.equal(ct.dong.find((d) => d.ma === 'TK-2609-001').huong, '17/10: ghi chú thử')
+  assert.ok(!ma.includes('TK-2611-090')); assert.ok(ma.includes('TK-2605-050'))
+  assert.equal(ct.dong.find((d) => d.ma === 'GWT-260033').huong, '8/11: Máy đổi tiếp tục chảy nước.')   // Cancel: giữ nguyên, không nối ghi chú
+  assert.equal(r1.kq.canh_bao.filter((x) => /GWT-260033.*Cancel/.test(x)).length, 1)
+  const r2 = await chayCts20({ ch, api: g.api, db, tt: { ...r1.tt, moc: undefined }, homNay: '2026-11-09' })
+  assert.equal(r2.kq.canh_bao.filter((x) => /GWT-260033.*Cancel/.test(x)).length, 0)  // chỉ báo một lần
+})

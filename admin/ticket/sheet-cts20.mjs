@@ -444,6 +444,7 @@ export function dongTuTicket(t, ch) {
 }
 /** Ticket nên bỏ qua khi đưa lên Sheet lỗi (ticket thử / loại không phải lỗi máy). */
 export const boQuaTicket = (t, ch) => String(t.description ?? '').startsWith('[THỬ') || (ch.loai_bo_qua ?? []).includes(t.ticket_type)
+  || (ch.bo_qua_ticket ?? []).includes(t.ticket_code)                     // ticket dữ liệu thử (cấu hình bo_qua_ticket)
 
 // ───────────── chạy một lượt ─────────────
 const VANG = { red: 1, green: 1, blue: 0 }
@@ -515,13 +516,14 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
     const moc = tt.moc ?? (ch.tu ? `${ch.tu}T00:00:00+07:00` : '1970-01-01T00:00:00Z')
     const r = await db.doc('1970-01-01T00:00:00Z', [])
     const ghiChuCua = new Map((r.doi ?? []).map((t) => [t.ticket_code, t.ghi_chu ?? []]))
+    const boQua = new Set(ch.bo_qua_ticket ?? [])
     const maTrenSheet = new Map(ct.dong.filter((d) => d.ma).map((d) => [d.ma, d.hang]))
     const oMa = []
     let chuaV2 = 0
     for (const d of ct.dong) {
-      if (!kiemSerial(d.serial).hop_le) continue
+      if (!kiemSerial(d.serial).hop_le || boQua.has(d.ma)) continue        // dòng của ticket thử: không gửi gì
       if (!v2 && !d.ma) { chuaV2++; continue }                            // bản 1 có thể tạo ticket trùng → chỉ đồng bộ dòng đã có mã
-      const p = goiGhiTicket(d, ch, [...maTrenSheet.keys()].filter((x) => x !== d.ma))
+      const p = goiGhiTicket(d, ch, [...new Set([...maTrenSheet.keys(), ...boQua])].filter((x) => x !== d.ma))
       p.cho_tao = v2
       if (d.ma) p.ghi_chu = locGhiChuGui(p.ghi_chu, ghiChuCua.get(d.ma) ?? [], tt.tu_app[d.ma] ?? [])
       if (v3) p.ghi_chu = ghiChuCoNgay(p.ghi_chu)                          // bản 3: created_at = ngày của ghi chú
@@ -531,6 +533,7 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
       const r = await db.ghi(p)
       if (r.loi === 'khong_tao') { kq.canh_bao.push(`dòng ${d.hang}: không có ticket cùng serial ±7 ngày, DB không cho tạo`); continue }
       if (r.loi) { kq.canh_bao.push(`dòng ${d.hang}: mã ${r.ticket_code} không có trên app`); continue }
+      if (boQua.has(r.ticket_code)) { kq.canh_bao.push(`dòng ${d.hang}: DB trả ticket bỏ qua ${r.ticket_code} — không ghi mã`); continue }
       if (r.moi) dem.tao++; else if (!d.ma) dem.noi++
       dem.ghi_chu_app += r.them_ghi_chu
       if (r.moi || !d.ma) kq.viec.push(`dòng ${d.hang} → ${r.ticket_code} (${r.lien_ket})`)
@@ -543,11 +546,17 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
     // ticket → Sheet: ticket tạo mới / có ghi chú mới từ mốc
     const doi = (r.doi ?? []).filter((t) => Date.parse(t.created_at) >= Date.parse(moc) || (t.ghi_chu ?? []).some((n) => Date.parse(n.created_at) >= Date.parse(moc)))
     const theoMa = new Map(ct.dong.filter((d) => d.ma).map((d) => [d.ma, d]))
+    const ctSo = { ...ct, dong: ct.dong.filter((d) => !boQua.has(d.ma)) }         // so trùng: bỏ dòng của ticket thử
+    tt.bao_huy ??= []
     const oNoi = [], moi = []
     const ghiNguon = (code, ds) => { tt.tu_app[code] = [...new Set([...(tt.tu_app[code] ?? []), ...ds.map((n) => chuanGhiChu(n.noi_dung)).filter(Boolean)])] }
     for (const t of doi) {
       if (boQuaTicket(t, ch)) continue
       const d = theoMa.get(t.ticket_code)
+      if (t.state === 'Cancel') {                                           // Cancel: không thêm dòng; dòng đã nối giữ nguyên, báo một lần
+        if (d && !tt.bao_huy.includes(t.ticket_code)) { kq.canh_bao.push(`${t.ticket_code} (dòng ${d.hang}) đã Cancel trên app — dòng giữ nguyên`); if (!thu) tt.bao_huy.push(t.ticket_code) }
+        continue
+      }
       if (d) {
         const them = ghiChuThieu(d.huong, t.ghi_chu, d.bao !== null ? isoTuSo(d.bao) : null)
         if (them.length) {
@@ -557,9 +566,9 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
         }
         continue
       }
-      const ca = dongCungCa(ct, t)
+      const ca = dongCungCa(ctSo, t)
       if (ca) { kq.canh_bao.push(`${t.ticket_code}: cùng serial, ngày tạo ±7 ngày với dòng ${ca.hang}${ca.ma ? ` (${ca.ma})` : ''} — ticket trùng ca, không thêm dòng`); continue }
-      const gan = dongGanTrung(ct, t.serial)
+      const gan = dongGanTrung(ctSo, t.serial)
       if (gan) { kq.canh_bao.push(`${t.ticket_code}: có thể trùng dòng ${gan.hang} (serial trên Sheet sai dạng, lệch ≤1 ký tự, chưa có mã ticket) — không thêm dòng`); continue }
       moi.push(t)
     }
