@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   kiemSerial, tachGhiChu, ghiChuDb, ghiChuThieu, dongSheetTuGhiChu, soTuIso, isoTuSo, ngayVN, docChiTiet, keHoachChiTiet, serialSai, viTriChen,
   cacThang, cacLoai, keHoachTanSuat, suaBieuDo, keHoachSongNgu, thoiGianChay, goiGhiTicket, dongTuTicket, boQuaTicket, khoangCach, chayCts20,
-  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong, dongGanTrung, chuanGhiChu, locGhiChuGui, dongCungCa,
+  CHUA_GHI_LOAI, LOAI_MAC_DINH, dauDong, dongGanTrung, chuanGhiChu, locGhiChuGui, dongCungCa, sapXepO, chenDongTheoNgay, ghiChuCoNgay, keHoachSapXep,
 } from './sheet-cts20.mjs'
 
 const CH = { bat: true, sheet: 'S', tu: '2026-10-26', loai: { 'Rò nước đáy': 'Rò rỉ nước' }, mau: { 'Rò nước đáy': 'rò|rỉ|chảy|leak' },
@@ -349,4 +349,59 @@ test('CHƯA có hàm v2 (DB chưa áp bot-dong-bo-cts20-v2.sql): KHÔNG gửi d�
   assert.deepEqual(goi.map((p) => p.ticket_code), ['GWT-260033'])
   assert.equal(goi[0].cho_tao, false)
   assert.ok(kq.canh_bao.some((x) => /v2/.test(x)))
+})
+
+// ───── ngày ghi chú (09/11: Hiệp nhờ sửa ngày) ─────
+test('dòng app → Sheet: "dd/mm" hai chữ số; thêm "/yyyy" khi khác năm báo lỗi (hoặc sớm hơn ngày báo lỗi quá 60 ngày)', () => {
+  assert.equal(dongSheetTuGhiChu({ noi_dung: '7/10/2026: Mang máy về', created_at: '2026-11-09T01:00:00Z' }, '2026-09-14'), '07/10: Mang máy về')
+  assert.equal(dongSheetTuGhiChu({ noi_dung: 'gọi lại', created_at: '2027-01-05T01:00:00Z' }, '2026-12-20'), '05/01/2027: gọi lại')
+  assert.equal(dongSheetTuGhiChu({ noi_dung: '01/03/2026: mua máy', created_at: '2026-11-09T01:00:00Z' }, '2026-06-14'), '01/03/2026: mua máy')
+  assert.deepEqual(ghiChuThieu('', [{ noi_dung: '7/10/2026: x', created_at: '2026-11-09T01:00:00Z' }], '2026-09-14'), ['07/10: x'])
+})
+
+test('sắp xếp ô "Hướng xử lý" theo ngày: không đổi chữ dòng nào; dòng không ngày đi theo dòng có ngày đứng trước; dòng không ngày ở đầu giữ ở đầu', () => {
+  assert.equal(sapXepO('8/11: Máy đổi tiếp tục chảy nước.\n14/06: KT gọi hướng dẫn\n15/06: Gọi lại khách\n16/09: Đăng ký máy đổi', '2026-06-14'),
+    '14/06: KT gọi hướng dẫn\n15/06: Gọi lại khách\n16/09: Đăng ký máy đổi\n8/11: Máy đổi tiếp tục chảy nước.')
+  assert.equal(sapXepO('7/10: Mang máy về\n16/10: Sơn gel\n20/10: Chảy nước đục\nHẹn khách chậm nhất 26/12 sẽ sửa\n16/09: [Nhập từ file] a\n16/09: Đã tạo hồ sơ', '2026-09-14'),
+    '16/09: [Nhập từ file] a\n16/09: Đã tạo hồ sơ\n7/10: Mang máy về\n16/10: Sơn gel\n20/10: Chảy nước đục\nHẹn khách chậm nhất 26/12 sẽ sửa')
+  assert.equal(sapXepO('Ghi chú đầu\n20/10: b\n05/10: a', '2026-09-01'), 'Ghi chú đầu\n05/10: a\n20/10: b')
+  assert.equal(sapXepO('05/01/2027: c\n20/12: b', '2026-12-10'), '20/12: b\n05/01/2027: c')
+  assert.equal(sapXepO('', '2026-09-01'), '')
+})
+
+test('chèn dòng mới đúng chỗ theo ngày giữa các dòng có sẵn (dòng cũ giữ nguyên thứ tự và chữ)', () => {
+  assert.equal(chenDongTheoNgay('7/10: a\n20/10: c\nHẹn khách', ['16/10: b', '16/09: z', '02/11: d'], '2026-09-14'), '16/09: z\n7/10: a\n16/10: b\n20/10: c\nHẹn khách\n02/11: d')
+  assert.equal(chenDongTheoNgay('8/11: x\n14/06: y', ['15/06: z'], '2026-06-14'), '8/11: x\n14/06: y\n15/06: z')   // ô cũ chưa sắp → không tự đảo dòng cũ
+  assert.equal(chenDongTheoNgay('', ['15/06: z'], '2026-06-14'), '15/06: z')
+  assert.equal(chenDongTheoNgay('Ghi chú đầu', ['15/06: z'], '2026-06-14'), 'Ghi chú đầu\n15/06: z')
+})
+
+test('ghi chú gửi app (v3): đối tượng { noi_dung, ngay } — ngày lấy từ đầu nội dung', () => {
+  assert.deepEqual(ghiChuCoNgay(['07/10/2026: Mang máy về', 'không ngày']), [{ noi_dung: '07/10/2026: Mang máy về', ngay: '2026-10-07' }, { noi_dung: 'không ngày', ngay: null }])
+})
+
+test('DB v3: gửi ghi chú dạng đối tượng có ngày; v2 vẫn gửi chuỗi', async () => {
+  for (const [v3, kieu] of [[true, 'object'], [false, 'string']]) {
+    const g = sheetGia(), goi = []
+    g.tab['Chi tiết máy'][2][9] = 'Loại lỗi'; g.tab['Chi tiết máy'][2][10] = 'Mã ticket'
+    for (const r of [3, 4, 5, 6]) g.tab['Chi tiết máy'][r][9] = 'Rò nước đáy'
+    g.tab['Chi tiết máy'][4][10] = 'GWT-260033'
+    const db = { coHam: async () => ({ co: true, v2: true, v3 }), doc: async () => ({ luc: '2026-11-09T07:00:00Z', doi: [] }),
+      ghi: async (p) => { goi.push(p); return { ticket_code: p.ticket_code ?? 'TK-X', moi: false, lien_ket: 'ma', them_ghi_chu: 0 } } }
+    await chayCts20({ ch: CH, api: g.api, db, homNay: '2026-11-09' })
+    const p = goi.find((x) => x.ticket_code === 'GWT-260033')
+    assert.equal(typeof p.ghi_chu[0], kieu)
+    if (v3) assert.deepEqual(p.ghi_chu, [{ noi_dung: '08/11/2026: Máy đổi tiếp tục chảy nước.', ngay: '2026-11-08' }])
+  }
+})
+
+test('sắp xếp một lần: chỉ các dòng có serial được chọn, chỉ ô đổi; giữ đủ các dòng chữ (đổi chỗ, không đổi chữ)', () => {
+  const v = chiTiet()
+  v[4][8] = '8/11: Máy đổi tiếp tục chảy nước.\n14/06: KT gọi\n15/06: gọi lại'
+  v[3][8] = '20/10: b\n05/10: a'                                                 // dòng không được chọn → không đụng
+  const k = keHoachSapXep(docChiTiet(v), ['F00000266V9400030015', 'F00000266V9400030093'.replace('93', '99')])
+  assert.deepEqual(k, [{ hang: 5, cot: 8, cu: v[4][8], moi: '14/06: KT gọi\n15/06: gọi lại\n8/11: Máy đổi tiếp tục chảy nước.' }])
+  assert.deepEqual(keHoachSapXep(docChiTiet(v), ['F00000266V9400030093']), [{ hang: 4, cot: 8, cu: '20/10: b\n05/10: a', moi: '05/10: a\n20/10: b' }])
+  v[4][8] = '14/06: a\n15/06: b'
+  assert.deepEqual(keHoachSapXep(docChiTiet(v), ['F00000266V9400030015']), [])
 })

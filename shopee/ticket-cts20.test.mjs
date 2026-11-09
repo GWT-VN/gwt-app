@@ -169,3 +169,44 @@ test('v2: mã ticket trên Sheet vẫn ưu tiên; khoá dòng đã tạo vẫn d
   assert.equal((await ghi(d, P2())).ticket_code, 'GWT-260033')
   await d.exec('reset role; set role anon'); await assert.rejects(ghi(d, P2()), /permission denied/)
 })
+
+// ───── v3 (db/ticket/bot-dong-bo-cts20-v3.sql): ghi chú có ngày → created_at = ngày đó 09:00 VN; sửa một lần ghi chú bot ghi ngày 09/11 ─────
+const SQL3 = readFileSync(new URL('../db/ticket/bot-dong-bo-cts20-v3.sql', import.meta.url), 'utf8')
+async function db3(truoc = '') {
+  const d = await db2()
+  if (truoc) await d.exec(truoc)
+  await d.exec(SQL3)
+  return d
+}
+const vnLuc = async (d, ma) => (await d.query(`select noi_dung, to_char(created_at at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') l from ticket_note where ticket_code = $1 order by created_at, noi_dung`, [ma])).rows.map((x) => [x.l, x.noi_dung])
+
+test('v3: ghi chú đối tượng có ngày → created_at = ngày đó 09:00 VN, đúng thứ tự; không ngày → giờ hiện tại; chuỗi (kiểu cũ) vẫn nhận; so trùng chuẩn hoá', async () => {
+  const d = await db3()
+  assert.equal((await d.query('select bot_dong_bo_cts20_phien_ban() v')).rows[0].v, 3)
+  const r = await ghi(d, P2({ ghi_chu: [{ noi_dung: '07/10/2026: Mang máy về', ngay: '2026-10-07' }, { noi_dung: '07/10/2026: Báo khách', ngay: '2026-10-07' },
+    { noi_dung: 'không ngày', ngay: null }, '20/10/2026: chuỗi kiểu cũ', { noi_dung: '16/09: [nhập từ file tổng hợp CTS20] ngày báo lỗi 14/06/2026. Nước chảy.', ngay: '2026-09-16' }] }))
+  assert.equal(r.them_ghi_chu, 4); assert.equal(r.phien_ban, 3)
+  const l = await vnLuc(d, 'GWT-260033')
+  assert.deepEqual(l.slice(0, 3), [['2026-09-16 11:55', '[Nhập từ file tổng hợp CTS20] Ngày báo lỗi 14/06/2026. Nước chảy'], ['2026-10-07 09:00', '07/10/2026: Mang máy về'], ['2026-10-07 09:00', '07/10/2026: Báo khách']])
+  const t = (await d.query(`select noi_dung from ticket_note where ticket_code = 'GWT-260033' and noi_dung like '07/10%' order by created_at`)).rows.map((x) => x.noi_dung)
+  assert.deepEqual(t, ['07/10/2026: Mang máy về', '07/10/2026: Báo khách'])
+  assert.ok(l.some(([, n]) => n === 'không ngày') && l.some(([, n]) => n === '20/10/2026: chuỗi kiểu cũ'))
+})
+
+test('v3: SỬA MỘT LẦN — ghi chú "Sheet CTS20" ghi ngày 09/11 mà nội dung bắt đầu dd/mm/yyyy → created_at = ngày đó 09:00 VN; chạy lại không đổi; không đụng ghi chú khác', async () => {
+  const truoc = `insert into ticket_note (ticket_code, noi_dung, tac_gia, created_at) values
+    ('GWT-260033', '07/10/2026: Mang máy về', 'Sheet CTS20', '2026-11-09 14:12:01.1+07'),
+    ('GWT-260033', '16/10/2026: Sơn gel', 'Sheet CTS20', '2026-11-09 14:12:01.2+07'),
+    ('GWT-260033', '09/11/2026: hôm nay', 'Sheet CTS20', '2026-11-09 14:12:01.3+07'),
+    ('GWT-260033', 'không ngày', 'Sheet CTS20', '2026-11-09 14:12:01.4+07'),
+    ('GWT-260033', '07/10/2026: người gõ', 'Hiền', '2026-11-09 14:12:01.5+07'),
+    ('GWT-260033', '01/10/2026: hôm khác', 'Sheet CTS20', '2026-11-08 10:00+07')`
+  const d = await db3(truoc)
+  const l = Object.fromEntries((await vnLuc(d, 'GWT-260033')).map(([a, b]) => [b, a]))
+  assert.equal(l['07/10/2026: Mang máy về'], '2026-10-07 09:00'); assert.equal(l['16/10/2026: Sơn gel'], '2026-10-16 09:00')
+  assert.equal(l['09/11/2026: hôm nay'], '2026-11-09 14:12'); assert.equal(l['không ngày'], '2026-11-09 14:12')
+  assert.equal(l['07/10/2026: người gõ'], '2026-11-09 14:12'); assert.equal(l['01/10/2026: hôm khác'], '2026-11-08 10:00')
+  const t1 = (await d.query(`select created_at from ticket_note order by noi_dung`)).rows
+  await d.exec(SQL3)
+  assert.deepEqual((await d.query(`select created_at from ticket_note order by noi_dung`)).rows, t1)
+})

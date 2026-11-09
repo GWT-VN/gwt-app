@@ -107,12 +107,58 @@ export function locGhiChuGui(gui, tren = [], tuApp = []) {
   const bo = new Set([...tren.map((n) => chuanGhiChu(n.noi_dung)), ...tuApp])
   return gui.filter((g) => { const c = chuanGhiChu(g); if (!c || bo.has(c)) return false; bo.add(c); return true })
 }
-/** Ghi chú trên app → một dòng trên Sheet "dd/mm: …" (ngày trong nội dung, không có thì ngày tạo ghi chú giờ VN). */
-export function dongSheetTuGhiChu(n) {
-  const m = String(n.noi_dung).match(RE_NGAY)
-  if (m) { const ngay = ngayCuaMuc(m, ngayVN(n.created_at)); if (ngay) return `${ddmm(ngay)}: ${String(n.noi_dung).slice(m[0].length).trim()}` }
-  return `${ddmm(ngayVN(n.created_at))}: ${String(n.noi_dung).trim()}`
+/** Ngày → nhãn dòng trên Sheet: "dd/mm" hai chữ số; thêm "/yyyy" khi khác năm của ngày báo lỗi, hoặc sớm hơn ngày báo lỗi quá 60 ngày
+ *  (đọc lại "dd/mm" không năm sẽ bị hiểu là năm sau — xem ngayCuaMuc). */
+const nhanNgay = (ngay, ngayGoc) => {
+  if (!ngayGoc) return ddmm(ngay)
+  const khacNam = ngay.slice(0, 4) !== ngayGoc.slice(0, 4) || Date.parse(ngay) < Date.parse(ngayGoc) - 60 * 864e5
+  return khacNam ? ddmmyyyy(ngay) : ddmm(ngay)
 }
+/** Ngày của ghi chú trên app: ngày đầu nội dung, không có thì ngày tạo (giờ VN). */
+const ngayGhiChuApp = (n) => {
+  const m = String(n.noi_dung).match(RE_NGAY), ngay = m ? ngayCuaMuc(m, ngayVN(n.created_at)) : null
+  return ngay ? { ngay, chu: String(n.noi_dung).slice(m[0].length).trim() } : { ngay: ngayVN(n.created_at), chu: String(n.noi_dung).trim() }
+}
+/** Ghi chú trên app → một dòng trên Sheet "dd/mm: …" (ngayGoc = ngày báo lỗi của dòng, để biết khi nào ghi thêm năm). */
+export function dongSheetTuGhiChu(n, ngayGoc = null) {
+  const { ngay, chu: c } = ngayGhiChuApp(n)
+  return `${nhanNgay(ngay, ngayGoc)}: ${c}`
+}
+/** Ngày của một dòng trên Sheet ("dd/mm: …", "dd/mm/yyyy: …"); không phải dòng có ngày → null. */
+const ngayDong = (dong, ngayGoc) => { const m = String(dong).trim().match(RE_NGAY); return m ? ngayCuaMuc(m, ngayGoc) : null }
+/** Ô → các khối: mỗi khối = một dòng có ngày + các dòng không ngày ngay sau nó; dòng không ngày ở đầu ô = khối đầu (ngay null). */
+function khoiO(o, ngayGoc) {
+  const khoi = []
+  for (const dong of String(o ?? '').replace(/\s+$/, '').split('\n')) {
+    if (dong === '' && !khoi.length) continue
+    const ngay = ngayDong(dong, ngayGoc)
+    if (ngay || !khoi.length) khoi.push({ ngay, dong: [dong] }); else khoi.at(-1).dong.push(dong)
+  }
+  return khoi
+}
+const noiKhoi = (khoi) => khoi.flatMap((k) => k.dong).join('\n')
+/** Sắp lại ô theo ngày (ổn định): KHÔNG đổi chữ dòng nào; dòng không ngày đi theo dòng có ngày trước nó; khối đầu không ngày giữ ở đầu. */
+export function sapXepO(o, ngayGoc) {
+  const khoi = khoiO(o, ngayGoc)
+  const dau = khoi[0] && !khoi[0].ngay ? [khoi.shift()] : []
+  return noiKhoi([...dau, ...khoi.map((k, i) => ({ ...k, i })).sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : a.i - b.i))])
+}
+/** Chèn các dòng mới (đã có nhãn ngày) vào ô: mỗi dòng đặt NGAY SAU khối cuối cùng có ngày ≤ ngày của nó (không có → đầu ô, sau khối
+ *  đầu không ngày; dòng không ngày → cuối ô). Dòng cũ giữ nguyên chữ và thứ tự. */
+export function chenDongTheoNgay(o, moi, ngayGoc) {
+  const khoi = khoiO(o, ngayGoc)
+  for (const m of moi) {
+    const ngay = ngayDong(String(m).split('\n')[0], ngayGoc), k = { ngay, dong: [m] }
+    if (!ngay) { khoi.push(k); continue }
+    let vt = -1
+    khoi.forEach((x, i) => { if (x.ngay && x.ngay <= ngay) vt = i })
+    if (vt < 0) vt = khoi[0] && !khoi[0].ngay ? 0 : -1
+    khoi.splice(vt + 1, 0, k)
+  }
+  return noiKhoi(khoi)
+}
+/** Ghi chú gửi DB bản 3: "dd/mm/yyyy: …" → { noi_dung, ngay } (ngày đầu nội dung; không có → null). */
+export const ghiChuCoNgay = (ds) => ds.map((g) => { const m = String(g).match(RE_NGAY); return { noi_dung: g, ngay: m ? ngayCuaMuc(m, null) : null } })
 /** Ghi chú trên app chưa có trong ô "Hướng xử lý" → các dòng cần NỐI THÊM (chữ cũ giữ nguyên). */
 export function ghiChuThieu(o, ghiChu, ngayGoc = null) {
   const co = new Set(tachGhiChu(o, ngayGoc).map((x) => chuanGhiChu(x.noi_dung))), ca = chuanGhiChu(String(o ?? '').replace(/\n/g, ' '))
@@ -120,7 +166,7 @@ export function ghiChuThieu(o, ghiChu, ngayGoc = null) {
   for (const n of ghiChu ?? []) {
     const c = chuanGhiChu(n.noi_dung)
     if (!c || co.has(c) || ca.includes(c)) continue
-    co.add(c); ra.push(dongSheetTuGhiChu(n))
+    co.add(c); ra.push(dongSheetTuGhiChu(n, ngayGoc))
   }
   return ra
 }
@@ -394,7 +440,7 @@ export function dongTuTicket(t, ch) {
   const bao = soTuIso(ngayVN(t.created_at))
   const moTa = String(t.description ?? '').split('\n').filter((x) => !/^\s*\[Bot\]/.test(x)).join('\n').trim()
   return { bao, gia_tri: { khach: t.ten_khach ?? '', serial: t.serial ?? '', mua: t.install_date ? soTuIso(String(t.install_date).slice(0, 10)) : '', bao,
-    tinh_trang: moTa, huong: (t.ghi_chu ?? []).map(dongSheetTuGhiChu).join('\n'), loai: loaiSheet(t.ticket_type, ch), ma: t.ticket_code } }
+    tinh_trang: moTa, huong: chenDongTheoNgay('', (t.ghi_chu ?? []).map((n) => dongSheetTuGhiChu(n, isoTuSo(bao))), isoTuSo(bao)), loai: loaiSheet(t.ticket_type, ch), ma: t.ticket_code } }
 }
 /** Ticket nên bỏ qua khi đưa lên Sheet lỗi (ticket thử / loại không phải lỗi máy). */
 export const boQuaTicket = (t, ch) => String(t.description ?? '').startsWith('[THỬ') || (ch.loai_bo_qua ?? []).includes(t.ticket_type)
@@ -456,9 +502,9 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
   else ct = { ...ct, cot: kh.cot, dong: ct.dong.map((d) => (kh.dien_loai && !d.loai ? { ...d, loai: LOAI_MAC_DINH } : d)) }   // chạy thử: coi như đã ghi
 
   // 2) + 3) đồng bộ với ticket trên app
-  let coHam = false, v2 = false
+  let coHam = false, v2 = false, v3 = false
   if (db) {
-    try { const h = await db.coHam(); coHam = typeof h === 'object' ? !!h?.co : !!h; v2 = typeof h === 'object' ? !!h?.v2 : false }
+    try { const h = await db.coHam(); coHam = typeof h === 'object' ? !!h?.co : !!h; v2 = typeof h === 'object' ? !!h?.v2 : false; v3 = v2 && !!h?.v3 }
     catch (e) { kq.canh_bao.push(`DB: ${String(e.message).slice(0, 120)}`) }
   }
   if (!coHam) kq.chua_ap_db = true
@@ -478,6 +524,7 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
       const p = goiGhiTicket(d, ch, [...maTrenSheet.keys()].filter((x) => x !== d.ma))
       p.cho_tao = v2
       if (d.ma) p.ghi_chu = locGhiChuGui(p.ghi_chu, ghiChuCua.get(d.ma) ?? [], tt.tu_app[d.ma] ?? [])
+      if (v3) p.ghi_chu = ghiChuCoNgay(p.ghi_chu)                          // bản 3: created_at = ngày của ghi chú
       const dau = dauDong(p)
       if (d.ma && tt.dau[p.khoa] === dau) continue                       // dòng không đổi từ lượt trước
       if (thu) { kq.viec.push(`[thử] nối ticket dòng ${d.hang}${d.ma ? ` (${d.ma})` : ''}, gửi ${p.ghi_chu.length} ghi chú`); continue }
@@ -504,8 +551,9 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
       if (d) {
         const them = ghiChuThieu(d.huong, t.ghi_chu, d.bao !== null ? isoTuSo(d.bao) : null)
         if (them.length) {
-          oNoi.push([d.hang, ct.cot.huong, [d.huong.replace(/\s+$/, ''), ...them].filter(Boolean).join('\n')]); dem.ghi_chu_sheet += them.length
-          if (!thu) ghiNguon(t.ticket_code, (t.ghi_chu ?? []).filter((n) => them.includes(dongSheetTuGhiChu(n))))
+          const goc = d.bao !== null ? isoTuSo(d.bao) : null
+          oNoi.push([d.hang, ct.cot.huong, chenDongTheoNgay(d.huong, them, goc)]); dem.ghi_chu_sheet += them.length
+          if (!thu) ghiNguon(t.ticket_code, (t.ghi_chu ?? []).filter((n) => them.includes(dongSheetTuGhiChu(n, goc))))
         }
         continue
       }
@@ -607,6 +655,20 @@ export async function chayCts20({ ch, api, db = null, tt = {}, homNay = ngayVN(n
   return { kq, tt }
 }
 
+/** Sắp lại một lần ô "Hướng xử lý" theo ngày cho các dòng có serial được chọn → [{ hang, cot, cu, moi }] (chỉ ô đổi; kiểm đủ dòng chữ). */
+export function keHoachSapXep(ct, serials) {
+  const chon = new Set(serials.map((x) => kiemSerial(x).serial))
+  const ra = []
+  for (const d of ct.dong) {
+    if (!chon.has(kiemSerial(d.serial).serial) || !d.huong.trim()) continue
+    const moi = sapXepO(d.huong, d.bao !== null ? isoTuSo(d.bao) : null)
+    const a = d.huong.replace(/\s+$/, '').split('\n').filter((x) => x !== '').sort(), b = moi.split('\n').filter((x) => x !== '').sort()
+    if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`dòng ${d.hang}: sắp xếp làm đổi chữ — dừng`)
+    if (moi !== d.huong.replace(/\s+$/, '')) ra.push({ hang: d.hang, cot: ct.cot.huong, cu: d.huong, moi })
+  }
+  return ra
+}
+
 // ───────────── kết nối thật + vòng định kỳ ─────────────
 const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((x) => [x[1], x[2].trim().replace(/^"|"$/g, '')])) : {})
 
@@ -630,9 +692,13 @@ export async function ketNoiCts20() {
   const q = async (sql, a) => { const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect(); try { return (await c.query(sql, a)).rows } finally { await c.end() } }
   return {
     // co = có hàm bản 1; v2 = đã áp bot-dong-bo-cts20-v2.sql (nối ±7 ngày, so ghi chú chuẩn hoá) — chỉ khi đó bot mới cho tạo ticket.
-    coHam: async () => (await q(`select to_regprocedure('public.bot_dong_bo_cts20_doc(timestamptz,text[])') is not null
-      and to_regprocedure('public.bot_dong_bo_cts20_ghi(jsonb)') is not null as co,
-      to_regprocedure('public.bot_dong_bo_cts20_phien_ban()') is not null as v2`))[0],
+    // v3 = bot_dong_bo_cts20_phien_ban() ≥ 3 (bot-dong-bo-cts20-v3.sql: ghi chú có ngày → created_at đúng ngày).
+    coHam: async () => {
+      const h = (await q(`select to_regprocedure('public.bot_dong_bo_cts20_doc(timestamptz,text[])') is not null
+        and to_regprocedure('public.bot_dong_bo_cts20_ghi(jsonb)') is not null as co,
+        to_regprocedure('public.bot_dong_bo_cts20_phien_ban()') is not null as v2`))[0]
+      return { ...h, v3: h.v2 ? (await q('select public.bot_dong_bo_cts20_phien_ban() v'))[0].v >= 3 : false }
+    },
     doc: async (tu, serials) => (await q('select bot_dong_bo_cts20_doc($1, $2) r', [tu, serials]))[0].r,
     // Ghi phải mở giao dịch READ WRITE: role của bot mặc định read-only (09/11: "cannot execute INSERT in a read-only transaction").
     ghi: async (p) => {
@@ -663,7 +729,24 @@ export async function chayDinhKy({ ch = cauHinhCts20(), ketNoi = globalThis } = 
 
 if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) {
   const [viec, ...a] = process.argv.slice(2)
-  if (viec !== 'chay-mot-lan') { console.error('dùng: node admin/ticket/sheet-cts20.mjs chay-mot-lan [--thu] [--khong-db]'); process.exit(2) }
+  if (viec === 'sap-xep-huong') {
+    // MỘT LẦN (09/11/2026): sắp lại theo ngày ô "Hướng xử lý" các dòng có serial cho trước. Sao lưu ô cũ vào file --sao trước khi ghi.
+    const ch = cauHinhCts20(), thu = a.includes('--thu'), sao = a.includes('--sao') ? a[a.indexOf('--sao') + 1] : null
+    const serials = a.filter((x, i) => !x.startsWith('--') && a[i - 1] !== '--sao')
+    ;(async () => {
+      const api = await sheetsApiCts20()
+      const v = (await api.spreadsheets.values.get({ spreadsheetId: ch.sheet, range: `'${TAB_CT}'!A1:Z`, valueRenderOption: 'FORMULA' })).data.values ?? []
+      const ct = docChiTiet(v); if (ct.loi) throw new Error(ct.loi)
+      const k = keHoachSapXep(ct, serials)
+      console.log(JSON.stringify(k.map((x) => ({ o: `${cotChu(x.cot)}${x.hang}`, so_dong: x.moi.split('\n').length })), null, 1))
+      if (thu || !k.length) return
+      if (!sao) throw new Error('thiếu --sao <file> (sao lưu ô cũ trước khi ghi)')
+      writeFileSync(sao, JSON.stringify({ luc: new Date().toISOString(), sheet: ch.sheet, tab: TAB_CT, o: k.map((x) => ({ o: `${cotChu(x.cot)}${x.hang}`, cu: x.cu, moi: x.moi })) }, null, 1))
+      await api.spreadsheets.values.batchUpdate({ spreadsheetId: ch.sheet, requestBody: { valueInputOption: 'RAW', data: k.map((x) => ({ range: `'${TAB_CT}'!${cotChu(x.cot)}${x.hang}`, values: [[x.moi]] })) } })
+      console.log(`đã sắp ${k.length} ô; sao lưu: ${sao}`)
+    })().catch((e) => { console.error(String(e?.message ?? e)); process.exit(1) })
+  } else if (viec !== 'chay-mot-lan') { console.error('dùng: node admin/ticket/sheet-cts20.mjs chay-mot-lan [--thu] [--khong-db] | sap-xep-huong <serial…> [--thu] --sao <file>'); process.exit(2) }
+  else {
   const ch = cauHinhCts20(), thu = a.includes('--thu')
   if (!ch.sheet) { console.error('kenh/ticket-sheet-cts20.json thiếu "sheet"'); process.exit(2) }
   ;(async () => {
@@ -674,4 +757,5 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     console.log(JSON.stringify(kq, null, 1))
     if (!thu && !kq.loi) luuTT(tt)
   })().catch((e) => { console.error(String(e?.message ?? e).replace(/(key|token|secret)["'=:\s]+[^\s"',}]+/gi, '$1=***')); process.exit(1) })
+  }
 }

@@ -418,3 +418,7 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Ô bot cần ghi mà có chữ gõ tay lạ → bot DỪNG lượt đó, log `loi`; sửa ô trên Sheet là lượt sau tự chạy tiếp.
 - Bản 2 `db/ticket/bot-dong-bo-cts20-v2.sql` (áp sau bản 1): nối ticket cùng serial ±7 ngày mọi loại / trạng thái, so ghi chú chuẩn hoá.
   Bot thấy hàm `bot_dong_bo_cts20_phien_ban()` mới cho tạo ticket; chưa có → chỉ đồng bộ dòng đã có "Mã ticket".
+- Bản 3 `db/ticket/bot-dong-bo-cts20-v3.sql` (áp sau bản 2): ghi chú có ngày → created_at = ngày đó 09:00 VN; cuối file có câu sửa MỘT LẦN
+  ngày các ghi chú bot đã ghi 09/11. Bot thấy `bot_dong_bo_cts20_phien_ban()` = 3 mới gửi ghi chú dạng { noi_dung, ngay }.
+- Dòng thêm vào ô "Hướng xử lý" đặt đúng chỗ theo ngày ("dd/mm", thêm "/yyyy" khi khác năm báo lỗi). Sắp lại tay một lần:
+  `node admin/ticket/sheet-cts20.mjs sap-xep-huong <serial…> [--thu] --sao <file sao lưu>` (chỉ đổi chỗ dòng, không đổi chữ).
