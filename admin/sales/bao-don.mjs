@@ -112,33 +112,78 @@ export function tinTongKet(kq, ngay) {
 const FILE = join(homedir(), 'Bots', '.state', 'bao-don.json')
 const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^"|"$/g, '')])) : {})
 
-/** Một lượt: đọc đơn 60 ngày gần đây → báo từng đơn chưa báo; từ 20:00 gửi tổng kết ngày + tháng (một lần/ngày). */
-export async function baoDon({ token, ketNoi, gui = guiDiscord, guiTongKet = guiTongKetDiscord, bayGio = () => new Date(), gioTongKet = GIO_TONG_KET, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)), file = FILE } = {}) {
-  const luu = (o) => { const tam = `${file}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, file) }
+// Chờ đơn nhập xong (10/11/2026 Hiệp: đơn 261110-E001 bị báo lúc chị Hiền đang nhập dở → 151,6tr thay vì 230,9tr, "? ×0").
+// Đơn chỉ báo khi "ký" (tiền | số dòng | sản phẩm) đứng yên ON_DINH_MS và không còn dòng dở; dở mãi quá CHO_TOI_DA_MS → vẫn báo.
+export const ON_DINH_MS = 10 * 60e3
+export const CHO_TOI_DA_MS = 60 * 60e3
+/** Chữ ký nội dung đơn: đổi tiền / số dòng / sản phẩm → ký đổi. */
+export const kyDon = (d) => `${Math.round(Number(d.tong_vat) || 0)}|${d.so_dong ?? ''}|${d.san_pham ?? ''}`
+/** Đơn còn dòng nhập dở: dòng chưa có tên/mã SP ("? ×…") hoặc số lượng 0 ("×0"). */
+export const donDo = (d) => !d.san_pham || /(^|, )\? ×|×0(?=,|$)/.test(d.san_pham)
+/** Cập nhật mốc chờ của một đơn theo ký hiện tại: ký giữ nguyên → giữ mốc; ký đổi → mốc yên mới, giữ mốc thấy lần đầu. */
+export const mocCho = (cu, d, nowIso) => (cu?.ky === kyDon(d) ? cu : { ky: kyDon(d), tu: nowIso, dau: cu?.dau ?? nowIso })
+/** Đã đủ để báo / sửa: ký yên ≥ ON_DINH_MS, và hết dòng dở (hoặc đã chờ ≥ CHO_TOI_DA_MS kể từ lần đầu thấy). */
+export const duBao = (moc, d, nowMs, { onDinh = ON_DINH_MS, toiDa = CHO_TOI_DA_MS } = {}) =>
+  moc.ky === kyDon(d) && nowMs - Date.parse(moc.tu) >= onDinh && (!donDo(d) || nowMs - Date.parse(moc.dau) >= toiDa)
+
+/**
+ * Một lượt: đọc đơn 60 ngày gần đây → báo từng đơn chưa báo KHI ĐÃ NHẬP XONG (duBao); đơn đã báo mà sau đó đổi tiền /
+ * sản phẩm → SỬA lại tin cũ (nhớ id tin trong `tin`); từ 20:00 gửi tổng kết ngày + tháng (một lần/ngày).
+ */
+export async function baoDon({ token, ketNoi, gui = guiDiscord, sua = suaDiscord, guiTongKet = guiTongKetDiscord, bayGio = () => new Date(), gioTongKet = GIO_TONG_KET, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)), file = FILE, kenhBao = KENH_BAO_DON, canhBao = console.error } = {}) {
   const tt = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
   const tuNgay = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)
   const ds = await ketNoi(tuNgay)
-  const daBao = new Set(tt?.da_bao ?? []), baoKhach = { ...(tt?.bao_khach ?? {}) }
-  const moi = donCanBao(ds, daBao, baoKhach)
   if (!tt) {
-    luu({ khoi_tao: new Date().toISOString(), da_bao: ds.map((d) => d.order_code), bao_khach: Object.fromEntries(ds.map((d) => [d.order_code, tenKhach(d.customer_name)])) })
+    const o = { khoi_tao: new Date().toISOString(), da_bao: ds.map((d) => d.order_code), bao_khach: Object.fromEntries(ds.map((d) => [d.order_code, tenKhach(d.customer_name)])) }
+    const tam = `${file}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, file)
     return { moi: 0, khoi_tao: ds.length }
   }
-  // Mỗi đơn một tin (bỏ tin gộp 05/11/2026). Ghi nhớ NGAY sau mỗi tin — lỗi giữa chừng không báo lại tin đã gửi.
-  for (const [i, d] of moi.entries()) {
+  const now = bayGio(), nowMs = now.getTime(), nowIso = now.toISOString()
+  const daBao = new Set(tt.da_bao ?? []), baoKhach = { ...(tt.bao_khach ?? {}) }, tin = { ...(tt.tin ?? {}) }
+  const choCu = tt.cho ?? {}, choMoi = {}
+  const luu = (them = {}) => { const tam = `${file}.tam`; writeFileSync(tam, JSON.stringify({ ...tt, da_bao: [...daBao], bao_khach: baoKhach, tin, cho: choMoi, ...them })); renameSync(tam, file) }
+
+  // 1) Đơn mới: chỉ báo khi đã đủ. Mỗi đơn một tin; ghi nhớ NGAY sau mỗi tin — lỗi giữa chừng không báo lại tin đã gửi.
+  const moi = donCanBao(ds, daBao, baoKhach)
+  const san = []
+  for (const d of moi) { const m = mocCho(choCu[d.order_code], d, nowIso); if (duBao(m, d, nowMs)) san.push(d); else choMoi[d.order_code] = m }
+  for (const [i, d] of san.entries()) {
     if (i) await cho(CACH_TIN_MS)
-    await gui(token, tinBaoDon(d)); daBao.add(d.order_code); baoKhach[d.order_code] = tenKhach(d.customer_name)
-    luu({ ...tt, da_bao: [...daBao], bao_khach: baoKhach })
+    const id = await gui(token, tinBaoDon(d)); daBao.add(d.order_code); baoKhach[d.order_code] = tenKhach(d.customer_name)
+    if (id) tin[d.order_code] = { id: String(id), kenh: kenhBao, ky: kyDon(d) }
+    luu()
   }
-  // Tổng kết cuối ngày: từ GIO_TONG_KET giờ VN, mỗi ngày một lần.
-  const now = bayGio(), homNay = isoVN(now)
+
+  // 2) Đơn đã báo mà nội dung đổi (nhập tiếp / sửa trên Sheet): sửa tin cũ khi bản mới đã yên. Cùng cách chọn bản như donCanBao.
+  const theoMa = new Map()
+  for (const d of ds) { const cu = theoMa.get(d.order_code); if (!cu || (d.nguon === 'app' && cu.nguon !== 'app')) theoMa.set(d.order_code, d) }
+  let daSua = 0
+  for (const [ma, t] of Object.entries(tin)) {
+    const d = theoMa.get(ma)
+    if (!d) { delete tin[ma]; continue }                                   // ra khỏi cửa sổ 60 ngày → thôi theo dõi
+    if (san.includes(d) || kyDon(d) === t.ky || baoKhach[ma] !== tenKhach(d.customer_name)) continue
+    const khoa = `sua:${ma}`, m = mocCho(choCu[khoa], d, nowIso)
+    if (!duBao(m, d, nowMs)) { choMoi[khoa] = m; continue }
+    try {
+      await sua(token, t.kenh, t.id, `${tinBaoDon(d)}\n-# ✏️ đã cập nhật ${gio(nowIso)}`)
+      tin[ma] = { ...t, ky: kyDon(d) }; daSua++
+    } catch (e) {
+      if (/Discord 404:/.test(String(e?.message))) delete tin[ma]           // tin đã bị xoá → thôi
+      else { choMoi[khoa] = m; canhBao(`Sửa tin báo đơn ${ma}: ${String(e?.message ?? e).slice(0, 120)}`) }
+    }
+  }
+  luu()
+
+  // 3) Tổng kết cuối ngày: từ GIO_TONG_KET giờ VN, mỗi ngày một lần.
+  const homNay = isoVN(now)
   const gioVN = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now))
   let tongKetGui = false
   if (gioVN >= gioTongKet && tt.tong_ket_ngay !== homNay) {
     await guiTongKet(token, tinTongKet(tongKet(ds, homNay), homNay))
-    luu({ ...tt, da_bao: [...daBao], bao_khach: baoKhach, tong_ket_ngay: homNay }); tongKetGui = true
+    tt.tong_ket_ngay = homNay; luu(); tongKetGui = true
   }
-  return { moi: moi.length, ...(tongKetGui ? { tong_ket: homNay } : {}) }
+  return { moi: san.length, cho: Object.keys(choMoi).filter((k) => !k.startsWith('sua:')).length, ...(daSua ? { sua: daSua } : {}), ...(tongKetGui ? { tong_ket: homNay } : {}) }
 }
 
 export async function guiKenh(token, kenh, noiDung) {
@@ -146,8 +191,17 @@ export async function guiKenh(token, kenh, noiDung) {
     method: 'POST', headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
   if (!r.ok) throw new Error(`gửi Discord ${r.status}: ${(await r.text()).slice(0, 120)}`)
+  try { return (await r.json()).id } catch { return undefined }
 }
 export const guiDiscord = (token, noiDung) => guiKenh(token, KENH_BAO_DON, noiDung)
+
+/** Sửa tin bot đã gửi (chỉ tin của chính bot). Lỗi → ném "Discord <mã>:" (404 = tin đã bị xoá). */
+export async function suaDiscord(token, kenh, id, noiDung) {
+  const r = await fetch(`https://discord.com/api/v10/channels/${kenh}/messages/${id}`, {
+    method: 'PATCH', headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
+  if (!r.ok) throw new Error(`sửa tin Discord ${r.status}: ${(await r.text()).slice(0, 120)}`)
+}
 
 /**
  * Gửi tin tổng kết vào kênh tổng kết. Kênh đó chặn bot (403 / 404 — chưa cấp quyền xem/gửi) → gửi TẠM vào kênh báo đơn kèm

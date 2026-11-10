@@ -487,14 +487,14 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 }
               } catch (e) { console.error(new Date().toISOString(), 'lỗi ticket:', String(e?.message ?? e).slice(0, 200)) }
             }
-            // Báo đơn mới vào #báo-cáo-doanh-thu (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat.
+            // Báo đơn mới vào #báo-cáo-doanh-thu (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat. Chờ đơn nhập xong (yên 10 phút) mới báo; đơn đổi sau khi báo → sửa tin cũ.
             if (cauHinhNX().baoDon && Date.now() - (globalThis.__baoDonLuc ?? 0) > 55e3) {
               globalThis.__baoDonLuc = Date.now()
               try {
                 const { baoDon, ketNoiThat } = await import('../sales/bao-don.mjs')
                 globalThis.__ketNoiDon ??= await ketNoiThat()
                 const b = await baoDon({ token: env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN, ketNoi: globalThis.__ketNoiDon })
-                if (b.moi || b.khoi_tao) console.log(new Date().toISOString(), 'báo đơn:', JSON.stringify(b))
+                if (b.moi || b.khoi_tao || b.sua) console.log(new Date().toISOString(), 'báo đơn:', JSON.stringify(b))
               } catch (e) { console.error(new Date().toISOString(), 'lỗi báo đơn:', String(e?.message ?? e).slice(0, 200)) }
             }
             // Đơn nhập trên app → ghi về Google Sheet Sales (admin/sales/ghi-sheet.mjs) — mỗi ~60 giây, bật bằng kenh/don-app-sheet.json bat.
