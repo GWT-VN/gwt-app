@@ -1,10 +1,10 @@
 // Báo đơn mới vào Discord (admin/sales/bao-don.mjs): chọn đơn chưa báo, soạn tin, lần đầu chỉ ghi nhớ.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { donCanBao, tinBaoDon, tongKet, tinTongKet, baoDon, guiTongKetDiscord } from './bao-don.mjs'
+import { donCanBao, tinBaoDon, tongKet, tinTongKet, baoDon, guiTongKetDiscord, donDo, kyDon } from './bao-don.mjs'
 
 const D = (ma, nguon = 'sheet', x = {}) => ({ order_code: ma, nguon, source_tab: 'DON_POU', order_date: '2026-11-04', channel: 'Ecom', channel_detail: 'Shopee',
   customer_name: 'Chị A', province: 'Hà Nội', so_dong: 2, tong_vat: 7290000, san_pham: 'CTD50NG ×1', nguoi_tao: null, tao_luc: '2026-11-04T09:00:00Z',
@@ -47,15 +47,17 @@ test('tổng kết: ngày + tháng, Sheet thắng app, bỏ Huỷ/Hoàn hàng, g
   assert.match(s, /• Ecom: 12\.000\.000đ \(2 đơn\)/)
 })
 
-test('lượt chạy: mỗi đơn một tin (không gộp); tổng kết chỉ sau 20:00, một lần mỗi ngày', async () => {
+test('lượt chạy: mỗi đơn một tin (không gộp), báo khi đơn đã yên 10 phút; tổng kết chỉ sau 20:00, một lần mỗi ngày', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
   const tin = [], tongKetTin = [], ds = [D('A')]
-  const chay = (gio, them = []) => baoDon({ token: 'x', ketNoi: async () => [...ds, ...them], gui: async (_, s) => tin.push(s),
+  const chay = (gio, them = [], phut = 30) => baoDon({ token: 'x', ketNoi: async () => [...ds, ...them], gui: async (_, s) => tin.push(s),
     guiTongKet: async (_, s) => tongKetTin.push(s), file, cho: async () => {},
-    bayGio: () => new Date(`2026-11-05T${String(gio - 7).padStart(2, '0')}:30:00Z`) })
+    bayGio: () => new Date(`2026-11-05T${String(gio - 7).padStart(2, '0')}:${String(phut).padStart(2, '0')}:00Z`) })
   assert.equal((await chay(10)).khoi_tao, 1); assert.equal(tin.length, 0)
   const nhieu = Array.from({ length: 12 }, (_, i) => D(`M${i}`))
-  assert.equal((await chay(10, nhieu)).moi, 12); assert.equal(tin.length, 12); assert.ok(tin.every((t) => t.startsWith('🆕')))
+  assert.deepEqual(await chay(10, nhieu), { moi: 0, cho: 12 }); assert.equal(tin.length, 0)        // vừa thấy → chờ
+  assert.equal((await chay(10, nhieu, 39)).moi, 0)                                                   // mới 9 phút
+  assert.equal((await chay(10, nhieu, 40)).moi, 12); assert.equal(tin.length, 12); assert.ok(tin.every((t) => t.startsWith('🆕')))
   assert.equal((await chay(19, nhieu)).tong_ket, undefined)
   assert.equal((await chay(20, nhieu)).tong_ket, '2026-11-05'); assert.equal(tongKetTin.length, 1); assert.match(tongKetTin[0], /^📊/)
   assert.equal((await chay(21, nhieu)).tong_ket, undefined); assert.equal(tin.length, 12); assert.equal(tongKetTin.length, 1)   // tổng kết KHÔNG vào kênh báo đơn
@@ -84,11 +86,58 @@ test('cùng mã nhưng KHÁC khách (đơn thử chiếm mã của đơn thật,
 test('lượt chạy: nhớ tên khách theo mã; mã bị đơn khác dùng lại thì báo đơn mới', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
   const tin = []
-  let ds = [D('Z0')]
-  const chay = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => tin.push(s), file, cho: async () => {}, bayGio: () => new Date('2026-11-05T03:00:00Z') })
+  let ds = [D('Z0')], phut = 0
+  const chay = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => tin.push(s), file, cho: async () => {}, bayGio: () => new Date(Date.UTC(2026, 10, 5, 3, phut)) })
+  const hai = async () => { await chay(); phut += 10; await chay(); phut += 10 }   // thấy rồi chờ 10 phút
   await chay()                                                       // lần đầu: chỉ ghi nhớ
-  ds = [D('Z0'), D('X1', 'app', { customer_name: 'Khách Thử Bot' })]; await chay(); assert.equal(tin.length, 1)
-  ds = [D('Z0'), D('X1', 'sheet', { customer_name: 'Công ty NVC', tong_vat: 151821600 })]; await chay()
+  ds = [D('Z0'), D('X1', 'app', { customer_name: 'Khách Thử Bot' })]; await hai(); assert.equal(tin.length, 1)
+  ds = [D('Z0'), D('X1', 'sheet', { customer_name: 'Công ty NVC', tong_vat: 151821600 })]; await hai()
   assert.equal(tin.length, 2); assert.match(tin[1], /Công ty NVC/)
-  await chay(); assert.equal(tin.length, 2)                          // đã báo bản mới → không báo lại
+  await hai(); assert.equal(tin.length, 2)                           // đã báo bản mới → không báo lại
+})
+
+test('dòng dở: "? ×0" / "×0" / chưa có SP là dở; đủ thì không', () => {
+  assert.ok(donDo({ san_pham: 'WH30A ECO ×1, Vissoft ×100, ? ×0, ? ×0' }))
+  assert.ok(donDo({ san_pham: 'WH30A ×0' })); assert.ok(donDo({ san_pham: '' })); assert.ok(donDo({ san_pham: '? ×1' }))
+  assert.ok(!donDo({ san_pham: 'WH30A ECO ×1, Muối ×100' })); assert.ok(!donDo({ san_pham: 'Lõi ×10, Bình ×20' }))
+  assert.notEqual(kyDon(D('A', 'sheet', { tong_vat: 1 })), kyDon(D('A', 'sheet', { tong_vat: 2 })))
+})
+
+test('ca 261110-E001: đang nhập dở thì CHƯA báo; nhập xong + yên 10 phút → báo đủ 230,9tr; dở mãi quá 60 phút → vẫn báo', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
+  const tin = []
+  let ds = [D('Z0')], phut = 0
+  const chay = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => { tin.push(s); return `m${tin.length}` }, sua: async () => assert.fail('không sửa'), file, cho: async () => {}, bayGio: () => new Date(Date.UTC(2026, 10, 10, 7, phut)) })
+  await chay()
+  const E = (tien, sp, so) => D('261110-E001', 'sheet', { source_tab: 'DON_POE', tong_vat: tien, san_pham: sp, so_dong: so })
+  ds = [D('Z0'), E(151600000, 'WH30A ECO ×1, Vissoft ×100, ? ×0, ? ×0', 4)]
+  await chay(); phut = 15; assert.equal((await chay()).moi, 0)        // yên 15 phút nhưng còn dòng dở → chờ
+  ds = [D('Z0'), E(230920000, 'WH30A ECO ×1, Vissoft ×100, Tủ inox ×1, PALM 2000L ×1, DN810 ×2, Lắp đặt ×1', 6)]
+  phut = 16; assert.equal((await chay()).moi, 0)                       // vừa nhập xong → bắt đầu đếm yên
+  phut = 26; assert.equal((await chay()).moi, 1); assert.match(tin[0], /230\.920\.000đ/); assert.ok(!tin[0].includes('? ×0'))
+  const file2 = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json'); const tin2 = []; phut = 0; ds = [D('Z0')]
+  const chay2 = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => tin2.push(s), file: file2, cho: async () => {}, bayGio: () => new Date(Date.UTC(2026, 10, 10, 7, phut)) })
+  await chay2(); ds = [D('Z0'), E(5e6, 'Dịch vụ ×1, ? ×0', 2)]; await chay2()
+  phut = 59; assert.equal((await chay2()).moi, 0); phut = 60; assert.equal((await chay2()).moi, 1)
+})
+
+test('đơn đã báo rồi đổi tiền/SP → sửa đúng tin cũ khi bản mới yên 10 phút, kèm "đã cập nhật"; không đổi thì không sửa; tin bị xoá (404) → thôi theo dõi', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'bd-')), 'bao-don.json')
+  const gui = [], sua = []
+  let ds = [D('Z0')], phut = 0, loiSua = null
+  const chay = () => baoDon({ token: 'x', ketNoi: async () => ds, gui: async (_, s) => { gui.push(s); return '999' },
+    sua: async (_, kenh, id, s) => { if (loiSua) throw new Error(loiSua); sua.push([kenh, id, s]) }, kenhBao: 'KB', file, cho: async () => {}, canhBao: () => {},
+    bayGio: () => new Date(Date.UTC(2026, 10, 10, 7, phut)) })
+  await chay()
+  ds = [D('Z0'), D('N1', 'sheet', { tong_vat: 1e6, san_pham: 'A ×1' })]; await chay(); phut = 10; await chay()
+  assert.equal(gui.length, 1); assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).tin.N1.id, '999')
+  phut = 30; await chay(); assert.equal(sua.length, 0)                 // không đổi → không sửa
+  ds = [D('Z0'), D('N1', 'sheet', { tong_vat: 3e6, san_pham: 'A ×1, B ×2', so_dong: 2 })]
+  phut = 31; await chay(); assert.equal(sua.length, 0)                 // vừa đổi → chờ yên
+  phut = 41; const r = await chay(); assert.equal(r.sua, 1); assert.equal(gui.length, 1)
+  assert.deepEqual(sua[0].slice(0, 2), ['KB', '999']); assert.match(sua[0][2], /3\.000\.000đ[\s\S]*A ×1, B ×2[\s\S]*-# ✏️ đã cập nhật lúc 14:41$/)
+  phut = 50; await chay(); assert.equal(sua.length, 1)                 // đã sửa bản này → thôi
+  ds = [D('Z0'), D('N1', 'sheet', { tong_vat: 4e6, san_pham: 'A ×1, B ×3', so_dong: 2 })]; loiSua = 'sửa tin Discord 404: Unknown Message'
+  phut = 51; await chay(); phut = 61; await chay()
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).tin.N1, undefined)
 })

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, lstatSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { snowflakeTu, thayMention, chiaTin, cuaSo, mo, thuTin, guiBan, docKetQua, canChay } from './nhom-cv.mjs'
+import { snowflakeTu, thayMention, chiaTin, cuaSo, mo, thuTin, guiBan, docKetQua, canChay, kenhNghe } from './nhom-cv.mjs'
 
 const CH = { guild: 'G', kenh: [{ id: '1600000000000000011', ten: 'sales-pou' }, { id: '1600000000000000012', ten: 'lắp-đặt-poe' }],
   them_doc_bao: [{ id: '1600000000000000019', ten: 'tùng-hiệp' }], nguoi: { hiep: '111', dung: '222' }, che_do: 'test', gio: [8, 17] }
@@ -57,6 +57,17 @@ test('mo: access.json nghe đủ kênh (requireMention, allowFrom người gọi
   writeFileSync(join(goc, '1600000000000000012', 'tasklist.md'), 'giữ')
   mo({ chung, goc, nguoiGoi: ['9'] }, CH) // chạy lại: không xoá tasklist cũ
   assert.equal(readFileSync(join(goc, '1600000000000000012', 'tasklist.md'), 'utf8'), 'giữ')
+})
+
+test('nghe_kenh: phiên chỉ nghe kênh được chọn (access + CLAUDE.md); không đặt / rỗng → nghe đủ', () => {
+  const nha = mkdtempSync(join(tmpdir(), 'nhomcv-'))
+  const chung = join(nha, 'channels', 'discord'); mkdirSync(chung, { recursive: true })
+  writeFileSync(join(chung, '.env'), 'x\n'); writeFileSync(join(chung, 'access.json'), '{}')
+  const goc = join(nha, 'bap-kenh', 'nhom-cv'), ch = { ...CH, nghe_kenh: ['1600000000000000012'] }
+  mo({ chung, goc, nguoiGoi: ['9'] }, ch)
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(nha, 'channels', 'discord-nhom-cv', 'access.json'), 'utf8')).groups), ['1600000000000000012'])
+  const md = readFileSync(join(goc, 'CLAUDE.md'), 'utf8'); assert.match(md, /nghe 1 kênh/); assert.ok(!md.includes('sales-pou'))
+  assert.equal(kenhNghe(CH).length, 2); assert.equal(kenhNghe({ ...CH, nghe_kenh: [] }).length, 2)
 })
 
 test('thuTin: đọc tin sau mốc ở mọi kênh + thread đang mở của các kênh đó, bỏ kênh 403, ghi kèm tên kênh', async () => {

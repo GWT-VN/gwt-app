@@ -1,6 +1,8 @@
 {
   "_help": "Phiên NHÓM công việc (kenh/nhom-cv.mjs): MỘT phiên Bắp nghe mọi kênh trong `kenh` (trả lời khi @Bắp, tasklist/nhớ riêng từng kênh) + tin nhắn riêng 8h/17h cho Hiệp và anh Dũng. `them_doc_bao`: kênh chỉ đọc cho bản tin riêng (phiên không nghe). nghe_bat: false = CHƯA chạy phiên nghe kênh (chỉ có tin riêng). che_do \"test\" = cả hai bản chỉ gửi Hiệp; \"that\" = mỗi người bản của mình. Sửa xong: node kenh/nhom-cv.mjs mo rồi tmux kill-session -t =nhomcv (tự mở lại). Mọi kênh ở đây phải có trong ~/Bots/bap-kenh/bo-qua.txt (không mở phiên riêng).",
-  "nghe_bat": false,
+  "nghe_bat": true,
+  "nghe_kenh": ["1517122864766124122"],
+  "_nghe_kenh": "10/11/2026 Hiệp duyệt: phiên nhóm CHỈ nghe các kênh này (Bắp trả lời doanh số ở #báo-cáo-doanh-thu); mở dần thêm kênh khác. Bỏ khoá / để [] = nghe đủ `kenh`. Tin riêng 8h/17h vẫn đọc đủ `kenh`.",
   "guild": "1484009253831315456",
   "kenh": [
     {
