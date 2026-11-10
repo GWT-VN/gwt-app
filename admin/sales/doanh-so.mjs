@@ -40,13 +40,26 @@ export function doanhSo(ds, tu, den) {
 }
 
 /** Tin trả về cho Bắp (Bắp tự trình bày lại; giữ khoảng ngày để không nhầm "tháng này" / "hôm nay"). */
+/** Tiêu đề theo khoảng: một ngày · cả tháng / tháng đến hôm nay · khoảng tuỳ ý. */
+export function tieuDe(tu, den, homNay) {
+  const [y, m] = tu.split('-'), cuoiThang = new Date(Date.UTC(+y, +m, 0)).toISOString().slice(0, 10)
+  if (tu === den) return `Doanh số ngày ${vn(tu)}`
+  if (tu.endsWith('-01') && den.slice(0, 7) === tu.slice(0, 7) && (den === cuoiThang || den === homNay))
+    return `Doanh số tháng ${m}/${y}${den === cuoiThang ? '' : ` · tính đến ${vn(den).slice(0, 5)}`}`
+  return `Doanh số ${vn(tu).slice(0, tu.slice(0, 4) === den.slice(0, 4) ? 5 : 10)} → ${vn(den)}`
+}
+
+/** Tin Discord dựng sẵn — Bắp gửi NGUYÊN VĂN. Tổng nổi bật; từng nhóm một dòng: tên · tiền · số đơn · tỷ trọng. */
 export function tinDoanhSo(kq, tu, den, homNay) {
-  const dong = (m) => [...m.entries()].sort((a, b) => b[1].tien - a[1].tien).map(([k, x]) => `   • ${k}: ${tien(x.tien)} (${x.so} đơn)`)
+  const pt = (x) => { const p = kq.tien ? (x / kq.tien) * 100 : 0; return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%` }
+  const nhom = (tieu, m) => [`**${tieu}**`, ...[...m.entries()].sort((a, b) => b[1].tien - a[1].tien)
+    .map(([k, x]) => `> ${k} · **${tien(x.tien)}** · ${x.so} đơn · \`${pt(x.tien)}\``)]
   return [
-    `Doanh số ${vn(tu)} → ${vn(den)} (hôm nay ${vn(homNay)}):`,
-    `**${tien(kq.tien)}** · ${kq.so} đơn${kq.huy ? ` · ${kq.huy} đơn huỷ/hoàn (không tính)` : ''}`,
-    ...(kq.so ? ['Theo kênh bán:', ...dong(kq.kenh), 'Theo loại đơn:', ...dong(kq.loai)] : ['   • Chưa có đơn nào trong khoảng này']),
-    'Ghi chú: gồm VAT · đơn Sheet Sales + app · bỏ đơn Huỷ / Hoàn hàng · ngày theo "Ngày nhận đơn" · cùng cách tính tin tổng kết 20:00.',
+    `📊 **${tieuDe(tu, den, homNay)}**`,
+    `# ${tien(kq.tien)}`,
+    `🧾 ${kq.so} đơn${kq.huy ? ` · ${kq.huy} đơn huỷ/hoàn không tính` : ''}`,
+    ...(kq.so ? ['', ...nhom('🛍️ Theo kênh bán', kq.kenh), '', ...nhom('📦 Theo loại đơn', kq.loai)] : ['', 'Chưa có đơn nào trong khoảng này.']),
+    '-# Gồm VAT · bỏ đơn huỷ/hoàn · theo Ngày nhận đơn · cùng cách tính tin tổng kết 20:00',
   ].join('\n')
 }
 
@@ -75,7 +88,7 @@ export async function traDoanhSo(a, { duoc, api, ketNoi, homNay = () => isoVN(ne
   if (k.loi) return chu(k.loi, true)
   try {
     const ds = await ketNoi(k.tu)
-    return chu(tinDoanhSo(doanhSo(ds, k.tu, k.den), k.tu, k.den, hn))
+    return chu(`GỬI NGUYÊN VĂN khối dưới đây bằng reply (không sửa số, không đổi định dạng):\n\n${tinDoanhSo(doanhSo(ds, k.tu, k.den), k.tu, k.den, hn)}`)
   } catch (e) {
     return chu(`Chưa tra được doanh số (${String(e?.message ?? e).slice(0, 80)}). Trả lời: "Chưa tra được doanh số, thử lại sau nhé", không đoán số.`, true)
   }

@@ -1,7 +1,7 @@
 // Bắp trả lời "doanh số …" (admin/sales/doanh-so.mjs): cùng cách tính với tổng kết 20:00, chỉ ở kênh được phép.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { doanhSo, tinDoanhSo, khoangNgay, traDoanhSo } from './doanh-so.mjs'
+import { doanhSo, tinDoanhSo, khoangNgay, traDoanhSo, tieuDe } from './doanh-so.mjs'
 import { tongKet } from './bao-don.mjs'
 
 const D = (ma, nguon = 'sheet', x = {}) => ({ order_code: ma, nguon, source_tab: 'DON_POU', order_date: '2026-11-04', channel: 'Ecom',
@@ -25,14 +25,24 @@ test('khoảng ngày: Sheet thắng app, bỏ Huỷ/Hoàn, gom theo kênh + lo�
   assert.deepEqual([doanhSo(DS, '2026-10-31', '2026-10-31').tien, doanhSo(DS, '2026-11-02', '2026-11-04').so], [7e6, 0])
 })
 
-test('tin trả lời: khoảng ngày rõ ràng, tiền VN, không lộ tên khách', () => {
+test('tin trả lời: tiêu đề theo khoảng, tổng nổi bật, từng nhóm có tỷ trọng; không lộ tên khách', () => {
   const s = tinDoanhSo(doanhSo(DS, '2026-11-01', '2026-11-10'), '2026-11-01', '2026-11-10', '2026-11-10')
-  assert.match(s, /01\/11\/2026 → 10\/11\/2026/)
-  assert.match(s, /\*\*10\.000\.000đ\*\* · 3 đơn · 1 đơn huỷ\/hoàn \(không tính\)/)
-  assert.match(s, /Trực tiếp: 5\.000\.000đ \(1 đơn\)/)
-  assert.match(s, /POE: 5\.000\.000đ/)
-  assert.ok(!s.includes('Chị A'))
-  assert.match(tinDoanhSo(doanhSo([], '2026-11-01', '2026-11-01'), '2026-11-01', '2026-11-01', '2026-11-10'), /Chưa có đơn nào/)
+  const d = s.split('\n')
+  assert.equal(d[0], '📊 **Doanh số tháng 11/2026 · tính đến 10/11**')
+  assert.equal(d[1], '# 10.000.000đ')
+  assert.equal(d[2], '🧾 3 đơn · 1 đơn huỷ/hoàn không tính')
+  assert.ok(d.includes('> Trực tiếp · **5.000.000đ** · 1 đơn · `50%`'))
+  assert.ok(d.includes('> POU · **5.000.000đ** · 2 đơn · `50%`'))
+  assert.match(d.at(-1), /^-# Gồm VAT/)
+  assert.ok(!s.includes('Chị A')); assert.ok(!s.includes('—'))
+  assert.match(tinDoanhSo(doanhSo([], '2026-11-01', '2026-11-01'), '2026-11-01', '2026-11-01', '2026-11-10'), /Doanh số ngày 01\/11\/2026[\s\S]*Chưa có đơn nào/)
+})
+
+test('tiêu đề: cả tháng, một ngày, khoảng trong năm, khoảng qua năm', () => {
+  assert.equal(tieuDe('2026-10-01', '2026-10-31', '2026-11-10'), 'Doanh số tháng 10/2026')
+  assert.equal(tieuDe('2026-11-09', '2026-11-09', '2026-11-10'), 'Doanh số ngày 09/11/2026')
+  assert.equal(tieuDe('2026-11-02', '2026-11-08', '2026-11-10'), 'Doanh số 02/11 → 08/11/2026')
+  assert.equal(tieuDe('2025-12-15', '2026-01-10', '2026-11-10'), 'Doanh số 15/12/2025 → 10/01/2026')
 })
 
 test('khoảng ngày mặc định = đầu tháng → hôm nay; sai dạng / đảo ngược / quá 400 ngày → lỗi; đến tương lai → cắt về hôm nay', () => {

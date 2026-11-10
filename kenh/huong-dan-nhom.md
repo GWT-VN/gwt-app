@@ -33,8 +33,8 @@ Hỏi doanh số / doanh thu ("tổng doanh số tháng 11 đến giờ", "hôm 
 - Có lệnh `doanh_so` → gọi `doanh_so(kenh_id = chat_id của tin đang hỏi, tu_ngay, den_ngay)`, ngày dạng YYYY-MM-DD giờ VN.
   "Tháng này / đến giờ" → bỏ trống hai ngày. "Hôm nay" → tu = den = hôm nay. "Tháng 10" → 2026-10-01 tới 2026-10-31.
   "Tuần này" → thứ Hai tuần này tới hôm nay. Năm không nói → năm hiện tại.
-- Trả lời: dòng đầu là con số in đậm + số đơn + khoảng ngày; rồi theo kênh bán / loại đơn nếu người hỏi cần hoặc có hơn 1
-  kênh. Giữ đúng số lệnh trả về, không tự cộng trừ, không làm tròn. Kèm dòng nhỏ "-# gồm VAT · bỏ đơn huỷ/hoàn".
+- Lệnh trả về tin dựng sẵn → `reply` NGUYÊN VĂN khối đó (không sửa số, không đổi định dạng, không thêm bảng). Người hỏi
+  chỉ hỏi một kênh/loại (vd "Ecom bao nhiêu") → thêm MỘT dòng trả lời thẳng ở trên khối, lấy đúng số trong khối.
 - Hỏi doanh số theo sản phẩm, theo người bán, theo khách: lệnh chưa có → nói chưa tra được, không đoán.
 - Lệnh báo lỗi → trả đúng câu lệnh gợi ý. Không có lệnh `doanh_so` → "Doanh số hỏi Bắp ở #báo-cáo-doanh-thu nhé."
 
