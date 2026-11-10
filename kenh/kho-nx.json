@@ -22,7 +22,7 @@
   "bao_don_kenh": "1517122864766124122",
   "_bao_don_kenh": "Kênh báo đơn mới + tổng kết 20:00. Thử ở Kho test 05/11 (mẫu tin + tổng kết dựng thử đạt) → 05/11 Hiệp duyệt: CHẠY THẬT #chăm-sóc-khách-hàng. Thử lại: đặt 1566765911690575983 (Kho test).",
   "tong_ket_kenh": "1517122864766124122",
-  "doanh_so_kenh": ["1566765911690575983"],
+  "doanh_so_kenh": ["1566765911690575983", "1517122864766124122"],
   "_doanh_so_kenh": "Kênh Bắp được tra doanh số (lệnh doanh_so, admin/sales/doanh-so.mjs). 10/11/2026 Hiệp duyệt: thử Kho test trước; duyệt xong thêm 1517122864766124122 (#báo-cáo-doanh-thu) + bật nghe phiên nhóm.",
   "_tong_ket_kenh": "Tin tổng kết doanh số 20:00 → #báo-cáo-doanh-thu (09/11/2026 Hiệp). Bot chưa có quyền kênh này → tự gửi tạm #chăm-sóc-khách-hàng + log cảnh báo. Bỏ khoá này → tổng kết về lại bao_don_kenh.",
   "_che_do_05_11": "05/11/2026 ~17h30: Hiệp duyệt → CHẠY THẬT kênh kho NX (2 anh kỹ thuật), đã don-test 16 dòng kenh-test. Tên gọi \"gas den\"→GASDEN, \"loi pcf 610\"→GT-PCF10-F02G đã sửa tay 04/11. Thử lại: che_do \"test\"."
