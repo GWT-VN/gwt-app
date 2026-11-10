@@ -35,7 +35,7 @@ test('đúng 6 lệnh, khớp đúng các mcp__kenh__* được mở trong kenh/
   assert.deepEqual(lenh, ['doc_lich_su_kenh', 'doc_tai_lieu', 'ghi_nho', 'luu_tasklist', 'so_lieu_may', 'tim_tri_thuc'])
   const mo = JSON.parse(readFileSync(join(GOC, 'kenh', 'bot-settings.json'), 'utf8')).permissions.allow
     .filter((x) => x.startsWith('mcp__kenh__')).map((x) => x.slice('mcp__kenh__'.length)).sort()
-  assert.deepEqual(mo, [...lenh, 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang', ...KHO_LENH].sort())
+  assert.deepEqual(mo, [...lenh, 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang', 'doanh_so', ...KHO_LENH].sort())
 })
 
 test('gift tools exist only in the gift channel and route typed arguments to its writer', async () => {
@@ -159,4 +159,27 @@ test('nhóm: kenh_id là thread → ghi vào kênh cha; thread của kênh ngoà
   assert.ok(!(await goiLenh('luu_tasklist', { kenh_id: T1, noi_dung: '- việc trong thread' })).loi)
   assert.equal(readFileSync(join(dir, K1, 'tasklist.md'), 'utf8'), '- việc trong thread')
   assert.ok((await goiLenh('ghi_nho', { kenh_id: KHAC, noi_dung: 'x' })).loi)
+})
+
+// ── doanh_so (admin/sales/doanh-so.mjs): chỉ kênh trong danh sách được phép, cả phiên kênh lẫn phiên nhóm. ──
+const DON = [{ order_code: 'X1', nguon: 'sheet', source_tab: 'DON_POU', order_date: '2026-11-03', channel: 'Ecom', tong_vat: 4e6, tinh_trang_hang: 'Mới' }]
+const doanhSoGia = (duocPhep) => ({ duocPhep, ketNoi: async () => DON, homNay: () => '2026-11-10' })
+
+test('doanh_so: chỉ có ở kênh được phép; gọi ra đúng số', async () => {
+  assert.ok(!(await (await moi({}, { doanhSo: doanhSoGia([KHAC]) })).c.listTools()).tools.some((t) => t.name === 'doanh_so'))
+  const { c, goiLenh } = await moi({}, { doanhSo: doanhSoGia([KENH]) })
+  assert.ok((await c.listTools()).tools.some((t) => t.name === 'doanh_so'))
+  const r = await goiLenh('doanh_so', { kenh_id: KENH })
+  assert.equal(r.loi, false); assert.match(r.text, /4\.000\.000đ\*\* · 1 đơn/)
+})
+
+test('nhóm: doanh_so có khi nhóm chứa kênh được phép, nhưng kênh khác trong nhóm vẫn bị từ chối', async () => {
+  const goi = [], dir = mkdtempSync(join(tmpdir(), 'mcp-nhom-ds-'))
+  const api = async (m, path) => { goi.push(path); return { status: 200, json: { parent_id: null } } }
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await taoServer({ kenhIds: [K1, K2], kenhDir: dir, api, triThuc: {}, doanhSo: doanhSoGia([K1]) }).connect(a)
+  const c = new Client({ name: 't', version: '1' }); await c.connect(b)
+  const goiLenh = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
+  assert.equal((await goiLenh('doanh_so', { kenh_id: K1 })).loi, false)
+  const cam = await goiLenh('doanh_so', { kenh_id: K2 }); assert.equal(cam.loi, true); assert.match(cam.text, /báo-cáo-doanh-thu/)
 })

@@ -7,6 +7,7 @@
 //   luu_tasklist · ghi_nho   ghi đè KENH_DIR/tasklist.md · nho.md
 //   tim_tri_thuc · doc_tai_lieu · so_lieu_may   (tri-thuc.mjs, như MCP bap)
 //   kho_*   kho theo serial (kho.mjs) — chỉ ở kênh trong kenh/kho.json
+//   doanh_so   doanh số theo khoảng ngày (admin/sales/doanh-so.mjs) — chỉ ở kênh trong kenh/kho-nx.json doanh_so_kenh (cả phiên nhóm)
 // Phiên NHÓM công việc (kenh/nhom-cv.mjs, env KENH_IDS = "id,id,…"): một phiên nhiều kênh. chat_id / kenh_id BẮT BUỘC và phải
 // thuộc danh sách; nhớ/tasklist ở KENH_DIR/<id>/; không lệnh đơn tặng / kho.
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs'
@@ -19,6 +20,7 @@ import { apiThat } from './thread.mjs'
 import * as triThuc from './tri-thuc.mjs'
 import { dangKyDonTang } from '../admin/hang-tang/mcp.mjs'
 import { dangKyKho } from './kho.mjs'
+import { dangKyDoanhSo } from '../admin/sales/doanh-so.mjs'
 
 const ID = /^\d{5,25}$/
 export const TRAN = { 'tasklist.md': 20000, 'nho.md': 6000 }
@@ -68,7 +70,7 @@ export function ghiFile(kenhDir, ten, noiDung) {
   return chu(`Đã lưu (${noiDung.length} ký tự).`)
 }
 
-export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt, donTang, kho } = {}) {
+export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt, donTang, kho, doanhSo } = {}) {
   const s = new McpServer({ name: 'kenh', version: '1.0.0' })
   const nhom = Array.isArray(kenhIds)
   // Phiên nhóm: thư mục con theo kênh, kenh_id bắt buộc và phải thuộc danh sách (rào trong lệnh, không trong hướng dẫn).
@@ -94,6 +96,7 @@ export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt
   s.registerTool('ghi_nho', { description: `GHI ĐÈ TOÀN BỘ phần nhớ của kênh (nho.md, tối đa ${TRAN['nho.md']} ký tự). Phải gửi bản ĐẦY ĐỦ đã cập nhật (gồm cả điều cũ còn giữ).`,
     inputSchema: { ...kenhIdSchema, noi_dung: z.string() } }, ghi('nho.md'))
   triThuc.dangKy(s, { tuyChon: { triThuc: tt } })
+  dangKyDoanhSo(s, { kenhId, kenhIds, api, ...doanhSo })
   if (!nhom) {
     dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
     dangKyKho(s, { kenhId, kenhDir, api, ...kho })
