@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-// Kênh báo đơn: kenh/kho-nx.json bao_don_kenh. Quy tắc 05/11/2026: MỌI bot gửi vào Kho test trước, người dùng duyệt mới chuyển
+// Kênh báo đơn: kenh/kho-nx.json bao_don_kenh (10/11/2026 Hiệp: #báo-cáo-doanh-thu, cùng kênh tổng kết). Quy tắc 05/11/2026: MỌI bot gửi vào Kho test trước, người dùng duyệt mới chuyển
 // sang #chăm-sóc-khách-hàng (1484054530202271915).
 const KENH_KHO_TEST = '1566765911690575983'
 export const KENH_BAO_DON = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).bao_don_kenh || KENH_KHO_TEST } catch { return KENH_KHO_TEST } })()

@@ -487,7 +487,7 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 }
               } catch (e) { console.error(new Date().toISOString(), 'lỗi ticket:', String(e?.message ?? e).slice(0, 200)) }
             }
-            // Báo đơn mới vào #chăm-sóc-khách-hàng (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat.
+            // Báo đơn mới vào #báo-cáo-doanh-thu (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat.
             if (cauHinhNX().baoDon && Date.now() - (globalThis.__baoDonLuc ?? 0) > 55e3) {
               globalThis.__baoDonLuc = Date.now()
               try {
