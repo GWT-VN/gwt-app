@@ -114,6 +114,7 @@ const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8
 
 // Chờ đơn nhập xong (10/11/2026 Hiệp: đơn 261110-E001 bị báo lúc chị Hiền đang nhập dở → 151,6tr thay vì 230,9tr, "? ×0").
 // Đơn chỉ báo khi "ký" (tiền | số dòng | sản phẩm) đứng yên ON_DINH_MS và không còn dòng dở; dở mãi quá CHO_TOI_DA_MS → vẫn báo.
+const gioPhut = (d) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
 export const ON_DINH_MS = 10 * 60e3
 export const CHO_TOI_DA_MS = 60 * 60e3
 /** Chữ ký nội dung đơn: đổi tiền / số dòng / sản phẩm → ký đổi. */
@@ -166,7 +167,7 @@ export async function baoDon({ token, ketNoi, gui = guiDiscord, sua = suaDiscord
     const khoa = `sua:${ma}`, m = mocCho(choCu[khoa], d, nowIso)
     if (!duBao(m, d, nowMs)) { choMoi[khoa] = m; continue }
     try {
-      await sua(token, t.kenh, t.id, `${tinBaoDon(d)}\n-# ✏️ đã cập nhật ${gio(nowIso)}`)
+      await sua(token, t.kenh, t.id, `${tinBaoDon(d)}\n-# ✏️ đã cập nhật lúc ${gioPhut(now)}`)
       tin[ma] = { ...t, ky: kyDon(d) }; daSua++
     } catch (e) {
       if (/Discord 404:/.test(String(e?.message))) delete tin[ma]           // tin đã bị xoá → thôi

@@ -135,7 +135,7 @@ test('đơn đã báo rồi đổi tiền/SP → sửa đúng tin cũ khi bản 
   ds = [D('Z0'), D('N1', 'sheet', { tong_vat: 3e6, san_pham: 'A ×1, B ×2', so_dong: 2 })]
   phut = 31; await chay(); assert.equal(sua.length, 0)                 // vừa đổi → chờ yên
   phut = 41; const r = await chay(); assert.equal(r.sua, 1); assert.equal(gui.length, 1)
-  assert.deepEqual(sua[0].slice(0, 2), ['KB', '999']); assert.match(sua[0][2], /3\.000\.000đ[\s\S]*A ×1, B ×2[\s\S]*-# ✏️ đã cập nhật/)
+  assert.deepEqual(sua[0].slice(0, 2), ['KB', '999']); assert.match(sua[0][2], /3\.000\.000đ[\s\S]*A ×1, B ×2[\s\S]*-# ✏️ đã cập nhật lúc 14:41$/)
   phut = 50; await chay(); assert.equal(sua.length, 1)                 // đã sửa bản này → thôi
   ds = [D('Z0'), D('N1', 'sheet', { tong_vat: 4e6, san_pham: 'A ×1, B ×3', so_dong: 2 })]; loiSua = 'sửa tin Discord 404: Unknown Message'
   phut = 51; await chay(); phut = 61; await chay()
