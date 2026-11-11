@@ -79,9 +79,10 @@ function dongDon(d, { nowMs, kieu }) {
   let moc
   if (kieu === 'ket') moc = `giao từ ${gioNgay(msS(d.update_time) || msS(d.ship_by_date))}`
   else if (msS(d.ship_by_date)) moc = msS(d.ship_by_date) < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(msS(d.ship_by_date))}` : `hạn ${gioNgay(msS(d.ship_by_date))}`
-  const dau1 = ['•', `\`${d.order_sn}\``, '·', `${dau}${them}`, '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
+  const than = [`\`${d.order_sn}\``, '·', `${dau}${them}`, '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
     .filter(Boolean).join(' ')
-  return d._tien ? [dau1, dongTien(d._tien)] : [dau1]
+  // Có dòng 💰: dòng đơn in đậm, dòng tiền chữ thường cho dễ tách (Dũng 2026-11-11).
+  return d._tien ? [`• **${than}**`, dongTien(d._tien)] : [`• ${than}`]
 }
 
 // ── Số tiền mỗi đơn mới so plan (Dũng chốt 2026-11-11: đăng CÔNG KHAI ở #e-com) ───────────────────────────────
