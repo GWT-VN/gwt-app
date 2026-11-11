@@ -59,3 +59,17 @@ test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp 
   await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
   assert.equal(da.length, 1); assert.match(da[0], /A1/); assert.doesNotMatch(da[0], /CU1|quá hạn|🔑/)
 })
+
+test('[2026-11-11] đơn mới: hỏi escrow + đọc plan rồi in số tiền; escrow/plan lỗi KHÔNG chặn bản tin', async () => {
+  const d = { ...don, item_list: [{ item_name: 'CTS20', model_quantity_purchased: 1 }] }
+  const plan = { cap_nhat: '2026-10-27', may: [{ ma: 'CTS20', dip: 'Ngày thường', khach: 30430000, nhan: 27399538, nhan_aff: 1 }], loi: [] }
+  const da = [], hoi = []
+  await chayBanTin({ khach: { donGanDay: async () => [d], escrowLo: async (sns) => { hoi.push(...sns); return [{ order_sn: 'A1', order_income: { buyer_total_amount: 30430000, escrow_amount: 27000000 } }] } },
+    docPlan: () => plan, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
+  assert.deepEqual(hoi, ['A1'])
+  assert.match(da[0], /Khách trả 30\.430\.000đ · plan 30\.430\.000đ \(khớp\).*GWT nhận 27\.000\.000đ · plan 27\.399\.538đ \(−399\.538đ\)/)
+  const da2 = []
+  const r = await chayBanTin({ khach: { donGanDay: async () => [{ ...d }], escrowLo: async () => { throw new Error('escrow hỏng') } },
+    docPlan: () => { throw new Error('plan hỏng') }, dangTin: async (t) => da2.push(t), trangThai: trangThaiMoi(0), nowMs: now })
+  assert.equal(r.ok, true); assert.match(da2[0], /A1.*\n.*Khách trả: chờ Shopee · GWT nhận: chờ Shopee · chưa có plan/)
+})

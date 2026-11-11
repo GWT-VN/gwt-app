@@ -1,0 +1,203 @@
+{
+ "nguon": "artifact \"Bảng giá Shopee – Facebook\" (cột Shop)",
+ "cap_nhat": "2026-10-27",
+ "may": [
+  {
+   "ma": "USH10",
+   "dip": "Ngày thường",
+   "khach": 34570000,
+   "nhan": 30835738,
+   "nhan_aff": 25231941
+  },
+  {
+   "ma": "USH10",
+   "dip": "15/25",
+   "khach": 34050000,
+   "nhan": 30406690,
+   "nhan_aff": 24887185
+  },
+  {
+   "ma": "USH10",
+   "dip": "Ngày đôi",
+   "khach": 32500000,
+   "nhan": 29119547,
+   "nhan_aff": 23851297
+  },
+  {
+   "ma": "CTS20",
+   "dip": "Ngày thường",
+   "khach": 30430000,
+   "nhan": 27399538,
+   "nhan_aff": 22470105
+  },
+  {
+   "ma": "CTS20",
+   "dip": "15/25",
+   "khach": 29970000,
+   "nhan": 27018215,
+   "nhan_aff": 22163209
+  },
+  {
+   "ma": "CTS20",
+   "dip": "Ngày đôi",
+   "khach": 28590000,
+   "nhan": 25874247,
+   "nhan_aff": 21242521
+  },
+  {
+   "ma": "CTD50",
+   "dip": "Ngày thường",
+   "khach": 14980000,
+   "nhan": 14035584,
+   "nhan_aff": 11609237
+  },
+  {
+   "ma": "CTD50",
+   "dip": "15/25",
+   "khach": 14520000,
+   "nhan": 13654738,
+   "nhan_aff": 11302725
+  },
+  {
+   "ma": "CTD50",
+   "dip": "Ngày đôi",
+   "khach": 14060000,
+   "nhan": 13273893,
+   "nhan_aff": 10996213
+  },
+  {
+   "ma": "CTS10",
+   "dip": "Ngày thường",
+   "khach": 23770000,
+   "nhan": 20918960,
+   "nhan_aff": 17068111
+  },
+  {
+   "ma": "CTS10",
+   "dip": "15/25",
+   "khach": 23410000,
+   "nhan": 20623542,
+   "nhan_aff": 16830353
+  },
+  {
+   "ma": "CTS10",
+   "dip": "Ngày đôi",
+   "khach": 22350000,
+   "nhan": 19737289,
+   "nhan_aff": 16117079
+  },
+  {
+   "ma": "GN610",
+   "dip": "Ngày thường",
+   "khach": 11560000,
+   "nhan": 10784079,
+   "nhan_aff": 8911363
+  },
+  {
+   "ma": "GN610",
+   "dip": "15/25",
+   "khach": 11170000,
+   "nhan": 10460504,
+   "nhan_aff": 8650944
+  },
+  {
+   "ma": "GN610",
+   "dip": "Ngày đôi",
+   "khach": 10590000,
+   "nhan": 9975140,
+   "nhan_aff": 8260314
+  }
+ ],
+ "loi": [
+  {
+   "may": "B04",
+   "loi": "CPF/PCF",
+   "khach": 857850,
+   "nhan": 772225
+  },
+  {
+   "may": "B04",
+   "loi": "NF",
+   "khach": 1643460,
+   "nhan": 1530430
+  },
+  {
+   "may": "GN610",
+   "loi": "PCF",
+   "khach": 1516180,
+   "nhan": 1407590
+  },
+  {
+   "may": "GN610",
+   "loi": "NF",
+   "khach": 4202800,
+   "nhan": 4359900
+  },
+  {
+   "may": "GN620",
+   "loi": "PCF",
+   "khach": 1604330,
+   "nhan": 1492665
+  },
+  {
+   "may": "GN620",
+   "loi": "NF",
+   "khach": 4518010,
+   "nhan": 4691070
+  },
+  {
+   "may": "DN810",
+   "loi": "PCFB",
+   "khach": 2111500,
+   "nhan": 1945845
+  },
+  {
+   "may": "DN810",
+   "loi": "PCFF",
+   "khach": 2202500,
+   "nhan": 2021375
+  },
+  {
+   "may": "DN810",
+   "loi": "NF",
+   "khach": 5672990,
+   "nhan": 5904530
+  },
+  {
+   "may": "USH10",
+   "loi": "PCFB",
+   "khach": 2202500,
+   "nhan": 2021375
+  },
+  {
+   "may": "USH10",
+   "loi": "NF",
+   "khach": 5095500,
+   "nhan": 5297800
+  },
+  {
+   "may": "CTD50",
+   "loi": "CFNC",
+   "khach": 3024000,
+   "nhan": 2932300
+  },
+  {
+   "may": "CTS10",
+   "loi": "CFNC",
+   "khach": 3528000,
+   "nhan": 3430300
+  },
+  {
+   "may": "CTS20",
+   "loi": "PCF",
+   "khach": 1582400,
+   "nhan": 1471500
+  },
+  {
+   "may": "CTS20",
+   "loi": "NF",
+   "khach": 3528000,
+   "nhan": 3430300
+  }
+ ]
+}

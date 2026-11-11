@@ -127,3 +127,92 @@ test('lịch bản tin (Dũng 2026-10-10): ngoài lịch không chạy; 7h/18h b
   assert.equal(cheDo(caNgay, vn(2026, 10, 10, 18)), 'day')
   assert.equal(tenBanTin(vn(2026, 10, 10, 9)), '9h')
 })
+
+// ── Số tiền mỗi đơn mới (Dũng chốt 2026-11-11: đăng CÔNG KHAI ở #e-com) ─────────────────────────────
+import { dipCua, planDon, tienThuc, ganTien } from './ban-tin-logic.mjs'
+const PLAN = { cap_nhat: '2026-10-27', may: [
+  { ma: 'CTS20', dip: 'Ngày đôi', khach: 28590000, nhan: 25874247, nhan_aff: 21242521 },
+  { ma: 'CTS20', dip: 'Ngày thường', khach: 30430000, nhan: 27399538, nhan_aff: 22470105 },
+  { ma: 'GN610', dip: 'Ngày đôi', khach: 10590000, nhan: 9975140, nhan_aff: 8260314 } ],
+  loi: [{ may: 'B04', loi: 'CPF/PCF', khach: 857850, nhan: 772225 }, { may: 'GN610', loi: 'PCF', khach: 1516180, nhan: 1407590 }] }
+const sp = (item_name, sl = 1, o = {}) => ({ item_name, model_quantity_purchased: sl, ...o })
+
+test('dịp theo ngày đặt giờ VN: ngày = tháng → Ngày đôi; 15/25 → 15/25; còn lại Ngày thường', () => {
+  assert.equal(dipCua(vn(2026, 11, 11, 0, 30)), 'Ngày đôi')
+  assert.equal(dipCua(vn(2026, 11, 10, 23, 30)), 'Ngày thường') // 16:30 UTC 10/11 — đừng đọc theo UTC
+  assert.equal(dipCua(vn(2026, 11, 15, 9)), '15/25')
+  assert.equal(dipCua(vn(2026, 10, 25, 9)), '15/25')
+  assert.equal(dipCua(vn(2026, 11, 12, 9)), 'Ngày thường')
+})
+
+test('plan đơn: mã máy từ SKU/tên × dịp × số lượng; affiliate dùng cột thực nhận affiliate', () => {
+  const d = don('X', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lọc nước nóng lạnh CTS20', 2)] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: 2 * 28590000, nhan: 2 * 25874247, thieu: [] })
+  assert.equal(planDon(d, PLAN, { aff: true }).nhan, 2 * 21242521)
+  const sku = don('Y', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lọc', 1, { model_sku: 'gn610-trang' })] })
+  assert.equal(planDon(sku, PLAN).khach, 10590000)
+})
+
+test('plan đơn: lõi lọc tra bảng lõi theo máy + mã lõi (PCFB không nhầm PCF), không nhầm sang giá máy', () => {
+  const d = don('L', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc PCF cho máy GN610', 3)] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: 3 * 1516180, nhan: 3 * 1407590, thieu: [] })
+  const b = don('L2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc CPF B04')] })
+  assert.equal(planDon(b, PLAN).nhan, 772225)
+  const sai = don('L3', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc PCFB GN610')] })
+  assert.equal(planDon(sai, PLAN).khach, null)
+})
+
+test('plan đơn: một SP không có plan → không có tổng plan, ghi tên SP thiếu; không có file plan → thiếu hết', () => {
+  const d = don('M', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20'), sp('Bình gas sparkling')] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: null, nhan: null, thieu: ['Bình gas sparkling'] })
+  assert.equal(planDon(d, null).khach, null)
+})
+
+test('tiền thực từ escrow: khách trả = buyer_total_amount − ship khách trả; GWT nhận = escrow_amount; chưa có → null', () => {
+  assert.deepEqual(tienThuc({ order_income: { buyer_total_amount: 28620000, buyer_paid_shipping_fee: 30000, escrow_amount: 25800000, order_ams_commission_fee: 0 } }),
+    { khach: 28590000, nhan: 25800000, aff: false })
+  assert.equal(tienThuc({ order_income: { escrow_amount: 1, order_ams_commission_fee: 5 } }).aff, true)
+  assert.deepEqual(tienThuc(undefined), { khach: null, nhan: null, aff: false })
+  assert.deepEqual(tienThuc({ order_income: { escrow_amount: 0 } }), { khach: null, nhan: null, aff: false })
+})
+
+test('dòng 🆕 có số tiền + chênh plan; thiếu số thì nói rõ, không đoán', () => {
+  const now = vn(2026, 11, 11, 18)
+  const d = don('A1', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
+  ganTien([d], { 'A1': { order_income: { buyer_total_amount: 28590000, escrow_amount: 25000000 } } }, PLAN)
+  const t = dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
+  assert.match(t, /Khách trả 28\.590\.000đ · plan 28\.590\.000đ \(khớp\)/)
+  assert.match(t, /GWT nhận 25\.000\.000đ · plan 25\.874\.247đ \(−874\.247đ\)/)
+  assert.match(t, /Ngày đôi/)
+  assert.match(t, /plan: bảng giá Shopee cập nhật 27\/10\/2026/)
+  const e = don('A2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lạ XYZ')] })
+  ganTien([e], {}, PLAN)
+  const t2 = dinhDang({ quaHan: [], moi: [e], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
+  assert.match(t2, /Khách trả: chờ Shopee · GWT nhận: chờ Shopee · chưa có plan: Máy lạ XYZ/)
+  const c = don('A3', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
+  ganTien([c], { A3: { order_income: { buyer_total_amount: 29000000, escrow_amount: 26000000 } } }, PLAN)
+  assert.match(dinhDang({ quaHan: [], moi: [c], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\(\+410\.000đ\).*\(\+125\.753đ\)/)
+})
+
+test('chonMuc: đơn MỚI nhưng gấp (vào ⏰) vẫn nằm trong danh sách cần số tiền; đơn ⏰ cũ thì không', () => {
+  const now = vn(2026, 10, 5, 18)
+  const gap = don('GAP', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 9)), ship_by_date: s(vn(2026, 10, 6, 1)) })
+  const cu = don('CU', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 3, 9)), ship_by_date: s(vn(2026, 10, 6, 1)) })
+  const moi = don('MOI', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 9)) })
+  const m = chonMuc([gap, cu, moi], { nowMs: now, trangThai: { ...rong(), banTruoc: vn(2026, 10, 5, 7) } })
+  assert.deepEqual(m.canTien.map((d) => d.order_sn).sort(), ['GAP', 'MOI'])
+})
+
+test('plan đơn: tên MÁY có nhắc "tặng lõi" vẫn tra giá máy; tên bắt đầu "[tag] Lõi" là lõi', () => {
+  const may = don('T', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lọc nước CTS20 sparkling - Tặng 2 lõi PCF')] })
+  assert.equal(planDon(may, PLAN).khach, 28590000)
+  const loi = don('T2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('[Chính hãng] Lõi lọc PCF dùng cho máy lọc nước GN610')] })
+  assert.equal(planDon(loi, PLAN).khach, 1516180)
+})
+
+test('Shopee chưa có số → vẫn hiện số plan để biết kỳ vọng', () => {
+  const d = don('P', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
+  ganTien([d], {}, PLAN)
+  assert.match(dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: vn(2026, 11, 11, 18) }).join('\n'),
+    /Khách trả: chờ Shopee \(plan 28\.590\.000đ\) · GWT nhận: chờ Shopee \(plan 25\.874\.247đ\) · dịp Ngày đôi/)
+})

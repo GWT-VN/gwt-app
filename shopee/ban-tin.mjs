@@ -16,10 +16,11 @@ import { discordThat } from './thread.mjs'
 import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
-import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
 const DIR = dirname(fileURLToPath(import.meta.url))
+export const docGiaPlan = () => JSON.parse(readFileSync(join(DIR, 'gia-plan.json'), 'utf8'))
 const TRANG_THAI = join(DIR, '.trang-thai.json')
 // Lịch giờ đăng — người có quyền đổi qua de_xuat_sua_shop {loai:'lich_ban_tin'} (cài đặt Discord, cai-dat.mjs). Thiếu/hỏng → 7h, 18h.
 export const lichFile = caiDat(join(DIR, '.lich-ban-tin.json'), [7, 18], (g) => Array.isArray(g) && g.length > 0)
@@ -39,15 +40,24 @@ const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_k
 const TOI_DA_DE_XUAT = 15
 const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
 
-export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, docPlan = docGiaPlan, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
-    if (cheDo === 'moi') { muc.quaHan = []; canhBao = null } // giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key
+    if (cheDo === 'moi') { muc.quaHan = []; muc.canTien = muc.moi; canhBao = null } // giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key
     // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
     for (const d of [...muc.ket, ...muc.giaoLai]) {
       if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue
       try { d._vanDon = await khach.trackingNumber(d.order_sn, (d.package_list || [])[0]?.package_number) } catch {}
+    }
+    // Số tiền đơn mới (Dũng chốt 2026-11-11, CÔNG KHAI ở #e-com): escrow Shopee + plan. Lỗi thì ghi "chờ Shopee"/"chưa có plan".
+    if (muc.canTien?.length) {
+      const escrows = {}
+      try { if (khach.escrowLo) for (const e of await khach.escrowLo(muc.canTien.map((d) => d.order_sn))) escrows[String(e.order_sn)] = e }
+      catch (e) { console.log(`không đọc được escrow: ${che(e?.message ?? e)}`) }
+      let plan = null
+      try { plan = docPlan() } catch (e) { console.log(`không đọc được plan: ${che(e?.message ?? e)}`) }
+      ganTien(muc.canTien, escrows, plan)
     }
     for (const t of dinhDang(muc, { nowMs, canhBao })) await dangTin(t)
     // Bật cách giao mặc định (tu-chuan-bi.mjs) → mỗi đơn MỚI chờ lấy hàng một đề xuất chuẩn bị. Lỗi một đơn không chặn bản tin.

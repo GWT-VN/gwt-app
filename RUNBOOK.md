@@ -88,6 +88,22 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
   không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
+- **Số tiền mỗi đơn mới, CÔNG KHAI ở #e-com** (chị Tuyết Trang đề nghị, Dũng chốt 2026-11-11 — ngoại lệ của luật "số tài
+  chính chỉ 3 người"; `bao_cao_ban_hang`, `xuat_don_hang`, báo cáo tuần vẫn rào 3 người như cũ): mỗi đơn 🆕 (và đơn mới
+  mà gấp, nằm ở ⏰) có dòng `↳ 💰 Khách trả … · plan … (chênh) · GWT nhận … · plan … (chênh) · dịp …`.
+  - Số thật: escrow (`escrowLo`). Khách trả = `buyer_total_amount − buyer_paid_shipping_fee` (không tính ship), GWT nhận =
+    `escrow_amount`. Chưa có `escrow_amount` → "chờ Shopee (plan …)". **CHƯA đo thật** Shopee có trả escrow dự kiến cho đơn
+    READY_TO_SHIP không — đo xong ghi kết quả vào đây.
+  - Plan: `shopee/gia-plan.json` (có commit), cột "Shop" của artifact "Bảng giá Shopee – Facebook"
+    (https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM — plan sống ở đây, sheet Tracking CTKM không còn cập nhật). Khoá:
+    mã máy (USH10, CTS20, CTD50, CTS10, GN610) tìm trong SKU/tên × dịp theo ngày đặt giờ VN (ngày = tháng → Ngày đôi;
+    15, 25 → 15/25; còn lại Ngày thường). Đơn có affiliate (`order_ams_commission_fee` > 0) so cột thực nhận affiliate.
+    Tên bắt đầu "Lõi" → bảng lõi (máy + mã lõi). Đơn nhiều SP = cộng plan × SL; 1 SP thiếu plan → "chưa có plan: <SP>",
+    không đoán. Đơn Hannah Olala không tách được → vẫn so cột Shop.
+  - **Plan đổi trong artifact → bot KHÔNG tự biết.** Phiên Claude trên Windows làm theo đầu file `shopee/xuat-plan.mjs`
+    (đọc artifact → `node shopee/xuat-plan.mjs <máy.json> <lõi.json> <yyyy-mm-dd>` → commit, push → Mac mini `git pull`).
+    Bản tin in ngày plan ở cuối để ai cũng thấy plan cũ.
+  - Lỗi escrow/plan KHÔNG chặn bản tin (ghi log, dòng tiền thành "chờ Shopee" / "chưa có plan").
 - Đã chạy thật 2026-10-05: token app GWT Sales Tracking lưu OK (key hết hạn 27/01/2027). Đo được: `package_list` của
   get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
@@ -127,7 +143,8 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Báo cáo tuần**: tuần trước (T2–CN) so tuần trước nữa, bảng ``` + bán chạy + lý do huỷ; dùng chung bộ đệm báo cáo.
   Có cột thực nhận/phí vì #bắp-mkt riêng tư.
 - **Chuyển sang #e-com**: đổi `KENH_DICH` trong `shopee/dinh-ky.mjs` (+ test `cau-hinh`) và đặt `TAI_CHINH_TUAN = false`
-  (#e-com nhiều người; số tài chính chỉ dành cho 3 người). Lỗi → đăng đúng 1 dòng ⚠️.
+  (#e-com nhiều người; số tài chính TỔNG HỢP chỉ dành cho 3 người — riêng số tiền từng đơn trong bản tin đơn được đăng
+  công khai từ 2026-11-11, xem mục Bản tin). Lỗi → đăng đúng 1 dòng ⚠️.
 
 ### Giá Shopee ngày sale (từ 2026-10-27, đăng #bắp-mkt)
 

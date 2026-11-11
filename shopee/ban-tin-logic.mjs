@@ -54,7 +54,9 @@ export function chonMuc(dons, { nowMs, trangThai }) {
   const giaoLai = dons.filter((d) => d.order_status === 'RETRY_SHIP' && !daO.has(d.order_sn) && !daBao.giaoLai[d.order_sn])
   const ket = dons.filter((d) => d.order_status === 'SHIPPED' && !daBao.ket[d.order_sn]
     && nowMs - (msS(d.update_time) || msS(d.ship_by_date)) > KET_SAU)
-  return { quaHan, moi, giaoLai, ket }
+  // Cần dòng số tiền: 🆕 + đơn MỚI mà gấp (vào ⏰ thay vì 🆕) — không thì đơn gấp không bao giờ có số tiền.
+  const canTien = [...moi, ...quaHan.filter((d) => (msS(d.pay_time) || msS(d.create_time)) > banTruoc && !daBao.moi[d.order_sn])]
+  return { quaHan, moi, giaoLai, ket, canTien }
 }
 
 /** Ghi nhớ đã báo (🆕/🔁/🐢 báo 1 lần; ⏰ KHÔNG ghi nhớ — lặp tới khi giao). */
@@ -77,8 +79,68 @@ function dongDon(d, { nowMs, kieu }) {
   let moc
   if (kieu === 'ket') moc = `giao từ ${gioNgay(msS(d.update_time) || msS(d.ship_by_date))}`
   else if (msS(d.ship_by_date)) moc = msS(d.ship_by_date) < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(msS(d.ship_by_date))}` : `hạn ${gioNgay(msS(d.ship_by_date))}`
-  return ['•', `\`${d.order_sn}\``, '·', `${dau}${them}`, '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
+  const dau1 = ['•', `\`${d.order_sn}\``, '·', `${dau}${them}`, '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
     .filter(Boolean).join(' ')
+  return d._tien ? [dau1, dongTien(d._tien)] : [dau1]
+}
+
+// ── Số tiền mỗi đơn mới so plan (Dũng chốt 2026-11-11: đăng CÔNG KHAI ở #e-com) ───────────────────────────────
+// Plan = shopee/gia-plan.json, xuất từ artifact "Bảng giá Shopee – Facebook" bằng shopee/xuat-plan.mjs. Mọi đơn so cột "Shop"
+// (API không tách đơn Hannah Olala). Dịp theo ngày đặt giờ VN: ngày = tháng → Ngày đôi; 15, 25 → 15/25; còn lại Ngày thường.
+export function dipCua(ms) {
+  const d = vnDate(ms), ngay = d.getUTCDate()
+  return ngay === d.getUTCMonth() + 1 ? 'Ngày đôi' : ngay === 15 || ngay === 25 ? '15/25' : 'Ngày thường'
+}
+// Có đúng "từ" mã (CTS20 không khớp CTS200, PCF không khớp PCFB).
+const coMa = (chu, ma) => ` ${chu.replace(/[^A-Z0-9]+/g, ' ')} `.includes(` ${ma.replace(/[^A-Z0-9]+/g, ' ').trim()} `)
+function planDong(it, plan, dip, aff) {
+  const chu = [it.item_sku, it.model_sku, it.item_name, it.model_name].filter(Boolean).join(' ').toUpperCase()
+  // Lõi lọc = tên BẮT ĐẦU bằng "Lõi" (bỏ tag [..] đầu) — tên máy hay ghi "tặng lõi PCF". Bảng lõi theo máy + mã lõi
+  // ("CPF/PCF" = một trong hai), không theo dịp.
+  if (/^(\s*[[(【][^\])】]*[\])】])*\s*LÕI/.test(String(it.item_name || '').toUpperCase())) {
+    const r = (plan.loi || []).find((x) => coMa(chu, String(x.may).toUpperCase()) && String(x.loi).toUpperCase().split('/').some((l) => coMa(chu, l)))
+    return r && { khach: r.khach, nhan: r.nhan }
+  }
+  const r = (plan.may || []).find((x) => x.dip === dip && coMa(chu, String(x.ma).toUpperCase()))
+  return r && { khach: r.khach, nhan: aff && r.nhan_aff ? r.nhan_aff : r.nhan }
+}
+/** Plan cả đơn = Σ plan từng SP × số lượng. Thiếu plan 1 SP → không có tổng (không đoán), ghi tên SP thiếu. */
+export function planDon(d, plan, { aff = false } = {}) {
+  const dip = dipCua(msS(d.pay_time) || msS(d.create_time))
+  const items = d.item_list || []
+  let khach = 0, nhan = 0
+  const thieu = items.length ? [] : ['(không rõ SP)']
+  for (const it of items) {
+    const p = plan && planDong(it, plan, dip, aff)
+    if (!p) { thieu.push(String(it.item_name || it.model_sku || '?').slice(0, 40)); continue }
+    const sl = Number(it.model_quantity_purchased) || 1
+    khach += p.khach * sl; nhan += p.nhan * sl
+  }
+  return thieu.length ? { dip, khach: null, nhan: null, thieu } : { dip, khach, nhan, thieu }
+}
+/** Escrow Shopee → khách trả (bỏ ship khách trả) + GWT nhận (escrow_amount). Chưa có escrow_amount → null (chờ Shopee). */
+export function tienThuc(e) {
+  const i = e?.order_income || {}
+  const n = (k) => Number(i[k]) || 0
+  if (!n('escrow_amount')) return { khach: null, nhan: null, aff: false }
+  return { khach: n('buyer_total_amount') ? n('buyer_total_amount') - n('buyer_paid_shipping_fee') : null,
+    nhan: n('escrow_amount'), aff: n('order_ams_commission_fee') > 0 }
+}
+/** Gắn d._tien cho từng đơn. escrows = { order_sn: escrow }; plan null (đọc lỗi) → "chưa có plan". */
+export function ganTien(dons, escrows, plan) {
+  for (const d of dons) {
+    const thuc = tienThuc(escrows?.[d.order_sn])
+    d._tien = { thuc, plan: planDon(d, plan, { aff: thuc.aff }), capNhat: plan?.cap_nhat || '' }
+  }
+  return dons
+}
+const dongVN = (n) => `${Math.round(n).toLocaleString('vi-VN')}đ`
+const chenh = (a, b) => (a === b ? 'khớp' : `${a > b ? '+' : '−'}${dongVN(Math.abs(a - b))}`)
+function dongTien({ thuc, plan }) {
+  const so = (ten, a, b) => (a == null ? `${ten}: chờ Shopee${b == null ? '' : ` (plan ${dongVN(b)})`}`
+    : b == null ? `${ten} ${dongVN(a)}` : `${ten} ${dongVN(a)} · plan ${dongVN(b)} (${chenh(a, b)})`)
+  const cuoi = plan.thieu.length ? `chưa có plan: ${plan.thieu.join(', ')}` : `dịp ${plan.dip}`
+  return `   ↳ 💰 ${so('Khách trả', thuc.khach, plan.khach)} · ${so('GWT nhận', thuc.nhan, plan.nhan)} · ${cuoi}`
 }
 
 /** Tin nhắn (mỗi tin ≤ 2000 ký tự). Không có mục nào và không có cảnh báo → [] (không gửi). */
@@ -87,8 +149,10 @@ export function dinhDang(muc, { nowMs, canhBao = null }) {
   const dong = []
   for (const [k, tieuDe] of MUC) {
     if (!muc[k]?.length) continue
-    dong.push('', `${tieuDe} (${muc[k].length})`, ...muc[k].map((d) => dongDon(d, { nowMs, kieu: k })))
+    dong.push('', `${tieuDe} (${muc[k].length})`, ...muc[k].flatMap((d) => dongDon(d, { nowMs, kieu: k })))
   }
+  const cn = /^(\d{4})-(\d{2})-(\d{2})/.exec(MUC.flatMap(([k]) => muc[k] || []).find((d) => d._tien?.capNhat)?._tien.capNhat || '')
+  if (cn) dong.push(`_(plan: bảng giá Shopee cập nhật ${cn[3]}/${cn[2]}/${cn[1]}; khách trả không tính ship)_`)
   if (!dong.length && !canhBao) return []
   if (canhBao) dong.push('', canhBao)
   const tin = []
