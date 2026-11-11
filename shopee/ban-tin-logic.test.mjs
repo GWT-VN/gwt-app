@@ -134,7 +134,7 @@ const PLAN = { cap_nhat: '2026-10-27', may: [
   { ma: 'CTS20', dip: 'Ngày đôi', khach: 28590000, nhan: 25874247, nhan_aff: 21242521 },
   { ma: 'CTS20', dip: 'Ngày thường', khach: 30430000, nhan: 27399538, nhan_aff: 22470105 },
   { ma: 'GN610', dip: 'Ngày đôi', khach: 10590000, nhan: 9975140, nhan_aff: 8260314 } ],
-  loi: [{ may: 'B04', loi: 'CPF/PCF', khach: 857850, nhan: 772225 }, { may: 'GN610', loi: 'PCF', khach: 1516180, nhan: 1407590 }] }
+  loi: [{ may: 'B04', loi: 'CPF/PCF', khach: 857850, nhan: 772225 }, { may: 'GN610', loi: 'PCF', khach: 1516180, nhan: 1407590 }, { may: 'GN610', loi: 'NF', khach: 2, nhan: 2 }] }
 const sp = (item_name, sl = 1, o = {}) => ({ item_name, model_quantity_purchased: sl, ...o })
 
 test('dịp theo ngày đặt giờ VN: ngày = tháng → Ngày đôi; 15/25 → 15/25; còn lại Ngày thường', () => {
@@ -215,4 +215,12 @@ test('Shopee chưa có số → vẫn hiện số plan để biết kỳ vọng'
   ganTien([d], {}, PLAN)
   assert.match(dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: vn(2026, 11, 11, 18) }).join('\n'),
     /Khách trả: chờ Shopee \(plan 28\.590\.000đ\) · GWT nhận: chờ Shopee \(plan 25\.874\.247đ\) · dịp Ngày đôi/)
+})
+
+test('plan đơn: tên lõi không ghi mã lõi nhưng máy chỉ có 1 lõi trong plan (CTS10 = CFNC) → lấy dòng đó; máy nhiều lõi thì không đoán', () => {
+  const P = { ...PLAN, loi: [...PLAN.loi, { may: 'CTS10', loi: 'CFNC', khach: 3480000, nhan: 3433000 }] }
+  const mot = don('C1', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc máy lọc nước để bàn GE CTS10 Giữ nước sạch', 1)] })
+  assert.equal(planDon(mot, P).nhan, 3433000)
+  const nhieu = don('C2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc máy GN610')] }) // GN610 có PCF + NF
+  assert.equal(planDon(nhieu, P).khach, null)
 })

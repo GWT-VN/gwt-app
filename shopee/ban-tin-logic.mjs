@@ -98,7 +98,11 @@ function planDong(it, plan, dip, aff) {
   // Lõi lọc = tên BẮT ĐẦU bằng "Lõi" (bỏ tag [..] đầu) — tên máy hay ghi "tặng lõi PCF". Bảng lõi theo máy + mã lõi
   // ("CPF/PCF" = một trong hai), không theo dịp.
   if (/^(\s*[[(【][^\])】]*[\])】])*\s*LÕI/.test(String(it.item_name || '').toUpperCase())) {
-    const r = (plan.loi || []).find((x) => coMa(chu, String(x.may).toUpperCase()) && String(x.loi).toUpperCase().split('/').some((l) => coMa(chu, l)))
+    const cuaMay = (plan.loi || []).filter((x) => coMa(chu, String(x.may).toUpperCase()))
+    const maLoi = (x) => String(x.loi).toUpperCase().split('/')
+    // Tên KHÔNG ghi mã lõi nào mà máy chỉ có 1 lõi (CTS10 = CFNC, Dũng 2026-11-11) → lấy dòng đó; ghi mã lạ / máy nhiều lõi → không đoán.
+    const khongGhiMa = !(plan.loi || []).some((x) => maLoi(x).some((l) => coMa(chu, l)))
+    const r = cuaMay.find((x) => maLoi(x).some((l) => coMa(chu, l))) || (khongGhiMa && cuaMay.length === 1 ? cuaMay[0] : null)
     return r && { khach: r.khach, nhan: r.nhan }
   }
   const r = (plan.may || []).find((x) => x.dip === dip && coMa(chu, String(x.ma).toUpperCase()))

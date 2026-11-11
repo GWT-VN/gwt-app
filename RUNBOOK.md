@@ -92,13 +92,16 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   chính chỉ 3 người"; `bao_cao_ban_hang`, `xuat_don_hang`, báo cáo tuần vẫn rào 3 người như cũ): mỗi đơn 🆕 (và đơn mới
   mà gấp, nằm ở ⏰) có dòng `↳ 💰 Khách trả … · plan … (chênh) · GWT nhận … · plan … (chênh) · dịp …`.
   - Số thật: escrow (`escrowLo`). Khách trả = `buyer_total_amount − buyer_paid_shipping_fee` (không tính ship), GWT nhận =
-    `escrow_amount`. Chưa có `escrow_amount` → "chờ Shopee (plan …)". **CHƯA đo thật** Shopee có trả escrow dự kiến cho đơn
-    READY_TO_SHIP không — đo xong ghi kết quả vào đây.
+    `escrow_amount`. Chưa có `escrow_amount` → "chờ Shopee (plan …)". **Đo thật 2026-11-11 (8 đơn, Mac mini):** đơn
+    PROCESSED đã có escrow dự kiến → đơn mới hiện số ngay; GWT nhận lệch plan chỉ vài nghìn đ; khách trả lệch plan tới
+    ±3 triệu (đã thấy GWT nhận > khách trả, có thể do voucher Shopee — chưa kiểm nguyên nhân).
+    SKU thật dạng `CTS10NB`, `CTD50NG`, `GPUN-4000XEN-G` (GN610) → ghép mã máy qua tên sản phẩm.
   - Plan: `shopee/gia-plan.json` (có commit), cột "Shop" của artifact "Bảng giá Shopee – Facebook"
     (https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM — plan sống ở đây, sheet Tracking CTKM không còn cập nhật). Khoá:
     mã máy (USH10, CTS20, CTD50, CTS10, GN610) tìm trong SKU/tên × dịp theo ngày đặt giờ VN (ngày = tháng → Ngày đôi;
     15, 25 → 15/25; còn lại Ngày thường). Đơn có affiliate (`order_ams_commission_fee` > 0) so cột thực nhận affiliate.
-    Tên bắt đầu "Lõi" → bảng lõi (máy + mã lõi). Đơn nhiều SP = cộng plan × SL; 1 SP thiếu plan → "chưa có plan: <SP>",
+    Tên bắt đầu "Lõi" → bảng lõi (máy + mã lõi; tên không ghi mã lõi mà máy chỉ có 1 lõi, vd CTS10 = CFNC, CTD50 = CFNC
+    → lấy dòng đó). Đơn nhiều SP = cộng plan × SL; 1 SP thiếu plan → "chưa có plan: <SP>",
     không đoán. Đơn Hannah Olala không tách được → vẫn so cột Shop.
   - **Plan đổi trong artifact → bot KHÔNG tự biết.** Phiên Claude trên Windows làm theo đầu file `shopee/xuat-plan.mjs`
     (đọc artifact → `node shopee/xuat-plan.mjs <máy.json> <lõi.json> <yyyy-mm-dd>` → commit, push → Mac mini `git pull`).
