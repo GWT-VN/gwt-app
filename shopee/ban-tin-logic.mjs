@@ -153,7 +153,8 @@ export function dinhDang(muc, { nowMs, canhBao = null }) {
   const dong = []
   for (const [k, tieuDe] of MUC) {
     if (!muc[k]?.length) continue
-    dong.push('', `${tieuDe} (${muc[k].length})`, ...muc[k].flatMap((d) => dongDon(d, { nowMs, kieu: k })))
+    // Đơn có dòng 💰 (2 dòng/đơn) cách nhau 1 dòng trống — dính liền khó xem (Dũng 2026-11-11).
+    dong.push('', `${tieuDe} (${muc[k].length})`, ...muc[k].flatMap((d, i) => [...(i && (d._tien || muc[k][i - 1]._tien) ? [''] : []), ...dongDon(d, { nowMs, kieu: k })]))
   }
   const cn = /^(\d{4})-(\d{2})-(\d{2})/.exec(MUC.flatMap(([k]) => muc[k] || []).find((d) => d._tien?.capNhat)?._tien.capNhat || '')
   if (cn) dong.push(`_(plan: bảng giá Shopee cập nhật ${cn[3]}/${cn[2]}/${cn[1]}; khách trả không tính ship)_`)

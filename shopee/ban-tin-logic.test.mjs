@@ -224,3 +224,15 @@ test('plan đơn: tên lõi không ghi mã lõi nhưng máy chỉ có 1 lõi tro
   const nhieu = don('C2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc máy GN610')] }) // GN610 có PCF + NF
   assert.equal(planDon(nhieu, P).khach, null)
 })
+
+test('đơn có dòng 💰 cách nhau 1 dòng trống (Dũng 2026-11-11: dính liền khó xem); đơn 1 dòng giữ liền', () => {
+  const now = vn(2026, 11, 11, 18)
+  const a = don('A', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
+  const b = don('B', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
+  ganTien([a, b], {}, PLAN)
+  const t = dinhDang({ quaHan: [], moi: [a, b], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
+  assert.match(t, /↳ 💰[^\n]*\n\n• `B`/)
+  assert.doesNotMatch(t, /\n\n\n/)
+  const t2 = dinhDang({ quaHan: [], moi: [don('C', 'READY_TO_SHIP'), don('D', 'READY_TO_SHIP')], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
+  assert.match(t2, /`C`[^\n]*\n• `D`/)
+})
