@@ -90,7 +90,8 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
 - **Số tiền mỗi đơn mới, CÔNG KHAI ở #e-com** (chị Tuyết Trang đề nghị, Dũng chốt 2026-11-11 — ngoại lệ của luật "số tài
   chính chỉ 3 người"; `bao_cao_ban_hang`, `xuat_don_hang`, báo cáo tuần vẫn rào 3 người như cũ): mỗi đơn 🆕 (và đơn mới
-  mà gấp, nằm ở ⏰) có dòng `↳ 💰 Khách trả … · plan … (chênh) · GWT nhận … · plan … (chênh) · dịp …`.
+  mà gấp, nằm ở ⏰) có dòng đơn in đậm (tên gọn "GE CTD50" nếu ghép được plan) + 2 dòng
+  `↳ Khách trả … (chênh) plan …` / `↳ Nhận … (chênh) plan … · dịp …`, các đơn cách nhau 1 dòng trống (mẫu Dũng 2026-11-11).
   - Số thật: escrow (`escrowLo`). Khách trả = `buyer_total_amount − buyer_paid_shipping_fee` (không tính ship), GWT nhận =
     `escrow_amount`. Chưa có `escrow_amount` → "chờ Shopee (plan …)". **Đo thật 2026-11-11 (8 đơn, Mac mini):** đơn
     PROCESSED đã có escrow dự kiến → đơn mới hiện số ngay; GWT nhận lệch plan chỉ vài nghìn đ; khách trả lệch plan tới

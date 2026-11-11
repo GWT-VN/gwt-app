@@ -73,7 +73,9 @@ export function capNhatDaBao(tt, muc, nowMs) {
 
 function dongDon(d, { nowMs, kieu }) {
   const items = d.item_list || []
-  const dau = items[0] ? `${String(items[0].item_name || '').slice(0, 40)} ×${items[0].model_quantity_purchased ?? 1}` : '(không rõ SP)'
+  // Ghép được plan → tên gọn theo mã ("GE CTD50", "Lõi CFNC GE CTS10"); không thì 40 ký tự đầu tên Shopee.
+  const ten = d._tien?.plan.ten || String(items[0]?.item_name || '').slice(0, 40)
+  const dau = items[0] ? `${ten} ×${items[0].model_quantity_purchased ?? 1}` : '(không rõ SP)'
   const them = items.length > 1 ? ` (+${items.length - 1} SP khác)` : ''
   const vd = (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)[0] || d._vanDon
   let moc
@@ -81,8 +83,8 @@ function dongDon(d, { nowMs, kieu }) {
   else if (msS(d.ship_by_date)) moc = msS(d.ship_by_date) < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(msS(d.ship_by_date))}` : `hạn ${gioNgay(msS(d.ship_by_date))}`
   const than = [`\`${d.order_sn}\``, '·', `${dau}${them}`, '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
     .filter(Boolean).join(' ')
-  // Có dòng 💰: dòng đơn in đậm, dòng tiền chữ thường cho dễ tách (Dũng 2026-11-11).
-  return d._tien ? [`• **${than}**`, dongTien(d._tien)] : [`• ${than}`]
+  // Có số tiền: dòng đơn in đậm, 2 dòng ↳ tiền chữ thường (Dũng 2026-11-11).
+  return d._tien ? [`• **${than}**`, ...dongTien(d._tien)] : [`• ${than}`]
 }
 
 // ── Số tiền mỗi đơn mới so plan (Dũng chốt 2026-11-11: đăng CÔNG KHAI ở #e-com) ───────────────────────────────
@@ -104,24 +106,25 @@ function planDong(it, plan, dip, aff) {
     // Tên KHÔNG ghi mã lõi nào mà máy chỉ có 1 lõi (CTS10 = CFNC, Dũng 2026-11-11) → lấy dòng đó; ghi mã lạ / máy nhiều lõi → không đoán.
     const khongGhiMa = !(plan.loi || []).some((x) => maLoi(x).some((l) => coMa(chu, l)))
     const r = cuaMay.find((x) => maLoi(x).some((l) => coMa(chu, l))) || (khongGhiMa && cuaMay.length === 1 ? cuaMay[0] : null)
-    return r && { khach: r.khach, nhan: r.nhan }
+    return r && { khach: r.khach, nhan: r.nhan, ten: `Lõi ${r.loi} GE ${r.may}` }
   }
   const r = (plan.may || []).find((x) => x.dip === dip && coMa(chu, String(x.ma).toUpperCase()))
-  return r && { khach: r.khach, nhan: aff && r.nhan_aff ? r.nhan_aff : r.nhan }
+  return r && { khach: r.khach, nhan: aff && r.nhan_aff ? r.nhan_aff : r.nhan, ten: `GE ${r.ma}` }
 }
 /** Plan cả đơn = Σ plan từng SP × số lượng. Thiếu plan 1 SP → không có tổng (không đoán), ghi tên SP thiếu. */
 export function planDon(d, plan, { aff = false } = {}) {
   const dip = dipCua(msS(d.pay_time) || msS(d.create_time))
   const items = d.item_list || []
-  let khach = 0, nhan = 0
+  let khach = 0, nhan = 0, ten = null
   const thieu = items.length ? [] : ['(không rõ SP)']
-  for (const it of items) {
+  for (const [i, it] of items.entries()) {
     const p = plan && planDong(it, plan, dip, aff)
+    if (i === 0) ten = p?.ten || null // tên gọn của SP đầu (dòng đơn chỉ hiện SP đầu)
     if (!p) { thieu.push(String(it.item_name || it.model_sku || '?').slice(0, 40)); continue }
     const sl = Number(it.model_quantity_purchased) || 1
     khach += p.khach * sl; nhan += p.nhan * sl
   }
-  return thieu.length ? { dip, khach: null, nhan: null, thieu } : { dip, khach, nhan, thieu }
+  return thieu.length ? { dip, ten, khach: null, nhan: null, thieu } : { dip, ten, khach, nhan, thieu }
 }
 /** Escrow Shopee → khách trả (bỏ ship khách trả) + GWT nhận (escrow_amount). Chưa có escrow_amount → null (chờ Shopee). */
 export function tienThuc(e) {
@@ -141,11 +144,12 @@ export function ganTien(dons, escrows, plan) {
 }
 const dongVN = (n) => `${Math.round(n).toLocaleString('vi-VN')}đ`
 const chenh = (a, b) => (a === b ? 'khớp' : `${a > b ? '+' : '−'}${dongVN(Math.abs(a - b))}`)
+// Mẫu Dũng 2026-11-11: "↳ Khách trả 13.059.750đ (−1.000.250đ) plan 14.060.000đ" / "↳ Nhận 13.273.892đ (−1đ) plan … · dịp …".
 function dongTien({ thuc, plan }) {
-  const so = (ten, a, b) => (a == null ? `${ten}: chờ Shopee${b == null ? '' : ` (plan ${dongVN(b)})`}`
-    : b == null ? `${ten} ${dongVN(a)}` : `${ten} ${dongVN(a)} · plan ${dongVN(b)} (${chenh(a, b)})`)
+  const so = (ten, a, b) => (a == null ? `${ten}: chờ Shopee${b == null ? '' : ` · plan ${dongVN(b)}`}`
+    : b == null ? `${ten} ${dongVN(a)}` : `${ten} ${dongVN(a)} (${chenh(a, b)}) plan ${dongVN(b)}`)
   const cuoi = plan.thieu.length ? `chưa có plan: ${plan.thieu.join(', ')}` : `dịp ${plan.dip}`
-  return `   ↳ 💰 ${so('Khách trả', thuc.khach, plan.khach)} · ${so('GWT nhận', thuc.nhan, plan.nhan)} · ${cuoi}`
+  return [`   ↳ ${so('Khách trả', thuc.khach, plan.khach)}`, `   ↳ ${so('Nhận', thuc.nhan, plan.nhan)} · ${cuoi}`]
 }
 
 /** Tin nhắn (mỗi tin ≤ 2000 ký tự). Không có mục nào và không có cảnh báo → [] (không gửi). */
@@ -154,7 +158,7 @@ export function dinhDang(muc, { nowMs, canhBao = null }) {
   const dong = []
   for (const [k, tieuDe] of MUC) {
     if (!muc[k]?.length) continue
-    // Đơn có dòng 💰 (2 dòng/đơn) cách nhau 1 dòng trống — dính liền khó xem (Dũng 2026-11-11).
+    // Đơn có số tiền (3 dòng/đơn) cách nhau 1 dòng trống — dính liền khó xem (Dũng 2026-11-11).
     dong.push('', `${tieuDe} (${muc[k].length})`, ...muc[k].flatMap((d, i) => [...(i && (d._tien || muc[k][i - 1]._tien) ? [''] : []), ...dongDon(d, { nowMs, kieu: k })]))
   }
   const cn = /^(\d{4})-(\d{2})-(\d{2})/.exec(MUC.flatMap(([k]) => muc[k] || []).find((d) => d._tien?.capNhat)?._tien.capNhat || '')

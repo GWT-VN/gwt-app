@@ -147,7 +147,7 @@ test('dịp theo ngày đặt giờ VN: ngày = tháng → Ngày đôi; 15/25 �
 
 test('plan đơn: mã máy từ SKU/tên × dịp × số lượng; affiliate dùng cột thực nhận affiliate', () => {
   const d = don('X', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lọc nước nóng lạnh CTS20', 2)] })
-  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: 2 * 28590000, nhan: 2 * 25874247, thieu: [] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', ten: 'GE CTS20', khach: 2 * 28590000, nhan: 2 * 25874247, thieu: [] })
   assert.equal(planDon(d, PLAN, { aff: true }).nhan, 2 * 21242521)
   const sku = don('Y', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lọc', 1, { model_sku: 'gn610-trang' })] })
   assert.equal(planDon(sku, PLAN).khach, 10590000)
@@ -155,7 +155,7 @@ test('plan đơn: mã máy từ SKU/tên × dịp × số lượng; affiliate d�
 
 test('plan đơn: lõi lọc tra bảng lõi theo máy + mã lõi (PCFB không nhầm PCF), không nhầm sang giá máy', () => {
   const d = don('L', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc PCF cho máy GN610', 3)] })
-  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: 3 * 1516180, nhan: 3 * 1407590, thieu: [] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', ten: 'Lõi PCF GE GN610', khach: 3 * 1516180, nhan: 3 * 1407590, thieu: [] })
   const b = don('L2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc CPF B04')] })
   assert.equal(planDon(b, PLAN).nhan, 772225)
   const sai = don('L3', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Lõi lọc PCFB GN610')] })
@@ -164,7 +164,7 @@ test('plan đơn: lõi lọc tra bảng lõi theo máy + mã lõi (PCFB không n
 
 test('plan đơn: một SP không có plan → không có tổng plan, ghi tên SP thiếu; không có file plan → thiếu hết', () => {
   const d = don('M', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20'), sp('Bình gas sparkling')] })
-  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', khach: null, nhan: null, thieu: ['Bình gas sparkling'] })
+  assert.deepEqual(planDon(d, PLAN), { dip: 'Ngày đôi', ten: 'GE CTS20', khach: null, nhan: null, thieu: ['Bình gas sparkling'] })
   assert.equal(planDon(d, null).khach, null)
 })
 
@@ -181,17 +181,17 @@ test('dòng 🆕 có số tiền + chênh plan; thiếu số thì nói rõ, khô
   const d = don('A1', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
   ganTien([d], { 'A1': { order_income: { buyer_total_amount: 28590000, escrow_amount: 25000000 } } }, PLAN)
   const t = dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t, /Khách trả 28\.590\.000đ · plan 28\.590\.000đ \(khớp\)/)
-  assert.match(t, /GWT nhận 25\.000\.000đ · plan 25\.874\.247đ \(−874\.247đ\)/)
-  assert.match(t, /Ngày đôi/)
+  // Mẫu Dũng 2026-11-11: bỏ 💰, tên gọn, 2 dòng ↳.
+  assert.match(t, /• \*\*`A1` · GE CTS20 ×1 · [^\n]*\*\*\n   ↳ Khách trả 28\.590\.000đ \(khớp\) plan 28\.590\.000đ\n   ↳ Nhận 25\.000\.000đ \(−874\.247đ\) plan 25\.874\.247đ · dịp Ngày đôi/)
+  assert.doesNotMatch(t, /💰/)
   assert.match(t, /plan: bảng giá Shopee cập nhật 27\/10\/2026/)
   const e = don('A2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lạ XYZ')] })
   ganTien([e], {}, PLAN)
   const t2 = dinhDang({ quaHan: [], moi: [e], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t2, /Khách trả: chờ Shopee · GWT nhận: chờ Shopee · chưa có plan: Máy lạ XYZ/)
+  assert.match(t2, /`A2` · Máy lạ XYZ ×1[^\n]*\n   ↳ Khách trả: chờ Shopee\n   ↳ Nhận: chờ Shopee · chưa có plan: Máy lạ XYZ/)
   const c = don('A3', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
   ganTien([c], { A3: { order_income: { buyer_total_amount: 29000000, escrow_amount: 26000000 } } }, PLAN)
-  assert.match(dinhDang({ quaHan: [], moi: [c], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\(\+410\.000đ\).*\(\+125\.753đ\)/)
+  assert.match(dinhDang({ quaHan: [], moi: [c], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\(\+410\.000đ\)[^\n]*\n[^\n]*\(\+125\.753đ\)/)
 })
 
 test('chonMuc: đơn MỚI nhưng gấp (vào ⏰) vẫn nằm trong danh sách cần số tiền; đơn ⏰ cũ thì không', () => {
@@ -214,7 +214,7 @@ test('Shopee chưa có số → vẫn hiện số plan để biết kỳ vọng'
   const d = don('P', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
   ganTien([d], {}, PLAN)
   assert.match(dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: vn(2026, 11, 11, 18) }).join('\n'),
-    /Khách trả: chờ Shopee \(plan 28\.590\.000đ\) · GWT nhận: chờ Shopee \(plan 25\.874\.247đ\) · dịp Ngày đôi/)
+    /↳ Khách trả: chờ Shopee · plan 28\.590\.000đ\n   ↳ Nhận: chờ Shopee · plan 25\.874\.247đ · dịp Ngày đôi/)
 })
 
 test('plan đơn: tên lõi không ghi mã lõi nhưng máy chỉ có 1 lõi trong plan (CTS10 = CFNC) → lấy dòng đó; máy nhiều lõi thì không đoán', () => {
@@ -231,7 +231,7 @@ test('đơn có dòng 💰 cách nhau 1 dòng trống (Dũng 2026-11-11: dính l
   const b = don('B', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
   ganTien([a, b], {}, PLAN)
   const t = dinhDang({ quaHan: [], moi: [a, b], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t, /↳ 💰[^\n]*\n\n• \*\*`B`/)
+  assert.match(t, /↳ Nhận[^\n]*\n\n• \*\*`B`/)
   assert.doesNotMatch(t, /\n\n\n/)
   const t2 = dinhDang({ quaHan: [], moi: [don('C', 'READY_TO_SHIP'), don('D', 'READY_TO_SHIP')], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
   assert.match(t2, /`C`[^\n]*\n• `D`/)
@@ -242,7 +242,7 @@ test('đơn có 💰: dòng đơn in đậm, dòng 💰 chữ thường (Dũng 2
   const a = don('A', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
   ganTien([a], {}, PLAN)
   const t = dinhDang({ quaHan: [], moi: [a], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t, /\n• \*\*`A` · CTS20 ×1 · [^\n]*\*\*\n   ↳ 💰 Khách trả/)
+  assert.match(t, /\n• \*\*`A` · GE CTS20 ×1 · [^\n]*\*\*\n   ↳ Khách trả/)
   assert.doesNotMatch(t, /↳[^\n]*\*\*/)
   assert.match(dinhDang({ quaHan: [], moi: [don('C', 'READY_TO_SHIP')], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\n• `C`/)
 })

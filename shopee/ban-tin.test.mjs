@@ -67,9 +67,9 @@ test('[2026-11-11] đơn mới: hỏi escrow + đọc plan rồi in số tiền;
   await chayBanTin({ khach: { donGanDay: async () => [d], escrowLo: async (sns) => { hoi.push(...sns); return [{ order_sn: 'A1', order_income: { buyer_total_amount: 30430000, escrow_amount: 27000000 } }] } },
     docPlan: () => plan, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now })
   assert.deepEqual(hoi, ['A1'])
-  assert.match(da[0], /Khách trả 30\.430\.000đ · plan 30\.430\.000đ \(khớp\).*GWT nhận 27\.000\.000đ · plan 27\.399\.538đ \(−399\.538đ\)/)
+  assert.match(da[0], /↳ Khách trả 30\.430\.000đ \(khớp\) plan 30\.430\.000đ\n   ↳ Nhận 27\.000\.000đ \(−399\.538đ\) plan 27\.399\.538đ/)
   const da2 = []
   const r = await chayBanTin({ khach: { donGanDay: async () => [{ ...d }], escrowLo: async () => { throw new Error('escrow hỏng') } },
     docPlan: () => { throw new Error('plan hỏng') }, dangTin: async (t) => da2.push(t), trangThai: trangThaiMoi(0), nowMs: now })
-  assert.equal(r.ok, true); assert.match(da2[0], /A1.*\n.*Khách trả: chờ Shopee · GWT nhận: chờ Shopee · chưa có plan/)
+  assert.equal(r.ok, true); assert.match(da2[0], /A1.*\n.*Khách trả: chờ Shopee\n.*Nhận: chờ Shopee · chưa có plan/)
 })
