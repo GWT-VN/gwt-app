@@ -83,7 +83,7 @@ Ai nhờ "lưu lên wiki" → nói chức năng này chưa có.
   (gộp lý do giống nhau, dịch tiếng Việt), 2–3 sản phẩm bán chạy, 1 nhận xét xu hướng THẤY TRONG SỐ. Không liệt kê lại số
   từng tháng, không bịa nguyên nhân. So sánh 2 khoảng (vd cùng kỳ năm trước) → gọi lệnh 2 lần, đăng 2 bảng, rồi so sánh.
 - Thực nhận / phí sàn chỉ có khi lệnh trả (người hỏi có quyền). Không có thì nói chỉ 3 người được xem, không ước đoán.
-  Riêng 2 dòng "↳ Khách trả" / "↳ Nhận" (GWT thực nhận) của TỪNG ĐƠN trong bản tin đơn #e-com là công khai (Dũng chốt 2026-11-11): ai hỏi
+  Riêng số "Trả" (khách trả) / "Nhận" (GWT thực nhận) của TỪNG ĐƠN trong thẻ trong bản tin đơn #e-com là công khai (Dũng chốt 2026-11-11): ai hỏi
   về dòng đó thì nhắc lại đúng số trên bản tin; tổng theo tháng vẫn chỉ 3 người.
 - **Xuất file Excel đơn hàng** ("xuất file đơn tháng 9", "gửi file excel đơn quý 3") → `xuat_don_hang(chat_id, message_id,
   tu_thang, den_thang)` → gửi NGAY bằng `reply` với `files: [đường dẫn lệnh trả]` vào đúng kênh/thread đang hỏi, kèm 1 câu

@@ -129,7 +129,7 @@ test('lịch bản tin (Dũng 2026-10-10): ngoài lịch không chạy; 7h/18h b
 })
 
 // ── Số tiền mỗi đơn mới (Dũng chốt 2026-11-11: đăng CÔNG KHAI ở #e-com) ─────────────────────────────
-import { dipCua, planDon, tienThuc, ganTien } from './ban-tin-logic.mjs'
+import { dipCua, planDon, tienThuc, ganTien, xemTin } from './ban-tin-logic.mjs'
 const PLAN = { cap_nhat: '2026-10-27', may: [
   { ma: 'CTS20', dip: 'Ngày đôi', khach: 28590000, nhan: 25874247, nhan_aff: 21242521 },
   { ma: 'CTS20', dip: 'Ngày thường', khach: 30430000, nhan: 27399538, nhan_aff: 22470105 },
@@ -176,22 +176,36 @@ test('tiền thực từ escrow: khách trả = buyer_total_amount − ship khá
   assert.deepEqual(tienThuc({ order_income: { escrow_amount: 0 } }), { khach: null, nhan: null, aff: false })
 })
 
-test('dòng 🆕 có số tiền + chênh plan; thiếu số thì nói rõ, không đoán', () => {
-  const now = vn(2026, 11, 11, 18)
-  const d = don('A1', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  ganTien([d], { 'A1': { order_income: { buyer_total_amount: 28590000, escrow_amount: 25000000 } } }, PLAN)
-  const t = dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  // Mẫu Dũng 2026-11-11: bỏ 💰, tên gọn, 2 dòng ↳.
-  assert.match(t, /• \*\*`A1` · GE CTS20 ×1 · [^\n]*\*\*\n   ↳ Khách trả 28\.590\.000đ \(khớp\) plan 28\.590\.000đ\n   ↳ Nhận 25\.000\.000đ \(−874\.247đ\) plan 25\.874\.247đ · dịp Ngày đôi/)
-  assert.doesNotMatch(t, /💰/)
-  assert.match(t, /plan: bảng giá Shopee cập nhật 27\/10\/2026/)
-  const e = don('A2', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('Máy lạ XYZ')] })
-  ganTien([e], {}, PLAN)
-  const t2 = dinhDang({ quaHan: [], moi: [e], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t2, /`A2` · Máy lạ XYZ ×1[^\n]*\n   ↳ Khách trả: chờ Shopee\n   ↳ Nhận: chờ Shopee · chưa có plan: Máy lạ XYZ/)
-  const c = don('A3', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  ganTien([c], { A3: { order_income: { buyer_total_amount: 29000000, escrow_amount: 26000000 } } }, PLAN)
-  assert.match(dinhDang({ quaHan: [], moi: [c], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\(\+410\.000đ\)[^\n]*\n[^\n]*\(\+125\.753đ\)/)
+// ── Thẻ (embed) cho đơn có số tiền — mẫu anh Dũng chốt 2026-11-11 ─────────────────────────────────────────────
+const NOW_THE = vn(2026, 11, 11, 18)
+const donThe = (sn, ten, o = {}) => don(sn, 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), ship_by_date: s(vn(2026, 11, 13, 23, 59)), item_list: [sp(ten)], ...o })
+const theCua = (tin) => tin.flatMap((m) => (typeof m === 'string' ? [] : m.embeds || []))
+
+test('🆕 có số tiền → thẻ: tên gọn (đậm), Trả/Nhận số đậm + 2 khung `±lệch` `plan`, dòng mờ mã đơn · trạng thái · hạn · dịp', () => {
+  const d = donThe('A1', 'Máy lọc nước nóng lạnh CTS20')
+  ganTien([d], { A1: { order_income: { buyer_total_amount: 28590000, escrow_amount: 25000000 } } }, PLAN)
+  const tin = dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: NOW_THE })
+  assert.equal(tin.length, 1)
+  assert.equal(tin[0].content, '📦 **Shopee GWT — bản tin 18h 11/11**')
+  const [e] = tin[0].embeds
+  assert.equal(e.title, '🆕 Đơn mới (1)')
+  assert.equal(e.color, 0xEE4D2D)
+  assert.equal(e.footer.text, 'plan: bảng giá Shopee cập nhật 27/10/2026 · khách trả không tính ship')
+  assert.deepEqual(e.fields, [{ name: 'GE CTS20 ×1',
+    value: 'Trả **28.590.000đ**  `khớp` `plan 28.590.000đ`\nNhận **25.000.000đ**  `−874.247đ` `plan 25.874.247đ`\n-# A1 · Chờ chuẩn bị hàng · hạn 23:59 13/11 · dịp Ngày đôi' }])
+  assert.doesNotMatch(JSON.stringify(tin), /💰|↳/)
+})
+
+test('thẻ: lệch dương có dấu +; Shopee chưa có số → "chờ Shopee" vẫn kèm plan; không có plan → chỉ số thật, ghi SP thiếu; nhiều SP ghi (+n SP khác)', () => {
+  const c = donThe('A3', 'CTS20')
+  const p = donThe('A4', 'CTS20')
+  const x = donThe('A2', 'Máy lạ XYZ', { item_list: [sp('Máy lạ XYZ'), sp('Bình gas sparkling')] })
+  ganTien([c, p, x], { A3: { order_income: { buyer_total_amount: 29000000, escrow_amount: 26000000 } }, A2: { order_income: { buyer_total_amount: 500000, escrow_amount: 450000 } } }, PLAN)
+  const f = theCua(dinhDang({ quaHan: [], moi: [c, p, x], giaoLai: [], ket: [] }, { nowMs: NOW_THE }))[0].fields
+  assert.match(f[0].value, /^Trả \*\*29\.000\.000đ\*\*  `\+410\.000đ` `plan 28\.590\.000đ`\nNhận \*\*26\.000\.000đ\*\*  `\+125\.753đ` `plan 25\.874\.247đ`/)
+  assert.match(f[1].value, /^Trả chờ Shopee  `plan 28\.590\.000đ`\nNhận chờ Shopee  `plan 25\.874\.247đ`\n/)
+  assert.equal(f[2].name, 'Máy lạ XYZ ×1 (+1 SP khác)')
+  assert.equal(f[2].value, 'Trả **500.000đ**\nNhận **450.000đ**\n-# A2 · Chờ chuẩn bị hàng · hạn 23:59 13/11 · chưa có plan: Máy lạ XYZ, Bình gas sparkling')
 })
 
 test('chonMuc: đơn MỚI nhưng gấp (vào ⏰) vẫn nằm trong danh sách cần số tiền; đơn ⏰ cũ thì không', () => {
@@ -210,11 +224,21 @@ test('plan đơn: tên MÁY có nhắc "tặng lõi" vẫn tra giá máy; tên b
   assert.equal(planDon(loi, PLAN).khach, 1516180)
 })
 
-test('Shopee chưa có số → vẫn hiện số plan để biết kỳ vọng', () => {
-  const d = don('P', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  ganTien([d], {}, PLAN)
-  assert.match(dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: vn(2026, 11, 11, 18) }).join('\n'),
-    /↳ Khách trả: chờ Shopee · plan 28\.590\.000đ\n   ↳ Nhận: chờ Shopee · plan 25\.874\.247đ · dịp Ngày đôi/)
+test('thẻ: đơn mới mà gấp (⏰) vẫn có dòng ⏰ chữ VÀ có ô trong thẻ; mục khác giữ chữ; > 20 đơn chia nhiều thẻ, mỗi tin 1 thẻ', () => {
+  const gap = donThe('GAP', 'CTS20', { ship_by_date: s(vn(2026, 11, 11, 20)) })
+  const nhieu = Array.from({ length: 25 }, (_, i) => donThe(`N${i}`, 'CTS20'))
+  ganTien([gap, ...nhieu], {}, PLAN)
+  const gl = don('GL', 'RETRY_SHIP', { ship_by_date: s(vn(2026, 11, 14, 12)) })
+  const tin = dinhDang({ quaHan: [gap], moi: nhieu, giaoLai: [gl], ket: [] }, { nowMs: NOW_THE })
+  assert.match(tin[0].content, /⏰ \*\*Sắp \/ đã quá hạn giao\*\* \(1\)\n• `GAP`/)
+  assert.match(tin[0].content, /🔁 \*\*Giao lại\*\* \(1\)\n• `GL`/)
+  assert.doesNotMatch(tin[0].content, /🆕/)
+  const the = theCua(tin)
+  assert.equal(the.length, 2); assert.equal(tin.length, 2)
+  assert.deepEqual(the.map((e) => e.title), ['🆕 Đơn mới (26) · 1/2', '🆕 Đơn mới (26) · 2/2'])
+  assert.deepEqual(the.map((e) => e.fields.length), [20, 6])
+  assert.ok(the[0].fields.some((x) => x.value.includes('-# GAP · ')))
+  for (const m of tin) assert.ok(JSON.stringify(m.embeds || []).length < 6000 && (m.content || '').length <= 2000)
 })
 
 test('plan đơn: tên lõi không ghi mã lõi nhưng máy chỉ có 1 lõi trong plan (CTS10 = CFNC) → lấy dòng đó; máy nhiều lõi thì không đoán', () => {
@@ -225,24 +249,11 @@ test('plan đơn: tên lõi không ghi mã lõi nhưng máy chỉ có 1 lõi tro
   assert.equal(planDon(nhieu, P).khach, null)
 })
 
-test('đơn có dòng 💰 cách nhau 1 dòng trống (Dũng 2026-11-11: dính liền khó xem); đơn 1 dòng giữ liền', () => {
-  const now = vn(2026, 11, 11, 18)
-  const a = don('A', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  const b = don('B', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  ganTien([a, b], {}, PLAN)
-  const t = dinhDang({ quaHan: [], moi: [a, b], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t, /↳ Nhận[^\n]*\n\n• \*\*`B`/)
-  assert.doesNotMatch(t, /\n\n\n/)
-  const t2 = dinhDang({ quaHan: [], moi: [don('C', 'READY_TO_SHIP'), don('D', 'READY_TO_SHIP')], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t2, /`C`[^\n]*\n• `D`/)
-})
-
-test('đơn có 💰: dòng đơn in đậm, dòng 💰 chữ thường (Dũng 2026-11-11); đơn 1 dòng không đậm', () => {
-  const now = vn(2026, 11, 11, 18)
-  const a = don('A', 'READY_TO_SHIP', { pay_time: s(vn(2026, 11, 11, 9)), item_list: [sp('CTS20')] })
-  ganTien([a], {}, PLAN)
-  const t = dinhDang({ quaHan: [], moi: [a], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
-  assert.match(t, /\n• \*\*`A` · GE CTS20 ×1 · [^\n]*\*\*\n   ↳ Khách trả/)
-  assert.doesNotMatch(t, /↳[^\n]*\*\*/)
-  assert.match(dinhDang({ quaHan: [], moi: [don('C', 'READY_TO_SHIP')], giaoLai: [], ket: [] }, { nowMs: now }).join('\n'), /\n• `C`/)
+test('xemTin: tin có thẻ in ra chữ đọc được (cho --dry / log)', () => {
+  const d = donThe('A1', 'CTS20')
+  ganTien([d], {}, PLAN)
+  const t = dinhDang({ quaHan: [], moi: [d], giaoLai: [], ket: [] }, { nowMs: NOW_THE }).map(xemTin).join('\n')
+  assert.match(t, /📦 \*\*Shopee GWT — bản tin 18h 11\/11\*\*\n\[thẻ\] 🆕 Đơn mới \(1\)\n\*\*GE CTS20 ×1\*\*\nTrả chờ Shopee/)
+  assert.match(t, /\[chân thẻ\] plan: bảng giá/)
+  assert.equal(xemTin('chữ thường'), 'chữ thường')
 })

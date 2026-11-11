@@ -16,7 +16,7 @@ import { discordThat } from './thread.mjs'
 import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
-import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
 const DIR = dirname(fileURLToPath(import.meta.url))
@@ -85,11 +85,12 @@ function tokenDiscord() {
   return m[1].trim()
 }
 
-async function dangDiscord(text) {
+// tin = chuỗi, hoặc { content?, embeds } (thẻ số tiền đơn mới, dinhDang).
+async function dangDiscord(tin) {
   for (let i = 0; i < 5; i++) {
     const r = await fetch(`https://discord.com/api/v10/channels/${KENH_ECOM}/messages`, {
       method: 'POST', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ ...(typeof tin === 'string' ? { content: tin } : tin), allowed_mentions: { parse: [] } }),
     })
     if (r.status === 429) { const d = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, (d.retry_after ?? 1) * 1000 + 100)); continue }
     if (!r.ok) throw new Error(`Discord ${r.status} khi đăng vào #e-com — Bắp đã có quyền View/Send ở #e-com chưa?`)
@@ -108,7 +109,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (!cd) { console.log(`${new Date(nowMs).toISOString()} ngoài lịch bản tin — bỏ qua`); process.exit(0) }
   let canhBao = null
   try { if (existsSync(MAC_DINH.biMatPath)) canhBao = canhBaoKey(docBiMat(MAC_DINH.biMatPath).partner_key_het_han, nowMs) } catch {}
-  const dangTin = dry ? async (t) => console.log(t + '\n────') : dangDiscord
+  const dangTin = dry ? async (t) => console.log(xemTin(t) + '\n────') : dangDiscord
   const khach = taoKhach()
   let deXuat = null
   if (!dry) { // đề xuất chuẩn bị đơn: chỉ khi đã đặt cách giao mặc định qua Discord
