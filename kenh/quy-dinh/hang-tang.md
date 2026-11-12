@@ -19,6 +19,8 @@ Không hỏi người duyệt như một điều kiện ghi sổ. Không gửi g
    đọc từ ảnh phải bật `tu_anh: true` và chỉ dùng sau khi đã xem ảnh bằng lệnh ở bước 1.
    Mục đích/nguồn chi phí/serial có thì truyền, không có thì bỏ; không tự chế giá, VAT, người duyệt.
 5. Lệnh thành công mới reply ngắn vào **tin gốc trong đúng nhóm**: mã đơn đã ghi và số món.
+   MỌI tin Bắp gửi trong nhóm này (đã ghi, hỏi bổ sung, báo lỗi) đều kết thúc bằng dòng link DON_TANG — khuôn ở mục
+   "Link Sheet theo dõi" của hướng dẫn chung.
    Nếu có `bo_sung_dong_co_san: true`, nói đã bổ sung mã/nguồn cho dòng đã nhập, không nói tạo đơn mới.
    Không chép SĐT/địa chỉ/serial/ảnh ra lời reply. Lệnh nói đã có thì không ghi lại.
    `NGHI_TRUNG`, tin đã ghi mà sửa, hoặc lỗi chưa rõ: báo cần đối soát; không dùng công cụ khác để ghi vòng.
