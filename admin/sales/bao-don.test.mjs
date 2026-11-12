@@ -45,6 +45,7 @@ test('tổng kết: ngày + tháng, Sheet thắng app, bỏ Huỷ/Hoàn hàng, g
   assert.match(s, /\*\*Hôm nay: 15\.000\.000đ\*\* · 2 đơn · 1 đơn huỷ\/hoàn/)
   assert.match(s, /\*\*Tháng 11\/2026 \(đến hôm nay\): 17\.000\.000đ\*\* · 3 đơn/)
   assert.match(s, /• Ecom: 12\.000\.000đ \(2 đơn\)/)
+  assert.equal(s.split('\n').at(-1), '📊 [Mở Sheet Sales](<https://docs.google.com/spreadsheets/d/1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk/edit>)')
 })
 
 test('lượt chạy: mỗi đơn một tin (không gộp), báo khi đơn đã yên 10 phút; tổng kết chỉ sau 20:00, một lần mỗi ngày', async () => {

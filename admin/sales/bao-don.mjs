@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { dongSheet, SHEET } from '../chung/link-sheet.mjs'
 
 // Kênh báo đơn: kenh/kho-nx.json bao_don_kenh (10/11/2026 Hiệp: #báo-cáo-doanh-thu, cùng kênh tổng kết). Quy tắc 05/11/2026: MỌI bot gửi vào Kho test trước, người dùng duyệt mới chuyển
 // sang #chăm-sóc-khách-hàng (1484054530202271915).
@@ -12,7 +13,7 @@ const KENH_KHO_TEST = '1566765911690575983'
 export const KENH_BAO_DON = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).bao_don_kenh || KENH_KHO_TEST } catch { return KENH_KHO_TEST } })()
 // Tin TỔNG KẾT doanh số 20:00 → kênh riêng (kho-nx.json tong_ket_kenh; 09/11/2026 Hiệp: #báo-cáo-doanh-thu). Chưa đặt → như báo đơn.
 export const KENH_TONG_KET = (() => { try { return JSON.parse(readFileSync(new URL('../../kenh/kho-nx.json', import.meta.url), 'utf8')).tong_ket_kenh || KENH_BAO_DON } catch { return KENH_BAO_DON } })()
-const SHEET_SALES = '1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk'
+const SHEET_SALES = SHEET.SALES
 const GID = { DON_POE: 638190233, DON_POU: 1711217276, DON_OTHERS: 1555361261, DON_TANG: 457279497 }
 const LOAI = { DON_POE: 'POE', DON_POU: 'POU', DON_OTHERS: 'Khác', DON_TANG: 'Đơn tặng' }
 const GIO_TONG_KET = 20                                       // 20:00 giờ VN: tin tổng kết doanh số ngày + tháng (05/11/2026)
@@ -105,6 +106,7 @@ export function tinTongKet(kq, ngay) {
     `**Tháng ${m}/${y} (đến hôm nay): ${tien(kq.thang.tien)}** · ${kq.thang.so} đơn`,
     ...kenh(kq.thang),
     `-# Gồm VAT · đơn Sheet Sales + app · bỏ đơn Huỷ / Hoàn hàng · ngày theo "Ngày nhận đơn"`,
+    dongSheet('Sheet Sales', SHEET.SALES),
   ].join('\n')
 }
 

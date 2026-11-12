@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { isoVN, khongTinh, ketNoiThat } from './bao-don.mjs'
+import { dongSheet, SHEET } from '../chung/link-sheet.mjs'
 
 const ID = /^\d{5,25}$/
 const NGAY = /^\d{4}-\d{2}-\d{2}$/
@@ -60,6 +61,7 @@ export function tinDoanhSo(kq, tu, den, homNay) {
     `🧾 ${kq.so} đơn${kq.huy ? ` · ${kq.huy} đơn huỷ/hoàn không tính` : ''}`,
     ...(kq.so ? ['', ...nhom('🛍️ Theo kênh bán', kq.kenh), '', ...nhom('📦 Theo loại đơn', kq.loai)] : ['', 'Chưa có đơn nào trong khoảng này.']),
     '-# Gồm VAT · bỏ đơn huỷ/hoàn · theo Ngày nhận đơn · cùng cách tính tin tổng kết 20:00',
+    dongSheet('Sheet Sales', SHEET.SALES),
   ].join('\n')
 }
 
