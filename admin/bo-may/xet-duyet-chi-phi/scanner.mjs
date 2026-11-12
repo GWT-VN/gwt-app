@@ -22,6 +22,7 @@ import path from "node:path";
 import * as books from "./books.mjs";
 import * as drive from "./drive.mjs";
 import { mirror } from "./mirror.mjs";
+import { dongSheet, urlSheet } from "../../chung/link-sheet.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, "..");
@@ -129,7 +130,7 @@ export async function react(channelId, messageId, emoji) { return reactFetch("PU
 export async function reply(channelId, messageId, text, { mentions } = {}) {
   const r = await fetch(`${API}/channels/${channelId}/messages`, {
     method: "POST", headers: { Authorization: `Bot ${TOKEN()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ content: text, message_reference: { message_id: messageId }, allowed_mentions: mentions ? { users: mentions } : { parse: ["users"] } }),
+    body: JSON.stringify({ content: kemSoQuy(channelId, text), message_reference: { message_id: messageId }, allowed_mentions: mentions ? { users: mentions } : { parse: ["users"] } }),
   });
   if (!r.ok) { if (r.status === 429) return ""; throw new Error(`reply ${r.status}`); }
   return String((await r.json().catch(() => ({})))?.id || "");
@@ -159,6 +160,12 @@ export const PAYERS = new Set((Array.isArray(CHANS._payers) && CHANS._payers.len
 // Lọc cũ ("bỏ khoá bắt đầu bằng _ / FILL_") để LỌT khoá `guildId` (chuỗi, không có tiền tố _) → bot gọi
 // GET /channels/guildId/messages → HTTP 400 (phát hiện qua dòng ✗ của --requet, 14/08/2026). Nay buildWorklist
 // cũng in ✗ khi đọc kênh hỏng (từ 2026-10-21) — không còn nuốt im lặng.
+// Mọi tin bot nhắn trong kênh sổ quỹ kèm link sổ của kênh đó ở dòng cuối (Hiệp chốt 12/11/2026). Kênh lạ / đã có link → giữ nguyên.
+export function kemSoQuy(channelId, text) {
+  const b = BOOKS[CHANS[String(channelId)]?.book];
+  const dong = b ? dongSheet(`Sổ ${b.label[0].toLowerCase()}${b.label.slice(1)}`, b.sheetId) : "";
+  return !dong || String(text).includes(urlSheet(b.sheetId)) ? text : `${text}\n${dong}`;
+}
 export const laKenh = (k, v) => /^\d+$/.test(k) && v && typeof v === "object" && !!v.route;
 
 // Ngày gửi tin theo GIỜ VN (Dũng chốt 2026-10-12): trước đây slice(0,10) dấu thời gian UTC → tin 00:00–06:59 VN ghi hôm trước.
