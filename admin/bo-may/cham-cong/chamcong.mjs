@@ -45,6 +45,7 @@ import { google } from "googleapis";
 import { getAuthClient } from "../lib/google-auth.mjs";
 import { upsertChamCong, upsertNguoi } from "./sb.mjs";
 import { coChuBu, laChuXacNhanBu } from "../lib/discord.mjs";
+import { dongSheet, urlSheet } from "../../chung/link-sheet.mjs";
 
 const TAB = "Sheet1"; // chỉ dùng cho stateSheet (con trỏ + danh sách đã xử lý)
 const OFFICIAL_FULL_HOURS = 9; // >= 9 giờ → "Đủ"
@@ -1324,6 +1325,11 @@ async function report({ date = null, dry = false, to = null, channel = false, to
 //      • đã nhắc & còn lỗi → im (không spam).
 //    3 loại: (SYNTAX) có từ khoá check-in/out nhưng thiếu ngày/giờ · (IMG) gửi ảnh mà ngày đó chưa có
 //    dòng trong sổ · (PARTIAL) sổ ngày đó chỉ có 1 chiều vào/ra. "Đã sửa" = tin parse được / có dòng / đủ 2 chiều.
+// Lời nhắc chấm công kèm link bảng chấm công của nhóm người đó (intern / official) ở dòng cuối (Hiệp chốt 12/11/2026).
+export function kemSoChamCong(text, member, cfg) {
+  const id = cfg?.roots?.[member?.type]?.sheetId;
+  return !id || String(text).includes(urlSheet(id)) ? text : `${text}\n${dongSheet("bảng chấm công", id)}`;
+}
 const T = { SYNTAX: "syntax", IMG: "img", PARTIAL: "partial", NGAY_SAI: "ngay-sai", BU_XA: "bu-xa" };
 const cauSaiCuPhap = (ten) => `${ten} ơi, em chưa đọc được cú pháp chấm công. Gõ đủ **ngày · check in/out · giờ** giúp em nhé, ví dụ: \`25/6 - checkin - 8:12\`.`;
 // Lỗi của MỘT tin theo chữ (SYNTAX / NGAY_SAI / BU_XA / IMG) → { type, text } | null. IMG ở đây chưa xét sổ (bước B của nhac lọc).
@@ -1464,7 +1470,7 @@ export async function nhac(args, io = ioThat()) {
   let deleted = 0;
   for (const d of toDelete) { if (d.repMsgId && deleteMsg(d.repMsgId)) deleted++; }
   for (const a of toAdd) {
-    const repMsgId = replyGetId(a.iss.target, a.iss.text);
+    const repMsgId = replyGetId(a.iss.target, kemSoChamCong(a.iss.text, byId.get(a.iss.uid), cfg));
     active.set(a.key, { repMsgId: repMsgId || "", type: a.iss.type, date: a.iss.date, name: a.iss.name });
   }
   await saveReps(sheets, stateId, active);

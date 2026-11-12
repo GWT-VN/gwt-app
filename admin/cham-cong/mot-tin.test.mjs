@@ -129,10 +129,10 @@ test('ghi: Drive lỗi → vẫn ghi giờ, link trống + lưu ý (như lượt
 test('nhac: lời nhắn có tên người gửi như lượt 00:30, CHỈ ping tác giả; ngày _rep = ngày gửi; id rep lưu cột B', async () => {
   const t = moi(tin('check in 8h12')); assert.match(await t.c.nhac(KENH, ID, 'An ơi, gõ thêm ngày nhé.'), /^đã nhắc/)
   const [, ch, id, text, opts] = t.goi[1]
-  assert.deepEqual([ch, id, text, opts], [KENH, ID, 'An ơi, gõ thêm ngày nhé.', { mentions: [AN] }]) // không lặp "An ơi, An ơi"
+  assert.deepEqual([ch, id, text, opts], [KENH, ID, 'An ơi, gõ thêm ngày nhé.\n📊 [Mở bảng chấm công](<https://docs.google.com/spreadsheets/d/S/edit>)', { mentions: [AN] }]) // không lặp "An ơi, An ơi"
   assert.deepEqual(t.goi[2].slice(1), ['ST', [`msg|${ID}`, '777', 'syntax', '12/10/2026', 'An']])
   const t2 = moi(tin('check in 8h12')); await t2.c.nhac(KENH, ID, 'gõ thêm ngày nhé.')
-  assert.equal(t2.goi[1][3], 'An ơi, gõ thêm ngày nhé.')
+  assert.equal(t2.goi[1][3], 'An ơi, gõ thêm ngày nhé.\n📊 [Mở bảng chấm công](<https://docs.google.com/spreadsheets/d/S/edit>)')
 })
 test('nhac: kiểu _rep theo luật lệnh nhac 00:30 — chấm hộ → syntax, ngày tương lai → ngay-sai, ảnh kèm chữ không cú pháp → img', async () => {
   for (const [noi, kieu] of [['in 2kt 12/10 8:00', 'syntax'], ['15/10 - check in - 8:12', 'ngay-sai'], ['ảnh sáng nay', 'img']]) {

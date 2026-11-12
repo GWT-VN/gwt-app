@@ -129,6 +129,7 @@ const textNhac = (g) => lay(g, 'reply').map((x) => x[1])
 test('nhac: bù xa → lời nhắc nói CHƯA ghi + hai cách sửa, _rep kiểu bu-xa', async () => {
   const g = await chayNhac(gia({ ganDay: [GOC] }))
   assert.deepEqual(lay(g, 'reply').map((x) => x[0]), [GOC.id]); assert.match(textNhac(g)[0], /nên em chưa ghi\. .*trả lời "bù" vào tin này/)
+  assert.equal(textNhac(g)[0].split('\n').at(-1), '📊 [Mở bảng chấm công](<https://docs.google.com/spreadsheets/d/S/edit>)')
   assert.equal(lay(g, 'saveReps')[0][0].find(([k]) => k === `msg|${GOC.id}`)[1].type, 'bu-xa')
 })
 test('I1 nhac: trả lời "bù" CHƯA được run ghi (chưa xử lý) → lời nhắc bù xa GIỮ; đã xử lý (đã ghi) → xoá — kể cả trả lời vào lời nhắc', async () => {

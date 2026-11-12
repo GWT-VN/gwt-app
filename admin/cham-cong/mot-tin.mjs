@@ -438,7 +438,7 @@ export function taoChamCong({ discord, so, drive, cfg, che_do = 'nhap', kenh, no
       await thu(() => discord.react(chat_id, m.id, '⚠️'), 'react ⚠️', canhBao)
       // Lời nhắn do Claude viết → chỉ được ping đúng tác giả. Reply hỏng / không trả id (429) → ném, KHÔNG ghi _rep
       // (dòng _rep không có tin nhắc thật sẽ chặn mọi lần nhắc sau) — gọi lại được.
-      const repMsgId = await discord.reply(chat_id, m.id, text, { mentions: [String(m.authorId)] })
+      const repMsgId = await discord.reply(chat_id, m.id, cc.kemSoChamCong(text, d.member, cfg), { mentions: [String(m.authorId)] })
       if (!repMsgId) throw new Error(`chưa nhắc được tin ${m.id}: Discord không nhận tin nhắc (bận) — thử lại sau`)
       // _rep đúng khuôn lệnh nhac: key · repMsgId · type · date (ngày GỬI, giờ VN) · name — lượt 00:30 xoá lời nhắc khi đã sửa.
       await thu(() => so.appendRep(cfg.stateSheetId, [key, repMsgId, d.loaiRep, cc.vnDateStr(m.timestamp), ten]), 'ghi _rep', canhBao)
