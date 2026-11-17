@@ -44,13 +44,24 @@ test('🆕: thanh toán sau bản trước, bỏ huỷ, không lặp đơn đã 
     don('MOI_GAP', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 9)), ship_by_date: s(vn(2026, 10, 6, 1)) }),
     don('COD', 'READY_TO_SHIP', { create_time: s(vn(2026, 10, 5, 10)) }),
     don('HUY', 'CANCELLED', { pay_time: s(vn(2026, 10, 5, 9)) }),
-    don('CU', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 6)) }),
+    don('CU', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 4, 6)) }), // > 24h trước → không xét lại
     don('DABAO', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 9)) }),
   ]
   const tt = { ...rong(), banTruoc: truoc, daBao: { moi: { DABAO: truoc }, giaoLai: {}, ket: {} } }
   const m = chonMuc(dons, { nowMs: now, trangThai: tt })
   assert.deepEqual(m.moi.map((d) => d.order_sn).sort(), ['COD', 'MOI'])
   assert.deepEqual(m.quaHan.map((d) => d.order_sn), ['MOI_GAP'])
+})
+
+test('[2026-11-17] 🆕 xét lại 24h: đơn trả tiền TRƯỚC bản trước mà chưa báo (Shopee trả muộn) vẫn vào 🆕; đã báo thì không', () => {
+  const now = vn(2026, 10, 5, 18)
+  const truoc = vn(2026, 10, 5, 7)
+  const dons = [
+    don('TRE', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 6, 55)) }),
+    don('DABAO', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 6, 55)) }),
+  ]
+  const tt = { ...rong(), banTruoc: truoc, daBao: { moi: { DABAO: truoc }, giaoLai: {}, ket: {} } }
+  assert.deepEqual(chonMuc(dons, { nowMs: now, trangThai: tt }).moi.map((d) => d.order_sn), ['TRE'])
 })
 
 test('🔁 giao lại và 🐢 kẹt > 7 ngày: 1 lần mỗi đơn', () => {
@@ -76,7 +87,7 @@ test('⏰ lặp lại mỗi bản tin cho tới khi đơn được giao', () => 
   assert.equal(chonMuc([d], { nowMs: now + 11 * 3600e3, trangThai: tt }).quaHan.length, 1)
 })
 
-test('mất file trạng thái (banTruoc = 0) → coi 12 giờ qua là mới: báo thừa, không báo thiếu', () => {
+test('mất file trạng thái (banTruoc = 0) → coi 24 giờ qua là mới: báo thừa, không báo thiếu', () => {
   const now = vn(2026, 10, 5, 18)
   const m = chonMuc([don('A', 'READY_TO_SHIP', { pay_time: s(vn(2026, 10, 5, 8)) })], { nowMs: now, trangThai: trangThaiMoi(0) })
   assert.equal(m.moi.length, 1)

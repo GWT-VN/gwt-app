@@ -23,9 +23,14 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
   async function goiTho(path, { query = {}, body, bm, token, nhiPhan = false }) {
     const url = dungUrl({ host, path, partnerId: bm.partner_id, partnerKey: bm.partner_key, ts: Math.floor(now() / 1000),
       query, token, shopId: bm.shop_id })
-    const signal = AbortSignal.timeout(HAN_GIO_MS)
-    const init = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal } : { method: 'GET', signal }
-    const res = await fetch(url, init)
+    const init = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method: 'GET' }
+    // GET quá hạn giờ / lỗi mạng → thử lại ĐÚNG 1 lần, mỗi lần hạn giờ riêng (bản tin 23h 16/11 chết vì 1 lời gọi chậm).
+    // POST không thử lại: ghi shop có thể đã ăn; làm mới token thử lại có thể đốt refresh_token và giữ khoá quá 60s.
+    let res
+    for (let lan = 0; ; lan++) {
+      try { res = await fetch(url, { ...init, signal: AbortSignal.timeout(HAN_GIO_MS) }); break }
+      catch (e) { if (body || lan >= 1 || !['TimeoutError', 'AbortError', 'TypeError'].includes(e?.name)) throw e }
+    }
     // Tải phiếu vận đơn: Shopee trả PDF nhị phân khi thành công, JSON khi lỗi.
     if (nhiPhan && /pdf|octet/i.test(res.headers.get('content-type') || '')) {
       if (res.status >= 400) throw new Error(`Shopee HTTP ${res.status} (${path})`)

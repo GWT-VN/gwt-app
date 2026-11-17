@@ -60,6 +60,17 @@ test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp 
   assert.equal(da.length, 1); assert.match(da[0], /A1/); assert.doesNotMatch(da[0], /CU1|quá hạn|🔑/)
 })
 
+test('[2026-11-17] đơn mới mà GẤP (hạn ≤ bản tin kế tiếp): giờ lẻ vẫn đăng; cả 2 chế độ đều ghi nhớ đã báo', async () => {
+  const luc = now + 2 * 3600e3 // 09:00 VN, bản tin kế tiếp 18h
+  const gap = { ...don, order_sn: 'GAP1', pay_time: s(luc - 1800e3), create_time: s(luc - 1800e3), ship_by_date: s(luc + 3 * 3600e3) }
+  for (const cheDo of ['moi', 'day']) {
+    const da = []
+    const r = await chayBanTin({ khach: { donGanDay: async () => [gap] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(luc - 3600e3), nowMs: luc, cheDo, docPlan: () => null })
+    assert.equal(da.length, 1, cheDo); assert.match(da[0], /GAP1/)
+    assert.ok(r.trangThai.daBao.moi.GAP1, cheDo)
+  }
+})
+
 test('[2026-11-11] đơn mới: hỏi escrow + đọc plan rồi in số tiền; escrow/plan lỗi KHÔNG chặn bản tin', async () => {
   const d = { ...don, item_list: [{ item_name: 'CTS20', model_quantity_purchased: 1 }] }
   const plan = { cap_nhat: '2026-10-27', may: [{ ma: 'CTS20', dip: 'Ngày thường', khach: 30430000, nhan: 27399538, nhan_aff: 1 }], loi: [] }

@@ -6,6 +6,9 @@ const GIO_BAN_TIN = [7, 18]
 export const CHO_XU_LY = new Set(['READY_TO_SHIP', 'PROCESSED', 'RETRY_SHIP'])
 const KET_SAU = 7 * NGAY
 const GIU_DA_BAO = 60 * NGAY // quên mã đã báo sau 60 ngày (cửa sổ kéo đơn chỉ 30 ngày)
+// 🆕 luôn xét lại 24h qua (2026-11-17): đơn trả tiền ngay trước lượt chạy mà Shopee chưa trả về kịp vẫn được báo ở lượt sau.
+// Chống trùng nhờ daBao.moi.
+const XET_LAI = 24 * 3600e3
 
 const NHAN = { READY_TO_SHIP: 'Chờ chuẩn bị hàng', PROCESSED: 'Đã xử lý', RETRY_SHIP: 'Giao lại', SHIPPED: 'Đang giao',
   TO_CONFIRM_RECEIVE: 'Chờ khách nhận', IN_CANCEL: 'Khách xin huỷ', CANCELLED: 'Đã huỷ', TO_RETURN: 'Trả hàng',
@@ -37,10 +40,11 @@ export function cheDo(lich, nowMs) {
 }
 export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {} } })
 
-/** Chọn đơn vào 4 mục. trangThai.banTruoc = 0 (mất file) → coi 12 giờ qua là mới: báo thừa, không báo thiếu. */
+/** Chọn đơn vào 4 mục. 🆕 = trả tiền trong khoảng max(bản trước, 24h qua) và chưa có trong daBao.moi
+ *  (mất file trạng thái → 24h qua; báo thừa, không báo thiếu). */
 export function chonMuc(dons, { nowMs, trangThai }) {
   const tt = trangThai || trangThaiMoi()
-  const banTruoc = tt.banTruoc || nowMs - 12 * 3600e3
+  const banTruoc = Math.min(tt.banTruoc || nowMs, nowMs - XET_LAI)
   const daBao = tt.daBao || trangThaiMoi().daBao
   const keTiep = gioBanTinKeTiep(nowMs)
   const quaHan = dons.filter((d) => CHO_XU_LY.has(d.order_status) && msS(d.ship_by_date) && msS(d.ship_by_date) <= keTiep)
@@ -65,7 +69,7 @@ export function capNhatDaBao(tt, muc, nowMs) {
   const giu = (o) => Object.fromEntries(Object.entries(o).filter(([, t]) => nowMs - t < GIU_DA_BAO))
   const them = (o, ds) => { const r = giu({ ...o }); for (const d of ds) r[d.order_sn] = nowMs; return r }
   return { banTruoc: nowMs, daBao: {
-    moi: them(cu.moi, muc.moi),
+    moi: them(cu.moi, muc.canTien || muc.moi), // canTien ⊇ moi: ghi cả đơn mới mà gấp (ở ⏰), không thì giao xong lại hiện 🆕
     giaoLai: them(cu.giaoLai, [...muc.giaoLai, ...muc.quaHan.filter((d) => d.order_status === 'RETRY_SHIP')]),
     ket: them(cu.ket, muc.ket),
   } }
