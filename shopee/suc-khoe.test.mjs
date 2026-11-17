@@ -32,3 +32,28 @@ test('cảnh báo hằng ngày chỉ khi có điểm phạt MỚI, đơn trễ, 
   const c = canhBaoMoi(await docSucKhoe(khach({ phat: 3, tre: 4 })), a.trangThai)
   assert.match(c.tin, /1 điểm phạt mới/); assert.match(c.tin, /4 đơn đang tính giao trễ/)
 })
+
+// Sổ yêu cầu #3 (17/11/2026): huỷ / đơn không thành công tăng, phản hồi chat giảm so với hôm qua → báo kèm luật điểm phạt.
+const sk = (o) => ({ phat: { tong: 3, ds: [] }, tre: 0, chiSo: [
+  { key: 'cancellation_rate', ten: 'Tỉ lệ huỷ', gia_tri: o.huy, dv: '%', nguong: { comparator: '<', value: 5 }, dat: true },
+  { key: 'non_fulfillment_rate', ten: 'Tỉ lệ đơn không thành công', gia_tri: o.nfr ?? 1, dv: '%', nguong: { comparator: '<', value: 10 }, dat: true },
+  { key: 'response_rate', ten: 'Tỉ lệ phản hồi chat', gia_tri: o.chat, dv: '%', nguong: { comparator: '>=', value: 80 }, dat: true },
+  { key: 'late_shipment_rate', ten: 'Tỉ lệ giao trễ', gia_tri: o.tre ?? 5, dv: '%', nguong: { comparator: '<', value: 10 }, dat: true }] })
+test('xu hướng: lần đầu chỉ lưu số; hôm sau xấu đi mới báo (kèm điểm phạt + mốc); tốt lên / đứng yên không báo', () => {
+  const a = canhBaoMoi(sk({ huy: 2, chat: 100 }), { phat: 3 }) // đã biết 3 điểm phạt
+  assert.equal(a.tin, null); assert.deepEqual(a.trangThai.so, { cancellation_rate: 2, non_fulfillment_rate: 1, response_rate: 100 })
+  assert.equal(canhBaoMoi(sk({ huy: 2, chat: 100 }), a.trangThai).tin, null) // đứng yên
+  assert.equal(canhBaoMoi(sk({ huy: 1, chat: 100, nfr: 0.5 }), a.trangThai).tin, null) // tốt lên
+  assert.equal(canhBaoMoi(sk({ huy: 2, chat: 100, tre: 9 }), a.trangThai).tin, null) // giao trễ không nằm trong danh sách theo dõi
+  const b = canhBaoMoi(sk({ huy: 3.5, chat: 95 }), a.trangThai).tin
+  assert.match(b, /Xấu đi so với hôm qua/)
+  assert.match(b, /Tỉ lệ huỷ: 2% → \*\*3,5%\*\* \(ngưỡng < 5%\)\n {2}Shopee không phạt riêng tỉ lệ huỷ/)
+  assert.match(b, /Tỉ lệ phản hồi chat: 100% → \*\*95%\*\* \(ngưỡng >= 80%\)\n {2}Shopee không tính điểm phạt/)
+  assert.ok(!/• Tỉ lệ đơn không thành công/.test(b)) // NFR đứng yên → không có dòng riêng
+  assert.match(b, /Điểm phạt hiện tại: 3 \(mốc 3 điểm: không được tham gia CTKM/)
+  assert.match(canhBaoMoi(sk({ huy: 2, chat: 100, nfr: 12 }), a.trangThai).tin, /1% → \*\*12%\*\*.*\n {2}Sao Quả Tạ: ≥ 10% → 1 điểm/)
+})
+test('xu hướng: hôm nay Shopee không trả số → không báo, giữ số cũ để mai so', () => {
+  const r = canhBaoMoi(sk({ huy: null, chat: 100 }), { phat: 3, so: { cancellation_rate: 2, response_rate: 100 } })
+  assert.equal(r.tin, null); assert.equal(r.trangThai.so.cancellation_rate, 2)
+})
