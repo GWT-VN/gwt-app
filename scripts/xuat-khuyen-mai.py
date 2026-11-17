@@ -1,9 +1,11 @@
-"""Xuất khuyến mại từ Google Sheet "Tracking CTKM" ra du-lieu/khuyen-mai.md cho bot Bắp đọc.
+"""Xuất khuyến mại ra du-lieu/khuyen-mai.md cho bot Bắp đọc.
 
-Bot KHÔNG cầm quyền Google: script này chạy theo lịch (launchd trên Mac mini), đọc sheet CHỈ ĐỌC bằng token ai@gwt.vn, chỉ giữ cột KHÁCH THẤY theo DANH SÁCH TRẮNG (cột lạ/mới, phí sàn, thực nhận, hoa hồng đều bị bỏ).
-Tìm khối tháng theo tiêu đề hàng 4 và cột theo tên hàng 5 (người dùng hay sắp lại cột). Lỗi → giữ file cũ, ghi logs/.
+Giá máy + lõi Shopee: từ shopee/gia-plan.json (xuất từ artifact "Bảng giá Shopee – Facebook" bằng shopee/xuat-plan.mjs, đẩy
+lên Mac mini bằng scripts/day-gia-len-mac.sh). Dũng chốt 2026-11-17: sheet "Tracking CTKM" thôi cập nhật, không đọc nữa.
+Chỉ chép cột KHÁCH THẤY (giá gốc, % giảm, giá khách trả, quà, trạng thái); số thực nhận / affiliate KHÔNG vào file.
+Lỗi → giữ file cũ, ghi logs/.
 Cuối file thêm mục "Chương trình lõi Facebook" từ tab "Lõi POU" của sheet "GE - Filter Promotion" (Dũng chốt 2026-10-07).
-Tab đó nằm ở FILE KHÁC: đọc hỏng thì mục lõi ghi "chưa đọc được", bảng CTKM vẫn cập nhật.
+Tab đó nằm ở FILE KHÁC: đọc hỏng thì mục lõi ghi "chưa đọc được", phần giá kế hoạch vẫn cập nhật.
 
 Chạy (Mac mini): .venv/bin/python scripts/xuat-khuyen-mai.py   (launchd gọi mỗi 2 giờ, xem mac/cai-launchd.sh)
 Chạy (Windows cũ): <GWT-Marketing-kit>/crawl-data/.venv/Scripts/python.exe scripts/xuat-khuyen-mai.py
@@ -28,10 +30,8 @@ def duong_token():
     if TOKEN_WINDOWS.exists():
         return TOKEN_WINDOWS
     return Path.home() / "Bots" / ".secrets" / "google-token-bap.json"
-SHEET = "1rd1vGHihMIM4QOiBLpU3YZb-ohxVbplAkion9TChmuI"
-TAB = "Tracking CTKM"
+PLAN = GOC / "shopee" / "gia-plan.json"
 RA = GOC / "du-lieu" / "khuyen-mai.md"
-SO_THANG = 2  # ponytail: chỉ 2 tháng mới nhất (khối bên trái); tháng cũ hơn không phải "hiện tại"
 
 # Chương trình lõi Facebook: Dũng chốt 2026-10-07 — tab "Lõi POU" (gid dưới đây) của sheet "GE - Filter Promotion" là
 # chương trình lõi trên Facebook. Tab dạng báo giá: hàng tiêu đề có "TÊN LÕI LỌC"…"GIÁ BÁN"; dòng có tên mà không có số là
@@ -43,23 +43,12 @@ MUC_LOI = "Chương trình lõi Facebook"
 COT_LOI = [("TÊN LÕI LỌC", "ten"), ("TUỔI THỌ", "tuoi_tho"), ("ĐVT", "dvt"), ("GIÁ NIÊM YẾT", "niem_yet"),
            ("KHUYẾN MÃI", "km"), ("GIÁ BÁN", "gia_ban")]
 
-COT_CHUNG = {"Giá niêm yết": "niem_yet", "Giá Shopee": "gia_shopee", "Kênh": "kenh",
-             "Chương trình": "chuong_trinh", "Sản phẩm": "san_pham", "Loại CT": "loai"}
-# Danh sách trắng cột trong khối tháng (so theo tiền tố tên, hàng 5)
-COT_THANG = [("% Giảm", "giam"), ("Giá sau KM", "gia_sau"), ("Giá KH thấy", "gia_kh_thay"),
-             ("Giá trị quà", "gia_tri_qua"), ("Mô tả quà tặng", "qua"), ("Tổng giá trị", "tong"), ("%Saving", "saving")]
-
-
 def gon(s):
     return re.sub(r"\s*\n+\s*", " / ", (s or "").strip())
 
 
-def doc_sheet():
-    import gspread
-    from google.oauth2.credentials import Credentials
-    gc = gspread.authorize(Credentials.from_authorized_user_file(str(duong_token())))
-    gc.set_timeout(60)  # 09/11/2026: mạng chập chờn làm 1 lượt treo 2 ngày (chặn launchd chạy lại) — quá 60 s thì lỗi, lượt sau thử lại
-    return gc.open_by_key(SHEET).worksheet(TAB).get_all_values()
+def doc_plan():
+    return json.loads(PLAN.read_text(encoding="utf-8"))
 
 
 def doc_loi():
@@ -122,68 +111,45 @@ def phan_loi():
         return f"## {MUC_LOI}\n\nChưa đọc được tab lõi lúc {luc}; bản này không có bảng lõi.\n", f"{type(e).__name__}: {e}"
 
 
-def tach(v):
-    h4, h5 = v[3], v[4]
-    rong = max(len(r) for r in v)
-    h4 = h4 + [""] * (rong - len(h4)); h5 = h5 + [""] * (rong - len(h5))
-    chung = {COT_CHUNG[t.strip()]: j for j, t in enumerate(h4) if t.strip() in COT_CHUNG}
-    thieu = set(COT_CHUNG.values()) - set(chung)
-    if thieu:
-        raise ValueError(f"hàng 4 thiếu cột {sorted(thieu)}")
-    dau = [j for j, t in enumerate(h4) if re.match(r"^Tháng\s+\d+", t.strip())]
-    if not dau:
-        raise ValueError("không thấy khối 'Tháng N' ở hàng 4")
-    khoi, bo = [], set()
-    for k, j0 in enumerate(dau[:SO_THANG]):
-        j1 = dau[k + 1] if k + 1 < len(dau) else rong
-        cot = {}
-        for j in range(j0, j1):
-            ten = h5[j].strip()
-            khop = [m for p, m in COT_THANG if ten.startswith(p)]
-            if khop:
-                cot[khop[0]] = j
-            elif ten:
-                bo.add(ten)
-        khoi.append((h4[j0].strip(), cot))
-    return chung, khoi, bo
+def tien(n):
+    return f"{n:,.0f}".replace(",", ".") + " đ"
 
 
-# Tra cứu NỘI BỘ: file CHỈ mang chữ/số có trong sheet (Dũng chốt 2026-10-05). Nhãn = đúng tên cột ở hàng 4/5, giá trị =
-# nguyên văn ô; ô trống thì bỏ, KHÔNG tự tính, KHÔNG tự đổi nhãn, KHÔNG thêm câu dặn dò. Bản trước tự thêm một câu dặn
-# về cách gửi giá FB cho khách (sheet không có) → Bắp nói như luật thật.
-THU_TU = ["giam", "gia_sau", "gia_kh_thay", "qua", "gia_tri_qua", "tong", "saving"]
+TRANG_THAI = {"ok": "đã cài trên Shopee", "change": "đang đổi", "pending": "chưa cài", "hold": "giữ mức đang cài"}
 
 
-def dung_md(v, chung, khoi):
+def trang_thai(r):
+    nhan, ghi = TRANG_THAI[r["trang_thai"]], r.get("ghi_chu")
+    return f"trạng thái: {nhan}" + (f" ({ghi})" if ghi and ghi != nhan else "")
+
+
+# Tra cứu NỘI BỘ: file CHỈ mang số có trong plan, KHÔNG tự tính, KHÔNG thêm câu dặn dò (Dũng chốt 2026-10-05, giữ nguyên khi
+# đổi nguồn sang artifact 2026-11-17). Số thực nhận / affiliate nằm trong gia-plan.json cho bản tin nhưng KHÔNG chép sang đây.
+def dung_md_plan(p):
     luc = datetime.now().strftime("%H:%M %d/%m/%Y")
-    h4, h5 = v[3], v[4]
-    rong = max(len(x) for x in v)
+    ngay = "/".join(reversed(p["cap_nhat"].split("-")))
     ra = [f"# Khuyến mại GWT (cập nhật {luc})", "",
-          f"Nguồn: Google Sheet tab \"{TAB}\", tự xuất mỗi 2 giờ. Chỉ {SO_THANG} tháng mới nhất. Mỗi dòng ghi đúng tên cột và"
-          " giá trị ô trong sheet; ô trống thì không ghi.", ""]
-    for ten, cot in khoi:
-        ra.append(f"## {ten}")
-        kenh = ct = ""
-        nhom = None
-        for r in v[6:]:
-            r = r + [""] * (rong - len(r))
-            if r[chung["kenh"]].strip():
-                kenh = r[chung["kenh"]].strip()
-            if r[chung["chuong_trinh"]].strip():
-                ct = r[chung["chuong_trinh"]].strip()
-            sp = r[chung["san_pham"]].strip()
-            o = {m: gon(r[j]) for m, j in cot.items()}
-            if not sp or not (o.get("giam") or o.get("gia_sau") or o.get("qua")):
-                continue
-            loai = r[chung["loai"]].strip()
-            if (kenh, ct, loai) != nhom:
-                nhom = (kenh, ct, loai)
-                ra += ["", f"### {kenh} · {ct}" + (f" · {loai}" if loai else "")]
-            phan = [f"{h5[cot[m]].strip()}: {o[m]}" for m in THU_TU[:3] if o.get(m)]
-            phan += [f"{h4[chung[m]].strip()}: {gon(r[chung[m]])}" for m in ("niem_yet", "gia_shopee") if gon(r[chung[m]])]
-            phan += [f"{h5[cot[m]].strip()}: {o[m]}" for m in THU_TU[3:] if o.get(m)]
-            ra.append(f"- **{sp}**: " + " · ".join(phan))
-        ra.append("")
+          f"Nguồn: {p['nguon']}, bảng giá kế hoạch cập nhật {ngay}. Dịp: Ngày đôi = ngày trùng số tháng (vd 11/11);"
+          " 15/25 = ngày 15 và 25; còn lại Ngày thường. \"Khách trả\" là số trong bảng giá kế hoạch (đã trừ voucher Shopee).",
+          "", "## Máy lọc nước"]
+    for ma in dict.fromkeys(r["ma"] for r in p["may"]):
+        dong = [r for r in p["may"] if r["ma"] == ma]
+        ra += ["", f"### {ma}"]
+        for r in dong:
+            ra.append(f"- **{r['dip']}**: Shopee GWT: giá gốc {tien(r['goc_shopee'])} · giảm {r['giam']}% · khách trả"
+                      f" {tien(r['khach'])} · Shopee Hannah Olala ({r['hannah_ct']}): giảm {r['hannah_giam']}% · khách trả"
+                      f" {tien(r['hannah_khach'])} · {trang_thai(r)}")
+        # ponytail: artifact để giá FB giống nhau mọi dịp → in 1 dòng; nếu khác thì in từng mức, không gộp
+        for goc, giam, gia in sorted({(r["fb_goc"], r["fb_giam"], r["fb_gia"]) for r in dong}):
+            ra.append(f"- Facebook: giá gốc {tien(goc)} · giảm {giam}% · giá bán {tien(gia)}")
+        for qua in dict.fromkeys(r["qua"] for r in dong if r["qua"]):
+            ra.append("- Quà tặng: " + gon(qua))
+    ra += ["", "## Lõi lọc trên Shopee"]
+    for may in dict.fromkeys(r["may"] for r in p["loi"]):
+        ra += ["", f"### {may}"]
+        for r in (x for x in p["loi"] if x["may"] == may):
+            ra.append(f"- **{r['loi']}**: giá gốc {tien(r['goc_shopee'])} · giảm {r['giam']}% · giá sau KM {tien(r['sau_km'])}"
+                      f" · khách trả {tien(r['khach'])} · giá FB {tien(r['fb_gia'])} · {trang_thai(r)}")
     return "\n".join(ra) + "\n"
 
 
@@ -195,17 +161,15 @@ def ghi_log(dong):
 
 def main():
     try:
-        v = doc_sheet()
-        chung, khoi, bo = tach(v)
+        p = doc_plan()
         loi_md, loi_tab = phan_loi()
-        md = dung_md(v, chung, khoi) + "\n" + loi_md
+        md = dung_md_plan(p) + "\n" + loi_md
         RA.parent.mkdir(exist_ok=True)
         tam = RA.with_suffix(".tmp")
         tam.write_text(md, encoding="utf-8")
         os.replace(tam, RA)
-        ghi_log({"ok": True, "thang": [t for t, _ in khoi], "cot_bo": sorted(bo), "dong": md.count("\n- "),
-                 "tab_loi": loi_tab or "ok"})
-        print(f"OK: {RA} | tháng {[t for t, _ in khoi]} | bỏ cột {sorted(bo)} | tab lõi: {loi_tab or 'ok'}")
+        ghi_log({"ok": True, "plan": p["cap_nhat"], "dong": md.count("\n- "), "tab_loi": loi_tab or "ok"})
+        print(f"OK: {RA} | plan {p['cap_nhat']} | tab lõi: {loi_tab or 'ok'}")
     except Exception as e:  # giữ file cũ, bot vẫn đọc bản trước + thấy giờ cập nhật cũ
         ghi_log({"ok": False, "loi": f"{type(e).__name__}: {e}"})
         print(f"LỖI: {e}", file=sys.stderr)

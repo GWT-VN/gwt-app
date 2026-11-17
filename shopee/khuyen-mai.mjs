@@ -6,7 +6,7 @@ import { gioNgay } from './ban-tin-logic.mjs'
 const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 300)
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 // ── Làm mới bảng khuyến mại theo yêu cầu ─────────────────────────────────────
-// Lịch launchd vẫn xuất mỗi 2 giờ (đủ: sheet ít đổi). Lệnh này cho trường hợp người dùng NÓI vừa sửa sheet.
+// Lịch launchd vẫn xuất mỗi 2 giờ. Lệnh này cho trường hợp người dùng nhờ cập nhật khuyến mại ngay.
 // Chạy chính script xuất (venv .venv) — Bắp không cầm token Google. Chặn gọi dồn: thành công trong 2 phút thì dùng lại.
 const GOC = dirname(dirname(fileURLToPath(import.meta.url)))
 const CACH_NHAU_MS = 120_000
@@ -30,7 +30,7 @@ export async function capNhatKhuyenMai({ chay = chayXuatKhuyenMai, now = () => D
 
 // Router mcp.mjs gọi.
 export function dangKy(s) {
-  s.registerTool('cap_nhat_khuyen_mai', { description: 'Đọc lại Google Sheet khuyến mại NGAY (khi người hỏi nói vừa sửa sheet / yêu cầu cập nhật). Không gọi cho câu hỏi thường.',
+  s.registerTool('cap_nhat_khuyen_mai', { description: 'Xuất lại file khuyến mại NGAY (khi người hỏi yêu cầu cập nhật khuyến mại). Không gọi cho câu hỏi thường.',
     inputSchema: {} },
   () => capNhatKhuyenMai())
 }
