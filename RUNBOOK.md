@@ -378,10 +378,12 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   2. Dài hạn (đường cuối): ở GWT-Admin-Portal `git revert` các commit xoá bot cũ (handoff §6), deploy lại Edge
      Function nếu cần nút, rồi bật workflow — đó là bản bot CŨ (luật cũ: không đọc tin gõ nhầm, UTC, ghi bù xa).
 - **Không phát sinh thì không gửi (từ 2026-10-19)** — spec `docs/superpowers/specs/2026-10-19-admin-khong-phat-sinh-design.md`.
-  - Báo cáo sổ quỹ 20:30 chỉ DM `REPORT_RECIPIENTS` khi ngày báo cáo có ≥ 1 dòng thu/chi ở BẤT KỲ quỹ nào; ngày trống → không
-    gửi gì (cả tồn quỹ). Có phát sinh → tin y như cũ.
-  - Chủ nhật mà cả tuần T2–CN trống → MỘT tin tổng kết "tuần này không phát sinh" (mỗi quỹ một dòng kèm tồn quỹ). Mốc chống gửi
-    đôi: `~/Bots/.khoa/admin-tuan-<ngày thứ Hai YYYY-MM-DD>` (xoá mốc = cho gửi lại tuần đó).
+  - **Từ 2026-11-17 báo cáo 20:30 KHÔNG DM nữa:** mỗi sổ một thẻ (embed, không icon) đăng vào kênh của sổ đó —
+    `_books.<sổ>.kenhBaoCao` trong `channels.json` (Trang → #sổ-chị-trang, Hiền → #sổ-chi-chị-hiền; mỗi kênh chỉ thấy quỹ của
+    mình). Xét RIÊNG từng sổ: sổ có ≥ 1 dòng thu/chi trong ngày → thẻ ngày; sổ trống → không đăng. Đăng hỏng → dòng ✗ → DM anh
+    Dũng (luồng lỗi giữ nguyên). Bot sổ quỹ cần Send Messages + Embed Links ở 2 kênh đó.
+  - Chủ nhật mà cả tuần T2–CN của một sổ trống → MỘT thẻ tổng kết tuần cho sổ đó. Mốc chống đăng đôi:
+    `~/Bots/.khoa/admin-tuan-<thứ Hai YYYY-MM-DD>-<sổ>` (xoá mốc = cho đăng lại tuần đó).
   - Tin định kỳ khác (nhắc lại ⚠️ 20:30, ⌛ hết hạn, chấm công 00:30 `nhac`) vốn chỉ gửi khi có việc — không đổi. DM lỗi
     (`dm-loi.mjs`) và DM nháp không đổi.
   - Thử không gửi: `cd ~/Bots/gwt-discord-bot/admin/bo-may && node xet-duyet-chi-phi/report.mjs --dry [--date=dd/mm/yyyy]` →

@@ -40,29 +40,38 @@ export function vietSucKhoe(sk) {
 // xau: +1 = tăng là xấu, −1 = giảm là xấu. phat: luật Sao Quả Tạ — tài liệu "Hệ Thống Sao Quả Tạ" của Shopee VN (Trung tâm hỗ
 // trợ người bán, không ghi ngày; tải 17/11/2026). Shopee đổi luật → sửa ở đây.
 const THEO_DOI = {
-  cancellation_rate: { xau: 1, phat: 'Shopee không phạt riêng tỉ lệ huỷ — huỷ do lỗi shop tính vào Tỉ lệ đơn không thành công (≥ 10% → 1 điểm; ≥ 10% và ≥ 30 đơn → 2 điểm)' },
-  non_fulfillment_rate: { xau: 1, phat: 'Sao Quả Tạ: ≥ 10% → 1 điểm; ≥ 10% và ≥ 30 đơn không thành công (7 ngày) → 2 điểm' },
-  response_rate: { xau: -1, phat: 'Shopee không tính điểm phạt theo tỉ lệ phản hồi chat (chỉ phạt chat/trả lời đánh giá thô tục: 2 điểm)' },
+  cancellation_rate: { xau: 1, phat: 'Không phạt riêng; huỷ do lỗi shop tính vào tỉ lệ đơn không thành công (≥ 10%: 1 điểm · thêm ≥ 30 đơn: 2 điểm)' },
+  non_fulfillment_rate: { xau: 1, phat: 'Sao Quả Tạ: ≥ 10%: 1 điểm · thêm ≥ 30 đơn không thành công (7 ngày): 2 điểm' },
+  response_rate: { xau: -1, phat: 'Không tính điểm phạt (chỉ phạt chat/trả lời đánh giá thô tục: 2 điểm)' },
 }
-const MOC_PHAT = 'mốc 3 điểm: không được tham gia CTKM Shopee 28 ngày; 6 điểm: thêm mất hỗ trợ phí vận chuyển, sản phẩm bị ẩn khi khách lướt 28 ngày; điểm về 0 thứ Hai đầu quý'
+const MOC_PHAT = '3 điểm: không được tham gia CTKM Shopee 28 ngày · 6 điểm: thêm mất hỗ trợ phí vận chuyển, ẩn sản phẩm 28 ngày · về 0 thứ Hai đầu quý'
+// Thẻ (embed) gọn như bản tin đơn (Dũng 2026-11-17: "không cần nhiều icon"): tên ô = chỉ số, số chính in đậm, ngưỡng trong `…`,
+// giải thích chữ nhỏ (-#). Cam Shopee như thẻ đơn.
+const MAU = 0xEE4D2D
+const SS = { '>=': '≥', '<=': '≤' }
+const nguong = (c) => (c.nguong ? `  \`ngưỡng ${SS[c.nguong.comparator] ?? c.nguong.comparator} ${so(c.nguong.value)}${c.dv}\`` : '')
 export function xauDi(sk, soCu = {}) {
   return sk.chiSo.filter((c) => THEO_DOI[c.key] && c.gia_tri != null && soCu[c.key] != null && (c.gia_tri - soCu[c.key]) * THEO_DOI[c.key].xau > 0)
-    .map((c) => `• ${c.ten}: ${so(soCu[c.key])}${c.dv} → **${so(c.gia_tri)}${c.dv}**${c.nguong ? ` (ngưỡng ${c.nguong.comparator} ${so(c.nguong.value)}${c.dv})` : ''}\n  ${THEO_DOI[c.key].phat}`)
+    .map((c) => ({ name: c.ten, value: `${so(soCu[c.key])}${c.dv} → **${so(c.gia_tri)}${c.dv}**${nguong(c)}\n-# ${THEO_DOI[c.key].phat}` }))
 }
+// Thẻ → chữ thường (in --dry, test).
+export const chuThe = (t) => (typeof t === 'string' ? t : [t.content, ...(t.embeds || []).flatMap((e) => [e.title, e.description, ...(e.fields || []).flatMap((f) => [f.name, f.value]), e.footer?.text])].filter(Boolean).join('\n'))
 
 // Việc 8h: chỉ báo khi có điểm phạt mới / đơn trễ / chỉ số mới rớt so với lần báo trước (không lặp cùng tình trạng mỗi ngày),
-// hoặc chỉ số theo dõi (THEO_DOI) xấu đi so với hôm qua.
+// hoặc chỉ số theo dõi (THEO_DOI) xấu đi so với hôm qua. tin = { embeds: [1 thẻ] } | null.
 export function canhBaoMoi(sk, cu = {}) {
   const rot = sk.chiSo.filter((c) => c.dat === false).map((c) => c.key).sort()
   const moiRot = sk.chiSo.filter((c) => c.dat === false && !(cu.rot || []).includes(c.key))
   const phatMoi = sk.phat.tong - (cu.phat ?? 0), xau = xauDi(sk, cu.so)
-  const y = [...(moiRot.length ? ['Chỉ số mới chưa đạt:', ...moiRot.map(dong)] : []),
-    ...(xau.length ? ['📈 Xấu đi so với hôm qua:', ...xau, `Điểm phạt hiện tại: ${sk.phat.tong} (${MOC_PHAT})`] : []),
-    ...(phatMoi > 0 ? [`${phatMoi} điểm phạt mới (tổng ${sk.phat.tong}) — xem Seller Center › Sức khoẻ shop`] : []),
-    ...(sk.tre > 0 ? [`${sk.tre} đơn đang tính giao trễ — chuẩn bị/giao ngay`] : [])]
+  const o = [...moiRot.map((c) => ({ name: c.ten, value: `**${c.gia_tri == null ? 'chưa có số' : so(c.gia_tri) + c.dv}**${nguong(c)}\n-# Mới chưa đạt ngưỡng` })),
+    ...xau,
+    ...(phatMoi > 0 ? [{ name: 'Điểm phạt mới', value: `**+${phatMoi}** · tổng ${sk.phat.tong}\n-# Xem Seller Center › Sức khoẻ shop` }] : []),
+    ...(sk.tre > 0 ? [{ name: 'Đơn đang tính giao trễ', value: `**${sk.tre}** đơn\n-# Chuẩn bị/giao ngay` }] : [])]
+  const tin = o.length ? { embeds: [{ title: `Sức khoẻ shop Shopee${xau.length ? ' · xấu đi so với hôm qua' : ''}`, color: MAU, fields: o,
+    footer: { text: `Điểm phạt hiện tại: ${sk.phat.tong} · ${MOC_PHAT}` } }] } : null
   // Giữ số cũ khi hôm nay Shopee không trả số (null) — hôm sau vẫn so được.
   const soNay = Object.fromEntries(sk.chiSo.filter((c) => THEO_DOI[c.key] && c.gia_tri != null).map((c) => [c.key, c.gia_tri]))
-  return { tin: y.length ? `⚠️ **Sức khoẻ shop Shopee**\n${y.join('\n')}` : null, trangThai: { rot, phat: sk.phat.tong, so: { ...cu.so, ...soNay } } }
+  return { tin, trangThai: { rot, phat: sk.phat.tong, so: { ...cu.so, ...soNay } } }
 }
 
 // Router mcp.mjs gọi.

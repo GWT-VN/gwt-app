@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Báo cáo sổ quỹ hằng ngày → DM nhiều người. THUẦN NODE (lượt 20:30: scanner.mjs gọi file này).
+// Báo cáo sổ quỹ hằng ngày → một thẻ mỗi sổ, đăng vào KÊNH sổ đó (từ 2026-11-17; trước đó DM REPORT_RECIPIENTS).
+// THUẦN NODE (lượt 20:30: scanner.mjs gọi file này).
 // Đọc THẲNG 2 file Sheet / 4 tab (channels.json _books — Trang "Sổ quỹ" + "Sổ tạm ứng"; Hiền "Sổ tiền mặt" + "Sổ tạm ứng"):
 // Tồn quỹ mỗi quỹ · thu/chi hôm nay · CÓ-HĐ chưa hoàn ứng.
 // KHÔNG PHÁT SINH THÌ KHÔNG GỬI (Dũng 2026-10-19, spec docs/superpowers/specs/2026-10-19-admin-khong-phat-sinh-design.md):
 // ngày báo cáo không có dòng thu/chi nào ở mọi quỹ → im. Chủ nhật mà cả tuần T2–CN trống → MỘT tin tổng kết tuần.
 // Hàm thuần (tomTatQuy, khoangKy, buildMessage, baoCaoKy…) dùng chung với lệnh MCP bao_cao_quy (admin/so-quy/mot-tin.mjs).
 //   node xet-duyet-chi-phi/report.mjs [--dry] [--date=dd/mm/yyyy]
-// Cần env: DISCORD_BOT_TOKEN, REPORT_RECIPIENTS — CLI tự nạp ~/Bots/.secrets/admin.env + token discord-admin (chạy tay được).
+// Cần env: DISCORD_BOT_TOKEN (REPORT_RECIPIENTS giờ chỉ là danh sách được hỏi bao_cao_quy) — CLI tự nạp
+// ~/Bots/.secrets/admin.env + token discord-admin (chạy tay được).
 
 import { readFileSync, appendFileSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -162,9 +164,27 @@ export function buildMessage(s, { tieuDe, ky = "Hôm nay", ton = "Tồn quỹ" }
 }
 // Trả lời lệnh hỏi theo kỳ (k = khoangKy): tồn quỹ ghi rõ là HIỆN TẠI, không phải cuối kỳ.
 export const baoCaoKy = (t, k) => buildMessage(tomTat(t, k.tu, k.den), { tieuDe: k.nhan, ky: k.tu ? "Trong kỳ" : null, ton: "Tồn quỹ hiện tại" });
-// Tổng kết tuần trống: mỗi quỹ một dòng.
-export const tinTuan = (s, tuan) => [`📋 **SỔ QUỸ TIỀN MẶT GWT — tuần ${khoangChu(tuan.tu, tuan.den)}**`, ``,
-  `Tuần này không phát sinh thu/chi:`, ...SOURCES.map((src) => `• ${src.label}: không phát sinh · tồn quỹ **${vnd(s[src.key].ton)}đ**`)].join("\n");
+// ── Báo cáo cuối ngày: MỘT THẺ (embed) mỗi sổ, đăng vào kênh sổ đó (Dũng 2026-11-17: thôi DM cá nhân; tách theo quỹ — mỗi
+// kênh chỉ thấy quỹ của mình; thẻ gọn, không icon). Kênh = _books.<sổ>.kenhBaoCao. Tiêu đề thẻ = link Sheet của sổ.
+const MAU_THE = 0x2E7D5B;
+const nguonCua = (book) => SOURCES.filter((src) => src.book === book);
+const theSo = (book, tieuDe, fields, them = {}) => ({ embeds: [{ title: `${BOOKS[book].label} · ${tieuDe}`, url: `https://docs.google.com/spreadsheets/d/${BOOKS[book].sheetId}`,
+  color: MAU_THE, fields, ...them }] });
+export const theNgay = (book, s, ngay) => theSo(book, ngay, nguonCua(book).map((src) => {
+  const q = s[src.key];
+  return { name: src.label, value: [`Thu **${vnd(q.thu)}đ** · Chi **${vnd(q.chi)}đ**`, `Tồn quỹ **${vnd(q.ton)}đ**`,
+    `-# ${src.hoanMoiChi ? "Chưa hoàn ứng" : "Có HĐ chưa hoàn ứng"}: ${vnd(q.coUnpaid)}đ (${q.coUnpaidCount} khoản)`].join("\n") };
+}), { footer: { text: 'Nhắc tick cột "Đã hoàn ứng" khi công ty hoàn tiền cho quỹ' } });
+// Tổng kết tuần trống của một sổ: mỗi quỹ một ô tồn quỹ.
+export const theTuan = (book, s, tuan) => theSo(book, `tuần ${khoangChu(tuan.tu, tuan.den)}`,
+  nguonCua(book).map((src) => ({ name: src.label, value: `Tồn quỹ **${vnd(s[src.key].ton)}đ**` })), { description: "Tuần này không phát sinh thu/chi." });
+// Thẻ → chữ (in --dry, log).
+export const chuThe = (t) => t.embeds.flatMap((e) => [e.title, e.description, ...e.fields.flatMap((f) => [f.name, f.value]), e.footer?.text]).filter(Boolean).join("\n");
+export async function dangKenh(kenhId, tin) {
+  const r = await fetch(`${API}/channels/${kenhId}/messages`, { method: "POST", headers: { Authorization: `Bot ${TOKEN()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...tin, allowed_mentions: { parse: [] } }) });
+  if (!r.ok) throw new Error(`Đăng kênh ${kenhId} lỗi ${r.status} — bot sổ quỹ có quyền Send Messages + Embed Links ở kênh này chưa?`);
+}
 
 // DM một người → id kênh DM (lệnh bao_cao_quy so với kênh đang hỏi).
 export async function dm(userId, text) {
@@ -176,45 +196,43 @@ export async function dm(userId, text) {
 }
 
 // docSo / gui / moc / laDry: test thay Sheets, Discord, thư mục mốc tuần (mặc định ~/Bots/.khoa — NGOÀI thư mục khoá admin-ghi).
-export async function guiBaoCao({ dateArg, now = new Date(), docSo = readBooks, gui = dm, moc = path.join(process.env.HOME || "", "Bots", ".khoa"), laDry = dry } = {}) {
+// Mỗi sổ xét RIÊNG: sổ có phát sinh trong ngày → thẻ ngày vào kênh sổ đó; sổ không phát sinh → im, trừ Chủ nhật mà cả tuần của
+// sổ đó trống → thẻ tổng kết tuần (mốc riêng từng sổ). Gửi hỏng → dòng ✗ (chay-dinh-ky.sh DM anh Dũng).
+export async function guiBaoCao({ dateArg, now = new Date(), docSo = readBooks, gui = dangKenh, moc = path.join(process.env.HOME || "", "Bots", ".khoa"), laDry = dry } = {}) {
   if (!TOKEN()) die("Thiếu DISCORD_BOT_TOKEN");
-  const RECIPIENTS = (process.env.REPORT_RECIPIENTS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!RECIPIENTS.length) die("Thiếu REPORT_RECIPIENTS");
-  if (!BOOKS.trang || !BOOKS.hien) die("channels.json thiếu _books (trang/hien)");
+  const so = Object.keys(BOOKS).filter((b) => BOOKS[b].kenhBaoCao);
+  if (!so.length) die("channels.json: chưa sổ nào trong _books có kenhBaoCao");
   // KHÔNG lấy thẳng ngày trên đồng hồ: lượt cuối ngày trễ qua nửa đêm là báo cáo "Thu 0đ · Chi 0đ" im lặng.
   // reportDayDMY() lùi về hôm trước nếu chạy trong 00:00–05:59 giờ VN; --date= gõ tay thắng tuyệt đối (books.mjs).
   const ngay = dmy(reportDayDMY(now, dateArg));
   if (!sangNgay(ngay)) die("--date phải là dd/mm/yyyy");
-  const guiHet = async (msg, ten) => {
-    let ok = 0;
-    for (const uid of RECIPIENTS) { try { await gui(uid, msg); ok++; logLine(`✓ đã gửi ${ten}${uid}`); } catch (e) { logLine("✗ " + uid + ": " + e.message); } }
-    return ok;
+  const dang = async (book, tin, ten) => {
+    const kenh = BOOKS[book].kenhBaoCao;
+    if (laDry) { logLine(`[DRY] sẽ đăng ${ten} vào kênh ${kenh}\n${chuThe(tin)}`); return true; }
+    try { await gui(kenh, tin); logLine(`✓ đã đăng ${ten} vào kênh ${kenh}`); return true; } catch (e) { logLine(`✗ ${ten}: ${e.message}`); return false; }
   };
   try {
     const t = await docSo();
-    const s = tomTat(t, ngay, ngay);
-    if (coPhatSinh(s)) {
-      const msg = buildMessage(s, { tieuDe: ngay });
-      if (laDry) { logLine("[DRY] sẽ gửi tới " + RECIPIENTS.join(", ") + "\n" + msg); return; }
-      await guiHet(msg, "");
-      logLine("Xong báo cáo " + ngay);
-      return;
+    const s = tomTat(t, ngay, ngay), tuan = tuanCua(ngay);
+    for (const book of so) {
+      const ten = BOOKS[book].label, nguon = nguonCua(book);
+      if (nguon.some((src) => s[src.key].soKhoan > 0)) { await dang(book, theNgay(book, s, ngay), `báo cáo ${ten} ${ngay}`); continue; }
+      logLine(`${laDry ? "[DRY] " : ""}${ten}: không phát sinh ${ngay} — không đăng báo cáo ngày`);
+      if (ngay !== tuan.den) continue; // chưa tới Chủ nhật
+      const st = tomTat(t, tuan.tu, tuan.den);
+      if (nguon.some((src) => st[src.key].soKhoan > 0)) continue; // tuần có phát sinh: các ngày đó đã có báo cáo ngày
+      const f = path.join(moc, `admin-tuan-${toISO(tuan.tu)}-${book}`), tin = theTuan(book, st, tuan);
+      if (laDry && existsSync(f)) { logLine(`[DRY] tổng kết tuần ${ten} đã đăng — không đăng lại`); continue; }
+      if (laDry) { await dang(book, tin, `tổng kết tuần ${ten}`); continue; }
+      // Mốc tạo nguyên tử TRƯỚC khi đăng (lượt chạy lại / chạy tay cùng tuần → không đăng đôi); đăng hỏng → xoá để lượt sau đăng lại.
+      mkdirSync(moc, { recursive: true });
+      try { writeFileSync(f, "", { flag: "wx" }); } catch (e) {
+        if (e.code !== "EEXIST") throw e;
+        logLine(`Tổng kết tuần ${ten} ${tuan.tu} đã đăng — không đăng lại`); continue;
+      }
+      if (!(await dang(book, tin, `tổng kết tuần ${ten}`))) rmSync(f, { force: true });
     }
-    logLine(`${laDry ? "[DRY] " : ""}Không phát sinh ${ngay} — không gửi báo cáo ngày`);
-    const tuan = tuanCua(ngay);
-    if (ngay !== tuan.den) return; // chưa tới Chủ nhật
-    const st = tomTat(t, tuan.tu, tuan.den);
-    if (coPhatSinh(st)) return; // tuần có phát sinh: các ngày đó đã có báo cáo ngày
-    const msg = tinTuan(st, tuan), f = path.join(moc, `admin-tuan-${toISO(tuan.tu)}`);
-    if (laDry) { logLine(existsSync(f) ? "[DRY] tổng kết tuần đã gửi — không gửi lại" : "[DRY] sẽ gửi tổng kết tuần tới " + RECIPIENTS.join(", ") + "\n" + msg); return; }
-    // Mốc tạo nguyên tử TRƯỚC khi gửi (lượt chạy lại / chạy tay cùng tuần → không gửi đôi); không ai nhận được → xoá để gửi lại.
-    mkdirSync(moc, { recursive: true });
-    try { writeFileSync(f, "", { flag: "wx" }); } catch (e) {
-      if (e.code !== "EEXIST") throw e;
-      logLine(`Tổng kết tuần ${tuan.tu} đã gửi — không gửi lại`); return;
-    }
-    if (!(await guiHet(msg, "tổng kết tuần "))) rmSync(f, { force: true });
-    logLine(`Xong tổng kết tuần ${khoangChu(tuan.tu, tuan.den)}`);
+    logLine("Xong báo cáo " + ngay);
   } catch (e) { die("báo cáo: " + (e?.message ?? e)); }
 }
 

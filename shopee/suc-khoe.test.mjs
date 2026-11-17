@@ -1,7 +1,7 @@
 // node --test shopee/suc-khoe.test.mjs : sức khoẻ shop — chỉ số chưa đạt nổi lên đầu, điểm phạt, đơn trễ; cảnh báo chỉ khi có cái MỚI.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { docSucKhoe, vietSucKhoe, canhBaoMoi } from './suc-khoe.mjs'
+import { docSucKhoe, vietSucKhoe, canhBaoMoi, chuThe } from './suc-khoe.mjs'
 
 const khach = (o = {}) => ({ goi: async (p) => ({ response: {
   '/api/v2/account_health/get_shop_performance': { overall_performance: { rating: 3, fulfillment_failed: 2, listing_failed: 0, custom_service_failed: 0 },
@@ -27,10 +27,18 @@ test('chỉ số chưa đạt nổi lên đầu (kèm ngưỡng); chưa có số
 test('cảnh báo hằng ngày chỉ khi có điểm phạt MỚI, đơn trễ, hoặc chỉ số mới rớt; không lặp lại cùng tình trạng', async () => {
   const sk = await docSucKhoe(khach())
   const a = canhBaoMoi(sk, {})
-  assert.match(a.tin, /Tỉ lệ đơn không thành công/); assert.match(a.tin, /điểm phạt/)
+  assert.match(chuThe(a.tin), /Tỉ lệ đơn không thành công\n\*\*100%\*\* {2}`ngưỡng < 10%`\n-# Mới chưa đạt ngưỡng/); assert.match(chuThe(a.tin), /Điểm phạt mới\n\*\*\+2\*\*/)
   const b = canhBaoMoi(sk, a.trangThai); assert.equal(b.tin, null)
   const c = canhBaoMoi(await docSucKhoe(khach({ phat: 3, tre: 4 })), a.trangThai)
-  assert.match(c.tin, /1 điểm phạt mới/); assert.match(c.tin, /4 đơn đang tính giao trễ/)
+  assert.match(chuThe(c.tin), /Điểm phạt mới\n\*\*\+1\*\* · tổng 3/); assert.match(chuThe(c.tin), /Đơn đang tính giao trễ\n\*\*4\*\* đơn/)
+})
+
+test('thẻ: 1 embed cam Shopee, không icon trong tiêu đề/tên ô, ≤ 25 ô; ≥/≤ thay >=/<=', () => {
+  const t = canhBaoMoi(sk({ huy: 3, chat: 90 }), { phat: 3, so: { cancellation_rate: 1, response_rate: 100 } }).tin
+  assert.equal(t.embeds.length, 1); const e = t.embeds[0]
+  assert.equal(e.color, 0xEE4D2D); assert.equal(e.title, 'Sức khoẻ shop Shopee · xấu đi so với hôm qua')
+  assert.ok(e.fields.length <= 25); assert.ok(!/\p{Extended_Pictographic}/u.test([e.title, ...e.fields.map((f) => f.name)].join('')))
+  assert.match(chuThe(t), /`ngưỡng ≥ 80%`/); assert.doesNotMatch(chuThe(t), />=/)
 })
 
 // Sổ yêu cầu #3 (17/11/2026): huỷ / đơn không thành công tăng, phản hồi chat giảm so với hôm qua → báo kèm luật điểm phạt.
@@ -45,13 +53,13 @@ test('xu hướng: lần đầu chỉ lưu số; hôm sau xấu đi mới báo (
   assert.equal(canhBaoMoi(sk({ huy: 2, chat: 100 }), a.trangThai).tin, null) // đứng yên
   assert.equal(canhBaoMoi(sk({ huy: 1, chat: 100, nfr: 0.5 }), a.trangThai).tin, null) // tốt lên
   assert.equal(canhBaoMoi(sk({ huy: 2, chat: 100, tre: 9 }), a.trangThai).tin, null) // giao trễ không nằm trong danh sách theo dõi
-  const b = canhBaoMoi(sk({ huy: 3.5, chat: 95 }), a.trangThai).tin
-  assert.match(b, /Xấu đi so với hôm qua/)
-  assert.match(b, /Tỉ lệ huỷ: 2% → \*\*3,5%\*\* \(ngưỡng < 5%\)\n {2}Shopee không phạt riêng tỉ lệ huỷ/)
-  assert.match(b, /Tỉ lệ phản hồi chat: 100% → \*\*95%\*\* \(ngưỡng >= 80%\)\n {2}Shopee không tính điểm phạt/)
-  assert.ok(!/• Tỉ lệ đơn không thành công/.test(b)) // NFR đứng yên → không có dòng riêng
-  assert.match(b, /Điểm phạt hiện tại: 3 \(mốc 3 điểm: không được tham gia CTKM/)
-  assert.match(canhBaoMoi(sk({ huy: 2, chat: 100, nfr: 12 }), a.trangThai).tin, /1% → \*\*12%\*\*.*\n {2}Sao Quả Tạ: ≥ 10% → 1 điểm/)
+  const b = chuThe(canhBaoMoi(sk({ huy: 3.5, chat: 95 }), a.trangThai).tin)
+  assert.match(b, /xấu đi so với hôm qua/)
+  assert.match(b, /Tỉ lệ huỷ\n2% → \*\*3,5%\*\* {2}`ngưỡng < 5%`\n-# Không phạt riêng; huỷ do lỗi shop/)
+  assert.match(b, /Tỉ lệ phản hồi chat\n100% → \*\*95%\*\* {2}`ngưỡng ≥ 80%`\n-# Không tính điểm phạt/)
+  assert.ok(!/^Tỉ lệ đơn không thành công$/m.test(b)) // NFR đứng yên → không có ô riêng
+  assert.match(b, /Điểm phạt hiện tại: 3 · 3 điểm: không được tham gia CTKM/)
+  assert.match(chuThe(canhBaoMoi(sk({ huy: 2, chat: 100, nfr: 12 }), a.trangThai).tin), /1% → \*\*12%\*\*.*\n-# Sao Quả Tạ: ≥ 10%: 1 điểm/)
 })
 test('xu hướng: hôm nay Shopee không trả số → không báo, giữ số cũ để mai so', () => {
   const r = canhBaoMoi(sk({ huy: null, chat: 100 }), { phat: 3, so: { cancellation_rate: 2, response_rate: 100 } })

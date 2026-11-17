@@ -1,4 +1,4 @@
-// admin/so-quy/bao-cao.test.mjs — không phát sinh thì không gửi · tổng kết tuần trống · hỏi báo cáo quỹ theo kỳ
+// admin/so-quy/bao-cao.test.mjs — báo cáo cuối ngày vào kênh sổ (thẻ, 2026-11-17) · không phát sinh thì không gửi · tổng kết tuần trống · hỏi báo cáo quỹ theo kỳ
 // (spec docs/superpowers/specs/2026-10-19-admin-khong-phat-sinh-design.md). Sheets/Discord đều giả.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,94 +22,79 @@ const SO = {
 }
 const NGUOI = ['111111111111111111', '222222222222222222']
 
+const KTRANG = BOOKS.trang.kenhBaoCao, KHIEN = BOOKS.hien.kenhBaoCao
 async function chay(so, dateArg, { moc = mkdtempSync(join(tmpdir(), 'moc-')), laDry = false, hong = false } = {}) {
-  process.env.REPORT_RECIPIENTS = NGUOI.join(',')
   const gui = [], log = []
   const goc = console.log; console.log = (s) => log.push(String(s))
   try {
-    await guiBaoCao({ dateArg, docSo: async () => so, moc, laDry, gui: async (uid, text) => { if (hong) throw new Error('mạng'); gui.push([uid, text]) } })
+    await guiBaoCao({ dateArg, docSo: async () => so, moc, laDry, gui: async (kenh, tin) => { if (hong) throw new Error('mạng'); gui.push([kenh, tin]) } })
   } finally { console.log = goc }
   return { gui, log: log.join('\n'), moc }
 }
+const the = (tin) => tin.embeds[0]
 
-test('ngày CÓ phát sinh → mỗi người một DM, định dạng y như cũ (ô ngày serial + chuỗi không đệm số 0 đều đọc được)', async () => {
+test('báo cáo cuối ngày: đăng vào KÊNH sổ, không DM; mỗi sổ một thẻ, chỉ sổ có phát sinh (ô ngày serial + chuỗi không đệm đều đọc được)', async () => {
   const { gui } = await chay(SO, '15/10/2026')
-  const TIN = `📋 **SỔ QUỸ TIỀN MẶT GWT — 15/10/2026**
-
-💵 **Quỹ chị Trang**
-• Hôm nay — Thu: **0đ** · Chi: **50.000đ**
-• Tồn quỹ: **950.000đ**
-• Chưa hoàn ứng: 50.000đ (1 khoản)
-
-💵 **Tiền mặt — chị Trang**
-• Hôm nay — Thu: **0đ** · Chi: **0đ**
-• Tồn quỹ: **0đ**
-• CÓ HĐ chưa hoàn ứng: 0đ (0 khoản)
-
-💵 **Tiền mặt — chị Hiền**
-• Hôm nay — Thu: **0đ** · Chi: **0đ**
-• Tồn quỹ: **0đ**
-• CÓ HĐ chưa hoàn ứng: 0đ (0 khoản)
-
-💵 **Tạm ứng — chị Hiền**
-• Hôm nay — Thu: **0đ** · Chi: **200.000đ**
-• Tồn quỹ: **-300.000đ**
-• CÓ HĐ chưa hoàn ứng: 200.000đ (1 khoản)
-
-⏰ Nhắc **tick cột "Đã hoàn ứng"** khi công ty hoàn tiền cho quỹ.
-
-📊 Sổ Trang: https://docs.google.com/spreadsheets/d/${BOOKS.trang.sheetId}
-📊 Sổ Hiền (2 tab): https://docs.google.com/spreadsheets/d/${BOOKS.hien.sheetId}`
-  assert.deepEqual(gui, NGUOI.map((u) => [u, TIN]))
+  assert.deepEqual(gui.map(([k]) => k), [KTRANG, KHIEN]) // cả hai sổ có dòng 15/10
+  assert.deepEqual(the(gui[0][1]), { title: 'Quỹ chị Trang · 15/10/2026', url: `https://docs.google.com/spreadsheets/d/${BOOKS.trang.sheetId}`, color: 0x2E7D5B,
+    fields: [
+      { name: 'Quỹ chị Trang', value: 'Thu **0đ** · Chi **50.000đ**\nTồn quỹ **950.000đ**\n-# Chưa hoàn ứng: 50.000đ (1 khoản)' },
+      { name: 'Tiền mặt — chị Trang', value: 'Thu **0đ** · Chi **0đ**\nTồn quỹ **0đ**\n-# Có HĐ chưa hoàn ứng: 0đ (0 khoản)' }],
+    footer: { text: 'Nhắc tick cột "Đã hoàn ứng" khi công ty hoàn tiền cho quỹ' } })
+  assert.deepEqual(the(gui[1][1]).fields.map((f) => f.name), ['Tiền mặt — chị Hiền', 'Tạm ứng — chị Hiền']) // sổ Hiền không lộ quỹ chị Trang
+  assert.match(the(gui[1][1]).fields[1].value, /^Thu \*\*0đ\*\* · Chi \*\*200\.000đ\*\*\nTồn quỹ \*\*-300\.000đ\*\*\n-# Có HĐ chưa hoàn ứng: 200\.000đ \(1 khoản\)$/)
+  assert.ok(!/\p{Extended_Pictographic}/u.test(JSON.stringify(gui))) // thẻ gọn, không icon
 })
 
-test('ngày KHÔNG phát sinh (không phải Chủ nhật) → 0 DM, kể cả dòng tồn quỹ / nhắc hoàn ứng', async () => {
+test('chỉ một sổ có phát sinh → chỉ đăng kênh sổ đó', async () => {
+  const { gui, log } = await chay(SO, '01/10/2026')
+  assert.deepEqual(gui.map(([k]) => k), [KTRANG]); assert.match(log, /Quỹ chị Hiền: không phát sinh 01\/10\/2026/)
+})
+
+test('ngày KHÔNG phát sinh ở cả hai sổ (không phải Chủ nhật) → không đăng gì', async () => {
   const r = await chay(SO, '16/10/2026')
-  assert.deepEqual(r.gui, []); assert.match(r.log, /Không phát sinh 16\/10\/2026 — không gửi/)
+  assert.deepEqual(r.gui, []); assert.match(r.log, /Quỹ chị Trang: không phát sinh 16\/10\/2026 — không đăng/)
 })
 
 // Tuần 12/10 (T2) – 18/10/2026 (CN). Dòng 11/10 (CN trước) và 19/10 (T2 sau) nằm NGOÀI tuần.
 const TUAN_TRONG = { trang: [dong('11/10/2026', 500000, 0), dong(serial(2026, 10, 19), 0, 20000)], hien_tienmat: [], hien_tamung: [] }
 
-test('Chủ nhật, cả tuần trống → đúng 1 tin tổng kết (mỗi quỹ một dòng); chạy lại cùng tuần → 0', async () => {
+test('Chủ nhật, cả tuần trống → mỗi sổ đúng 1 thẻ tổng kết vào kênh của sổ; chạy lại cùng tuần → 0', async () => {
   const r = await chay(TUAN_TRONG, '18/10/2026')
-  const TIN = `📋 **SỔ QUỸ TIỀN MẶT GWT — tuần 12/10–18/10/2026**
-
-Tuần này không phát sinh thu/chi:
-• Quỹ chị Trang: không phát sinh · tồn quỹ **480.000đ**
-• Tiền mặt — chị Trang: không phát sinh · tồn quỹ **0đ**
-• Tiền mặt — chị Hiền: không phát sinh · tồn quỹ **0đ**
-• Tạm ứng — chị Hiền: không phát sinh · tồn quỹ **0đ**`
-  assert.deepEqual(r.gui, NGUOI.map((u) => [u, TIN]))
-  assert.ok(existsSync(join(r.moc, 'admin-tuan-2026-10-12')))
+  assert.deepEqual(r.gui.map(([k]) => k), [KTRANG, KHIEN])
+  assert.deepEqual(the(r.gui[0][1]), { title: 'Quỹ chị Trang · tuần 12/10–18/10/2026', url: `https://docs.google.com/spreadsheets/d/${BOOKS.trang.sheetId}`, color: 0x2E7D5B,
+    description: 'Tuần này không phát sinh thu/chi.', fields: [{ name: 'Quỹ chị Trang', value: 'Tồn quỹ **480.000đ**' }, { name: 'Tiền mặt — chị Trang', value: 'Tồn quỹ **0đ**' }] })
+  assert.ok(existsSync(join(r.moc, 'admin-tuan-2026-10-12-trang'))); assert.ok(existsSync(join(r.moc, 'admin-tuan-2026-10-12-hien')))
   assert.deepEqual((await chay(TUAN_TRONG, '18/10/2026', { moc: r.moc })).gui, [])
   assert.deepEqual((await chay(TUAN_TRONG, '18/10/2026', { moc: r.moc, laDry: true })).gui, [])
 })
 
-test('tuần CÓ phát sinh (dòng thứ Hai đầu tuần), Chủ nhật trống → không báo cáo ngày, không tổng kết', async () => {
-  const so = { ...TUAN_TRONG, hien_tienmat: [dong('12/10/2026', 0, 30000)] }
-  const r = await chay(so, '18/10/2026')
-  assert.deepEqual(r.gui, []); assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12')))
+test('Chủ nhật: sổ Hiền có phát sinh trong tuần (không phải hôm nay), sổ Trang trống → chỉ tổng kết tuần sổ Trang', async () => {
+  const r = await chay({ ...TUAN_TRONG, hien_tienmat: [dong('12/10/2026', 0, 30000)] }, '18/10/2026')
+  assert.deepEqual(r.gui.map(([k, t]) => [k, the(t).title]), [[KTRANG, 'Quỹ chị Trang · tuần 12/10–18/10/2026']])
+  assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12-hien')))
 })
 
-test('Chủ nhật có phát sinh → chỉ báo cáo ngày như cũ, không tổng kết', async () => {
+test('Chủ nhật có phát sinh ở sổ Hiền → thẻ ngày sổ Hiền + tổng kết tuần sổ Trang', async () => {
   const r = await chay({ ...TUAN_TRONG, hien_tamung: [dong('18/10/2026', 0, 1000)] }, '18/10/2026')
-  assert.equal(r.gui.length, 2); assert.match(r.gui[0][1], /^📋 \*\*SỔ QUỸ TIỀN MẶT GWT — 18\/10\/2026\*\*/)
+  assert.deepEqual(r.gui.map(([k, t]) => [k, the(t).title]), [[KTRANG, 'Quỹ chị Trang · tuần 12/10–18/10/2026'], [KHIEN, 'Quỹ chị Hiền · 18/10/2026']])
 })
 
-test('tổng kết tuần: không ai nhận được → xoá mốc, lượt chạy lại gửi tiếp', async () => {
+test('đăng hỏng → dòng ✗ (wrapper DM anh Dũng); tổng kết tuần xoá mốc để lượt chạy lại đăng tiếp', async () => {
   const r = await chay(TUAN_TRONG, '18/10/2026', { hong: true })
-  assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12'))); assert.match(r.log, /✗ /)
+  assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12-trang'))); assert.match(r.log, /^✗ tổng kết tuần Quỹ chị Trang: mạng$/m)
   assert.equal((await chay(TUAN_TRONG, '18/10/2026', { moc: r.moc })).gui.length, 2)
+  assert.match((await chay(SO, '15/10/2026', { hong: true })).log, /^✗ báo cáo Quỹ chị Hiền 15\/10\/2026: mạng$/m)
 })
 
-test('--dry: không phát sinh → in dòng "không gửi", không DM, không tạo mốc; có phát sinh → in tin sẽ gửi', async () => {
+test('--dry: không đăng, không tạo mốc; in thẻ sẽ đăng dạng chữ kèm kênh', async () => {
   let r = await chay(TUAN_TRONG, '16/10/2026', { laDry: true })
-  assert.deepEqual(r.gui, []); assert.match(r.log, /\[DRY\] Không phát sinh 16\/10\/2026 — không gửi/)
+  assert.deepEqual(r.gui, []); assert.match(r.log, /\[DRY\] Quỹ chị Trang: không phát sinh 16\/10\/2026/)
   r = await chay(TUAN_TRONG, '18/10/2026', { laDry: true })
-  assert.deepEqual(r.gui, []); assert.match(r.log, /\[DRY\] sẽ gửi tổng kết tuần[\s\S]*tuần 12\/10–18\/10\/2026/); assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12')))
+  assert.deepEqual(r.gui, []); assert.match(r.log, /\[DRY\] sẽ đăng tổng kết tuần Quỹ chị Trang vào kênh \d+\nQuỹ chị Trang · tuần 12\/10–18\/10\/2026/)
+  assert.ok(!existsSync(join(r.moc, 'admin-tuan-2026-10-12-trang')))
   r = await chay(SO, '15/10/2026', { laDry: true })
-  assert.deepEqual(r.gui, []); assert.match(r.log, /\[DRY\] sẽ gửi tới 111111111111111111, 222222222222222222\n📋/)
+  assert.deepEqual(r.gui, []); assert.ok(r.log.includes(`[DRY] sẽ đăng báo cáo Quỹ chị Trang 15/10/2026 vào kênh ${KTRANG}\nQuỹ chị Trang · 15/10/2026\nQuỹ chị Trang\nThu`), r.log)
 })
 
 // ── Kỳ của lệnh hỏi: lịch VN của lúc hỏi (now ms), không lệ thuộc TZ máy ──
