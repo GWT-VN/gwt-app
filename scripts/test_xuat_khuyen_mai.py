@@ -1,4 +1,4 @@
-"""python3 -m unittest scripts/test_xuat_khuyen_mai.py — script khuyến mại: token Google, bảng CTKM, tab lõi Facebook."""
+"""python3 -m unittest scripts/test_xuat_khuyen_mai.py — script khuyến mại: token Google, plan artifact, tab lõi Facebook."""
 import contextlib
 import importlib.util
 import io
@@ -30,50 +30,51 @@ class DuongToken(unittest.TestCase):
             self.assertEqual(xkm.duong_token(), Path(__file__))
 
 
-# Sheet giả theo đúng bố cục thật (hàng 4 = cột chung + "Tháng N", hàng 5 = cột trong khối tháng, dữ liệu từ hàng 7).
-H5_THANG = ["% Giảm", "Giá sau KM", "Giá KH thấy — voucher riêng (đ)", "Phí cố định (đ)", "Phí xử lý GD (đ)",
-            "Hoa hồng Hannah (đ) — mức trần", "Thực nhận (đ)", "Giá trị quà (đ)", "Mô tả quà tặng", "Tổng giá trị (đ)", "%Saving"]
-H4 = ["Giá niêm yết", "Giá Shopee", "Kênh", "Chương trình", "Sản phẩm", "Loại CT", "Tháng 10"] + [""] * 10
-H5 = [""] * 6 + H5_THANG
+# gia-plan.json giả theo đúng bố cục shopee/xuat-plan.mjs xuất từ artifact "Bảng giá Shopee – Facebook".
+def plan_gia():
+    may = dict(ma="CTD50", khach=14390000, nhan=12935211, nhan_aff=10611432, goc_shopee=22942500, giam=30, hannah_giam=32,
+               hannah_ct="Daily live", hannah_khach=13910000, fb_goc=19950000, fb_giam=15, fb_gia=16957500,
+               qua="Tổng giá trị 28.450.000đ\n• 01 lõi CFNC (3.000.000đ)", ghi_chu="")
+    return {"nguon": 'artifact "Bảng giá Shopee – Facebook"', "cap_nhat": "2026-10-27",
+            "may": [dict(may, dip="Ngày thường", trang_thai="ok", ghi_chu="đã đúng"),
+                    dict(may, dip="Ngày đôi", giam=34, khach=13150000, trang_thai="pending", ghi_chu="chưa cài")],
+            "loi": [dict(may="B04", loi="NF", khach=1643460, nhan=1530430, goc_shopee=2100000, giam=9, sau_km=1911000,
+                         fb_gia=1575000, trang_thai="change", ghi_chu="chưa kiểm trên app")]}
 
 
-def sheet_gia():
-    v = [["TRACKING"], ["Cơ chế giá: ..."], ["HƯỚNG DẪN"], H4, H5, ["Tỷ lệ"] + [""] * 16]
-    v.append(["19,950,000 đ", "", "Facebook", "GWT", "CTD50", "CT tháng",
-              "15%", "16,957,500 đ", "", "", "", "", "", "8,500,000 đ", "01 Lõi lọc CFNC", "28,450,000 đ", "40.4%"])
-    v.append(["19,950,000 đ", "", "Shopee", "GWT", "CTD50", "Ngày thường",
-              "10%", "20,648,250 đ", "20.448.250 đ", "2,271,308 đ", "1,238,895 đ", "", "17,082,347 đ", "", "Thu phí lắp đặt 500.000đ", "22,942,500 đ", "10.0%"])
-    return v
-
-
-class ChiChepNguyenVan(unittest.TestCase):
-    """Dũng chốt 2026-10-05: đây là tra cứu NỘI BỘ — file chỉ được mang chữ/số có trong sheet. Bản cũ tự thêm câu
-    "FB chỉ gửi khách qua tin nhắn riêng" (sheet không có), tự đổi nhãn quà thành "lưu ý (khách trả)", tự tính giá Shopee."""
+class TuPlanArtifact(unittest.TestCase):
+    """Dũng chốt 2026-11-17: giá khuyến mại lấy từ artifact (qua shopee/gia-plan.json), sheet Tracking CTKM thôi cập nhật.
+    File chỉ mang cột KHÁCH THẤY; số thực nhận / affiliate / Hannah thực nhận không được vào (Bắp đọc file này)."""
 
     def setUp(self):
-        v = sheet_gia()
-        chung, khoi, _ = xkm.tach(v)
-        self.md = xkm.dung_md(v, chung, khoi)
+        self.md = xkm.dung_md_plan(plan_gia())
 
-    def test_khong_co_cau_tu_them(self):
-        for bia in ["tin nhắn riêng", "công khai", "1,15", "khách trả", "giá gốc Shopee"]:
-            self.assertNotIn(bia, self.md)
+    def test_ghi_nguon_va_ngay_plan(self):
+        self.assertIn('artifact "Bảng giá Shopee – Facebook"', self.md)
+        self.assertIn("27/10/2026", self.md)
 
-    def test_nhan_la_dung_ten_cot_trong_sheet(self):
-        dong = [l for l in self.md.splitlines() if l.startswith("- **")]
-        self.assertEqual(len(dong), 2)
-        nhan_hop_le = set(H4) | set(H5_THANG)
-        for l in dong:
-            for phan in l.split(": ", 1)[1].split(" · "):
-                self.assertIn(phan.split(": ", 1)[0], nhan_hop_le, phan)
+    def test_moi_dip_mot_dong_co_shopee_va_hannah(self):
+        d = [l for l in self.md.splitlines() if l.startswith("- **Ngày thường**")]
+        self.assertEqual(len(d), 1)
+        for phan in ["giá gốc 22.942.500 đ", "giảm 30%", "khách trả 14.390.000 đ", "Hannah Olala (Daily live)", "giảm 32%",
+                     "khách trả 13.910.000 đ"]:
+            self.assertIn(phan, d[0])
 
-    def test_gia_tri_nguyen_van_va_khong_tu_tinh(self):
-        self.assertIn("Mô tả quà tặng: Thu phí lắp đặt 500.000đ", self.md)
-        self.assertIn("Giá KH thấy — voucher riêng (đ): 20.448.250 đ", self.md)
-        self.assertNotIn("Giá Shopee:", self.md)  # ô trống → không hiện, không tự tính
+    def test_trang_thai_noi_ro_chua_cai(self):
+        self.assertIn("đã cài trên Shopee (đã đúng)", self.md)
+        doi = [l for l in self.md.splitlines() if l.startswith("- **Ngày đôi**")][0]
+        self.assertTrue(doi.endswith("trạng thái: chưa cài"), doi)  # ghi chú trùng nhãn thì không lặp lại trong ngoặc
 
-    def test_khong_lo_cot_phi_va_thuc_nhan(self):
-        for so in ["2,271,308", "1,238,895", "17,082,347"]:
+    def test_facebook_va_qua_ghi_mot_lan_moi_may(self):
+        self.assertEqual(self.md.count("Facebook: giá gốc 19.950.000 đ · giảm 15% · giá bán 16.957.500 đ"), 1)
+        self.assertEqual(self.md.count("01 lõi CFNC (3.000.000đ)"), 1)
+
+    def test_loi_shopee(self):
+        self.assertIn("- **NF**: giá gốc 2.100.000 đ · giảm 9% · giá sau KM 1.911.000 đ · khách trả 1.643.460 đ"
+                      " · giá FB 1.575.000 đ · trạng thái: đang đổi (chưa kiểm trên app)", self.md)
+
+    def test_khong_lo_so_thuc_nhan(self):
+        for so in ["12.935.211", "10.611.432", "1.530.430", "12935211", "1530430"]:
             self.assertNotIn(so, self.md)
 
 
@@ -157,20 +158,20 @@ class ChayChinh(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def chay(self, **gia):
-        with mock.patch.object(xkm, "doc_sheet", **gia["sheet"]), mock.patch.object(xkm, "doc_loi", **gia["loi"]), \
+        with mock.patch.object(xkm, "doc_plan", **gia["sheet"]), mock.patch.object(xkm, "doc_loi", **gia["loi"]), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             xkm.main()
 
     def test_ca_hai_tab_ok_thi_co_ca_hai_muc(self):
-        self.chay(sheet={"return_value": sheet_gia()}, loi={"return_value": ("GE - Filter Promotion", "Lõi POU", sheet_loi())})
+        self.chay(sheet={"return_value": plan_gia()}, loi={"return_value": ("GE - Filter Promotion", "Lõi POU", sheet_loi())})
         md = self.ra.read_text(encoding="utf-8")
-        self.assertLess(md.index("## Tháng 10"), md.index("## Chương trình lõi Facebook"))
+        self.assertLess(md.index("## Máy lọc nước"), md.index("## Chương trình lõi Facebook"))
         self.assertIn("- **Lõi PCF**:", md)
 
     def test_tab_loi_hong_van_ghi_bang_ctkm(self):
-        self.chay(sheet={"return_value": sheet_gia()}, loi={"side_effect": PermissionError("403")})
+        self.chay(sheet={"return_value": plan_gia()}, loi={"side_effect": PermissionError("403")})
         md = self.ra.read_text(encoding="utf-8")
-        self.assertIn("- **CTD50**:", md)
+        self.assertIn("### CTD50", md)
         self.assertIn("Chưa đọc được tab lõi", md)
         self.assertIn("PermissionError", (self.tmp / "logs" / "xuat-khuyen-mai.jsonl").read_text(encoding="utf-8"))
 

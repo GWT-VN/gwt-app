@@ -58,18 +58,19 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
   Consent screen của project phải là **Internal** (Workspace gwt.vn): để Testing thì refresh token chết sau 7 ngày.
 - Token Google ai@gwt.vn (dạng authorized_user) ở **`~/Bots/.secrets/google-token-bap.json`**, ngoài thư mục bot nên Bắp
   KHÔNG đọc được (bot được đọc thư mục của chính nó). Đổi chỗ thì đặt biến `BAP_GOOGLE_TOKEN`. Chạy tay:
-  `zsh mac/chay-dinh-ky.sh khuyenmai`. **Theo yêu cầu:** người dùng nói vừa sửa sheet → Bắp gọi `cap_nhat_khuyen_mai`
+  `zsh mac/chay-dinh-ky.sh khuyenmai`. **Theo yêu cầu:** người dùng nhờ cập nhật khuyến mại → Bắp gọi `cap_nhat_khuyen_mai`
   (MCP `bap`, chạy chính script này, tối đa 1 lần/2 phút). Log: `logs/xuat-khuyen-mai.jsonl` + `logs/com.gwt.bap.khuyenmai.log`.
-- Chỉ đọc tab "Tracking CTKM", 2 khối tháng mới nhất, cột theo DANH SÁCH TRẮNG (% giảm, giá sau KM, giá KH thấy, quà,
-  tổng giá trị, %Saving + niêm yết/giá Shopee/kênh/chương trình/sản phẩm/loại CT). Phí sàn, thực nhận, hoa hồng và mọi
-  cột lạ đều bị bỏ; `logs/xuat-khuyen-mai.jsonl` ghi cột đã bỏ. Lỗi thì giữ file cũ (đầu file có giờ cập nhật).
-- Có gồm deal Hannah Olala (Shopee + FB). Muốn bỏ: lọc theo cột Chương trình trong script.
+- **Giá máy + lõi Shopee lấy từ `shopee/gia-plan.json`** (Dũng chốt 2026-11-17; trước đó đọc sheet "Tracking CTKM", nay
+  sheet thôi cập nhật). File này chép từ artifact "Bảng giá Shopee – Facebook", KHÔNG nằm trong git, đẩy lên bằng
+  `scripts/day-gia-len-mac.sh` (xem mục bản tin dưới). Chỉ chép cột khách thấy: giá gốc Shopee, % giảm, khách trả (Shop +
+  Hannah Olala), giá FB, quà, trạng thái (đã cài / đang đổi / chưa cài / giữ mức đang cài). Thực nhận / affiliate trong
+  gia-plan.json KHÔNG vào khuyen-mai.md. Thiếu file hoặc lỗi thì giữ file cũ (đầu file có giờ cập nhật).
 - Cuối file thêm mục **Chương trình lõi Facebook**: tab "Lõi POU" (gid 381671627, mở theo gid nên đổi tên tab không gãy)
   của sheet "GE - Filter Promotion" — Dũng chốt 2026-10-07 tab này là chương trình lõi trên Facebook. Cùng token, cùng lần
   chạy; ai@gwt.vn phải còn quyền xem sheet đó. Tab hỏng (mất quyền, đổi bố cục) → mục lõi ghi "Chưa đọc được tab lõi",
-  bảng CTKM VẪN cập nhật; lỗi nằm ở trường `tab_loi` của `logs/xuat-khuyen-mai.jsonl`.
+  phần giá kế hoạch VẪN cập nhật; lỗi nằm ở trường `tab_loi` của `logs/xuat-khuyen-mai.jsonl`.
 - **Thứ tự nguồn khi Bắp trả lời giá (Dũng chốt 2026-10-07):** Shopee đọc trực tiếp (`tim_san_pham`, `xem_giam_gia`)
-  TRƯỚC, bảng CTKM thứ 2 (quà, voucher riêng, chương trình Shopee lệnh không trả, toàn bộ giá Facebook). Vì: bảng CTKM có
+  TRƯỚC, bảng giá kế hoạch thứ 2 (quà, giá Hannah Olala, dịp lệnh không trả, toàn bộ giá Facebook). Vì: bảng có
   lúc chậm hơn giá thật — 07/10/2026 bảng ghi CTD50 ngày thường 20.648.250đ trong khi Shopee đang bán 17.436.300đ.
 
 ## Shopee: bản tin đơn 7h/18h + tra đơn
@@ -100,7 +101,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
     PROCESSED đã có escrow dự kiến → đơn mới hiện số ngay; GWT nhận lệch plan chỉ vài nghìn đ; khách trả lệch plan tới
     ±3 triệu (đã thấy GWT nhận > khách trả, có thể do voucher Shopee — chưa kiểm nguyên nhân).
     SKU thật dạng `CTS10NB`, `CTD50NG`, `GPUN-4000XEN-G` (GN610) → ghép mã máy qua tên sản phẩm.
-  - Plan: `shopee/gia-plan.json` (có commit), cột "Shop" của artifact "Bảng giá Shopee – Facebook"
+  - Plan: `shopee/gia-plan.json` (KHÔNG commit từ 17/11/2026), cột "Shop" của artifact "Bảng giá Shopee – Facebook"
     (https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM — plan sống ở đây, sheet Tracking CTKM không còn cập nhật). Khoá:
     mã máy (USH10, CTS20, CTD50, CTS10, GN610) tìm trong SKU/tên × dịp theo ngày đặt giờ VN (ngày = tháng → Ngày đôi;
     15, 25 → 15/25; còn lại Ngày thường). Đơn có affiliate (`order_ams_commission_fee` > 0) so cột thực nhận affiliate.
@@ -108,8 +109,9 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
     → lấy dòng đó). Đơn nhiều SP = cộng plan × SL; 1 SP thiếu plan → "chưa có plan: <SP>",
     không đoán. Đơn Hannah Olala không tách được → vẫn so cột Shop.
   - **Plan đổi trong artifact → bot KHÔNG tự biết.** Phiên Claude trên Windows làm theo đầu file `shopee/xuat-plan.mjs`
-    (đọc artifact → `node shopee/xuat-plan.mjs <máy.json> <lõi.json> <yyyy-mm-dd>` → commit, push → Mac mini `git pull`).
-    Bản tin in ngày plan ở cuối để ai cũng thấy plan cũ.
+    (đọc artifact → `node shopee/xuat-plan.mjs <máy.json> <lõi.json> <yyyy-mm-dd>` → `sh scripts/day-gia-len-mac.sh`:
+    chép file qua SSH khoá vào `gwtai@100.124.102.125` (Tailscale) + xuất lại khuyen-mai.md ngay). KHÔNG commit, KHÔNG cần
+    git pull. Bản tin in ngày plan ở cuối để ai cũng thấy plan cũ.
   - Lỗi escrow/plan KHÔNG chặn bản tin (ghi log, dòng tiền thành "chờ Shopee" / "chưa có plan").
 - Đã chạy thật 2026-10-05: token app GWT Sales Tracking lưu OK (key hết hạn 27/01/2027). Đo được: `package_list` của
   get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).

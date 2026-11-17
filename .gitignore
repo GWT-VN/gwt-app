@@ -25,3 +25,6 @@ admin/bo-may/**/tmp/
 admin/**/token.json
 admin/**/credentials.json
 admin/bo-may/token-script.json
+
+# Plan giá từ artifact: đẩy thẳng lên Mac mini (scripts/day-gia-len-mac.sh), không qua git
+shopee/gia-plan.json
