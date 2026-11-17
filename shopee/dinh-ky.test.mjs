@@ -72,7 +72,7 @@ const skGia = (phat) => ({ chiSo: [{ key: 'cancellation_rate', ten: 'Tỉ lệ h
 test('8h: cảnh báo sức khoẻ shop khi có cái mới, không lặp ngày sau; lỗi đọc sức khoẻ không chặn tồn kho', async () => {
   const da = [], k = { danhSachSanPham: async () => [] }
   const r = await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: {}, nowMs: 0, sucKhoe: async () => skGia(1) })
-  assert.equal(da.length, 1); assert.match(da[0], /Sức khoẻ shop/); assert.match(da[0], /Tỉ lệ huỷ/)
+  assert.equal(da.length, 1); assert.match(da[0].embeds[0].title, /Sức khoẻ shop/); assert.equal(da[0].embeds[0].fields[0].name, 'Tỉ lệ huỷ')
   await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: r.trangThai, nowMs: 0, sucKhoe: async () => skGia(1) })
   assert.equal(da.length, 1)
   const r3 = await _ton({ khach: k, banTheoModel: async () => ({}), dangTin: async (t) => da.push(t), trangThai: {}, nowMs: 0, sucKhoe: async () => { throw new Error('x') } })

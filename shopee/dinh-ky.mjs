@@ -10,7 +10,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { lyDoVN, gon } from './bao-cao.mjs'
 import { boDau } from './duyet.mjs'
-import { docSucKhoe, vietSucKhoe, canhBaoMoi } from './suc-khoe.mjs'
+import { docSucKhoe, vietSucKhoe, canhBaoMoi, chuThe } from './suc-khoe.mjs'
 import { docQuangCao, vietQuangCao } from './quang-cao.mjs'
 
 // Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
@@ -180,10 +180,12 @@ function tokenDiscord() {
   if (!m) throw new Error('thiếu DISCORD_BOT_TOKEN')
   return m[1].trim()
 }
-async function dangDiscord(text) {
+// tin = chuỗi, hoặc { content?, embeds } (thẻ sức khoẻ shop).
+async function dangDiscord(tin) {
   for (let i = 0; i < 5; i++) {
     const r = await fetch(`https://discord.com/api/v10/channels/${KENH_DICH}/messages`, { method: 'POST', signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }) })
+      headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...(typeof tin === 'string' ? { content: tin } : tin), allowed_mentions: { parse: [] } }) })
     if (r.status === 429) { const d = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, (d.retry_after ?? 1) * 1000 + 100)); continue }
     if (!r.ok) throw new Error(`Discord ${r.status} khi đăng`)
     return
@@ -197,7 +199,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { taoBaoCao } = await import('./bao-cao.mjs')
   const khach = taoKhach()
   const bc = taoBaoCao({ khach, discord: { layTin: async () => null }, kenhCha: async () => null })
-  const dangTin = thu ? async (t) => console.log(t + '\n---') : dangDiscord
+  const dangTin = thu ? async (t) => console.log(chuThe(t) + '\n---') : dangDiscord
   const nowMs = Date.now()
   if (viec === 'ton') {
     let trangThai = {}; try { trangThai = JSON.parse(readFileSync(TRANG_THAI, 'utf8')) } catch {}

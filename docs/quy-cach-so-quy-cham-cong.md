@@ -88,7 +88,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 - Đọc `A2:M` UNFORMATTED + date FORMATTED_STRING; map: `seq=A, entry_date=B (dd/mm/yyyy→ISO), description, person, has_invoice, amount_in, amount_out, balance, refunded, refund_date, voucher_url, invoice_url, note, sheet_row`; `—` → null; dòng rỗng bỏ (`xd/mirror-map.mjs:20-43`).
 - Chạy: cuối MỌI lượt scanner thật (cả 11:00/15:00) + sau `--xoadong/--suadong` + workflow tay `bots-so-quy-mirror.yml` (`xd/scanner.mjs:1116-1119,1075,1099`).
 
-### 1.7 DM báo cáo
+### 1.7 DM báo cáo (bản GitHub Actions cũ — từ 2026-11-17 bản Mac mini đăng thẻ vào kênh từng sổ, xem RUNBOOK)
 - Gửi khi scanner chạy KHÔNG `--no-report` = lượt cron 20:30 (`wf/bots-so-tien.yml:47-51`); người nhận = secret `REPORT_RECIPIENTS` (phẩy) — thiếu thì report `die` nhưng job vẫn xanh (`xd/report.mjs:29,44`).
 - Ngày báo cáo: giờ máy (TZ VN) < 06:00 → hôm trước; `--date=` thắng (`xd/books.mjs:48-54`).
 - Nội dung (`xd/report.mjs:63-111`): `📋 **SỔ QUỸ TIỀN MẶT GWT — dd/mm/yyyy**`; 4 khối "Quỹ chị Trang" / "Tiền mặt — chị Trang" / "Tiền mặt — chị Hiền" / "Tạm ứng — chị Hiền": Hôm nay Thu/Chi · Tồn quỹ (= ΣF−ΣG tự cộng, không đọc cột H) · "CÓ HĐ chưa hoàn ứng" (E="Có" và I≠"Đã hoàn", cộng cột Chi + đếm) — riêng "Tạm ứng — chị Trang" dòng là "Chưa hoàn ứng" = MỌI dòng Chi có I≠"Đã hoàn"; `bao_cao_quy` và tổng kết tuần dùng cùng 4 nguồn; dòng nhắc tick "Đã hoàn ứng"; 2 link sheet. Mỗi người 1 DM.

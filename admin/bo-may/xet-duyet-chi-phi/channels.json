@@ -8,8 +8,8 @@
   "_payers": ["1481522492966305882"],
   "_payers_help": "Người THANH TOÁN: reply KÈM ẢNH của họ = chứng từ thanh toán, đính vào folder giao dịch GỐC (không tạo dòng sổ mới). Mặc định chỉ chị Hiền; thêm chị Trang thì thêm id 1479777814046834750 vào mảng này.",
   "_books": {
-    "trang": { "label": "Quỹ chị Trang", "sheetId": "1cQVJYbYRdDTGBydLhODBit6XIvYrQtWs4uGr8SwBl0U", "folderId": "1a8hREt-ChQEyRCWyrE9TSwpMd4n3xTxt", "tabs": { "default": "Quỹ chị Trang", "tienmat": "Quỹ tiền mặt" } },
-    "hien": { "label": "Quỹ chị Hiền", "sheetId": "1voWwLTu0rRnCrbbgUikf_kX48ic1f053oijrKEMbJpk", "folderId": "1aQMTFjYiByMcb3Fgsw5tTeYOfw_s4p4Y", "tabs": { "tienmat": "Sổ tiền mặt", "tamung": "Sổ tạm ứng" } }
+    "trang": { "label": "Quỹ chị Trang", "kenhBaoCao": "1524362923881791509", "sheetId": "1cQVJYbYRdDTGBydLhODBit6XIvYrQtWs4uGr8SwBl0U", "folderId": "1a8hREt-ChQEyRCWyrE9TSwpMd4n3xTxt", "tabs": { "default": "Quỹ chị Trang", "tienmat": "Quỹ tiền mặt" } },
+    "hien": { "label": "Quỹ chị Hiền", "kenhBaoCao": "1524362634768547851", "sheetId": "1voWwLTu0rRnCrbbgUikf_kX48ic1f053oijrKEMbJpk", "folderId": "1aQMTFjYiByMcb3Fgsw5tTeYOfw_s4p4Y", "tabs": { "tienmat": "Sổ tiền mặt", "tamung": "Sổ tạm ứng" } }
   },
   "1524362785373552660": { "name": "sổ-thu-chị-hiền", "route": "fund", "book": "hien", "loai": "thu", "splitQuy": true },
   "1524362634768547851": { "name": "sổ-chi-chị-hiền", "route": "fund", "book": "hien", "loai": "chi", "splitQuy": true },

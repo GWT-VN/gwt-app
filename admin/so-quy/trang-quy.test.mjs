@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 process.env.DISCORD_BOT_TOKEN ||= 'gia'
 const { route, parseEntry, BOOKS, khaiQuy } = await import('../bo-may/xet-duyet-chi-phi/scanner.mjs')
 const { archiveTransaction } = await import('../bo-may/xet-duyet-chi-phi/drive.mjs')
-const { SOURCES, tomTat, coPhatSinh, buildMessage, tinTuan } = await import('../bo-may/xet-duyet-chi-phi/report.mjs')
+const { SOURCES, tomTat, coPhatSinh, buildMessage, theTuan } = await import('../bo-may/xet-duyet-chi-phi/report.mjs')
 const { mirror, SOURCES: NGUON_MIRROR } = await import('../bo-may/xet-duyet-chi-phi/mirror.mjs')
 
 const CH = JSON.parse(readFileSync(new URL('../bo-may/xet-duyet-chi-phi/channels.json', import.meta.url), 'utf8'))
@@ -79,7 +79,7 @@ test('báo cáo: "Quỹ chị Trang" chưa hoàn = MỌI dòng chi chưa "Đã h
   assert.equal(s.trang_tienmat.coUnpaid, 0)
   assert.equal(coPhatSinh(s), true)
   assert.match(buildMessage(s, { tieuDe: '15/10/2026' }), /💵 \*\*Quỹ chị Trang\*\*\n• Hôm nay — Thu: \*\*2\.000\.000đ\*\* · Chi: \*\*300\.000đ\*\*\n• Tồn quỹ: \*\*1\.600\.000đ\*\*\n• Chưa hoàn ứng: 300\.000đ \(1 khoản\)\n\n💵 \*\*Tiền mặt — chị Trang\*\*/)
-  assert.match(tinTuan(tomTat({}, '12/10/2026', '18/10/2026'), { tu: '12/10/2026', den: '18/10/2026' }), /• Tiền mặt — chị Trang: không phát sinh/)
+  assert.deepEqual(theTuan('trang', tomTat({}, '12/10/2026', '18/10/2026'), { tu: '12/10/2026', den: '18/10/2026' }).embeds[0].fields.map((f) => f.name), ['Quỹ chị Trang', 'Tiền mặt — chị Trang'])
 })
 
 test('mirror: trang/so_quy ← Quỹ chị Trang (nối tiếp lịch sử), trang/tien_mat ← Quỹ tiền mặt; tab chưa có → bỏ qua, không ném', async () => {
