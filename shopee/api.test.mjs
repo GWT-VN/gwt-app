@@ -85,6 +85,27 @@ test('[review #3] mọi lời gọi Shopee có hạn giờ (AbortSignal)', async
   assert.ok(sig instanceof AbortSignal)
 })
 
+test('[2026-11-17] GET quá hạn giờ → thử lại đúng 1 lần (mỗi lần signal riêng); POST không thử lại', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'shopee-api-')), p = join(d, 'bm.json')
+  ghiBiMat(p, { partner_id: '7', partner_key: 'K', shop_id: '9', access_token: 'AT', refresh_token: 'RT', access_het_han: NOW / 1000 + 3600 })
+  const quaHan = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+  const dung1 = (soLoi) => {
+    const goi = []
+    const khach = taoKhach({ biMatPath: p, lockPath: join(d, 'l'), now: () => NOW, host: 'https://h',
+      fetch: async (u, init) => { goi.push(init); if (goi.length <= soLoi) throw quaHan(); return new Response('{"error":"","ok":1}') } })
+    return { khach, goi }
+  }
+  let x = dung1(1)
+  assert.equal((await x.khach.goi('/api/v2/shop/get_shop_info')).ok, 1)
+  assert.equal(x.goi.length, 2); assert.notEqual(x.goi[0].signal, x.goi[1].signal)
+  x = dung1(1)
+  await assert.rejects(x.khach.goi('/api/v2/product/update_price', { body: { a: 1 } }), { name: 'TimeoutError' })
+  assert.equal(x.goi.length, 1)
+  x = dung1(2)
+  await assert.rejects(x.khach.goi('/api/v2/shop/get_shop_info'), { name: 'TimeoutError' })
+  assert.equal(x.goi.length, 2)
+})
+
 // ── Ghi (2026-10-06): đúng đường dẫn + body; lỗi TỪNG PHẦN (failure_list/error_list) phải ném, không coi là thành công ──
 import { khongLoi, chuanSanPham } from './api.mjs'
 test('ghiGia / ghiTon: POST đúng API, body theo model_id + kho', async () => {

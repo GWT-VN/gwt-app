@@ -44,7 +44,9 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
-    if (cheDo === 'moi') { muc.quaHan = []; muc.canTien = muc.moi; canhBao = null } // giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key
+    // Giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key. Đơn mới mà gấp (chonMuc xếp vào ⏰) đưa về 🆕,
+    // không thì bị xoá cùng ⏰ và không bao giờ được báo (2026-11-17).
+    if (cheDo === 'moi') { muc.moi = muc.canTien; muc.quaHan = []; canhBao = null }
     // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
     for (const d of [...muc.ket, ...muc.giaoLai]) {
       if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue
