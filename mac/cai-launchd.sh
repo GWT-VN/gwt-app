@@ -7,7 +7,7 @@
 #   com.gwt.wiki.dongbo   — mỗi giờ: đồng bộ wiki → kho tri thức chatbot Masterdata (mac/dong-bo-wiki.sh)
 #   com.gwt.bap.ton       — 8:00 mỗi ngày: cảnh báo tồn kho Shopee (shopee/dinh-ky.mjs ton; thử ở #bắp-mkt)
 #   com.gwt.bap.tuan      — 8:00 thứ Hai: báo cáo tuần Shopee (shopee/dinh-ky.mjs tuan; thử ở #bắp-mkt)
-#   com.gwt.bap.gia       — GIO_GIA_SALE giờ mỗi ngày: giá Shopee 4 máy ngày sale (shopee/dinh-ky.mjs gia tự lọc ngày sale; #bắp-mkt)
+#   com.gwt.bap.gia       — GIO_GIA_SALE giờ mỗi ngày: giá Shopee 4 máy ngày sale (shopee/dinh-ky.mjs gia tự lọc ngày sale; #e-com)
 #   com.gwt.troly         — lúc đăng nhập + mỗi phút: giữ tmux "troly" chạy trợ lý nội bộ ERP (tro-ly/worker.mjs)
 #   com.gwt.pancake       — mỗi phút: đọc/báo Pancake → Discord (mac/pancake-doc-bao.sh)
 #   com.gwt.bap.kenh      — lúc đăng nhập + mỗi 2 phút: Bắp vào kênh mới → mở phiên riêng, giữ sống tmux kenh-bap-* (kenh/phat-hien.mjs)
@@ -18,7 +18,7 @@
 DIR="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 mkdir -p "$LA" "$DIR/logs"
-GIO_GIA_SALE=9 # giờ đăng giá ngày sale (chốt 9h 2026-10-27) — chỉ đặt ở đây; đổi xong chạy lại script này
+GIO_GIA_SALE=7 # giờ đăng giá ngày sale (chốt 7h 2026-11-17; trước 9h) — chỉ đặt ở đây; đổi xong chạy lại script này
 lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)
   if [[ $1 == giu ]]; then
     print -r -- "  <key>KeepAlive</key><true/>\n  <key>ThrottleInterval</key><integer>10</integer>"

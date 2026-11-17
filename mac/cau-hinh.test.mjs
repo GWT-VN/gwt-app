@@ -266,7 +266,7 @@ test('Tồn DB: launchd com.gwt.bap.tondb mỗi 900 giây, có trong cả hai v�
 // Giá Shopee ngày sale (sổ yêu cầu tính năng 26/10): launchd com.gwt.bap.gia mỗi ngày một giờ; script tự lọc ngày sale.
 test('Giá ngày sale: giờ chạy đặt MỘT chỗ (GIO_GIA_SALE), launchd com.gwt.bap.gia có trong cả hai vòng for n; chay-dinh-ky có case gia', () => {
   const cai = doc('mac/cai-launchd.sh')
-  assert.equal(cai.match(/^GIO_GIA_SALE=(\d+)/m)?.[1], '9')
+  assert.equal(cai.match(/^GIO_GIA_SALE=(\d+)/m)?.[1], '7') // chốt 7h 2026-11-17 (sổ yêu cầu #2), trước 9h
   assert.match(cai, /viet com\.gwt\.bap\.gia\s+lich:\$GIO_GIA_SALE false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" gia/)
   const vong = cai.match(/for n in [^;]+;/g)
   assert.equal(vong.length, 2)

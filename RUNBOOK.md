@@ -155,10 +155,10 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   (#e-com nhiều người; số tài chính TỔNG HỢP chỉ dành cho 3 người — riêng số tiền từng đơn trong bản tin đơn được đăng
   công khai từ 2026-11-11, xem mục Bản tin). Lỗi → đăng đúng 1 dòng ⚠️.
 
-### Giá Shopee ngày sale (từ 2026-10-27, đăng #bắp-mkt)
+### Giá Shopee ngày sale (từ 2026-10-27, đăng #e-com — cùng `KENH_DICH` của dinh-ky.mjs)
 
 - `shopee/dinh-ky.mjs gia` (launchd `com.gwt.bap.gia`, mỗi ngày lúc `GIO_GIA_SALE` giờ; giờ chỉ đặt ở `mac/cai-launchd.sh`,
-  chốt 9h ngày 2026-10-27; đổi xong chạy lại `zsh mac/cai-launchd.sh`). Script tự lọc ngày sale theo giờ VN (`laNgaySale`): ngày
+  chốt 7h ngày 2026-11-17, trước đó 9h; đổi xong chạy lại `zsh mac/cai-launchd.sh`). Script tự lọc ngày sale theo giờ VN (`laNgaySale`): ngày
   đôi (10/10, 11/11…) + ngày 15 + ngày 25. Ngày thường không đọc Shopee, không đăng.
 - "Ngày 15–25" = chỉ ngày 15 và ngày 25, cùng các ngày đôi (đã chốt 2026-10-27), không phải cả dải 15→25.
 - CHỈ ĐỌC Shopee (`danhSachSanPham` + chương trình giảm giá đang/sắp chạy), không dùng bảng CTKM (bảng có lúc cũ). Máy trong
@@ -208,7 +208,10 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Voucher / gian hàng** (`voucher.mjs`, `gian-hang.mjs`, 2026-10-10): xem + tạo/sửa/kết thúc voucher, nghỉ lễ, Top picks, mô
   tả shop — đều qua luồng duyệt 2 bước. Id Shopee (voucher…) dài 16 chữ số: kiểm bằng `Number.isSafeInteger`, đừng đặt trần.
 - **Sức khoẻ shop / quảng cáo** (`suc-khoe.mjs`, `quang-cao.mjs`, chỉ đọc): lệnh hỏi lúc nào
-  cũng được; 8h hằng ngày (`dinh-ky ton`) báo #bắp-mkt khi có điểm phạt mới / đơn trễ / chỉ số mới rớt; báo cáo tuần thêm 2 mục;
+  cũng được; 8h hằng ngày (`dinh-ky ton`) báo #e-com khi có điểm phạt mới / đơn trễ / chỉ số mới rớt, hoặc tỉ lệ huỷ / đơn
+  không thành công TĂNG hay phản hồi chat GIẢM so với hôm qua (sổ yêu cầu #3, 2026-11-17 — kèm luật Sao Quả Tạ + điểm hiện
+  tại; số hôm qua nhớ ở `.dinh-ky.json` → `sucKhoe.so`; luật điểm ở `THEO_DOI` trong `suc-khoe.mjs`, nguồn: PDF "Hệ Thống Sao
+  Quả Tạ" của Shopee VN, không ghi ngày). Lần chạy đầu chỉ lưu số, không báo. Báo cáo tuần thêm 2 mục;
   Chat khách Shopee: Bắp KHÔNG đụng tới (Dũng chốt 2026-10-11 — đã gỡ báo khách chờ chat, bỏ hẳn việc soạn trả lời).
   Quyền API từng nhóm + bẫy dữ liệu: `docs/shopee-api-quyen.md`.
 - **Yêu cầu cần sửa code** (`chuyen_cho_dung`, `shopee/chuyen-giao.mjs`): Bắp tag anh Dũng trong kênh + ghi sổ

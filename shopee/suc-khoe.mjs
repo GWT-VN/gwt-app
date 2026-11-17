@@ -36,15 +36,33 @@ export function vietSucKhoe(sk) {
     `Điểm phạt: ${sk.phat.tong} lần${gan ? ` (gần nhất ${ngayVN(gan.issue_time)}, ${gan.latest_point_num} điểm)` : ''} · đơn đang tính giao trễ: ${sk.tre} · đang bị hạn chế: ${sk.xuPhat}`].join('\n')
 }
 
-// Việc 8h: chỉ báo khi có điểm phạt mới / đơn trễ / chỉ số mới rớt so với lần báo trước (không lặp cùng tình trạng mỗi ngày).
+// Xu hướng xấu đi so với hôm qua (sổ yêu cầu #3, 17/11/2026: chỉ báo khi số đổi theo chiều xấu, không báo hằng ngày).
+// xau: +1 = tăng là xấu, −1 = giảm là xấu. phat: luật Sao Quả Tạ — tài liệu "Hệ Thống Sao Quả Tạ" của Shopee VN (Trung tâm hỗ
+// trợ người bán, không ghi ngày; tải 17/11/2026). Shopee đổi luật → sửa ở đây.
+const THEO_DOI = {
+  cancellation_rate: { xau: 1, phat: 'Shopee không phạt riêng tỉ lệ huỷ — huỷ do lỗi shop tính vào Tỉ lệ đơn không thành công (≥ 10% → 1 điểm; ≥ 10% và ≥ 30 đơn → 2 điểm)' },
+  non_fulfillment_rate: { xau: 1, phat: 'Sao Quả Tạ: ≥ 10% → 1 điểm; ≥ 10% và ≥ 30 đơn không thành công (7 ngày) → 2 điểm' },
+  response_rate: { xau: -1, phat: 'Shopee không tính điểm phạt theo tỉ lệ phản hồi chat (chỉ phạt chat/trả lời đánh giá thô tục: 2 điểm)' },
+}
+const MOC_PHAT = 'mốc 3 điểm: không được tham gia CTKM Shopee 28 ngày; 6 điểm: thêm mất hỗ trợ phí vận chuyển, sản phẩm bị ẩn khi khách lướt 28 ngày; điểm về 0 thứ Hai đầu quý'
+export function xauDi(sk, soCu = {}) {
+  return sk.chiSo.filter((c) => THEO_DOI[c.key] && c.gia_tri != null && soCu[c.key] != null && (c.gia_tri - soCu[c.key]) * THEO_DOI[c.key].xau > 0)
+    .map((c) => `• ${c.ten}: ${so(soCu[c.key])}${c.dv} → **${so(c.gia_tri)}${c.dv}**${c.nguong ? ` (ngưỡng ${c.nguong.comparator} ${so(c.nguong.value)}${c.dv})` : ''}\n  ${THEO_DOI[c.key].phat}`)
+}
+
+// Việc 8h: chỉ báo khi có điểm phạt mới / đơn trễ / chỉ số mới rớt so với lần báo trước (không lặp cùng tình trạng mỗi ngày),
+// hoặc chỉ số theo dõi (THEO_DOI) xấu đi so với hôm qua.
 export function canhBaoMoi(sk, cu = {}) {
   const rot = sk.chiSo.filter((c) => c.dat === false).map((c) => c.key).sort()
   const moiRot = sk.chiSo.filter((c) => c.dat === false && !(cu.rot || []).includes(c.key))
-  const phatMoi = sk.phat.tong - (cu.phat ?? 0)
+  const phatMoi = sk.phat.tong - (cu.phat ?? 0), xau = xauDi(sk, cu.so)
   const y = [...(moiRot.length ? ['Chỉ số mới chưa đạt:', ...moiRot.map(dong)] : []),
+    ...(xau.length ? ['📈 Xấu đi so với hôm qua:', ...xau, `Điểm phạt hiện tại: ${sk.phat.tong} (${MOC_PHAT})`] : []),
     ...(phatMoi > 0 ? [`${phatMoi} điểm phạt mới (tổng ${sk.phat.tong}) — xem Seller Center › Sức khoẻ shop`] : []),
     ...(sk.tre > 0 ? [`${sk.tre} đơn đang tính giao trễ — chuẩn bị/giao ngay`] : [])]
-  return { tin: y.length ? `⚠️ **Sức khoẻ shop Shopee**\n${y.join('\n')}` : null, trangThai: { rot, phat: sk.phat.tong } }
+  // Giữ số cũ khi hôm nay Shopee không trả số (null) — hôm sau vẫn so được.
+  const soNay = Object.fromEntries(sk.chiSo.filter((c) => THEO_DOI[c.key] && c.gia_tri != null).map((c) => [c.key, c.gia_tri]))
+  return { tin: y.length ? `⚠️ **Sức khoẻ shop Shopee**\n${y.join('\n')}` : null, trangThai: { rot, phat: sk.phat.tong, so: { ...cu.so, ...soNay } } }
 }
 
 // Router mcp.mjs gọi.
