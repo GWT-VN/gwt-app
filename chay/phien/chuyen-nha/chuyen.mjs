@@ -53,8 +53,8 @@ export function banCuConChay(nhan, { repoCu, banDo, chay, uid = process.getuid()
   if (p.code === 0 && p.stdout.includes(`${repoCu}/`)) return true
   if (phienTuRepo(j, repoCu, chay).length) return true
   const re = j.tien_trinh.map((x) => new RegExp(x))
-  for (const dong of chay('ps', ['-axo', 'pid,command']).stdout.split('\n')) {
-    const m = dong.trim().match(/^(\d+)\s+(.*)$/)
+  for (const dong of chay('ps', ['-axo', 'pid,ppid,command']).stdout.split('\n')) {
+    const m = dong.trim().match(/^(\d+)\s+\d+\s+(.*)$/)
     if (!m || m[1] === String(process.pid) || !re.some((r) => r.test(m[2]))) continue
     if (m[2].includes(`${repoCu}/`)) return true
     // exec đã làm mất đường dẫn tuyệt đối trên dòng lệnh (vd `node shopee/ban-tin.mjs`) → xem thư mục làm việc
@@ -64,51 +64,82 @@ export function banCuConChay(nhan, { repoCu, banDo, chay, uid = process.getuid()
   return false
 }
 
-export function dungPhienCu(nhan, { repoCu, banDo, chay }) {
-  const chet = phienTuRepo(job(banDo, nhan), repoCu, chay)
-  for (const t of chet) chay('tmux', ['kill-session', '-t', `=${t}`])
-  return chet
+// Tắt các phiên tmux của job chạy từ repoCu. Ghi lại TRƯỚC khi kill mọi PID trong cây tiến trình của các pane (claude, bun...):
+// sau kill chúng có thể mồ côi (ppid=1) và không còn lần ngược về pane được; cwd không dùng được vì kenh dùng chung thư mục.
+export function dungPhien(nhan, { repoCu, banDo, chay }) {
+  const ten = phienTuRepo(job(banDo, nhan), repoCu, chay)
+  const goc = []
+  for (const t of ten) for (const x of chay('tmux', ['list-panes', '-s', '-t', `=${t}`, '-F', '#{pane_pid}']).stdout.split('\n')) if (Number(x) > 0) goc.push(Number(x))
+  const pids = new Set(goc)
+  if (goc.length) {
+    const con = new Map()
+    for (const dong of chay('ps', ['-axo', 'pid,ppid,command']).stdout.split('\n')) {
+      const m = dong.trim().match(/^(\d+)\s+(\d+)/); if (m) con.set(m[2], [...(con.get(m[2]) ?? []), Number(m[1])])
+    }
+    for (const q of pids) for (const c of con.get(String(q)) ?? []) pids.add(c) // Set duyệt được phần tử thêm giữa chừng
+  }
+  for (const t of ten) chay('tmux', ['kill-session', '-t', `=${t}`])
+  return { ten, pids: [...pids] }
+}
+export const dungPhienCu = (nhan, ctx) => dungPhien(nhan, ctx).ten
+
+// Còn tiến trình nào trong danh sách PID đã ghi?
+const conSong = (pids, chay) => {
+  if (!pids.length) return false
+  const song = new Set(chay('ps', ['-axo', 'pid,ppid,command']).stdout.split('\n').map((d) => d.trim().match(/^(\d+)/)?.[1]).filter(Boolean).map(Number))
+  return pids.some((p) => song.has(p))
+}
+async function choHet(nhan, repo, pids, { banDo, chay, uid, choToiDaMs, buocMs }) {
+  const han = Date.now() + choToiDaMs
+  while (banCuConChay(nhan, { repoCu: repo, banDo, chay, uid }) || conSong(pids, chay)) {
+    if (Date.now() >= han) throw new Error(`tiến trình của ${nhan} chạy từ ${repo} vẫn chưa thoát sau ${choToiDaMs / 1000}s`)
+    await cho(buocMs)
+  }
 }
 
 const thuMucLA = (home) => join(home, 'Library', 'LaunchAgents')
 const thuMucBackup = (home) => join(home, 'Bots', '.chuyen-nha', 'backup')
 
-export async function chuyenJob(nhan, { repoCu, repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000 }) {
+export async function chuyenJob(nhan, { repoCu, repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000, in: ra = () => {} }) {
   const j = job(banDo, nhan)
   const plist = join(thuMucLA(home), `${nhan}.plist`), backup = join(thuMucBackup(home), `${nhan}.plist`)
   const ghiNhatKy = (kq) => { if (!thu && nhatKy) { mkdirSync(dirname(nhatKy), { recursive: true }); appendFileSync(nhatKy, `- ${new Date().toISOString()} | ${nhan} | ${kq}\n`) } }
+  // 1. sao lưu plist hiện hành (chạy lại lần hai thì plist đã là của repo mới → giữ bản sao lưu cũ, không ghi đè). Lỗi ở đây: bản cũ còn nguyên.
+  if (!thu && existsSync(plist) && (readFileSync(plist, 'utf8').includes(repoCu) || !existsSync(backup))) {
+    mkdirSync(dirname(backup), { recursive: true }); copyFileSync(plist, backup)
+  }
+  // 2. tắt job. Từ đây mọi lỗi để job tắt/dở dang → báo rõ và chỉ cách lùi, KHÔNG tự lùi (bản cũ có thể còn sống nửa chừng).
+  chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
   try {
-    // 1. sao lưu plist hiện hành (chạy lại lần hai thì plist đã là của repo mới → giữ bản sao lưu cũ, không ghi đè)
-    if (!thu && existsSync(plist) && (readFileSync(plist, 'utf8').includes(repoCu) || !existsSync(backup))) {
-      mkdirSync(dirname(backup), { recursive: true }); copyFileSync(plist, backup)
+    const { pids } = dungPhien(nhan, { repoCu, banDo, chay }) // 3. tắt phiên tmux từ repo cũ, ghi PID trước khi kill
+    await choHet(nhan, repoCu, pids, { banDo, chay, uid, choToiDaMs, buocMs }) // 4. chờ bản cũ hết hẳn; quá hạn thì KHÔNG cài bản mới
+    // 5. job ghi dữ liệu: chép trạng thái SAU khi bản cũ đã hết (không mất lần ghi cuối), TRƯỚC khi bản mới chạy
+    for (const t of j.ghi ? j.trang_thai ?? [] : []) {
+      if (thu) { ra(`chép ${t}: ${join(repoCu, t)} -> ${join(repoMoi, t)}`); continue }
+      if (existsSync(join(repoCu, t))) chepTrangThai(join(repoCu, t), join(repoMoi, t))
     }
-    // 2-3. tắt job và các phiên tmux của nó từ repo cũ
-    chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
-    dungPhienCu(nhan, { repoCu, banDo, chay })
-    // 4. chờ bản cũ hết chạy; quá hạn thì dừng, KHÔNG cài bản mới (tránh hai bot cùng nghe Discord)
-    const han = Date.now() + choToiDaMs
-    while (banCuConChay(nhan, { repoCu, banDo, chay, uid })) {
-      if (Date.now() >= han) throw new Error(`bản cũ của ${nhan} vẫn chạy sau ${choToiDaMs / 1000}s — không cài bản mới`)
-      await cho(buocMs)
-    }
-    // 5. cài đúng nhãn này từ bộ cài của repo mới
+    // 6. cài đúng nhãn này từ bộ cài của repo mới
     const cai = chay('zsh', [join(repoMoi, BO_CAI[j.cai]), '--chi', nhan])
-    if (cai.code !== 0) throw new Error(`cài ${nhan} lỗi: ${cai.stderr || cai.stdout}`)
-    // 6. kiểm nhãn nạp từ repo mới
+    if (cai.code !== 0) throw new Error(`cài lỗi: ${cai.stderr || cai.stdout}`)
+    // 7. kiểm nhãn nạp từ repo mới
     if (!thu) {
       const p = chay('launchctl', ['print', `gui/${uid}/${nhan}`])
-      if (p.code !== 0 || !p.stdout.includes(`${repoMoi}/`)) throw new Error(`${nhan} không nạp từ repo mới sau khi cài`)
+      if (p.code !== 0 || !p.stdout.includes(`${repoMoi}/`)) throw new Error('không nạp từ repo mới sau khi cài')
     }
     ghiNhatKy('OK')
-  } catch (e) { ghiNhatKy(`LỖI ${e.message}`); throw e }
+  } catch (e) {
+    ghiNhatKy(`LỖI ${e.message}`)
+    throw new Error(`${nhan}: ${e.message}. Lúc này bản cũ đã bootout — job đang tắt hoặc dở dang, chưa tự lùi. Lùi: node chay/phien/chuyen-nha/chuyen.mjs lui --nhan ${nhan}`)
+  }
 }
 
-export function lui(nhan, { repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false }) {
+export async function lui(nhan, { repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000 }) {
   job(banDo, nhan)
   const plist = join(thuMucLA(home), `${nhan}.plist`), backup = join(thuMucBackup(home), `${nhan}.plist`)
   if (!thu && !existsSync(backup)) throw new Error(`không có bản sao lưu plist cũ của ${nhan}: ${backup}`)
   chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
-  dungPhienCu(nhan, { repoCu: repoMoi, banDo, chay })
+  const { pids } = dungPhien(nhan, { repoCu: repoMoi, banDo, chay })
+  await choHet(nhan, repoMoi, pids, { banDo, chay, uid, choToiDaMs, buocMs }) // bản mới hết hẳn rồi mới nạp bản cũ: không để hai bot chồng nhau
   if (!thu) copyFileSync(backup, plist)
   const r = chay('launchctl', ['bootstrap', `gui/${uid}`, plist])
   if (r.code !== 0) throw new Error(`nạp lại plist cũ của ${nhan} lỗi: ${r.stderr}`)
@@ -146,7 +177,7 @@ export async function main(argv, tuy = {}) {
   const banDo = tuy.banDo ?? JSON.parse(readFileSync(join(AQUI, 'ban-do.json'), 'utf8'))
   const repoCu = resolve(opt('--cu') ?? tuy.repoCu ?? join(home, 'Bots', 'gwt-discord-bot'))
   const repoMoi = resolve(opt('--moi') ?? tuy.repoMoi ?? join(AQUI, '..', '..', '..'))
-  const ctx = { repoCu, repoMoi, banDo, chay, nhatKy: join(repoMoi, 'chay/phien/chuyen-nha/nhat-ky.md'), home, uid: tuy.uid ?? process.getuid(), thu, ...(tuy.nhanh ?? {}) }
+  const ctx = { repoCu, repoMoi, banDo, chay, nhatKy: join(repoMoi, 'chay/phien/chuyen-nha/nhat-ky.md'), home, uid: tuy.uid ?? process.getuid(), thu, in: ra, ...(tuy.nhanh ?? {}) }
   const lenh = argv[0]
   const kiem = () => { const k = kiemTruoc({ repoMoi, banDo }); ra(k.ok ? 'kiểm trước: ĐỦ' : `kiểm trước: THIẾU ${k.thieu.join(', ')}`); return k.ok }
   try {
@@ -168,7 +199,7 @@ export async function main(argv, tuy = {}) {
     }
     if (lenh === 'lui') {
       const nhan = opt('--nhan'); if (!nhan) { ra('dùng: lui --nhan <nhãn>'); return 2 }
-      lui(nhan, ctx); return 0
+      await lui(nhan, ctx); return 0
     }
     if (lenh === 'go-han') {
       for (const nhan of banDo.go_han) {
