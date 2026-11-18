@@ -99,7 +99,7 @@ test('đọc: chỉ ticket CTS20 (installed_base / serial_registry / khoá Sheet
   const t = r.doi.find((x) => x.ticket_code === 'TK-2610-002')
   assert.equal(t.ten_khach, 'Anh B'); assert.equal(t.install_date, '2025-10-24'); assert.equal(t.serial, S3); assert.equal(t.ghi_chu[0].noi_dung, 'gọi lại khách')
   assert.deepEqual(r.theo_serial.map((x) => x.ticket_code), ['TK-2610-001', 'TK-2610-002'])
-  assert.equal((await doc(d, '2026-11-10T00:00:00Z')).doi.length, 0)
+  assert.equal((await doc(d, new Date(Date.now() + 86_400_000).toISOString())).doi.length, 0)
 })
 
 test('quyền: bot gọi được, anon không', async () => {

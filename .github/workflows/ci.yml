@@ -1,0 +1,37 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    # macOS: một số test của bot dùng plutil/launchd/BSD date (Mac mini là môi trường thật)
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [shopee, admin, tro-ly]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # các gói import chéo nhau (vd tro-ly -> shopee/tri-thuc.mjs cần zod) nên cài đủ cả ba
+      - run: for d in shopee admin tro-ly; do (cd $d && npm ci); done
+      - run: npm test
+        working-directory: ${{ matrix.pkg }}
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Quét bí mật/PII trên file thay đổi
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            A="${{ github.event.pull_request.base.sha }}"; B="${{ github.event.pull_request.head.sha }}"
+          else
+            A="${{ github.event.before }}"; B="${{ github.sha }}"
+          fi
+          case "$A" in 0000000*|"") A=$(git hash-object -t tree /dev/null) ;; esac
+          python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B"
