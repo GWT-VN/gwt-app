@@ -158,10 +158,11 @@ export function chepTrangThai(cu, moi) {
     return
   }
   if (existsSync(moi)) {
+    if (readFileSync(cu).equals(readFileSync(moi))) return // y hệt: không có gì để chép, không bao giờ từ chối
     const [lc, lm] = [lanCuoi(cu), lanCuoi(moi)]
     if (lc !== null && lm !== null) {
       if (thuTu(lm, lc) > 0) throw new Error(`từ chối: lan_cuoi ở ${moi} (${lm}) lớn hơn bản cũ (${lc})`)
-    } else if (statSync(moi).mtimeMs > statSync(cu).mtimeMs) throw new Error(`từ chối: ${moi} mới hơn ${cu}`)
+    } else if (statSync(moi).mtimeMs - statSync(cu).mtimeMs > 1) throw new Error(`từ chối: ${moi} mới hơn ${cu}`)
   }
   mkdirSync(dirname(moi), { recursive: true })
   copyFileSync(cu, moi)
