@@ -20,6 +20,14 @@ jobs:
       - run: for d in shopee admin tro-ly; do (cd $d && npm ci); done
       - run: npm test
         working-directory: ${{ matrix.pkg }}
+  test-repo:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
   scan:
     runs-on: ubuntu-latest
     steps:
@@ -33,5 +41,7 @@ jobs:
           else
             A="${{ github.event.before }}"; B="${{ github.sha }}"
           fi
-          case "$A" in 0000000*|"") A=$(git hash-object -t tree /dev/null) ;; esac
-          python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B"
+          case "$A" in
+            0000000*|"") python3 tools/scripts/scan_pii_secrets.py $(git ls-files) ;; # push đầu/nhánh mới: quét toàn bộ
+            *) python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B" ;;
+          esac
