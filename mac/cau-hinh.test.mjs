@@ -47,7 +47,7 @@ test('Shopee: Bắp gọi đúng các lệnh đã duyệt (sửa shop từ 2026-
     'tim_san_pham', 'xem_giam_gia', 'xem_cach_giao', 'de_xuat_sua_shop', 'thuc_hien_sua_shop', 'bao_cao_ban_hang', 'xuat_don_hang', 'chuyen_cho_dung', 'suc_khoe_shop', 'quang_cao', 'xem_voucher', 'xem_gian_hang']
   // Phiếu vận đơn có thông tin người nhận: Bắp chỉ GỬI file qua hook, không được đọc nội dung ra chữ (review I3).
   for (const t of ['Read', 'Grep']) for (const d of ['van-don', 'xuat'])
-    assert.ok(settings.permissions.deny.includes(`${t}(//Users/*/Bots/gwt-discord-bot/shopee/${d}/**)`), `thiếu deny ${t} ${d}`)
+    assert.ok(settings.permissions.deny.includes(`${t}(//Users/*/Bots/GWT-Agent-Team/shopee/${d}/**)`), `thiếu deny ${t} ${d}`)
   for (const t of BAP) assert.ok(allow.includes(`mcp__bap__${t}`), `thiếu allow mcp__bap__${t}`)
   assert.ok(!allow.some((t) => t.startsWith('mcp__bap__') && !BAP.includes(t.slice(10))), 'không allow lệnh bap nào khác')
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
