@@ -42,6 +42,6 @@ jobs:
             A="${{ github.event.before }}"; B="${{ github.sha }}"
           fi
           case "$A" in
-            0000000*|"") python3 tools/scripts/scan_pii_secrets.py $(git ls-files) ;; # push đầu/nhánh mới: quét toàn bộ
+            0000000*|"") git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py ;; # push đầu/nhánh mới: quét toàn bộ
             *) python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B" ;;
           esac
