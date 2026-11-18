@@ -515,9 +515,10 @@ const DS_VERB = ["xuất", "lấy", "nhận", "kèm", "đính", "đủ"];
 // chỗ: thêm biến thể ở một chỗ mà quên chỗ kia là nhánh "HĐ bị phủ định" im lặng ngừng bắt.
 // Nhánh cuối (nhóm bắt 1) = bản không dấu / rơi dấu ("hoa don", "hoá don", "hoa đơn"…) — detectHoaDon dựa vào nhóm
 // này để chọn danh sách RƠI DẤU. Nhánh này BẮT BUỘC đứng đầu chữ ("khoa don" = "khoa dọn" không dấu) và KHÔNG được
-// đứng trước "giản" ("bó hoa đơn giản"). Ba nhánh có dấu giữ y nguyên như cũ. "hđ" KHÔNG có bản rơi dấu: "hd" trần
-// vẫn không bắt (xem trên).
-const HD_MENTION_SRC = `(?:hóa\\s*đơn|hoá\\s*đơn|hđ|(?<![a-zà-ỹ])(h(?:óa|oá|oa)\\s*[đd][ơo]n)(?![a-zà-ỹ])(?!\\s*${[..."giản"].map(roiDau).join("")}(?![a-zà-ỹ])))(?![a-zà-ỹ])`;
+// đứng trước "giản" ("bó hoa đơn giản"). Hai nhánh có dấu giữ y nguyên như cũ.
+// BỎ "hđ" viết tắt (Dũng chốt 2026-11-13): "HĐ" hay là HỢP ĐỒNG ("HĐ 001/1126/HĐMB…") → bot đọc thành nhắc hóa đơn,
+// tin ghi rõ "không có hoá đơn đỏ" vẫn ⚠️ mơ hồ. Chỉ tính hóa đơn VIẾT ĐỦ (có dấu hay không dấu); "hđ"/"hd" trần không tính.
+const HD_MENTION_SRC = `(?:hóa\\s*đơn|hoá\\s*đơn|(?<![a-zà-ỹ])(h(?:óa|oá|oa)\\s*[đd][ơo]n)(?![a-zà-ỹ])(?!\\s*${[..."giản"].map(roiDau).join("")}(?![a-zà-ỹ])))(?![a-zà-ỹ])`;
 const MENTIONS_HD = new RegExp(HD_MENTION_SRC);
 // Chia "mơ hồ" làm 2 loại (Dũng chốt 2026-08-14, sau ca DPLinh "…324k xuất hđ ạ. Có Hóa đơn" bị ⚠️ oan):
 //   • TREO — quanh chỗ nhắc có từ chỉ hóa đơn CHƯA CẦM ĐƯỢC ("về sau", "chưa", "đang chờ", "quên", "gửi bổ

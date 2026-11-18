@@ -128,18 +128,18 @@ const HD_CASES = [
   ["HD-khẳng-định", "mua mực 25k có hóa đơn", "Có"],
   ["HD-khẳng-định", "Mua bánh 100k, đã có hóa đơn", "Có"],
   ["hd", "Mua mực in 720.000đ (Từ quỹ TM c Trang cầm, có hoá đơn)", "Có"],
-  ["hd", "<@123> có HĐ em nhé, pancake 350k", "Có"],
+  ["hd", "<@123> có HĐ em nhé, pancake 350k", "Không"],  // HĐ viết tắt không tính (Dũng 2026-11-13)
 
   // ── HD-có-động-từ: "có" bị 1–2 ĐỘNG TỪ trong danh sách hẹp chen giữa vẫn là khẳng định rõ.
   //    Ca thật 29/07/2026 (tin 1531862203400192102): người gõ khai đúng ý "đã có hóa đơn" mà bot xếp
   //    mơ hồ chỉ vì chữ "xuất" đứng chen — khoản 11 triệu treo, không phải lỗi người gõ.
-  ["HD-có-động-từ", "Chi Hoàn lại cho anh Minh Tita Art thanh toán lõi lọc có xuất hđ - 11.085.000đ", "Có"],
+  ["HD-có-động-từ", "Chi Hoàn lại cho anh Minh Tita Art thanh toán lõi lọc có xuất hóa đơn - 11.085.000đ", "Có"],
   ["HD-có-động-từ", "Mua mực 25k có lấy hóa đơn", "Có"],
   ["HD-có-động-từ", "Mua mực 25k có nhận hóa đơn", "Có"],
   ["HD-có-động-từ", "Mua mực 25k có đính kèm hóa đơn", "Có"],
   ["HD-có-động-từ", "Mua mực 25k có đủ hóa đơn", "Có"],
   // Phủ định vẫn THẮNG dù có động từ chen — xét phủ định trước là bất biến, đừng đảo.
-  ["HD-có-động-từ-phủ-định", "Mua mực 25k chưa có xuất hđ", "Không"],
+  ["HD-có-động-từ-phủ-định", "Mua mực 25k chưa có xuất hóa đơn", "Không"],
   ["HD-có-động-từ-phủ-định", "Mua giấy 350k không có lấy hóa đơn", "Không"],
   // ── HD-có-động-từ-KHÔNG-nới-bừa: động từ NGOÀI danh sách → vẫn mơ hồ. Đây là hàng rào giữ lại đúng
   //    ca mất tiền của luật cũ: chỉ cần đổi thành "có nằm trong 3 chữ trước" là hai ca dưới thành "Có"
@@ -152,7 +152,7 @@ const HD_CASES = [
   //    → phải xét phủ định TRƯỚC khẳng định, nếu không ra "Có" = lỗi ngược chiều (mất khoản chờ hoàn ứng).
   ["HD-phủ-định", "Mua giấy 350k không có hóa đơn", "Không"],
   ["HD-phủ-định", "Mua giấy 350k chưa lấy hóa đơn", "Không"],
-  ["FIX-F", "nhóm này đổi thành xin duyệt chi phí ko hđ 350k", "Không"],
+  ["FIX-F", "nhóm này đổi thành xin duyệt chi phí ko hóa đơn 350k", "Không"],
   ["FIX-F", "Mua giấy 350k chưa xuất hoá đơn", "Không"],
   ["FIX-F", "Mua giấy 350k không xuất hóa đơn", "Không"],
 
@@ -180,12 +180,12 @@ const HD_CASES = [
   ["HD-mơ-hồ", "Mua mực 25k có hóa đơn, hóa đơn về sau", "mơ hồ"],
 
   // ── HD-trần-không-phủ-quyết (Dũng chốt 2026-08-14): lần nhắc TRỐNG TRƠN ("xuất hđ") KHÔNG được phủ quyết
-  //    một lần khai RÕ "có hóa đơn" trong cùng tin. Ca THẬT: DPLinh gõ "…324k xuất hđ ạ. Có Hóa đơn", đã SỬA
+  //    một lần khai RÕ "có hóa đơn" trong cùng tin. Ca THẬT: DPLinh gõ "…324k xuất hóa đơn ạ. Có Hóa đơn", đã SỬA
   //    tin đúng như lời bot dặn mà vẫn ⚠️ → khoản treo vĩnh viễn, bot dặn một đằng chấm một nẻo.
-  ["HD-trần-không-phủ-quyết", "Chị ơi hỗ trợ em tiền nhà nghỉ vs a 324k xuất hđ ạ. Có Hóa đơn", "Có"],
+  ["HD-trần-không-phủ-quyết", "Chị ơi hỗ trợ em tiền nhà nghỉ vs a 324k xuất hóa đơn ạ. Có Hóa đơn", "Có"],
   ["HD-trần-không-phủ-quyết", "Mua mực 25k hóa đơn 500k, có hóa đơn", "Có"],
   // Một mình lần nhắc TRẦN thì VẪN mơ hồ — không có lời khai rõ nào để mà bảo vệ.
-  ["HD-trần-một-mình-vẫn-mơ-hồ", "324k xuất hđ ạ", "mơ hồ"],
+  ["HD-trần-một-mình-vẫn-mơ-hồ", "324k xuất hóa đơn ạ", "mơ hồ"],
   ["HD-trần-một-mình-vẫn-mơ-hồ", "hóa đơn 500k", "mơ hồ"],
   // ── HD-treo-VẪN-phủ-quyết: lần nhắc có dấu hiệu hóa đơn CHƯA CẦM ĐƯỢC thì vẫn thắng lời khai rõ (đây là
   //    mâu thuẫn THẬT). Đây là hàng rào giữ lại ca mất tiền — nới hỏng chỗ này là khoản không bill vào mục
@@ -196,7 +196,7 @@ const HD_CASES = [
   ["HD-treo-VẪN-phủ-quyết", "Mua mực 25k có hóa đơn, hóa đơn chưa lấy", "mơ hồ"],
   ["HD-treo-VẪN-phủ-quyết", "Mua mực 25k có hóa đơn, quên xin hóa đơn", "mơ hồ"],
   // Phủ định vẫn thắng tuyệt đối, kể cả khi tin có cụm khai rõ (mâu thuẫn → hỏi lại).
-  ["HD-phủ-định-vẫn-thắng", "Mua mực 25k có hóa đơn nhưng ko hđ đâu", "mơ hồ"],
+  ["HD-phủ-định-vẫn-thắng", "Mua mực 25k có hóa đơn nhưng ko hóa đơn đâu", "mơ hồ"],
 
   // ── HD-dấu-câu: dấu câu DÍNH chữ, thiếu đúng 1 dấu cách. Không có ca nào phủ → lỗi sống sót qua cả TDD.
   //    Cũ: split(/\s+/) TRƯỚC rồi mới strip dấu câu → "350k,không" là MỘT token, strip ra "350kkhông",
@@ -228,9 +228,9 @@ const QUY_CASES = [
   ["QUY-khai", "Mua mực in 720k tạm ứng", "tamung"],
   ["QUY-khai", "Mua giấy 350k sổ tiền mặt", "tienmat"],
   ["QUY-hd", "Mua mực in 720k có hóa đơn", "tamung"],
-  ["QUY-hd", "Mua mực in 720k có HĐ", "tamung"],
+  ["QUY-hd", "Mua mực in 720k có HĐ", "tienmat"],  // HĐ viết tắt không tính → không khai hóa đơn → mặc định tiền mặt
   ["QUY-hd", "Mua giấy 350k không có hóa đơn", "tienmat"],
-  ["QUY-hd", "Mua giấy 350k ko hđ", "tienmat"],
+  ["QUY-hd", "Mua giấy 350k ko hóa đơn", "tienmat"],
   ["QUY-mặc-định", "Mua giấy 350k", "tienmat"],
   ["QUY-mặc-định", "Nước uống + đồ vặt văn phòng 180.000đ", "tienmat"],
   ["QUY-TM-trần", "Chi từ quỹ TM 350k", "tienmat"],

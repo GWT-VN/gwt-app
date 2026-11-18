@@ -22,15 +22,15 @@ test('động từ trong danh sách đóng, không dấu → Có', () => ca([
 // Fix round 1 (R1): danh sách chữ chọn THEO TỪNG CHỖ NHẮC. Nhắc CÓ DẤU (hóa đơn / hoá đơn / hđ) → 4 danh sách CHẶT
 // như cũ; chỉ chỗ nhắc không dấu / rơi dấu mới dùng danh sách rơi dấu. Gõ lẫn ("co hóa đơn") → mơ hồ như cũ (hỏi lại).
 test('gõ lẫn: chỗ nhắc có dấu + chữ quanh nó không dấu → mơ hồ như engine cũ', () => ca([
-  'co hóa đơn', 'Mua mực 350k co hóa đơn', 'có xuat hóa đơn', 'co hđ', 'Mua 5 cái co, hóa đơn 200k', 'Mua ống co hóa đơn 200k',
+  'co hóa đơn', 'Mua mực 350k co hóa đơn', 'có xuat hóa đơn', 'Mua 5 cái co, hóa đơn 200k', 'Mua ống co hóa đơn 200k',
   'có lây hóa đơn',
 ], 'mơ hồ'))
 
 test('chữ có dấu đúng chính tả cạnh chỗ nhắc có dấu: giữ đúng kết quả engine cũ', () => {
-  ca(['Mua sữa chua có hóa đơn 200k', 'Mua dưa chua có hđ', 'túi đeo có hđ', 'vòng eo có hóa đơn', 'Mua dây chăng có hóa đơn 200k',
+  ca(['Mua sữa chua có hóa đơn 200k', 'Mua dưa chua có hóa đơn', 'túi đeo có hoá đơn', 'vòng eo có hóa đơn', 'Mua dây chăng có hóa đơn 200k',
     'Có hoá đơn, xuất hóa đơn cho công ty', 'Mua xăng 500k có hoá đơn, xuất hóa đơn cho công ty', 'có hóa đơn, hóa đơn nọ 200k'], 'Có')
   ca(['bỏ hóa đơn vào hồ sơ'], 'mơ hồ')
-  for (const t of ['Mua sữa chua có hóa đơn 200k', 'túi đeo có hđ']) assert.equal(ghi(t).tab, 'Sổ tạm ứng', t)
+  for (const t of ['Mua sữa chua có hóa đơn 200k', 'túi đeo có hoá đơn']) assert.equal(ghi(t).tab, 'Sổ tạm ứng', t)
 })
 
 // Tin KHÔNG DẤU HOÀN TOÀN: "chua" đọc là "chưa" — giới hạn của chữ không dấu, Dũng chấp nhận (engine cũ cũng ra Không
@@ -68,9 +68,11 @@ test('từ treo không dấu → mơ hồ, và vẫn phủ quyết lời khai "c
 
 test('nhắc trần không dấu KHÔNG phủ quyết lời khai rõ', () => ca(['hoa don 500k, co hoa don', 'hoa don 500k, có hóa đơn'], 'Có'))
 
-test('"hd" trần vẫn không nhận; "hđ" có dấu vẫn nhận', () => {
-  ca(['co hd', 'Mua màn hình HD 350k', 'khong hd', 'hd ve sau'], 'Không')
-  assert.equal(detectHoaDon('có hđ'), 'Có'); assert.equal(detectHoaDon('ko hđ'), 'Không')
+test('"hd"/"hđ" viết tắt KHÔNG tính (Dũng chốt 2026-11-13: HĐ hay là hợp đồng, chỉ tính viết đủ)', () => {
+  ca(['co hd', 'Mua màn hình HD 350k', 'khong hd', 'hd ve sau', 'có hđ', 'ko hđ', 'xuất hđ', 'Mua mực 350k có HĐ'], 'Không')
+  // Ca thật 13/11/2026: số hợp đồng "HĐ 001/1126/HĐMB…" làm tin khai rõ "không có hoá đơn đỏ" bị ⚠️ mơ hồ.
+  assert.equal(detectHoaDon('chi Vật tư lắp bơm CT 78 Phan Đình Phùng, HĐ 001/1126/HĐMB/GWT-R2C 773.000đ, không có hoá đơn đỏ'), 'Không')
+  assert.equal(detectHoaDon('chi Vật tư theo HĐ 001/1126/HĐMB 773k, có hoá đơn đỏ'), 'Có')
   assert.equal(detectQuy('Mua mực 350k co hd').khai, false)
 })
 
@@ -101,9 +103,9 @@ test('từ khoá quỹ giữ nguyên: "tien mat" không dấu vẫn không CHỌ
 
 // R2: từ khoá quỹ không dấu không chọn quỹ nhưng ĐƯỢC báo mâu thuẫn với quỹ suy từ hóa đơn (chiều ⚠️, không bao giờ chọn quỹ).
 test('mâu thuẫn quỹ: không dấu ngược chiều hóa đơn → conflict', () => {
-  for (const t of ['tien mat mua muc 200k co hoa don', 'Mua mực 200k tiền mat có hóa đơn', 'Mua mực 200k tien mặt có hđ'])
+  for (const t of ['tien mat mua muc 200k co hoa don', 'Mua mực 200k tiền mat có hóa đơn', 'Mua mực 200k tien mặt có hóa đơn'])
     assert.equal(detectQuy(t).conflict, true, t)
-  for (const t of ['tam ung mua muc 200k khong hoa don', 'Mua mực 200k tạm ung ko hđ'])
+  for (const t of ['tam ung mua muc 200k khong hoa don', 'Mua mực 200k tạm ung ko hóa đơn'])
     assert.equal(detectQuy(t).conflict, true, t)
   assert.match(ghi('tien mat mua muc 200k co hoa don').reason, /^khai mâu thuẫn/)
 })
