@@ -15,8 +15,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
-        working-directory: ${{ matrix.pkg }}
+      - run: sudo apt-get install -y zsh
+      # các gói import chéo nhau (vd tro-ly -> shopee/tri-thuc.mjs cần zod) nên cài đủ cả ba
+      - run: for d in shopee admin tro-ly; do (cd $d && npm ci); done
       - run: npm test
         working-directory: ${{ matrix.pkg }}
   scan:
