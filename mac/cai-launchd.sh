@@ -15,9 +15,12 @@
 #   com.gwt.bap.khonx     — THƯỜNG TRỰC (KeepAlive): bot đọc kênh kho ~20 giây/lượt → sổ kho v2 + Sheet (admin/kho/nx-chay.mjs theo-doi)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
+#   Xem trước: zsh mac/cai-launchd.sh --in   (in plist ra stdout; không ghi file, không đụng launchctl)
+#   Chỉ một nhãn: zsh mac/cai-launchd.sh --chi com.gwt.bap.ton   (bootout + ghi plist + bootstrap đúng nhãn đó; ghép được với --in)
 DIR="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
-mkdir -p "$LA" "$DIR/logs"
+IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; i=${@[(Ie)--chi]}; (( i )) && CHI=${@[i+1]}
+[[ $IN ]] || mkdir -p "$LA" "$DIR/logs"
 GIO_GIA_SALE=7 # giờ đăng giá ngày sale (chốt 7h 2026-11-17; trước 9h) — chỉ đặt ở đây; đổi xong chạy lại script này
 lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)
   if [[ $1 == giu ]]; then
@@ -33,7 +36,9 @@ lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 m�
 }
 viet() { # nhãn, chu-kỳ (giây hoặc lich:giờ,giờ), chạy-lúc-nạp, đối số...
   local nhan=$1 ky=$2 luonnap=$3; shift 3
+  [[ -z $CHI || $nhan == $CHI ]] || return 0
   local args="" a; for a in "$@"; do args+="    <string>$a</string>\n"; done
+  local ra=/dev/stdout; [[ $IN ]] || ra="$LA/$nhan.plist"
   print -r -- "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
 <plist version=\"1.0\"><dict>
@@ -44,9 +49,13 @@ $(lich "$ky")
   <key>RunAtLoad</key><$luonnap/>
   <key>StandardOutPath</key><string>$DIR/logs/$nhan.log</string>
   <key>StandardErrorPath</key><string>$DIR/logs/$nhan.log</string>
-</dict></plist>" > "$LA/$nhan.plist"
+</dict></plist>" > "$ra"
 }
+if [[ $CHI ]]; then
+  [[ $CHI != com.gwt.bap.erp && $CHI == (com.gwt.bap.(watchdog|khuyenmai|shopee|ton|tuan|gia|kenh|tondb|khonx)|com.gwt.wiki.dongbo|com.gwt.troly|com.gwt.pancake) ]] || { echo "nhãn không cài được: $CHI" >&2; exit 2 }
+fi
 for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx; do
+  [[ $IN || ( $CHI && $n != $CHI ) ]] && continue
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
 done
@@ -63,7 +72,9 @@ viet com.gwt.pancake 60 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" pancake
 viet com.gwt.bap.kenh 120 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" kenh
 viet com.gwt.bap.tondb 900 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tondb
 viet com.gwt.bap.khonx giu true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khonx   # thường trực: vòng theo-doi 20 giây/lượt (StartInterval 300 từng để hở ~5 phút giữa các vòng, 04/11)
+[[ $IN ]] && exit 0
 for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx; do
+  [[ $CHI && $n != $CHI ]] && continue
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
 done

@@ -353,3 +353,10 @@ test('dm-loi.mjs (đường báo lỗi của job, gồm ✗ mất quyền kênh)
   assert.match(JSON.parse(goi[1].b).content, /mất quyền đọc kênh sổ-chi-chị-hiền/)
   assert.ok(goi.every((g) => !/111111111111111111|222222222222222222/.test(g.u + g.b)))
 })
+
+test('cai-launchd --in --chi: chỉ in đúng nhãn được chọn; nhãn lạ thì từ chối', () => {
+  const ds = lichIn('--chi', 'com.gwt.admin.soquy')
+  assert.deepEqual(Object.keys(ds), ['com.gwt.admin.soquy'])
+  const r = spawnSync('zsh', [join(MAC, 'cai-launchd.sh'), '--in', '--chi', 'com.gwt.bap.ton'], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'h-')) } })
+  assert.equal(r.status, 2)
+})

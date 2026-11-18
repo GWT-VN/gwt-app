@@ -10,6 +10,7 @@
 #   Xem trước: zsh admin/mac/cai-launchd.sh --in   (in 4 plist ra stdout; không ghi file, không đụng launchctl)
 #   Chỉ phiên: zsh admin/mac/cai-launchd.sh --chi-phien  (giai đoạn NHÁP: chỉ watchdog, gỡ 3 job nếu đã cài — GitHub vẫn
 #              chạy job; cài 3 job CHỈ sau khi đã `gh workflow disable` bots-so-tien + bots-cham-cong). Ghép được với --in.
+#   Chỉ một nhãn: zsh admin/mac/cai-launchd.sh --chi com.gwt.admin.soquy   (bootout + ghi plist + bootstrap đúng nhãn đó; ghép được với --in)
 ADMIN="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 NHAN=(com.gwt.admin.watchdog com.gwt.admin.soquy com.gwt.admin.soquy-bu com.gwt.admin.chamcong)
@@ -24,6 +25,7 @@ lich() { # "600" → StartInterval 600 giây; "lich:20:30" → 20:30 mỗi ngày
 }
 viet() { # nhãn, chu-kỳ (giây | lich:giờ:phút | lich:giờ-giờ:phút), chạy-lúc-nạp, đối số... → plist ra stdout (--in) hoặc file
   local nhan=$1 ky=$2 luonnap=$3; shift 3
+  [[ -z $CHI_NHAN || $nhan == $CHI_NHAN ]] || return 0
   local args="" a; for a in "$@"; do args+="    <string>$a</string>\n"; done
   local ra=/dev/stdout; [[ $IN ]] || ra="$LA/$nhan.plist"
   print -r -- "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
@@ -40,6 +42,11 @@ $(lich "$ky")
 }
 IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; (( ${@[(Ie)--chi-phien]} )) && CHI=1
 GO=; [[ $1 == go ]] && GO=1
+CHI_NHAN=; i=${@[(Ie)--chi]}; (( i )) && CHI_NHAN=${@[i+1]}
+if [[ $CHI_NHAN ]]; then
+  (( ${NHAN[(Ie)$CHI_NHAN]} )) || { echo "nhãn không cài được: $CHI_NHAN" >&2; exit 2 }
+  NHAN=($CHI_NHAN)
+fi
 if [[ -z $IN ]]; then
   mkdir -p "$LA" "$ADMIN/logs"
   for n in $NHAN; do
@@ -49,7 +56,7 @@ if [[ -z $IN ]]; then
   if [[ $GO ]]; then echo "Đã gỡ các lịch của phiên Admin."; exit 0; fi
 fi
 viet com.gwt.admin.watchdog 600          true  /bin/zsh "$ADMIN/mac/watchdog.sh"
-if [[ $CHI ]]; then NHAN=(com.gwt.admin.watchdog)
+if [[ $CHI ]]; then [[ $CHI_NHAN ]] || NHAN=(com.gwt.admin.watchdog)
 else
 viet com.gwt.admin.soquy    lich:20:30   false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy
 viet com.gwt.admin.soquy-bu lich:8-20:00 false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy-bu
