@@ -1,5 +1,5 @@
 {
- "ghi_chu": "Bản đồ chuyển Bắp từ repo cũ sang GWT-Agent-Team. dot=đợt; ghi=job ghi dữ liệu; cai=bộ cài launchd (mac=mac/cai-launchd.sh, admin=admin/mac/cai-launchd.sh); phien_tmux=phiên tmux job giữ sống (có * là tiền tố); tien_trinh=regex nhận ra tiến trình của job trong ps.",
+ "ghi_chu": "Bản đồ chuyển Bắp từ repo cũ sang GWT-Agent-Team. dot=đợt; ghi=job ghi dữ liệu; cai=bộ cài launchd (mac=mac/cai-launchd.sh, admin=admin/mac/cai-launchd.sh); phien_tmux=phiên tmux job giữ sống (có * là tiền tố); tien_trinh=regex nhận ra tiến trình của job trong ps. trang_thai (trong job)=file/thư mục job ghi, chuyenJob chép sau khi bản cũ đã hết, trước khi cài (chỉ khi ghi=true); danh sách chung ở cuối là toàn bộ kiểm kê.",
  "jobs": [
   {
    "nhan": "com.gwt.wiki.dongbo",
@@ -10,7 +10,8 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh wiki( |$)",
     "dong-bo-wiki\\.sh"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.bap.khuyenmai",
@@ -21,6 +22,9 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh khuyenmai( |$)",
     "xuat-khuyen-mai\\.py"
+   ],
+   "trang_thai": [
+    "du-lieu/"
    ]
   },
   {
@@ -32,6 +36,9 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh gia( |$)",
     "dinh-ky\\.mjs gia( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
    ]
   },
   {
@@ -43,6 +50,9 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh ton( |$)",
     "dinh-ky\\.mjs ton( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
    ]
   },
   {
@@ -54,6 +64,9 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh tuan( |$)",
     "dinh-ky\\.mjs tuan( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
    ]
   },
   {
@@ -65,7 +78,8 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh tondb( |$)",
     "ton-db\\.mjs"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.bap.shopee",
@@ -76,6 +90,10 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh shopee( |$)",
     "shopee/ban-tin\\.mjs"
+   ],
+   "trang_thai": [
+    "shopee/.trang-thai.json",
+    "shopee/.lich-ban-tin.json"
    ]
   },
   {
@@ -88,7 +106,8 @@
    ],
    "tien_trinh": [
     "admin/mac/watchdog\\.sh"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.admin.soquy",
@@ -98,7 +117,8 @@
    "phien_tmux": [],
    "tien_trinh": [
     "chay-dinh-ky\\.sh soquy( |$)"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.admin.soquy-bu",
@@ -108,7 +128,8 @@
    "phien_tmux": [],
    "tien_trinh": [
     "chay-dinh-ky\\.sh soquy-bu( |$)"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.admin.chamcong",
@@ -118,7 +139,8 @@
    "phien_tmux": [],
    "tien_trinh": [
     "chay-dinh-ky\\.sh chamcong( |$)"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.bap.khonx",
@@ -129,7 +151,8 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh khonx( |$)",
     "nx-chay\\.mjs"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.bap.watchdog",
@@ -141,6 +164,14 @@
    ],
    "tien_trinh": [
     "mac/watchdog\\.sh"
+   ],
+   "trang_thai": [
+    "shopee/.bao-cao.json",
+    "shopee/.cach-giao.json",
+    "shopee/.cho-sua.json",
+    "shopee/.nguoi-sua.json",
+    "shopee/van-don/",
+    "shopee/xuat/"
    ]
   },
   {
@@ -157,7 +188,8 @@
     "chay-dinh-ky\\.sh (kenh|nhomcv)( |$)",
     "kenh/(phat-hien|nhom-cv)\\.mjs",
     "kenh/start-nhom\\.sh"
-   ]
+   ],
+   "trang_thai": []
   },
   {
    "nhan": "com.gwt.troly",
@@ -170,6 +202,9 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh troly( |$)",
     "tro-ly/worker\\.mjs"
+   ],
+   "trang_thai": [
+    "tro-ly/phien/"
    ]
   },
   {
@@ -181,7 +216,8 @@
    "tien_trinh": [
     "chay-dinh-ky\\.sh pancake( |$)",
     "pancake-doc-bao\\.sh"
-   ]
+   ],
+   "trang_thai": []
   }
  ],
  "go_han": [
@@ -240,6 +276,26 @@
    "duong_dan": ".venv/",
    "bat_buoc": false,
    "tao_lai": true
+  },
+  {
+   "duong_dan": "shopee/.nguoi-sua.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/mcp.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "shopee/van-don/",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/xuat/",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "tro-ly/phien/",
+   "bat_buoc": false
   }
  ]
 }

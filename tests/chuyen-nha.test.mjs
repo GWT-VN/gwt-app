@@ -17,7 +17,7 @@ const NHANH = { choToiDaMs: 40, buocMs: 5 } // cho chờ 60 giây thật thì te
 const UID = 501
 
 // Hệ thống giả: launchd (nhãn → repo nạp từ), tmux, ps. Các lệnh sửa trạng thái đều ghi vào `goi`.
-function heThong({ repoCu, repoMoi, home, tmux = [], procs = [], loaded = {}, khongChet = false }) {
+function heThong({ repoCu, repoMoi, home, tmux = [], procs = [], loaded = {}, khongChet = false, giuCon = false }) {
   const st = { loaded: new Map(Object.entries(loaded)), tmux: [...tmux], procs: [...procs], goi: [] }
   const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
   st.chay = (cmd, args) => {
@@ -38,12 +38,22 @@ function heThong({ repoCu, repoMoi, home, tmux = [], procs = [], loaded = {}, kh
       st.loaded.set(args[2], repoMoi)
       return ok()
     }
+    if (cmd === 'tmux' && args[0] === 'list-panes' && args[1] === '-s') return ok(st.tmux.filter((t) => `=${t.ten}` === args[3]).map((t) => t.pid ?? 0).join('\n'))
     if (cmd === 'tmux' && args[0] === 'list-panes') return ok(st.tmux.map((t) => `${t.ten}\t${t.path}\t${t.lenh ?? ''}`).join('\n'))
     if (cmd === 'tmux' && args[0] === 'kill-session') {
-      if (!khongChet) st.tmux = st.tmux.filter((t) => `=${t.ten}` !== args[2])
+      if (!khongChet) {
+        const chet = st.tmux.filter((t) => `=${t.ten}` === args[2])
+        st.tmux = st.tmux.filter((t) => !chet.includes(t))
+        if (!giuCon) st.procs = st.procs.filter((p) => !chet.some((t) => t.pid && (p.pid === t.pid || p.ppid === t.pid)))
+      }
       return ok()
     }
-    if (cmd === 'ps') return ok(st.procs.map((p) => `${p.pid} ${p.cmd}`).join('\n'))
+    if (cmd === 'ps') {
+      const ra = st.procs.map((p) => `${p.pid} ${p.ppid ?? 1} ${p.cmd}`).join('\n')
+      for (const p of [...st.procs]) if (p.psConLai !== undefined && --p.psConLai < 0) { st.procs = st.procs.filter((x) => x !== p); p.khiHet?.() }
+      st.soPs = (st.soPs ?? 0) + 1
+      return ok(ra)
+    }
     if (cmd === 'lsof') return ok(st.procs.filter((p) => a.includes(`-p ${p.pid}`)).map((p) => `p${p.pid}\nn${p.cwd}`).join('\n'))
     throw new Error(`lệnh lạ: ${cmd} ${a}`)
   }
@@ -151,6 +161,83 @@ test('dung_phien_tmux_cu_truoc_khi_nap', async () => {
   assert.match(readFileSync(d.nhatKy, 'utf8'), /com\.gwt\.bap\.watchdog.*OK/)
 })
 
+const PS = (g) => g.map((c, i) => (c.startsWith('ps ') ? i : -1)).filter((i) => i >= 0)
+
+test('cho_tien_trinh_con_cua_phien_cu: claude/bun con của pane cũ còn sống thì vẫn chờ, quá hạn ném lỗi, không cài', async () => {
+  const d = dung({ giuCon: true })
+  d.sys.loaded.set('com.gwt.bap.watchdog', d.repoCu)
+  d.sys.tmux.push({ ten: 'bap', path: d.repoCu, pid: 100 })
+  d.sys.procs.push({ pid: 100, ppid: 1, cmd: '-zsh' }, { pid: 101, ppid: 100, cmd: 'claude --channels plugin:discord' }, { pid: 102, ppid: 101, cmd: 'bun run discord' })
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.watchdog.plist'), `plist cu ${d.repoCu}`)
+  await assert.rejects(chuyenJob('com.gwt.bap.watchdog', d.ctx), /com\.gwt\.bap\.watchdog/)
+  assert.ok(d.sys.goi.includes('tmux kill-session -t =bap'))
+  assert.ok(!d.sys.goi.some((c) => /cai-launchd|bootstrap/.test(c)))
+})
+
+test('cho_tien_trinh_con: con mồ côi (ppid đổi sang 1 sau khi kill) vẫn được theo dõi vì PID ghi trước khi kill', async () => {
+  const d = dung({ giuCon: true })
+  d.sys.tmux.push({ ten: 'troly', path: d.repoCu, pid: 100 })
+  d.sys.procs.push({ pid: 100, ppid: 1, cmd: '-zsh' }, { pid: 101, ppid: 100, cmd: 'node tro-ly/xyz' })
+  const kill = d.sys.chay
+  d.sys.chay = (c, a) => { const r = kill(c, a); if (c === 'tmux' && a[0] === 'kill-session') d.sys.procs.find((p) => p.pid === 101).ppid = 1; return r }
+  d.ctx.chay = d.sys.chay
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.troly.plist'), `plist cu ${d.repoCu}`)
+  await assert.rejects(chuyenJob('com.gwt.troly', d.ctx), /com\.gwt\.troly/)
+})
+
+test('loi_sau_bootout: lỗi nêu nhãn, "bản cũ đã bootout" và lệnh lui; ghi nhật ký; CLI thoát khác 0', async () => {
+  const d = dung({ giuCon: true })
+  d.sys.tmux.push({ ten: 'bap', path: d.repoCu, pid: 100 })
+  d.sys.procs.push({ pid: 101, ppid: 100, cmd: 'claude' })
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.watchdog.plist'), `plist cu ${d.repoCu}`)
+  await assert.rejects(chuyenJob('com.gwt.bap.watchdog', d.ctx), (e) => /com\.gwt\.bap\.watchdog/.test(e.message) && /bản cũ đã bootout/.test(e.message) &&
+    e.message.includes('node chay/phien/chuyen-nha/chuyen.mjs lui --nhan com.gwt.bap.watchdog'))
+  assert.match(readFileSync(d.nhatKy, 'utf8'), /com\.gwt\.bap\.watchdog \| LỖI/)
+  // CLI
+  const dong = []
+  const d2 = dung({})
+  d2.sys.procs.push({ pid: 7, cmd: `/bin/zsh ${d2.repoCu}/mac/chay-dinh-ky.sh khonx` })
+  const ma = await main(['chuyen', '--dot', '4'], { chay: d2.sys.chay, in: (x) => dong.push(x), home: d2.home, repoCu: d2.repoCu, repoMoi: repoDuFile(), banDo, uid: UID, nhanh: NHANH })
+  assert.equal(ma, 1)
+  assert.match(dong.join('\n'), /lui --nhan com\.gwt\.bap\.khonx/)
+})
+
+test('thu_tu_sao_chep_trang_thai: bootout < kill < chờ hết < chép < cài; chép lấy bản cuối cùng của job cũ', async () => {
+  const d = dung({})
+  const cuF = join(d.repoCu, 'shopee/.dinh-ky.json'), moiF = join(d.repoMoi, 'shopee/.dinh-ky.json')
+  ghi(cuF, 'v1')
+  d.sys.tmux.push({ ten: 'x', path: '/khac' })
+  d.sys.procs.push({ pid: 9, cmd: `/bin/zsh ${d.repoCu}/mac/chay-dinh-ky.sh ton`, psConLai: 2, khiHet: () => writeFileSync(cuF, 'v2') }) // job cũ ghi lần cuối rồi mới thoát
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.ton.plist'), `plist cu ${d.repoCu}`)
+  const cai = d.sys.chay
+  let luc
+  d.sys.chay = (c, a) => { if (c === 'zsh') luc = existsSync(moiF) ? readFileSync(moiF, 'utf8') : null; return cai(c, a) }
+  d.ctx.chay = d.sys.chay
+  await chuyenJob('com.gwt.bap.ton', d.ctx)
+  assert.equal(luc, 'v2')
+  const g = d.sys.goi
+  assert.ok(g.findIndex((c) => c.startsWith('launchctl bootout')) < Math.max(...PS(g)))
+  assert.ok(d.sys.soPs >= 3)
+})
+
+test('chep_bi_tu_choi_thi_dung_truoc_khi_cai: lỗi kèm hướng dẫn lui, không gọi bộ cài', async () => {
+  const d = dung({})
+  ghi(join(d.repoCu, 'shopee/.dinh-ky.json'), JSON.stringify({ lan_cuoi: 100 }))
+  ghi(join(d.repoMoi, 'shopee/.dinh-ky.json'), JSON.stringify({ lan_cuoi: 200 }))
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.ton.plist'), `plist cu ${d.repoCu}`)
+  await assert.rejects(chuyenJob('com.gwt.bap.ton', d.ctx), /bản cũ đã bootout[\s\S]*lui --nhan com\.gwt\.bap\.ton/)
+  assert.ok(!d.sys.goi.some((c) => /cai-launchd/.test(c)))
+})
+
+test('ban_do_trang_thai_theo_job: mỗi đường dẫn của job nằm trong danh sách chung; job ghi:false không chép; file gitignore chạy được có mặt', () => {
+  const chung = new Set(banDo.trang_thai.map((t) => t.duong_dan))
+  for (const j of banDo.jobs) {
+    for (const t of j.trang_thai ?? []) assert.ok(chung.has(t), `${j.nhan}: ${t} không có trong trang_thai chung`)
+    if (!j.ghi) assert.deepEqual(j.trang_thai ?? [], [], j.nhan)
+  }
+  for (const f of ['shopee/.nguoi-sua.json', 'shopee/mcp.json', 'shopee/van-don/', 'shopee/xuat/', 'tro-ly/phien/']) assert.ok(chung.has(f), f)
+})
+
 test('dung_phien_cu: kenh-bap-* theo tiền tố, chỉ phiên chạy từ repo cũ', async () => {
   const d = dung({ tmux: [] })
   d.sys.tmux.push({ ten: 'kenh-bap-1', path: d.repoCu }, { ten: 'kenh-bap-2', path: d.repoMoi }, { ten: 'nhomcv', path: '/khac', lenh: `/bin/zsh '${d.repoCu}/kenh/start-nhom.sh'` }, { ten: 'nhomcv-bao', path: d.repoCu }, { ten: 'troly', path: d.repoCu })
@@ -160,18 +247,33 @@ test('dung_phien_cu: kenh-bap-* theo tiền tố, chỉ phiên chạy từ repo 
 })
 
 test('lui_khoi_phuc_plist_cu', async () => {
-  const d = dung({})
+  const d = dung({ giuCon: true })
   d.sys.loaded.set('com.gwt.bap.watchdog', d.repoCu)
   d.sys.tmux.push({ ten: 'bap', path: d.repoCu })
   const cu = join(d.home, 'Library/LaunchAgents/com.gwt.bap.watchdog.plist')
   ghi(cu, `plist cu ${d.repoCu}`)
   await chuyenJob('com.gwt.bap.watchdog', d.ctx)
   assert.equal(d.sys.loaded.get('com.gwt.bap.watchdog'), d.repoMoi)
-  d.sys.tmux.push({ ten: 'bap', path: d.repoMoi }) // bản mới đã mở phiên bap
+  d.sys.tmux.push({ ten: 'bap', path: d.repoMoi, pid: 200 }) // bản mới đã mở phiên bap, claude con thoát sau vài lượt ps
+  d.sys.procs.push({ pid: 201, ppid: 200, cmd: 'claude', psConLai: 2 })
+  d.sys.goi.length = 0
   await lui('com.gwt.bap.watchdog', d.ctx)
+  const g = d.sys.goi
+  const iBo = g.findIndex((c) => c.startsWith('launchctl bootout')), iKill = g.indexOf('tmux kill-session -t =bap'), iNap = g.findIndex((c) => c.startsWith('launchctl bootstrap'))
+  assert.ok(iBo >= 0 && iBo < iKill && iKill < iNap, g.join('\n'))
+  assert.ok(PS(g).filter((i) => i > iKill && i < iNap).length >= 3, 'phải chờ tiến trình bản mới hết rồi mới nạp lại bản cũ')
   assert.equal(readFileSync(cu, 'utf8'), `plist cu ${d.repoCu}`)
   assert.equal(d.sys.loaded.get('com.gwt.bap.watchdog'), d.repoCu)
   assert.deepEqual(d.sys.tmux, [])
+})
+
+test('lui_khong_nap_ban_cu_khi_ban_moi_chua_het', async () => {
+  const d = dung({ giuCon: true })
+  d.sys.tmux.push({ ten: 'bap', path: d.repoMoi, pid: 200 })
+  d.sys.procs.push({ pid: 201, ppid: 200, cmd: 'claude' })
+  ghi(join(d.home, 'Bots/.chuyen-nha/backup/com.gwt.bap.watchdog.plist'), `plist cu ${d.repoCu}`)
+  await assert.rejects(lui('com.gwt.bap.watchdog', d.ctx), /com\.gwt\.bap\.watchdog/)
+  assert.ok(!d.sys.goi.some((c) => c.startsWith('launchctl bootstrap')))
 })
 
 test('chuyen_job_chay_lai_khong_ghi_de_backup', async () => {
