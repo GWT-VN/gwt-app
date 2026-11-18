@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const BO_CAI = { mac: 'mac/cai-launchd.sh', admin: 'admin/mac/cai-launchd.sh' }
+const SEP = '|~|'
 const NODE_MODULES = ['shopee', 'admin', 'tro-ly']
 
 export const chayThat = (cmd, args) => {
@@ -37,11 +38,14 @@ export function kiemTruoc({ repoMoi, banDo, fs = { existsSync } }) {
 // Các phiên tmux của job (theo phien_tmux) đang có pane chạy từ `repo` (thư mục hiện tại hoặc lệnh khởi động nằm trong repo).
 function phienTuRepo(j, repo, chay) {
   if (!j.phien_tmux.length) return []
-  const r = chay('tmux', ['list-panes', '-a', '-F', '#{session_name}\t#{pane_current_path}\t#{pane_start_command}'])
+  // Phân cách `|~|`: tmux đổi TAB thành `_` khi in (đo trên Mac mini), còn `_` lại có trong tên phiên/đường dẫn.
+  const r = chay('tmux', ['list-panes', '-a', '-F', `#{session_name}${SEP}#{pane_current_path}${SEP}#{pane_start_command}`])
   if (r.code !== 0) return [] // không có tmux server = không có phiên
   const ten = new Set()
   for (const dong of r.stdout.split('\n')) {
-    const [t, duongDan = '', lenh = ''] = dong.split('\t')
+    if (!dong.trim()) continue
+    const [t, duongDan, lenh] = dong.split(SEP)
+    if (duongDan === undefined || lenh === undefined) throw new Error(`tmux list-panes trả dòng lạ (thiếu dấu phân cách ${SEP}): ${dong.slice(0, 80)}`)
     if (t && khopPhien(j, t) && (duoi(duongDan, repo) || lenh.includes(`${repo}/`))) ten.add(t)
   }
   return [...ten]

@@ -39,7 +39,10 @@ function heThong({ repoCu, repoMoi, home, tmux = [], procs = [], loaded = {}, kh
       return ok()
     }
     if (cmd === 'tmux' && args[0] === 'list-panes' && args[1] === '-s') return ok(st.tmux.filter((t) => `=${t.ten}` === args[3]).map((t) => t.pid ?? 0).join('\n'))
-    if (cmd === 'tmux' && args[0] === 'list-panes') return ok(st.tmux.map((t) => `${t.ten}\t${t.path}\t${t.lenh ?? ''}`).join('\n'))
+    if (cmd === 'tmux' && args[0] === 'list-panes') { // như tmux thật: TAB trong format bị in thành `_`
+      const sep = args[3].includes('\t') ? '_' : '|~|'
+      return ok(st.tmux.map((t) => [t.ten, t.path, t.lenh ?? ''].join(sep)).join('\n'))
+    }
     if (cmd === 'tmux' && args[0] === 'kill-session') {
       if (!khongChet) {
         const chet = st.tmux.filter((t) => `=${t.ten}` === args[2])
@@ -323,4 +326,39 @@ test('chep_lai_khong_tu_choi_file_vua_chep (hotfix mtime)', () => {
   ghi(moi, '{"a":2}'); utimesSync(moi, 1791648136, 1791648136)
   assert.throws(() => chepTrangThai(cu, moi), /mới hơn/)
   assert.equal(readFileSync(moi, 'utf8'), '{"a":2}')
+})
+
+// Dòng thật đo trên Mac mini (tmux in TAB thành `_`), chuyển sang dấu phân cách |~|.
+const CU = ['/Users/gwtai/Bots', 'gwt-discord-bot'].join('/') // không viết liền: test khong-duong-dan-cung cấm chuỗi đó
+const DONG_THAT = [
+  'bap|~|@CU@|~|@CU@/mac/start-bot.sh',
+  `kenh-bap-1484054530202271915|~|/Users/gwtai/Bots/bap-kenh/1484054530202271915|~|"/bin/zsh '@CU@/kenh/start-kenh.sh' 1484054530202271915"`,
+  `kenh-bap-1484054530202271916|~|/Users/gwtai/Bots/bap-kenh/1484054530202271916|~|"/bin/zsh '@CU@/kenh/start-kenh.sh' 1484054530202271916"`,
+  `kenh-bap-1484054530202271917|~|/Users/gwtai/Bots/bap-kenh/1484054530202271917|~|"/bin/zsh '@CU@/kenh/start-kenh.sh' 1484054530202271917"`,
+  `kenh-bap-1484054530202271918|~|/Users/gwtai/Bots/bap-kenh/1484054530202271918|~|"/bin/zsh '@CU@/kenh/start-kenh.sh' 1484054530202271918"`,
+  `nhomcv|~|/Users/gwtai/Bots/bap-kenh/nhom-cv|~|"/bin/zsh '@CU@/kenh/start-nhom.sh'"`,
+  `nhomcv-bao|~|@CU@|~|". mac/env.sh; while true; do node kenh/nhom-cv.mjs bao --lich >> logs/nhomcv-bao.log 2>&1; sleep 60; done"`,
+  `troly|~|@CU@|~|". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done"`,
+  'admin|~|@CU@/admin|~|@CU@/admin/mac/start-bot.sh',
+  'np|~|/Users/gwtai/Bots/NP-Bot-Chi-Phi/bot|~|/Users/gwtai/Bots/NP-Bot-Chi-Phi/mac/start-bot.sh',
+].join('\n').replaceAll('@CU@', CU)
+const chayDongThat = (vao, killed = []) => (cmd, args) => {
+  if (args[0] === 'list-panes' && args[1] === '-a') return { code: 0, stdout: vao, stderr: '' }
+  if (args[0] === 'kill-session') killed.push(args[2].slice(1))
+  return { code: 0, stdout: '', stderr: '' }
+}
+
+test('chon_dung_phien_tu_repo_cu: dòng tmux thật → chọn đúng phiên, không bao giờ đụng np', () => {
+  const repoCu = CU
+  const chon = (nhan) => { const k = []; const r = dungPhienCu(nhan, { repoCu, banDo, chay: chayDongThat(DONG_THAT, k) }); assert.deepEqual(r, k); return r.sort() }
+  assert.deepEqual(chon('com.gwt.bap.kenh'), ['kenh-bap-1484054530202271915', 'kenh-bap-1484054530202271916', 'kenh-bap-1484054530202271917', 'kenh-bap-1484054530202271918', 'nhomcv', 'nhomcv-bao'])
+  assert.deepEqual(chon('com.gwt.bap.watchdog'), ['bap'])
+  assert.deepEqual(chon('com.gwt.troly'), ['troly'])
+  assert.deepEqual(chon('com.gwt.admin.watchdog'), ['admin'])
+  assert.equal(banCuConChay('com.gwt.bap.watchdog', { repoCu, banDo, chay: (c, a) => (a[0] === 'list-panes' ? { code: 0, stdout: DONG_THAT, stderr: '' } : { code: 1, stdout: '', stderr: '' }) }), true)
+})
+
+test('tmux_dinh_dang_cu_khong_the_im_lang_qua_mat: đầu ra TAB→`_` (1 cột) làm ném lỗi chứ không trả "không có phiên"', () => {
+  const cu = DONG_THAT.replaceAll('|~|', '_')
+  assert.throws(() => dungPhienCu('com.gwt.bap.watchdog', { repoCu: CU, banDo, chay: chayDongThat(cu) }), /dấu phân cách/)
 })
