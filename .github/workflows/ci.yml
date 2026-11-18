@@ -5,7 +5,8 @@ on:
   pull_request:
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # macOS: một số test của bot dùng plutil/launchd/BSD date (Mac mini là môi trường thật)
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
@@ -15,7 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get install -y zsh
       # các gói import chéo nhau (vd tro-ly -> shopee/tri-thuc.mjs cần zod) nên cài đủ cả ba
       - run: for d in shopee admin tro-ly; do (cd $d && npm ci); done
       - run: npm test
