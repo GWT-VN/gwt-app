@@ -309,3 +309,18 @@ test('chuyen_dot_dung_thu_tu_va_dung_khi_kiem_truoc_thieu', async () => {
   assert.equal(await main(['chuyen', '--dot', '1'], tuy), 1)
   assert.match(dong.join('\n'), /shopee\/gia-plan\.json/)
 })
+
+test('chep_lai_khong_tu_choi_file_vua_chep (hotfix mtime)', () => {
+  // (a) mtime nguồn có phần lẻ dưới 1 ms làm tròn LÊN: chép hai lần không được ném
+  const cu = join(tmp(), 'f.json'), moi = join(tmp(), 'f.json')
+  ghi(cu, '{"a":1}'); utimesSync(cu, 1791648076.2319899, 1791648076.2319899)
+  chepTrangThai(cu, moi); chepTrangThai(cu, moi)
+  // (b) nội dung y hệt, đích mới hơn hẳn: không ném, không đổi
+  utimesSync(moi, 1791648136, 1791648136)
+  assert.doesNotThrow(() => chepTrangThai(cu, moi))
+  assert.equal(readFileSync(moi, 'utf8'), '{"a":1}')
+  // (c) nội dung khác, đích mới hơn 60 s: vẫn từ chối
+  ghi(moi, '{"a":2}'); utimesSync(moi, 1791648136, 1791648136)
+  assert.throws(() => chepTrangThai(cu, moi), /mới hơn/)
+  assert.equal(readFileSync(moi, 'utf8'), '{"a":2}')
+})
