@@ -125,14 +125,14 @@ test('docAgent: thiếu trường thì ném lỗi', () => {
 
 test('nha mkt: agent.json local chỉ là con trỏ, bo/dau đọc từ MKT_REPO', () => {
   assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/bo/agent.json'), 'utf8')), { ten: 'bo', nha: 'mkt' })
-  assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')), { ten: 'dau', nha: 'mkt', duong_chay: 'api' })
+  assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')), { ten: 'dau', nha: 'mkt' })
   for (const t of ['bo', 'dau']) assert.ok(!existsSync(join(GOC, 'agents', t, 'vai-tro.md')))
   assert.equal(A.bo.ten_hien_thi, 'Bơ Marketing')
   assert.equal(A.dau.cong_cu_anh.cong, 8770)
   assert.equal(CLI('vai-tro', 'bo').trim(), join(MKT, 'agents/bo/vai-tro.md'))
   assert.equal(CLI('vai-tro', 'nho').trim(), join(GOC, 'agents/nho/vai-tro.md'))
   assert.equal(CLI('nha', 'bo').trim(), MKT)
-  assert.equal(CLI('duong', 'dau').trim(), 'api')
+  assert.equal(CLI('duong', 'dau').trim(), 'api') // fixture dau
 })
 
 test('mcp: o mkt → MKT_REPO, o agent-team (hoặc thiếu o) → repo này', () => {
@@ -162,13 +162,13 @@ test('nho/bap vẫn nạp local khi MKT_REPO không tồn tại', () => {
   for (const t of ['nho', 'bap']) assert.equal(docAgent(t, GOC, '/khong/co').ten, t)
 })
 
-test('con trỏ local duong_chay phải khớp nhà, lệch thì ném lỗi', () => {
+test('con trỏ local duong_chay (nếu có) phải khớp nhà, lệch thì ném lỗi', () => {
   const r = mkdtempSync(join(tmpdir(), 'ptr-')); mkdirSync(join(r, 'agents/dau'), { recursive: true })
   writeFileSync(join(r, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', nha: 'mkt', duong_chay: 'phien' }))
-  assert.throws(() => docAgent('dau', r, MKT), /duong_chay/)
+  assert.throws(() => docAgent('dau', r, MKT), /duong_chay/) // fixture dau của nhà là api
   writeFileSync(join(r, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', nha: 'mkt', duong_chay: 'api' }))
   assert.equal(docAgent('dau', r, MKT).duong_chay, 'api')
-  assert.equal(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')).duong_chay, 'api')
+  assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')), { ten: 'dau', nha: 'mkt' })
 })
 
 test('mcp: file tuyệt đối hoặc thoát khỏi repo bị từ chối', () => {
