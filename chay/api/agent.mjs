@@ -146,6 +146,10 @@ export function taoTuyChon(a, { repo, mkt, home, key, ghi = ghiNhatKy }) {
   phan.push(`# agents/doi.md\n\n${doc(join(repo, 'agents', 'doi.md'))}`)
   if (existsSync(join(wd, 'so-tay.md'))) phan.push(`# so-tay.md\n\n${doc(join(wd, 'so-tay.md'))}`)
 
+  const tran = a.tran_prompt_ky_tu ?? 120000
+  const prompt = phan.join('\n\n')
+  if (prompt.length > tran) throw new Error(`system prompt quá lớn: ${prompt.length} ký tự > tran_prompt_ky_tu ${tran} — không cắt, từ chối chạy (bớt luật/kỹ năng trong vai-tro.md hoặc nâng tran_prompt_ky_tu)`)
+
   const nhatKy = (pha) => async (i) => {
     try {
       const t = (i?.tool_input && typeof i.tool_input === 'object') ? i.tool_input : {}
@@ -161,7 +165,7 @@ export function taoTuyChon(a, { repo, mkt, home, key, ghi = ghiNhatKy }) {
   }
   return {
     model: a.model,
-    systemPrompt: phan.join('\n\n'),
+    systemPrompt: prompt,
     cwd: wd,
     settingSources: [],
     settings: { permissions: { deny: [...bap.permissions.deny], allow: [...(a.cong_cu_goc ?? []), ...(a.cho_phep ?? [])] } },

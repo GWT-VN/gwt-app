@@ -191,6 +191,20 @@ test('chạy thật: bo đã trust → một lượt gọi claude đúng cờ, e
   assert.equal(readFileSync(join(d.r, 'sleep.log'), 'utf8').trim(), '30') // cho 15 → 30 sau lần chạy nhanh
 })
 
+test('chạy thật: kỹ năng .claude/skills/x/SKILL.md được chép vào $WD cùng đường dẫn; kỹ năng bỏ khỏi vai-tro thì $WD không còn sót', () => {
+  const d = dung()
+  const wd = join(d.home, 'Bots/agent-bo')
+  writeFileSync(join(d.home, '.claude.json'), JSON.stringify({ projects: { [wd]: { hasTrustDialogAccepted: true } } }))
+  mkdirSync(join(d.mkt, '.claude/skills/x'), { recursive: true }); writeFileSync(join(d.mkt, '.claude/skills/x/SKILL.md'), 'KỸ NĂNG X\n')
+  const vt = join(d.mkt, 'agents/bo/vai-tro.md'), goc = readFileSync(vt, 'utf8')
+  writeFileSync(vt, goc + '@.claude/skills/x/SKILL.md\n')
+  d.chay('start-agent.sh', 'bo')
+  assert.equal(readFileSync(join(wd, '.claude/skills/x/SKILL.md'), 'utf8'), 'KỸ NĂNG X\n')
+  writeFileSync(vt, goc)
+  d.chay('start-agent.sh', 'bo')
+  assert.ok(!existsSync(join(wd, '.claude/skills')))
+})
+
 test('chạy thật: watchdog-agent nhận tên bo, mở tmux agent-bo', () => {
   const d = dung()
   const x = d.chay('watchdog-agent.sh', 'bo')

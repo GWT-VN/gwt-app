@@ -187,3 +187,22 @@ test('luat: tên a..b.md được, ../ bị từ chối, symlink ra ngoài repo 
   symlinkSync(ngoai, join(m, 'rules/lien-ket.md')); writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@rules/lien-ket.md\n')
   assert.throws(() => luat(m), /ngoài repo nhà/)
 })
+
+// ---- kỹ năng: @.claude/skills/<tên>/SKILL.md xử lý như @rules/… ----
+test('luat: @.claude/skills/x/SKILL.md được liệt kê cùng luật; chỉ .md; .. và symlink ra ngoài bị từ chối', () => {
+  const luat = (m) => execFileSync('node', [join(GOC, 'chay/phien/agent.mjs'), 'luat', 'bo'], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, MKT_REPO: m } })
+  const m = dungMkt()
+  mkdirSync(join(m, '.claude/skills/x'), { recursive: true }); writeFileSync(join(m, '.claude/skills/x/SKILL.md'), 'KỸ NĂNG X\n')
+  writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@rules/ad-compliance-vn.md\n@.claude/skills/x/SKILL.md\n@doi.md\n')
+  assert.deepEqual(luat(m).trim().split('\n'), [join(m, 'rules/ad-compliance-vn.md'), join(m, '.claude/skills/x/SKILL.md')])
+  const loi = (dong, re) => { writeFileSync(join(m, 'agents/bo/vai-tro.md'), dong + '\n'); assert.throws(() => luat(m), re) }
+  writeFileSync(join(m, 'secret.md'), 's'); writeFileSync(join(m, '.claude/skills/x/run.sh'), 'echo')
+  loi('@.claude/skills/../../secret.md', /không hợp lệ/)
+  loi('@.claude/skills/x/run.sh', /\.md/)
+  loi('@.claude/skills/x/khong-co.md', /thiếu/)
+  symlinkSync(join(m, 'secret.md'), join(m, '.claude/skills/x/lk.md')) // trong repo nhưng không ra ngoài → được
+  mkdirSync(join(m, '..', 'ngoai-' + process.pid), { recursive: true }); writeFileSync(join(m, '..', 'ngoai-' + process.pid, 'o.md'), 'o')
+  symlinkSync(join(m, '..', 'ngoai-' + process.pid, 'o.md'), join(m, '.claude/skills/x/ra.md'))
+  loi('@.claude/skills/x/ra.md', /ngoài repo nhà/)
+  writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@.claude/settings.json\n@doi.md\n'); assert.equal(luat(m).trim(), '') // prefix khác không phải luật/kỹ năng: không nạp
+})
