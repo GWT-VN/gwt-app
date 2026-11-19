@@ -1,15 +1,30 @@
-// Định nghĩa agent -> cấu hình phiên Claude Code (settings, mcp, model, tools, state). Chạy: node agent.mjs <settings|mcp|model|tools|state|da-trust> <tên>
-import { readFileSync } from 'node:fs'
+// Định nghĩa agent -> cấu hình phiên Claude Code (settings, mcp, model, tools, state). Chạy: node agent.mjs <settings|mcp|model|tools|state|duong|nha|vai-tro|luat|da-trust> <tên>
+import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, normalize } from 'node:path'
 
 const PL = 'mcp__plugin_discord_discord__'
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const mo = (v, home) => v.replace(/^~(?=\/|$)/, home)
 
-export function docAgent(ten, repo) {
+const docJson = (f) => {
+  if (!existsSync(f)) throw new Error(`thiếu file ${f}`)
+  return JSON.parse(readFileSync(f, 'utf8'))
+}
+const mktMacDinh = () => process.env.MKT_REPO || join(process.env.HOME ?? '', 'Bots', 'GWT-Marketing-kit')
+
+// Nhà của agent: repo này, hoặc GWT-Marketing-kit khi agents/<tên>/agent.json local là con trỏ { nha: "mkt" }. Không bao giờ rơi về bản khác.
+export function nhaAgent(ten, repo, mkt = mktMacDinh()) {
   if (!/^[a-z]+$/.test(ten)) throw new Error(`tên agent không hợp lệ: ${ten}`)
-  const a = JSON.parse(readFileSync(join(repo, 'agents', ten, 'agent.json'), 'utf8'))
+  const loc = docJson(join(repo, 'agents', ten, 'agent.json'))
+  if (loc.nha === undefined) return repo
+  if (loc.nha !== 'mkt') throw new Error(`agent ${ten}: nha="${loc.nha}" không hỗ trợ`)
+  if (!existsSync(mkt)) throw new Error(`thiếu repo nhà Marketing-kit (MKT_REPO=${mkt}) cho agent ${ten}`)
+  return mkt
+}
+
+export function docAgent(ten, repo, mkt = mktMacDinh()) {
+  const a = docJson(join(nhaAgent(ten, repo, mkt), 'agents', ten, 'agent.json'))
   const thieu = ['ten', 'ten_hien_thi', 'duong_chay', 'model'].filter((k) => typeof a[k] !== 'string')
   if (a.ten !== ten) thieu.push('ten khớp thư mục')
   if (!a.discord?.state || !a.discord?.bot_id) thieu.push('discord')
@@ -37,12 +52,30 @@ export function taoSettings(a, bap) {
   }
 }
 
-export function taoMcp(a, repo, home) {
+// m.o: "agent-team" (mặc định, file tính từ repo này) | "mkt" (tính từ Marketing-kit).
+export function taoMcp(a, repo, home, mkt = mktMacDinh()) {
   const mcpServers = {}
-  for (const [ten, m] of Object.entries(a.mcp ?? {}))
-    mcpServers[ten] = { command: 'node', args: [join(repo, m.file)],
+  for (const [ten, m] of Object.entries(a.mcp ?? {})) {
+    const o = m.o ?? 'agent-team'
+    if (o !== 'agent-team' && o !== 'mkt') throw new Error(`mcp ${ten}: o="${o}" không hợp lệ`)
+    mcpServers[ten] = { command: 'node', args: [join(o === 'mkt' ? mkt : repo, m.file)],
       env: Object.fromEntries(Object.entries(m.env ?? {}).map(([k, v]) => [k, mo(v, home)])) }
+  }
   return { mcpServers }
+}
+
+// Các dòng "@rules/…md" trong vai-tro.md → đường dẫn tương đối từ gốc repo nhà (có thể lồng nhau).
+export function luatCuaAgent(ten, nha) {
+  const vt = join(nha, 'agents', ten, 'vai-tro.md')
+  if (!existsSync(vt)) throw new Error(`thiếu ${vt}`)
+  const ra = []
+  for (const m of readFileSync(vt, 'utf8').matchAll(/^@(rules\/\S+)\s*$/gm)) {
+    const p = normalize(m[1])
+    if (!p.startsWith('rules/') || p.includes('..')) throw new Error(`luật không hợp lệ trong vai-tro.md của ${ten}: ${m[1]}`)
+    if (!existsSync(join(nha, p))) throw new Error(`thiếu file luật ${join(nha, p)} (agent ${ten})`)
+    ra.push(p)
+  }
+  return ra
 }
 
 export function daTrust(dir, claudeJsonText) {
@@ -54,19 +87,25 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const home = process.env.HOME
   const doc = (f) => readFileSync(f, 'utf8')
   try {
-    const a = docAgent(ten, GOC)
+    const mkt = mktMacDinh()
+    const a = docAgent(ten, GOC, mkt)
+    const nha = nhaAgent(ten, GOC, mkt)
     const ra = {
       settings: () => JSON.stringify(taoSettings(a, JSON.parse(doc(join(GOC, 'bot-settings.json')))), null, 2),
-      mcp: () => JSON.stringify(taoMcp(a, GOC, home), null, 2),
+      mcp: () => JSON.stringify(taoMcp(a, GOC, home, mkt), null, 2),
       model: () => a.model,
       tools: () => (a.cho_phep ?? []).join(','),
       state: () => a.discord.state,
+      duong: () => a.duong_chay,
+      nha: () => nha,
+      'vai-tro': () => { const f = join(nha, 'agents', ten, 'vai-tro.md'); if (!existsSync(f)) throw new Error(`thiếu ${f}`); return f },
+      luat: () => luatCuaAgent(ten, nha).map((p) => join(nha, p)).join('\n'),
     }
     if (lenh === 'da-trust') {
       let t = ''; try { t = doc(join(home, '.claude.json')) } catch {}
       process.exit(daTrust(join(home, 'Bots', `agent-${ten}`), t) ? 0 : 1) // thư mục chạy phiên: ~/Bots/agent-<tên>
     }
-    if (!ra[lenh]) throw new Error('lệnh: settings|mcp|model|tools|state|da-trust')
+    if (!ra[lenh]) throw new Error('lệnh: settings|mcp|model|tools|state|duong|nha|vai-tro|luat|da-trust')
     process.stdout.write(ra[lenh]() + '\n')
   } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(2) }
 }

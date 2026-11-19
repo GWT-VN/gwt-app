@@ -1,15 +1,37 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, isAbsolute } from 'node:path'
 import { docAgent, taoSettings, taoMcp, daTrust } from '../chay/phien/agent.mjs'
+import { execFileSync } from 'node:child_process'
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TEN = ['bap', 'bo', 'nho', 'dau']
 const bap = JSON.parse(readFileSync(join(GOC, 'bot-settings.json'), 'utf8'))
+// Nhà Marketing-kit giả: bo + dau hình dạng như bản thật (o: mkt/agent-team, @rules lồng nhau).
+const BO_JSON = { ten: 'bo', ten_hien_thi: 'Bơ Marketing', duong_chay: 'phien', model: 'claude-opus-5-5',
+  discord: { state: 'bo', bot_id: '157281944567860839' }, cong_cu_goc: ['WebSearch'],
+  mcp: { doc: { o: 'agent-team', file: 'tro-ly/mcp.mjs', env: { TRO_LY_WIKI: '1', TRO_LY_SHOPEE: '1', TRO_LY_TAI_CHINH: '0' } },
+         anh: { o: 'mkt', file: 'tools/mcp-anh.mjs' } },
+  cho_phep: ['mcp__doc__tim_tri_thuc'] }
+const DAU_JSON = { ten: 'dau', ten_hien_thi: 'Dâu Designer', duong_chay: 'api', model: '',
+  discord: { state: 'dau', bot_id: '157281894100763047' }, cong_cu_anh: { o: 'mkt', file: 'tools/gen_anh/local.py', cong: 8770 } }
+function dungMkt() {
+  const m = mkdtempSync(join(tmpdir(), 'mkt-'))
+  const w = (f, t) => { mkdirSync(dirname(join(m, f)), { recursive: true }); writeFileSync(join(m, f), t) }
+  w('agents/bo/agent.json', JSON.stringify(BO_JSON))
+  w('agents/bo/vai-tro.md', '# Bơ\nviệc này của, không tag\n\n@rules/ad-compliance-vn.md\n@rules/giong-van/README.md\n@doi.md\n')
+  w('agents/dau/agent.json', JSON.stringify(DAU_JSON))
+  w('agents/dau/vai-tro.md', '# Dâu\n\n@rules/prompt-anh-ai.md\n@doi.md\n')
+  for (const f of ['ad-compliance-vn.md', 'giong-van/README.md', 'prompt-anh-ai.md']) w(`rules/${f}`, `luật ${f}\n`)
+  return m
+}
+const MKT = dungMkt()
+process.env.MKT_REPO = MKT
 const A = Object.fromEntries(TEN.map((t) => [t, docAgent(t, GOC)]))
+const CLI = (...a) => execFileSync('node', [join(GOC, 'chay/phien/agent.mjs'), ...a], { encoding: 'utf8', env: { ...process.env, MKT_REPO: MKT, HOME: '/h' } })
 const PL = (x) => `mcp__plugin_discord_discord__${x}`
 
 test('agent.json: 4 agent đủ trường; bot_id khớp /^\\d{17,20}$/; bot_id không trùng nhau', () => {
@@ -46,7 +68,7 @@ test('settings: enabledPlugins, deniedMcpServers, syncClaudeAiPlugins=false ché
 })
 
 test('mcp: file có thật, args là đường dẫn tuyệt đối, env không có khoá bí mật', () => {
-  for (const t of ['bo', 'nho']) {
+  for (const t of ['nho']) {
     const m = taoMcp(A[t], GOC, '/home/x').mcpServers
     assert.ok(Object.keys(m).length)
     for (const sv of Object.values(m)) {
@@ -71,9 +93,8 @@ test('daTrust: đúng khi đã chấp nhận; thiếu dir / false / JSON hỏng 
 
 test('vai-tro: bo/nho/dau có "việc này của", "không tag", @doi.md', () => {
   for (const t of ['bo', 'nho', 'dau']) {
-    const v = readFileSync(join(GOC, 'agents', t, 'vai-tro.md'), 'utf8')
-    assert.match(v, /việc này của/)
-    assert.match(v, /không tag/)
+    const v = readFileSync(CLI('vai-tro', t).trim(), 'utf8')
+    if (t !== 'dau') { assert.match(v, /việc này của/); assert.match(v, /không tag/) }
     assert.match(v, /@doi\.md/)
   }
 })
@@ -100,4 +121,42 @@ test('docAgent: thiếu trường thì ném lỗi', () => {
   mkdirSync(join(d, 'agents', 'bo'), { recursive: true })
   writeFileSync(join(d, 'agents', 'bo', 'agent.json'), JSON.stringify({ ten: 'bo', duong_chay: 'phien', model: 'm', discord: { state: 'bo', bot_id: '1' } }))
   assert.throws(() => docAgent('bo', d), /ten_hien_thi/)
+})
+
+test('nha mkt: agent.json local chỉ là con trỏ, bo/dau đọc từ MKT_REPO', () => {
+  for (const t of ['bo', 'dau']) assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents', t, 'agent.json'), 'utf8')), { ten: t, nha: 'mkt' })
+  for (const t of ['bo', 'dau']) assert.ok(!existsSync(join(GOC, 'agents', t, 'vai-tro.md')))
+  assert.equal(A.bo.ten_hien_thi, 'Bơ Marketing')
+  assert.equal(A.dau.cong_cu_anh.cong, 8770)
+  assert.equal(CLI('vai-tro', 'bo').trim(), join(MKT, 'agents/bo/vai-tro.md'))
+  assert.equal(CLI('vai-tro', 'nho').trim(), join(GOC, 'agents/nho/vai-tro.md'))
+  assert.equal(CLI('nha', 'bo').trim(), MKT)
+  assert.equal(CLI('duong', 'dau').trim(), 'api')
+})
+
+test('mcp: o mkt → MKT_REPO, o agent-team (hoặc thiếu o) → repo này', () => {
+  const m = taoMcp(A.bo, GOC, '/h', MKT).mcpServers
+  assert.equal(m.doc.args[0], join(GOC, 'tro-ly/mcp.mjs'))
+  assert.equal(m.anh.args[0], join(MKT, 'tools/mcp-anh.mjs'))
+  assert.equal(taoMcp(A.nho, GOC, '/h', MKT).mcpServers.kenh.args[0], join(GOC, 'shopee/mcp-kenh.mjs'))
+  assert.throws(() => taoMcp({ mcp: { x: { o: 'la', file: 'a' } } }, GOC, '/h', MKT), /la/)
+})
+
+test('luat bo: liệt kê tuyệt đối cả đường dẫn lồng nhau, đúng thứ tự', () => {
+  assert.deepEqual(CLI('luat', 'bo').trim().split('\n'), ['ad-compliance-vn.md', 'giong-van/README.md'].map((f) => join(MKT, 'rules', f)))
+  assert.equal(CLI('luat', 'nho').trim(), '')
+})
+
+test('thiếu MKT_REPO hoặc file → ném lỗi rõ, không rơi về bản local', () => {
+  assert.throws(() => docAgent('bo', GOC, join(tmpdir(), 'khong-co-mkt')), /Marketing-kit|MKT_REPO/)
+  const m = dungMkt(); rmSync(join(m, 'agents/bo/agent.json'))
+  assert.throws(() => docAgent('bo', GOC, m), /agent\.json/)
+  const m2 = dungMkt(); rmSync(join(m2, 'rules/giong-van/README.md'))
+  assert.throws(() => execFileSync('node', [join(GOC, 'chay/phien/agent.mjs'), 'luat', 'bo'], { env: { ...process.env, MKT_REPO: m2 }, stdio: 'pipe' }))
+  const m3 = dungMkt(); writeFileSync(join(m3, 'agents/bo/vai-tro.md'), '@rules/../../etc/passwd\n')
+  assert.throws(() => execFileSync('node', [join(GOC, 'chay/phien/agent.mjs'), 'luat', 'bo'], { env: { ...process.env, MKT_REPO: m3 }, stdio: 'pipe' }))
+})
+
+test('nho/bap vẫn nạp local khi MKT_REPO không tồn tại', () => {
+  for (const t of ['nho', 'bap']) assert.equal(docAgent(t, GOC, '/khong/co').ten, t)
 })
