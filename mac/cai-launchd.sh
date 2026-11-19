@@ -13,6 +13,7 @@
 #   com.gwt.bap.kenh      — lúc đăng nhập + mỗi 2 phút: Bắp vào kênh mới → mở phiên riêng, giữ sống tmux kenh-bap-* (kenh/phat-hien.mjs)
 #   com.gwt.bap.tondb     — mỗi 15 phút: ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP (shopee/ton-db.mjs)
 #   com.gwt.bap.khonx     — THƯỜNG TRỰC (KeepAlive): bot đọc kênh kho ~20 giây/lượt → sổ kho v2 + Sheet (admin/kho/nx-chay.mjs theo-doi)
+#   com.gwt.bap.saoluu    — 02:30 mỗi ngày: sao lưu bộ nhớ kênh + trạng thái ra ~/Bots/.sao-luu-dem (mac/sao-luu.sh)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
 #   Xem trước: zsh mac/cai-launchd.sh --in   (in plist ra stdout; không ghi file, không đụng launchctl)
@@ -22,9 +23,12 @@ LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; i=${@[(Ie)--chi]}; (( i )) && CHI=${@[i+1]}
 [[ $IN ]] || mkdir -p "$LA" "$DIR/logs"
 GIO_GIA_SALE=7 # giờ đăng giá ngày sale (chốt 7h 2026-11-17; trước 9h) — chỉ đặt ở đây; đổi xong chạy lại script này
-lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)
+lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "ngay:2:30" → 2:30 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)
   if [[ $1 == giu ]]; then
     print -r -- "  <key>KeepAlive</key><true/>\n  <key>ThrottleInterval</key><integer>10</integer>"
+  elif [[ $1 == ngay:* ]]; then
+    local p=(${(s.:.)1})
+    print -r -- "  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>${p[2]}</integer><key>Minute</key><integer>${p[3]}</integer></dict>"
   elif [[ $1 == thu:* ]]; then
     local p=(${(s.:.)1})
     print -r -- "  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>${p[2]}</integer><key>Hour</key><integer>${p[3]}</integer><key>Minute</key><integer>0</integer></dict>"
@@ -52,9 +56,9 @@ $(lich "$ky")
 </dict></plist>" > "$ra"
 }
 if [[ $CHI ]]; then
-  [[ $CHI != com.gwt.bap.erp && $CHI == (com.gwt.bap.(watchdog|khuyenmai|shopee|ton|tuan|gia|kenh|tondb|khonx)|com.gwt.wiki.dongbo|com.gwt.troly|com.gwt.pancake) ]] || { echo "nhãn không cài được: $CHI" >&2; exit 2 }
+  [[ $CHI != com.gwt.bap.erp && $CHI == (com.gwt.bap.(watchdog|khuyenmai|shopee|ton|tuan|gia|kenh|tondb|khonx|saoluu)|com.gwt.wiki.dongbo|com.gwt.troly|com.gwt.pancake) ]] || { echo "nhãn không cài được: $CHI" >&2; exit 2 }
 fi
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu; do
   [[ $IN || ( $CHI && $n != $CHI ) ]] && continue
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
@@ -71,9 +75,10 @@ viet com.gwt.troly       60 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" troly
 viet com.gwt.pancake 60 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" pancake
 viet com.gwt.bap.kenh 120 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" kenh
 viet com.gwt.bap.tondb 900 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tondb
+viet com.gwt.bap.saoluu ngay:2:30 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" saoluu
 viet com.gwt.bap.khonx giu true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khonx   # thường trực: vòng theo-doi 20 giây/lượt (StartInterval 300 từng để hở ~5 phút giữa các vòng, 04/11)
 [[ $IN ]] && exit 0
-for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx; do
+for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu; do
   [[ $CHI && $n != $CHI ]] && continue
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
