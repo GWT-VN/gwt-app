@@ -86,7 +86,7 @@ test('ban_do_khop_bo_cai_dat: mỗi job có trong đúng bộ cài của nó; đ
   assert.deepEqual(dot(2), ['bap.shopee'])
   assert.deepEqual(dot(3), ['admin.chamcong', 'admin.soquy', 'admin.soquy-bu', 'admin.watchdog'])
   assert.deepEqual(dot(4), ['bap.khonx'])
-  assert.deepEqual(dot(5), ['agent.bo', 'agent.nho', 'bap.kenh', 'bap.watchdog', 'pancake', 'troly'])
+  assert.deepEqual(dot(5), ['bap.kenh', 'bap.watchdog', 'pancake', 'troly'])
   assert.deepEqual(banDo.go_han, ['com.gwt.bap.erp'])
 })
 
@@ -396,4 +396,14 @@ test('lui_nhan_moi: nhãn không có plist cũ (saoluu) chỉ bootout, không n�
   await lui('com.gwt.bap.saoluu', { ...d.ctx, in: (s) => dong.push(s) })
   assert.deepEqual(d.sys.goi, ['launchctl bootout gui/501/com.gwt.bap.saoluu'])
   assert.match(dong.join('\n'), /nhãn mới, không có bản cũ để lùi — chỉ bootout/)
+})
+
+test('chuyen_dot_5_bo_qua_com_gwt_agent: nhãn agent (dot null) không bị bootout/cài lại', async () => {
+  const dong = []
+  const d = dung({})
+  const ma = await main(['chuyen', '--dot', '5', '--thu'], { in: (x) => dong.push(x), home: d.home, repoCu: d.repoCu, repoMoi: repoDuFile(), banDo, uid: UID, nhanh: NHANH })
+  const ra = dong.join('\n')
+  assert.equal(ma, 0, ra)
+  assert.match(ra, /com\.gwt\.bap\.kenh/)
+  assert.doesNotMatch(ra, /com\.gwt\.agent\./)
 })

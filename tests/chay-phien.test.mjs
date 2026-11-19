@@ -90,3 +90,76 @@ test('cai-launchd --in --chi com.gwt.agent.bo: plist gọi watchdog-agent.sh bo,
   assert.match(out, /<key>RunAtLoad<\/key><true\/>/)
   assert.equal((out.match(/<key>Label<\/key>/g) ?? []).length, 1)
 })
+
+// ---- chạy thật bằng zsh trong repo giả (env.sh giả đặt PATH về thư mục stub; HOME tạm) ----
+import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, cpSync, symlinkSync, chmodSync, existsSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+
+function dung() {
+  const r = realpathSync(mkdtempSync(join(tmpdir(), 'cp-'))), home = join(r, 'home'), bin = join(r, 'bin'), repo = join(r, 'repo')
+  for (const d of [home, bin, join(repo, 'chay/phien'), join(repo, 'mac')]) mkdirSync(d, { recursive: true })
+  for (const f of ['start-agent.sh', 'watchdog-agent.sh', 'agent.mjs']) cpSync(join(GOC, 'chay/phien', f), join(repo, 'chay/phien', f))
+  cpSync(join(GOC, 'agents'), join(repo, 'agents'), { recursive: true })
+  cpSync(join(GOC, 'bot-settings.json'), join(repo, 'bot-settings.json'))
+  writeFileSync(join(repo, 'mac/va-plugin.mjs'), '')
+  writeFileSync(join(repo, 'mac/env.sh'), `export PATH="${bin}:/usr/bin:/bin"\n`)
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const stub = (n, body) => { writeFileSync(join(bin, n), `#!/bin/zsh\n${body}\n`); chmodSync(join(bin, n), 0o755) }
+  // claude: ghi đối số + env; sleep: ghi lại rồi giết shell cha (dừng vòng lặp sau một lượt)
+  stub('claude', `print -r -- "$*" > "${r}/claude.args"; print -r -- "BAP_REPO=$BAP_REPO STATE=$DISCORD_STATE_DIR TOKEN=\${DISCORD_BOT_TOKEN-unset}" > "${r}/claude.env"`)
+  stub('sleep', `print -r -- "$1" >> "${r}/sleep.log"; kill -TERM $PPID`)
+  stub('tmux', `print -r -- "$*" >> "${r}/tmux.log"; [[ $1 == has-session ]] && exit 1; exit 0`)
+  const chay = (script, ...a) => spawnSync('zsh', [join(repo, 'chay/phien', script), ...a], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: home, DISCORD_BOT_TOKEN: 'phai-bi-unset' } })
+  return { r, home, repo, chay }
+}
+
+test('chạy thật: tên "dau" → exit 1 và log từ chối (không phải exit 2)', () => {
+  const d = dung()
+  const x = d.chay('start-agent.sh', 'dau')
+  assert.equal(x.status, 1, x.stderr)
+  assert.match(readFileSync(join(d.repo, 'logs/agent-dau.log'), 'utf8'), /từ chối/)
+  assert.ok(!existsSync(join(d.r, 'claude.args')))
+})
+
+test('chạy thật: tên "../x", có "/", viết hoa → exit 2 cả hai script', () => {
+  const d = dung()
+  for (const s of ['start-agent.sh', 'watchdog-agent.sh']) for (const t of ['../x', 'a/b', 'Bo', ''])
+    assert.equal(d.chay(s, t).status, 2, `${s} ${t}`)
+})
+
+test('chạy thật: bo chưa trust → ghi CHƯA TRUST, sleep 300, không gọi claude', () => {
+  const d = dung()
+  d.chay('start-agent.sh', 'bo')
+  assert.match(readFileSync(join(d.repo, 'logs/agent-bo.log'), 'utf8'), /CHƯA TRUST/)
+  assert.equal(readFileSync(join(d.r, 'sleep.log'), 'utf8').trim(), '300')
+  assert.ok(!existsSync(join(d.r, 'claude.args')))
+})
+
+test('chạy thật: bo đã trust → một lượt gọi claude đúng cờ, export BAP_REPO/DISCORD_STATE_DIR, settings+mcp chmod 600', () => {
+  const d = dung()
+  const wd = join(d.home, 'Bots/agent-bo')
+  writeFileSync(join(d.home, '.claude.json'), JSON.stringify({ projects: { [wd]: { hasTrustDialogAccepted: true } } }))
+  d.chay('start-agent.sh', 'bo')
+  const args = readFileSync(join(d.r, 'claude.args'), 'utf8')
+  assert.match(args, /--permission-mode dontAsk/)
+  assert.match(args, /--model claude-opus-5-5/)
+  const env = readFileSync(join(d.r, 'claude.env'), 'utf8')
+  const st = join(d.home, '.claude/channels/bo')
+  assert.ok(env.includes(`BAP_REPO=${d.repo}`), env)
+  assert.ok(env.includes(`STATE=${st}`), env)
+  assert.match(env, /TOKEN=unset/)
+  for (const f of ['settings.json', 'mcp.json']) {
+    assert.equal(statSync(join(st, f)).mode & 0o777, 0o600, f)
+    JSON.parse(readFileSync(join(st, f), 'utf8'))
+  }
+  assert.ok(existsSync(join(wd, 'CLAUDE.md')) && existsSync(join(wd, 'doi.md')))
+  assert.equal(readFileSync(join(d.r, 'sleep.log'), 'utf8').trim(), '30') // cho 15 → 30 sau lần chạy nhanh
+})
+
+test('chạy thật: watchdog-agent nhận tên bo, mở tmux agent-bo', () => {
+  const d = dung()
+  const x = d.chay('watchdog-agent.sh', 'bo')
+  assert.equal(x.status, 0, x.stderr)
+  assert.match(readFileSync(join(d.r, 'tmux.log'), 'utf8'), /new-session -d -s agent-bo /)
+})

@@ -6,7 +6,7 @@
 #   - claude chạy > 2 phút mà plugin Discord (bun) chưa lên → KẸT ở hộp thoại: KHÔNG tắt, chỉ ghi log
 #     (người vận hành `tmux attach -t agent-<tên>`; Ctrl+B rồi D để thoát mà phiên vẫn chạy).
 TEN=$1
-[[ $TEN == [a-z]## ]] || { echo "dùng: watchdog-agent.sh <tên agent>" >&2; exit 2 }
+[[ $TEN =~ ^[a-z]+$ ]] || { echo "dùng: watchdog-agent.sh <tên agent>" >&2; exit 2 }
 DIR="${0:A:h:h:h}"
 source "$DIR/mac/env.sh"
 mkdir -p "$DIR/logs"
