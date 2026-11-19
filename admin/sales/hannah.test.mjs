@@ -57,7 +57,7 @@ function ioGia(so) {
     },
   }
 }
-const CH = { bat: true, sheet_link: 'LINK', sheet_dich: 'DICH', kenh_bao: 'K', bao_don_cu: true }
+const CH = { bat: true, sheet_link: 'LINK', sheet_dich: 'DICH', kenh_bao: 'K', bao_don_cu: true, cach_tin_ms: 0 }
 const LUC = new Date('2026-11-19T05:00:00Z')
 
 test('đọc file HO: bỏ dòng tổng, gộp theo mã, số + ngày + SĐT chuẩn', () => {
@@ -170,4 +170,24 @@ test('tin đơn mới đủ thông tin', () => {
   const s = tinDonMoi(d, { thang: '11/2026', url: 'https://x' })
   assert.match(s, /Đơn Hannah Olala mới\*\* · HO1000004/); assert.match(s, /15\/11\/2026 18:02 · Khách Ba · 0900000004 · Hà Nội/)
   assert.match(s, /GE CTS20 × 1 · 33\.957\.500đ/); assert.match(s, /COD · Tình trạng trên file HO: ĐANG GIAO/); assert.match(s, /Giao giờ hành chính/)
+})
+
+test('Discord chặn 429: chờ rồi gửi lại; hỏng hẳn thì không dừng lượt, vẫn ghi sổ, lượt sau gửi bù không lặp', async () => {
+  const io = ioGia({ DON_POU: SO_POU() }), tin = []
+  let tt = null, lan = 0, hong = false
+  const gui = async (s) => {
+    lan++
+    if (lan === 2) throw new Error('gửi Discord 429: {"message": "You are being rate limited.", "retry_after": 0.01, "global": false}')
+    if (hong && s.includes('HO1000003')) throw new Error('gửi Discord 500: lỗi')
+    tin.push(s)
+  }
+  hong = true
+  const kq = await chayHannah({ ch: CH, io, gui, doc: () => tt, luu: (o) => { tt = JSON.parse(JSON.stringify(o)) }, bayGio: LUC })
+  assert.equal(kq.bao.length, 5)                                         // 429 được gửi lại; HO1000003 hỏng hẳn
+  assert.ok(!kq.bao.includes('HO1000003')); assert.ok(kq.loi.some((x) => /500/.test(x)))
+  assert.equal(kq.ghi.length, 1)                                         // vẫn ghi sổ
+  hong = false
+  const kq2 = await chayHannah({ ch: CH, io, gui, doc: () => tt, luu: (o) => { tt = JSON.parse(JSON.stringify(o)) }, bayGio: LUC })
+  assert.deepEqual(kq2.bao, ['HO1000003']); assert.deepEqual(kq2.ghi, [])
+  assert.equal(tin.filter((x) => x.includes('Đơn Hannah Olala mới** · HO1000001')).length, 1)
 })
