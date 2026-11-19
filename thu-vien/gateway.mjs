@@ -2,7 +2,7 @@
 // Lo Hello, nhịp tim (mất ACK thì nối lại), Identify/Resume, op 7/9, nối lại 5s gấp đôi tới 5 phút. Không chạy lệnh nào.
 // Resume: giữ session_id + resume_gateway_url (READY) + seq; đứt kết nối thì nối vào resume url và gửi op 6, không Identify
 // lại (Identify lại là mất sự kiện + cháy hạn mức ~1000/ngày). Op 9 d=false → bỏ phiên, chờ 1–5s rồi Identify.
-// Mọi gói op 0 giao cho onDispatch(t, d); nghiệp vụ (lọc tin, trả lời) nằm ở nơi gọi.
+// Mọi gói op 0 giao cho onDispatch(t, d); nghiệp vụ (lọc tin, trả lời) nằm ở nơi gọi. Đóng hẳn (4004, 4010–4014) → onThoi(mã).
 // ponytail: lõi trùng admin/chung/nghe-sua.mjs — sau khi hết theo dõi, cho nghe-sua dùng lại moGateway nếu cần.
 const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json'
 // Hạn chờ nối lại 5s gấp đôi tới 5 phút; chỉ về 5s khi kết nối vừa đứt đã SỐNG > 5 phút (READY không tính — Discord
@@ -13,7 +13,7 @@ const CHO_HELLO_MS = 30_000
 const MA_THOI = new Set([4004, 4010, 4011, 4012, 4013, 4014])
 const MA_BO_PHIEN = new Set([4007, 4009]) // seq sai / phiên hết hạn → không Resume được nữa
 
-export function moGateway({ token, intents, onDispatch, WebSocket: WS = globalThis.WebSocket, timers = globalThis, now = () => Date.now(), ngau = Math.random, log = console.error }) {
+export function moGateway({ token, intents, onDispatch, onThoi = () => {}, WebSocket: WS = globalThis.WebSocket, timers = globalThis, now = () => Date.now(), ngau = Math.random, log = console.error }) {
   const { setTimeout: hen, clearTimeout: huy, setInterval: lap, clearInterval: huyLap } = timers
   let ws = null, henDau, henHello, henNoi, nhip, phien = null, urlNoiLai = null, seq = null, daAck = true, treo = TREO_DAU, dung = false, batDau = 0
 
@@ -65,7 +65,7 @@ export function moGateway({ token, intents, onDispatch, WebSocket: WS = globalTh
     henHello = hen(() => dong(w, `không nhận Hello trong ${CHO_HELLO_MS / 1000}s`), CHO_HELLO_MS)
     w.onmessage = (ev) => { if (w !== ws) return; try { xuLy(w, JSON.parse(ev.data)) } catch (e) { log(`gateway: lỗi xử lý gói: ${e?.message ?? e}`) } }
     w.onclose = (ev) => {
-      if (w === ws && MA_THOI.has(ev?.code)) { log(`gateway: đóng mã ${ev.code} — lỗi cấu hình bot, thôi nghe`); return dung_(w) }
+      if (w === ws && MA_THOI.has(ev?.code)) { log(`gateway: đóng mã ${ev.code} — lỗi cấu hình bot, thôi nghe`); dung_(w); return onThoi(ev.code) }
       if (MA_BO_PHIEN.has(ev?.code)) boPhien()
       dong(w, `đóng ${ev?.code ?? ''}`.trim())
     }

@@ -165,3 +165,13 @@ test('dung() → đóng và không nối lại nữa', async (t) => {
   ws[0].onclose?.({ code: 1006 })
   await cho(600_000); assert.equal(ws.length, 1)
 })
+
+test('đóng mã lỗi cấu hình → gọi onThoi(mã) đúng một lần; đóng thường thì không', async (t) => {
+  const thoi = []
+  const { ws, hello, cho } = moi(t, { onThoi: (ma) => thoi.push(ma) })
+  hello(); ws[0].onclose({ code: 1006 })
+  await cho(5000); assert.deepEqual(thoi, [])
+  hello(1); ws[1].onclose({ code: 4014 })
+  await cho(600_000)
+  assert.deepEqual(thoi, [4014])
+})
