@@ -471,3 +471,9 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - #bắp-mkt (QĐ2, Dũng chốt 19/11): Bắp vẫn tự trả lời tin không gọi ai; tin gọi Bơ/Nho/Dâu thì Bắp im (luật trong `CLAUDE.md`).
   Thấy Bắp hay chen → làm chặn cứng (chưa có).
 - Dâu Designer chạy bằng API OpenAI, KHÔNG phải phiên Claude (`start-agent.sh dau` từ chối).
+- **Đường API** (`node chay/api/agent.mjs <tên>`, Claude Agent SDK, tính vào key công ty `~/Bots/.secrets/anthropic.env`): đường
+  hiệu lực đọc bằng `node chay/api/agent.mjs --duong <tên>` (file `~/Bots/agent-<tên>/duong`, không có thì `duong_chay`).
+  Một bản mỗi agent (`~/Bots/agent-<tên>/api.lock`; bản thứ hai thoát mã 3). Mã thoát: 0 dừng có chủ đích (trần ngày / 3 lỗi
+  phía API → đã ghi `duong = phien|<mai>`), 1 thiếu cấu hình, 3 đã có bản chạy, 4 Gateway đóng hẳn (token/intent sai).
+  Sổ chi `logs/chi-<tên>-<ngày VN>.json`; trần `tran_chi_ngay_usd` (mặc định 5) kiểm SAU mỗi lượt, 2 lượt chạy song song →
+  có thể vượt trần tới khoảng 2 × `tran_chi_luot_usd` (mặc định 2 × $0.5). Mỗi lượt tối đa `thoi_gian_luot_giay` (mặc định 300).
