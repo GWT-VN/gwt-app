@@ -30,6 +30,19 @@ jobs:
       # mac/cau-hinh.test.mjs import shopee/bao-cao.mjs (cần zod)
       - run: cd shopee && npm ci
       - run: node --test tests/*.test.mjs hooks/*.test.mjs mac/cau-hinh.test.mjs
+  test-api:
+    # Bộ chạy API: gói SDK riêng ở chay/api (KHÔNG --omit=optional: binary Claude Code nằm trong optionalDependencies)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd chay/api && npm ci
+      - name: SDK cài đúng bản khoá, có query()
+        working-directory: chay/api
+        run: node -e "import('@anthropic-ai/claude-agent-sdk').then(m=>{const v=require('./node_modules/@anthropic-ai/claude-agent-sdk/package.json').version;if(typeof m.query!=='function'||v!=='0.3.328')process.exit(1);console.log('sdk',v)})"
+      - run: node --test tests/api-agent.test.mjs tests/so-chi.test.mjs tests/cong-tin.test.mjs tests/gateway.test.mjs
   scan:
     runs-on: ubuntu-latest
     steps:

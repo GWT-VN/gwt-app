@@ -71,7 +71,7 @@ export function taoMcp(a, repo, home, mkt = mktMacDinh()) {
   return { mcpServers }
 }
 
-const trongNha = (nha, f) => { const g = realpathSync(nha); const r = realpathSync(f); return r.startsWith(g + sep) }
+export const trongNha = (nha, f) => { const g = realpathSync(nha); const r = realpathSync(f); return r.startsWith(g + sep) }
 
 // Các dòng "@rules/…md" trong vai-tro.md → đường dẫn tương đối từ gốc repo nhà (có thể lồng nhau).
 export function luatCuaAgent(ten, nha) {
