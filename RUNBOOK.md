@@ -35,7 +35,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
 - **Không** thêm WebFetch.
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
-- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-mkt `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/kenh.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
+- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai-team (trước là #ai, đổi tên 2026-11-19) `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-mkt `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/kenh.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
@@ -118,7 +118,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
 - **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh đọc `tra_don`,
-  `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai và #bắp-mkt. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
+  `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai-team và #bắp-mkt. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - **Cấu trúc MCP `bap` (tách 2026-10-10):** `shopee/mcp.mjs` chỉ là router — mỗi tính năng một file (`don`, `khuyen-mai`,
   `thread`, `tri-thuc`, `sua`, `bao-cao`, `ban-tin`) tự đăng ký lệnh qua `dangKy`. Thao tác GHI không tự làm rào: tính năng trả
@@ -249,7 +249,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 ## Kênh riêng (phiên theo kênh, từ 2026-10-19) — spec `docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md`
 
 Add Bắp vào một kênh MỚI của server GWT → trong ≤ 2 phút Mac mini tự mở một phiên Claude riêng cho kênh đó (cùng bot Bắp,
-nhớ + tasklist riêng), #ai có tin 🆕. Thread trong kênh dùng chung phiên của kênh. Phiên Bắp chung, phiên Admin, Pancake
+nhớ + tasklist riêng), #ai-team có tin 🆕. Thread trong kênh dùng chung phiên của kênh. Phiên Bắp chung, phiên Admin, Pancake
 không đổi gì.
 
 - **Cài**: `zsh mac/cai-launchd.sh` (nhãn `com.gwt.bap.kenh`, mỗi 120 giây → `kenh/phat-hien.mjs`). TRƯỚC khi cài, làm một
@@ -266,7 +266,7 @@ không đổi gì.
 - **Ai gọi được**: `kenh/nguoi-goi.json` (chỉ áp lúc mở kênh mới). Kênh đã mở: sửa `allowFrom` trong
   `~/.claude/channels/discord-kenh-<id>/access.json` (plugin đọc lại mỗi tin).
 - **Tắt một kênh**: thêm ID vào `~/Bots/bap-kenh/bo-qua.txt` → ≤ 2 phút phiên tự dừng, giữ dữ liệu. Xoá dòng = mở lại.
-  Gỡ Bắp khỏi kênh / xoá kênh → job tự dừng phiên (marker `.da-go`), báo #ai; cấp lại quyền → tự mở lại.
+  Gỡ Bắp khỏi kênh / xoá kênh → job tự dừng phiên (marker `.da-go`), báo #ai-team; cấp lại quyền → tự mở lại.
 - **Tắt hẳn**: `launchctl bootout gui/$(id -u)/com.gwt.bap.kenh` RỒI
   `tmux ls -F '#{session_name}' | grep '^kenh-bap-' | xargs -n1 tmux kill-session -t` (ngược lại thì job mở lại ngay).
 - **Kiểm sống**: `tmux ls | grep kenh-bap-`; `logs/com.gwt.bap.kenh.log` (mỗi việc 1 dòng JSON `{ts, viec, kenh}`);
@@ -275,7 +275,7 @@ không đổi gì.
 - **Tên tmux là `kenh-bap-<id>`, KHÔNG bắt đầu bằng "bap"**: tmux khớp `-t` theo tiền tố khi không có tên đúng →
   `watchdog.sh` (`has-session -t bap`) sẽ tưởng Bắp chung còn sống, `tmux kill-session -t bap` giết nhầm phiên kênh.
 - **Trần** `TRAN_KENH = 4` phiên (`kenh/phat-hien.mjs`, chưa đo RAM). Vượt trần → kênh mới bị ghi vào bo-qua.txt
-  "vượt trần" + báo #ai một lần.
+  "vượt trần" + báo #ai-team một lần.
 - **Quyền Discord** cho Bắp ở kênh mới: View Channel, Send Messages, Send Messages in Threads, Read Message History, Add
   Reactions. Job coi "đọc được" = gọi được API tin của kênh (cần View Channel); thiếu Read Message History thì phiên vẫn mở
   nhưng "đọc lại kênh" ra rỗng (Discord trả 0 tin chứ không báo lỗi).
