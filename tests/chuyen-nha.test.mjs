@@ -86,7 +86,7 @@ test('ban_do_khop_bo_cai_dat: mỗi job có trong đúng bộ cài của nó; đ
   assert.deepEqual(dot(2), ['bap.shopee'])
   assert.deepEqual(dot(3), ['admin.chamcong', 'admin.soquy', 'admin.soquy-bu', 'admin.watchdog'])
   assert.deepEqual(dot(4), ['bap.khonx'])
-  assert.deepEqual(dot(5), ['bap.kenh', 'bap.watchdog', 'pancake', 'troly'])
+  assert.deepEqual(dot(5), ['agent.bo', 'agent.nho', 'bap.kenh', 'bap.watchdog', 'pancake', 'troly'])
   assert.deepEqual(banDo.go_han, ['com.gwt.bap.erp'])
 })
 

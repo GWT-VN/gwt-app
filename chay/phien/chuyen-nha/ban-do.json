@@ -204,6 +204,34 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.agent.bo",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-bo"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh bo( |$)",
+    "chay/phien/start-agent\\.sh bo( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.nho",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-nho"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh nho( |$)",
+    "chay/phien/start-agent\\.sh nho( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.troly",
    "dot": 5,
    "ghi": true,

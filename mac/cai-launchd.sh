@@ -13,6 +13,7 @@
 #   com.gwt.bap.kenh      — lúc đăng nhập + mỗi 2 phút: Bắp vào kênh mới → mở phiên riêng, giữ sống tmux kenh-bap-* (kenh/phat-hien.mjs)
 #   com.gwt.bap.tondb     — mỗi 15 phút: ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP (shopee/ton-db.mjs)
 #   com.gwt.bap.khonx     — THƯỜNG TRỰC (KeepAlive): bot đọc kênh kho ~20 giây/lượt → sổ kho v2 + Sheet (admin/kho/nx-chay.mjs theo-doi)
+#   com.gwt.agent.bo|nho  — lúc đăng nhập + mỗi 10 phút: giữ tmux "agent-<tên>" sống, phiên Claude của Bơ/Nho (chay/phien/watchdog-agent.sh)
 #   com.gwt.bap.saoluu    — 02:30 mỗi ngày: sao lưu bộ nhớ kênh + trạng thái ra ~/Bots/.sao-luu-dem (mac/sao-luu.sh)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go
@@ -57,9 +58,9 @@ $(lich "$ky")
 </dict></plist>" > "$ra"
 }
 if [[ $CHI ]]; then
-  [[ $CHI != com.gwt.bap.erp && $CHI == (com.gwt.bap.(watchdog|khuyenmai|shopee|ton|tuan|gia|kenh|tondb|khonx|saoluu)|com.gwt.wiki.dongbo|com.gwt.troly|com.gwt.pancake) ]] || { echo "nhãn không cài được: $CHI" >&2; exit 2 }
+  [[ $CHI != com.gwt.bap.erp && $CHI == (com.gwt.bap.(watchdog|khuyenmai|shopee|ton|tuan|gia|kenh|tondb|khonx|saoluu)|com.gwt.agent.(bo|nho)|com.gwt.wiki.dongbo|com.gwt.troly|com.gwt.pancake) ]] || { echo "nhãn không cài được: $CHI" >&2; exit 2 }
 fi
-for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu; do
+for n in com.gwt.bap.watchdog com.gwt.bap.erp com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu com.gwt.agent.bo com.gwt.agent.nho; do
   [[ $IN || ( $CHI && $n != $CHI ) ]] && continue
   launchctl bootout "$U/$n" 2>/dev/null
   [[ $1 == go ]] && rm -f "$LA/$n.plist"
@@ -76,10 +77,12 @@ viet com.gwt.troly       60 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" troly
 viet com.gwt.pancake 60 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" pancake
 viet com.gwt.bap.kenh 120 true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" kenh
 viet com.gwt.bap.tondb 900 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tondb
+viet com.gwt.agent.bo 600 true /bin/zsh "$DIR/chay/phien/watchdog-agent.sh" bo
+viet com.gwt.agent.nho 600 true /bin/zsh "$DIR/chay/phien/watchdog-agent.sh" nho
 viet com.gwt.bap.saoluu ngay:2:30 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" saoluu
 viet com.gwt.bap.khonx giu true /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khonx   # thường trực: vòng theo-doi 20 giây/lượt (StartInterval 300 từng để hở ~5 phút giữa các vòng, 04/11)
 [[ $IN ]] && exit 0
-for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu; do
+for n in com.gwt.bap.watchdog com.gwt.bap.khuyenmai com.gwt.bap.shopee com.gwt.wiki.dongbo com.gwt.bap.ton com.gwt.bap.tuan com.gwt.bap.gia com.gwt.troly com.gwt.pancake com.gwt.bap.kenh com.gwt.bap.tondb com.gwt.bap.khonx com.gwt.bap.saoluu com.gwt.agent.bo com.gwt.agent.nho; do
   [[ $CHI && $n != $CHI ]] && continue
   plutil -lint "$LA/$n.plist" >/dev/null || { echo "plist hỏng: $n"; exit 1 }
   launchctl bootstrap "$U" "$LA/$n.plist" && echo "đã nạp $n"
