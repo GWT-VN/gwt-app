@@ -6,8 +6,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlin
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { taoTuyChon, docDuong, docEnv, chuanBi, taoGui, chay, che, giuKhoa, laLoiApi, maThoat } from '../chay/api/agent.mjs'
+import { execFileSync, spawnSync, spawn } from 'node:child_process'
+import { taoTuyChon, docDuong, docEnv, chuanBi, taoGui, chay, che, giuKhoa, laLoiApi, phanLoaiLoi, maThoat, psThat } from '../chay/api/agent.mjs'
 import { ngayMaiVN } from '../chay/api/so-chi.mjs'
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -434,7 +434,7 @@ test('lỗi, lỗi, hết ngân sách, lỗi → không dừng (hết ngân sác
   const d = dung()
   const kb = ['loi', 'loi', 'budget', 'loi']
   const q = giaQuery((c, n) => {
-    if (kb[n - 1] === 'loi') throw new Error('API 500')
+    if (kb[n - 1] === 'loi') throw new Error('API Error: 500 internal')
     return ketQua({ subtype: 'error_max_budget_usd', is_error: true, result: undefined })
   })
   const b = batDau(d, { query: q })
@@ -541,13 +541,29 @@ test('quá giờ phía API (không có tin nào) ×3 → về phien; quá giờ 
   assert.equal(existsSync(join(d2.wd, 'duong')), false)
 })
 
-test('laLoiApi: 401/403/429/5xx/529, mạng, tiến trình chết → tính; 400/413 và lỗi ảnh → không', () => {
-  for (const s of [401, 403, 429, 500, 503, 529]) assert.equal(laLoiApi({ status: s }), true, String(s))
-  for (const s of [400, 404, 413, 422]) assert.equal(laLoiApi({ status: s }), false, String(s))
-  for (const t of ['API Error: 529 {"type":"overloaded_error"}', 'fetch failed: ECONNRESET', 'getaddrinfo ENOTFOUND api.anthropic.com',
-    'Claude Code process exited with code 1', 'Request timed out', 'stream stalled']) assert.equal(laLoiApi({ text: t }), true, t)
-  for (const t of ['API Error: 400 {"type":"invalid_request_error","message":"Could not process image"}',
-    'API Error: 413 request_too_large', 'error_during_execution', '']) assert.equal(laLoiApi({ text: t }), false, t)
+test('phanLoaiLoi: mã từ trường có cấu trúc (status, error.type, "API Error: <mã>"); chữ chỉ khớp lỗi mạng rõ ràng', () => {
+  for (const st of [401, 403, 429, 500, 503, 529]) assert.equal(phanLoaiLoi({ status: st }), 'api', String(st))
+  for (const st of [400, 404, 413, 422]) assert.equal(phanLoaiLoi({ status: st }), 'nguoi', String(st))
+  assert.equal(phanLoaiLoi({ type: 'overloaded_error' }), 'api')
+  assert.equal(phanLoaiLoi({ type: 'rate_limit' }), 'api') // SDKAssistantMessage.error
+  assert.equal(phanLoaiLoi({ type: 'invalid_request_error' }), 'nguoi')
+  assert.equal(phanLoaiLoi({ text: 'API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}' }), 'api')
+  assert.equal(phanLoaiLoi({ text: 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Could not process image"}}' }), 'nguoi')
+  assert.equal(phanLoaiLoi({ text: '{"type":"error","error":{"type":"rate_limit_error"}}' }), 'api')
+  for (const t of ['fetch failed: ECONNRESET', 'getaddrinfo ENOTFOUND api.anthropic.com', 'connect ETIMEDOUT 1.2.3.4:443', 'socket hang up', 'Overloaded'])
+    assert.equal(phanLoaiLoi({ text: t }), 'api', t)
+  for (const t of ['ảnh 512 px quá lớn', 'lỗi 500 lần thử', 'Claude Code process exited with code 1', 'error_during_execution', ''])
+    assert.equal(phanLoaiLoi({ text: t }), 'la', t)
+  assert.equal(laLoiApi({ text: 'ảnh 512 px quá lớn' }), false)
+  assert.equal(laLoiApi({ status: 529 }), true)
+})
+
+test('lỗi ném ra mang status có cấu trúc (e.status) → phân loại theo status, không theo chữ', async () => {
+  const d = dung()
+  const q = giaQuery(() => { throw Object.assign(new Error('ảnh 512 px quá lớn'), { status: 503 }) })
+  const b = batDau(d, { query: q })
+  for (let i = 0; i < 3; i++) { b.gw.tin(); await doi(() => b.fetch.tin().length === i + 1 || b.xong()) }
+  assert.equal(await b.p, 'loi-api')
 })
 
 test('ba lỗi 400 (ảnh hỏng) → báo ngắn, KHÔNG về phien; thành công đặt lại bộ đếm', async () => {
@@ -619,18 +635,19 @@ const pidChet = () => spawnSync(process.execPath, ['-e', '0']).pid
 test('khoá api.lock: bản đang sống → từ chối (ma 3), không đụng khoá; khoá cũ (pid chết) → chiếm', () => {
   const d = dung()
   const f = join(d.wd, 'api.lock')
+  const cuaBo = () => '/usr/local/bin/node /x/GWT-Agent-Team/chay/api/agent.mjs bo'
   writeFileSync(f, String(process.pid))
-  assert.throws(() => giuKhoa(d.wd), (e) => e.ma === 3 && e.message.includes(`đã có bản đang chạy pid ${process.pid}`))
+  assert.throws(() => giuKhoa(d.wd, { ps: cuaBo }), (e) => e.ma === 3 && e.message.includes(`đã có bản đang chạy pid ${process.pid}`))
   assert.equal(readFileSync(f, 'utf8').trim(), String(process.pid))
   writeFileSync(f, '1') // pid 1 luôn sống; không phải root → kill(1, 0) ném EPERM, vẫn là "đang sống"
-  assert.throws(() => giuKhoa(d.wd), (e) => e.ma === 3 && /pid 1\b/.test(e.message))
+  assert.throws(() => giuKhoa(d.wd, { ps: cuaBo }), (e) => e.ma === 3 && /pid 1\b/.test(e.message))
   const chet = pidChet()
   writeFileSync(f, String(chet))
-  const tha = giuKhoa(d.wd, 4242)
+  const tha = giuKhoa(d.wd, { pid: 4242 })
   assert.equal(readFileSync(f, 'utf8').trim(), '4242')
   tha()
   assert.equal(existsSync(f), false)
-  const tha2 = giuKhoa(d.wd, 4343) // chưa có khoá → lấy
+  const tha2 = giuKhoa(d.wd, { pid: 4343 }) // chưa có khoá → lấy
   assert.equal(readFileSync(f, 'utf8').trim(), '4343')
   tha2()
 })
@@ -649,12 +666,16 @@ test('khoá api.lock bị xoá khi tiến trình thoát thường, SIGTERM, SIGI
   }
 })
 
-test('CLI: đã có bản đang chạy → exit 3, log rõ pid', () => {
+test('CLI: đã có bản đang chạy (dòng lệnh thật khớp chay/api/agent.mjs bo) → exit 3, log rõ pid', async () => {
   const d = dung()
-  writeFileSync(join(d.wd, 'api.lock'), String(process.pid))
-  const r = spawnSync(process.execPath, [join(GOC, 'chay/api/agent.mjs'), 'bo'], { encoding: 'utf8', env: { ...process.env, HOME: d.home, MKT_REPO: d.mkt } })
-  assert.equal(r.status, 3, r.stderr)
-  assert.match(r.stderr, new RegExp(`đã có bản đang chạy pid ${process.pid}`))
+  const gia = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'chay/api/agent.mjs', 'bo'], { stdio: 'ignore' })
+  try {
+    await new Promise((r) => setTimeout(r, 200))
+    writeFileSync(join(d.wd, 'api.lock'), String(gia.pid))
+    const r = spawnSync(process.execPath, [join(GOC, 'chay/api/agent.mjs'), 'bo'], { encoding: 'utf8', env: { ...process.env, HOME: d.home, MKT_REPO: d.mkt } })
+    assert.equal(r.status, 3, r.stderr)
+    assert.match(r.stderr, new RegExp(`đã có bản đang chạy pid ${gia.pid}`))
+  } finally { gia.kill() }
 })
 
 // ---------- --duong ----------
@@ -753,4 +774,96 @@ test('systemPrompt: đầu trang có dòng ĐÍNH KÈM', () => {
   const s = taoTuyChon(BO, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY }).systemPrompt
   assert.ok(s.indexOf('Muốn gửi ảnh/tệp, ghi mỗi tệp một dòng `ĐÍNH KÈM: <đường dẫn>`.') > 0)
   assert.ok(s.indexOf('ĐÍNH KÈM') < s.indexOf('Em là Bơ'))
+})
+
+// ---------- vòng sửa 2 ----------
+
+test('5 lỗi không rõ loại liên tiếp → về phien (một tin, duong = phien|<mai>, mã thoát 0)', async () => {
+  const d = dung()
+  const q = giaQuery(() => { throw new Error('Claude Code process exited with code 1') })
+  const b = batDau(d, { query: q })
+  for (let i = 0; i < 5; i++) { b.gw.tin(); await doi(() => b.fetch.tin().length === i + 1 || b.xong()) }
+  const lyDo = await b.p
+  assert.equal(lyDo, 'loi-la')
+  assert.equal(maThoat(lyDo), 0)
+  assert.equal(q.goi.length, 5)
+  const tin = b.fetch.tin().map((t) => t.content)
+  assert.equal(tin.filter((t) => t === 'Em đang lỗi kết nối, anh/chị hỏi Bắp nhé').length, 1)
+  assert.equal(tin.at(-1), 'Em đang lỗi kết nối, anh/chị hỏi Bắp nhé')
+  assert.equal(readFileSync(join(d.wd, 'duong'), 'utf8').trim(), `phien|${ngayMaiVN(NOW)}`)
+  assert.equal(b.gw.dung, true)
+})
+
+test('4 lỗi không rõ loại rồi 1 lượt thành công rồi 4 lỗi nữa → không về phien', async () => {
+  const d = dung()
+  const q = giaQuery((c, n) => { if (n !== 5) throw new Error('lỗi gì đó không rõ'); return ketQua() })
+  const b = batDau(d, { query: q })
+  for (let i = 0; i < 9; i++) { b.gw.tin(); await doi(() => b.fetch.tin().length === i + 1 || b.xong()) }
+  assert.equal(b.xong(), undefined)
+  assert.equal(existsSync(join(d.wd, 'duong')), false)
+  assert.equal(b.fetch.tin()[4].content, 'Dạ em chào anh')
+})
+
+test('chuỗi lỗi API bị cắt bởi lỗi phía người gửi: 2 API + 1×400 + 1 API → KHÔNG về phien', async () => {
+  const d = dung()
+  const kb = ['api', 'api', '400', 'api']
+  const q = giaQuery((c, n) => {
+    if (kb[n - 1] === '400') throw new Error('API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Could not process image"}}')
+    throw new Error('API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}')
+  })
+  const b = batDau(d, { query: q })
+  for (let i = 0; i < 4; i++) { b.gw.tin(); await doi(() => b.fetch.tin().length === i + 1 || b.xong()) }
+  assert.equal(b.xong(), undefined)
+  assert.equal(existsSync(join(d.wd, 'duong')), false)
+  b.gw.tin(); b.gw.tin() // thêm 2 lỗi API → đủ 3 liên tiếp sau lỗi 400 → về phien
+  assert.equal(await b.p, 'loi-api')
+})
+
+test('khoá: pid còn sống nhưng là tiến trình KHÁC (sau reboot/SIGKILL pid bị dùng lại) → khoá cũ, chiếm', () => {
+  const d = dung()
+  const f = join(d.wd, 'api.lock')
+  writeFileSync(f, String(process.pid)) // còn sống thật
+  const tha = giuKhoa(d.wd, { pid: 5151, ps: () => '/usr/sbin/cupsd -l' })
+  assert.equal(readFileSync(f, 'utf8').trim(), '5151')
+  tha()
+  writeFileSync(f, String(process.pid))
+  assert.throws(() => giuKhoa(d.wd, { pid: 5252, ps: () => 'node /x/chay/api/agent.mjs bo' }), (e) => e.ma === 3)
+  // bộ chạy của agent KHÁC (nho) giữ pid đó → không phải của bo → chiếm
+  const tha2 = giuKhoa(d.wd, { pid: 5353, ps: () => 'node /x/chay/api/agent.mjs bon' })
+  assert.equal(readFileSync(f, 'utf8').trim(), '5353')
+  tha2()
+  // ps không chạy được (null) → coi như đang chạy (fail-closed)
+  writeFileSync(f, String(process.pid))
+  assert.throws(() => giuKhoa(d.wd, { pid: 5454, ps: () => null }), (e) => e.ma === 3)
+})
+
+test('khoá: ps thật — tiến trình node giả có dòng lệnh "chay/api/agent.mjs bo" → từ chối; tiến trình node khác → chiếm', async () => {
+  const d = dung()
+  const f = join(d.wd, 'api.lock')
+  const cua = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'chay/api/agent.mjs', 'bo'], { stdio: 'ignore' })
+  const khac = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' })
+  try {
+    await new Promise((r) => setTimeout(r, 200))
+    writeFileSync(f, String(cua.pid))
+    assert.throws(() => giuKhoa(d.wd, { pid: 6161 }), (e) => e.ma === 3)
+    writeFileSync(f, String(khac.pid))
+    giuKhoa(d.wd, { pid: 6262 })()
+  } finally { cua.kill(); khac.kill() }
+})
+
+test('runner bỏ qua toi_da_anh_ngay / toi_da_luot_ngay (trần tính bằng USD)', async () => {
+  const d = dung()
+  const a = { ...BO, toi_da_luot_ngay: 1, toi_da_anh_ngay: 0 }
+  const o = taoTuyChon(a, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY })
+  assert.doesNotMatch(JSON.stringify({ ...o, env: undefined }), /toi_da/)
+  const b = batDau(d, { a })
+  for (let i = 0; i < 3; i++) { b.gw.tin(); await doi(() => b.fetch.tin().length === i + 1) }
+  assert.deepEqual(b.fetch.tin().map((t) => t.content), ['Dạ em chào anh', 'Dạ em chào anh', 'Dạ em chào anh'])
+  assert.equal(b.xong(), undefined)
+})
+
+test('psThat: dòng lệnh thật; ps thoát 1 (không có pid) → ""; ps không chạy được → null (fail-closed)', () => {
+  assert.match(psThat(process.pid), /node/)
+  assert.equal(psThat(1, () => { throw Object.assign(new Error('x'), { status: 1 }) }), '')
+  assert.equal(psThat(1, () => { throw Object.assign(new Error('spawn ps ENOENT'), { code: 'ENOENT' }) }), null)
 })

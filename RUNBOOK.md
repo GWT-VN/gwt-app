@@ -473,8 +473,11 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Dâu Designer chạy bằng API OpenAI, KHÔNG phải phiên Claude (`start-agent.sh dau` từ chối).
 - **Đường API** (`node chay/api/agent.mjs <tên>`, Claude Agent SDK, tính vào key công ty `~/Bots/.secrets/anthropic.env`): đường
   hiệu lực đọc bằng `node chay/api/agent.mjs --duong <tên>` (file `~/Bots/agent-<tên>/duong`, không có thì `duong_chay`).
-  Một bản mỗi agent (`~/Bots/agent-<tên>/api.lock`; bản thứ hai thoát mã 3). Mã thoát: 0 dừng có chủ đích (trần ngày / 3 lỗi
-  phía API → đã ghi `duong = phien|<mai>`), 1 thiếu cấu hình, 3 đã có bản chạy, 4 Gateway đóng hẳn (token/intent sai).
+  Một bản mỗi agent (`~/Bots/agent-<tên>/api.lock`; bản thứ hai thoát mã 3; khoá chỉ được tôn trọng khi pid còn sống VÀ
+  `ps -p <pid> -o command=` có `chay/api/agent.mjs <tên>`, pid bị dùng lại sau reboot/SIGKILL thì bị chiếm). Mã thoát: 0 dừng
+  có chủ đích (trần ngày / 3 lỗi phía API liên tiếp / 5 lỗi không rõ loại liên tiếp → đã ghi `duong = phien|<mai>`), 1 thiếu cấu
+  hình, 3 đã có bản chạy, 4 Gateway đóng hẳn (token/intent sai). Lỗi phía người gửi (4xx khác, ảnh hỏng) không tính, và cắt cả
+  hai chuỗi lỗi như một lượt thành công. `toi_da_anh_ngay` / `toi_da_luot_ngay` trong agent.json KHÔNG được đường API dùng (trần là USD).
   Sổ chi `logs/chi-<tên>-<ngày VN>.json`; trần `tran_chi_ngay_usd` (mặc định 5) kiểm SAU mỗi lượt, 2 lượt chạy song song →
   có thể vượt trần tới khoảng 2 × `tran_chi_luot_usd` (mặc định 2 × $0.5). Mỗi lượt tối đa `thoi_gian_luot_giay` (mặc định 300).
 - **Đổi đường api/phien** (watchdog `watchdog-agent.sh`): ghi `api` hoặc `phien` vào `~/Bots/agent-<tên>/duong` (xoá file = theo `duong_chay`).
