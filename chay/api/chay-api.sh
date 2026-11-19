@@ -20,8 +20,8 @@ while true; do
     3) ghi "chay-api $TEN: đã có bản khác giữ api.lock — dừng vòng, không chạy lại"; exit 0 ;;
     0|1) DU=$(node "$AGM" --duong "$TEN" 2>/dev/null)
          if [[ $DU == phien ]]; then   # agent không có cấu hình phiên (vd Dâu) thì không có đường lùi: bỏ file duong phien|…, thử lại API
-           node "$REPO/chay/phien/agent.mjs" cau-hinh-phien "$TEN" >/dev/null 2>&1
-           if (( $? == 3 )); then rm -f "$HOME/Bots/agent-$TEN/duong"; ghi "chay-api $TEN: chưa có cấu hình phiên — bỏ đường phien, thử lại API"; DU=api; fi
+           if ! node "$REPO/chay/phien/agent.mjs" cau-hinh-phien "$TEN" >/dev/null 2>&1; then   # khác 0 (không có HOẶC không đọc được) = không lùi: fail closed
+             rm -f "$HOME/Bots/agent-$TEN/duong"; ghi "chay-api $TEN: chưa có cấu hình phiên — bỏ đường phien, thử lại API"; DU=api; fi
          fi
          [[ $DU == api ]] || { ghi "chay-api $TEN: thoát mã $ma, đường hiệu lực '${DU:-?}' ≠ api — dừng vòng"; exit 0 } ;;
   esac

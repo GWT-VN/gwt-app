@@ -477,3 +477,8 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   phía API → đã ghi `duong = phien|<mai>`), 1 thiếu cấu hình, 3 đã có bản chạy, 4 Gateway đóng hẳn (token/intent sai).
   Sổ chi `logs/chi-<tên>-<ngày VN>.json`; trần `tran_chi_ngay_usd` (mặc định 5) kiểm SAU mỗi lượt, 2 lượt chạy song song →
   có thể vượt trần tới khoảng 2 × `tran_chi_luot_usd` (mặc định 2 × $0.5). Mỗi lượt tối đa `thoi_gian_luot_giay` (mặc định 300).
+- **Đổi đường api/phien** (watchdog `watchdog-agent.sh`): ghi `api` hoặc `phien` vào `~/Bots/agent-<tên>/duong` (xoá file = theo `duong_chay`).
+  Không kickstart thì đổi đường có hiệu lực trong vòng 10 phút (nhịp watchdog). Muốn ngay: `launchctl kickstart gui/$(id -u)/com.gwt.agent.<tên>`
+  (KHÔNG `-k`; rào `conTienTrinh` giúp watchdog bị ngắt giữa chừng vẫn an toàn). Đổi đường = tắt hẳn phiên tmux cũ, chờ tiến trình cũ chết
+  (tối đa 60 giây), rồi mới mở loại mới; còn tiến trình cũ của agent trên máy thì không mở gì, ghi `KẸT` vào `logs/watchdog-agent.log`
+  và thoát mã 2. Agent chưa có `mcp` + `cho_phep` (Dâu) không có đường lùi phiên: ở lại api.

@@ -55,7 +55,7 @@ esac`)
   const set = (f, t) => writeFileSync(join(r, f), t)
   const log = (f) => (existsSync(join(r, f)) ? readFileSync(join(r, f), 'utf8') : '')
   // phiên đang chạy loại `kind` với tiến trình khung thật (sống tới khi bị giết); trả về pid
-  const gio = (pid, kind, ten = 'bo') => (kind === 'api' ? `${pid} node ${repo}/chay/api/agent.mjs ${ten} HOME=${home}\n` : `${pid} claude --channels plugin:discord PATH=x DISCORD_STATE_DIR=${home}/.claude/channels/${ten} BAP_REPO=${repo}\n`)
+  const gio = (pid, kind, ten = 'bo') => (kind === 'api' ? `${String(pid).padStart(6)} node ${repo}/chay/api/agent.mjs ${ten} HOME=${home}\n` : `${String(pid).padStart(6)} claude --channels plugin:discord PATH=x DISCORD_STATE_DIR=${home}/.claude/channels/${ten} BAP_REPO=${repo}\n`)
   const them = (pid, kind, ten) => writeFileSync(join(r, 'ps.txt'), (existsSync(join(r, 'ps.txt')) ? readFileSync(join(r, 'ps.txt'), 'utf8') : '') + gio(pid, kind, ten))
   const mocoi = (kind, ten) => { const p = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); p.unref(); them(p.pid, kind, ten); return p.pid }
   const phien = (kind) => { const p = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); p.unref(); set('sess', kind + '\n'); set('pane', String(p.pid)); them(p.pid, kind); return p.pid }
@@ -120,7 +120,7 @@ test('api chạy, đường hiệu lực phien (phien|ngày mai) → kill rồi 
 test('tiến trình cũ còn sống quá 60 lần chờ → ghi KẸT đổi đường, không mở loại mới', () => {
   const d = dung('phien'); d.duong('api'); const pid = d.phien('')
   const x = dog(d)
-  assert.equal(x.status, 0, x.stderr)
+  assert.equal(x.status, 2, x.stderr)
   assert.match(readFileSync(join(d.repo, 'logs/watchdog-agent.log'), 'utf8'), /KẸT đổi đường/)
   assert.doesNotMatch(d.log('tmux.log'), /new-session/)
   assert.equal(d.log('sleep.log').trim().split('\n').length, 60)
@@ -246,7 +246,7 @@ test('runner node chay/api/agent.mjs bo còn sống, không có phiên → từ 
   assert.doesNotMatch(d.log('tmux.log'), /new-session/)
   assert.match(logDog(d), /KẸT: còn tiến trình của agent bo/)
   process.kill(pid, 9)
-  writeFileSync(join(d.r, 'ps.txt'), `${process.pid} node ${d.repo}/chay/api/agent.mjs --duong bo\n`)   // chỉ lệnh --duong → không tính
+  writeFileSync(join(d.r, 'ps.txt'), `${String(process.pid).padStart(6)} node ${d.repo}/chay/api/agent.mjs --duong bo\n`)   // chỉ lệnh --duong → không tính
   dog(d)
   assert.match(d.log('tmux.log'), /new-session/)
 })
@@ -295,5 +295,55 @@ test('watchdog: agent api không có cấu hình phiên, đường phien → gi�
   const d = dung('api'); khongPhien(d); d.duong('phien|2999-12-31'); const pid = d.phien('api')
   dog(d)
   assert.doesNotMatch(d.log('tmux.log'), /kill-session|new-session/)
+  process.kill(pid, 9)
+})
+
+// ---- fix round 2 ----
+test('conTienTrinh THẬT (ps thật, không stub): bắt đúng pid có DISCORD_STATE_DIR=…/bo, không bắt channels/bot, không bắt chính nó', { skip: process.platform !== 'darwin' && 'chỉ macOS: conTienTrinh dùng ps -Eww (Linux không có -E; chưa hỗ trợ /proc)' }, () => {
+  const d = dung('phien')
+  // Dùng node (không phải /bin/sleep): ps -E không hiện env của binary hệ thống có SIP; claude/bun thật là binary thường nên hiện.
+  const sinh = (cmd, args, env) => { const p = spawn(cmd, args, { detached: true, stdio: 'ignore', env: { PATH: '/usr/bin:/bin', ...env } }); p.unref(); return p.pid }
+  const bo = sinh(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { DISCORD_STATE_DIR: `${d.home}/.claude/channels/bo` })
+  const bot = sinh(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { DISCORD_STATE_DIR: `${d.home}/.claude/channels/bot` })
+  const nho = sinh(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { DISCORD_STATE_DIR: `${d.home}/.claude/channels/nho` })
+  const rn = sinh(process.execPath, ['-e', 'setTimeout(()=>{},60000)', '/x/chay/api/agent.mjs', 'bo'], {})
+  const duongCli = sinh(process.execPath, ['-e', 'setTimeout(()=>{},60000)', '/x/chay/api/agent.mjs', '--duong', 'bo'], {})
+  try {
+    const x = spawnSync('zsh', ['-c', 'source "$F"; conTienTrinh'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: d.home, TEN: 'bo', STATE: 'bo', LOCK: join(d.bots, 'api.lock'), F: join(GOC, 'chay/phien/tien-trinh.zsh') } })
+    const ra = x.stdout.split('\n').filter(Boolean).map(Number)
+    assert.deepEqual(ra.sort((a, b) => a - b), [bo, rn].sort((a, b) => a - b), x.stdout + x.stderr)
+    assert.ok(![bot, nho, duongCli, x.pid].includes(...ra))
+  } finally { for (const p of [bo, bot, nho, rn, duongCli]) try { process.kill(p, 9) } catch {} }
+})
+
+test('cau-hinh-phien: Dâu (api, không mcp/cho_phep, nha mkt) → 3 kể cả khi docAgent ném lỗi khác; có cấu hình → 0; nhà không đọc được → 1', () => {
+  const d = dung('api')
+  const chayCh = () => spawnSync(process.execPath, [join(d.repo, 'chay/phien/agent.mjs'), 'cau-hinh-phien', 'bo'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: d.home, MKT_REPO: d.mkt } })
+  assert.equal(chayCh().status, 0)
+  const dau = AGENT('api'); delete dau.mcp; delete dau.cho_phep
+  writeFileSync(join(d.mkt, 'agents/bo/agent.json'), JSON.stringify(dau))
+  assert.equal(chayCh().status, 3)
+  delete dau.discord                                   // docAgent sẽ ném "thiếu discord" — vẫn phải là 3, không phải fail-open
+  writeFileSync(join(d.mkt, 'agents/bo/agent.json'), JSON.stringify(dau))
+  assert.equal(chayCh().status, 3)
+  const x = spawnSync(process.execPath, [join(d.repo, 'chay/phien/agent.mjs'), 'cau-hinh-phien', 'bo'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: d.home, MKT_REPO: join(d.r, 'khong-co') } })
+  assert.equal(x.status, 1)
+})
+
+test('chay-api: cau-hinh-phien lỗi thật (exit 1, nhà không đọc được) cũng KHÔNG lùi: xoá phien|…, chạy lại API (fail closed)', () => {
+  const d = dung('api'); d.set('dung-khi', '1\n'); d.set('ma', '0\n0\n')
+  writeFileSync(join(d.bots, 'duong'), 'phien|2999-12-31\n')
+  // MKT_REPO sai: --duong vẫn tính được từ file? không — dùng stub node cho riêng cau-hinh-phien
+  writeFileSync(join(d.r, 'bin/node'), readFileSync(join(d.r, 'bin/node'), 'utf8').replace('if [[ $1 ==', 'if [[ $2 == cau-hinh-phien ]]; then exit 1; fi\nif [[ $1 =='))
+  d.chay('chay/api/chay-api.sh', 'bo')
+  assert.ok(!existsSync(join(d.bots, 'duong')))
+  assert.equal(d.log('sleep.log').trim(), '30')
+})
+
+test('watchdog KẸT → exit 2 (launchd thấy), vẫn ghi log', () => {
+  const d = dung('phien'); d.duong('api'); const pid = d.phien('')
+  const x = dog(d)
+  assert.equal(x.status, 2)
+  assert.match(logDog(d), /KẸT/)
   process.kill(pid, 9)
 })
