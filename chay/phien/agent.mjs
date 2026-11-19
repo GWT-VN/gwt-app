@@ -98,6 +98,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const doc = (f) => readFileSync(f, 'utf8')
   try {
     const mkt = mktMacDinh()
+    if (lenh === 'cau-hinh-phien') {
+      // Đọc agent.json thô, KHÔNG qua docAgent (docAgent ném lỗi khác nữa sẽ thành exit 1 = fail-open). 0 có · 3 không có · 1 lỗi thật.
+      let raw; try { raw = docJson(join(nhaAgent(ten, GOC, mkt), 'agents', ten, 'agent.json')) } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(1) }
+      if (ten !== 'bap' && (!raw.mcp || !raw.cho_phep)) { process.stderr.write(`agent ${ten} chưa có cấu hình phiên (mcp/cho_phep)\n`); process.exit(3) }
+      process.stdout.write('ok\n'); process.exit(0)
+    }
     const a = docAgent(ten, GOC, mkt)
     const nha = nhaAgent(ten, GOC, mkt)
     const ra = {
@@ -107,7 +113,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       tools: () => (a.cho_phep ?? []).join(','),
       state: () => a.discord.state,
       duong: () => a.duong_chay,
-      'cau-hinh-phien': () => { if (ten !== 'bap' && (!a.mcp || !a.cho_phep)) { process.stderr.write(`agent ${ten} chưa có cấu hình phiên (mcp/cho_phep)\n`); process.exit(3) } return 'ok' },
       nha: () => nha,
       'vai-tro': () => { const f = join(nha, 'agents', ten, 'vai-tro.md'); if (!existsSync(f)) throw new Error(`thiếu ${f}`); if (!trongNha(nha, f)) throw new Error(`${f} trỏ ra ngoài repo nhà`); return f },
       luat: () => luatCuaAgent(ten, nha).map((p) => join(nha, p)).join('\n'),

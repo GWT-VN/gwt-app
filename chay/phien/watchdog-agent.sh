@@ -21,26 +21,15 @@ giay() { local t=${1// /} d=0; [[ $t == *-* ]] && { d=${t%%-*}; t=${t#*-} }; loc
 # Rào chung: TRƯỚC MỌI lần mở phiên, conTienTrinh liệt kê tiến trình còn sống của agent này TOÀN MÁY (kể cả mồ côi sau kill-session/kickstart) → còn thì không mở gì.
 DU=$(node "$DIR/chay/api/agent.mjs" --duong "$TEN" 2>>"$DIR/logs/watchdog-agent.log")
 if [[ $DU == phien ]]; then   # agent không có cấu hình phiên (vd Dâu) thì không có đường lùi: ở lại api
-  node "$DIR/chay/phien/agent.mjs" cau-hinh-phien "$TEN" >/dev/null 2>&1; (( $? == 3 )) && { ghi "agent $TEN chưa có cấu hình phiên — bỏ đường phien, giữ api"; DU=api }
+  node "$DIR/chay/phien/agent.mjs" cau-hinh-phien "$TEN" >/dev/null 2>&1 || { ghi "agent $TEN chưa có cấu hình phiên — bỏ đường phien, giữ api"; DU=api }
 fi
 STATE=$(node "$DIR/chay/phien/agent.mjs" state "$TEN" 2>/dev/null)
 LOCK="$HOME/Bots/agent-$TEN/api.lock"
-song() { local s; s=$(ps -o stat= -p "$1" 2>/dev/null); [[ -n $s && $s != Z* ]] }
-# pid sống của agent này: (a) env có DISCORD_STATE_DIR=<state> đúng nguyên giá trị (claude/bun, kể cả mồ côi) (b) args có "chay/api/agent.mjs <tên>" (c) pid trong api.lock
-conTienTrinh() {
-  local l p v="$HOME/.claude/channels/$STATE"
-  { ps -Eww -axo pid=,command= 2>/dev/null | while IFS= read -r l; do
-      p=${${l## #}%% *}; [[ $p == <-> && $p != $$ ]] || continue
-      [[ -n $STATE && $l == *"DISCORD_STATE_DIR=$v"( *|) ]] && print $p
-      [[ $l == *" "*"chay/api/agent.mjs $TEN"( *|) && $l != *"agent.mjs --duong"* ]] && print $p
-    done
-    [[ -f $LOCK ]] && p=$(<"$LOCK") && [[ $p == <-> ]] && print $p
-  } | sort -un | while read -r p; do song $p && print $p; done
-}
-mo() {   # mo api|phien — KẸT (còn tiến trình cũ) cũng trả 0: không mở gì, nhịp sau thử lại
+source "$DIR/chay/phien/tien-trinh.zsh"   # song, conTienTrinh
+mo() {   # mo api|phien — KẸT (còn tiến trình cũ) trả 2: không mở gì, launchd ghi mã 2, nhịp sau thử lại
   local -a cmd pids; [[ $1 == api ]] && cmd=("$DIR/chay/api/chay-api.sh" "$TEN") || cmd=("$DIR/chay/phien/start-agent.sh" "$TEN")
   pids=($(conTienTrinh))
-  if (( ${#pids} )); then ghi "KẸT: còn tiến trình của agent $TEN: ${pids}"; return 0; fi
+  if (( ${#pids} )); then ghi "KẸT: còn tiến trình của agent $TEN: ${pids}"; return 2; fi
   [[ -f $LOCK ]] && rm -f "$LOCK"   # khoá mồ côi (pid chết — conTienTrinh đã lọc người sống)
   if tmux new-session -d -s "agent-$TEN" -c "$DIR" -e "GWT_DUONG=$1" $cmd 2>>"$DIR/logs/watchdog-agent.log"; then ghi "mở tmux agent-$TEN (đường $1)"; return 0; fi
   ghi "LỖI: không mở được tmux agent-$TEN (chưa cài tmux? xem dòng lỗi ngay trên)"; return 1
@@ -63,7 +52,7 @@ if [[ $DU != $KD ]]; then
     sleep 1
   done
   pids=($(conTienTrinh))
-  if (( ${#pids} )); then ghi "KẸT đổi đường agent-$TEN: còn tiến trình của agent $TEN: ${pids} sau 60s — không mở $DU (nhịp sau vẫn chặn tới khi chúng hết)"; exit 0; fi
+  if (( ${#pids} )); then ghi "KẸT đổi đường agent-$TEN: còn tiến trình của agent $TEN: ${pids} sau 60s — không mở $DU (nhịp sau vẫn chặn tới khi chúng hết)"; exit 2; fi
   mo $DU; exit $?
 fi
 [[ $KD == api ]] && exit 0                  # chay-api.sh tự giữ vòng; watchdog chỉ canh loại
