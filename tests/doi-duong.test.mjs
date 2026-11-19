@@ -43,9 +43,11 @@ case $1 in
   has-session) [[ -f "${r}/sess" ]] ;;
   new-session) k=; a=($@); for ((i=1;i<=\${#a};i++)); do [[ $a[i] == -e ]] && k=\${a[i+1]#GWT_DUONG=}; done; print -r -- "$k" > "${r}/sess" ;;
   kill-session) print "kill-session" >> "${r}/su-kien.log"; rm -f "${r}/sess" ;;
-  show-environment) k=$(<"${r}/sess"); [[ -n $k ]] && print "GWT_DUONG=$k" || exit 1 ;;
+  show-environment) k=$(<"${r}/sess"); [[ -n $k ]] && print "GWT_DUONG=$k" || { print "unknown variable: GWT_DUONG" >&2; exit 1 } ;;
   list-panes) cat "${r}/pane" ;;
 esac`)
+  // ps: \`ps -Eww\` trả các dòng test đặt trong ps.txt (pid + lệnh + env); mọi lệnh ps khác là ps thật
+  stub('ps', `if [[ $1 == -Eww ]]; then cat "${r}/ps.txt" 2>/dev/null; exit 0; fi; exec /bin/ps "$@"`)
   const bots = join(home, 'Bots/agent-bo'); mkdirSync(bots, { recursive: true })
   const env = { PATH: '/usr/bin:/bin', HOME: home, MKT_REPO: mkt }
   const chay = (script, ...a) => spawnSync('zsh', [join(repo, script), ...a], { encoding: 'utf8', env })
@@ -53,8 +55,11 @@ esac`)
   const set = (f, t) => writeFileSync(join(r, f), t)
   const log = (f) => (existsSync(join(r, f)) ? readFileSync(join(r, f), 'utf8') : '')
   // phiên đang chạy loại `kind` với tiến trình khung thật (sống tới khi bị giết); trả về pid
-  const phien = (kind) => { const p = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); p.unref(); set('sess', kind + '\n'); set('pane', String(p.pid)); return p.pid }
-  return { r, home, repo, mkt, bots, chay, duong, set, log, phien, stub }
+  const gio = (pid, kind, ten = 'bo') => (kind === 'api' ? `${pid} node ${repo}/chay/api/agent.mjs ${ten} HOME=${home}\n` : `${pid} claude --channels plugin:discord PATH=x DISCORD_STATE_DIR=${home}/.claude/channels/${ten} BAP_REPO=${repo}\n`)
+  const them = (pid, kind, ten) => writeFileSync(join(r, 'ps.txt'), (existsSync(join(r, 'ps.txt')) ? readFileSync(join(r, 'ps.txt'), 'utf8') : '') + gio(pid, kind, ten))
+  const mocoi = (kind, ten) => { const p = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); p.unref(); them(p.pid, kind, ten); return p.pid }
+  const phien = (kind) => { const p = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); p.unref(); set('sess', kind + '\n'); set('pane', String(p.pid)); them(p.pid, kind); return p.pid }
+  return { r, home, repo, mkt, bots, chay, duong, set, log, phien, mocoi, stub }
 }
 const song = (pid) => { const t = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim(); return t !== '' && !t.startsWith('Z') }
 const dog = (d) => d.chay('chay/phien/watchdog-agent.sh', 'bo')
@@ -209,4 +214,86 @@ test('start-agent: duong_chay không phải api|phien → từ chối dù file d
   const x = d.chay('chay/phien/start-agent.sh', 'bo')
   assert.equal(x.status, 1)
   assert.ok(!existsSync(join(d.r, 'claude.args')))
+})
+
+// ---- fix round 1: rào conTienTrinh trước mọi lần mở ----
+const logDog = (d) => readFileSync(join(d.repo, 'logs/watchdog-agent.log'), 'utf8')
+
+test('KẸT một nhịp, nhịp sau chỉ còn tiến trình mồ côi (không phiên tmux) → vẫn không mở gì', () => {
+  const d = dung('phien'); d.duong('api'); const pid = d.phien('')   // phiên cũ không chịu chết
+  dog(d)
+  assert.match(logDog(d), /KẸT đổi đường/)
+  assert.doesNotMatch(d.log('tmux.log'), /new-session/)
+  assert.ok(!existsSync(join(d.r, 'sess')), 'phiên đã bị kill')
+  d.set('tmux.log', '')
+  dog(d)                                                             // nhịp sau: has-session false, claude mồ côi còn sống
+  assert.doesNotMatch(d.log('tmux.log'), /new-session/)
+  assert.match(logDog(d), /KẸT: còn tiến trình của agent bo: \d+/)
+  process.kill(pid, 9)
+})
+
+test('tiến trình mồ côi của agent KHÁC (channels/nho; channels/bot) → bo mở bình thường', () => {
+  const d = dung('phien'); d.duong('api')
+  const a = d.mocoi('', 'nho'), b = d.mocoi('', 'bot')
+  dog(d)
+  assert.match(d.log('tmux.log'), /new-session .*chay-api\.sh bo/)
+  process.kill(a, 9); process.kill(b, 9)
+})
+
+test('runner node chay/api/agent.mjs bo còn sống, không có phiên → từ chối mở phien (và --duong không bị tính)', () => {
+  const d = dung('phien'); const pid = d.mocoi('api')
+  dog(d)
+  assert.doesNotMatch(d.log('tmux.log'), /new-session/)
+  assert.match(logDog(d), /KẸT: còn tiến trình của agent bo/)
+  process.kill(pid, 9)
+  writeFileSync(join(d.r, 'ps.txt'), `${process.pid} node ${d.repo}/chay/api/agent.mjs --duong bo\n`)   // chỉ lệnh --duong → không tính
+  dog(d)
+  assert.match(d.log('tmux.log'), /new-session/)
+})
+
+test('api.lock pid chết → xoá và mở; api.lock pid sống → KẸT, không mở', () => {
+  const d = dung('phien'); writeFileSync(join(d.bots, 'api.lock'), '2999999\n')
+  dog(d)
+  assert.ok(!existsSync(join(d.bots, 'api.lock')))
+  assert.match(d.log('tmux.log'), /new-session/)
+  const d2 = dung('phien'); const lk = spawn('/bin/sleep', ['120'], { detached: true, stdio: 'ignore' }); lk.unref()
+  writeFileSync(join(d2.bots, 'api.lock'), `${lk.pid}\n`)
+  dog(d2)
+  assert.doesNotMatch(d2.log('tmux.log'), /new-session/)
+  process.kill(lk.pid, 9)
+})
+
+test('kickstart giữa lúc chờ (kill rồi chết): nhịp sau có orphan → không mở; orphan hết → mở', () => {
+  const d = dung('phien'); d.duong('api'); const pid = d.phien('')
+  d.set('tmux.log', ''); dog(d)
+  assert.doesNotMatch(d.log('tmux.log'), /new-session/)
+  process.kill(pid, 9); spawnSync('ps', ['-p', String(pid)])
+  dog(d)
+  assert.match(d.log('tmux.log'), /new-session .*chay-api\.sh bo/)
+})
+
+// ---- Dâu: agent api không có cấu hình phiên không có đường lùi ----
+const khongPhien = (d) => { const a = AGENT('api'); delete a.mcp; delete a.cho_phep; writeFileSync(join(d.mkt, 'agents/bo/agent.json'), JSON.stringify(a)) }
+
+test('start-agent: agent api không có mcp/cho_phep, đường phien → log "chưa có cấu hình phiên", exit 1, không vòng 60s, không claude', () => {
+  const d = dung('api'); khongPhien(d); cay(d); d.duong('phien|2999-12-31')
+  const x = d.chay('chay/phien/start-agent.sh', 'bo')
+  assert.equal(x.status, 1, x.stdout + x.stderr)
+  assert.match(readFileSync(join(d.repo, 'logs/agent-bo.log'), 'utf8'), /agent bo chưa có cấu hình phiên — không lùi được/)
+  assert.ok(!existsSync(join(d.r, 'claude.args')) && d.log('sleep.log') === '')
+})
+
+test('chay-api: runner ghi phien|mai nhưng agent không có cấu hình phiên → xoá file duong, lùi nhịp, chạy lại api', () => {
+  const d = dung('api'); khongPhien(d); d.set('dung-khi', '1\n')
+  d.set('ma', '0\n0\n'); writeFileSync(join(d.bots, 'duong'), 'phien|2999-12-31\n')
+  d.chay('chay/api/chay-api.sh', 'bo')
+  assert.ok(!existsSync(join(d.bots, 'duong')))
+  assert.equal(d.log('sleep.log').trim(), '30')
+})
+
+test('watchdog: agent api không có cấu hình phiên, đường phien → giữ api, không đổi đường', () => {
+  const d = dung('api'); khongPhien(d); d.duong('phien|2999-12-31'); const pid = d.phien('api')
+  dog(d)
+  assert.doesNotMatch(d.log('tmux.log'), /kill-session|new-session/)
+  process.kill(pid, 9)
 })

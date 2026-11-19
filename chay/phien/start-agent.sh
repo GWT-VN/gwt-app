@@ -39,6 +39,12 @@ while true; do
     rm -f "$LOI" "$WD/CLAUDE.md"; rm -rf "$WD/rules" "$WD/doi.md"
     exit 1
   fi
+  # Agent api không có mcp/cho_phep (vd Dâu) không có đường lùi phiên: báo to rồi thoát, đừng lặp mỗi 60s.
+  node "$AG" cau-hinh-phien "$TEN" >/dev/null 2>&1
+  if (( $? == 3 )); then
+    echo "$(date '+%F %T') agent $TEN chưa có cấu hình phiên — không lùi được" | tee -a "$REPO/logs/agent-$TEN.log" >&2
+    exit 1
+  fi
   rm -rf "$WD/CLAUDE.md" "$WD/rules" "$WD/doi.md"   # luật bỏ ở nhà thì không còn sót ở đây
   if NHA=$(node "$AG" nha "$TEN" 2>"$LOI") && VT=$(node "$AG" vai-tro "$TEN" 2>"$LOI") && LUAT=$(node "$AG" luat "$TEN" 2>"$LOI") \
      && cp "$REPO/agents/doi.md" "$WD/doi.md" 2>"$LOI"; then
