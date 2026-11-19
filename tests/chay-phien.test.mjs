@@ -20,8 +20,8 @@ test('start-agent: unset token/access, state riêng, BAP_REPO từ vị trí scr
   assert.match(START, /REPO="\$\{0:A:h:h:h\}"/)
 })
 
-test('start-agent: chỉ chạy agent duong_chay=phien (api bị từ chối)', () => {
-  assert.match(START, /duong_chay/)
+test('start-agent: chỉ chạy khi đường HIỆU LỰC (agent.mjs --duong) là phien, còn lại bị từ chối', () => {
+  assert.match(START, /--duong "\$TEN"/)
   assert.match(START, /!= phien[\s\S]{0,200}exit [1-9]/)
 })
 
@@ -61,7 +61,7 @@ test('start-agent: ghi settings/mcp sinh ra, chmod 600', () => {
   assert.match(START, /chmod 600 "\$DISCORD_STATE_DIR\/settings\.json" "\$DISCORD_STATE_DIR\/mcp\.json"/)
 })
 
-test('start-agent: từ chối chạy agent duong_chay api (thuapi), exit 1', () => {
+test('start-agent: từ chối chạy agent duong_chay api khi đường hiệu lực là api (thuapi), exit 1', () => {
   const d = dung()
   const x = d.chay('start-agent.sh', 'thuapi')
   assert.equal(x.status, 1, x.stderr)
@@ -105,6 +105,7 @@ function dung() {
   const r = realpathSync(mkdtempSync(join(tmpdir(), 'cp-'))), home = join(r, 'home'), bin = join(r, 'bin'), repo = join(r, 'repo')
   for (const d of [home, bin, join(repo, 'chay/phien'), join(repo, 'mac')]) mkdirSync(d, { recursive: true })
   for (const f of ['start-agent.sh', 'watchdog-agent.sh', 'agent.mjs']) cpSync(join(GOC, 'chay/phien', f), join(repo, 'chay/phien', f))
+  for (const d of ['chay/api', 'thu-vien', 'hooks']) cpSync(join(GOC, d), join(repo, d), { recursive: true, filter: (f) => !/node_modules/.test(f) })
   cpSync(join(GOC, 'agents'), join(repo, 'agents'), { recursive: true })
   const mkt = join(r, 'mkt')
   const w = (f, t) => { mkdirSync(dirname(join(mkt, f)), { recursive: true }); writeFileSync(join(mkt, f), t) }

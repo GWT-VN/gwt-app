@@ -41,7 +41,7 @@ export function docAgent(ten, repo, mkt = mktMacDinh()) {
 const nhatKy = (g, ten) => g.map((x) => ({ ...x, hooks: x.hooks.map((h) => ({ ...h, command: `AGENT_TEN=${ten} node "$BAP_REPO/hooks/nhat-ky.mjs"` })) }))
 
 export function taoSettings(a, bap) {
-  if (a.duong_chay !== 'phien') throw new Error(`agent ${a.ten} chạy đường ${a.duong_chay}, không có settings phiên`)
+  if (!["phien", "api"].includes(a.duong_chay)) throw new Error(`agent ${a.ten}: duong_chay "${a.duong_chay}" không hợp lệ (api|phien)`)
   const p = bap.permissions
   return {
     permissions: { defaultMode: p.defaultMode, deny: [...p.deny],
