@@ -107,6 +107,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       tools: () => (a.cho_phep ?? []).join(','),
       state: () => a.discord.state,
       duong: () => a.duong_chay,
+      'cau-hinh-phien': () => { if (ten !== 'bap' && (!a.mcp || !a.cho_phep)) { process.stderr.write(`agent ${ten} chưa có cấu hình phiên (mcp/cho_phep)\n`); process.exit(3) } return 'ok' },
       nha: () => nha,
       'vai-tro': () => { const f = join(nha, 'agents', ten, 'vai-tro.md'); if (!existsSync(f)) throw new Error(`thiếu ${f}`); if (!trongNha(nha, f)) throw new Error(`${f} trỏ ra ngoài repo nhà`); return f },
       luat: () => luatCuaAgent(ten, nha).map((p) => join(nha, p)).join('\n'),
