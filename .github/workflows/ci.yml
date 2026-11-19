@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # mac/cau-hinh.test.mjs import shopee/bao-cao.mjs (cần zod)
+      - run: cd shopee && npm ci
       - run: node --test tests/*.test.mjs hooks/*.test.mjs mac/cau-hinh.test.mjs
   scan:
     runs-on: ubuntu-latest
