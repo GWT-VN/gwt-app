@@ -1,5 +1,5 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx|saoluu
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (7h + 18h; bản tin đơn Shopee vào #e-com)
@@ -14,6 +14,7 @@
 #   tondb     → shopee/ton-db.mjs (mỗi 15 phút; ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP)
 #   nhomcv    → giữ tmux "nhomcv" (phiên Bắp nhóm công việc, kenh/start-nhom.sh) + "nhomcv-bao" (tin riêng 8h/17h,
 #               kenh/nhom-cv.mjs bao --lich mỗi phút; claude -p phải chạy trong tmux như troly). Gọi kèm sau "kenh".
+#   saoluu    → mac/sao-luu.sh (02:30 mỗi ngày; tar bộ nhớ kênh + trạng thái → ~/Bots/.sao-luu-dem, giữ 14 bản)
 #   khonx     → admin/kho/nx-chay.mjs theo-doi (launchd mỗi 5 phút; bên trong lặp mỗi 20 giây: kênh kho → sổ + ✅/⏳/❌ → Sheet, chỉ ghi tab đổi)
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
@@ -36,6 +37,7 @@ case "$1" in
              tmux has-session -t '=nhomcv-bao' 2>/dev/null || tmux new-session -d -s nhomcv-bao -c "$DIR" \
                ". mac/env.sh; while true; do node kenh/nhom-cv.mjs bao --lich >> logs/nhomcv-bao.log 2>&1; sleep 60; done" ;;
   tondb)     exec node shopee/ton-db.mjs ;;
+  saoluu)    exec /bin/zsh mac/sao-luu.sh ;;
   khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx" >&2; exit 2 ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|saoluu" >&2; exit 2 ;;
 esac

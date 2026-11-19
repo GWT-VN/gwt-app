@@ -20,7 +20,7 @@ async function db() {
       ('DON_POU','261104-U001','2026-11-04',null,null,null,null,'LX-PP-003-G',2,300000,null,null,'2026-11-04T09:00:00Z'),
       ('DON_POE','250101-E001','2025-01-01','Trực tiếp',null,'Cũ',null,'WH30A',1,1,null,null,null);
     insert into sales_orders (order_id, order_code, source_tab, customer_name, phone, order_date, channel_id, channel_detail, status, total_vat, created_by)
-      values ('00000000-0000-0000-0000-000000000001','261104-U002','DON_POU','Anh B','0912345678','2026-11-04',81,null,'Mới',5000000,'hien@gwt.vn');
+      values ('00000000-0000-0000-0000-000000000001','261104-U002','DON_POU','Anh B','0900000102','2026-11-04',81,null,'Mới',5000000,'hien@gwt.vn');
     insert into sales_order_items (order_id, line_no, internal_code, product_name, quantity, amount_vat) values ('00000000-0000-0000-0000-000000000001',1,'CTS10NB','Máy lọc nước GE CTS10',1,5000000);`)
   await d.exec(SQL)
   return d

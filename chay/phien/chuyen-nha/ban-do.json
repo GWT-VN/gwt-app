@@ -82,6 +82,18 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.bap.saoluu",
+   "dot": 1,
+   "ghi": false,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh saoluu( |$)",
+    "sao-luu\\.sh"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.bap.shopee",
    "dot": 2,
    "ghi": true,

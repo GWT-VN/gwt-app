@@ -326,8 +326,8 @@ const TIENTO_CASES = [
 // [nhãn, cfg, msgDate, input, {ngay, loai, noiDung, ghiChu}]
 const DATE_CASES = [
   // Case THẬT trong ảnh (kênh Trang, chị Trang ghi bù 6/8, nhắn 13/8): tự vào sổ, KHÔNG cần sửa tin.
-  ["NGÀY-ảnh-screenshot", CFG_TRANG, "2026-08-13", "Ngày 6/8: Chi 490.000đ nạp tiền cho sđt 0989898066 của sales (có hoá đơn)",
-    { ngay: "06/08/2026", loai: "chi", noiDung: "nạp tiền cho sđt 0989898066 của sales", ghiChu: "có hoá đơn" }],
+  ["NGÀY-ảnh-screenshot", CFG_TRANG, "2026-08-13", "Ngày 6/8: Chi 490.000đ nạp tiền cho sđt 0900000100 của sales (có hoá đơn)",
+    { ngay: "06/08/2026", loai: "chi", noiDung: "nạp tiền cho sđt 0900000100 của sales", ghiChu: "có hoá đơn" }],
   ["NGÀY-không-chữ-Ngày-có-dấu-2-chấm", CFG_TRANG, "2026-08-13", "6/8: chi nạp thẻ 200k", { ngay: "06/08/2026", loai: "chi", noiDung: "nạp thẻ", ghiChu: "" }],
   ["NGÀY-có-năm-tường-minh", CFG_TRANG, "2026-08-13", "Ngày 06/08/2025: chi mua sơn 300k", { ngay: "06/08/2025", loai: "chi", noiDung: "mua sơn", ghiChu: "" }],
   ["NGÀY-suy-năm-lùi-khi-tương-lai", CFG_TRANG, "2026-01-02", "Ngày 30/12: chi tất niên 500k", { ngay: "30/12/2025", loai: "chi", noiDung: "tất niên", ghiChu: "" }],
@@ -438,7 +438,7 @@ const IMLANG_CASES = [
   // thành tiền (xem MONEY_ANY). Nới nhánh im lặng ra cả kênh Hiền = mở lại đúng cái cửa đó.
   ["IMLANG-hiền-số-trần-vẫn-im", CFG_HIEN_CHI, { content: "Mua đồ 350000", hasDirectImg: false }, "SILENT"],
   ["IMLANG-hiền-chat-vẫn-im", CFG_HIEN_CHI, { content: "Vâng chị em nhận rồi ạ", hasDirectImg: false }, "SILENT"],
-  ["IMLANG-hiền-sđt-vẫn-im", CFG_HIEN_CHI, { content: "Số của anh Quang 0989123456", hasDirectImg: false }, "SILENT"],
+  ["IMLANG-hiền-sđt-vẫn-im", CFG_HIEN_CHI, { content: "Số của anh Quang 0900000101", hasDirectImg: false }, "SILENT"],
   ["IMLANG-hiền-số-đúng→ghi", CFG_HIEN_CHI, "Mua đồ 350.000đ", "GHI"],
 
   // ── THIẾU-nội-dung: tin chỉ-toàn-số ở kênh fund → ⚠️ (không ghi dòng rác). Chiều ngược: có mô tả → ghi. ──

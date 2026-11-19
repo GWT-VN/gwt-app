@@ -5,14 +5,14 @@ import { laTinTicket, tachTicket, goiYLoai, xemTruocTicket, tinXemTruoc, ngayIso
 import { chiMucSerial } from '../../shopee/kho-nx-serial.mjs'
 
 const GUI = '2026-11-04T07:57:00Z'
-const TIN1 = `Chị Mai Test - 0900 111 222
+const TIN1 = `Chị Mai Test - 0900 000 108
 Máy CST10 - CTS10NB - F0000270UC600010004
 - Địa chỉ: số 1 đường A, Phường B, TP.HCM
 - Ticket:
 + Ngày 22/7: máy chỉ lấy được chế độ lạnh ở 49 độ, nghi hỏng
 cảm biến nhiệt
 + Ngày 5/8: kỹ thuật đã thay cảm biến, khách báo vẫn chưa lạnh`
-const TIN3 = `Anh Tân Test - 0983000111
+const TIN3 = `Anh Tân Test - 0900000106
 Máy USH10 - GTUN-8600HP-G -
 - Địa chỉ: chung cư X
 - Ticket:
@@ -29,7 +29,7 @@ test('nhận ra tin ticket (có dòng Ticket / + Ngày VÀ có SĐT hoặc seria
 
 test('tách: tên, SĐT chuẩn hoá, máy, mã, serial, địa chỉ, các mục theo ngày (dòng tiếp nối gộp vào mục trước)', () => {
   const t = tachTicket(TIN1, { thoiDiemGui: GUI })
-  assert.equal(t.ten_khach, 'Chị Mai Test'); assert.equal(t.sdt, '0900111222')
+  assert.equal(t.ten_khach, 'Chị Mai Test'); assert.equal(t.sdt, '0900000108')
   assert.equal(t.may_ten, 'CST10'); assert.equal(t.ma, 'CTS10NB'); assert.equal(t.serial_go, 'F0000270UC600010004')
   assert.equal(t.dia_chi, 'số 1 đường A, Phường B, TP.HCM')
   assert.deepEqual(t.muc.map((m) => m.ngay), ['2026-07-22', '2026-08-05'])
@@ -72,7 +72,7 @@ test('xem trước: tin quên serial mà khách có đúng 1 máy mã đó → g
 })
 
 test('loại đoán theo mô tả chính (mục đầu), mục sau có chữ khác loại không làm lệch', () => {
-  const t = tachTicket(`Chị A - 0900111222\nMáy CTS10 - CTS10NB - F00000270UC600010004\n- Ticket:\n+ Ngày 22/7: nghi ngờ hỏng bơm lạnh, mang về bảo hành\n+ Ngày 28/7: khách bấm phím không phản hồi`, { thoiDiemGui: GUI })
+  const t = tachTicket(`Chị A - 0900000108\nMáy CTS10 - CTS10NB - F00000270UC600010004\n- Ticket:\n+ Ngày 22/7: nghi ngờ hỏng bơm lạnh, mang về bảo hành\n+ Ngày 28/7: khách bấm phím không phản hồi`, { thoiDiemGui: GUI })
   const LOAI2 = [...LOAI, 'Màn hình bấm phím không phản hồi (máy để bàn)']
   assert.equal(xemTruocTicket(t, { khach: [], may: [], may_cua_khach: [], loai: LOAI2 }).ticket.loai, 'Yêu cầu bảo hành')
 })

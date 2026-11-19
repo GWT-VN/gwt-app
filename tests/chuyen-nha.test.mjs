@@ -82,7 +82,7 @@ test('ban_do_khop_bo_cai_dat: mỗi job có trong đúng bộ cài của nó; đ
   for (const j of banDo.jobs) assert.ok(theoCai[j.cai].includes(j.nhan), `${j.nhan} không có trong bộ cài ${j.cai}`)
   assert.equal(banDo.jobs.length, theoCai.mac.length + theoCai.admin.length)
   const dot = (n) => banDo.jobs.filter((j) => j.dot === n).map((j) => j.nhan.replace('com.gwt.', '')).sort()
-  assert.deepEqual(dot(1), ['bap.gia', 'bap.khuyenmai', 'bap.ton', 'bap.tondb', 'bap.tuan', 'wiki.dongbo'])
+  assert.deepEqual(dot(1), ['bap.gia', 'bap.khuyenmai', 'bap.saoluu', 'bap.ton', 'bap.tondb', 'bap.tuan', 'wiki.dongbo'])
   assert.deepEqual(dot(2), ['bap.shopee'])
   assert.deepEqual(dot(3), ['admin.chamcong', 'admin.soquy', 'admin.soquy-bu', 'admin.watchdog'])
   assert.deepEqual(dot(4), ['bap.khonx'])
@@ -361,4 +361,31 @@ test('chon_dung_phien_tu_repo_cu: dòng tmux thật → chọn đúng phiên, kh
 test('tmux_dinh_dang_cu_khong_the_im_lang_qua_mat: đầu ra TAB→`_` (1 cột) làm ném lỗi chứ không trả "không có phiên"', () => {
   const cu = DONG_THAT.replaceAll('|~|', '_')
   assert.throws(() => dungPhienCu('com.gwt.bap.watchdog', { repoCu: CU, banDo, chay: chayDongThat(cu) }), /dấu phân cách/)
+})
+
+test('thu_o_muc_ham: chuyenJob/lui gọi thẳng với thu:true chỉ in lệnh, không chạy lệnh nào (không phụ thuộc printer của main)', async () => {
+  const d = dung({})
+  d.sys.tmux.push({ ten: 'bap', path: d.repoCu, pid: 100 })
+  const dong = []
+  await chuyenJob('com.gwt.bap.watchdog', { ...d.ctx, thu: true, in: (s) => dong.push(s) })
+  await lui('com.gwt.bap.watchdog', { ...d.ctx, thu: true, in: (s) => dong.push(s) })
+  assert.deepEqual(d.sys.goi, [], d.sys.goi.join('\n'))
+  const ra = dong.join('\n')
+  assert.match(ra, /launchctl bootout gui\/501\/com\.gwt\.bap\.watchdog/)
+  assert.match(ra, /cai-launchd\.sh --chi com\.gwt\.bap\.watchdog/)
+  assert.match(ra, /launchctl bootstrap/)
+  assert.ok(!existsSync(join(d.home, 'Bots')) && !existsSync(d.nhatKy), 'thu không ghi file')
+})
+
+test('loi_sao_luu_plist: chép backup lỗi thì ghi LỖI vào nhật ký rồi mới ném, chưa bootout', async () => {
+  const d = dung({})
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.ton.plist'), `plist cu ${d.repoCu}`)
+  ghi(join(d.home, 'Bots/.chuyen-nha/backup'), 'tệp chặn đường') // thư mục backup không tạo được
+  await assert.rejects(chuyenJob('com.gwt.bap.ton', d.ctx))
+  assert.match(readFileSync(d.nhatKy, 'utf8'), /com\.gwt\.bap\.ton \| LỖI sao lưu plist/)
+  assert.ok(!d.sys.goi.some((c) => c.startsWith('launchctl bootout')), 'bản cũ còn nguyên')
+})
+
+test('nhat_ky_khong_theo_doi: nhat-ky.md nằm trong .gitignore', () => {
+  assert.match(readFileSync(join(GOC, '.gitignore'), 'utf8'), /^chay\/phien\/chuyen-nha\/nhat-ky\.md$/m)
 })

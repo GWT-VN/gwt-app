@@ -6,14 +6,14 @@ import { tachTicket, xemTruocTicket } from './tk-doc.mjs'
 
 const GUI = '2026-11-04T08:11:00Z'
 const M = { id: '999', timestamp: GUI, author: { global_name: 'Thanh Hiền' } }
-const TIN = `Anh Tân Test - 0983000111\nMáy USH10 - GTUN-8600HP-G -\n- Địa chỉ: chung cư X\n- Ticket:\n+ Ngày 4/11: Máy báo lỗi E5 - gia nhiệt\n+ Ngày 5/11: hẹn kỹ thuật`
+const TIN = `Anh Tân Test - 0900000106\nMáy USH10 - GTUN-8600HP-G -\n- Địa chỉ: chung cư X\n- Ticket:\n+ Ngày 4/11: Máy báo lỗi E5 - gia nhiệt\n+ Ngày 5/11: hẹn kỹ thuật`
 const LOAI = ['Khác', 'Yêu cầu bảo hành']
 
 test('LINH HOẠT: khách chưa có + không serial → vẫn gửi tạo ticket, mô tả ghi rõ "tin ghi gì" để CSKH gắn sau; phụ trách chị Hiền', () => {
   const tach = tachTicket(TIN, { thoiDiemGui: GUI }), xem = xemTruocTicket(tach, { khach: [], may: [], may_cua_khach: [], loai: LOAI })
   const p = goiTaoTicket(M, tach, xem, 'https://discord.com/x')
   assert.equal(p.customer_id, null); assert.equal(p.serial, null); assert.equal(p.ticket_type, 'Yêu cầu bảo hành'); assert.equal(p.nguoi_nhan_email, 'tk@gwt.vn')
-  assert.match(p.description, /^Máy báo lỗi E5/); assert.match(p.description, /\[Bot\] Chưa gắn khách — tin ghi: Anh Tân Test · 0983000111/)
+  assert.match(p.description, /^Máy báo lỗi E5/); assert.match(p.description, /\[Bot\] Chưa gắn khách — tin ghi: Anh Tân Test · 0900000106/)
   assert.match(p.description, /\[Bot\] Chưa gắn máy — tin ghi: USH10 · GTUN-8600HP-G/); assert.match(p.description, /Địa chỉ \(theo tin\): chung cư X/)
   assert.deepEqual(p.ghi_chu, ['05/11/2026: hẹn kỹ thuật']); assert.equal(p.ngay_tao, '2026-11-04'); assert.equal(p.tac_gia, 'Thanh Hiền')
   const s = tinDaTao({ ticket_code: 'TK-2611-001', moi: true, them_ghi_chu: 1, co_khach: false, co_may: false }, xem)

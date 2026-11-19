@@ -97,13 +97,13 @@ test('định dạng: không có mục → không gửi; có mục → tiêu đ�
   const now = vn(2026, 10, 5, 7)
   assert.deepEqual(dinhDang({ quaHan: [], moi: [], giaoLai: [], ket: [] }, { nowMs: now }), [])
   const d = don('2410ABC', 'READY_TO_SHIP', { ship_by_date: s(vn(2026, 10, 4, 12)), buyer_username: 'khach123',
-    recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567', full_address: '12 Láng Hạ' },
+    recipient_address: { name: 'Nguyễn Văn A', phone: '0900000109', full_address: '12 Láng Hạ' },
     item_list: [{ item_name: 'Máy lọc CTD50', model_quantity_purchased: 2 }, { item_name: 'Lõi lọc', model_quantity_purchased: 1 }],
     package_list: [{ tracking_number: 'SPXVN123' }] })
   const t = dinhDang({ quaHan: [d], moi: [], giaoLai: [], ket: [] }, { nowMs: now }).join('\n')
   assert.match(t, /📦 \*\*Shopee GWT — bản tin 7h 05\/10\*\*/)
   assert.match(t, /2410ABC.*Máy lọc CTD50 ×2 \(\+1 SP khác\).*Chờ chuẩn bị hàng.*QUÁ HẠN.*12:00 04\/10.*SPXVN123/)
-  for (const lo of ['khach123', 'Nguyễn Văn A', '0901234567', 'Láng Hạ']) assert.ok(!t.includes(lo), `lộ ${lo}`)
+  for (const lo of ['khach123', 'Nguyễn Văn A', '0900000109', 'Láng Hạ']) assert.ok(!t.includes(lo), `lộ ${lo}`)
 })
 
 test('tin dài > 2000 ký tự được chia ở ranh giới dòng', () => {

@@ -5,7 +5,7 @@
 -- Quyền: kho_bot_serial (tài khoản DB app của bot) + service_role. anon/authenticated: không.
 
 create or replace function public.bot__so(p text) returns text language sql immutable as $$
-  -- SĐT về 9 số cuối (bỏ 0 / 84 / dấu cách / chấm): 0888 606 568 = +84888606568 = 888606568
+  -- SĐT về 9 số cuối (bỏ 0 / 84 / dấu cách / chấm): 0900 000 107 = +84900000107 = 900000107
   select right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 9)
 $$;
 

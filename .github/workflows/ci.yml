@@ -45,3 +45,5 @@ jobs:
             0000000*|"") git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py ;; # push đầu/nhánh mới: quét toàn bộ
             *) python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B" ;;
           esac
+      - name: Quét bí mật/PII toàn bộ cây (mọi lần chạy, kể cả PR)
+        run: git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py

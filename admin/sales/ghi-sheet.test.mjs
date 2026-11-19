@@ -151,33 +151,33 @@ const KH_TD = ['Mã khách hàng', 'Tên khách hàng', 'SĐT', 'Địa chỉ', 
   'Tổng giá trị mua (sau VAT)', 'Ngày đơn đầu', 'Ngày đơn cuối', 'Mã đơn liên quan', 'Ghi chú', 'Ghi chú CSKH', 'SĐT (không 0)']
 
 test('chuanSdt khớp normalizePhoneKH_ của Apps Script', () => {
-  assert.equal(chuanSdt('912 345 678'), '0912345678'); assert.equal(chuanSdt('+84912345678'), '0912345678'); assert.equal(chuanSdt('0912.345.678'), '0912345678'); assert.equal(chuanSdt(''), '')
+  assert.equal(chuanSdt('900 000 102'), '0900000102'); assert.equal(chuanSdt('+84900000102'), '0900000102'); assert.equal(chuanSdt('0900.000.102'), '0900000102'); assert.equal(chuanSdt(''), '')
 })
 
 test('dongKhachApp: không phải KA / không SĐT → bỏ qua; SĐT đã có cùng mã → bỏ qua; khác mã → cảnh báo; chưa có → thêm dòng giữ mã', () => {
-  const kh = [KH_TD, ['KH00001', 'Chị A', '0911111111'], ['KA00002', 'Anh B', '922222222'], [], []]
+  const kh = [KH_TD, ['KH00001', 'Chị A', '0900000103'], ['KA00002', 'Anh B', '922222222'], [], []]
   assert.equal(dongKhachApp(don({ customer_code: 'KH00009' }), kh).viec, 'bo_qua')
   assert.equal(dongKhachApp(don({ customer_code: 'KA00003', phone: '' }), kh).viec, 'bo_qua')
   assert.equal(dongKhachApp(don({ customer_code: 'KA00002', phone: '0922 222 222' }), kh).viec, 'bo_qua')
-  const c = dongKhachApp(don({ customer_code: 'KA00004', phone: '0911111111' }), kh)
+  const c = dongKhachApp(don({ customer_code: 'KA00004', phone: '0900000103' }), kh)
   assert.equal(c.viec, 'canh_bao'); assert.equal(c.ma_sheet, 'KH00001')
-  const t = dongKhachApp(don({ customer_code: 'KA00005', phone: '0933333333', customer_name: 'Khách Mới', address: 'Số 1', province: 'Hà Nội' }), kh)
+  const t = dongKhachApp(don({ customer_code: 'KA00005', phone: '0900000104', customer_name: 'Khách Mới', address: 'Số 1', province: 'Hà Nội' }), kh)
   assert.equal(t.viec, 'them'); assert.equal(t.hang, 4)                   // dòng ngay dưới dòng cuối có mã (dòng 3)
   assert.equal(t.dong.length, 17); assert.deepEqual([t.dong[0], t.dong[1], t.dong[2], t.dong[3], t.dong[4], t.dong[13], t.dong[16]],
-    ['KA00005', 'Khách Mới', '0933333333', 'Số 1', 'Hà Nội', '261104-U009', '933333333'])
+    ['KA00005', 'Khách Mới', '0900000104', 'Số 1', 'Hà Nội', '261104-U009', '900000104'])
   assert.match(t.dong[14], /\[App\]/)
 })
 
 test('luồng: tạo đơn app của khách KA mới → thêm dòng DM_KHACH (RAW, giữ số 0); khách đã có → không thêm', async () => {
   const { api, tabs } = sheetGia()
-  tabs.DM_KHACH = { id: 7, rows: [KH_TD.slice(), ['KH00001', 'Chị A', '0911111111']], n: 3000 }
+  tabs.DM_KHACH = { id: 7, rows: [KH_TD.slice(), ['KH00001', 'Chị A', '0900000103']], n: 3000 }
   let tt = { sheet_id: 'X', don: {} }
   const chay = (ds) => ghiSheet({ ch: { sheet_id: 'X' }, ketNoi: async () => ds, api, gui: null, doc: () => tt, luu: (o) => { tt = o } })
-  const r = await chay([don({ order_code: '261106-U001', customer_code: 'KA00001', phone: '0944444444', customer_name: 'Khách App' })])
+  const r = await chay([don({ order_code: '261106-U001', customer_code: 'KA00001', phone: '0900000105', customer_name: 'Khách App' })])
   assert.deepEqual(r.lam.map((x) => x.viec), ['Tạo', 'Thêm khách'])
   const K = tabs.DM_KHACH.rows
-  assert.deepEqual([K[2][0], K[2][2], K[2][13]], ['KA00001', '0944444444', '261106-U001'])
-  const r2 = await chay([don({ order_code: '261106-U001', customer_code: 'KA00001', phone: '0944444444', customer_name: 'Khách App' }),
-    don({ order_code: '261106-U002', customer_code: 'KA00001', phone: '0944444444', customer_name: 'Khách App' })])
+  assert.deepEqual([K[2][0], K[2][2], K[2][13]], ['KA00001', '0900000105', '261106-U001'])
+  const r2 = await chay([don({ order_code: '261106-U001', customer_code: 'KA00001', phone: '0900000105', customer_name: 'Khách App' }),
+    don({ order_code: '261106-U002', customer_code: 'KA00001', phone: '0900000105', customer_name: 'Khách App' })])
   assert.deepEqual(r2.lam.map((x) => x.viec), ['Tạo']); assert.equal(K.length, 3)
 })
