@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, isAbsolute } from 'node:path'
@@ -124,7 +124,8 @@ test('docAgent: thiếu trường thì ném lỗi', () => {
 })
 
 test('nha mkt: agent.json local chỉ là con trỏ, bo/dau đọc từ MKT_REPO', () => {
-  for (const t of ['bo', 'dau']) assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents', t, 'agent.json'), 'utf8')), { ten: t, nha: 'mkt' })
+  assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/bo/agent.json'), 'utf8')), { ten: 'bo', nha: 'mkt' })
+  assert.deepEqual(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')), { ten: 'dau', nha: 'mkt', duong_chay: 'api' })
   for (const t of ['bo', 'dau']) assert.ok(!existsSync(join(GOC, 'agents', t, 'vai-tro.md')))
   assert.equal(A.bo.ten_hien_thi, 'Bơ Marketing')
   assert.equal(A.dau.cong_cu_anh.cong, 8770)
@@ -159,4 +160,30 @@ test('thiếu MKT_REPO hoặc file → ném lỗi rõ, không rơi về bản lo
 
 test('nho/bap vẫn nạp local khi MKT_REPO không tồn tại', () => {
   for (const t of ['nho', 'bap']) assert.equal(docAgent(t, GOC, '/khong/co').ten, t)
+})
+
+test('con trỏ local duong_chay phải khớp nhà, lệch thì ném lỗi', () => {
+  const r = mkdtempSync(join(tmpdir(), 'ptr-')); mkdirSync(join(r, 'agents/dau'), { recursive: true })
+  writeFileSync(join(r, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', nha: 'mkt', duong_chay: 'phien' }))
+  assert.throws(() => docAgent('dau', r, MKT), /duong_chay/)
+  writeFileSync(join(r, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', nha: 'mkt', duong_chay: 'api' }))
+  assert.equal(docAgent('dau', r, MKT).duong_chay, 'api')
+  assert.equal(JSON.parse(readFileSync(join(GOC, 'agents/dau/agent.json'), 'utf8')).duong_chay, 'api')
+})
+
+test('mcp: file tuyệt đối hoặc thoát khỏi repo bị từ chối', () => {
+  for (const file of ['/etc/passwd', '../x.mjs', 'a/../../x.mjs'])
+    assert.throws(() => taoMcp({ mcp: { x: { file } } }, GOC, '/h', MKT), /đường dẫn tương đối/)
+  assert.doesNotThrow(() => taoMcp({ mcp: { x: { file: 'a..b/x.mjs' } } }, GOC, '/h', MKT))
+})
+
+test('luat: tên a..b.md được, ../ bị từ chối, symlink ra ngoài repo nhà bị từ chối', () => {
+  const luat = (m) => execFileSync('node', [join(GOC, 'chay/phien/agent.mjs'), 'luat', 'bo'], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, MKT_REPO: m } })
+  const m = dungMkt(); writeFileSync(join(m, 'rules/a..b.md'), 'x'); writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@rules/a..b.md\n')
+  assert.equal(luat(m).trim(), join(m, 'rules/a..b.md'))
+  writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@rules/../agents/bo/agent.json\n')
+  assert.throws(() => luat(m))
+  const ngoai = join(mkdtempSync(join(tmpdir(), 'ng-')), 'bi-mat.md'); writeFileSync(ngoai, 'bí mật')
+  symlinkSync(ngoai, join(m, 'rules/lien-ket.md')); writeFileSync(join(m, 'agents/bo/vai-tro.md'), '@rules/lien-ket.md\n')
+  assert.throws(() => luat(m), /ngoài repo nhà/)
 })

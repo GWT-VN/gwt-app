@@ -202,3 +202,44 @@ test('chạy thật: thiếu một file luật → log lỗi, không gọi claud
   assert.match(readFileSync(join(d.repo, 'logs/agent-bo.log'), 'utf8'), /LỖI/)
   assert.ok(!existsSync(join(d.r, 'claude.args')) && !existsSync(join(wd, 'CLAUDE.md')))
 })
+
+// ---- fix round 1 ----
+const tinCay = (d, t = 'bo') => { const wd = join(d.home, 'Bots/agent-' + t); writeFileSync(join(d.home, '.claude.json'), JSON.stringify({ projects: { [wd]: { hasTrustDialogAccepted: true } } })); return wd }
+
+test('chạy thật: dau (con trỏ local duong_chay=api), MKT_REPO thiếu → exit 1 ngay, không vòng lặp, không claude', () => {
+  const d = dung()
+  assert.equal(JSON.parse(readFileSync(join(d.repo, 'agents/dau/agent.json'), 'utf8')).duong_chay, 'api')
+  const x = d.chayEnv({ MKT_REPO: join(d.r, 'khong-co') }, 'start-agent.sh', 'dau')
+  assert.equal(x.status, 1, x.stderr)
+  assert.match(readFileSync(join(d.repo, 'logs/agent-dau.log'), 'utf8'), /từ chối/)
+  assert.ok(!existsSync(join(d.r, 'sleep.log')) && !existsSync(join(d.r, 'claude.args')))
+})
+
+test('chạy thật: con trỏ thiếu duong_chay, nhà vắng vòng 1 rồi có vòng 2 → exit 1 vòng 2, claude không bao giờ chạy', () => {
+  const d = dung()
+  writeFileSync(join(d.repo, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', nha: 'mkt' }))
+  tinCay(d, 'dau')
+  const nha = join(d.r, 'nha-tre')
+  // sleep lần 1: "clone" nhà xong; sleep lần 2 (nếu tới) giết vòng lặp
+  writeFileSync(join(d.r, 'bin/sleep'), `#!/bin/zsh
+print -r -- "$1" >> "${d.r}/sleep.log"
+if [[ ! -d "${nha}" ]]; then cp -R "${d.mkt}" "${nha}"; print 'x' > "${nha}/agents/dau/vai-tro.md"; else kill -TERM $PPID; fi
+`); chmodSync(join(d.r, 'bin/sleep'), 0o755)
+  const x = d.chayEnv({ MKT_REPO: nha }, 'start-agent.sh', 'dau')
+  assert.equal(x.status, 1, x.stdout + x.stderr)
+  assert.match(readFileSync(join(d.repo, 'logs/agent-dau.log'), 'utf8'), /LỖI[\s\S]*từ chối/)
+  assert.ok(!existsSync(join(d.r, 'claude.args')))
+})
+
+test('chạy thật: rules/doi.md cũ bị xoá mỗi vòng, cả khi nạp lỗi; không để file tạm lỗi', () => {
+  const d = dung()
+  const wd = tinCay(d)
+  mkdirSync(join(wd, 'rules'), { recursive: true }); writeFileSync(join(wd, 'rules/cu.md'), 'cũ')
+  d.chay('start-agent.sh', 'bo')
+  assert.ok(!existsSync(join(wd, 'rules/cu.md')) && existsSync(join(wd, 'rules/giong-van/README.md')))
+  assert.ok(!existsSync(join(d.repo, 'logs/.loi-bo')))
+  rmSync(join(d.mkt, 'rules/giong-van/README.md'))
+  d.chay('start-agent.sh', 'bo')
+  assert.ok(!existsSync(join(wd, 'rules')) && !existsSync(join(wd, 'doi.md')) && !existsSync(join(wd, 'CLAUDE.md')))
+  assert.ok(!existsSync(join(d.repo, 'logs/.loi-bo')))
+})

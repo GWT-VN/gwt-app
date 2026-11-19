@@ -1,7 +1,7 @@
 // Định nghĩa agent -> cấu hình phiên Claude Code (settings, mcp, model, tools, state). Chạy: node agent.mjs <settings|mcp|model|tools|state|duong|nha|vai-tro|luat|da-trust> <tên>
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join, normalize } from 'node:path'
+import { dirname, join, normalize, isAbsolute, sep } from 'node:path'
 
 const PL = 'mcp__plugin_discord_discord__'
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -24,7 +24,11 @@ export function nhaAgent(ten, repo, mkt = mktMacDinh()) {
 }
 
 export function docAgent(ten, repo, mkt = mktMacDinh()) {
-  const a = docJson(join(nhaAgent(ten, repo, mkt), 'agents', ten, 'agent.json'))
+  const nha = nhaAgent(ten, repo, mkt)
+  const a = docJson(join(nha, 'agents', ten, 'agent.json'))
+  const loc = nha === repo ? a : docJson(join(repo, 'agents', ten, 'agent.json'))
+  if (loc.duong_chay !== undefined && loc.duong_chay !== a.duong_chay)
+    throw new Error(`agent ${ten}: duong_chay local "${loc.duong_chay}" khác nhà "${a.duong_chay}"`)
   const thieu = ['ten', 'ten_hien_thi', 'duong_chay', 'model'].filter((k) => typeof a[k] !== 'string')
   if (a.ten !== ten) thieu.push('ten khớp thư mục')
   if (!a.discord?.state || !a.discord?.bot_id) thieu.push('discord')
@@ -58,11 +62,16 @@ export function taoMcp(a, repo, home, mkt = mktMacDinh()) {
   for (const [ten, m] of Object.entries(a.mcp ?? {})) {
     const o = m.o ?? 'agent-team'
     if (o !== 'agent-team' && o !== 'mkt') throw new Error(`mcp ${ten}: o="${o}" không hợp lệ`)
-    mcpServers[ten] = { command: 'node', args: [join(o === 'mkt' ? mkt : repo, m.file)],
+    const goc = o === 'mkt' ? mkt : repo
+    if (typeof m.file !== 'string' || isAbsolute(m.file) || normalize(m.file).split(sep)[0] === '..')
+      throw new Error(`mcp ${ten}: file "${m.file}" phải là đường dẫn tương đối nằm trong repo`)
+    mcpServers[ten] = { command: 'node', args: [join(goc, m.file)],
       env: Object.fromEntries(Object.entries(m.env ?? {}).map(([k, v]) => [k, mo(v, home)])) }
   }
   return { mcpServers }
 }
+
+const trongNha = (nha, f) => { const g = realpathSync(nha); const r = realpathSync(f); return r.startsWith(g + sep) }
 
 // Các dòng "@rules/…md" trong vai-tro.md → đường dẫn tương đối từ gốc repo nhà (có thể lồng nhau).
 export function luatCuaAgent(ten, nha) {
@@ -71,8 +80,9 @@ export function luatCuaAgent(ten, nha) {
   const ra = []
   for (const m of readFileSync(vt, 'utf8').matchAll(/^@(rules\/\S+)\s*$/gm)) {
     const p = normalize(m[1])
-    if (!p.startsWith('rules/') || p.includes('..')) throw new Error(`luật không hợp lệ trong vai-tro.md của ${ten}: ${m[1]}`)
+    if (!p.startsWith('rules/') || m[1].split('/').includes('..')) throw new Error(`luật không hợp lệ trong vai-tro.md của ${ten}: ${m[1]}`)
     if (!existsSync(join(nha, p))) throw new Error(`thiếu file luật ${join(nha, p)} (agent ${ten})`)
+    if (!trongNha(nha, join(nha, p))) throw new Error(`file luật trỏ ra ngoài repo nhà: ${m[1]} (agent ${ten})`)
     ra.push(p)
   }
   return ra
@@ -98,7 +108,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       state: () => a.discord.state,
       duong: () => a.duong_chay,
       nha: () => nha,
-      'vai-tro': () => { const f = join(nha, 'agents', ten, 'vai-tro.md'); if (!existsSync(f)) throw new Error(`thiếu ${f}`); return f },
+      'vai-tro': () => { const f = join(nha, 'agents', ten, 'vai-tro.md'); if (!existsSync(f)) throw new Error(`thiếu ${f}`); if (!trongNha(nha, f)) throw new Error(`${f} trỏ ra ngoài repo nhà`); return f },
       luat: () => luatCuaAgent(ten, nha).map((p) => join(nha, p)).join('\n'),
     }
     if (lenh === 'da-trust') {
