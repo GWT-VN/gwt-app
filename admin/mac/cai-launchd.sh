@@ -43,6 +43,7 @@ $(lich "$ky")
 IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; (( ${@[(Ie)--chi-phien]} )) && CHI=1
 GO=; [[ $1 == go ]] && GO=1
 CHI_NHAN=; i=${@[(Ie)--chi]}; (( i )) && CHI_NHAN=${@[i+1]}
+(( i )) && [[ -z $CHI_NHAN || $CHI_NHAN == -* ]] && { echo "--chi cần nhãn (vd --chi com.gwt.admin.soquy)" >&2; exit 2 }
 if [[ $CHI_NHAN ]]; then
   (( ${NHAN[(Ie)$CHI_NHAN]} )) || { echo "nhãn không cài được: $CHI_NHAN" >&2; exit 2 }
   NHAN=($CHI_NHAN)

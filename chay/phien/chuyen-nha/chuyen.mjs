@@ -104,13 +104,20 @@ async function choHet(nhan, repo, pids, { banDo, chay, uid, choToiDaMs, buocMs }
 const thuMucLA = (home) => join(home, 'Library', 'LaunchAgents')
 const thuMucBackup = (home) => join(home, 'Bots', '.chuyen-nha', 'backup')
 
-export async function chuyenJob(nhan, { repoCu, repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000, in: ra = () => {} }) {
+// Chạy thử ở mức hàm: thu=true thì MỌI lệnh chỉ được in (không chạy), kể cả khi gọi thẳng chuyenJob/lui không qua main.
+const boChay = (thu, chay, ra) => (thu ? (c, a) => { ra(`$ ${[c, ...a].join(' ')}`); return { code: 0, stdout: '', stderr: '' } } : chay)
+
+export async function chuyenJob(nhan, { repoCu, repoMoi, banDo, chay: chayThucTe, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000, in: ra = () => {} }) {
+  const chay = boChay(thu, chayThucTe, ra)
   const j = job(banDo, nhan)
   const plist = join(thuMucLA(home), `${nhan}.plist`), backup = join(thuMucBackup(home), `${nhan}.plist`)
   const ghiNhatKy = (kq) => { if (!thu && nhatKy) { mkdirSync(dirname(nhatKy), { recursive: true }); appendFileSync(nhatKy, `- ${new Date().toISOString()} | ${nhan} | ${kq}\n`) } }
   // 1. sao lưu plist hiện hành (chạy lại lần hai thì plist đã là của repo mới → giữ bản sao lưu cũ, không ghi đè). Lỗi ở đây: bản cũ còn nguyên.
   if (!thu && existsSync(plist) && (readFileSync(plist, 'utf8').includes(repoCu) || !existsSync(backup))) {
-    mkdirSync(dirname(backup), { recursive: true }); copyFileSync(plist, backup)
+    try { mkdirSync(dirname(backup), { recursive: true }); copyFileSync(plist, backup) } catch (e) {
+      ghiNhatKy(`LỖI sao lưu plist: ${e.message}`)
+      throw new Error(`${nhan}: sao lưu plist lỗi, chưa bootout (bản cũ còn nguyên): ${e.message}`)
+    }
   }
   // 2. tắt job. Từ đây mọi lỗi để job tắt/dở dang → báo rõ và chỉ cách lùi, KHÔNG tự lùi (bản cũ có thể còn sống nửa chừng).
   chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
@@ -137,7 +144,8 @@ export async function chuyenJob(nhan, { repoCu, repoMoi, banDo, chay, nhatKy, ho
   }
 }
 
-export async function lui(nhan, { repoMoi, banDo, chay, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000 }) {
+export async function lui(nhan, { repoMoi, banDo, chay: chayThucTe, nhatKy, home = homedir(), uid = process.getuid(), thu = false, choToiDaMs = 60_000, buocMs = 1000, in: ra = () => {} }) {
+  const chay = boChay(thu, chayThucTe, ra)
   job(banDo, nhan)
   const plist = join(thuMucLA(home), `${nhan}.plist`), backup = join(thuMucBackup(home), `${nhan}.plist`)
   if (!thu && !existsSync(backup)) throw new Error(`không có bản sao lưu plist cũ của ${nhan}: ${backup}`)

@@ -362,3 +362,30 @@ test('tmux_dinh_dang_cu_khong_the_im_lang_qua_mat: đầu ra TAB→`_` (1 cột)
   const cu = DONG_THAT.replaceAll('|~|', '_')
   assert.throws(() => dungPhienCu('com.gwt.bap.watchdog', { repoCu: CU, banDo, chay: chayDongThat(cu) }), /dấu phân cách/)
 })
+
+test('thu_o_muc_ham: chuyenJob/lui gọi thẳng với thu:true chỉ in lệnh, không chạy lệnh nào (không phụ thuộc printer của main)', async () => {
+  const d = dung({})
+  d.sys.tmux.push({ ten: 'bap', path: d.repoCu, pid: 100 })
+  const dong = []
+  await chuyenJob('com.gwt.bap.watchdog', { ...d.ctx, thu: true, in: (s) => dong.push(s) })
+  await lui('com.gwt.bap.watchdog', { ...d.ctx, thu: true, in: (s) => dong.push(s) })
+  assert.deepEqual(d.sys.goi, [], d.sys.goi.join('\n'))
+  const ra = dong.join('\n')
+  assert.match(ra, /launchctl bootout gui\/501\/com\.gwt\.bap\.watchdog/)
+  assert.match(ra, /cai-launchd\.sh --chi com\.gwt\.bap\.watchdog/)
+  assert.match(ra, /launchctl bootstrap/)
+  assert.ok(!existsSync(join(d.home, 'Bots')) && !existsSync(d.nhatKy), 'thu không ghi file')
+})
+
+test('loi_sao_luu_plist: chép backup lỗi thì ghi LỖI vào nhật ký rồi mới ném, chưa bootout', async () => {
+  const d = dung({})
+  ghi(join(d.home, 'Library/LaunchAgents/com.gwt.bap.ton.plist'), `plist cu ${d.repoCu}`)
+  ghi(join(d.home, 'Bots/.chuyen-nha/backup'), 'tệp chặn đường') // thư mục backup không tạo được
+  await assert.rejects(chuyenJob('com.gwt.bap.ton', d.ctx))
+  assert.match(readFileSync(d.nhatKy, 'utf8'), /com\.gwt\.bap\.ton \| LỖI sao lưu plist/)
+  assert.ok(!d.sys.goi.some((c) => c.startsWith('launchctl bootout')), 'bản cũ còn nguyên')
+})
+
+test('nhat_ky_khong_theo_doi: nhat-ky.md nằm trong .gitignore', () => {
+  assert.match(readFileSync(join(GOC, '.gitignore'), 'utf8'), /^chay\/phien\/chuyen-nha\/nhat-ky\.md$/m)
+})

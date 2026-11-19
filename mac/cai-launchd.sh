@@ -21,6 +21,7 @@
 DIR="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
 IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; i=${@[(Ie)--chi]}; (( i )) && CHI=${@[i+1]}
+(( i )) && [[ -z $CHI || $CHI == -* ]] && { echo "--chi cần nhãn (vd --chi com.gwt.bap.ton)" >&2; exit 2 }
 [[ $IN ]] || mkdir -p "$LA" "$DIR/logs"
 GIO_GIA_SALE=7 # giờ đăng giá ngày sale (chốt 7h 2026-11-17; trước 9h) — chỉ đặt ở đây; đổi xong chạy lại script này
 lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "ngay:2:30" → 2:30 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)

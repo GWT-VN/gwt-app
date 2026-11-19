@@ -330,3 +330,15 @@ test('sao-luu.sh: tar có bộ nhớ kênh + trạng thái, KHÔNG có .env/mcp.
   const j = JSON.parse(dong)
   assert.equal(j.ngay, '2026-11-16'); assert.ok(j.byte > 0); assert.equal(j.so_file, 9)
 })
+
+test('cai-launchd --chi không kèm nhãn (hoặc kèm cờ khác) thì thoát khác 0, không cài gì', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  for (const f of ['mac/cai-launchd.sh', 'admin/mac/cai-launchd.sh'])
+    for (const a of [['--in', '--chi'], ['--chi', '--in'], ['--chi']]) {
+      const r = spawnSync('zsh', [join(GOC, f), ...a], { encoding: 'utf8', env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'h-')) } })
+      assert.notEqual(r.status, 0, `${f} ${a.join(' ')}`)
+      assert.match(r.stderr, /--chi cần nhãn/)
+    }
+})
