@@ -897,3 +897,45 @@ test('taoTuyChon: prompt vượt tran_prompt_ky_tu (mặc định 120000) → t�
   assert.throws(() => taoTuyChon({ ...BO, tran_prompt_ky_tu: 4000 }, { repo: nho.repo, mkt: nho.mkt, home: nho.home, key: KEY }), /quá lớn/)
   assert.ok(taoTuyChon({ ...BO, tran_prompt_ky_tu: 50000 }, { repo: nho.repo, mkt: nho.mkt, home: nho.home, key: KEY }).systemPrompt.includes('A'.repeat(5000)))
 })
+
+// ---------- lưu ảnh vào ~/Bots/agent-<tên>/vao/<ngày VN>/ ----------
+test('ảnh: lưu đĩa vao/<ngày VN>/<id>-<i>.<ext> mode 600, dòng đường dẫn tuyệt đối thêm vào chữ, không lưu tệp không phải ảnh', async () => {
+  const d = dung()
+  const b = batDau(d)
+  const anh = (i, ct = 'image/png') => ({ id: String(i), url: `https://cdn.discordapp.com/a/${i}.png`, content_type: ct, size: 3, filename: `${i}.png` })
+  b.gw.tin({ id: 'M1', attachments: [anh(1), anh(2, 'application/pdf'), anh(3, 'image/jpeg')] })
+  await doi(() => b.fetch.tin().length === 1)
+  const dir = join(d.wd, 'vao', '2026-11-19')
+  assert.deepEqual(readdirSync(dir).sort(), ['M1-0.png', 'M1-1.jpg'])
+  assert.equal(statSync(join(dir, 'M1-0.png')).mode & 0o777, 0o600)
+  assert.deepEqual([...readFileSync(join(dir, 'M1-0.png'))], [1, 2, 3])
+  const nd = b.query.goi[0].tin.message.content
+  assert.equal(nd[0].text.split('\n').pop(), `Ảnh gửi kèm đã lưu (dùng làm đầu vào công cụ): ${join(dir, 'M1-0.png')}, ${join(dir, 'M1-1.jpg')}`)
+  assert.equal(nd.length, 3) // chữ + 2 ảnh base64 vẫn gửi
+})
+
+test('ảnh: không có ảnh → không tạo vao/, không thêm dòng', async () => {
+  const d = dung()
+  const b = batDau(d)
+  b.gw.tin()
+  await doi(() => b.fetch.tin().length === 1)
+  assert.ok(!existsSync(join(d.wd, 'vao')))
+  assert.ok(!b.query.goi[0].tin.message.content[0].text.includes('Ảnh gửi kèm'))
+})
+
+test('khởi động: xoá thư mục vao/ quá 7 ngày, giữ mới hơn, không đụng chỗ khác', async () => {
+  const d = dung()
+  for (const n of ['2026-11-10', '2026-11-11', '2026-11-12']) w(join(d.wd, 'vao', n, 'x.png'), 'x')
+  w(join(d.wd, 'khac', '2020-01-01', 'y.txt'), 'y')
+  const b = batDau(d)
+  await doi(() => !!b.gw.o)
+  assert.deepEqual(readdirSync(join(d.wd, 'vao')).sort(), ['2026-11-12'])
+  assert.ok(existsSync(join(d.wd, 'khac', '2020-01-01', 'y.txt')))
+})
+
+test('taoTuyChon: MCP_TOOL_TIMEOUT theo thoi_gian_luot_giay (mặc định 300s)', () => {
+  const d = dung()
+  const t = (a) => taoTuyChon(a, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY }).env.MCP_TOOL_TIMEOUT
+  assert.equal(t({ ...BO, thoi_gian_luot_giay: 1200 }), '1200000')
+  assert.equal(t(BO), '300000')
+})

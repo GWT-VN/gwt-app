@@ -6,7 +6,7 @@
 // Mã thoát: 0 dừng có chủ đích · 1 từ chối/thiếu cấu hình · 2 tên sai · 3 đã có bản đang chạy (api.lock) · 4 Gateway đóng hẳn.
 //   node chay/api/agent.mjs --duong <tên>   → in đường hiệu lực (api|phien), không mở Gateway, không đọc khoá.
 // Không bật plugin Discord (một token chỉ một kết nối Gateway); hook chặn tag + nhật ký là hàm JS, bản port của hooks/*.mjs.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync, unlinkSync, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync, unlinkSync, statSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, basename, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -178,6 +178,7 @@ export function taoTuyChon(a, { repo, mkt, home, key, ghi = ghiNhatKy }) {
     maxBudgetUsd: a.tran_chi_luot_usd ?? 0.5,
     env: { ...process.env, ANTHROPIC_API_KEY: key, CLAUDE_CONFIG_DIR: join(wd, '.claude-api'), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       BAP_REPO: repo, MKT_REPO: mkt, AGENT_TEN: ten,
+      MCP_TOOL_TIMEOUT: String((a.thoi_gian_luot_giay ?? 300) * 1000), // ms; công cụ MCP dài (chạy workflow) không bị cắt trước hạn lượt
       DISCORD_BOT_TOKEN: undefined, CLAUDE_CODE_OAUTH_TOKEN: undefined, ANTHROPIC_AUTH_TOKEN: undefined },
     hooks: {
       PreToolUse: [{ hooks: [chanTag], onFailure: 'block' }],
@@ -242,6 +243,13 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
   let loiApi = 0, loiLa = 0, dung = null, gw, xong // chuỗi lỗi phía API / không rõ; thành công hoặc lỗi phía người gửi đặt lại cả hai
   const ketThuc = new Promise((r) => { xong = r })
 
+  // Ảnh nhận vào lưu ở vao/<ngày VN>/ (công cụ MCP chỉ nhận đường dẫn dưới ~/Bots/agent-<tên>/); dọn thư mục quá 7 ngày khi khởi động.
+  const vao = join(wd, 'vao')
+  try {
+    const han = ngayVN(new Date(now().getTime() - 7 * 864e5))
+    for (const n of readdirSync(vao)) if (/^\d{4}-\d{2}-\d{2}$/.test(n) && n < han) rmSync(join(vao, n), { recursive: true, force: true })
+  } catch {} // chưa có vao/ thì thôi
+
   const docPhien = () => { try { return JSON.parse(readFileSync(fPhien, 'utf8')) } catch { return {} } }
   const ghiPhien = (k, v) => { const p = docPhien(); if (v) p[k] = v; else delete p[k]; writeFileSync(fPhien, JSON.stringify(p, null, 1)) }
   const guiChu = async (kenh, traLoi, chu, tep) => { for (const t of taoTinGui({ chu: che(chu, bimat), traLoi, tep })) await gui(kenh, t) }
@@ -286,19 +294,23 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
 
   async function luot(tin) {
     const k = tin.channel_id
-    const anh = []
-    for (const x of anhDuocDung(tin.attachments)) {
+    const anh = [], daLuu = []
+    for (const [i, x] of anhDuocDung(tin.attachments).entries()) {
       try {
         const r = await fetch(x.url)
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         const b = Buffer.from(await r.arrayBuffer())
         if (b.length > MB5) throw new Error('quá 5MB')
         anh.push({ type: 'image', source: { type: 'base64', media_type: x.media_type, data: b.toString('base64') } })
+        try {
+          const dir = join(vao, ngayVN(now())), f = join(dir, `${tin.id}-${i}.${x.media_type === 'image/jpeg' ? 'jpg' : x.media_type.slice(6)}`)
+          mkdirSync(dir, { recursive: true }); writeFileSync(f, b, { mode: 0o600 }); daLuu.push(f)
+        } catch (e) { ghiLog(`không lưu được ảnh tin ${tin.id}: ${e?.message ?? e}`) }
       } catch (e) { ghiLog(`bỏ ảnh ở tin ${tin.id}: ${e?.message ?? e}`) }
     }
     const nguoi = tin.member?.nick ?? tin.author.global_name ?? tin.author.username ?? '?'
     const tinVao = { type: 'user', parent_tool_use_id: null,
-      message: { role: 'user', content: [{ type: 'text', text: `[${nguoi} (${tin.author.id}) trong #${k}]: ${tin.content ?? ''}` }, ...anh] } }
+      message: { role: 'user', content: [{ type: 'text', text: `[${nguoi} (${tin.author.id}) trong #${k}]: ${tin.content ?? ''}${daLuu.length ? `\nẢnh gửi kèm đã lưu (dùng làm đầu vào công cụ): ${daLuu.join(', ')}` : ''}` }, ...anh] } }
     const cu = docPhien()[k]
     const dangResume = !!cu?.id
 
