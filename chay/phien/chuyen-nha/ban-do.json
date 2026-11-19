@@ -205,7 +205,7 @@
   },
   {
    "nhan": "com.gwt.agent.bo",
-   "dot": 5,
+   "dot": null,
    "ghi": true,
    "cai": "mac",
    "phien_tmux": [
@@ -219,7 +219,7 @@
   },
   {
    "nhan": "com.gwt.agent.nho",
-   "dot": 5,
+   "dot": null,
    "ghi": true,
    "cai": "mac",
    "phien_tmux": [

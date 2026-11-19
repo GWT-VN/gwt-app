@@ -3,8 +3,9 @@
 # (khuôn kenh/start-kenh.sh). Đừng chạy tay từ SSH (Keychain). Chỉ agent duong_chay="phien"; "dau" (api) không bao giờ là phiên Claude.
 #   zsh chay/phien/start-agent.sh <tên>
 TEN=$1
-[[ $TEN == [a-z]## ]] || { echo "dùng: start-agent.sh <tên agent>" >&2; exit 2 }
+[[ $TEN =~ ^[a-z]+$ ]] || { echo "dùng: start-agent.sh <tên agent>" >&2; exit 2 }
 REPO="${0:A:h:h:h}"
+source "$REPO/mac/env.sh"   # PATH có node trước mọi lệnh node (launchd chỉ có PATH tối thiểu)
 AG="$REPO/chay/phien/agent.mjs"
 DUONG=$(node -p "JSON.parse(require('fs').readFileSync('$REPO/agents/$TEN/agent.json','utf8')).duong_chay" 2>/dev/null)
 if [[ $DUONG != phien ]]; then
@@ -12,7 +13,6 @@ if [[ $DUONG != phien ]]; then
   echo "$(date '+%F %T') từ chối chạy agent $TEN: duong_chay=${DUONG:-?} (chỉ 'phien' chạy được phiên Claude)" | tee -a "$REPO/logs/agent-$TEN.log" >&2
   exit 1
 fi
-source "$REPO/mac/env.sh"
 STATE=$(node "$AG" state "$TEN") || exit 1
 # Plugin Discord ưu tiên biến môi trường thật hơn file .env → biến sót sẽ đè token/access của state riêng.
 unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE
