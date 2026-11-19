@@ -109,11 +109,11 @@ test('settings: Post hooks nhật ký có cho bo/nho, khớp Bắp, gắn AGENT_
   }
 })
 
-test('settings: bap sinh được, dau (đường api) từ chối rõ ràng', () => {
+test('settings: bap sinh được, duong_chay lạ bị từ chối rõ ràng', () => {
   const s = taoSettings(A.bap, bap)
   assert.deepEqual(s.permissions.deny, bap.permissions.deny)
   assert.ok(s.permissions.allow.includes(PL('reply')))
-  assert.throws(() => taoSettings(A.dau, bap), /api/)
+  assert.throws(() => taoSettings({ ...A.dau, duong_chay: 'xyz' }, bap), /xyz/)
 })
 
 test('docAgent: thiếu trường thì ném lỗi', () => {

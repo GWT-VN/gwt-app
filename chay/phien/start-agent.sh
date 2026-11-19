@@ -1,22 +1,23 @@
 #!/bin/zsh
 # Vòng lặp chạy phiên Claude của một agent Discord (Bơ, Nho…) BÊN TRONG tmux "agent-<tên>" do watchdog-agent.sh mở
-# (khuôn kenh/start-kenh.sh). Đừng chạy tay từ SSH (Keychain). Chỉ agent duong_chay="phien"; "dau" (api) không bao giờ là phiên Claude.
+# (khuôn kenh/start-kenh.sh). Đừng chạy tay từ SSH (Keychain). Chỉ chạy khi đường HIỆU LỰC là phien (duong_chay=phien, hoặc agent api đang lùi về phien).
 #   zsh chay/phien/start-agent.sh <tên>
 TEN=$1
 [[ $TEN =~ ^[a-z]+$ ]] || { echo "dùng: start-agent.sh <tên agent>" >&2; exit 2 }
 REPO="${0:A:h:h:h}"
 source "$REPO/mac/env.sh"   # PATH có node trước mọi lệnh node (launchd chỉ có PATH tối thiểu)
 AG="$REPO/chay/phien/agent.mjs"
+API="$REPO/chay/api/agent.mjs"   # `--duong <tên>` in đường hiệu lực (một nguồn sự thật cho watchdog + start-agent)
 # Nhà của Bơ/Dâu là GWT-Marketing-kit (agent.json local chỉ là con trỏ nha:"mkt"). Mặc định ~/Bots/GWT-Marketing-kit.
 export MKT_REPO="${MKT_REPO:-$HOME/Bots/GWT-Marketing-kit}"
 mkdir -p "$REPO/logs"
 LOI="$REPO/logs/.loi-$TEN"   # lỗi nạp nhà, xoá sau mỗi lần dùng
 rm -f "$LOI"
-# Con trỏ local có duong_chay (vd dau=api) thì từ chối ngay, không đụng nhà.
-DLOC=$(node -p "JSON.parse(require('fs').readFileSync('$REPO/agents/$TEN/agent.json','utf8')).duong_chay||''" 2>/dev/null)
-if [[ -n $DLOC ]]; then DUONG=$DLOC; else DUONG=$(node "$AG" duong "$TEN" 2>/dev/null); fi
+# Đường hiệu lực (file ~/Bots/agent-<tên>/duong rồi duong_chay) — chỉ chạy phiên khi nó là 'phien'. 'phien' cũng là đường lùi của agent duong_chay=api.
+# Không đọc được (thiếu MKT_REPO…) mà là agent ở nhà mkt: coi như phien để vòng lặp ghi lỗi + lùi nhịp, không chạy claude.
+DUONG=$(node "$API" --duong "$TEN" 2>/dev/null)
 if [[ -z $DUONG ]] && [[ $(node -p "JSON.parse(require('fs').readFileSync('$REPO/agents/$TEN/agent.json','utf8')).nha||''" 2>/dev/null) == mkt ]]; then
-  DUONG=phien   # chưa đọc được nhà (thiếu MKT_REPO…): để vòng lặp ghi lỗi + lùi nhịp, không chạy claude
+  DUONG=phien
 fi
 if [[ $DUONG != phien ]]; then
   mkdir -p "$REPO/logs"
@@ -33,7 +34,7 @@ while true; do
   # Nạp vai trò + luật từ nhà. Thiếu gì → ghi lỗi, lùi nhịp, KHÔNG chạy claude (không bao giờ chạy với chỉ dẫn cũ/dở).
   # Chép VÀO thư mục làm việc: import ra ngoài cwd bật hộp thoại duyệt → kẹt trong tmux.
   # Con trỏ local không có duong_chay: nhà mới đọc được ở vòng này → kiểm lại, không phiên nào ngoài 'phien' được chạy.
-  if DU=$(node "$AG" duong "$TEN" 2>/dev/null) && [[ $DU != phien ]]; then
+  if DU=$(node "$API" --duong "$TEN" 2>/dev/null) && [[ $DU != phien ]]; then
     echo "$(date '+%F %T') từ chối chạy agent $TEN: duong_chay=$DU (chỉ 'phien' chạy được phiên Claude)" | tee -a "$REPO/logs/agent-$TEN.log" >&2
     rm -f "$LOI" "$WD/CLAUDE.md"; rm -rf "$WD/rules" "$WD/doi.md"
     exit 1

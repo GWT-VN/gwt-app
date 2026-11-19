@@ -99,6 +99,7 @@ export function docEnv(f) {
 
 // Đường hiệu lực: ~/Bots/agent-<tên>/duong ("api" | "phien" | "phien|<YYYY-MM-DD hết hạn>"), không có/hết hạn/rác → duong_chay.
 export function docDuong(ten, duongChay, { home = process.env.HOME, now = new Date() } = {}) {
+  if (duongChay !== 'api' && duongChay !== 'phien') return duongChay // giá trị lạ: không file duong nào cứu được → người gọi từ chối
   let s
   try { s = readFileSync(join(home, 'Bots', `agent-${ten}`, 'duong'), 'utf8').trim() } catch { return duongChay }
   if (s === 'api') return 'api'
