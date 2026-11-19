@@ -59,12 +59,71 @@ test('mất ACK → đóng + nối lại sau 5s, lần sau 10s', async (t) => {
   await cho(1); assert.equal(ws.length, 3)
 })
 
-test('op 7 và op 9 → nối lại', async (t) => {
-  const { ws, hello, cho } = moi(t)
+const READY = { op: 0, t: 'READY', s: 1, d: { session_id: 'sess-1', resume_gateway_url: 'wss://resume.discord.gg' } }
+
+test('chưa có phiên: op 7 → nối lại ngay, vẫn Identify', (t) => {
+  const { ws, hello } = moi(t)
   hello(); ws[0].den({ op: 7 })
+  assert.equal(ws.length, 2); assert.equal(ws[1].url, 'wss://gateway.discord.gg/?v=10&encoding=json')
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.equal(ws[1].gui[0].op, 2)
+})
+
+test('READY rồi op 7 → nối NGAY resume url, gửi op 6 với seq mới nhất (không Identify)', (t) => {
+  const { ws, hello } = moi(t)
+  hello(); ws[0].den(READY); ws[0].den({ op: 0, t: 'MESSAGE_CREATE', s: 5, d: {} })
+  ws[0].den({ op: 7 })
+  assert.equal(ws.length, 2); assert.equal(ws[0].dong, true)
+  assert.equal(ws[1].url, 'wss://resume.discord.gg/?v=10&encoding=json')
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.deepEqual(ws[1].gui, [{ op: 6, d: { token: 'tok-gia', session_id: 'sess-1', seq: 5 } }])
+})
+
+test('RESUMED → onDispatch bình thường', (t) => {
+  const { ws, dis, hello } = moi(t)
+  hello(); ws[0].den(READY); ws[0].den({ op: 7 })
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } }); ws[1].den({ op: 0, t: 'RESUMED', s: 2, d: {} })
+  assert.deepEqual(dis.at(-1), ['RESUMED', {}])
+})
+
+test('mất ACK sau READY → nối lại (backoff 5s) bằng Resume', async (t) => {
+  const { ws, cho } = moi(t)
+  ws[0].den({ op: 10, d: { heartbeat_interval: 1000 } }); ws[0].den(READY)
+  await cho(500); await cho(1000)
   await cho(5000); assert.equal(ws.length, 2)
-  ws[1].den({ op: 9, d: false })
-  await cho(10_000); assert.equal(ws.length, 3)
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.equal(ws[1].gui[0].op, 6); assert.equal(ws[1].gui[0].d.seq, 1)
+})
+
+test('đóng mã thường (1006) sau READY → Resume', async (t) => {
+  const { ws, hello, cho } = moi(t)
+  hello(); ws[0].den(READY); ws[0].onclose({ code: 1006 })
+  await cho(5000); ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.equal(ws[1].gui[0].op, 6)
+})
+
+test('op 9 d=false → bỏ phiên, chờ 1–5s rồi Identify trên gateway gốc', async (t) => {
+  const { ws, hello, cho } = moi(t)
+  hello(); ws[0].den(READY); ws[0].den({ op: 9, d: false })
+  await cho(999); assert.equal(ws.length, 1)
+  await cho(4001); assert.equal(ws.length, 2)
+  assert.equal(ws[1].url, 'wss://gateway.discord.gg/?v=10&encoding=json')
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.equal(ws[1].gui[0].op, 2)
+})
+
+test('op 9 d=true → Resume', (t) => {
+  const { ws, hello } = moi(t)
+  hello(); ws[0].den(READY); ws[0].den({ op: 9, d: true })
+  assert.equal(ws.length, 2); assert.equal(ws[1].url, 'wss://resume.discord.gg/?v=10&encoding=json')
+  ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } }); assert.equal(ws[1].gui[0].op, 6)
+})
+
+test('đóng 4007 (seq sai) → bỏ phiên, Identify lại', async (t) => {
+  const { ws, hello, cho } = moi(t)
+  hello(); ws[0].den(READY); ws[0].onclose({ code: 4007 })
+  await cho(5000); ws[1].den({ op: 10, d: { heartbeat_interval: 1e9 } })
+  assert.equal(ws[1].gui[0].op, 2)
 })
 
 test('kết nối sống > 5 phút rồi đứt → hạn chờ về 5s', async (t) => {
@@ -82,6 +141,21 @@ test('đóng 4004 → không nối lại, log lỗi', async (t) => {
   hello(); ws[0].onclose({ code: 4004 })
   await cho(600_000); assert.equal(ws.length, 1)
   assert.match(log.join('\n'), /4004/)
+})
+
+for (const ma of [4010, 4011, 4012, 4013, 4014]) {
+  test(`đóng ${ma} → không nối lại, log lỗi`, async (t) => {
+    const { ws, log, hello, cho } = moi(t)
+    hello(); ws[0].onclose({ code: ma })
+    await cho(600_000); assert.equal(ws.length, 1); assert.match(log.join('\n'), new RegExp(String(ma)))
+  })
+}
+
+test('dung() huỷ hẹn nối lại đang chờ', async (t) => {
+  const { ws, g, hello, cho } = moi(t)
+  hello(); ws[0].onclose({ code: 1006 })   // hẹn nối lại sau 5s
+  g.dung()
+  await cho(600_000); assert.equal(ws.length, 1)
 })
 
 test('dung() → đóng và không nối lại nữa', async (t) => {

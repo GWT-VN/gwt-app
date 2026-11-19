@@ -97,3 +97,18 @@ test('taoTinGui: chữ rỗng + có tệp → một phần chỉ tệp; rỗng k
   assert.equal(taoTinGui({ chu: '', tep: [{ name: 'x' }] }).length, 1)
   assert.deepEqual(taoTinGui({ chu: '  ' }), [])
 })
+
+test('xetTin: tin hệ thống (type ≠ 0/19) và webhook → bỏ; type 0 và 19 (reply) → nhận', () => {
+  const t = tin({ content: 'Bơ ơi' })
+  assert.equal(xetTin({ ...t, type: 0 }, accBo, BO), true)
+  assert.equal(xetTin({ ...t, type: 19 }, accBo, BO), true)
+  for (const type of [6, 7, 8, 21]) assert.equal(xetTin({ ...t, type }, accBo, BO), false)
+  assert.equal(xetTin({ ...t, webhook_id: '55' }, accBo, BO), false)
+})
+
+test('taoTinGui: không cắt đôi emoji (cặp surrogate) khi chia phần', () => {
+  const p = taoTinGui({ chu: 'a' + '😀'.repeat(1500) })   // 3001 đơn vị UTF-16; mốc 2000 rơi giữa một emoji
+  assert.ok(p.length >= 2)
+  for (const x of p) { assert.ok(x.content.length <= 2000); assert.doesNotMatch(x.content, /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/) }
+  assert.equal(p.map((x) => x.content).join(''), 'a' + '😀'.repeat(1500))
+})
