@@ -54,7 +54,7 @@ export function dangKy(s, { khach, kenhCha, chatId }) {
   s.registerTool('quang_cao', { description: 'Quảng cáo Shopee GWT: số dư, chi phí / doanh thu / đơn / ROAS của N ngày gần nhất (mặc định 7, tối đa 30), chiến dịch tốn nhất, sản phẩm Shopee gợi ý chạy. ' +
     'Có item_id → gợi ý từ khoá cho sản phẩm đó (lượt tìm, giá thầu). CHỈ ĐỌC — không tạo/sửa chiến dịch.',
     inputSchema: { chat_id: chatId, so_ngay: z.number().int().min(1).max(30).optional(), item_id: z.number().int().optional() } }, async ({ chat_id, so_ngay, item_id }) => {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem quảng cáo Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem quảng cáo Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
     try {
       if (item_id) return chu(vietTuKhoa((await khach.goi('/api/v2/ads/get_recommended_keyword_list', { query: { item_id, input_keyword: '' } })).response))
       return chu(vietQuangCao(await docQuangCao(khach, { soNgay: so_ngay ?? 7 })))

@@ -32,7 +32,7 @@ test('tin của bot / tin cũ hơn 10 phút → không chuyển', async () => {
   assert.equal(t.dang.length, 0)
 })
 
-test('[review #3] kênh ngoài #e-com/#ai/#bắp-mkt → không chuyển; cùng một tin chuyển 2 lần → chặn; tổng > 10/giờ → chặn', async () => {
+test('[review #3] kênh ngoài #e-com/#ai-team/#bắp-team → không chuyển; cùng một tin chuyển 2 lần → chặn; tổng > 10/giờ → chặn', async () => {
   const t = moi()
   assert.equal((await t.goi(LAN, { kenh: '1506844985436274808' })).isError, true)
   const id = SF(NOW - 30e3)

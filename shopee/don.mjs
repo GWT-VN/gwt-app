@@ -1,5 +1,5 @@
 // Tra đơn Shopee (CHỈ ĐỌC): tra_don, don_can_xu_ly. Trợ lý ERP (tro-ly/mcp.mjs) dùng lại xuLyTraDon/xuLyCanXuLy với `duoc` tiêm vào.
-// chat_id ngoài #e-com/#ai/#bắp-mkt → từ chối, KHÔNG gọi Shopee. Với lệnh ĐỌC đây KHÔNG phải rào cứng (Claude tự khai
+// chat_id ngoài #e-com/#ai-team/#bắp-team → từ chối, KHÔNG gọi Shopee. Với lệnh ĐỌC đây KHÔNG phải rào cứng (Claude tự khai
 // chat_id) — đã chấp nhận: người cố "dụ" Bắp moi được trạng thái đơn, không có thông tin khách. Thông tin người nhận chỉ
 // có trong PHIẾU VẬN ĐƠN, đi qua rào cứng của duyet.mjs (người có quyền + Reply xác nhận) — spec 2026-10-06.
 import { z } from 'zod'

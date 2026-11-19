@@ -1,4 +1,4 @@
-// node --test shopee/dinh-ky.test.mjs : cảnh báo tồn kho + báo cáo tuần tự động (Dũng chốt 2026-10-06, đăng #bắp-mkt để thử).
+// node --test shopee/dinh-ky.test.mjs : cảnh báo tồn kho + báo cáo tuần tự động (Dũng chốt 2026-10-06, đăng #bắp-team để thử).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chonTon, vietTon, tuanTruoc, soKy, vietTuan, chayTon, chayTuan, KENH_DICH } from './dinh-ky.mjs'
@@ -85,7 +85,7 @@ test('báo cáo tuần: thêm mục sức khoẻ + quảng cáo, mục lỗi bá
   assert.equal(r.ok, true); assert.equal(da[1], 'SK OK'); assert.match(da[2], /⚠️ Quảng cáo tuần chưa đọc được: ads lỗi/)
 })
 
-// Giá ngày sale (sổ yêu cầu tính năng 26/10): chỉ số đọc trực tiếp từ Shopee, đăng #bắp-mkt.
+// Giá ngày sale (sổ yêu cầu tính năng 26/10): chỉ số đọc trực tiếp từ Shopee, đăng #bắp-team.
 import { laNgaySale, chonMay, vietGia, chayGia, MAY_SALE } from './dinh-ky.mjs'
 const vn = (y, m, d, h = 0, mi = 0) => Date.UTC(y, m - 1, d, h - 7, mi) // giờ VN → ms
 test('laNgaySale: ngày đôi + ngày 15 + ngày 25, tính theo giờ VN ở cả hai mép ngày', () => {

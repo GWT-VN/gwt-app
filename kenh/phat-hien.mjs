@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const KENH_BAO = '1484058295806459914' // #ai
+export const KENH_BAO = '1484058295806459914' // #ai-team
 // ponytail: trần 4 phiên vì chưa đo RAM mỗi phiên (claude + bun + node MCP) trên Mac mini (S4). Cần nhiều kênh hơn → chuyển
 // sang 1 listener + `claude -p --resume` theo kênh như tro-ly/, thay vì nâng trần mù.
 export const TRAN_KENH = 4

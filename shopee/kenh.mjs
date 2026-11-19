@@ -3,8 +3,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 // Kênh được dùng lệnh Shopee của Bắp (tra đơn + sửa shop). Tách riêng để mọi tính năng dùng chung một danh sách.
-// #bắp-mkt thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, cần test tra đơn) — ai được thêm vào kênh là tra được đơn.
-export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914', '1556863437219430491']) // #e-com, #ai, #bắp-mkt
+// #bắp-team thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, cần test tra đơn) — ai được thêm vào kênh là tra được đơn.
+export const KENH_DUOC_TRA = new Set(['1484059123959205948', '1484058295806459914', '1556863437219430491']) // #e-com, #ai-team, #bắp-team
 
 // Thread của Discord có chat_id RIÊNG → xét kênh cha (kenhCha do bên gọi truyền, có cache). Không hỏi được → từ chối.
 export async function duocTra(chatId, kenhCha) {
@@ -15,7 +15,7 @@ export async function duocTra(chatId, kenhCha) {
 }
 
 // Thread của Discord có chat_id RIÊNG; plugin xét quyền theo kênh CHA nhưng truyền id thread (review 2026-10-05).
-// Không phải #e-com/#ai thì hỏi Discord kênh cha (có cache); không hỏi được thì từ chối (an toàn).
+// Không phải #e-com/#ai-team thì hỏi Discord kênh cha (có cache); không hỏi được thì từ chối (an toàn).
 const _cha = new Map()
 export async function kenhChaMacDinh(id) {
   if (_cha.has(id)) return _cha.get(id)

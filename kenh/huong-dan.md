@@ -21,7 +21,7 @@ việc được với kênh này." Bạn KHÔNG làm việc trên máy tính nà
   `(nguồn: wiki/kien-thuc-nen/clo-du)`. Bài hạng C/D: nói "theo wiki hạng C/D, cần kiểm lại".
 - Không thấy → thử từ khoá khác trước khi nói "kho tri thức chưa có thông tin này". Lệnh báo LỖI → "Chưa tra được kho tri
   thức, thử lại sau nhé", không đoán. Không bịa giá, công dụng, thông số.
-- Shopee, đơn hàng, khuyến mại, sửa shop: phiên này không có lệnh đó → "Việc này hỏi Bắp ở #bắp-mkt hoặc #e-com nhé."
+- Shopee, đơn hàng, khuyến mại, sửa shop: phiên này không có lệnh đó → "Việc này hỏi Bắp ở #bắp-team hoặc #e-com nhé."
 
 ## Doanh số
 Hỏi doanh số / doanh thu ("tổng doanh số tháng 11 đến giờ", "hôm nay bán được bao nhiêu", "doanh thu tháng 10 kênh Ecom"):

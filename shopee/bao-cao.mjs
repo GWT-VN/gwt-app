@@ -127,7 +127,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
   }
 
   async function baoCao({ chat_id, message_id, tu_thang, den_thang }) {
-    if (!(await kenhOk(chat_id))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await kenhOk(chat_id))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
     const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
     try {
       const coTaiChinh = await taiChinhOk(chat_id, message_id)
@@ -166,7 +166,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
   // Xuất .xlsx: sheet "Đơn hàng" (1 dòng / mặt hàng; tiền theo ĐƠN chỉ ở dòng đầu để cộng cột không đếm trùng) +
   // "Tổng hợp tháng". Cột tiền (thực nhận, phí, Shopee bù) chỉ khi người yêu cầu có quyền. File + thẻ {kênh, 30 phút}.
   async function xuatDon({ chat_id, message_id, tu_thang, den_thang }) {
-    if (!(await kenhOk(chat_id))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await kenhOk(chat_id))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
     const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
     try {
       const coTaiChinh = await taiChinhOk(chat_id, message_id)
