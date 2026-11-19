@@ -78,13 +78,15 @@ test('watchdog-agent: has-session "=agent-$TEN", tên không bắt đầu bằng
   assert.doesNotMatch(DOG, /\t/)
 })
 
-test('cai-launchd: com.gwt.agent.bo/nho có trong cả hai vòng for n và --chi', () => {
+test('cai-launchd: com.gwt.agent.bo/nho/dau có trong cả hai vòng for n và --chi', () => {
   const cai = doc('mac/cai-launchd.sh')
   const vong = cai.match(/^for n in .*; do$/gm)
   assert.equal(vong.length, 2)
-  for (const v of vong) for (const t of ['bo', 'nho']) assert.ok(v.includes(`com.gwt.agent.${t}`), `${t} thiếu trong ${v.slice(0, 40)}`)
+  for (const v of vong) for (const t of ['bo', 'nho', 'dau']) assert.ok(v.includes(`com.gwt.agent.${t}`), `${t} thiếu trong ${v.slice(0, 40)}`)
   assert.match(cai, /viet com\.gwt\.agent\.bo\s+600 true /)
   assert.match(cai, /viet com\.gwt\.agent\.nho\s+600 true /)
+  assert.match(cai, /viet com\.gwt\.agent\.dau\s+600 true /)
+  assert.match(cai, /com\.gwt\.agent\.\(bo\|nho\|dau\)/) // regex --chi
 })
 
 test('cai-launchd --in --chi com.gwt.agent.bo: plist gọi watchdog-agent.sh bo, đúng một nhãn', () => {
@@ -94,6 +96,19 @@ test('cai-launchd --in --chi com.gwt.agent.bo: plist gọi watchdog-agent.sh bo,
   assert.match(out, /<key>StartInterval<\/key><integer>600<\/integer>/)
   assert.match(out, /<key>RunAtLoad<\/key><true\/>/)
   assert.equal((out.match(/<key>Label<\/key>/g) ?? []).length, 1)
+})
+
+test('cai-launchd --in --chi com.gwt.agent.dau: đúng một plist gọi watchdog-agent.sh dau', () => {
+  const out = execFileSync('zsh', [join(GOC, 'mac/cai-launchd.sh'), '--in', '--chi', 'com.gwt.agent.dau'], { encoding: 'utf8' })
+  assert.equal((out.match(/<plist /g) ?? []).length, 1)
+  assert.match(out, /<key>Label<\/key><string>com\.gwt\.agent\.dau<\/string>/)
+  assert.match(out, /chay\/phien\/watchdog-agent\.sh<\/string>\s*<string>dau<\/string>/)
+  assert.match(out, /<key>StartInterval<\/key><integer>600<\/integer>/)
+})
+
+test('ban-do.json: com.gwt.agent.dau có dot null như bo/nho', () => {
+  const j = JSON.parse(doc('chay/phien/chuyen-nha/ban-do.json')).jobs.find((x) => x.nhan === 'com.gwt.agent.dau')
+  assert.ok(j); assert.equal(j.dot, null); assert.deepEqual(j.phien_tmux, ['agent-dau'])
 })
 
 // ---- chạy thật bằng zsh trong repo giả (env.sh giả đặt PATH về thư mục stub; HOME tạm) ----

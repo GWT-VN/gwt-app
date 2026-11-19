@@ -232,6 +232,20 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.agent.dau",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-dau"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh dau( |$)",
+    "chay/phien/start-agent\\.sh dau( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.troly",
    "dot": 5,
    "ghi": true,
