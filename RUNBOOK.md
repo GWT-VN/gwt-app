@@ -453,3 +453,21 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   ngày các ghi chú bot đã ghi 09/11. Bot thấy `bot_dong_bo_cts20_phien_ban()` = 3 mới gửi ghi chú dạng { noi_dung, ngay }.
 - Dòng thêm vào ô "Hướng xử lý" đặt đúng chỗ theo ngày ("dd/mm", thêm "/yyyy" khi khác năm báo lỗi). Sắp lại tay một lần:
   `node admin/ticket/sheet-cts20.mjs sap-xep-huong <serial…> [--thu] --sao <file sao lưu>` (chỉ đổi chỗ dòng, không đổi chữ).
+
+## Đội agent — Bơ Marketing, Nho Trợ lý (từ 2026-11-19) — kế hoạch gwt-app `docs/rework/2026-11-19-gwt-agent-team-plan-doi-4-agent.md`
+
+- Mỗi agent một bot Discord, một phiên Claude Code trong tmux `agent-<tên>`, do launchd `com.gwt.agent.<tên>` (watchdog 600 giây,
+  `chay/phien/watchdog-agent.sh`) giữ sống; vòng chạy `chay/phien/start-agent.sh <tên>` (giãn chờ như kênh riêng).
+  Định nghĩa: `agents/<tên>/agent.json` + `vai-tro.md` + `agents/doi.md`; cấu hình phiên sinh bằng `chay/phien/agent.mjs`.
+- Bot: token ở `~/.claude/channels/<tên>/.env` (anh Dũng tự dán), quyền kênh ở `~/.claude/channels/<tên>/access.json`
+  (chỉ #bắp-mkt `1556863437219430491`, `requireMention: true` — Bơ, Nho chỉ trả lời khi được gọi thẳng tên).
+- Thư mục làm việc `~/Bots/agent-<tên>` (nhớ, tasklist của agent). Thư mục mới phải được duyệt "tin tưởng" một lần, nếu không
+  `start-agent.sh` ghi `CHƯA TRUST` vào `logs/agent-<tên>.log` và không chạy. Kiểm: `node chay/phien/agent.mjs da-trust <tên>`.
+- KHÔNG có trong bản đồ chuyển nhà (`ban-do.json` `"dot": null`): cài bằng tay `zsh mac/cai-launchd.sh --chi com.gwt.agent.<tên>`.
+- Tắt: `launchctl bootout gui/$(id -u)/com.gwt.agent.<tên>` rồi `tmux kill-session -t =agent-<tên>`.
+- Kiểm sống: `tmux ls | grep '^agent-'`; `logs/watchdog-agent.log` không có dòng `KẸT`; mỗi bot đúng một tiến trình `bun`
+  mang `DISCORD_STATE_DIR` của nó.
+- Nhật ký công cụ chung `logs/cong-cu-<ngày>.jsonl`, dòng của agent có thêm `"agent": "<tên>"`.
+- #bắp-mkt (QĐ2, Dũng chốt 19/11): Bắp vẫn tự trả lời tin không gọi ai; tin gọi Bơ/Nho/Dâu thì Bắp im (luật trong `CLAUDE.md`).
+  Thấy Bắp hay chen → làm chặn cứng (chưa có).
+- Dâu Designer chạy bằng API OpenAI, KHÔNG phải phiên Claude (`start-agent.sh dau` từ chối).
