@@ -867,3 +867,33 @@ test('psThat: dòng lệnh thật; ps thoát 1 (không có pid) → ""; ps khôn
   assert.equal(psThat(1, () => { throw Object.assign(new Error('x'), { status: 1 }) }), '')
   assert.equal(psThat(1, () => { throw Object.assign(new Error('spawn ps ENOENT'), { code: 'ENOENT' }) }), null)
 })
+
+// ---- kỹ năng .claude/skills/… trong systemPrompt + trần kích thước ----
+test('taoTuyChon: @.claude/skills/x/SKILL.md vào systemPrompt dưới tiêu đề đường dẫn tương đối, sau luật, trước doi.md', () => {
+  const d = dung()
+  w(join(d.mkt, '.claude/skills/x/SKILL.md'), 'QUY TRÌNH X\n')
+  w(join(d.mkt, 'agents/bo/vai-tro.md'), '# Bơ Marketing\nEm là Bơ.\n\n@rules/giong-van/README.md\n@.claude/skills/x/SKILL.md\n@doi.md\n')
+  const s = taoTuyChon(BO, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY }).systemPrompt
+  const l = s.indexOf('# rules/giong-van/README.md'), k = s.indexOf('# .claude/skills/x/SKILL.md\n\nQUY TRÌNH X'), doiMd = s.indexOf('Nội quy đội')
+  assert.ok(l > 0 && l < k && k < doiMd, s)
+  assert.doesNotMatch(s, /^@/m)
+})
+
+test('taoTuyChon: kỹ năng .. / không phải .md → lỗi, không tạo prompt', () => {
+  const d = dung()
+  for (const dong of ['@.claude/skills/../../secret.md', '@.claude/skills/x/run.sh']) {
+    w(join(d.mkt, 'secret.md'), 's'); w(join(d.mkt, '.claude/skills/x/run.sh'), 'echo')
+    w(join(d.mkt, 'agents/bo/vai-tro.md'), `# Bơ\n${dong}\n`)
+    assert.throws(() => taoTuyChon(BO, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY }), /không hợp lệ|\.md/)
+  }
+})
+
+test('taoTuyChon: prompt vượt tran_prompt_ky_tu (mặc định 120000) → từ chối với dòng log rõ, không cắt', () => {
+  const d = dung()
+  w(join(d.mkt, 'rules/ad-compliance-vn.md'), 'A'.repeat(120001))
+  assert.throws(() => taoTuyChon(BO, { repo: d.repo, mkt: d.mkt, home: d.home, key: KEY }), /system prompt.*quá lớn.*tran_prompt_ky_tu/)
+  const nho = dung()
+  w(join(nho.mkt, 'rules/ad-compliance-vn.md'), 'A'.repeat(5000))
+  assert.throws(() => taoTuyChon({ ...BO, tran_prompt_ky_tu: 4000 }, { repo: nho.repo, mkt: nho.mkt, home: nho.home, key: KEY }), /quá lớn/)
+  assert.ok(taoTuyChon({ ...BO, tran_prompt_ky_tu: 50000 }, { repo: nho.repo, mkt: nho.mkt, home: nho.home, key: KEY }).systemPrompt.includes('A'.repeat(5000)))
+})

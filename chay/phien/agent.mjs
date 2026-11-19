@@ -73,14 +73,16 @@ export function taoMcp(a, repo, home, mkt = mktMacDinh()) {
 
 export const trongNha = (nha, f) => { const g = realpathSync(nha); const r = realpathSync(f); return r.startsWith(g + sep) }
 
-// Các dòng "@rules/…md" trong vai-tro.md → đường dẫn tương đối từ gốc repo nhà (có thể lồng nhau).
+// Các dòng "@rules/…" và "@.claude/skills/….md" (kỹ năng = playbook) trong vai-tro.md → đường dẫn tương đối từ gốc repo nhà (có thể lồng nhau).
+// Kỹ năng chỉ nhận file .md. @-dòng khác (vd @doi.md) không phải luật/kỹ năng: bỏ qua, không nạp.
 export function luatCuaAgent(ten, nha) {
   const vt = join(nha, 'agents', ten, 'vai-tro.md')
   if (!existsSync(vt)) throw new Error(`thiếu ${vt}`)
   const ra = []
-  for (const m of readFileSync(vt, 'utf8').matchAll(/^@(rules\/\S+)\s*$/gm)) {
+  for (const m of readFileSync(vt, 'utf8').matchAll(/^@((?:rules|\.claude\/skills)\/\S+)\s*$/gm)) {
     const p = normalize(m[1])
-    if (!p.startsWith('rules/') || m[1].split('/').includes('..')) throw new Error(`luật không hợp lệ trong vai-tro.md của ${ten}: ${m[1]}`)
+    if (!/^(rules|\.claude\/skills)\//.test(p) || m[1].split('/').includes('..')) throw new Error(`luật không hợp lệ trong vai-tro.md của ${ten}: ${m[1]}`)
+    if (p.startsWith('.claude/') && !p.endsWith('.md')) throw new Error(`kỹ năng chỉ nhận file .md: ${m[1]} (agent ${ten})`)
     if (!existsSync(join(nha, p))) throw new Error(`thiếu file luật ${join(nha, p)} (agent ${ten})`)
     if (!trongNha(nha, join(nha, p))) throw new Error(`file luật trỏ ra ngoài repo nhà: ${m[1]} (agent ${ten})`)
     ra.push(p)

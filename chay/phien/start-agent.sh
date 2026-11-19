@@ -36,7 +36,7 @@ while true; do
   # Con trỏ local không có duong_chay: nhà mới đọc được ở vòng này → kiểm lại, không phiên nào ngoài 'phien' được chạy.
   if DU=$(node "$API" --duong "$TEN" 2>/dev/null) && [[ $DU != phien ]]; then
     echo "$(date '+%F %T') từ chối chạy agent $TEN: duong_chay=$DU (chỉ 'phien' chạy được phiên Claude)" | tee -a "$REPO/logs/agent-$TEN.log" >&2
-    rm -f "$LOI" "$WD/CLAUDE.md"; rm -rf "$WD/rules" "$WD/doi.md"
+    rm -f "$LOI" "$WD/CLAUDE.md"; rm -rf "$WD/rules" "$WD/.claude/skills" "$WD/doi.md"
     exit 1
   fi
   # Agent api không có mcp/cho_phep (vd Dâu) không có đường lùi phiên: báo to rồi thoát, đừng lặp mỗi 60s.
@@ -45,7 +45,7 @@ while true; do
     echo "$(date '+%F %T') agent $TEN chưa có cấu hình phiên — không lùi được" | tee -a "$REPO/logs/agent-$TEN.log" >&2
     exit 1
   fi
-  rm -rf "$WD/CLAUDE.md" "$WD/rules" "$WD/doi.md"   # luật bỏ ở nhà thì không còn sót ở đây
+  rm -rf "$WD/CLAUDE.md" "$WD/rules" "$WD/.claude/skills" "$WD/doi.md"   # luật/kỹ năng bỏ ở nhà thì không còn sót ở đây
   if NHA=$(node "$AG" nha "$TEN" 2>"$LOI") && VT=$(node "$AG" vai-tro "$TEN" 2>"$LOI") && LUAT=$(node "$AG" luat "$TEN" 2>"$LOI") \
      && cp "$REPO/agents/doi.md" "$WD/doi.md" 2>"$LOI"; then
     ok=1
@@ -57,7 +57,7 @@ while true; do
   fi
   if [[ ! -f $WD/CLAUDE.md ]]; then
     echo "$(date '+%F %T') LỖI nạp chỉ dẫn agent $TEN từ nhà: $(cat "$LOI") — không chạy claude" >> "$REPO/logs/agent-$TEN.log"
-    rm -f "$LOI"; rm -rf "$WD/CLAUDE.md" "$WD/rules" "$WD/doi.md"
+    rm -f "$LOI"; rm -rf "$WD/CLAUDE.md" "$WD/rules" "$WD/.claude/skills" "$WD/doi.md"
     sleep $cho
     (( cho = cho * 2 > 3600 ? 3600 : cho * 2 ))
     continue
