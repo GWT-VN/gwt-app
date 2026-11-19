@@ -68,7 +68,7 @@ export function taoDuyet({ discord, kenhCha, thaoTac, kho = khoFile(), nhatKy: n
   const nhatKy = (e) => { try { nhatKyGoc(e) } catch {} } // ghi nhật ký lỗi không được biến lần ghi thành công thành "thất bại" (M7)
   // ── Rào người + kênh: đọc lại tin yêu cầu từ Discord, KHÔNG tin lời Claude khai ─────────────────────────────────
   async function nguoiYeuCau(chat_id, message_id) {
-    if (!(await duocTra(chat_id, kenhCha))) return { loi: 'Chỉ sửa shop ở #e-com, #ai hoặc #bắp-mkt.' }
+    if (!(await duocTra(chat_id, kenhCha))) return { loi: 'Chỉ sửa shop ở #e-com, #ai-team hoặc #bắp-team.' }
     if (now() - thoiGianSnowflake(message_id) > TUOI_YEU_CAU_MS) return { loi: 'Tin yêu cầu đã quá 10 phút — nhờ người hỏi nhắn lại yêu cầu.' }
     // Tin tag Bắp ở kênh chính, Bắp trả lời trong thread → tin yêu cầu nằm ở kênh CHA của chat_id (M10).
     let m = await discord.layTin(String(chat_id), String(message_id))

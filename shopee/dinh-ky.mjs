@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Việc định kỳ Shopee của Bắp (Dũng chốt 2026-10-06; giai đoạn thử đăng vào #bắp-mkt):
+// Việc định kỳ Shopee của Bắp (Dũng chốt 2026-10-06; giai đoạn thử đăng vào #bắp-team):
 //   node shopee/dinh-ky.mjs ton  [--dry]   cảnh báo tồn kho + sức khoẻ shop (chỉ cái mới) — launchd com.gwt.bap.ton, 8:00 mỗi ngày
 //   node shopee/dinh-ky.mjs tuan [--dry]   báo cáo tuần trước + sức khoẻ shop + quảng cáo — launchd com.gwt.bap.tuan, 8:00 thứ Hai
 //   node shopee/dinh-ky.mjs gia  [--dry]   giá Shopee 4 máy vào ngày sale (ngày thường không đăng; --dry bỏ qua kiểm ngày) — launchd com.gwt.bap.gia
@@ -13,7 +13,7 @@ import { boDau } from './duyet.mjs'
 import { docSucKhoe, vietSucKhoe, canhBaoMoi, chuThe } from './suc-khoe.mjs'
 import { docQuangCao, vietQuangCao } from './quang-cao.mjs'
 
-// Giai đoạn thử: #bắp-mkt. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
+// Giai đoạn thử: #bắp-team. Chạy ổn rồi chuyển sang #e-com thì ĐỔI KENH_DICH và đặt TAI_CHINH_TUAN = false
 // (#e-com nhiều người; số thực nhận/phí chỉ dành cho 3 người — xem danh sách người sửa trong quyen.mjs).
 // 06/11/2026 Hiệp chốt: mọi bot chạy thật, đúng kênh → #e-com, ẩn số thực nhận/phí trong báo cáo tuần.
 export const KENH_DICH = '1484059123959205948'

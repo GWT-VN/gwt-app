@@ -78,7 +78,7 @@ export function canhBaoMoi(sk, cu = {}) {
 export function dangKy(s, { khach, kenhCha, chatId }) {
   s.registerTool('suc_khoe_shop', { description: 'Sức khoẻ shop Shopee GWT: chỉ số Shopee chấm (giao trễ, huỷ, phản hồi chat…) so với ngưỡng, điểm phạt, đơn đang tính giao trễ. CHỈ ĐỌC.',
     inputSchema: { chat_id: chatId } }, async ({ chat_id }) => {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem sức khoẻ shop ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem sức khoẻ shop ở #e-com, #ai-team hoặc #bắp-team.', true)
     try { return chu(vietSucKhoe(await docSucKhoe(khach))) } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}`, true) }
   })
 }

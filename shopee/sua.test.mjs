@@ -71,7 +71,7 @@ test('đề xuất từ người KHÔNG có quyền → từ chối, không lưu
   const r = await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'gia', item_id: 1, gia: 5990000 } })
   assert.equal(r.isError, true); assert.match(r.content[0].text, /không có quyền/); assert.deepEqual(t.luu(), {})
 })
-test('kênh ngoài #e-com/#ai/#bắp-mkt → từ chối', async () => {
+test('kênh ngoài #e-com/#ai-team/#bắp-team → từ chối', async () => {
   const t = dung({ tin: { [`${TRAINING}/${YC}`]: tinNguoi(YC, DUNG, 'x') } })
   assert.equal((await t.s.deXuat({ chat_id: TRAINING, message_id: YC, thao_tac: { loai: 'gia', item_id: 1, gia: 1 } })).isError, true)
 })

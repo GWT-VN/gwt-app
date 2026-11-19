@@ -35,7 +35,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - **Không** dùng `--strict-mcp-config`: tắt luôn plugin Discord.
 - **Không** thêm WebFetch.
 - Wiki ERP: BẬT từ 2026-09-30 theo quyết định chủ dự án (đè đề xuất Q2 của spec), biết rằng #training-nhân-sự-mới, #video-tham-khảo mở cho @everyone và kênh 1542078062810763274 mở cho role Editor: ai xem được kênh đều đọc được nội dung Wiki qua câu trả lời của bot. Thêm kênh mới thì xem lại điều này.
-- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai-team (trước là #ai, đổi tên 2026-11-19) `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-mkt `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/kenh.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
+- Kênh Bắp đang bật (từ 2026-10-05, dựng lại `access.json` trên Mac mini vì file cũ kẹt trên PC Windows): #training-nhân-sự-mới `1506844985436274808`, #video-tham-khảo `1539228008739512330`, #video-marketing `1542078062810763274`, #ai-team (trước là #ai, đổi tên 2026-11-19) `1484058295806459914`, #e-com `1484059123959205948` (thêm 2026-10-05 cho tra đơn Shopee; kênh ẩn với @everyone, Bắp được cấp quyền riêng). #bắp-team (trước là #bắp-mkt, đổi tên 2026-11-19) `1556863437219430491` (thêm 2026-10-06: kênh riêng để hỏi Bắp, `requireMention: false` — không cần tag, trả lời thẳng không mở thread (`KENH_KHONG_THREAD` trong `shopee/thread.mjs`); kênh ẩn với @everyone, chỉ Bắp được cấp quyền riêng, nên ai được thêm vào kênh là đọc được Wiki qua Bắp; từ 2026-10-06 cũng tra được đơn Shopee ở đây — `KENH_DUOC_TRA` trong `shopee/kenh.mjs`). Ai trong kênh cũng gọi được (`allowFrom: []`, chủ dự án chốt). Bắp CÓ QUYỀN ở 18 kênh nhưng cố ý KHÔNG bật ở 4 kênh chi phí (bot Sổ quỹ đọc mọi tin ở đó).
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
@@ -118,7 +118,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
 - **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh đọc `tra_don`,
-  `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai-team và #bắp-mkt. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
+  `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai-team và #bắp-team. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - **Cấu trúc MCP `bap` (tách 2026-10-10):** `shopee/mcp.mjs` chỉ là router — mỗi tính năng một file (`don`, `khuyen-mai`,
   `thread`, `tri-thuc`, `sua`, `bao-cao`, `ban-tin`) tự đăng ký lệnh qua `dangKy`. Thao tác GHI không tự làm rào: tính năng trả
@@ -143,14 +143,14 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   mặt hàng, tiền theo đơn chỉ ở dòng đầu (cộng cột không trùng) + sheet "Tổng hợp tháng". Hook chỉ cho đính kèm `.xlsx` đúng
   thư mục đó, đúng kênh, còn hạn; Bắp bị deny Read/Grep thư mục. File > 1 ngày tự xoá ở lần xuất sau.
 
-### Cảnh báo tồn kho + báo cáo tuần tự động (từ 2026-10-06, đang thử ở #bắp-mkt)
+### Cảnh báo tồn kho + báo cáo tuần tự động (từ 2026-10-06, đang thử ở #bắp-team)
 
 - `shopee/dinh-ky.mjs` (launchd `com.gwt.bap.ton` 8:00 mỗi ngày, `com.gwt.bap.tuan` 8:00 thứ Hai; cài bằng
   `zsh mac/cai-launchd.sh`). Thử tay không đăng: `node shopee/dinh-ky.mjs ton --dry` / `tuan --dry`.
 - **Tồn kho**: sản phẩm đang hiện; ⛔ hết (tồn 0), ⚠️ sắp hết (không đủ bán 14 ngày theo tốc độ 30 ngày qua, hoặc ≤ 3).
   CHỈ đăng khi có món MỚI vào danh sách (nhớ ở `shopee/.dinh-ky.json`) — không lặp lại mỗi sáng món đã báo.
 - **Báo cáo tuần**: tuần trước (T2–CN) so tuần trước nữa, bảng ``` + bán chạy + lý do huỷ; dùng chung bộ đệm báo cáo.
-  Có cột thực nhận/phí vì #bắp-mkt riêng tư.
+  Có cột thực nhận/phí vì #bắp-team riêng tư.
 - **Chuyển sang #e-com**: đổi `KENH_DICH` trong `shopee/dinh-ky.mjs` (+ test `cau-hinh`) và đặt `TAI_CHINH_TUAN = false`
   (#e-com nhiều người; số tài chính TỔNG HỢP chỉ dành cho 3 người — riêng số tiền từng đơn trong bản tin đơn được đăng
   công khai từ 2026-11-11, xem mục Bản tin). Lỗi → đăng đúng 1 dòng ⚠️.
@@ -460,7 +460,7 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   `chay/phien/watchdog-agent.sh`) giữ sống; vòng chạy `chay/phien/start-agent.sh <tên>` (giãn chờ như kênh riêng).
   Định nghĩa: `agents/<tên>/agent.json` + `vai-tro.md` + `agents/doi.md`; cấu hình phiên sinh bằng `chay/phien/agent.mjs`.
 - Bot: token ở `~/.claude/channels/<tên>/.env` (anh Dũng tự dán), quyền kênh ở `~/.claude/channels/<tên>/access.json`
-  (chỉ #bắp-mkt `1556863437219430491`, `requireMention: true` — Bơ, Nho chỉ trả lời khi được gọi thẳng tên).
+  (chỉ #bắp-team `1556863437219430491`, `requireMention: true` — Bơ, Nho chỉ trả lời khi được gọi thẳng tên).
 - Thư mục làm việc `~/Bots/agent-<tên>` (nhớ, tasklist của agent). Thư mục mới phải được duyệt "tin tưởng" một lần, nếu không
   `start-agent.sh` ghi `CHƯA TRUST` vào `logs/agent-<tên>.log` và không chạy. Kiểm: `node chay/phien/agent.mjs da-trust <tên>`.
 - KHÔNG có trong bản đồ chuyển nhà (`ban-do.json` `"dot": null`): cài bằng tay `zsh mac/cai-launchd.sh --chi com.gwt.agent.<tên>`.
@@ -468,6 +468,6 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Kiểm sống: `tmux ls | grep '^agent-'`; `logs/watchdog-agent.log` không có dòng `KẸT`; mỗi bot đúng một tiến trình `bun`
   mang `DISCORD_STATE_DIR` của nó.
 - Nhật ký công cụ chung `logs/cong-cu-<ngày>.jsonl`, dòng của agent có thêm `"agent": "<tên>"`.
-- #bắp-mkt (QĐ2, Dũng chốt 19/11): Bắp vẫn tự trả lời tin không gọi ai; tin gọi Bơ/Nho/Dâu thì Bắp im (luật trong `CLAUDE.md`).
+- #bắp-team (QĐ2, Dũng chốt 19/11): Bắp vẫn tự trả lời tin không gọi ai; tin gọi Bơ/Nho/Dâu thì Bắp im (luật trong `CLAUDE.md`).
   Thấy Bắp hay chen → làm chặn cứng (chưa có).
 - Dâu Designer chạy bằng API OpenAI, KHÔNG phải phiên Claude (`start-agent.sh dau` từ chối).

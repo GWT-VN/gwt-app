@@ -81,7 +81,7 @@ export function thaoTacGianHang({ khach, now = () => Date.now() }) {
 export function dangKy(s, { khach, kenhCha, chatId }) {
   s.registerTool('xem_gian_hang', { description: 'Gian hàng Shopee GWT: chế độ nghỉ lễ, tên + mô tả shop, các bộ Top picks (sản phẩm nổi bật). CHỈ ĐỌC.',
     inputSchema: { chat_id: chatId } }, async ({ chat_id }) => {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem gian hàng Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem gian hàng Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
     try {
       const g = async (p) => (await khach.goi(p, { query: {} })).response || {}
       const [h, p, tp] = [await g('/api/v2/shop/get_shop_holiday_mode'), await g('/api/v2/shop/get_profile'), (await g('/api/v2/top_picks/get_top_picks_list')).collection_list || []]

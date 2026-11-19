@@ -20,7 +20,7 @@ const thoiGianSnowflake = (id) => { try { return Number((BigInt(id) >> 22n) + 14
 export function taoChuyenGiao({ discord, kenhCha, so = soFile(), now = () => Date.now() }) {
   return async function chuyen({ chat_id, message_id, tom_tat, chi_tiet = '', ly_do }) {
     try {
-      if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ chuyển yêu cầu ở #e-com, #ai hoặc #bắp-mkt — nhờ người hỏi nhắn ở đó.', true)
+      if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ chuyển yêu cầu ở #e-com, #ai-team hoặc #bắp-team — nhờ người hỏi nhắn ở đó.', true)
       if (now() - thoiGianSnowflake(message_id) > TUOI_YEU_CAU_MS) return chu('Tin yêu cầu đã quá 10 phút — nhờ người hỏi nhắn lại yêu cầu.', true)
       let m = await discord.layTin(String(chat_id), String(message_id))
       if (!m) { const cha = await kenhCha(String(chat_id)).catch(() => null); if (cha) m = await discord.layTin(String(cha), String(message_id)) }

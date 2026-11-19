@@ -105,7 +105,7 @@ const dongVoucher = (g, nowMs) => `• **${g.voucher_name}** — id ${g.voucher_
 export function dangKy(s, { khach, kenhCha, chatId }) {
   s.registerTool('xem_voucher', { description: 'Voucher shop Shopee GWT đang chạy / sắp chạy (id, mã, mức giảm, lượt dùng, thời gian), hoặc 1 voucher theo voucher_id. CHỈ ĐỌC.',
     inputSchema: { chat_id: chatId, voucher_id: z.number().int().optional() } }, async ({ chat_id, voucher_id }) => {
-    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem voucher Shopee ở #e-com, #ai hoặc #bắp-mkt.', true)
+    if (!(await duocTra(chat_id, kenhCha))) return chu('Chỉ xem voucher Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
     try {
       const n = Date.now()
       if (voucher_id) { const g = (await khach.goi('/api/v2/voucher/get_voucher', { query: { voucher_id } })).response; return chu(g?.voucher_id ? dongVoucher(g, n) : `Không thấy voucher ${voucher_id}.`) }
