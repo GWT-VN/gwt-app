@@ -2,7 +2,7 @@
 // xetTin theo gate() của plugin Discord (server.ts), khác chỗ: (1) Gateway không cho biết kênh cha của thread → nơi gọi
 // điền `tin.thread_parent_id` (từ GUILD/THREAD_CREATE hoặc GET /channels); (2) "trả lời tin của bot" dựa vào
 // `referenced_message` Gateway gửi kèm, không có bộ nhớ recentSentIds; (3) thêm luật bỏ mọi tin bot.
-import { chiaTin } from '../../kenh/nhom-cv.mjs'
+import { chiaTin } from '../../thu-vien/chia-tin.mjs'
 
 const TRAN = 2000
 const MB = 1024 * 1024
@@ -10,7 +10,8 @@ const ANH = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
 export function xetTin(tin, access, botId) {
   const ai = tin.author
-  if (!ai || ai.bot || ai.id === botId) return false
+  if (!ai || ai.bot || ai.id === botId || tin.webhook_id) return false
+  if (tin.type != null && tin.type !== 0 && tin.type !== 19) return false // tin hệ thống (ghim, vào nhóm…)
   if (access.dmPolicy === 'disabled') return false
   if (!tin.guild_id) return (access.allowFrom ?? []).includes(ai.id) // DM: allowlist rỗng → bỏ; chế độ pairing không hỗ trợ
   const nhom = access.groups?.[tin.thread_parent_id ?? tin.channel_id]
