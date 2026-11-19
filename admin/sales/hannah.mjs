@@ -149,6 +149,7 @@ export function timTrenSo(d, bang) {
 }
 
 // ---------------------------------------------------------------- Tin Discord
+const ngu = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const tien = (n) => `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(n) || 0))}đ`
 const ngayVN = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
 export function tinDonMoi(d, file) {
@@ -190,6 +191,23 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
   const kq = { bao: [], ghi: [], dien_ma: [], cap_nhat: [], canh_bao: [], loi: [] }
   let tt = doc()
   if (!tt || tt.sheet_dich !== ch.sheet_dich) tt = { khoi_tao: null, sheet_dich: ch.sheet_dich, da_bao: {}, don: {}, nhac: '', da_canh_bao: {} }
+  // 19/11/2026: lượt gửi 10 tin liền bị Discord chặn 429 → cả lượt dừng, bộ nhớ chưa lưu → lượt sau gửi lặp + chưa ghi sổ.
+  // Giờ: giãn tin, gặp 429 chờ retry_after rồi thử lại; gửi hỏng hẳn thì ghi lỗi, KHÔNG dừng lượt; lưu bộ nhớ ngay sau mỗi việc.
+  const gian = ch.cach_tin_ms ?? 1500
+  let lucGui = 0
+  const guiAnToan = async (noiDung) => {
+    for (let lan = 0; lan < 4; lan++) {
+      const cho = lucGui + gian - Date.now(); if (cho > 0) await ngu(cho)
+      try { await gui(noiDung); lucGui = Date.now(); return true } catch (e) {
+        lucGui = Date.now()
+        const m = String(e?.message ?? e), sau = Number(m.match(/"retry_after":\s*([\d.]+)/)?.[1])
+        if (!/429/.test(m) || lan === 3) { kq.loi.push(`gửi Discord: ${m.slice(0, 120)}`); return false }
+        await ngu(Math.ceil((Number.isFinite(sau) ? sau : 2) * 1000) + 500)
+      }
+    }
+    return false
+  }
+  const ghiNho = () => { try { luu(tt) } catch {} }
   // 1) Danh sách file
   let vFile = []
   try { vFile = await io.docVung(ch.sheet_link, `'${TAB_FILE}'!A1:B60`) } catch (e) {
@@ -197,8 +215,7 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
   }
   const { files, co_thang_nay, thang } = fileCanDoc(vFile, bayGio)
   if (!co_thang_nay && thangVN(bayGio).ngay >= (ch.ngay_nhac ?? 3) && tt.nhac !== thang) {
-    await gui(`📎 Chưa có link file đơn Hannah Olala tháng ${thang}. Khi HO gửi file trong nhóm Zalo, dán link vào tab **${TAB_FILE}** của sổ Sales (cột A tháng ${thang}, cột B link).\n📊 [Mở sổ Sales](<${urlSheet(ch.sheet_link)}>)`)
-    tt.nhac = thang
+    if (await guiAnToan(`📎 Chưa có link file đơn Hannah Olala tháng ${thang}. Khi HO gửi file trong nhóm Zalo, dán link vào tab **${TAB_FILE}** của sổ Sales (cột A tháng ${thang}, cột B link).\n📊 [Mở sổ Sales](<${urlSheet(ch.sheet_link)}>)`)) { tt.nhac = thang; ghiNho() }
   }
   // 2) Đọc các file HO
   const donHO = []
@@ -210,8 +227,8 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
   // 3) Báo đơn mới (lần đầu: chỉ ghi nhớ, trừ khi cấu hình bao_don_cu)
   for (const d of donHO) {
     if (tt.da_bao[d.ma]) continue
-    if (!lanDau || ch.bao_don_cu) { await gui(tinDonMoi(d, d.file)); kq.bao.push(d.ma) }
-    tt.da_bao[d.ma] = new Date().toISOString()
+    if (!lanDau || ch.bao_don_cu) { if (!(await guiAnToan(tinDonMoi(d, d.file)))) continue; kq.bao.push(d.ma) }   // gửi hỏng → lượt sau gửi lại
+    tt.da_bao[d.ma] = new Date().toISOString(); ghiNho()
   }
   // 4) Ghi sổ
   const canXet = donHO.filter((d) => canGhi(d) || tt.don[d.ma])
@@ -241,7 +258,7 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
         for (let i = 0; i < p.dong.length; i++) b.values[tu - 1 + i] ??= []    // giữ chỗ để đơn sau trong cùng lượt không đè
         b.dong.set(ma, p.dong.map((_, i) => tu + i)); b.cuoi = tu + p.dong.length - 1
         tt.don[d.ma] = { nguon: 'bot', tab: p.tab, ma_noi_bo: ma, tt: p.truong.status, vd: p.truong.shipping_code }
-        kq.ghi.push({ ho: d.ma, tab: p.tab, ma, dong: `${tu}${p.dong.length > 1 ? `–${tu + p.dong.length - 1}` : ''}`, khach: d.ten })
+        kq.ghi.push({ ho: d.ma, tab: p.tab, ma, dong: `${tu}${p.dong.length > 1 ? `–${tu + p.dong.length - 1}` : ''}`, khach: d.ten }); ghiNho()
         p.canh_bao.forEach((x) => canhBao(`sp:${x}`, `⚠️ ${x}`))
         continue
       }
@@ -250,7 +267,7 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
         const data = thay.hang.flatMap((h) => { const o = []; o[c.partner_order_code] = d.ma; return vungGhi(thay.tab, h, o) })
         await io.ghi(ch.sheet_dich, data, new Set())
         thay.hang.forEach((h) => { (b.values[h - 1] ??= [])[c.partner_order_code] = d.ma })
-        kq.dien_ma.push({ ho: d.ma, tab: thay.tab, ma: thay.ma_noi_bo, khach: r0[c.customer_name] })
+        kq.dien_ma.push({ ho: d.ma, tab: thay.tab, ma: thay.ma_noi_bo, khach: r0[c.customer_name] }); ghiNho()
       }
       if (!nho) tt.don[d.ma] = { nguon: 'tay', tab: thay.tab, ma_noi_bo: thay.ma_noi_bo }
       const n = tt.don[d.ma], ttHien = String(r0[c.status] ?? '').trim(), vdHien = String(r0[c.shipping_code] ?? '').trim()
@@ -263,7 +280,7 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
         if (d.van_don && d.van_don !== n.vd && c.shipping_code !== undefined) {
           if (!vdHien || vdHien === n.vd) { thay.hang.forEach((h) => { const o = []; o[c.shipping_code] = d.van_don; data.push(...vungGhi(thay.tab, h, o)) }); kq.cap_nhat.push(`${d.ma} (${n.ma_noi_bo}): mã vận đơn ${d.van_don}`); n.vd = d.van_don }
         }
-        if (data.length) await io.ghi(ch.sheet_dich, data, new Set())
+        if (data.length) { await io.ghi(ch.sheet_dich, data, new Set()); ghiNho() }
         if (!canGhi(d)) canhBao(`huy:${d.ma}`, `⚠️ ${d.ma} (${n.ma_noi_bo}): trên file HO giờ là "${d.trang_thai}" — bot không tự huỷ dòng, cần xem tay.`)
       } else {                                                           // dòng nhập tay: chỉ so, không sửa
         if (ttSo && ttHien && ttHien !== ttSo) canhBao(`tt:${d.ma}:${ttSo}:${ttHien}`, `ℹ️ ${d.ma} (${thay.ma_noi_bo}, ${r0[c.customer_name] ?? ''}): file HO "${d.trang_thai}", sổ đang "${ttHien}" — Hiền xem cập nhật.`)
@@ -281,7 +298,12 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
       ...kq.dien_ma.map((g) => `🔗 Điền mã ${g.ho} vào đơn nhập tay ${g.ma} (${g.tab}) · ${g.khach}`),
       ...kq.cap_nhat.map((x) => `🔄 ${x}`), ...kq.canh_bao, ...kq.loi.map((x) => `❌ ${x}`),
     ]
-    await gui([`**Đơn Hannah Olala → sổ Sales**`, ...dong, `📊 [Mở sổ Sales](<${urlSheet(ch.sheet_dich)}>)`].join('\n'))
+    // Tin dài (nhiều đơn) → chia khúc < 1900 ký tự
+    const khuc = [`**Đơn Hannah Olala → sổ Sales**`]
+    for (const x of [...dong, `📊 [Mở sổ Sales](<${urlSheet(ch.sheet_dich)}>)`]) {
+      if ((khuc.at(-1) + '\n' + x).length > 1900) khuc.push(x); else khuc[khuc.length - 1] += '\n' + x
+    }
+    for (const k of khuc) await guiAnToan(k)
   }
   luu(tt)
   return kq
