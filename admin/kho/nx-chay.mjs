@@ -516,6 +516,26 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 globalThis.__ghiSheetLoi = loi
               }
             }
+            // Đơn Hannah Olala: file HO → báo Discord + ghi sổ Sales (admin/sales/hannah.mjs) — mỗi ~15 phút, bật bằng kenh/hannah.json bat.
+            if (Date.now() - (globalThis.__hannahLuc ?? 0) > 15 * 60e3) {
+              globalThis.__hannahLuc = Date.now()
+              try {
+                const H = await import('../sales/hannah.mjs')
+                const chH = H.cauHinhHannah()
+                if (chH.bat) {
+                  const G = await import('../sales/ghi-sheet.mjs')
+                  globalThis.__hannahIo ??= await H.ioThat(await G.sheetsApi())
+                  const tokenH = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
+                  const h = await H.chayHannah({ ch: chH, io: globalThis.__hannahIo, gui: G.guiDiscordKenh(tokenH, chH.kenh_bao) })
+                  if (h.bao.length || h.ghi.length || h.dien_ma.length || h.cap_nhat.length || h.canh_bao.length || h.loi.length) console.log(new Date().toISOString(), 'Hannah:', JSON.stringify(h))
+                }
+                globalThis.__hannahLoi = null
+              } catch (e) {
+                const loi = String(e?.message ?? e).slice(0, 200)
+                if (loi !== globalThis.__hannahLoi) console.error(new Date().toISOString(), 'lỗi Hannah:', loi)
+                globalThis.__hannahLoi = loi
+              }
+            }
             // Sheet lỗi CTS20 ↔ ticket CSKH (admin/ticket/sheet-cts20.mjs) — mỗi ~10 phút, bật bằng kenh/ticket-sheet-cts20.json bat.
             if (Date.now() - (globalThis.__cts20Luc ?? 0) > 55e3) {
               globalThis.__cts20Luc = Date.now()
