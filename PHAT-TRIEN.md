@@ -42,3 +42,9 @@ Mac mini không đăng nhập được GitHub: đẩy code qua máy anh Dũng, h
 
 ## Repo liên kết
 `../gwt-app` và `../GWT-Masterdata`, mở chung bằng `gwt.code-workspace`.
+
+## Kiểm trên máy (không cần GitHub)
+
+- `zsh tools/kiem.sh` — chạy đủ bộ kiểm như CI (cài sạch `npm ci` từng gói → test shopee/admin/tro-ly/repo/chay-api → kiểm bản SDK khoá → quét bí mật/PII toàn cây). `--nhanh` bỏ bước cài. Thoát khác 0 = đỏ.
+- Hook `.githooks/pre-push` tự chạy `tools/kiem.sh --nhanh` trước mỗi lần `git push`; đỏ thì không đẩy. Khẩn cấp: `KHONG_KIEM=1 git push …` (ghi lý do vào PR).
+- CI GitHub vẫn giữ (máy sạch, bắt thiếu thư viện) nhưng không bắt buộc khi GitHub Actions bị chặn (vd thanh toán) — khi đó dán kết quả `tools/kiem.sh` (không `--nhanh`) vào PR.
