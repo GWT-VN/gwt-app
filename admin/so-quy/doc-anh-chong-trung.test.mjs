@@ -46,7 +46,7 @@ test('ảnh: chữ có số trơn ≥ 4 chữ số khác số trên ảnh → kh
   const k = quyetDinh(it({ content: 'Tạm ứng 500000 cho anh Hùng' }), { ...P, soTienAnh: 5000000 })
   assert.equal(k.loai, 'nhac'); assert.match(k.reason, /^số trong chữ khác số đọc từ ảnh/)
   assert.equal(quyetDinh(it({ content: 'Tạm ứng 500000 cho anh Hùng' }), { ...P, soTienAnh: 500000 }).loai, 'ghi')
-  assert.equal(quyetDinh(it({ content: 'Cước FPT, sđt 0912345678' }), { ...P, soTienAnh: 54194 }).loai, 'nhac')
+  assert.equal(quyetDinh(it({ content: 'Cước FPT, sđt 0900000102' }), { ...P, soTienAnh: 54194 }).loai, 'nhac')
   for (const c of [FPT, 'Cước FPT tháng 9 năm 2026', 'Cước FPT T9/2026 kho 3']) assert.equal(quyetDinh(it({ content: c }), { ...P, soTienAnh: 54194 }).loai, 'ghi', c)
 })
 

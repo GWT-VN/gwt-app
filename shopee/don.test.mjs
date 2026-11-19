@@ -11,7 +11,7 @@ const now = Date.UTC(2026, 9, 5, 3, 0) // 10:00 05/10 VN
 const s = (ms) => Math.floor(ms / 1000)
 const don = (sn, st, o = {}) => ({ order_sn: sn, order_status: st, ship_by_date: s(now + 86400e3), update_time: s(now - 3600e3),
   item_list: [{ item_name: 'Máy lọc CTD50', model_quantity_purchased: 1 }], package_list: [{ tracking_number: 'SPX1' }],
-  recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567', full_address: '12 Láng Hạ' }, buyer_username: 'khach123', ...o })
+  recipient_address: { name: 'Nguyễn Văn A', phone: '0900000109', full_address: '12 Láng Hạ' }, buyer_username: 'khach123', ...o })
 const khachBao = { orderDetails: async () => { throw new Error('KHÔNG được gọi Shopee') }, donGanDay: async () => { throw new Error('KHÔNG được gọi Shopee') } }
 
 // #bắp-mkt thêm 2026-10-06 (chủ dự án: kênh riêng hỏi Bắp, đang cần test tra đơn).
@@ -31,7 +31,7 @@ test('tra đơn có thật: trạng thái, SP, hạn, vận đơn — không l�
   const t = (await xuLyTraDon(khach, { order_sn: ' 2410A ', chat_id: AI }, now)).content[0].text
   assert.match(t, /2410A/); assert.match(t, /Đang giao/); assert.match(t, /Máy lọc CTD50 ×1/); assert.match(t, /SPX1/)
   assert.match(t, /Khách đặt lúc: 09:05 07\/10\n/) // Dũng 2026-10-08: thêm giờ khách đặt đơn (02:05 UTC = 09:05 VN)
-  for (const lo of ['Nguyễn Văn A', '0901234567', 'Láng Hạ', 'khach123']) assert.ok(!t.includes(lo), lo)
+  for (const lo of ['Nguyễn Văn A', '0900000109', 'Láng Hạ', 'khach123']) assert.ok(!t.includes(lo), lo)
 })
 
 test('mã không có → báo không thấy, không bịa', async () => {

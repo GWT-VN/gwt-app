@@ -15,7 +15,7 @@ const TIN = (noi_dung) => ({ id: '1567363793040842913', luc: '2026-11-04T02:24:0
 
 test('tìm serial: chuỗi chữ+số dài; bỏ số điện thoại, id Discord, mã nội bộ có gạch, link', () => {
   assert.deepEqual(timSerial('CTS10 đen (CTS10NB) - F00000270UC600010040: thu hồi'), ['F00000270UC600010040'])
-  assert.deepEqual(timSerial('gọi 0912345678, tin 1567363793040842913, mã GTEC-15A01-G, https://x.com/F00000270UC600010040'), [])
+  assert.deepEqual(timSerial('gọi 0900000102, tin 1567363793040842913, mã GTEC-15A01-G, https://x.com/F00000270UC600010040'), [])
   assert.deepEqual(timSerial('bộ GTE15A0120260211 và 01073004TBU00010086'), ['GTE15A0120260211', '01073004TBU00010086'])
 })
 

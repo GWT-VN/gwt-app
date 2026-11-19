@@ -1,6 +1,6 @@
 // Đọc TIN TICKET ở Discord (#chăm-sóc-khách-hàng) → bản xem trước ticket trên app GWT. Giao 04/11/2026; GIAI ĐOẠN THỬ (chưa ghi app).
 // Khuôn chị Hiền đang nhắn:
-//   Chị Phương Anh - 0888606568
+//   Chị Phương Anh - 0900000107
 //   Máy CST10 - CTS10NB - F00000270UC600010004
 //   - Địa chỉ: …
 //   - Ticket:

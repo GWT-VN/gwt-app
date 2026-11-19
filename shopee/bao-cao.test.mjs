@@ -9,7 +9,7 @@ const SF = (ms) => String((BigInt(ms) - 1420070400000n) << 22n)
 const s = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d, 5) / 1000)
 const don = (sn, tao, st, tong, o = {}) => ({ order_sn: sn, create_time: tao, order_status: st, total_amount: tong,
   item_list: [{ item_id: 1, model_id: 0, item_name: 'Máy lọc CTS10', item_sku: 'CTS10NW', model_sku: '', model_quantity_purchased: 1, model_discounted_price: tong }],
-  recipient_address: { name: 'Nguyễn Văn A', phone: '0901234567' }, buyer_username: 'khach123', ...o })
+  recipient_address: { name: 'Nguyễn Văn A', phone: '0900000109' }, buyer_username: 'khach123', ...o })
 const DON = [
   don('A1', s(2026, 7, 3), 'COMPLETED', 6000000),
   don('A2', s(2026, 7, 20), 'CANCELLED', 5000000, { cancel_by: 'buyer', cancel_reason: 'Thay đổi ý' }),
@@ -30,7 +30,7 @@ test('khoangThang: "07/2026"–"08/2026" → giây đầu tháng 7 đến hết 
 
 test('donGon / taiGon: chỉ giữ trường bán hàng — KHÔNG giữ tên, SĐT, địa chỉ, username khách', () => {
   const g = JSON.stringify(donGon(DON[1]))
-  for (const lo of ['Nguyễn Văn A', '0901234567', 'khach123']) assert.ok(!g.includes(lo), lo)
+  for (const lo of ['Nguyễn Văn A', '0900000109', 'khach123']) assert.ok(!g.includes(lo), lo)
   assert.match(g, /Thay đổi ý/)
   assert.equal(taiGon(TAI.A1).thuc_nhan, 5400000)
   assert.equal(taiGon(TAI.A1).phi, 600000) // = giá bán − thực nhận: không sót khoản nào (affiliate, bảo vệ ship…)
@@ -138,7 +138,7 @@ test('xuất .xlsx: mỗi dòng 1 mặt hàng, giá trị đơn chỉ ở dòng 
   assert.ok(ds[0].includes('Thực nhận') && ds[0].includes('Phí') && ds[0].includes('Shopee bù'))
   assert.equal(ds.length, 1 + 4) // 4 đơn × 1 mặt hàng
   const a1 = ds.find((x) => x[0] === 'A1'); assert.equal(a1[ds[0].indexOf('Thực nhận')], 5400000)
-  const txt = JSON.stringify(ds); for (const lo of ['Nguyễn Văn A', '0901234567', 'khach123']) assert.ok(!txt.includes(lo), lo)
+  const txt = JSON.stringify(ds); for (const lo of ['Nguyễn Văn A', '0900000109', 'khach123']) assert.ok(!txt.includes(lo), lo)
   assert.ok(wb.getWorksheet('Tổng hợp tháng'))
 })
 test('xuất bởi người KHÔNG có quyền → có file nhưng KHÔNG có cột tiền', async () => {
