@@ -18,7 +18,11 @@ export function docAgent(ten, repo) {
   return a
 }
 
+// Nhật ký: chép hook Post* của Bắp, gắn AGENT_TEN ngay trong lệnh (không phụ thuộc launcher export env).
+const nhatKy = (g, ten) => g.map((x) => ({ ...x, hooks: x.hooks.map((h) => ({ ...h, command: `AGENT_TEN=${ten} node "$BAP_REPO/hooks/nhat-ky.mjs"` })) }))
+
 export function taoSettings(a, bap) {
+  if (a.duong_chay !== 'phien') throw new Error(`agent ${a.ten} chạy đường ${a.duong_chay}, không có settings phiên`)
   const p = bap.permissions
   return {
     permissions: { defaultMode: p.defaultMode, deny: [...p.deny],
@@ -28,7 +32,8 @@ export function taoSettings(a, bap) {
     syncClaudeAiPlugins: false,
     syncClaudeAiSkills: false,
     hooks: { PreToolUse: [{ matcher: PL + '.*',
-      hooks: [{ type: 'command', command: 'node "$BAP_REPO/hooks/chan-discord.mjs" || exit 2', timeout: 10 }] }] },
+      hooks: [{ type: 'command', command: 'node "$BAP_REPO/hooks/chan-discord.mjs" || exit 2', timeout: 10 }] }],
+      PostToolUse: nhatKy(bap.hooks.PostToolUse, a.ten), PostToolUseFailure: nhatKy(bap.hooks.PostToolUseFailure, a.ten) },
   }
 }
 
