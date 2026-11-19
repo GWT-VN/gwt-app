@@ -148,7 +148,11 @@ export async function lui(nhan, { repoMoi, banDo, chay: chayThucTe, nhatKy, home
   const chay = boChay(thu, chayThucTe, ra)
   job(banDo, nhan)
   const plist = join(thuMucLA(home), `${nhan}.plist`), backup = join(thuMucBackup(home), `${nhan}.plist`)
-  if (!thu && !existsSync(backup)) throw new Error(`không có bản sao lưu plist cũ của ${nhan}: ${backup}`)
+  if (!thu && !existsSync(backup)) { // nhãn mới (vd saoluu) chưa từng có bản cũ: lùi = tắt nó
+    chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
+    ra(`${nhan}: nhãn mới, không có bản cũ để lùi — chỉ bootout`)
+    return
+  }
   chay('launchctl', ['bootout', `gui/${uid}/${nhan}`])
   const { pids } = dungPhien(nhan, { repoCu: repoMoi, banDo, chay })
   await choHet(nhan, repoMoi, pids, { banDo, chay, uid, choToiDaMs, buocMs }) // bản mới hết hẳn rồi mới nạp bản cũ: không để hai bot chồng nhau

@@ -389,3 +389,11 @@ test('loi_sao_luu_plist: chép backup lỗi thì ghi LỖI vào nhật ký rồi
 test('nhat_ky_khong_theo_doi: nhat-ky.md nằm trong .gitignore', () => {
   assert.match(readFileSync(join(GOC, '.gitignore'), 'utf8'), /^chay\/phien\/chuyen-nha\/nhat-ky\.md$/m)
 })
+
+test('lui_nhan_moi: nhãn không có plist cũ (saoluu) chỉ bootout, không ném lỗi, không nạp lại', async () => {
+  const d = dung({})
+  const dong = []
+  await lui('com.gwt.bap.saoluu', { ...d.ctx, in: (s) => dong.push(s) })
+  assert.deepEqual(d.sys.goi, ['launchctl bootout gui/501/com.gwt.bap.saoluu'])
+  assert.match(dong.join('\n'), /nhãn mới, không có bản cũ để lùi — chỉ bootout/)
+})

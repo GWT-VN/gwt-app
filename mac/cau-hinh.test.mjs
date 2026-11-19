@@ -315,7 +315,8 @@ test('sao-luu.sh: tar có bộ nhớ kênh + trạng thái, KHÔNG có .env/mcp.
   mkdirSync(join(repo, 'mac'), { recursive: true }); copyFileSync(join(GOC, 'mac/sao-luu.sh'), join(repo, 'mac/sao-luu.sh'))
   for (const f of ['bap-kenh/111/nho.md', 'bap-kenh/111/tasklist.md', 'bap-kenh/222/nho.md', 'bap-kenh/111/.env', 'bap-kenh/222/mcp.json', 'bap-kenh/222/node_modules/a.js'].map((x) => join(home, 'Bots', x))) ghi(f)
   for (const f of ['shopee/.trang-thai.json', 'shopee/gia-plan.json', 'shopee/van-don/a.csv', 'shopee/xuat/b.csv', 'du-lieu/c.md', 'tro-ly/phien/p.json',
-    'shopee/.env', 'shopee/mcp.json', 'du-lieu/credentials.json', 'du-lieu/token-x.json', 'du-lieu/.venv/z']) ghi(join(repo, f))
+    'shopee/.env', 'shopee/mcp.json', 'du-lieu/credentials.json', 'du-lieu/token-x.json', 'du-lieu/.venv/z',
+    ...['.mcp.json', '.credentials.json', '.token.json', 'my-token.json', 'x.env'].flatMap((n) => [`shopee/${n}`, `du-lieu/${n}`])]) ghi(join(repo, f))
   const chay = (ngay) => spawnSync('zsh', [join(repo, 'mac/sao-luu.sh')], { encoding: 'utf8', env: { ...process.env, HOME: home, SAO_LUU_NGAY: ngay } })
   for (let i = 1; i <= 16; i++) assert.equal(chay(`2026-11-${String(i).padStart(2, '0')}`).status, 0)
   const dem = join(home, 'Bots/.sao-luu-dem')
@@ -325,7 +326,9 @@ test('sao-luu.sh: tar có bộ nhớ kênh + trạng thái, KHÔNG có .env/mcp.
   const ds = execFileSync('tar', ['-tzf', join(dem, bans.at(-1))], { encoding: 'utf8' })
   for (const c of ['bap-kenh/111/nho.md', 'bap-kenh/111/tasklist.md', 'bap-kenh/222/nho.md', 'shopee/.trang-thai.json', 'shopee/gia-plan.json', 'shopee/van-don/a.csv', 'shopee/xuat/b.csv', 'du-lieu/c.md', 'tro-ly/phien/p.json'])
     assert.ok(ds.includes(c), `thiếu ${c}`)
-  assert.doesNotMatch(ds, /\.env|mcp\.json|credentials\.json|token-x|node_modules|\.venv/)
+  assert.doesNotMatch(ds, /\.env|mcp\.json|credentials\.json|token|node_modules|\.venv/)
+  const { statSync } = await import('node:fs')
+  assert.equal(statSync(join(dem, bans.at(-1))).mode & 0o777, 0o600); assert.equal(statSync(dem).mode & 0o777, 0o700)
   const dong = readFileSync(join(repo, 'logs/sao-luu.log'), 'utf8').trim().split('\n').at(-1)
   const j = JSON.parse(dong)
   assert.equal(j.ngay, '2026-11-16'); assert.ok(j.byte > 0); assert.equal(j.so_file, 9)
@@ -341,4 +344,21 @@ test('cai-launchd --chi không kèm nhãn (hoặc kèm cờ khác) thì thoát k
       assert.notEqual(r.status, 0, `${f} ${a.join(' ')}`)
       assert.match(r.stderr, /--chi cần nhãn/)
     }
+})
+
+test('sao-luu.sh: tar lỗi → ghi dòng {"ngay","loi"} vào log, thoát khác 0, không để lại .tmp', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, mkdirSync, writeFileSync, readdirSync, copyFileSync, chmodSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const t = mkdtempSync(join(tmpdir(), 'sl-')), home = join(t, 'home'), repo = join(t, 'repo')
+  mkdirSync(join(repo, 'mac'), { recursive: true }); copyFileSync(join(GOC, 'mac/sao-luu.sh'), join(repo, 'mac/sao-luu.sh'))
+  mkdirSync(join(home, 'Bots/bap-kenh/1'), { recursive: true }); writeFileSync(join(home, 'Bots/bap-kenh/1/nho.md'), 'x')
+  mkdirSync(join(repo, 'du-lieu')); writeFileSync(join(repo, 'du-lieu/a.md'), 'x'); chmodSync(join(repo, 'du-lieu/a.md'), 0)
+  const r = spawnSync('zsh', [join(repo, 'mac/sao-luu.sh')], { encoding: 'utf8', env: { ...process.env, HOME: home, SAO_LUU_NGAY: '2026-11-20' } })
+  chmodSync(join(repo, 'du-lieu/a.md'), 0o644)
+  if (process.getuid() === 0) return // root đọc được mọi file: không ép được lỗi
+  assert.notEqual(r.status, 0)
+  const j = JSON.parse(readFileSync(join(repo, 'logs/sao-luu.log'), 'utf8').trim().split('\n').at(-1))
+  assert.equal(j.ngay, '2026-11-20'); assert.ok(j.loi)
+  assert.deepEqual(readdirSync(join(home, 'Bots/.sao-luu-dem')), [])
 })
