@@ -334,6 +334,27 @@ test('sao-luu.sh: tar có bộ nhớ kênh + trạng thái, KHÔNG có .env/mcp.
   assert.equal(j.ngay, '2026-11-16'); assert.ok(j.byte > 0); assert.equal(j.so_file, 9)
 })
 
+test('sao-luu.sh: tar thêm thư mục agent-* (bỏ .git) + channels/*/access.json (không .env, không inbox); thiếu đường dẫn thì vẫn chạy', async () => {
+  const { spawnSync, execFileSync } = await import('node:child_process')
+  const { mkdtempSync, mkdirSync, writeFileSync, copyFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const t = mkdtempSync(join(tmpdir(), 'sl-')), home = join(t, 'home'), repo = join(t, 'repo')
+  const ghi = (f, c = 'x') => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, c) }
+  mkdirSync(join(repo, 'mac'), { recursive: true }); copyFileSync(join(GOC, 'mac/sao-luu.sh'), join(repo, 'mac/sao-luu.sh'))
+  const chay = () => spawnSync('zsh', [join(repo, 'mac/sao-luu.sh')], { encoding: 'utf8', env: { ...process.env, HOME: home, SAO_LUU_NGAY: '2026-11-20' } })
+  const ds = () => execFileSync('tar', ['-tzf', join(home, 'Bots/.sao-luu-dem/2026-11-20.tar.gz')], { encoding: 'utf8' })
+  ghi(join(home, 'Bots/bap-kenh/1/nho.md'))
+  assert.equal(chay().status, 0) // không có agent-*, không có channels: vẫn xanh
+  for (const f of ['Bots/agent-bo/nho.md', 'Bots/agent-nho/tasklist.md', 'Bots/agent-bo/.git/HEAD', 'Bots/agent-bo/.env', 'Bots/khac/x.md',
+    '.claude/channels/discord/access.json', '.claude/channels/bo/access.json', '.claude/channels/x/.env', '.claude/channels/x/inbox/a', '.claude/channels/x/access.json'])
+    ghi(join(home, f))
+  assert.equal(chay().status, 0)
+  const d = ds()
+  for (const c of ['agent-bo/nho.md', 'agent-nho/tasklist.md', 'channels/discord/access.json', 'channels/bo/access.json', 'channels/x/access.json'])
+    assert.ok(d.includes(c), `thiếu ${c}`)
+  assert.doesNotMatch(d, /\.git\b|\.env|inbox|khac/)
+})
+
 test('cai-launchd --chi không kèm nhãn (hoặc kèm cờ khác) thì thoát khác 0, không cài gì', async () => {
   const { spawnSync } = await import('node:child_process')
   const { mkdtempSync } = await import('node:fs')
