@@ -1,0 +1,6 @@
+{ "ten": "nho", "ten_hien_thi": "Nho Trợ lý", "duong_chay": "phien", "model": "claude-opus-5-5",
+  "discord": { "state": "nho", "bot_id": "157256623600343464" },
+  "cong_cu_goc": ["WebSearch"],
+  "mcp": { "kenh": { "file": "shopee/mcp-kenh.mjs", "env": { "KENH_IDS": "1556863437219430491", "KENH_DIR": "~/Bots/agent-nho" } } },
+  "cho_phep": ["mcp__kenh__doc_lich_su_kenh", "mcp__kenh__luu_tasklist", "mcp__kenh__ghi_nho",
+               "mcp__kenh__tim_tri_thuc", "mcp__kenh__doc_tai_lieu", "mcp__kenh__so_lieu_may"] }
