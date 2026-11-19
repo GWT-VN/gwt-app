@@ -8,6 +8,9 @@ import { dirname, join } from 'node:path'
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..')
 const doc = (f) => readFileSync(join(GOC, f), 'utf8')
+const BO_JSON = { ten: 'bo', ten_hien_thi: 'Bơ Marketing', duong_chay: 'phien', model: 'claude-opus-5-5',
+  discord: { state: 'bo', bot_id: '157281944567860839' }, cong_cu_goc: ['WebSearch'],
+  mcp: { doc: { o: 'agent-team', file: 'tro-ly/mcp.mjs', env: {} }, anh: { o: 'mkt', file: 'tools/x.mjs' } }, cho_phep: ['mcp__doc__tim_tri_thuc'] }
 const START = doc('chay/phien/start-agent.sh')
 const DOG = doc('chay/phien/watchdog-agent.sh')
 
@@ -43,8 +46,10 @@ test('start-agent: giãn chờ như start-kenh', () => {
   assert.match(START, /SECONDS - bd >= 600 \)\); then cho=15; else \(\( cho = cho \* 2 > 3600 \? 3600 : cho \* 2 \)\)/)
 })
 
-test('start-agent: mỗi vòng chép vai-tro.md → CLAUDE.md và doi.md → doi.md vào $WD', () => {
-  assert.match(START, /cp "\$REPO\/agents\/\$TEN\/vai-tro\.md" "\$WD\/CLAUDE\.md"/)
+test('start-agent: mỗi vòng chép vai-tro.md (từ nhà) → CLAUDE.md và doi.md → doi.md vào $WD; export MKT_REPO', () => {
+  assert.match(START, /export MKT_REPO=/)
+  assert.match(START, /"\$AG" vai-tro "\$TEN"/)
+  assert.match(START, /"\$AG" luat "\$TEN"/)
   assert.match(START, /cp "\$REPO\/agents\/doi\.md" "\$WD\/doi\.md"/)
   assert.match(START, /WD="\$HOME\/Bots\/agent-\$TEN"/)
   assert.match(START, /mkdir -p [^\n]*"\$WD"/)
@@ -57,9 +62,11 @@ test('start-agent: ghi settings/mcp sinh ra, chmod 600', () => {
 })
 
 test('start-agent: từ chối chạy dau (duong_chay api), exit khác 0', () => {
-  let ma = 0
-  try { execFileSync('zsh', [join(GOC, 'chay/phien/start-agent.sh'), 'dau'], { stdio: 'pipe' }) } catch (e) { ma = e.status }
-  assert.notEqual(ma, 0)
+  const m = mkdtempSync(join(tmpdir(), 'mk-'))
+  mkdirSync(join(m, 'agents/dau'), { recursive: true })
+  writeFileSync(join(m, 'agents/dau/agent.json'), JSON.stringify({ ten: 'dau', ten_hien_thi: 'D', duong_chay: 'api', model: '', discord: { state: 'dau', bot_id: '1' } }))
+  const x = spawnSync('zsh', [join(GOC, 'chay/phien/start-agent.sh'), 'dau'], { encoding: 'utf8', timeout: 20000, env: { PATH: process.env.PATH, HOME: m, MKT_REPO: m } })
+  assert.equal(x.status, 1)
 })
 
 test('watchdog-agent: has-session "=agent-$TEN", tên không bắt đầu bằng bap, -F chỉ dùng |~|', () => {
@@ -92,7 +99,7 @@ test('cai-launchd --in --chi com.gwt.agent.bo: plist gọi watchdog-agent.sh bo,
 })
 
 // ---- chạy thật bằng zsh trong repo giả (env.sh giả đặt PATH về thư mục stub; HOME tạm) ----
-import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, cpSync, symlinkSync, chmodSync, existsSync, statSync } from 'node:fs'
+import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, cpSync, symlinkSync, chmodSync, existsSync, statSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 
@@ -101,6 +108,12 @@ function dung() {
   for (const d of [home, bin, join(repo, 'chay/phien'), join(repo, 'mac')]) mkdirSync(d, { recursive: true })
   for (const f of ['start-agent.sh', 'watchdog-agent.sh', 'agent.mjs']) cpSync(join(GOC, 'chay/phien', f), join(repo, 'chay/phien', f))
   cpSync(join(GOC, 'agents'), join(repo, 'agents'), { recursive: true })
+  const mkt = join(r, 'mkt')
+  const w = (f, t) => { mkdirSync(dirname(join(mkt, f)), { recursive: true }); writeFileSync(join(mkt, f), t) }
+  w('agents/bo/agent.json', JSON.stringify(BO_JSON))
+  w('agents/bo/vai-tro.md', '# Bơ\n@rules/giong-van/README.md\n@doi.md\n')
+  w('agents/dau/agent.json', JSON.stringify({ ten: 'dau', ten_hien_thi: 'D', duong_chay: 'api', model: '', discord: { state: 'dau', bot_id: '1' } }))
+  w('rules/giong-van/README.md', 'giọng văn\n')
   cpSync(join(GOC, 'bot-settings.json'), join(repo, 'bot-settings.json'))
   writeFileSync(join(repo, 'mac/va-plugin.mjs'), '')
   writeFileSync(join(repo, 'mac/env.sh'), `export PATH="${bin}:/usr/bin:/bin"\n`)
@@ -110,8 +123,9 @@ function dung() {
   stub('claude', `print -r -- "$*" > "${r}/claude.args"; print -r -- "BAP_REPO=$BAP_REPO STATE=$DISCORD_STATE_DIR TOKEN=\${DISCORD_BOT_TOKEN-unset}" > "${r}/claude.env"`)
   stub('sleep', `print -r -- "$1" >> "${r}/sleep.log"; kill -TERM $PPID`)
   stub('tmux', `print -r -- "$*" >> "${r}/tmux.log"; [[ $1 == has-session ]] && exit 1; exit 0`)
-  const chay = (script, ...a) => spawnSync('zsh', [join(repo, 'chay/phien', script), ...a], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: home, DISCORD_BOT_TOKEN: 'phai-bi-unset' } })
-  return { r, home, repo, chay }
+  const chay = (script, ...a) => chayEnv({}, script, ...a)
+  const chayEnv = (env, script, ...a) => spawnSync('zsh', [join(repo, 'chay/phien', script), ...a], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: home, MKT_REPO: join(r, 'mkt'), DISCORD_BOT_TOKEN: 'phai-bi-unset', ...env } })
+  return { r, home, repo, mkt, chay, chayEnv }
 }
 
 test('chạy thật: tên "dau" → exit 1 và log từ chối (không phải exit 2)', () => {
@@ -154,6 +168,9 @@ test('chạy thật: bo đã trust → một lượt gọi claude đúng cờ, e
     JSON.parse(readFileSync(join(st, f), 'utf8'))
   }
   assert.ok(existsSync(join(wd, 'CLAUDE.md')) && existsSync(join(wd, 'doi.md')))
+  assert.equal(readFileSync(join(wd, 'CLAUDE.md'), 'utf8'), readFileSync(join(d.mkt, 'agents/bo/vai-tro.md'), 'utf8'))
+  assert.equal(readFileSync(join(wd, 'rules/giong-van/README.md'), 'utf8'), 'giọng văn\n')
+  assert.equal(readFileSync(join(wd, 'doi.md'), 'utf8'), readFileSync(join(GOC, 'agents/doi.md'), 'utf8'))
   assert.equal(readFileSync(join(d.r, 'sleep.log'), 'utf8').trim(), '30') // cho 15 → 30 sau lần chạy nhanh
 })
 
@@ -162,4 +179,26 @@ test('chạy thật: watchdog-agent nhận tên bo, mở tmux agent-bo', () => {
   const x = d.chay('watchdog-agent.sh', 'bo')
   assert.equal(x.status, 0, x.stderr)
   assert.match(readFileSync(join(d.r, 'tmux.log'), 'utf8'), /new-session -d -s agent-bo /)
+})
+
+test('chạy thật: MKT_REPO thiếu → log lỗi, không gọi claude, xoá CLAUDE.md cũ, backoff', () => {
+  const d = dung()
+  const wd = join(d.home, 'Bots/agent-bo')
+  mkdirSync(wd, { recursive: true }); writeFileSync(join(wd, 'CLAUDE.md'), 'cũ')
+  writeFileSync(join(d.home, '.claude.json'), JSON.stringify({ projects: { [wd]: { hasTrustDialogAccepted: true } } }))
+  d.chayEnv({ MKT_REPO: join(d.r, 'khong-co') }, 'start-agent.sh', 'bo')
+  assert.match(readFileSync(join(d.repo, 'logs/agent-bo.log'), 'utf8'), /LỖI.*bo/)
+  assert.ok(!existsSync(join(d.r, 'claude.args')))
+  assert.ok(!existsSync(join(wd, 'CLAUDE.md')))
+  assert.equal(readFileSync(join(d.r, 'sleep.log'), 'utf8').trim(), '15')
+})
+
+test('chạy thật: thiếu một file luật → log lỗi, không gọi claude, không để CLAUDE.md dở', () => {
+  const d = dung()
+  const wd = join(d.home, 'Bots/agent-bo')
+  writeFileSync(join(d.home, '.claude.json'), JSON.stringify({ projects: { [wd]: { hasTrustDialogAccepted: true } } }))
+  rmSync(join(d.mkt, 'rules/giong-van/README.md'))
+  d.chay('start-agent.sh', 'bo')
+  assert.match(readFileSync(join(d.repo, 'logs/agent-bo.log'), 'utf8'), /LỖI/)
+  assert.ok(!existsSync(join(d.r, 'claude.args')) && !existsSync(join(wd, 'CLAUDE.md')))
 })
