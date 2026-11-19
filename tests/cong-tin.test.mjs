@@ -112,3 +112,15 @@ test('taoTinGui: không cắt đôi emoji (cặp surrogate) khi chia phần', ()
   for (const x of p) { assert.ok(x.content.length <= 2000); assert.doesNotMatch(x.content, /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/) }
   assert.equal(p.map((x) => x.content).join(''), 'a' + '😀'.repeat(1500))
 })
+
+test('taoTinGui: quá 10 tệp → tệp chia nhiều tin, mỗi tin ≤ 10, tin đầu vẫn có chữ + tham chiếu', () => {
+  const tep = Array.from({ length: 23 }, (_, i) => `/a/${i}.png`)
+  const p = taoTinGui({ chu: 'ảnh đây', traLoi: '42', tep })
+  assert.equal(p.length, 3)
+  assert.equal(p[0].content, 'ảnh đây')
+  assert.equal(p[0].message_reference.message_id, '42')
+  assert.deepEqual(p.map((x) => x.files.length), [10, 10, 3])
+  assert.deepEqual(p.flatMap((x) => x.files), tep)
+  assert.deepEqual(p.slice(1).map((x) => x.content), ['', ''])
+  assert.ok(p.every((x) => x.allowed_mentions.parse.length === 0))
+})

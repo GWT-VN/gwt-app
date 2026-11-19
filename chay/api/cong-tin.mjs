@@ -5,6 +5,7 @@
 import { chiaTin } from '../../thu-vien/chia-tin.mjs'
 
 const TRAN = 2000
+const TEP_MOT_TIN = 10
 const MB = 1024 * 1024
 const ANH = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
@@ -31,15 +32,20 @@ export function anhDuocDung(attachments) {
     .map(({ url, media_type }) => ({ url, media_type }))
 }
 
-// Lớp chặn thứ hai (ngoài hook): không để agent tag ai/role/cả kênh. `tep` do nơi gửi tự biến thành multipart.
+// Lớp chặn thứ hai (ngoài hook): không để agent tag ai/role/cả kênh. `tep` do nơi gửi tự biến thành multipart;
+// Discord nhận tối đa 10 tệp một tin → 10 tệp đầu ở phần chữ cuối, phần còn lại thành các tin chỉ có tệp.
 export function taoTinGui({ chu, traLoi, tep }) {
   const sach = String(chu ?? '').replace(/<@[!&]?\d+>|@everyone|@here/g, '').trim()
   const phan = chiaTin(sach, TRAN)
-  if (!phan.length && tep?.length) phan.push('')
-  return phan.map((content, i) => ({
+  const nhom = []
+  for (let i = 0; i < (tep?.length ?? 0); i += TEP_MOT_TIN) nhom.push(tep.slice(i, i + TEP_MOT_TIN))
+  if (!phan.length && nhom.length) phan.push('')
+  const ra = phan.map((content, i) => ({
     content,
     allowed_mentions: { parse: [] },
     ...(i === 0 && traLoi ? { message_reference: { message_id: String(traLoi), fail_if_not_exists: false } } : {}),
-    ...(i === phan.length - 1 && tep?.length ? { files: tep } : {}),
+    ...(i === phan.length - 1 && nhom.length ? { files: nhom[0] } : {}),
   }))
+  for (const files of nhom.slice(1)) ra.push({ content: '', allowed_mentions: { parse: [] }, files })
+  return ra
 }

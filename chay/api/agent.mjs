@@ -3,9 +3,11 @@
 // Một tiến trình = một kết nối Gateway (token bot của agent) → xetTin → hàng đợi (mỗi kênh/thread 1 lượt, cả agent tối đa 2)
 // → query() streaming input (chữ + ảnh) resume theo kênh → chữ cuối → taoTinGui → Discord REST.
 // Chạm trần chi ngày / 3 lỗi API liên tiếp → ghi ~/Bots/agent-<tên>/duong = phien|<mai> rồi thoát 0 (watchdog 6c đổi đường).
+// Mã thoát: 0 dừng có chủ đích · 1 từ chối/thiếu cấu hình · 2 tên sai · 3 đã có bản đang chạy (api.lock) · 4 Gateway đóng hẳn.
+//   node chay/api/agent.mjs --duong <tên>   → in đường hiệu lực (api|phien), không mở Gateway, không đọc khoá.
 // Không bật plugin Discord (một token chỉ một kết nối Gateway); hook chặn tag + nhật ký là hàm JS, bản port của hooks/*.mjs.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs'
-import { dirname, join, basename } from 'node:path'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync, unlinkSync, statSync } from 'node:fs'
+import { dirname, join, basename, isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { docAgent, nhaAgent, taoMcp, luatCuaAgent, trongNha } from '../phien/agent.mjs'
 import { moGateway as moGatewayThat } from '../../thu-vien/gateway.mjs'
@@ -16,19 +18,22 @@ import { ngayVN, ngayMaiVN, chenhLech, congChi, docChi } from './so-chi.mjs'
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const API = 'https://discord.com/api/v10'
 const INTENTS = 1 | 512 | 32768 // GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT, không DM
-const TOI_DA_CHAY = 2, TOI_DA_HANG = 10, NHIP_GO = 8000, MB5 = 5 * 1024 * 1024
+const TOI_DA_CHAY = 2, TOI_DA_HANG = 10, NHIP_GO = 8000, MB5 = 5 * 1024 * 1024, MB10 = 10 * 1024 * 1024
+const DUOI_ANH = /\.(png|jpe?g|webp|gif)$/i
 const MENTION = /<@|@everyone|@here/i
 const TIN = {
   nghi: 'Em tạm nghỉ tới mai, anh/chị hỏi Bắp nhé',
   loiKetNoi: 'Em đang lỗi kết nối, anh/chị hỏi Bắp nhé',
   loi: 'Em gặp lỗi, anh/chị hỏi lại giúp em sau ít phút nhé',
   dai: 'Câu này dài quá, anh/chị tách nhỏ giúp em',
+  lau: 'Câu này lâu quá, anh/chị thử lại hoặc tách nhỏ giúp em',
 }
 // Đầu system prompt: cố định (không ngày giờ) để cache prompt trúng.
 const DAU_TRANG = `# Cách em làm việc trên Discord
 - Mỗi tin đến có dạng "[Tên (id) trong #kênh]: nội dung". Em chỉ viết câu trả lời cuối cùng; hệ thống tự đăng nó vào đúng kênh/thread cho em, em không cần (và không có) công cụ gửi tin.
 - Không bao giờ tag ai: không viết <@…>, @everyone hay @here.
-- Không cần trả lời (tin không dành cho em) thì để trống câu trả lời.`
+- Không cần trả lời (tin không dành cho em) thì để trống câu trả lời.
+- Muốn gửi ảnh/tệp, ghi mỗi tệp một dòng \`ĐÍNH KÈM: <đường dẫn>\`.`
 
 // Thay khoá/token (giá trị thật và mọi chuỗi cùng dạng) trước khi ra log hay ra Discord.
 const TOKEN_RE = /[A-Za-z0-9_-]{23,28}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}/g
@@ -37,6 +42,51 @@ export function che(s, bimat = []) {
   for (const b of bimat) if (b) r = r.split(b).join('[ẩn]')
   return r.replace(/sk-ant-[A-Za-z0-9_-]*/g, '[ẩn]').replace(TOKEN_RE, '[ẩn]')
 }
+
+// Lỗi có tính vào "3 lỗi liên tiếp → về phien" không: chỉ lỗi phía API/kết nối (401/403 khoá, 429, 5xx/529, mạng,
+// tiến trình SDK chết, luồng treo). 4xx khác và lỗi đầu vào (ảnh hỏng, quá cỡ) do người gửi → không tính.
+const LOI_API = /\b(401|403|429|5\d\d)\b|overload|rate.?limit|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|socket hang up|network|connection|fetch failed|stall|timed? ?out|process exited|exited with code|terminated by signal/i
+export function laLoiApi({ status, text = '' } = {}) {
+  if (typeof status === 'number' && status > 0) return [401, 403, 429].includes(status) || status >= 500
+  if (/\b4\d\d\b/.test(text) && !/\b(401|403|429)\b/.test(text)) return false
+  return LOI_API.test(text)
+}
+const PHIEN_MAT = /no conversation found|session.{0,40}(not found|does not exist|không tồn tại)|could not (find|resume)|failed to resume/i
+
+// Dòng "ĐÍNH KÈM: <đường dẫn>" trong câu trả lời → danh sách tệp; gỡ các dòng đó khỏi chữ hiện ra.
+export function tachDinhKem(s) {
+  const tep = []
+  const chu = String(s ?? '').normalize('NFC').split('\n')
+    .filter((d) => { const m = d.match(/^\s*ĐÍNH KÈM:\s*(.+?)\s*$/); if (m) tep.push(m[1]); return !m }).join('\n')
+  return { chu, tep }
+}
+// Đường dẫn tuyệt đối tới ảnh trong kết quả công cụ (string hoặc mảng khối text), mỗi dòng một tệp như tao_anh trả.
+const duongDanAnh = (c) => (typeof c === 'string' ? c : (Array.isArray(c) ? c.map((x) => x?.text ?? '').join('\n') : ''))
+  .split('\n').map((d) => d.trim()).filter((d) => d.startsWith('/') && DUOI_ANH.test(d))
+
+// Một bộ chạy một agent: ~/Bots/agent-<tên>/api.lock (pid). Bản cũ còn sống → từ chối (ma 3); pid chết → chiếm.
+// ponytail: hai bản cùng thấy khoá chết có thể cùng chiếm (cửa sổ rất hẹp); watchdog chỉ mở một bản mỗi lần nên chấp nhận.
+const conSong = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+export function giuKhoa(wd, pid = process.pid) {
+  const f = join(wd, 'api.lock')
+  mkdirSync(wd, { recursive: true })
+  for (let lan = 0; lan < 3; lan++) {
+    try {
+      writeFileSync(f, `${pid}\n`, { flag: 'wx' })
+      return () => { try { if (readFileSync(f, 'utf8').trim() === String(pid)) unlinkSync(f) } catch {} }
+    } catch (e) { if (e.code !== 'EEXIST') throw e }
+    let cu = 0
+    try { cu = Number(readFileSync(f, 'utf8').trim()) } catch {}
+    if (Number.isInteger(cu) && cu > 0 && conSong(cu)) throw Object.assign(new Error(`đã có bản đang chạy pid ${cu}`), { ma: 3 })
+    try { unlinkSync(f) } catch {}
+  }
+  throw Object.assign(new Error('không lấy được api.lock'), { ma: 3 })
+}
+export function khoaKhiThoat(tha) {
+  process.once('exit', tha)
+  for (const [s, n] of [['SIGTERM', 15], ['SIGINT', 2], ['SIGHUP', 1]]) process.once(s, () => { tha(); process.exit(128 + n) })
+}
+export const maThoat = (lyDo) => (lyDo === 'gateway' ? 4 : 0)
 
 export function docEnv(f) {
   const ra = {}
@@ -135,12 +185,16 @@ export function taoGui({ fetch, token, ten, home, log = () => {} }) {
       return r
     }
   }
-  const tepHopLe = (f) => { try { return trongNha(goc, f) } catch { return false } }
+  // Chỉ ảnh png/jpg/webp/gif ≤ 10MB, đường dẫn tuyệt đối, realpath nằm trong ~/Bots/agent-<tên>/.
+  const tepHopLe = (f) => { try { return typeof f === 'string' && isAbsolute(f) && DUOI_ANH.test(f) && trongNha(goc, f) && statSync(f).isFile() && statSync(f).size <= MB10 } catch { return false } }
+  const loc = (files) => (files ?? []).filter((f) => tepHopLe(f) || (log(`không đính kèm tệp (ngoài agent-${ten}, không phải ảnh hoặc quá 10MB): ${basename(String(f))}`), false))
   return {
+    loc,
     async gui(kenh, tin) {
       kenhOk(kenh)
       const { files, ...p } = tin
-      const tep = (files ?? []).filter((f) => tepHopLe(f) || (log(`không đính kèm tệp ngoài agent-${ten}: ${basename(String(f))}`), false))
+      const tep = loc(files)
+      if (!tep.length && !p.content) return null
       if (!tep.length) return goi(`/channels/${kenh}/messages`, p)
       const fd = new FormData()
       fd.append('payload_json', JSON.stringify({ ...p, attachments: tep.map((f, i) => ({ id: i, filename: basename(f) })) }))
@@ -151,42 +205,55 @@ export function taoGui({ fetch, token, ten, home, log = () => {} }) {
   }
 }
 
-// Vòng chạy. Trả Promise<lý do dừng> ('het-tien' | 'loi-api'); chạy bình thường thì không bao giờ xong.
+// Vòng chạy. Trả Promise<lý do dừng> ('het-tien' | 'loi-api' | 'gateway'); chạy bình thường thì không bao giờ xong.
 export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch, moGateway = moGatewayThat, now = () => new Date(), log = console.error }) {
   const wd = join(home, 'Bots', `agent-${ten}`)
   const bimat = [key, token]
   const ghiLog = (s) => log(che(s, bimat))
-  const { gui, go } = taoGui({ fetch, token, ten, home, log: ghiLog })
+  const { gui, go, loc } = taoGui({ fetch, token, ten, home, log: ghiLog })
   const fPhien = join(wd, 'phien-kenh.json')
   const fAccess = join(home, '.claude', 'channels', a.discord.state, 'access.json')
   const tranNgay = a.tran_chi_ngay_usd ?? 5
+  const giayLuot = a.thoi_gian_luot_giay ?? 300
   const cha = new Map() // thread → kênh cha (Gateway MESSAGE_CREATE không mang kênh cha)
+  const loiResume = new Map() // kênh → số lần resume hỏng liên tiếp
   const hang = [], dangChay = new Set()
   let loi = 0, dung = null, gw, xong
   const ketThuc = new Promise((r) => { xong = r })
 
   const docPhien = () => { try { return JSON.parse(readFileSync(fPhien, 'utf8')) } catch { return {} } }
   const ghiPhien = (k, v) => { const p = docPhien(); if (v) p[k] = v; else delete p[k]; writeFileSync(fPhien, JSON.stringify(p, null, 1)) }
-  const guiChu = async (kenh, traLoi, chu) => { for (const t of taoTinGui({ chu: che(chu, bimat), traLoi })) await gui(kenh, t) }
+  const guiChu = async (kenh, traLoi, chu, tep) => { for (const t of taoTinGui({ chu: che(chu, bimat), traLoi, tep })) await gui(kenh, t) }
 
-  async function thoi(lyDo, kenh, chu) {
+  // ghiDuong: trần/lỗi API → về phien tới mai. Gateway đóng hẳn (token/intent sai) → không đổi đường, chỉ thoát mã 4.
+  async function dungLai(lyDo, { ghiDuong = true, kenh, chu } = {}) {
     if (dung) return
     dung = lyDo
-    mkdirSync(wd, { recursive: true })
-    writeFileSync(join(wd, 'duong'), `phien|${ngayMaiVN(now())}\n`)
-    ghiLog(`agent ${ten}: dừng (${lyDo}) → duong = phien tới mai`)
+    if (ghiDuong) {
+      mkdirSync(wd, { recursive: true })
+      writeFileSync(join(wd, 'duong'), `phien|${ngayMaiVN(now())}\n`)
+      ghiLog(`agent ${ten}: dừng (${lyDo}) → duong = phien tới mai`)
+    } else ghiLog(`agent ${ten}: dừng (${lyDo})`)
     hang.length = 0
     gw?.dung()
     if (kenh) await guiChu(kenh, null, chu).catch((e) => ghiLog(`không gửi được tin báo dừng: ${e?.message ?? e}`))
     if (!dangChay.size) xong(lyDo)
   }
 
-  async function loiApi(k, tin, lyDo, dangResume) {
-    if (dangResume) ghiPhien(k, null) // phiên hỏng/không resume được → lượt sau mở phiên mới
-    loi++
-    ghiLog(`agent ${ten}: lỗi API ${loi}/3 (kênh ${k}): ${lyDo}`)
-    if (loi >= 3) return thoi('loi-api', k, TIN.loiKetNoi)
-    await guiChu(k, tin.id, TIN.loi)
+  // Resume hỏng: bỏ phiên kênh khi lỗi nói rõ không tìm thấy phiên, hoặc hỏng lần thứ hai liên tiếp.
+  function xetPhienHong(k, lyDo) {
+    const n = (loiResume.get(k) ?? 0) + 1
+    if (PHIEN_MAT.test(lyDo) || n >= 2) { ghiPhien(k, null); loiResume.delete(k); ghiLog(`agent ${ten}: bỏ phiên kênh ${k} (resume hỏng)`) } else loiResume.set(k, n)
+  }
+
+  async function loiLuot(k, tin, { lyDo, phiaApi, dangResume, quaGio = false }) {
+    if (dangResume) xetPhienHong(k, lyDo)
+    if (phiaApi) {
+      loi++
+      ghiLog(`agent ${ten}: lỗi API ${loi}/3 (kênh ${k}): ${lyDo}`)
+      if (loi >= 3) return dungLai('loi-api', { kenh: k, chu: TIN.loiKetNoi })
+    } else ghiLog(`agent ${ten}: lỗi không tính vào 3 lần (kênh ${k}): ${lyDo}`)
+    await guiChu(k, tin.id, quaGio ? TIN.lau : TIN.loi)
   }
 
   async function luot(tin) {
@@ -205,13 +272,47 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
     const tinVao = { type: 'user', parent_tool_use_id: null,
       message: { role: 'user', content: [{ type: 'text', text: `[${nguoi} (${tin.author.id}) trong #${k}]: ${tin.content ?? ''}` }, ...anh] } }
     const cu = docPhien()[k]
-    let r
+    const dangResume = !!cu?.id
+
+    // Hạn mỗi lượt: hết giờ → abort + Query.close() (SDK: "terminate the underlying process… MCP transports and the CLI
+    // subprocess"); không chờ generator vì query treo có thể không bao giờ trả lời abort.
+    const ac = new AbortController()
+    const congCu = new Map(), tuAnh = []
+    let q, r, loiNem, quaGio = false, choCongCu = false, henGio
+    const het = new Promise((_, loiHet) => { henGio = setTimeout(() => { quaGio = true; loiHet(new Error(`quá ${giayLuot}s`)) }, giayLuot * 1000) })
     try {
       const vao = (async function* () { yield tinVao })() // SDK tự giữ stdin tới hết lượt khi có hook
-      for await (const m of query({ prompt: vao, options: { ...tuyChon, ...(cu?.id ? { resume: cu.id } : {}) } })) if (m?.type === 'result') r = m
-    } catch (e) { return loiApi(k, tin, e?.message ?? String(e), !!cu?.id) }
-    if (!r) return loiApi(k, tin, 'không có result', !!cu?.id)
+      q = query({ prompt: vao, options: { ...tuyChon, abortController: ac, ...(dangResume ? { resume: cu.id } : {}) } })
+      const it = q[Symbol.asyncIterator]()
+      for (;;) {
+        const { value: m, done } = await Promise.race([it.next(), het])
+        if (done) break
+        if (m?.type === 'result') r = m
+        else if (m?.type === 'assistant') {
+          const ds = Array.isArray(m.message?.content) ? m.message.content : []
+          for (const c of ds) if (c?.type === 'tool_use') congCu.set(c.id, c.name)
+          choCongCu = ds.some((c) => c?.type === 'tool_use')
+        } else if (m?.type === 'user') {
+          choCongCu = false
+          // Kết quả công cụ nằm trong khối tool_result của tin user (SDKUserMessage.message.content); tên công cụ lấy từ tool_use.
+          for (const c of Array.isArray(m.message?.content) ? m.message.content : [])
+            if (c?.type === 'tool_result' && /(^|__)tao_anh$/.test(congCu.get(c.tool_use_id) ?? '')) tuAnh.push(...duongDanAnh(c.content))
+        }
+      }
+    } catch (e) { loiNem = e } finally {
+      clearTimeout(henGio)
+      if (quaGio || loiNem) { try { ac.abort() } catch {} try { q?.close?.() } catch {} }
+    }
 
+    if (!r) {
+      // Không có result → SDK không báo chi phí lượt này: không ghi gì vào sổ chi (ước tính thiếu, không đoán).
+      if (quaGio) return loiLuot(k, tin, { lyDo: `quá ${giayLuot}s${choCongCu ? ' khi chờ công cụ' : ' chờ API'}`, phiaApi: !choCongCu, dangResume, quaGio: true })
+      const lyDo = loiNem ? (loiNem.message ?? String(loiNem)) : 'luồng kết thúc không có result'
+      return loiLuot(k, tin, { lyDo, phiaApi: loiNem ? laLoiApi({ text: lyDo }) : true, dangResume })
+    }
+    // Đã có result (kể cả khi sau đó ném lỗi/quá giờ): lượt coi như xong, chi phí + phiên vẫn được ghi.
+    if (loiNem || quaGio) ghiLog(`agent ${ten}: lỗi sau result ở kênh ${k} (đã ghi chi): ${loiNem?.message ?? 'quá giờ'}`)
+    loiResume.delete(k)
     const tong = congChi({ dir: logsDir, ten, delta: chenhLech(cu?.id === r.session_id ? cu.chi : undefined, r.total_cost_usd), now: now() })
     if (r.session_id) ghiPhien(k, { id: r.session_id, chi: r.total_cost_usd ?? 0 })
     if (r.subtype === 'error_max_budget_usd' || r.subtype === 'error_max_turns') {
@@ -219,12 +320,17 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
       ghiLog(`agent ${ten}: ${r.subtype} ở kênh ${k}`)
       await guiChu(k, tin.id, TIN.dai)
     } else if (r.subtype !== 'success' || r.is_error) {
-      await loiApi(k, tin, `${r.subtype}${r.api_error_status ? ` HTTP ${r.api_error_status}` : ''} ${(r.errors ?? []).join('; ')}`.trim(), false)
+      const lyDo = `${r.subtype}${r.api_error_status ? ` HTTP ${r.api_error_status}` : ''} ${[r.result, ...(r.errors ?? [])].filter(Boolean).join('; ')}`.trim()
+      await loiLuot(k, tin, { lyDo, phiaApi: laLoiApi({ status: r.api_error_status, text: lyDo }), dangResume: false })
     } else {
       loi = 0
-      await guiChu(k, tin.id, r.result ?? '')
+      const dk = tachDinhKem(r.result)
+      await guiChu(k, tin.id, dk.chu, loc([...new Set([...tuAnh, ...dk.tep])]))
     }
-    if (tong >= tranNgay) await thoi('het-tien', k, TIN.nghi)
+    // ponytail: trần ngày kiểm SAU mỗi lượt và tối đa 2 lượt chạy song song, nên có thể vượt trần tối đa khoảng
+    // 2 × maxBudgetUsd (mặc định 2 × $0.5); maxBudgetUsd cũng là ước tính phía client nên có thể vượt chút ít. Cần chặt
+    // hơn thì giữ chỗ ngân sách trước mỗi lượt.
+    if (tong >= tranNgay) await dungLai('het-tien', { kenh: k, chu: TIN.nghi })
   }
 
   async function chayLuot(tin) {
@@ -259,22 +365,30 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
     day()
   }
 
-  if (docChi({ dir: logsDir, ten, now: now() }) >= tranNgay) { thoi('het-tien'); return ketThuc }
-  gw = moGateway({ token, intents: INTENTS, log: ghiLog, onDispatch: (t, d) => {
-    try {
-      if (t === 'GUILD_CREATE' || t === 'THREAD_LIST_SYNC') for (const th of d?.threads ?? []) cha.set(th.id, th.parent_id)
-      else if (t === 'THREAD_CREATE' || t === 'THREAD_UPDATE') cha.set(d.id, d.parent_id)
-      else if (t === 'THREAD_DELETE') cha.delete(d.id)
-      else if (t === 'MESSAGE_CREATE') nhan(d)
-    } catch (e) { ghiLog(`agent ${ten}: lỗi sự kiện ${t}: ${e?.message ?? e}`) }
-  } })
+  if (docChi({ dir: logsDir, ten, now: now() }) >= tranNgay) { dungLai('het-tien'); return ketThuc }
+  gw = moGateway({ token, intents: INTENTS, log: ghiLog,
+    onThoi: (ma) => { ghiLog(`agent ${ten}: Gateway dừng hẳn: ${ma}`); dungLai('gateway', { ghiDuong: false }) },
+    onDispatch: (t, d) => {
+      try {
+        if (t === 'GUILD_CREATE' || t === 'THREAD_LIST_SYNC') for (const th of d?.threads ?? []) cha.set(th.id, th.parent_id)
+        else if (t === 'THREAD_CREATE' || t === 'THREAD_UPDATE') cha.set(d.id, d.parent_id)
+        else if (t === 'THREAD_DELETE') cha.delete(d.id)
+        else if (t === 'MESSAGE_CREATE') nhan(d)
+      } catch (e) { ghiLog(`agent ${ten}: lỗi sự kiện ${t}: ${e?.message ?? e}`) }
+    } })
   return ketThuc
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const ten = process.argv[2]
   const home = process.env.HOME
   const mkt = process.env.MKT_REPO || join(home, 'Bots', 'GWT-Marketing-kit')
+  if (process.argv[2] === '--duong') {
+    // Cho watchdog (6c): chỉ đọc agent.json + file duong. Không Gateway, không khoá, không log.
+    const ten = process.argv[3]
+    if (!/^[a-z]+$/.test(String(ten))) { process.stderr.write(`tên agent không hợp lệ: ${ten}\n`); process.exit(2) }
+    try { process.stdout.write(docDuong(ten, docAgent(ten, GOC, mkt).duong_chay, { home }) + '\n'); process.exit(0) } catch (e) { process.stderr.write(`${e?.message ?? e}\n`); process.exit(1) }
+  }
+  const ten = process.argv[2]
   const logsDir = join(GOC, 'logs')
   let bimat = []
   const log = (s) => {
@@ -285,18 +399,19 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   process.on('unhandledRejection', (e) => log(`lỗi không bắt: ${e?.message ?? e}`))
   try {
     const a = chuanBi(ten, { repo: GOC, mkt, home })
+    const wd = join(home, 'Bots', `agent-${ten}`)
+    khoaKhiThoat(giuKhoa(wd))
     const key = docEnv(join(home, 'Bots', '.secrets', 'anthropic.env')).ANTHROPIC_API_KEY
     const token = docEnv(join(home, '.claude', 'channels', a.discord.state, '.env')).DISCORD_BOT_TOKEN
     bimat = [key, token]
     if (!key) throw new Error('thiếu ANTHROPIC_API_KEY trong ~/Bots/.secrets/anthropic.env')
     if (!token) throw new Error(`thiếu DISCORD_BOT_TOKEN trong ~/.claude/channels/${a.discord.state}/.env`)
-    mkdirSync(join(home, 'Bots', `agent-${ten}`), { recursive: true })
     const tuyChon = taoTuyChon(a, { repo: GOC, mkt, home, key })
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     log(`agent ${ten}: bắt đầu bộ chạy API (model ${a.model})`)
     const lyDo = await chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch: globalThis.fetch, log })
     log(`agent ${ten}: thoát (${lyDo})`)
-    process.exit(0)
+    process.exit(maThoat(lyDo))
   } catch (e) {
     log(e?.message ?? String(e))
     process.exit(e?.ma ?? 1)
