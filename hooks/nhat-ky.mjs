@@ -9,7 +9,7 @@ const LOGS = join(dirname(fileURLToPath(import.meta.url)), '..', 'logs')
 export function ghiNhatKy(dong) {
   mkdirSync(LOGS, { recursive: true })
   const ngay = new Date().toISOString().slice(0, 10)
-  appendFileSync(join(LOGS, `cong-cu-${ngay}.jsonl`), JSON.stringify({ ts: new Date().toISOString(), ...dong }) + '\n')
+  appendFileSync(join(LOGS, `cong-cu-${ngay}.jsonl`), JSON.stringify({ ts: new Date().toISOString(), ...dong, ...(process.env.AGENT_TEN ? { agent: process.env.AGENT_TEN } : {}) }) + '\n')
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

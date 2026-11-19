@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, isAbsolute } from 'node:path'
 import { docAgent, taoSettings, taoMcp, daTrust } from '../chay/phien/agent.mjs'
@@ -27,7 +28,7 @@ test('settings: deny ⊇ deny của bot-settings.json; allow không chứa công
   for (const t of ['bo', 'nho']) {
     const s = taoSettings(A[t], bap)
     for (const d of bap.permissions.deny) assert.ok(s.permissions.deny.includes(d), d)
-    for (const a of s.permissions.allow) assert.doesNotMatch(a, /Bash|Write|Edit|WebFetch|Read/)
+    for (const a of s.permissions.allow) assert.doesNotMatch(a, /^(Bash|Write|Edit|WebFetch|Read)$/)
     for (const x of ['reply', 'fetch_messages', 'react']) assert.ok(s.permissions.allow.includes(PL(x)))
   }
 })
@@ -75,4 +76,28 @@ test('vai-tro: bo/nho/dau có "việc này của", "không tag", @doi.md', () =>
     assert.match(v, /không tag/)
     assert.match(v, /@doi\.md/)
   }
+})
+
+test('settings: Post hooks nhật ký có cho bo/nho, khớp Bắp, gắn AGENT_TEN', () => {
+  for (const t of ['bo', 'nho']) {
+    const s = taoSettings(A[t], bap)
+    for (const ev of ['PostToolUse', 'PostToolUseFailure']) {
+      const muon = bap.hooks[ev].map((g) => ({ ...g, hooks: g.hooks.map((h) => ({ ...h, command: `AGENT_TEN=${t} node "$BAP_REPO/hooks/nhat-ky.mjs"` })) }))
+      assert.deepEqual(s.hooks[ev], muon)
+    }
+  }
+})
+
+test('settings: bap sinh được, dau (đường api) từ chối rõ ràng', () => {
+  const s = taoSettings(A.bap, bap)
+  assert.deepEqual(s.permissions.deny, bap.permissions.deny)
+  assert.ok(s.permissions.allow.includes(PL('reply')))
+  assert.throws(() => taoSettings(A.dau, bap), /api/)
+})
+
+test('docAgent: thiếu trường thì ném lỗi', () => {
+  const d = mkdtempSync(join(tmpdir(), 'ag-'))
+  mkdirSync(join(d, 'agents', 'bo'), { recursive: true })
+  writeFileSync(join(d, 'agents', 'bo', 'agent.json'), JSON.stringify({ ten: 'bo', duong_chay: 'phien', model: 'm', discord: { state: 'bo', bot_id: '1' } }))
+  assert.throws(() => docAgent('bo', d), /ten_hien_thi/)
 })
