@@ -56,13 +56,13 @@ export function dongTin(m) {
   const ai = `${m.author?.global_name || m.author?.username || '?'}${m.author?.bot ? ' (bot)' : ''}`
   const tep = m.attachments?.length ? `, +${m.attachments.length} tệp` : ''
   const r = m.referenced_message
-  const goc = r && [r.content, ...(r.embeds ?? []).map((e) => e.title)].filter(Boolean).join(' ')
+  const goc = r && [r.content, ...(r.embeds ?? []).flatMap((e) => [e.author?.name, e.title, String(e.footer?.text ?? '').split(' · ')[0]])].filter(Boolean).join(' ')
   const traLoi = r ? `(trả lời tin ${r.id} của ${r.author?.global_name || r.author?.username || '?'}: "${String(goc || '').replace(/<@!?\d+>/g, '@…').slice(0, 160)}") ` : ''
   return `[${gioVN(Date.parse(m.timestamp)).slice(0, 16).replace('T', ' ')}] ${ai}: ${traLoi}${phan.filter(Boolean).join(' ')} (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
 }
 
 // Tin nhắc việc do bot đăng (chay/api/nhac-viec.mjs): mở đầu cố định — đổi mẫu tin bên đó thì sửa ở đây.
-export const MO_DAU_NHAC = /^(🧪 \[THỬ|🚨 \*\*NHẮC VIỆC|🔴 \*\*QUÁ HẠN|⏰ \*\*HẠN HÔM NAY|❓ \*\*CẦN XÁC NHẬN|…và \d+ việc khác)/u
+export const MO_DAU_NHAC = /^(🧪 \[?THỬ|🚨 \*\*NHẮC VIỆC|🔴 \*\*QUÁ HẠN|⏰ \*\*HẠN HÔM NAY|❓ \*\*CẦN XÁC NHẬN|…và \d+ việc khác)/u
 export const laTinNhac = (m) => !!m.author?.bot && (MO_DAU_NHAC.test(String(m.content || '')) || (m.embeds ?? []).some((e) => String(e.footer?.text ?? '').includes(CHAN_NHAC)))
 
 // Người thật trong một tin (tác giả + người được tag, bỏ bot): [id, tên] — để AI chọn đúng tài khoản người được giao việc.

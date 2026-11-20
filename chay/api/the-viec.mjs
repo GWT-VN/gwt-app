@@ -9,16 +9,23 @@ export const lienKet = (guild, tin) => (tin ? `https://discord.com/channels/${gu
 // Tag trong thẻ chỉ HIỆN tên, không ping; muốn ping phải đặt trong content của tin (nhac-viec làm vậy).
 export const nguoiLam = (v) => (v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : cat(v.ai || 'chưa rõ', 200))
 
-export function theViec(v, { guild, nhan = '', mau = MAU.moi, trangThai, chan } = {}) {
-  const e = {
-    title: cat(`${nhan ? `${nhan} · ` : ''}[${v.id}] ${v.viec}`, 256), color: mau,
-    fields: [{ name: 'Người làm', value: nguoiLam(v), inline: true }, { name: 'Hạn', value: ngayNgan(v.han), inline: true },
-      ...(trangThai ? [{ name: 'Trạng thái', value: cat(trangThai, 200), inline: true }] : [])],
-  }
+// Thẻ một việc (tin nhắc của Bắp): nhãn nhỏ ở dòng author, tiêu đề = nội dung việc (bấm ra tin gốc), một dòng người · hạn.
+export function theViec(v, { guild, nhan = '', mau = MAU.moi, chan } = {}) {
+  const e = { title: cat(v.viec, 256), color: mau, description: `👤 ${nguoiLam(v)}　·　📅 ${v.han ? ngayNgan(v.han) : 'chưa có hạn'}` }
+  if (nhan) e.author = { name: cat(nhan, 256) }
   const url = lienKet(guild, v.tin)
   if (url) e.url = url
   if (chan) e.footer = { text: cat(chan, 2048) }
   return e
+}
+
+// Một dòng việc trong thẻ kênh: chấm màu theo trạng thái · việc · người · hạn · link.
+export function dongViec(v, { guild, homNay, loai = 'mo' }) {
+  const tre = loai === 'mo' && v.han && v.han < homNay
+  const cham = loai === 'xong' ? '✅' : loai === 'huy' ? '✖️' : tre ? '🔴' : v.han === homNay ? '🟠' : v.can_xac_nhan ? '🟡' : '🔵'
+  const viec = loai === 'mo' ? `**${cat(v.viec, 140)}**` : `~~${cat(v.viec, 140)}~~`
+  const url = lienKet(guild, v.tin)
+  return `${cham} ${viec} — ${nguoiLam(v)}${v.han && loai === 'mo' ? ` · ${tre ? 'quá hạn ' : 'hạn '}${ngayNgan(v.han)}` : ''}${v.can_xac_nhan && loai === 'mo' ? ' · cần xác nhận' : ''}${url ? ` · [tin](${url})` : ''}`
 }
 
 const doDai = (e) => JSON.stringify(e).length
@@ -34,29 +41,25 @@ export function goiThe(embeds, content) {
   return ra
 }
 
-// Báo cáo một lượt quét: tin đầu tóm tắt (chữ), rồi mỗi kênh một nhóm thẻ: thẻ kênh + thẻ từng việc + một thẻ ghi nhớ.
-export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi, khongDoc, loiAI, gioVN }) {
+// Báo cáo một lượt quét: một dòng tóm tắt, rồi MỖI KÊNH MỘT THẺ: mỗi việc một dòng, mục ghi nhớ bên dưới.
+export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi, khongDoc, loiAI, gioVN, homNay }) {
   const gio = (ms) => { const s = gioVN(ms); return `${s.slice(11, 16)} ${s.slice(8, 10)}/${s.slice(5, 7)}` }
-  const dau = [`📋 **Nho đọc kênh** (${gio(tu)} → ${gio(den)}) · ${soKenh} kênh · ${soTin} tin mới · chi ~$${chi.toFixed(3)}`]
-  if (!ketQua.length) dau.push('Không có tin mới.')
-  if (khongMoi) dau.push(`Kênh không có tin mới: ${khongMoi}`)
-  if (khongDoc.length) dau.push(`⚠️ Chưa đọc được (cần quyền View Channel + Read Message History cho Nho): ${khongDoc.join(', ')}`)
-  if (loiAI.length) dau.push(`⚠️ Lỗi khi phân loại (lượt sau đọc lại): ${loiAI.join(', ')}`)
-  const tin = [{ content: cat(dau.join('\n'), 2000) }]
+  homNay ??= gioVN(den).slice(0, 10)
+  const dau = [`📋 **Nho đọc ${soKenh} kênh** · ${gio(tu)} → ${gio(den)} · ${soTin} tin mới${ketQua.length ? '' : ' · không có việc mới'} · ~$${chi.toFixed(3)}`]
+  if (khongDoc.length) dau.push(`⚠️ Chưa đọc được: ${khongDoc.join(', ')}`)
+  if (loiAI.length) dau.push(`⚠️ Lỗi, lượt sau đọc lại: ${loiAI.join(', ')}`)
+  const the = []
   for (const k of ketQua) {
-    const b = k.bao
-    const dem = [`**${b.viec_moi.length}** việc mới`, b.viec_xong.length && `**${b.viec_xong.length}** xong`, b.viec_huy.length && `**${b.viec_huy.length}** huỷ`,
-      `**${b.nho_moi.length}** ghi nhớ`, b.nho_bo.length && `**${b.nho_bo.length}** bỏ nhớ`, `**${b.bo_qua.so}** bỏ qua`, k.quaHan && `🔴 **${k.quaHan}** quá hạn`].filter(Boolean)
-    const the = [{ title: cat(`#${k.ten}`, 256), url: `https://discord.com/channels/${guild}/${k.id}`, color: MAU.kenh, description: dem.join(' · '),
-      ...(b.bo_qua.mau?.length ? { footer: { text: cat(`Bỏ qua (mẫu): ${b.bo_qua.mau.slice(0, 3).map((m) => `"${cat(m, 60)}"`).join(' · ')}`, 2048) } } : {}) }]
-    for (const v of b.viec_moi) the.push(theViec(v, { guild, mau: v.can_xac_nhan ? MAU.xac_nhan : MAU.moi, trangThai: v.can_xac_nhan ? '❓ Cần xác nhận' : '🆕 Mới' }))
-    for (const v of b.viec_doi) the.push(theViec(v, { guild, mau: MAU.dang_lam, trangThai: '🔄 Cập nhật' }))
-    for (const v of b.viec_xong) the.push(theViec(v, { guild, mau: MAU.xong, trangThai: '✅ Xong' }))
-    for (const v of b.viec_huy) the.push(theViec(v, { guild, mau: MAU.huy, trangThai: '✖️ Huỷ' }))
-    const nho = [...b.nho_moi.map((n) => `📌 ${n.noi_dung}${n.han ? ` · tới ${ngayNgan(n.han)}` : ''}${n.can_xac_nhan ? ' · cần xác nhận' : ''}${n.tin ? ` · [tin gốc](${lienKet(guild, n.tin)})` : ''}`),
-      ...b.nho_bo.map((n) => `~~${n.noi_dung}~~ (${n.ly_do})`)]
-    if (nho.length) the.push({ title: 'Ghi nhớ', color: MAU.nho, description: cat(nho.join('\n'), 4000) })
-    tin.push(...goiThe(the))
+    const b = k.bao, dong = [
+      ...b.viec_moi.map((v) => dongViec(v, { guild, homNay })), ...b.viec_doi.map((v) => dongViec(v, { guild, homNay })),
+      ...b.viec_xong.map((v) => dongViec(v, { guild, homNay, loai: 'xong' })), ...b.viec_huy.map((v) => dongViec(v, { guild, homNay, loai: 'huy' }))]
+    const nho = [...b.nho_moi.map((n) => `📌 ${cat(n.noi_dung, 160)}${n.han ? ` · tới ${ngayNgan(n.han)}` : ''}${n.tin ? ` · [tin](${lienKet(guild, n.tin)})` : ''}`),
+      ...b.nho_bo.map((n) => `~~${cat(n.noi_dung, 120)}~~ (${cat(n.ly_do, 60)})`)]
+    if (!dong.length && !nho.length) continue
+    const mo = [...dong, ...(nho.length ? ['', '**Ghi nhớ**', ...nho] : [])].join('\n')
+    the.push({ title: cat(`#${k.ten}`, 256), url: `https://discord.com/channels/${guild}/${k.id}`,
+      color: k.quaHan ? MAU.qua_han : b.viec_moi.length ? MAU.moi : MAU.kenh, description: cat(mo, 4000),
+      footer: { text: `${k.soTin ?? 0} tin · ${b.bo_qua.so} bỏ qua${k.quaHan ? ` · ${k.quaHan} việc quá hạn` : ''}` } })
   }
-  return tin
+  return goiThe(the, cat(dau.join('\n'), 2000))
 }
