@@ -490,7 +490,7 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 
 ### Nho tự đọc kênh nhóm công việc (từ 2026-11-20; bỏ qua kênh trong agents/nho/quet-kenh.json — report, Sơn - Kỹ thuật HCM)
 
-- Nhãn `com.gwt.agent.nho.quet` chạy 8:00 và 17:00 → `chay/api/quet-kenh.mjs`. Token Nho, model Haiku 5.5, chi cộng vào `logs/chi-nho-<ngày>.json` (chung hạn mức ngày của Nho).
+- Nhãn `com.gwt.agent.nho.quet` chạy 8:00 và 17:00 → `chay/api/quet-kenh.mjs`. Token Nho; hai bước: Haiku 5.5 đọc + lọc tin không giá trị, Sonnet 5.5 phân loại phần còn lại (anh Dũng 20/11); chi cộng vào `logs/chi-nho-<ngày>.json` (chung hạn mức ngày của Nho).
 - Chỉ đọc tin MỚI: mốc từng kênh/thread ở `~/Bots/agent-nho/quet/moc.json` (lần đầu: 24 giờ gần nhất). Đọc lại từ đầu một kênh = xoá dòng của kênh đó trong `moc.json`.
 - Sổ mỗi kênh: `~/Bots/agent-nho/quet/<id kênh>/so.json` (nguồn), `tasklist.md` + `nho.md` (bản đọc, sinh lại mỗi lượt — sửa `so.json`, không sửa .md).
 - Báo thử vào #bắp-team sau mỗi lượt. Kênh "Chưa đọc được (Discord 403)" = Nho chưa có quyền View Channel + Read Message History ở kênh đó.
