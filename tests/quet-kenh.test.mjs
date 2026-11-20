@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu, docSau, taoApi } from '../chay/api/quet-kenh.mjs'
+import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu, docSau, taoApi, MODEL_DOC, MODEL_PHAN_LOAI } from '../chay/api/quet-kenh.mjs'
 
 const tinMap = (o) => new Map(Object.entries(o))
 const kqRong = { viec_moi: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } }
@@ -63,6 +63,8 @@ test('apDung: ghi nhớ mới, bỏ nhớ theo AI, tự bỏ nhớ hết hạn',
 test('giaUsd: Haiku 5.5, đắt hơn khi prompt > 100K token', () => {
   assert.equal(giaUsd({ input_tokens: 100_000, output_tokens: 1_000_000 }), 0.51)
   assert.equal(giaUsd({ input_tokens: 200_000, output_tokens: 0 }), 0.1)
+  assert.equal(giaUsd({ input_tokens: 1_000_000, output_tokens: 100_000 }, 'claude-sonnet-5-5'), 3)
+  assert.equal(giaUsd({ input_tokens: 1_000_000, output_tokens: 100_000 }, 'claude-opus-5-5'), 6)
 })
 
 // ---- quet(): Discord + AI giả
@@ -101,16 +103,24 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   const id = (n) => String(base + BigInt(n))
   const { api } = apiGia({ 10: [tin(id(1), 'Sơn giao máy CTS20 cho khách X thứ 6'), tin(id(3), 'ok anh')], 11: [tin(id(2), 'đơn A đã lắp xong')],
     20: [tin(id(4), 'nhập 5 máy')] }, { loi: { 30: 403 } })
-  const goiAI = async ({ noi }) => {
+  const model = []
+  const goiAI = async ({ model: m, noi, schema }) => {
+    model.push(m)
     if (noi.includes('#kho-eton')) throw new Error('AI hỏng')
     assert.match(noi, /thread "đơn A"/)
-    assert.ok(noi.indexOf('giao máy') < noi.indexOf('đơn A đã lắp') && noi.indexOf('đơn A đã lắp') < noi.indexOf('ok anh')) // cũ → mới, gộp thread
-    return { kq: { ...kqRong, viec_moi: [{ ai: 'Sơn', viec: 'giao máy CTS20 cho khách X', han: '2026-11-20', tin: id(1), can_xac_nhan: false }],
-      bo_qua: { so: 1, mau: ['ok anh'] } }, usd: 0.01 }
+    if (m === MODEL_DOC) { // bước 1: Haiku đọc hết, cũ → mới, gộp thread; lọc bỏ "ok anh"
+      assert.ok(noi.indexOf('giao máy') < noi.indexOf('đơn A đã lắp') && noi.indexOf('đơn A đã lắp') < noi.indexOf('ok anh'))
+      assert.deepEqual(schema.required, ['giu', 'bo_qua'])
+      return { kq: { giu: [id(1), id(2)], bo_qua: { so: 1, mau: ['ok anh'] } }, usd: 0 }
+    }
+    assert.equal(m, MODEL_PHAN_LOAI)
+    assert.doesNotMatch(noi, /ok anh/) // bước 2 chỉ nhận tin còn lại
+    return { kq: { ...kqRong, viec_moi: [{ ai: 'Sơn', viec: 'giao máy CTS20 cho khách X', han: '2026-11-20', tin: id(1), can_xac_nhan: false }] }, usd: 0.01 }
   }
   const gui = []
   const r = await quet({ ch: CH, api, goiAI, gui: async (k, s) => gui.push([k, s]), goc, logsDir: logs, now: NOW, log: () => {} })
   assert.equal(r.soTin, 4)
+  assert.deepEqual(model.filter((m) => m !== MODEL_DOC), [MODEL_PHAN_LOAI])
   const moc = JSON.parse(readFileSync(join(goc, 'moc.json'), 'utf8'))
   assert.equal(moc['10'], id(3))
   assert.equal(moc['11'], id(2))
@@ -303,4 +313,17 @@ test('kenhQuet: bỏ kênh trong bo_qua', async () => {
   const { kenhQuet } = await import('../chay/api/quet-kenh.mjs')
   assert.deepEqual(kenhQuet(CH, { bo_qua: [{ id: '20' }] }).kenh.map((k) => k.id), ['10', '30'])
   assert.equal(kenhQuet(CH).kenh.length, 3)
+})
+
+test('quet hai bước: Haiku bỏ hết → không gọi Sonnet; tin trả lời luôn được giữ dù Haiku bỏ', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const traLoi = { ...tin(String(base + 2n), 'xong rồi'), referenced_message: { id: '4', author: { username: 'Bắp' }, content: '[v1] giao máy' } }
+  const { api } = apiGia({ 10: [tin(String(base + 1n), 'ok anh')], 20: [traLoi] })
+  const goi = []
+  await quet({ ch: CH, api, goiAI: async ({ model, noi }) => { goi.push([model, noi]); return { kq: model === MODEL_DOC ? { giu: [], bo_qua: { so: 1, mau: [] } } : kqRong, usd: 0 } },
+    gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  const sonnet = goi.filter(([m]) => m === MODEL_PHAN_LOAI)
+  assert.equal(sonnet.length, 1) // chỉ #kho-eton (tin trả lời)
+  assert.match(sonnet[0][1], /xong rồi/)
 })

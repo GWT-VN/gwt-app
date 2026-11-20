@@ -14,7 +14,7 @@
 #   tondb     → shopee/ton-db.mjs (mỗi 15 phút; ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP)
 #   nhomcv    → giữ tmux "nhomcv" (phiên Bắp nhóm công việc, kenh/start-nhom.sh) + "nhomcv-bao" (tin riêng 8h/17h,
 #               kenh/nhom-cv.mjs bao --lich mỗi phút; claude -p phải chạy trong tmux như troly). Gọi kèm sau "kenh".
-#   nhoquet   → chay/api/quet-kenh.mjs (8h, 17h; Nho đọc tin mới các kênh nhóm công việc bằng Haiku 5.5, báo #bắp-team)
+#   nhoquet   → chay/api/quet-kenh.mjs (8h, 17h; Nho đọc tin mới các kênh nhóm công việc (Haiku 5.5 lọc, Sonnet 5.5 phân loại), báo #bắp-team)
 #               rồi riêng 8h: chay/api/nhac-viec.mjs (Bắp nhắc việc từng nhóm, tag người được giao)
 #   saoluu    → mac/sao-luu.sh (02:30 mỗi ngày; tar bộ nhớ kênh + trạng thái → ~/Bots/.sao-luu-dem, giữ 14 bản)
 #   khonx     → admin/kho/nx-chay.mjs theo-doi (launchd mỗi 5 phút; bên trong lặp mỗi 20 giây: kênh kho → sổ + ✅/⏳/❌ → Sheet, chỉ ghi tab đổi)
