@@ -64,6 +64,14 @@ export function taoServer({ ch, goc, api, now = () => new Date() }) {
     return chu(ra.length ? ra.join('\n') : 'Chưa có ghi nhớ.')
   })
 
+  s.registerTool('xem_can_check', { description: 'Xem THÔNG TIN CẦN CHECK đang mở (câu hỏi chưa ai trả lời, sự cố, xin duyệt…) Nho ghi từ các kênh nhóm công việc. CHỈ ĐỌC.',
+    inputSchema: { kenh: z.string().optional().describe('tên kênh hoặc id; bỏ trống = mọi kênh') } },
+  async ({ kenh }) => {
+    const c = chonKenh(kenh); if (c.loi) return chu(c.loi, true)
+    const ra = c.ds.map(docSo).flatMap(({ kenh: k, so }) => (so.check ?? []).map((x) => `#${k.ten} · [${x.id}] từ ${x.ngay} · ${x.noi_dung}${x.nguoi ? ` · ${x.nguoi}` : ''}${x.tin ? ` · https://discord.com/channels/${ch.guild}/${x.tin}` : ''}`))
+    return chu(ra.length ? ra.join('\n') : 'Không có mục cần check.')
+  })
+
   s.registerTool('doc_kenh', { description: 'Đọc lịch sử tin của MỘT kênh nhóm công việc (cũ → mới, tối đa 100 tin/lần). Đọc lùi: truyền truoc = id ở dòng "Đọc tiếp". CHỈ ĐỌC.',
     inputSchema: { kenh: z.string().describe('tên kênh hoặc id'), truoc: z.string().regex(/^\d{5,25}$/).optional(), so_tin: z.number().int().min(1).max(100).optional() } },
   async ({ kenh, truoc, so_tin = 50 }) => {

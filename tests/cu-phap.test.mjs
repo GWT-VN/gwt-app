@@ -28,7 +28,7 @@ const dun = { id: '2', global_name: 'Dún' }
 
 test('docCuPhap: Task/Work/Việc + Deadline (dòng riêng hoặc cùng dòng); người làm = người được tag; người giao = người gửi', () => {
   assert.deepEqual(docCuPhap(tin('Task: làm banner BF CTD50 <@2>\nDeadline: 25/11 17h', [dun]), N), {
-    viec: 'Làm banner BF CTD50', chi_tiet: '', ai: 'Dún', ai_ids: ['2'], han: '2026-11-25', gio: '17:00', tin: '9', giao_boi: 'Tuyết Trang', can_xac_nhan: false, nguon: 'cu_phap' })
+    viec: 'Làm banner BF CTD50', chi_tiet: '', ai: 'Dún', ai_ids: ['2'], han: '2026-11-25', gio: '17:00', tin: '9', tra_loi_tin: '', giao_boi: 'Tuyết Trang', can_xac_nhan: false, nguon: 'cu_phap' })
   const b = docCuPhap(tin('Việc - Sửa biên bản nghiệm thu showroom <@2> - Deadline 28/11', [dun]), N)
   assert.equal(b.viec, 'Sửa biên bản nghiệm thu showroom'); assert.equal(b.han, '2026-11-28')
   const c = docCuPhap(tin('WORK: gọi khách Hà Đông <@2>', [dun]), N)
