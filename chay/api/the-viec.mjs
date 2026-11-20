@@ -13,6 +13,8 @@ const soNgay = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 export const tenViec = (v) => cat(v.viec, 45).replace(/[[\]`*_~|]/g, '') // tên ≤ 40 ký tự theo lời dặn phân loại; cắt phòng việc cũ dài
 
 // Trạng thái trong ngoặc. loai: 'mo' | 'xong' | 'huy'.
+export const khung = (tt) => tt.split(', ').map((x) => `\`${x}\``).join(' ')
+
 export function trangThai(v, { homNay, loai = 'mo' }) {
   if (loai === 'xong') return 'xong'
   if (loai === 'huy') return 'huỷ'
@@ -26,18 +28,18 @@ export function dau(v, { homNay, loai = 'mo' }) {
   return v.han && v.han < homNay ? '🔻' : v.han === homNay || v.can_xac_nhan ? '🔸' : '🔹'
 }
 
-// "Tên việc - Người (trạng thái)"; tên việc là link tin gốc (link=false khi dùng làm tiêu đề thẻ — tiêu đề có url riêng).
+// "Tên việc - Người `trạng thái`" (trạng thái trong khung nhỏ như nhãn bản tin Shopee, anh Dũng 20/11); tên việc là link tin gốc (link=false khi dùng làm tiêu đề thẻ — tiêu đề có url riêng).
 export function dongViec(v, { guild, homNay, loai = 'mo', link = true, coDau = true }) {
   const url = link && lienKet(guild, v.tin), ten = tenViec(v)
-  return `${coDau ? `${dau(v, { homNay, loai })} ` : ''}${(() => { const t = url ? `[${ten}](${url})` : ten; return loai === 'mo' ? t : `~~${t}~~` })()} - ${nguoiLam(v)} (${trangThai(v, { homNay, loai })})`
+  return `${coDau ? `${dau(v, { homNay, loai })} ` : ''}${(() => { const t = url ? `[${ten}](${url})` : ten; return loai === 'mo' ? t : `~~${t}~~` })()} - ${nguoiLam(v)} ${khung(trangThai(v, { homNay, loai }))}`
 }
 
 // Thẻ một việc (tin nhắc của Bắp): tiêu đề = dòng việc (bấm ra tin gốc), dòng nhỏ #kênh, chân thẻ = hướng dẫn.
 export function theViec(v, { guild, homNay, kenh = '', mau = MAU.moi, chan } = {}) {
-  const e = { title: cat(dongViec(v, { guild, homNay, link: false, coDau: false }), 256), color: mau }
+  // Tiêu đề thẻ không hiện khung → trạng thái để ở dòng dưới.
+  const e = { title: cat(`${tenViec(v)} - ${nguoiLam(v)}`, 256), color: mau, description: `${khung(trangThai(v, { homNay }))}${kenh ? ` · #${kenh}` : ''}` }
   const url = lienKet(guild, v.tin)
   if (url) e.url = url
-  if (kenh) e.description = `-# #${kenh}`
   if (chan) e.footer = { text: cat(chan, 2048) }
   return e
 }

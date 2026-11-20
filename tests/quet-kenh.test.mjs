@@ -133,7 +133,7 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   const bao = JSON.stringify(gui.map(([, s]) => s))
   assert.ok(gui.every(([k]) => k === '1556863437219430491'))
   const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title.startsWith('#sales-poe'))
-  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn \(hạn hôm nay\)$/)
+  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn `hạn hôm nay`$/)
   assert.match(bao, /#cong-no \(Discord 403\)/)
   assert.match(bao, /#kho-eton/)
   // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
@@ -268,7 +268,7 @@ test('quet: ✅ của người thật trên tin nhắc → việc xong (không g
   const so = JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8'))
   assert.deepEqual(so.viec.map((v) => v.id), ['v2'])
   assert.deepEqual(JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8')).map((x) => x.viec), ['v2'])
-  assert.ok(gui.flatMap((s) => s.embeds ?? []).some((e) => /✓ ~~\[giao máy\]\(https:[^)]*\)~~ - .* \(xong\)/.test(e.description)))
+  assert.ok(gui.flatMap((s) => s.embeds ?? []).some((e) => /✓ ~~\[giao máy\]\(https:[^)]*\)~~ - .* `xong`/.test(e.description)))
 })
 
 test('xetDaXong: ✅ trên tin CẦN XÁC NHẬN = xác nhận (bỏ cờ), không phải xong; chỉ ✅ của người được giao mới tính', async () => {

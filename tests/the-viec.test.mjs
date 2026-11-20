@@ -7,27 +7,27 @@ const o = { guild: '1', homNay: '2026-11-20' }
 
 test('dongViec: "dấu nhỏ Tên việc - Người (trạng thái)", tên là link tin gốc, không chi tiết, không tag', () => {
   assert.equal(dongViec({ viec: 'Sửa biên bản nghiệm thu', chi_tiet: 'dài dòng', ai: 'Thanh Hiền', ai_ids: ['1'], tin: '10/5' }, o),
-    '🔹 [Sửa biên bản nghiệm thu](https://discord.com/channels/1/10/5) - Thanh Hiền (mới)')
-  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-18' }, o), '🔻 a - S (quá hạn 2 ngày)')
-  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-20' }, o), '🔸 a - S (hạn hôm nay)')
-  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-22' }, o), '🔹 a - S (hạn 22/11)')
-  assert.equal(dongViec({ viec: 'a', ai: 'S', can_xac_nhan: true, han: '2026-11-22' }, o), '🔸 a - S (cần xác nhận, hạn 22/11)')
-  assert.equal(dongViec({ viec: 'a', ai: '' , trang_thai: 'dang_lam' }, o), '🔹 a - chưa rõ (đang làm)')
-  assert.equal(dongViec({ viec: 'a', ai: 'S' }, { ...o, loai: 'xong' }), '✓ ~~a~~ - S (xong)')
+    '🔹 [Sửa biên bản nghiệm thu](https://discord.com/channels/1/10/5) - Thanh Hiền `mới`')
+  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-18' }, o), '🔻 a - S `quá hạn 2 ngày`')
+  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-20' }, o), '🔸 a - S `hạn hôm nay`')
+  assert.equal(dongViec({ viec: 'a', ai: 'S', han: '2026-11-22' }, o), '🔹 a - S `hạn 22/11`')
+  assert.equal(dongViec({ viec: 'a', ai: 'S', can_xac_nhan: true, han: '2026-11-22' }, o), '🔸 a - S `cần xác nhận` `hạn 22/11`')
+  assert.equal(dongViec({ viec: 'a', ai: '' , trang_thai: 'dang_lam' }, o), '🔹 a - chưa rõ `đang làm`')
+  assert.equal(dongViec({ viec: 'a', ai: 'S' }, { ...o, loai: 'xong' }), '✓ ~~a~~ - S `xong`')
   assert.ok(dongViec({ viec: 'x'.repeat(200), ai: 'S' }, o).length < 70)
 })
 
 test('theViec (tin nhắc): tiêu đề = dòng việc không dấu, link tin gốc, dòng nhỏ #kênh, chân thẻ', () => {
   const e = theViec({ id: 'v1', viec: 'Soát biên bản', ai: 'Tuyết Trang', can_xac_nhan: true, tin: '10/5' }, { ...o, kenh: 'showroom', mau: MAU.xac_nhan, chan: 'x' })
-  assert.equal(e.title, 'Soát biên bản - Tuyết Trang (cần xác nhận)')
+  assert.equal(e.title, 'Soát biên bản - Tuyết Trang')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.equal(e.description, '-# #showroom')
+  assert.equal(e.description, '`cần xác nhận` · #showroom')
   assert.equal(e.footer.text, 'x')
 })
 
 test('theKenh: tiêu đề + mỗi việc một dòng + ghi nhớ; không có việc → "Không còn việc mở"', () => {
   const [e] = theKenh({ ...o, k: { id: '10', ten: 'kho' }, mo: [{ viec: 'a', ai: 'S' }], xong: [{ viec: 'b', ai: 'H' }], nho: ['giá 300k'] })
-  assert.equal(e.description, '🔹 a - S (mới)\n✓ ~~b~~ - H (xong)\n\n**Ghi nhớ**\ngiá 300k')
+  assert.equal(e.description, '🔹 a - S `mới`\n✓ ~~b~~ - H `xong`\n\n**Ghi nhớ**\ngiá 300k')
   assert.equal(theKenh({ ...o, k: { id: '10', ten: 'kho' } })[0].description, '_Không còn việc mở._')
 })
 
@@ -48,6 +48,6 @@ test('theBaoCao: một dòng tóm tắt; mỗi kênh có thay đổi một thẻ
   assert.equal(tin[0].embeds.length, 1)
   const [k] = tin[0].embeds
   assert.equal(k.title, '#sales-poe · 1 việc · 1 xong'); assert.equal(k.color, MAU.qua_han)
-  assert.equal(k.description, '🔻 [giao máy](https://discord.com/channels/1/10/5) - Sơn (quá hạn 1 ngày)\n✓ ~~gọi khách~~ - Hiền (xong)\n\n**Ghi nhớ**\ngiá lắp 300k')
+  assert.equal(k.description, '🔻 [giao máy](https://discord.com/channels/1/10/5) - Sơn `quá hạn 1 ngày`\n✓ ~~gọi khách~~ - Hiền `xong`\n\n**Ghi nhớ**\ngiá lắp 300k')
   assert.equal(trangThai({ han: '' }, { homNay: '2026-11-20' }), 'mới')
 })
