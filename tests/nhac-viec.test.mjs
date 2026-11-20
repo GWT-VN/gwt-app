@@ -63,3 +63,21 @@ test('nhac: Discord lỗi ở một nhóm → ghi lỗi, không sập', async ()
   const r = await nhac({ ch: CH, api: async () => ({ status: 403, json: {} }), goc, now: NOW, cheDo: 'that', log: () => {} })
   assert.deepEqual(r.loi, ['#sales-poe (Discord 403)'])
 })
+
+test('nhac: lượt chiều bỏ; đăng hỏng hết thì không đánh dấu đã nhắc (lượt sau thử lại)', async () => {
+  const { goc, api } = moi()
+  assert.equal(await nhac({ ch: CH, api, goc, now: new Date('2026-11-21T10:00:00Z'), cheDo: 'that', log: () => {} }), null) // 17h VN
+  await nhac({ ch: CH, api: async () => ({ status: 0, json: {} }), goc, now: NOW, cheDo: 'that', log: () => {} })
+  const r = await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', log: () => {} })
+  assert.equal(r.soNhom, 1)
+})
+
+test('nhac: việc cần xác nhận chỉ hỏi một lần; quá hạn thì nhắc mỗi ngày', async () => {
+  const { goc, api } = moi()
+  await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'thu', log: () => {} })
+  const ngaySau = new Date(NOW.getTime() + 864e5)
+  const gui = []
+  await nhac({ ch: CH, api: async (m, p, b) => { gui.push(b.content); return { status: 200, json: { id: '1' } } }, goc, now: ngaySau, cheDo: 'thu', log: () => {} })
+  assert.ok(gui.some((c) => /QUÁ HẠN 3 NGÀY.*\[v1\]/.test(c)))
+  assert.ok(!gui.some((c) => /\[v4\]/.test(c)))
+})

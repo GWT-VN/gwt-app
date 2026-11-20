@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// chay/api/quet-kenh.mjs — Nho tự đọc 23 kênh nhóm công việc mỗi ngày (8h, 17h giờ VN; nhãn com.gwt.agent.nho.quet).
+// chay/api/quet-kenh.mjs — Nho tự đọc các kênh nhóm công việc mỗi ngày (nhom-cv.json trừ agents/nho/quet-kenh.json) (8h, 17h giờ VN; nhãn com.gwt.agent.nho.quet).
 // Anh Dũng chốt 20/11/2026: chỉ đọc tin MỚI (mốc = id tin cuối đã đọc của từng kênh/thread, quet/moc.json; lần đầu = 24 giờ
 // gần nhất), model Haiku 5.5, chia 3 nhóm: việc cần ghi · điều cần ghi nhớ · tin không giá trị (chỉ đếm) + dọn sổ (việc
 // xong/huỷ, ghi nhớ hết hạn hoặc bị thay). Không chắc thì giữ. Không ghi SĐT/số tài khoản.
@@ -52,6 +52,10 @@ export function dongTin(m) {
   const traLoi = r ? `(trả lời tin ${r.id} của ${r.author?.global_name || r.author?.username || '?'}: "${String(r.content || '').replace(/<@!?\d+>/g, '@…').slice(0, 120)}") ` : ''
   return `[${gioVN(Date.parse(m.timestamp)).slice(0, 16).replace('T', ' ')}] ${ai}: ${traLoi}${phan.filter(Boolean).join(' ')} (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
 }
+
+// Tin nhắc việc do bot đăng (chay/api/nhac-viec.mjs): mở đầu cố định — đổi mẫu tin bên đó thì sửa ở đây.
+export const MO_DAU_NHAC = /^(🧪 \[THỬ|🚨 \*\*NHẮC VIỆC|🔴 \*\*QUÁ HẠN|⏰ \*\*HẠN HÔM NAY|❓ \*\*CẦN XÁC NHẬN|…và \d+ việc khác)/u
+export const laTinNhac = (m) => !!m.author?.bot && MO_DAU_NHAC.test(String(m.content || ''))
 
 // Người thật trong một tin (tác giả + người được tag, bỏ bot): [id, tên] — để AI chọn đúng tài khoản người được giao việc.
 export const nguoiTrongTin = (m) => [m.author, ...(m.mentions ?? [])].filter((u) => u?.id && !u.bot).map((u) => [String(u.id), u.global_name || u.username || '?'])
@@ -127,7 +131,7 @@ export function apDung(so0, kq, { tin, homNay, nguoi = new Map() }) {
     if (d.trang_thai === 'xong' || d.trang_thai === 'huy') {
       const [v] = so.viec.splice(i, 1); bao[d.trang_thai === 'xong' ? 'viec_xong' : 'viec_huy'].push({ ...v, tin: goc(d.tin) || v.tin })
     } else {
-      const v = so.viec[i]; v.trang_thai = 'dang_lam'; if (ngayHopLe(d.han)) v.han = d.han; bao.viec_doi.push(v)
+      const v = so.viec[i]; v.trang_thai = 'dang_lam'; v.can_xac_nhan = false; if (ngayHopLe(d.han)) v.han = d.han; bao.viec_doi.push(v)
     }
   }
   for (const n of kq.nho_moi ?? []) {
@@ -195,25 +199,27 @@ function gopBao(gop, b) {
   gop.bo_qua.so += b.bo_qua.so ?? 0; gop.bo_qua.mau.push(...(b.bo_qua.mau ?? []))
 }
 
-// Tin nhắc việc Bắp đã đăng (nhac.json do chay/api/nhac-viec.mjs ghi: [{ msg, chat, viec, ngay }]). Người thật thả ✅ → việc xong.
-// Giữ mục 7 ngày; việc đã đóng thì bỏ mục. Lỗi đọc reaction → để lượt sau.
+// Tin nhắc việc Bắp đã đăng (nhac.json do chay/api/nhac-viec.mjs ghi: [{ msg, chat, viec, loai, ngay }]). ✅ của người được giao
+// (chưa rõ ai được giao thì của bất kỳ người thật nào) → việc xong; riêng tin "CẦN XÁC NHẬN" thì ✅ = xác nhận là việc (bỏ cờ),
+// không phải xong. Giữ mục 7 ngày; việc đã đóng thì bỏ mục. Lỗi đọc reaction → để lượt sau.
+// Trả ghiNhac(): người gọi lưu so.json TRƯỚC rồi mới gọi (chết giữa hai lần ghi thì ✅ được xét lại, không mất).
 const DA_XONG = encodeURIComponent('✅')
 export async function xetDaXong(api, dirKenh, so0, now) {
   const f = join(dirKenh, 'nhac.json'), ds = docJson(f, [])
-  if (!ds.length) return { so: so0, xong: [] }
-  let so = so0
-  const xong = [], con = [], han = now.getTime() - 7 * NGAY_MS
+  const so = structuredClone(so0), xong = [], con = [], han = now.getTime() - 7 * NGAY_MS
+  let doi = false
   for (const n of ds) {
-    if (!so.viec.some((v) => v.id === n.viec) || Date.parse(n.ngay) < han) continue
+    const i = so.viec.findIndex((v) => v.id === n.viec)
+    if (i < 0 || Date.parse(n.ngay) < han) { doi = true; continue }
+    const v = so.viec[i]
     const r = await api('GET', `/channels/${n.chat}/messages/${n.msg}/reactions/${DA_XONG}`)
-    if (r.status === 200 && (r.json ?? []).some((u) => !u.bot)) {
-      so = structuredClone(so)
-      const i = so.viec.findIndex((v) => v.id === n.viec)
-      xong.push({ ...so.viec.splice(i, 1)[0], tin: `${n.chat}/${n.msg}` })
-    } else con.push(n)
+    const ai = (r.status === 200 ? r.json ?? [] : []).filter((u) => !u.bot && (!v.ai_ids?.length || v.ai_ids.includes(String(u.id))))
+    if (!ai.length) { con.push(n); continue }
+    doi = true
+    if (n.loai === 'xac_nhan') { v.can_xac_nhan = false; continue }
+    xong.push({ ...so.viec.splice(i, 1)[0], tin: `${n.chat}/${n.msg}` })
   }
-  ghiDe(f, JSON.stringify(con, null, 2))
-  return { so, xong }
+  return { so, xong, doi, ghiNhac: () => { if (doi) ghiDe(f, JSON.stringify(con, null, 2)) } }
 }
 
 // io: api(method, path) → {status, json}; goiAI({he, noi}) → {kq, usd} (lỗi mang e.usd nếu đã tốn tiền, e.quaDai khi đầu ra
@@ -232,7 +238,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
   for (const k of ch.kenh) {
     const r0 = await docSau(api, k.id, moc[k.id] ?? dau)
     if (!Array.isArray(r0)) { khongDoc.push(`#${k.ten} (Discord ${r0})`); continue }
-    const ds = r0.map((m) => ({ id: m.id, chat: k.id, dong: dongTin(m), nguoi: nguoiTrongTin(m) }))
+    const ds = r0.map((m) => ({ id: m.id, chat: k.id, dong: dongTin(m), nguoi: nguoiTrongTin(m), bo: laTinNhac(m) }))
     // Thread: đang mở + đã lưu trữ kể từ lần chạy trước (thread tự lưu trữ giữa hai lượt vẫn được đọc).
     // ponytail: không đọc thread riêng tư đã lưu trữ (cần quyền Manage Threads)
     const lt = await api('GET', `/channels/${k.id}/threads/archived/public?limit=50`)
@@ -243,9 +249,9 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
     for (const t of cacThread) {
       const r = await docSau(api, String(t.id), moc[t.id] ?? dauThread)
       if (!Array.isArray(r)) { khongDoc.push(`#${k.ten} › thread "${t.name}" (Discord ${r})`); continue }
-      ds.push(...r.map((m) => ({ id: m.id, chat: String(t.id), dong: `[thread "${t.name}"] ${dongTin(m)}`, nguoi: nguoiTrongTin(m) })))
+      ds.push(...r.map((m) => ({ id: m.id, chat: String(t.id), dong: `[thread "${t.name}"] ${dongTin(m)}`, nguoi: nguoiTrongTin(m), bo: laTinNhac(m) })))
     }
-    dem[k.ten] = ds.length
+    dem[k.ten] = ds.filter((x) => !x.bo).length
     if (chiDem) continue
     const fSo = join(goc, k.id, 'so.json')
     let so = docJson(fSo, moiSo())
@@ -256,23 +262,30 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
     const gop = baoRong()
     const dx = await xetDaXong(api, join(goc, k.id), so, now) // ✅ trên tin nhắc việc của Bắp → xong, không cần AI
     so = dx.so; gop.viec_xong.push(...dx.xong)
-    if (dx.xong.length) ghiSo() // nhac.json đã bỏ mục: phải lưu ngay, kể cả khi AI ở dưới lỗi
-    if (!ds.length) { // kênh im: vẫn gạch việc ✅, bỏ ghi nhớ hết hạn + vẽ lại dấu quá hạn
+    if (dx.doi) ghiSo() // lưu sổ trước, rồi mới bỏ mục nhac.json
+    dx.ghiNhac()
+    // Tin nhắc việc của Bắp: không gửi AI (tránh ghi trùng việc), chỉ dời mốc qua. Trả lời VÀO tin nhắc vẫn đọc (có ngữ cảnh).
+    const that = ds.filter((x) => !x.bo)
+    if (!that.length && ds.length) { for (const x of ds) moc[x.chat] = lonNhat(moc[x.chat], x.id); ghiDe(fMoc, JSON.stringify(moc, null, 2)) }
+    if (!that.length) { // kênh im: vẫn gạch việc ✅, bỏ ghi nhớ hết hạn + vẽ lại dấu quá hạn
       khongMoi++
       if (existsSync(fSo)) { so = apDung(so, {}, { tin: new Map(), homNay }).so; ghiSo() }
       if (dx.xong.length) ketQua.push({ ten: k.ten, soTin: 0, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
       continue
     }
-    soTin += ds.length
+    soTin += that.length
     ds.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
     const tin = new Map(ds.map((x) => [x.id, x.chat]))
     // Mỗi lô xong là ghi sổ + dời mốc ngay: lô sau lỗi thì lượt sau chỉ đọc lại từ lô lỗi. Đầu ra quá dài → chia đôi lô.
     const xuLy = async (phan) => {
       try {
-        const nguoi = new Map(phan.flatMap((x) => x.nguoi))
-        const { kq, usd } = await goiAI({ he: HUONG_DAN, noi: loiNhac(k.ten, so, phan.map((x) => x.dong), homNay, nguoi) })
-        chi += usd; congChi({ dir: logsDir, ten: 'nho', delta: usd, now })
-        const r = apDung(so, kq, { tin, homNay, nguoi }); so = r.so; gopBao(gop, r.bao); ghiSo()
+        const doc = phan.filter((x) => !x.bo)
+        if (doc.length) {
+          const nguoi = new Map(doc.flatMap((x) => x.nguoi))
+          const { kq, usd } = await goiAI({ he: HUONG_DAN, noi: loiNhac(k.ten, so, doc.map((x) => x.dong), homNay, nguoi) })
+          chi += usd; congChi({ dir: logsDir, ten: 'nho', delta: usd, now })
+          const r = apDung(so, kq, { tin, homNay, nguoi }); so = r.so; gopBao(gop, r.bao); ghiSo()
+        }
         for (const x of phan) moc[x.chat] = lonNhat(moc[x.chat], x.id)
         ghiDe(fMoc, JSON.stringify(moc, null, 2))
       } catch (e) {
@@ -282,7 +295,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
       }
     }
     try { for (const phan of chiaPhan(ds, TRAN_PHAN)) await xuLy(phan) } catch (e) { loiAI.push(`#${k.ten}`); log(`quet-kenh: #${k.ten}: ${e?.message ?? e}`) }
-    if (existsSync(fSo)) ketQua.push({ ten: k.ten, soTin: ds.length, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
+    if (existsSync(fSo)) ketQua.push({ ten: k.ten, soTin: that.length, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
   }
   if (chiDem) return { dem, khongDoc }
   const bao = veBao({ guild: ch.guild, tu: lanCuoi, den: now.getTime(), soKenh: ch.kenh.length, soTin, chi, ketQua, khongMoi, khongDoc, loiAI })
@@ -291,6 +304,9 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
   log(`quet-kenh: ${soTin} tin, ${ketQua.length} kênh có tin, chi $${chi.toFixed(4)}`)
   return { soTin, chi, ketQua, khongDoc, loiAI }
 }
+
+// Kênh Nho quét = kenh/nhom-cv.json `kenh` trừ agents/nho/quet-kenh.json `bo_qua` (nhom-cv.json dùng chung với bản tin 8h/17h của Bắp).
+export const kenhQuet = (ch, cau = {}) => { const bo = new Set((cau.bo_qua ?? []).map((k) => k.id)); return { ...ch, kenh: ch.kenh.filter((k) => !bo.has(k.id)) } }
 
 // Discord REST bằng token Nho (thử lại một lần khi bị giới hạn tốc độ; lỗi mạng → status 0, không ném).
 export const taoApi = (token, f = fetch) => async (method, path, body) => {
@@ -301,7 +317,7 @@ export const taoApi = (token, f = fetch) => async (method, path, body) => {
         headers: { Authorization: `Bot ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
     } catch { return { status: 0, json: {} } } // mạng lỗi/quá giờ: như HTTP lỗi, kênh đó lượt sau đọc lại
     const json = await r.json().catch(() => ({}))
-    if (r.status === 429 && lan === 0) { await new Promise((x) => setTimeout(x, Math.min((json.retry_after ?? 1) * 1000, 10_000))); continue }
+    if (r.status === 429 && lan < 3) { await new Promise((x) => setTimeout(x, Math.min((json.retry_after ?? 1) * 1000, 10_000))); continue }
     return { status: r.status, json }
   }
 }
@@ -335,7 +351,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const r = await api('POST', `/channels/${kenh}/messages`, { content, allowed_mentions: { parse: [] } })
       if (r.status !== 200) throw new Error(`gửi báo cáo lỗi (Discord ${r.status})`)
     }
-    const ch = JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8'))
+    const ch = kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), docJson(join(GOC, 'agents', 'nho', 'quet-kenh.json'), {}))
     const r = await quet({ ch, api, goiAI, gui, goc: join(home, 'Bots', 'agent-nho', 'quet'), logsDir,
       tranChi: a.tran_chi_ngay_usd ?? 5, chiDem: process.argv.includes('--dem'), log })
     if (r?.dem) process.stdout.write(JSON.stringify(r, null, 2) + '\n')

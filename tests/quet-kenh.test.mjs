@@ -270,3 +270,37 @@ test('quet: ✅ của người thật trên tin nhắc → việc xong (không g
   assert.deepEqual(JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8')).map((x) => x.viec), ['v2'])
   assert.match(gui.join('\n'), /Xong: giao máy/)
 })
+
+test('xetDaXong: ✅ trên tin CẦN XÁC NHẬN = xác nhận (bỏ cờ), không phải xong; chỉ ✅ của người được giao mới tính', async () => {
+  const { xetDaXong } = await import('../chay/api/quet-kenh.mjs')
+  const { mkdirSync, writeFileSync } = await import('node:fs')
+  const d = mkdtempSync(join(tmpdir(), 'xx-'))
+  writeFileSync(join(d, 'nhac.json'), JSON.stringify([
+    { msg: '1', chat: '10', viec: 'v1', loai: 'xac_nhan', ngay: '2026-11-20' },
+    { msg: '2', chat: '10', viec: 'v2', loai: 'qua_han', ngay: '2026-11-20' }]))
+  const so = { dem: 2, nho: [], viec: [{ id: 'v1', viec: 'a', can_xac_nhan: true }, { id: 'v2', viec: 'b', ai_ids: ['111'] }] }
+  const api = async () => ({ status: 200, json: [{ id: '222', username: 'Quản lý' }] }) // ✅ của người khác, không phải người được giao
+  const r = await xetDaXong(api, d, so, NOW)
+  assert.equal(r.so.viec.find((v) => v.id === 'v1').can_xac_nhan, false)
+  assert.deepEqual(r.xong, [])
+  assert.deepEqual(r.so.viec.map((v) => v.id), ['v1', 'v2'])
+  r.ghiNhac()
+  assert.deepEqual(JSON.parse(readFileSync(join(d, 'nhac.json'), 'utf8')).map((n) => n.viec), ['v2'])
+})
+
+test('quet: tin nhắc việc của bot không gửi AI nhưng vẫn dời mốc', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3)), id1 = String(base + 1n)
+  const nhacTin = { ...tin(id1, '🔴 **QUÁ HẠN 2 NGÀY** · <@111> · [v1] giao máy'), author: { id: '7', username: 'Bắp', bot: true } }
+  const { api } = apiGia({ 10: [nhacTin] })
+  let ai = 0
+  await quet({ ch: CH, api, goiAI: async () => { ai++; return { kq: kqRong, usd: 0 } }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(ai, 0)
+  assert.equal(JSON.parse(readFileSync(join(goc, 'moc.json'), 'utf8'))['10'], id1)
+})
+
+test('kenhQuet: bỏ kênh trong bo_qua', async () => {
+  const { kenhQuet } = await import('../chay/api/quet-kenh.mjs')
+  assert.deepEqual(kenhQuet(CH, { bo_qua: [{ id: '20' }] }).kenh.map((k) => k.id), ['10', '30'])
+  assert.equal(kenhQuet(CH).kenh.length, 3)
+})
