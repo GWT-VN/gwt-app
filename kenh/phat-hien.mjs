@@ -13,10 +13,11 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const KENH_BAO = '1484058295806459914' // #ai-team
-// ponytail: trần 4 phiên vì chưa đo RAM mỗi phiên (claude + bun + node MCP) trên Mac mini (S4). Cần nhiều kênh hơn → chuyển
-// sang 1 listener + `claude -p --resume` theo kênh như tro-ly/, thay vì nâng trần mù.
-export const TRAN_KENH = 4
+export const KENH_BAO = '1484058295806459914' // #ai-team — KHÔNG đăng nữa (anh Dũng 20/11), giữ hằng để tra cứu
+// Trần 12 phiên (anh Dũng 20/11/2026; trước là 4). Đo 20/11 trên Mac mini 16 GB: mỗi phiên lúc nghỉ ~90–130 MB, máy còn ~3 GB
+// trống → 12 phiên thêm ~1 GB lúc nghỉ. ponytail: cần nhiều hơn → chuyển sang 1 listener + `claude -p --resume` theo kênh như
+// tro-ly/, thay vì nâng trần mù.
+export const TRAN_KENH = 12
 const KIEU = new Set([0, 5, 15]) // chữ, thông báo, forum (API kênh guild không trả thread)
 // Tên tmux KHÔNG bắt đầu bằng "bap": tmux khớp -t theo TIỀN TỐ khi không có tên đúng → watchdog.sh (`has-session -t bap`) sẽ
 // tưởng Bắp chung còn sống nhờ phiên "bap-…", stop-bot.sh (`kill-session -t bap`) giết nhầm (2026-10-19, man tmux).
@@ -87,11 +88,10 @@ async function doc(io, k) {
   } catch (e) { return { kq: null, ma: `lỗi mạng ${String(e?.message ?? e).slice(0, 80)}` } }
 }
 
+// Anh Dũng 20/11/2026: bỏ thông báo vào #ai-team khi Bắp mở/dừng/vượt trần phiên riêng — chỉ ghi log
+// (logs/com.gwt.bap.kenh.log) để tra khi cần.
 async function bao(io, noiDung) {
-  try {
-    const r = await io.api('POST', `/channels/${KENH_BAO}/messages`, { content: noiDung, allowed_mentions: { parse: [] } })
-    if (r.status !== 200 && r.status !== 201) io.log({ ts: new Date().toISOString(), viec: 'loi-bao', status: r.status })
-  } catch { io.log({ ts: new Date().toISOString(), viec: 'loi-bao' }) }
+  io.log({ ts: new Date().toISOString(), viec: 'bao', noi_dung: noiDung })
 }
 
 const ghiDe = (f, noiDung, mode) => { writeFileSync(`${f}.tmp`, noiDung, mode ? { mode } : undefined); renameSync(`${f}.tmp`, f) }

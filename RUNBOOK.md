@@ -249,7 +249,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 ## Kênh riêng (phiên theo kênh, từ 2026-10-19) — spec `docs/superpowers/specs/2026-10-19-bap-kenh-rieng-design.md`
 
 Add Bắp vào một kênh MỚI của server GWT → trong ≤ 2 phút Mac mini tự mở một phiên Claude riêng cho kênh đó (cùng bot Bắp,
-nhớ + tasklist riêng), #ai-team có tin 🆕. Thread trong kênh dùng chung phiên của kênh. Phiên Bắp chung, phiên Admin, Pancake
+nhớ + tasklist riêng). Từ 20/11 không còn tin 🆕 ở #ai-team — xem `logs/com.gwt.bap.kenh.log` (dòng `"viec":"bao"`). Thread trong kênh dùng chung phiên của kênh. Phiên Bắp chung, phiên Admin, Pancake
 không đổi gì.
 
 - **Cài**: `zsh mac/cai-launchd.sh` (nhãn `com.gwt.bap.kenh`, mỗi 120 giây → `kenh/phat-hien.mjs`). TRƯỚC khi cài, làm một
@@ -266,7 +266,7 @@ không đổi gì.
 - **Ai gọi được**: `kenh/nguoi-goi.json` (chỉ áp lúc mở kênh mới). Kênh đã mở: sửa `allowFrom` trong
   `~/.claude/channels/discord-kenh-<id>/access.json` (plugin đọc lại mỗi tin).
 - **Tắt một kênh**: thêm ID vào `~/Bots/bap-kenh/bo-qua.txt` → ≤ 2 phút phiên tự dừng, giữ dữ liệu. Xoá dòng = mở lại.
-  Gỡ Bắp khỏi kênh / xoá kênh → job tự dừng phiên (marker `.da-go`), báo #ai-team; cấp lại quyền → tự mở lại.
+  Gỡ Bắp khỏi kênh / xoá kênh → job tự dừng phiên (marker `.da-go`), ghi log; cấp lại quyền → tự mở lại.
 - **Tắt hẳn**: `launchctl bootout gui/$(id -u)/com.gwt.bap.kenh` RỒI
   `tmux ls -F '#{session_name}' | grep '^kenh-bap-' | xargs -n1 tmux kill-session -t` (ngược lại thì job mở lại ngay).
 - **Kiểm sống**: `tmux ls | grep kenh-bap-`; `logs/com.gwt.bap.kenh.log` (mỗi việc 1 dòng JSON `{ts, viec, kenh}`);
@@ -274,8 +274,10 @@ không đổi gì.
   trust trong đó.
 - **Tên tmux là `kenh-bap-<id>`, KHÔNG bắt đầu bằng "bap"**: tmux khớp `-t` theo tiền tố khi không có tên đúng →
   `watchdog.sh` (`has-session -t bap`) sẽ tưởng Bắp chung còn sống, `tmux kill-session -t bap` giết nhầm phiên kênh.
-- **Trần** `TRAN_KENH = 4` phiên (`kenh/phat-hien.mjs`, chưa đo RAM). Vượt trần → kênh mới bị ghi vào bo-qua.txt
-  "vượt trần" + báo #ai-team một lần.
+- **Trần** `TRAN_KENH = 12` phiên (`kenh/phat-hien.mjs`; anh Dũng nâng từ 4 ngày 20/11 — đo: ~90–130 MB/phiên lúc nghỉ, Mac mini
+  16 GB còn ~3 GB). Vượt trần → kênh mới bị ghi vào bo-qua.txt "vượt trần" + ghi log (không báo Discord).
+- **Kênh cố ý không mở** (anh Dũng 20/11): #tuệ-minh `1539103185430380594`, #cẩm-nhung `1539103249116823572` — dòng trong
+  bo-qua.txt ghi "KHÔNG mở", đừng xoá.
 - **Quyền Discord** cho Bắp ở kênh mới: View Channel, Send Messages, Send Messages in Threads, Read Message History, Add
   Reactions. Job coi "đọc được" = gọi được API tin của kênh (cần View Channel); thiếu Read Message History thì phiên vẫn mở
   nhưng "đọc lại kênh" ra rỗng (Discord trả 0 tin chứ không báo lỗi).
