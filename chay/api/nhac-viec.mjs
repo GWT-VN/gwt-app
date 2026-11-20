@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ngayVN } from './so-chi.mjs'
 import { taoApi, KENH_DOI, kenhQuet } from './quet-kenh.mjs'
-import { theViec, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
+import { theViec, dongViec, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TOI_DA_VIEC = 10 // mỗi nhóm; còn lại gộp một dòng
@@ -44,15 +44,41 @@ export function tinDau(k, n, { homNay, that }) {
   return { content: `${that ? '' : `🧪 THỬ (sẽ đăng ở #${k.ten}) · `}🚨 **NHẮC VIỆC SÁNG ${ngayNgan(homNay)}** · #${k.ten} · ${n} việc` }
 }
 
-// io: api (token Bắp), goc = thư mục sổ quét của Nho. Trả { soNhom, soTin, loi }.
-export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay = false, log = console.error }) {
-  const homNay = ngayVN(now), fLan = join(goc, 'nhac-lan-cuoi.json')
-  if (!ngay && docJson(fLan, {}).ngay === homNay) { log(`nhac-viec: hôm nay ${homNay} đã nhắc, bỏ`); return null }
-  // Chỉ nhắc buổi sáng: lượt 17h cũng gọi tới đây thì bỏ. Máy dậy muộn / quét chậm quá 9h vẫn nhắc (trước 12h).
-  if (!ngay && new Date(now.getTime() + 7 * 3600e3).getUTCHours() >= 12) { log('nhac-viec: không phải buổi sáng, bỏ'); return null }
-  const that = cheDo === 'that', loi = []
+// Ghi chú cuối ngày (nhóm kỹ thuật, anh Dũng 20/11): MỘT thẻ — việc còn mở + việc xong hôm nay. Không tag, không nhắc sáng.
+export function theCuoiNgay(k, so, { guild, homNay, that }) {
+  const mo = so.viec.map((v) => dongViec(v, { guild, homNay }))
+  const xong = (so.da_xong ?? []).filter((v) => v.ngay_xong === homNay).map((v) => dongViec(v, { guild, homNay, loai: v.huy ? 'huy' : 'xong' }))
+  if (!mo.length && !xong.length) return null
+  const ds = [...(mo.length ? mo : ['_Không còn việc mở._']), ...(xong.length ? ['', '**Xong hôm nay**', ...xong] : [])]
+  return { ...(that ? {} : { content: `🧪 THỬ (sẽ đăng ở #${k.ten})` }),
+    embeds: [{ title: `📝 Việc cuối ngày ${ngayNgan(homNay)} — #${k.ten}`, url: `https://discord.com/channels/${guild}/${k.id}`, color: MAU.kenh,
+      description: ds.join('\n').slice(0, 4000), footer: { text: `${mo.length} việc còn mở · ${xong.length} xong hôm nay · ${CHAN_NHAC}` } }] }
+}
+
+// io: api (token Bắp), goc = thư mục sổ quét của Nho. Gọi sau MỖI lượt quét: sáng (< 12h) → nhắc việc các nhóm thường;
+// chiều (≥ 16h) → ghi chú cuối ngày các nhóm trong cuoiNgay. Mỗi buổi một lần/ngày (ngay = chạy lại). Trả { soNhom, soTin, loi }.
+export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay = false, cuoiNgay = [], buoi, log = console.error }) {
+  const homNay = ngayVN(now), gio = new Date(now.getTime() + 7 * 3600e3).getUTCHours()
+  buoi ??= gio < 12 ? 'sang' : gio >= 16 ? 'chieu' : null
+  if (!buoi) { log('nhac-viec: không phải buổi sáng hay cuối ngày, bỏ'); return null }
+  const fLan = join(goc, buoi === 'sang' ? 'nhac-lan-cuoi.json' : 'nhac-cuoi-ngay.json')
+  if (!ngay && docJson(fLan, {}).ngay === homNay) { log(`nhac-viec: ${buoi} ${homNay} đã làm, bỏ`); return null }
+  const that = cheDo === 'that', loi = [], laCuoiNgay = new Set(cuoiNgay)
   let soNhom = 0, soTin = 0
-  for (const k of ch.kenh) {
+  if (buoi === 'chieu') {
+    for (const k of ch.kenh.filter((x) => laCuoiNgay.has(x.id))) {
+      const so = docJson(join(goc, k.id, 'so.json'), null)
+      const tin = so && theCuoiNgay(k, so, { guild: ch.guild, homNay, that })
+      if (!tin) continue
+      soNhom++
+      const r = await api('POST', `/channels/${that ? k.id : KENH_DOI}/messages`, { ...tin, allowed_mentions: { parse: [] } })
+      if (r.status === 200) soTin++; else { loi.push(`#${k.ten} (Discord ${r.status})`); log(`nhac-viec: #${k.ten}: Discord ${r.status}`) }
+    }
+    if (soTin || !loi.length) ghiDe(fLan, JSON.stringify({ ngay: homNay }))
+    log(`nhac-viec: cuối ngày ${soNhom} nhóm, ${soTin} tin, chế độ ${cheDo}${loi.length ? `, lỗi: ${loi.join(', ')}` : ''}`)
+    return { soNhom, soTin, loi }
+  }
+  for (const k of ch.kenh.filter((x) => !laCuoiNgay.has(x.id))) {
     const so = docJson(join(goc, k.id, 'so.json'), null)
     if (!so) continue
     const fNhac = join(goc, k.id, 'nhac.json'), daNhac = docJson(fNhac, [])
@@ -90,8 +116,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     bimat = [token]
     if (!token) throw new Error('thiếu DISCORD_BOT_TOKEN của Bắp trong ~/.claude/channels/discord/.env')
     const ch = kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), docJson(join(GOC, 'agents', 'nho', 'quet-kenh.json'), {}))
-    const { che_do: cheDo = 'thu' } = docJson(join(GOC, 'agents', 'bap', 'nhac-viec.json'), {})
-    await nhac({ ch, api: taoApi(token), goc: join(home, 'Bots', 'agent-nho', 'quet'), cheDo, ngay: process.argv.includes('--ngay'), log })
+    const { che_do: cheDo = 'thu', cuoi_ngay: cuoiNgay = [] } = docJson(join(GOC, 'agents', 'bap', 'nhac-viec.json'), {})
+    await nhac({ ch, api: taoApi(token), goc: join(home, 'Bots', 'agent-nho', 'quet'), cheDo, cuoiNgay: cuoiNgay.map((k) => k.id),
+      ngay: process.argv.includes('--ngay'), log })
   } catch (e) {
     log(e?.message ?? String(e)); process.exit(1)
   }

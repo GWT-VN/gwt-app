@@ -1,1 +1,30 @@
-{ "_help": "Bắp nhắc việc 8h (chay/api/nhac-viec.mjs). thu = đăng hết vào #bắp-team, không ping; that = đăng ở từng nhóm, ping người được giao.", "che_do": "thu" }
+{
+ "_help": "Bắp nhắc việc (chay/api/nhac-viec.mjs), chạy sau mỗi lượt quét của Nho. thu = đăng hết vào #bắp-team, không tag; that = đăng ở từng nhóm. Nhóm thường: nhắc 8h sáng mỗi việc một tin. cuoi_ngay (nhóm kỹ thuật, anh Dũng 20/11): KHÔNG nhắc sáng, không tag — sau lượt 17h đăng MỘT thẻ việc còn mở + xong hôm nay.",
+ "che_do": "thu",
+ "cuoi_ngay": [
+  {
+   "id": "1484054249305538700",
+   "ten": "lắp-đặt-pou"
+  },
+  {
+   "id": "1484054316166811790",
+   "ten": "lắp-đặt-poe"
+  },
+  {
+   "id": "1484054367895289866",
+   "ten": "trao-đổi-kĩ-thuật-sản-phẩm"
+  },
+  {
+   "id": "1484058535015743588",
+   "ten": "lịch-làm-viêc-kĩ-thuật-hn"
+  },
+  {
+   "id": "1484012279878909962",
+   "ten": "anh-nhu-tu-van-ki-thuat"
+  },
+  {
+   "id": "1484059792619339877",
+   "ten": "chị-trang-và-kĩ-thuật"
+  }
+ ]
+}

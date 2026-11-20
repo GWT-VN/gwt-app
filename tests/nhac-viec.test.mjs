@@ -85,7 +85,8 @@ test('nhac: Discord lỗi ở một nhóm → ghi lỗi, không sập', async ()
 
 test('nhac: lượt chiều bỏ; đăng hỏng hết thì không đánh dấu đã nhắc (lượt sau thử lại)', async () => {
   const { goc, api } = moi()
-  assert.equal(await nhac({ ch: CH, api, goc, now: new Date('2026-11-21T10:00:00Z'), cheDo: 'that', log: () => {} }), null) // 17h VN
+  assert.equal(await nhac({ ch: CH, api, goc, now: new Date('2026-11-21T06:00:00Z'), cheDo: 'that', log: () => {} }), null) // 13h VN: không phải sáng hay cuối ngày
+  assert.equal((await nhac({ ch: CH, api, goc, now: new Date('2026-11-21T10:00:00Z'), cheDo: 'that', log: () => {} })).soTin, 0) // 17h: không có nhóm cuối ngày → không nhắc sáng
   await nhac({ ch: CH, api: async () => ({ status: 0, json: {} }), goc, now: NOW, cheDo: 'that', log: () => {} })
   const r = await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', log: () => {} })
   assert.equal(r.soNhom, 1)
@@ -99,4 +100,26 @@ test('nhac: việc cần xác nhận chỉ hỏi một lần; quá hạn thì nh
   await nhac({ ch: CH, api: async (m, p, b) => { gui.push(JSON.stringify(b.embeds)); return { status: 200, json: { id: '1' } } }, goc, now: ngaySau, cheDo: 'thu', log: () => {} })
   assert.ok(gui.some((c) => /Quá hạn 3 ngày/.test(c) && /giao máy CTS20/.test(c)))
   assert.ok(!gui.some((c) => /có thể là việc/.test(c)))
+})
+
+test('nhóm cuối ngày (kỹ thuật): sáng không nhắc; 17h một thẻ việc còn mở + xong hôm nay, không tag; một lần/ngày', async () => {
+  const { goc, gui, api } = moi()
+  writeFileSync(join(goc, '10', 'so.json'), JSON.stringify({ ...SO, da_xong: [{ id: 'v9', viec: 'lắp xong máy A', ai: 'Sơn', ai_ids: ['111'], ngay_xong: HOM_NAY },
+    { id: 'v8', viec: 'việc tuần trước', ai: 'X', ngay_xong: '2026-11-19' }] }))
+  const r1 = await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', cuoiNgay: ['10'], log: () => {} })
+  assert.equal(r1.soTin, 0) // 8h: #sales-poe là nhóm cuối ngày → không nhắc sáng
+  const chieu = new Date('2026-11-21T10:05:00Z')
+  const r2 = await nhac({ ch: CH, api, goc, now: chieu, cheDo: 'that', cuoiNgay: ['10'], log: () => {} })
+  assert.deepEqual(r2, { soNhom: 1, soTin: 1, loi: [] })
+  const { path, body } = gui.at(-1)
+  assert.equal(path, '/channels/10/messages')
+  assert.deepEqual(body.allowed_mentions, { parse: [] })
+  assert.ok(!/<@\d/.test(JSON.stringify(body)))
+  const [e] = body.embeds
+  assert.equal(e.title, '📝 Việc cuối ngày 21/11 — #sales-poe')
+  assert.match(e.description, /🔴 \*\*giao máy CTS20\*\* — Sơn · quá hạn 19\/11/)
+  assert.match(e.description, /\*\*Xong hôm nay\*\*\n✅ ~~lắp xong máy A~~ — Sơn/)
+  assert.doesNotMatch(e.description, /việc tuần trước/)
+  assert.match(e.footer.text, /^5 việc còn mở · 1 xong hôm nay · GWT nhắc việc$/)
+  assert.equal(await nhac({ ch: CH, api, goc, now: chieu, cheDo: 'that', cuoiNgay: ['10'], log: () => {} }), null)
 })
