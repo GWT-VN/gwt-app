@@ -494,3 +494,10 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Báo thử vào #bắp-team sau mỗi lượt. Kênh "Chưa đọc được (Discord 403)" = Nho chưa có quyền View Channel + Read Message History ở kênh đó.
 - Thử quyền / đếm tin không tốn tiền: `node chay/api/quet-kenh.mjs --dem` (không AI, không ghi mốc, không báo).
 - Tắt: `launchctl bootout gui/$(id -u)/com.gwt.agent.nho.quet`.
+
+### Bắp nhắc việc 8h trong từng nhóm (từ 2026-11-20)
+
+- Chạy ngay sau lượt quét 8h của Nho (cùng nhãn `com.gwt.agent.nho.quet`, `mac/chay-dinh-ky.sh nhoquet`) → `chay/api/nhac-viec.mjs`, token Bắp. Lấy việc từ sổ Nho: QUÁ HẠN, HẠN HÔM NAY, mới ghi cần xác nhận. Mỗi việc một tin, tag người được giao (id Nho ghi trong `ai_ids`).
+- Chế độ ở `agents/bap/nhac-viec.json`: `thu` = đăng hết vào #bắp-team, không ping ai; `that` = đăng ở từng nhóm, ping đúng người được giao. Đổi chế độ chỉ cần sửa file + pull, không cần cài lại nhãn.
+- Xong việc: thả ✅ vào tin nhắc (lượt quét sau gạch, không qua AI; ✅ của bot không tính) hoặc trả lời tin nhắc ("xong" / hạn mới / "bỏ").
+- Chạy lại trong ngày: `node chay/api/nhac-viec.mjs --ngay` (mặc định mỗi ngày một lần, mốc ở `~/Bots/agent-nho/quet/nhac-lan-cuoi.json`).

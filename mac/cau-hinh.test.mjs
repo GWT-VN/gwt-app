@@ -388,5 +388,5 @@ test('Nho quét kênh: nhãn com.gwt.agent.nho.quet 8h/17h gọi chay/api/quet-k
   const cai = doc('mac/cai-launchd.sh')
   assert.match(cai, /viet com\.gwt\.agent\.nho\.quet lich:8,17 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" nhoquet/)
   assert.equal(cai.match(/^for n in .*com\.gwt\.agent\.nho\.quet; do/gm)?.length, 2)
-  assert.match(doc('mac/chay-dinh-ky.sh'), /nhoquet\)\s+exec node chay\/api\/quet-kenh\.mjs/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /nhoquet\)\s+node chay\/api\/quet-kenh\.mjs; \[\[ \$\(date \+%H\) == 08 \]\] && exec node chay\/api\/nhac-viec\.mjs; exit 0 ;;/)
 })

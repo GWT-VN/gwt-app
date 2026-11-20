@@ -1,0 +1,65 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chonViec, tinViec, nhac } from '../chay/api/nhac-viec.mjs'
+
+const HOM_NAY = '2026-11-21', NOW = new Date('2026-11-21T01:00:00Z') // 8h VN
+const SO = { dem: 5, nho: [], viec: [
+  { id: 'v1', ai: 'Sơn', ai_ids: ['111'], viec: 'giao máy CTS20', han: '2026-11-19', tin: '10/5', ngay: '2026-11-18' },
+  { id: 'v2', ai: 'Hiền', ai_ids: [], viec: 'gọi lại khách', han: '2026-11-21', tin: '', ngay: '2026-11-20' },
+  { id: 'v3', ai: 'Sơn', ai_ids: ['111'], viec: 'báo giá', han: '2026-11-25', ngay: '2026-11-20' },
+  { id: 'v4', ai: '', viec: 'có thể là việc', han: '', ngay: '2026-11-20', can_xac_nhan: true },
+  { id: 'v5', ai: '', viec: 'xác nhận cũ', han: '', ngay: '2026-11-10', can_xac_nhan: true },
+] }
+
+test('chonViec: quá hạn → hôm nay → cần xác nhận mới; bỏ việc còn hạn và xác nhận cũ', () => {
+  assert.deepEqual(chonViec(SO, HOM_NAY).map(([l, v]) => `${l}:${v.id}`), ['qua_han:v1', 'hom_nay:v2', 'xac_nhan:v4'])
+})
+
+test('tinViec: khẩn, tag đúng id, hướng dẫn ✅ / trả lời; không có id thì in đậm tên', () => {
+  const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY })
+  assert.match(a, /🔴 \*\*QUÁ HẠN 2 NGÀY\*\* · <@111> · \[v1\] giao máy CTS20 · hạn 19\/11 · <https:\/\/discord\.com\/channels\/1\/10\/5>/)
+  assert.match(a, /thả ✅ vào tin này/)
+  assert.match(tinViec('hom_nay', SO.viec[1], { guild: '1', homNay: HOM_NAY }), /⏰ \*\*HẠN HÔM NAY\*\* · \*\*Hiền\*\*/)
+  assert.match(tinViec('xac_nhan', SO.viec[3], { guild: '1', homNay: HOM_NAY }), /❓ \*\*CẦN XÁC NHẬN\*\*.*\n.*"bỏ"/)
+})
+
+function moi() {
+  const goc = mkdtempSync(join(tmpdir(), 'nhac-'))
+  mkdirSync(join(goc, '10')); writeFileSync(join(goc, '10', 'so.json'), JSON.stringify(SO))
+  mkdirSync(join(goc, '20')); writeFileSync(join(goc, '20', 'so.json'), JSON.stringify({ dem: 0, viec: [], nho: [] }))
+  const gui = []; let n = 0
+  const api = async (m, path, body) => { gui.push({ path, body }); return { status: 200, json: { id: String(900 + n++) } } }
+  return { goc, gui, api }
+}
+const CH = { guild: '1', kenh: [{ id: '10', ten: 'sales-poe' }, { id: '20', ten: 'kho-eton' }, { id: '30', ten: 'chua-co-so' }] }
+
+test('nhac thu: đăng hết vào #bắp-team, không ping ai; nhóm không có việc thì không đăng; ghi nhac.json', async () => {
+  const { goc, gui, api } = moi()
+  const r = await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'thu', log: () => {} })
+  assert.deepEqual(r, { soNhom: 1, soTin: 4, loi: [] })
+  assert.ok(gui.every((g) => g.path === '/channels/1556863437219430491/messages'))
+  assert.ok(gui.every((g) => g.body.allowed_mentions.parse.length === 0 && g.body.allowed_mentions.users.length === 0))
+  assert.match(gui[0].body.content, /THỬ — sẽ đăng ở #sales-poe/)
+  const nh = JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8'))
+  assert.deepEqual(nh.map((x) => x.viec), ['v1', 'v2', 'v4'])
+  assert.equal(nh[0].chat, '1556863437219430491')
+})
+
+test('nhac that: đăng ở đúng nhóm, chỉ ping người được giao; mỗi ngày một lần', async () => {
+  const { goc, gui, api } = moi()
+  await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', log: () => {} })
+  assert.ok(gui.every((g) => g.path === '/channels/10/messages'))
+  assert.deepEqual(gui[1].body.allowed_mentions, { parse: [], users: ['111'] })
+  assert.deepEqual(gui[0].body.allowed_mentions.users, [])
+  assert.doesNotMatch(gui[0].body.content, /THỬ/)
+  assert.equal(await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', log: () => {} }), null)
+})
+
+test('nhac: Discord lỗi ở một nhóm → ghi lỗi, không sập', async () => {
+  const { goc } = moi()
+  const r = await nhac({ ch: CH, api: async () => ({ status: 403, json: {} }), goc, now: NOW, cheDo: 'that', log: () => {} })
+  assert.deepEqual(r.loi, ['#sales-poe (Discord 403)'])
+})
