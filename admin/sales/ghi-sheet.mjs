@@ -329,15 +329,9 @@ export async function ghiSheet({ ch = cauHinhGhiSheet(), ketNoi, api, gui, doc =
 }
 
 /** Kết nối thật: role kho_bot_serial gọi bot_ds_don_app. */
-export async function ketNoiThat() {
-  const url = env(join(homedir(), 'Bots', '.secrets', 'kho-bot-serial.env')).KHO_BOT_SERIAL_DB_URL
-  if (!url) throw new Error('Thiếu KHO_BOT_SERIAL_DB_URL')
-  const { default: pg } = await import('../../shopee/node_modules/pg/lib/index.js')
-  const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
-  return async () => {
-    const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect()
-    try { return (await c.query('select bot_ds_don_app() as j')).rows[0].j } finally { await c.end() }
-  }
+export async function ketNoiThat() {                  // pool dùng chung (admin/kho/db-app.mjs) — không mở kết nối mới mỗi phút
+  const { qApp } = await import('../kho/db-app.mjs')
+  return async () => (await qApp('select bot_ds_don_app() as j'))[0].j
 }
 
 export async function sheetsApi() {
