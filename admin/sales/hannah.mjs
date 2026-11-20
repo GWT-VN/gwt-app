@@ -104,7 +104,7 @@ export function phangHO(d) {
   const may = d.dong.map((x) => maySP(x.ten_sp))
   const tab = may.some((m) => m.tab === 'DON_POE') ? 'DON_POE' : may.some((m) => m.tab === 'DON_POU') ? 'DON_POU' : 'DON_OTHERS'
   const canLap = may.some((m) => m.lap)
-  const ghiChu = [d.ghi_chu, d.note_brand && `HO: ${d.note_brand}`, ...d.dong.filter((_, i) => !may[i].ma).map((x) => `SP HO: ${x.ten_sp}`), '[Bot] từ file Hannah Olala']
+  const ghiChu = [d.ghi_chu, d.note_brand && `HO: ${d.note_brand}`, ...d.dong.filter((_, i) => !may[i].ma).map((x) => `SP HO: ${x.ten_sp}`), `[Bot] từ file Hannah Olala${d.file ? ` ${nhanFile(d.file)}` : ''}`]
   const truong = {
     partner_order_code: d.ma, order_date: ngaySerial(d.ngay), kenh: 'KOL', kenh_chi_tiet: 'HANNAH', customer_name: d.ten, phone: d.sdt,
     address: d.dia_chi, province: d.tinh, status: tinhTrangSo(d.trang_thai, canLap) ?? '', note: ghiChu.filter(Boolean).join(' · '),
@@ -160,7 +160,7 @@ export function tinDonMoi(d, file) {
     ...may,
     `Thanh toán: ${ttToan(d.tt_toan) || '—'} · Tình trạng trên file HO: ${d.trang_thai || 'chưa điền'}`,
     d.ghi_chu && `Ghi chú khách: ${d.ghi_chu}`,
-    `📊 [Mở file HO ${file.thang}](<${file.url}>)`,
+    `📊 [Mở file HO ${nhanFile(file)}](<${file.url}>)`,
   ].filter(Boolean).join('\n')
 }
 
@@ -172,22 +172,44 @@ export const cauHinhHannah = () => (existsSync(FILE_CH) ? JSON.parse(readFileSyn
 const docTT = () => (existsSync(FILE_TT) ? JSON.parse(readFileSync(FILE_TT, 'utf8')) : null)
 function luuTT(o) { const tam = `${FILE_TT}.tam`; writeFileSync(tam, JSON.stringify(o)); renameSync(tam, FILE_TT) }
 export const idSheet = (link) => String(link ?? '').match(/\/d\/([A-Za-z0-9_-]{20,})/)?.[1] ?? (/^[A-Za-z0-9_-]{30,}$/.test(String(link ?? '').trim()) ? String(link).trim() : '')
-const thangVN = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value])); return { thang: `${p.month}/${p.year}`, ngay: Number(p.day) } }
-/** Hàng tab HANNAH_FILE → các file cần đọc: tháng này + tháng trước (cột Tháng trống → lấy 2 dòng có link cuối cùng). */
-export function fileCanDoc(values, bayGio = new Date()) {
-  const { thang } = thangVN(bayGio)
-  const [m, y] = thang.split('/').map(Number), truoc = `${String(m === 1 ? 12 : m - 1).padStart(2, '0')}/${m === 1 ? y - 1 : y}`
-  const ds = values.slice(1).map((r) => ({ thang: String(r?.[0] ?? '').trim(), id: idSheet(r?.[1]) })).filter((x) => x.id)
-  const chon = ds.filter((x) => [thang, truoc].includes(x.thang.replace(/^(\d)\//, '0$1/')))
-  const out = (chon.length ? chon : ds.slice(-2)).map((x) => ({ ...x, url: urlSheet(x.id) }))
-  return { files: out, co_thang_nay: ds.some((x) => x.thang.replace(/^(\d)\//, '0$1/') === thang), thang }
+const thangVN = (d) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]))
+  return { thang: `${p.month}/${p.year}`, ngay: Number(p.day), iso: `${p.year}-${p.month}-${p.day}`, gio: Number(p.hour) }
 }
+/** "11/2026", "T11/2026", "Tháng 11.2026", "1/2027" → "MM/YYYY"; không nhận ra → '' */
+const chuanThang = (s) => { const m = String(s ?? '').match(/(\d{1,2})\s*[/.-]\s*(\d{4})/); return m ? `${m[1].padStart(2, '0')}/${m[2]}` : '' }
+/** Nhãn file để đối soát: "11/2026 · GE ORDER MIX". */
+export const nhanFile = (f) => [f?.thang, f?.camp].filter(Boolean).join(' · ')
+/**
+ * Hàng tab HANNAH_FILE (Tháng | Tên campaign | Link | Ghi chú — tìm cột theo tiêu đề; một tháng nhiều campaign = nhiều dòng)
+ * → các file cần đọc: MỌI dòng tháng này; dòng tháng trước chỉ trong `ngay_ra_thang_cu` ngày đầu tháng (mặc định 5),
+ * mỗi ngày một lần (daRaCu = hôm nay đã rà rồi). Cột Tháng trống hết → lấy 2 dòng có link cuối cùng.
+ */
+export function fileCanDoc(values, bayGio = new Date(), { ngayRaCu = 5, daRaCu = false } = {}) {
+  const { thang, ngay } = thangVN(bayGio)
+  const [m, y] = thang.split('/').map(Number), truoc = `${String(m === 1 ? 12 : m - 1).padStart(2, '0')}/${m === 1 ? y - 1 : y}`
+  const td = (values[0] ?? []).map((x) => boDau(String(x ?? '')).toLowerCase())
+  const cot = (re, mac) => { const i = td.findIndex((x) => re.test(x)); return i < 0 ? mac : i }
+  const cT = cot(/thang/, 0), cL = cot(/link|file/, 1), cC = cot(/camp/, -1)
+  const ds = values.slice(1).map((r) => ({ thang: chuanThang(r?.[cT]), camp: cC < 0 ? '' : String(r?.[cC] ?? '').trim(), id: idSheet(r?.[cL]) })).filter((x) => x.id)
+  const raCu = ngay <= ngayRaCu && !daRaCu
+  const chon = ds.filter((x) => x.thang === thang || (raCu && x.thang === truoc))
+  const out = (ds.some((x) => x.thang) ? chon : ds.slice(-2)).map((x) => ({ ...x, url: urlSheet(x.id) }))
+  return { files: out, co_thang_nay: ds.some((x) => x.thang === thang), thang, ra_cu: out.some((x) => x.thang === truoc) }
+}
+/** Khung giờ quét (giờ VN, mặc định 9h, 11h, 15h, 17h — giờ gọi được khách) → khoá "2026-11-20 9h", ngoài khung → null. */
+export function khungQuet(ch, bayGio = new Date()) {
+  const { iso, gio } = thangVN(bayGio)
+  return (ch?.gio_quet ?? [9, 11, 15, 17]).map(Number).includes(gio) ? `${iso} ${gio}h` : null
+}
+/** Khung giờ này đã chạy xong chưa (nhớ trong file trạng thái → vòng bot khởi động lại giữa giờ cũng không chạy lặp). */
+export const denLuot = (ch, bayGio = new Date(), doc = docTT) => { const k = khungQuet(ch, bayGio); return k && doc()?.luot_xong !== k ? k : null }
 
 /**
  * Một lượt. io: { docVung(sheetId, range, render?) → values, tabDau(sheetId) → tên tab đơn, ghi(sheetId, data, cotNgay),
  * themDong(sheetId, tab, dòng cuối cần có) }. gui(noiDung, kenh?) gửi Discord. Trả { bao, ghi, dien_ma, cap_nhat, canh_bao, loi }.
  */
-export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, luu = luuTT, bayGio = new Date() } = {}) {
+export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, luu = luuTT, bayGio = new Date(), luot = null } = {}) {
   const kq = { bao: [], ghi: [], dien_ma: [], cap_nhat: [], canh_bao: [], loi: [] }
   let tt = doc()
   if (!tt || tt.sheet_dich !== ch.sheet_dich) tt = { khoi_tao: null, sheet_dich: ch.sheet_dich, da_bao: {}, don: {}, nhac: '', da_canh_bao: {} }
@@ -210,18 +232,20 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
   const ghiNho = () => { try { luu(tt) } catch {} }
   // 1) Danh sách file
   let vFile = []
-  try { vFile = await io.docVung(ch.sheet_link, `'${TAB_FILE}'!A1:B60`) } catch (e) {
+  try { vFile = await io.docVung(ch.sheet_link, `'${TAB_FILE}'!A1:F80`) } catch (e) {
     if (!/Unable to parse range|not found/i.test(String(e?.message))) throw e      // chưa có tab → coi như chưa có link nào
   }
-  const { files, co_thang_nay, thang } = fileCanDoc(vFile, bayGio)
+  const homNay = thangVN(bayGio).iso
+  const { files, co_thang_nay, thang, ra_cu } = fileCanDoc(vFile, bayGio, { ngayRaCu: ch.ngay_ra_thang_cu ?? 5, daRaCu: tt.ra_cu === homNay })
   if (!co_thang_nay && thangVN(bayGio).ngay >= (ch.ngay_nhac ?? 3) && tt.nhac !== thang) {
-    if (await guiAnToan(`📎 Chưa có link file đơn Hannah Olala tháng ${thang}. Khi HO gửi file trong nhóm Zalo, dán link vào tab **${TAB_FILE}** của sổ Sales (cột A tháng ${thang}, cột B link).\n📊 [Mở sổ Sales](<${urlSheet(ch.sheet_link)}>)`)) { tt.nhac = thang; ghiNho() }
+    if (await guiAnToan(`📎 Chưa có link file đơn Hannah Olala tháng ${thang}. Khi HO gửi file trong nhóm Zalo, dán link vào tab **${TAB_FILE}** của sổ Sales (một dòng mỗi campaign: tháng ${thang} · tên campaign · link).\n📊 [Mở sổ Sales](<${urlSheet(ch.sheet_link)}>)`)) { tt.nhac = thang; ghiNho() }
   }
   // 2) Đọc các file HO
   const donHO = []
+  let loiCu = false
   for (const f of files) {
     try { const tab = await io.tabDau(f.id); donHO.push(...docFileHO(await io.docVung(f.id, `'${tab}'!A1:Z`)).map((d) => ({ ...d, file: f }))) }
-    catch (e) { kq.loi.push(`file HO ${f.thang || f.id}: ${String(e?.message ?? e).slice(0, 160)}`) }
+    catch (e) { if (f.thang !== thang) loiCu = true; kq.loi.push(`file HO ${nhanFile(f) || f.id}: ${String(e?.message ?? e).slice(0, 160)}`) }
   }
   const lanDau = !tt.khoi_tao
   // 3) Báo đơn mới (lần đầu: chỉ ghi nhớ, trừ khi cấu hình bao_don_cu)
@@ -258,7 +282,7 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
         for (let i = 0; i < p.dong.length; i++) b.values[tu - 1 + i] ??= []    // giữ chỗ để đơn sau trong cùng lượt không đè
         b.dong.set(ma, p.dong.map((_, i) => tu + i)); b.cuoi = tu + p.dong.length - 1
         tt.don[d.ma] = { nguon: 'bot', tab: p.tab, ma_noi_bo: ma, tt: p.truong.status, vd: p.truong.shipping_code }
-        kq.ghi.push({ ho: d.ma, tab: p.tab, ma, dong: `${tu}${p.dong.length > 1 ? `–${tu + p.dong.length - 1}` : ''}`, khach: d.ten }); ghiNho()
+        kq.ghi.push({ ho: d.ma, file: nhanFile(d.file), tab: p.tab, ma, dong: `${tu}${p.dong.length > 1 ? `–${tu + p.dong.length - 1}` : ''}`, khach: d.ten }); ghiNho()
         p.canh_bao.forEach((x) => canhBao(`sp:${x}`, `⚠️ ${x}`))
         continue
       }
@@ -291,10 +315,12 @@ export async function chayHannah({ ch = cauHinhHannah(), io, gui, doc = docTT, l
     }
   }
   if (lanDau) tt.khoi_tao = new Date().toISOString()
+  if (ra_cu && !loiCu) tt.ra_cu = homNay                                 // file tháng trước: mỗi ngày rà một lần (đọc lỗi → khung sau rà lại)
+  if (luot) tt.luot_xong = luot
   // 5) Một tin tổng kết lượt có ghi / cảnh báo
   if (kq.ghi.length || kq.dien_ma.length || kq.cap_nhat.length || kq.canh_bao.length || kq.loi.length) {
     const dong = [
-      ...kq.ghi.map((g) => `📝 Ghi ${g.ho} → ${g.tab} dòng ${g.dong} (${g.ma}) · ${g.khach}`),
+      ...kq.ghi.map((g) => `📝 Ghi ${g.ho}${g.file ? ` (${g.file})` : ''} → ${g.tab} dòng ${g.dong} (${g.ma}) · ${g.khach}`),
       ...kq.dien_ma.map((g) => `🔗 Điền mã ${g.ho} vào đơn nhập tay ${g.ma} (${g.tab}) · ${g.khach}`),
       ...kq.cap_nhat.map((x) => `🔄 ${x}`), ...kq.canh_bao, ...kq.loi.map((x) => `❌ ${x}`),
     ]

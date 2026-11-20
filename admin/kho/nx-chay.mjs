@@ -516,17 +516,19 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 globalThis.__ghiSheetLoi = loi
               }
             }
-            // Đơn Hannah Olala: file HO → báo Discord + ghi sổ Sales (admin/sales/hannah.mjs) — mỗi ~15 phút, bật bằng kenh/hannah.json bat.
-            if (Date.now() - (globalThis.__hannahLuc ?? 0) > 15 * 60e3) {
-              globalThis.__hannahLuc = Date.now()
+            // Đơn Hannah Olala: file HO → báo Discord + ghi sổ Sales (admin/sales/hannah.mjs) — theo khung giờ gio_quet (mặc định 9h, 11h, 15h, 17h
+            // giờ VN, mỗi khung một lượt; lượt lỗi → thử lại sau ~10 phút trong cùng khung), bật bằng kenh/hannah.json bat.
+            if (Date.now() - (globalThis.__hannahLuc ?? 0) > 10 * 60e3) {
               try {
                 const H = await import('../sales/hannah.mjs')
                 const chH = H.cauHinhHannah()
-                if (chH.bat) {
+                const luotH = chH.bat ? H.denLuot(chH) : null
+                if (luotH) {
+                  globalThis.__hannahLuc = Date.now()
                   const G = await import('../sales/ghi-sheet.mjs')
                   globalThis.__hannahIo ??= await H.ioThat(await G.sheetsApi())
                   const tokenH = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
-                  const h = await H.chayHannah({ ch: chH, io: globalThis.__hannahIo, gui: G.guiDiscordKenh(tokenH, chH.kenh_bao) })
+                  const h = await H.chayHannah({ ch: chH, io: globalThis.__hannahIo, gui: G.guiDiscordKenh(tokenH, chH.kenh_bao), luot: luotH })
                   if (h.bao.length || h.ghi.length || h.dien_ma.length || h.cap_nhat.length || h.canh_bao.length || h.loi.length) console.log(new Date().toISOString(), 'Hannah:', JSON.stringify(h))
                 }
                 globalThis.__hannahLoi = null

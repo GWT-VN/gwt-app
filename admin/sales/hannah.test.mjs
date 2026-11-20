@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { docFileHO, maySP, tinhTrangSo, phangHO, maKeTiep, timTrenSo, fileCanDoc, idSheet, chayHannah, tinDonMoi, ngayHO } from './hannah.mjs'
+import { docFileHO, maySP, tinhTrangSo, phangHO, maKeTiep, timTrenSo, fileCanDoc, idSheet, chayHannah, tinDonMoi, ngayHO, khungQuet, denLuot } from './hannah.mjs'
 import { docTab } from './ghi-sheet.mjs'
 
 // Dữ liệu GIẢ (khuôn đúng file GE ORDER MIX 11.2026 của HO, tên/SĐT bịa).
@@ -101,11 +101,22 @@ test('tìm trên sổ: theo mã HO trước, rồi SĐT + kênh HANNAH + chưa c
   assert.equal(timTrenSo(ds.find((x) => x.ma === 'HO1000006'), bang), null)
 })
 
-test('file cần đọc: tháng này + tháng trước; link hoặc id trần', () => {
-  const v = [['Tháng', 'Link'], ['10/2026', 'https://docs.google.com/spreadsheets/d/AAAAAAAAAAAAAAAAAAAAAAAAA/edit'], ['11/2026', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'], ['9/2026', 'https://docs.google.com/spreadsheets/d/CCCCCCCCCCCCCCCCCCCCCCCCC/edit']]
-  const f = fileCanDoc(v, LUC)
-  assert.deepEqual(f.files.map((x) => x.thang), ['10/2026', '11/2026']); assert.equal(f.co_thang_nay, true)
-  assert.equal(fileCanDoc(v, new Date('2026-12-05T05:00:00Z')).co_thang_nay, false)
+test('file cần đọc: mọi campaign tháng này; tháng trước chỉ 5 ngày đầu, mỗi ngày một lần; link hoặc id trần', () => {
+  const v = [['Tháng (MM/YYYY)', 'Tên campaign', 'Link file HO', 'Ghi chú'],
+    ['10/2026', 'MIX T10', 'https://docs.google.com/spreadsheets/d/AAAAAAAAAAAAAAAAAAAAAAAAA/edit', ''],
+    ['11/2026', 'MIX T11', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', ''],
+    ['T11/2026', 'Black Friday', 'https://docs.google.com/spreadsheets/d/DDDDDDDDDDDDDDDDDDDDDDDDD/edit', ''],
+    ['9/2026', 'MIX T9', 'https://docs.google.com/spreadsheets/d/CCCCCCCCCCCCCCCCCCCCCCCCC/edit', '']]
+  const f = fileCanDoc(v, LUC)                                            // 19/11: chỉ tháng 11, đủ 2 campaign
+  assert.deepEqual(f.files.map((x) => `${x.thang} ${x.camp}`), ['11/2026 MIX T11', '11/2026 Black Friday'])
+  assert.equal(f.co_thang_nay, true); assert.equal(f.ra_cu, false)
+  const d5 = new Date('2026-12-05T02:00:00Z')                             // 05/12 9h VN: rà tháng 11 (2 file)
+  assert.deepEqual(fileCanDoc(v, d5).files.map((x) => x.camp), ['MIX T11', 'Black Friday'])
+  assert.equal(fileCanDoc(v, d5).co_thang_nay, false); assert.equal(fileCanDoc(v, d5).ra_cu, true)
+  assert.deepEqual(fileCanDoc(v, d5, { daRaCu: true }).files, [])        // hôm nay rà rồi
+  assert.deepEqual(fileCanDoc(v, new Date('2026-12-06T02:00:00Z')).files, [])   // ngày 6: thôi rà
+  const cu = fileCanDoc([['Tháng', 'Link'], ['11/2026', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB']], LUC)   // bảng 2 cột kiểu cũ vẫn đọc được
+  assert.deepEqual(cu.files.map((x) => [x.thang, x.camp, x.id]), [['11/2026', '', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB']])
   assert.equal(idSheet('https://docs.google.com/spreadsheets/d/1_Z17hKk_fFQbDx2BG3jVZNBVl-y_4r7Ixs9RdYrPizY/edit?gid=1'), '1_Z17hKk_fFQbDx2BG3jVZNBVl-y_4r7Ixs9RdYrPizY')
 })
 
@@ -165,11 +176,23 @@ test('lần đầu không có bao_don_cu: chỉ ghi nhớ, không báo dồn; ng
   assert.equal(tin.slice(t0).filter((x) => x.includes('Chưa có link file đơn Hannah Olala tháng 12/2026')).length, 1)
 })
 
+test('khung giờ quét 9h, 11h, 15h, 17h giờ VN; mỗi khung một lượt', async () => {
+  assert.equal(khungQuet({}, new Date('2026-11-20T02:05:00Z')), '2026-11-20 9h')
+  assert.equal(khungQuet({}, new Date('2026-11-20T03:00:00Z')), null)                     // 10h
+  assert.equal(khungQuet({}, new Date('2026-11-20T10:59:00Z')), '2026-11-20 17h')
+  assert.equal(khungQuet({ gio_quet: [8] }, new Date('2026-11-20T01:30:00Z')), '2026-11-20 8h')
+  const luc = new Date('2026-11-19T04:10:00Z')                                              // 11h
+  assert.equal(denLuot({}, luc, () => null), '2026-11-19 11h')
+  let tt = null
+  await chayHannah({ ch: CH, io: ioGia({ DON_POU: SO_POU() }), gui: async () => {}, doc: () => tt, luu: (o) => { tt = JSON.parse(JSON.stringify(o)) }, bayGio: luc, luot: '2026-11-19 11h' })
+  assert.equal(denLuot({}, luc, () => tt), null)
+})
+
 test('tin đơn mới đủ thông tin', () => {
   const d = docFileHO(FILE_HO).find((x) => x.ma === 'HO1000004')
-  const s = tinDonMoi(d, { thang: '11/2026', url: 'https://x' })
+  const s = tinDonMoi(d, { thang: '11/2026', camp: 'GE ORDER MIX', url: 'https://x' })
   assert.match(s, /Đơn Hannah Olala mới\*\* · HO1000004/); assert.match(s, /15\/11\/2026 18:02 · Khách Ba · 0900000004 · Hà Nội/)
-  assert.match(s, /GE CTS20 × 1 · 33\.957\.500đ/); assert.match(s, /COD · Tình trạng trên file HO: ĐANG GIAO/); assert.match(s, /Giao giờ hành chính/)
+  assert.match(s, /GE CTS20 × 1 · 33\.957\.500đ/); assert.match(s, /COD · Tình trạng trên file HO: ĐANG GIAO/); assert.match(s, /Giao giờ hành chính/); assert.match(s, /Mở file HO 11\/2026 · GE ORDER MIX/)
 })
 
 test('Discord chặn 429: chờ rồi gửi lại; hỏng hẳn thì không dừng lượt, vẫn ghi sổ, lượt sau gửi bù không lặp', async () => {
