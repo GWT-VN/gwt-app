@@ -19,7 +19,8 @@ test('chonViec: quá hạn → hôm nay → cần xác nhận mới; bỏ việc
 })
 
 test('tinViec: thẻ khẩn theo loại, ping ở content, hướng dẫn ✅ / trả lời ở chân thẻ', () => {
-  const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY })
+  assert.equal(tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY }).content, '(sẽ tag: Sơn)') // chạy thử: không tag thật
+  const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY, that: true })
   assert.equal(a.content, '<@111>')
   const [e] = a.embeds
   assert.equal(e.title, '🔴 QUÁ HẠN 2 NGÀY · [v1] giao máy CTS20')
@@ -55,6 +56,7 @@ test('nhac thu: đăng hết vào #bắp-team, không ping ai; nhóm không có 
   assert.deepEqual(r, { soNhom: 1, soTin: 4, loi: [] })
   assert.ok(gui.every((g) => g.path === '/channels/1556863437219430491/messages'))
   assert.ok(gui.every((g) => g.body.allowed_mentions.parse.length === 0 && g.body.allowed_mentions.users.length === 0))
+  assert.ok(gui.every((g) => !/<@\d/.test(g.body.content ?? '')), 'chạy thử: content không có tag thật')
   assert.match(gui[0].body.content, /THỬ — sẽ đăng ở #sales-poe/)
   assert.match(gui[0].body.embeds[0].title, /NHẮC VIỆC SÁNG 21\/11 — #sales-poe/)
   const nh = JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8'))

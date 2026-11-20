@@ -29,12 +29,13 @@ export function chonViec(so, homNay, daNhac = new Set()) {
 }
 
 // Mỗi việc một tin: content = tag người được giao (để PING — tag trong thẻ không ping) + một thẻ việc. ✅ / trả lời vào tin này.
-export function tinViec(loai, v, { guild, homNay }) {
+export function tinViec(loai, v, { guild, homNay, that = false }) {
   const [nhan, mau] = loai === 'qua_han' ? [`🔴 QUÁ HẠN ${soNgay(v.han, homNay)} NGÀY`, MAU.qua_han] : loai === 'hom_nay' ? ['⏰ HẠN HÔM NAY', MAU.hom_nay] : ['❓ CẦN XÁC NHẬN', MAU.xac_nhan]
   const cuoi = loai === 'xac_nhan'
     ? 'Đúng là việc → trả lời tin này kèm hạn · không phải việc → trả lời "bỏ"'
     : 'Xong rồi → thả ✅ vào tin này · chưa xong → trả lời tin này kèm hạn mới'
-  const tag = v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : ''
+  // Chạy thử (anh Dũng 20/11): KHÔNG tag thật — chỉ ghi chữ thường người sẽ được tag.
+  const tag = !v.ai_ids?.length ? '' : that ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : `(sẽ tag: ${v.ai || v.ai_ids.length + ' người'})`
   return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan, mau, chan: `${cuoi} · ${CHAN_NHAC}` })] }
 }
 
@@ -68,7 +69,7 @@ export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay
     try {
       await dang(tinDau(k, ds.length, { guild: ch.guild, homNay, that }))
       for (const [loai, v] of ds.slice(0, TOI_DA_VIEC)) {
-        const msg = await dang(tinViec(loai, v, { guild: ch.guild, homNay }), v.ai_ids ?? [])
+        const msg = await dang(tinViec(loai, v, { guild: ch.guild, homNay, that }), v.ai_ids ?? [])
         daNhac.push({ msg, chat: kenh, viec: v.id, loai, ngay: homNay })
         ghiDe(fNhac, JSON.stringify(daNhac, null, 2))
       }
