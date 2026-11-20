@@ -35,7 +35,7 @@ export function tinViec(loai, v, { guild, homNay, that = false }) {
     ? 'Đúng là việc → trả lời kèm hạn · không phải → trả lời "bỏ"'
     : 'Xong → thả ✅ · chưa xong → trả lời kèm hạn mới'
   // Chạy thử (anh Dũng 20/11): KHÔNG tag thật — chỉ ghi chữ thường người sẽ được tag.
-  const tag = !v.ai_ids?.length ? '' : that ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : `(sẽ tag: ${v.ai || v.ai_ids.length + ' người'})`
+  const tag = that && v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : '' // chạy thử: không tag, tên đã có trong thẻ
   return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan, mau, chan: `${v.id} · ${cuoi} · ${CHAN_NHAC}` })] }
 }
 
