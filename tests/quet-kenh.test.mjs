@@ -433,3 +433,26 @@ test('rà soát: bỏ mục cần check đã cũ, đề xuất chuyển thành v
   assert.match(doi.join('\n'), /~~Khách hỏi lịch~~ \(đã hẹn xong\)/)
   assert.match(doi.join('\n'), /Xin duyệt báo giá `từ 14\/11` → đề xuất: chuyển thành việc cho chị Trang/)
 })
+
+test('hồ sơ kênh: đọc lùi ~300 tin, lập hồ sơ (bỏ tin nhắc của bot), --thu không ghi sổ; lời nhắc phân loại có HỒ SƠ KÊNH', async () => {
+  const { lapHoSo, docGanNhat, vietHoSo, loiNhac } = await import('../chay/api/quet-kenh.mjs')
+  const goc = mkdtempSync(join(tmpdir(), 'hs-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const tinKenh = Array.from({ length: 250 }, (_, i) => tin(String(1000 + i), `tin ${i}`))
+  const api = async (m, path) => {
+    const t = path.match(/^\/channels\/(\d+)\/messages\?limit=100(?:&before=(\d+))?$/)
+    if (t[1] === '30') return { status: 403, json: {} }
+    const ds = t[1] === '10' ? tinKenh.filter((x) => !t[2] || Number(x.id) < Number(t[2])).reverse().slice(0, 100) : []
+    return { status: 200, json: ds }
+  }
+  const ds = await docGanNhat(api, '10')
+  assert.equal(ds.length, 250); assert.equal(ds[0].id, '1000'); assert.equal(ds.at(-1).id, '1249')
+  const kq = { muc_dich: 'Bán máy POE', nguoi_giao: ['chị Trang'], nguoi_nhan: ['chị Hiền'], cach_giao_viec: 'tag người + yêu cầu', mau_giao_viec: ['@Hiền gọi khách 0912345678'], can_check: 'khách hỏi giá', bo_qua: 'ok', dang_luu: 'giá' } // pii-ok: số giả
+  let noi = ''
+  const r = await lapHoSo({ ch: CH, api, goiAI: async (x) => { noi = x.noi; return { kq, usd: 0.01 } }, goc, logsDir: logs, now: NOW, thu: true, log: () => {} })
+  assert.match(noi, /Kênh #sales-poe · 250 tin gần nhất/)
+  assert.deepEqual(r.ra.map((x) => x.loi ?? 'ok'), ['ok', 'chỉ có 0 tin', 'Discord 403'])
+  assert.equal(existsSync(join(goc, '10', 'so.json')), false) // --thu
+  const hs = vietHoSo(kq)
+  assert.match(hs, /- Cách giao việc: tag người \+ yêu cầu\n  · mẫu: "@Hiền gọi khách \[SĐT\]"/)
+  assert.match(loiNhac('x', { viec: [], nho: [], ho_so: hs, ho_so_ngay: '2026-11-20' }, ['a'], '2026-11-20'), /HỒ SƠ KÊNH \(cách kênh này làm việc — rút từ lịch sử kênh, 2026-11-20\):\n- Mục đích: Bán máy POE/)
+})
