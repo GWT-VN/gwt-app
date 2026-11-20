@@ -1,0 +1,160 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu } from '../chay/api/quet-kenh.mjs'
+
+const tinMap = (o) => new Map(Object.entries(o))
+const kqRong = { viec_moi: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } }
+
+test('apDung: việc mới có id, link chỉ khi id tin có thật, che SĐT/số dài', () => {
+  const { so, bao } = apDung(moiSo(), { ...kqRong, viec_moi: [
+    { ai: 'Sơn', viec: 'gọi khách 0912 345 678 chốt lịch', han: '2026-11-22', tin: '111', can_xac_nhan: false },
+    { ai: '', viec: 'chuyển khoản tk 1903456789012', han: 'mai', tin: '999', can_xac_nhan: true },
+    { ai: 'x', viec: '   ', han: '', tin: '111', can_xac_nhan: false },
+  ] }, { tin: tinMap({ 111: '5' }), homNay: '2026-11-20' })
+  assert.equal(so.viec.length, 2)
+  assert.deepEqual(so.viec.map((v) => v.id), ['v1', 'v2'])
+  assert.equal(so.viec[0].tin, '5/111')
+  assert.equal(so.viec[1].tin, '') // id tin bịa → không gắn link
+  assert.equal(so.viec[1].han, '') // "mai" không phải YYYY-MM-DD
+  assert.match(so.viec[0].viec, /\[SĐT\]/)
+  assert.doesNotMatch(so.viec[0].viec, /345/)
+  assert.match(so.viec[1].viec, /\[số\]/)
+  assert.equal(bao.viec_moi.length, 2)
+})
+
+test('che: giữ số tiền và ngày, chỉ che SĐT và dãy số dài', () => {
+  assert.equal(che('giá 300.000.000đ ngày 2026-11-22'), 'giá 300.000.000đ ngày 2026-11-22')
+  assert.equal(che('gọi +84912345678 hoặc 0912.345.678'), 'gọi [SĐT] hoặc [SĐT]')
+})
+
+test('apDung: xong/huỷ gỡ khỏi sổ, đang làm đổi hạn, id lạ bỏ qua', () => {
+  const so0 = { dem: 3, viec: [
+    { id: 'v1', viec: 'a', han: '', trang_thai: 'moi' }, { id: 'v2', viec: 'b', han: '', trang_thai: 'moi' },
+    { id: 'v3', viec: 'c', han: '2026-11-21', trang_thai: 'moi' }], nho: [] }
+  const { so, bao } = apDung(so0, { ...kqRong, viec_doi: [
+    { id: 'v1', trang_thai: 'xong', han: '', tin: '7' }, { id: 'v2', trang_thai: 'huy', han: '', tin: '' },
+    { id: 'v3', trang_thai: 'dang_lam', han: '2026-11-25', tin: '' }, { id: 'v9', trang_thai: 'xong', han: '', tin: '' }] },
+  { tin: tinMap({ 7: '5' }), homNay: '2026-11-20' })
+  assert.deepEqual(so.viec.map((v) => v.id), ['v3'])
+  assert.equal(so.viec[0].han, '2026-11-25')
+  assert.equal(so.viec[0].trang_thai, 'dang_lam')
+  assert.equal(bao.viec_xong[0].id, 'v1')
+  assert.equal(bao.viec_huy[0].id, 'v2')
+  assert.equal(so0.viec.length, 3) // không sửa sổ gốc
+})
+
+test('apDung: ghi nhớ mới, bỏ nhớ theo AI, tự bỏ nhớ hết hạn', () => {
+  const so0 = { dem: 2, viec: [], nho: [
+    { id: 'n1', noi_dung: 'giá lắp 250k', han: '' }, { id: 'n2', noi_dung: 'KM tới 19/11', han: '2026-11-19' }] }
+  const { so, bao } = apDung(so0, { ...kqRong,
+    nho_moi: [{ noi_dung: 'giá lắp nội thành 300k từ 20/11', han: '', tin: '8', can_xac_nhan: false }],
+    nho_bo: [{ id: 'n1', ly_do: 'giá mới thay' }] }, { tin: tinMap({ 8: '5' }), homNay: '2026-11-20' })
+  assert.deepEqual(so.nho.map((n) => n.id), ['n3'])
+  assert.deepEqual(bao.nho_bo.map((n) => [n.id, n.ly_do]), [['n1', 'giá mới thay'], ['n2', 'hết hạn']])
+})
+
+test('giaUsd: Haiku 5.5, đắt hơn khi prompt > 100K token', () => {
+  assert.equal(giaUsd({ input_tokens: 100_000, output_tokens: 1_000_000 }), 0.51)
+  assert.equal(giaUsd({ input_tokens: 200_000, output_tokens: 0 }), 0.1)
+})
+
+// ---- quet(): Discord + AI giả
+const CH = { guild: '1', kenh: [{ id: '10', ten: 'sales-poe' }, { id: '20', ten: 'kho-eton' }, { id: '30', ten: 'cong-no' }] }
+const NOW = new Date('2026-11-20T10:00:00Z')
+function apiGia(tinTheoKenh, { loi = {} } = {}) {
+  const goi = []
+  const api = async (method, path) => {
+    goi.push(path)
+    if (path.startsWith('/guilds/')) return { status: 200, json: { threads: [{ id: '11', parent_id: '10', name: 'đơn A' }] } }
+    const m = path.match(/^\/channels\/(\d+)\/messages\?limit=100&after=(\d+)$/)
+    if (loi[m[1]]) return { status: loi[m[1]], json: {} }
+    const ds = (tinTheoKenh[m[1]] ?? []).filter((t) => BigInt(t.id) > BigInt(m[2]))
+    return { status: 200, json: [...ds].reverse() } // Discord trả mới → cũ
+  }
+  return { api, goi }
+}
+const tin = (id, content, ten = 'Sơn') => ({ id, content, timestamp: NOW.toISOString(), author: { username: ten }, attachments: [], embeds: [], mentions: [] })
+
+test('quet: không tin mới → không gọi AI; lần đầu đọc từ 24 giờ trước', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const { api, goi } = apiGia({})
+  let ai = 0, gui = []
+  const r = await quet({ ch: CH, api, goiAI: async () => { ai++ }, gui: async (k, s) => gui.push([k, s]), goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(ai, 0)
+  assert.equal(r.soTin, 0)
+  const sau = snowflakeTu(NOW.getTime() - 24 * 3600e3)
+  assert.ok(goi.includes(`/channels/10/messages?limit=100&after=${sau}`))
+  assert.equal(gui.length, 1) // vẫn báo "không có tin mới"
+})
+
+test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ mốc; kênh 403 báo cần quyền', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const id = (n) => String(base + BigInt(n))
+  const { api } = apiGia({ 10: [tin(id(1), 'Sơn giao máy CTS20 cho khách X thứ 6'), tin(id(3), 'ok anh')], 11: [tin(id(2), 'đơn A đã lắp xong')],
+    20: [tin(id(4), 'nhập 5 máy')] }, { loi: { 30: 403 } })
+  const goiAI = async ({ noi }) => {
+    if (noi.includes('#kho-eton')) throw new Error('AI hỏng')
+    assert.match(noi, /thread "đơn A"/)
+    assert.ok(noi.indexOf('giao máy') < noi.indexOf('đơn A đã lắp') && noi.indexOf('đơn A đã lắp') < noi.indexOf('ok anh')) // cũ → mới, gộp thread
+    return { kq: { ...kqRong, viec_moi: [{ ai: 'Sơn', viec: 'giao máy CTS20 cho khách X', han: '2026-11-20', tin: id(1), can_xac_nhan: false }],
+      bo_qua: { so: 1, mau: ['ok anh'] } }, usd: 0.01 }
+  }
+  const gui = []
+  const r = await quet({ ch: CH, api, goiAI, gui: async (k, s) => gui.push([k, s]), goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(r.soTin, 4)
+  const moc = JSON.parse(readFileSync(join(goc, 'moc.json'), 'utf8'))
+  assert.equal(moc['10'], id(3))
+  assert.equal(moc['11'], id(2))
+  assert.equal(moc['20'], undefined) // AI lỗi → lượt sau đọc lại
+  const so = JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8'))
+  assert.equal(so.viec[0].tin, `10/${id(1)}`)
+  assert.match(readFileSync(join(goc, '10', 'tasklist.md'), 'utf8'), /giao máy CTS20/)
+  assert.ok(existsSync(join(goc, '10', 'nho.md')))
+  assert.equal(JSON.parse(readFileSync(join(logs, 'chi-nho-2026-11-20.json'), 'utf8')).tong, 0.01)
+  const bao = gui.map(([, s]) => s).join('\n')
+  assert.ok(gui.every(([k]) => k === '1556863437219430491'))
+  assert.match(bao, /\*\*#sales-poe\*\* — 1 việc mới/)
+  assert.match(bao, /<https:\/\/discord\.com\/channels\/1\/10\//)
+  assert.match(bao, /#cong-no \(Discord 403\)/)
+  assert.match(bao, /#kho-eton/)
+  // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
+  let ai2 = 0
+  await quet({ ch: CH, api, goiAI: async () => { ai2++; throw new Error('x') }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(ai2, 1) // chỉ #kho-eton đọc lại
+})
+
+test('quet: hết hạn mức chi ngày → không đọc, không gọi AI', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const { api, goi } = apiGia({})
+  const { congChi } = await import('../chay/api/so-chi.mjs')
+  congChi({ dir: logs, ten: 'nho', delta: 5, now: NOW })
+  const r = await quet({ ch: CH, api, goiAI: async () => {}, gui: async () => {}, goc, logsDir: logs, now: NOW, tranChi: 5, log: () => {} })
+  assert.equal(r, null)
+  assert.equal(goi.length, 0)
+})
+
+test('quet --dem: chỉ đếm, không gọi AI, không ghi mốc', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const { api } = apiGia({ 10: [tin(String(base + 1n), 'a')] }, { loi: { 30: 403 } })
+  const r = await quet({ ch: CH, api, goiAI: async () => { throw new Error('không được gọi') }, gui: async () => { throw new Error('không được gửi') },
+    goc, logsDir: logs, now: NOW, chiDem: true, log: () => {} })
+  assert.deepEqual(r.dem, { 'sales-poe': 1, 'kho-eton': 0 })
+  assert.deepEqual(r.khongDoc, ['#cong-no (Discord 403)'])
+  assert.equal(existsSync(join(goc, 'moc.json')), false)
+})
+
+test('veBao: báo mẫu bỏ qua, quá hạn, cắt theo tin', () => {
+  const s = veBao({ guild: '1', tu: NOW.getTime() - 9 * 3600e3, den: NOW.getTime(), soKenh: 23, soTin: 3, chi: 0.004,
+    ketQua: [{ ten: 'sales-poe', soTin: 3, quaHan: 1, bao: { viec_moi: [{ ai: 'Sơn', viec: 'giao máy', han: '2026-11-22', tin: '10/5' }],
+      viec_xong: [], viec_huy: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 2, mau: ['ok anh', 'đã nhận'] } } }],
+    khongMoi: 22, khongDoc: [], loiAI: [] })
+  assert.match(s, /23 kênh · 3 tin mới/)
+  assert.match(s, /Việc: Sơn · giao máy · hạn 22\/11 <https:\/\/discord\.com\/channels\/1\/10\/5>/)
+  assert.match(s, /Bỏ qua \(mẫu\): "ok anh" · "đã nhận"/)
+  assert.match(s, /1 việc quá hạn/)
+})
