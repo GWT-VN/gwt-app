@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ngayVN } from './so-chi.mjs'
 import { taoApi, KENH_DOI, kenhQuet } from './quet-kenh.mjs'
-import { theViec, theKenh, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
+import { theViec, theKenh, trungViec, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TOI_DA_VIEC = 10 // mỗi nhóm; còn lại gộp một dòng
@@ -77,11 +77,12 @@ export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay
     log(`nhac-viec: cuối ngày ${soNhom} nhóm, ${soTin} tin, chế độ ${cheDo}${loi.length ? `, lỗi: ${loi.join(', ')}` : ''}`)
     return { soNhom, soTin, loi }
   }
+  const daNhacLuot = [] // việc trùng giữa các nhóm: chỉ nhắc ở nhóm đầu tiên trong lượt
   for (const k of ch.kenh.filter((x) => !laCuoiNgay.has(x.id))) {
     const so = docJson(join(goc, k.id, 'so.json'), null)
     if (!so) continue
     const fNhac = join(goc, k.id, 'nhac.json'), daNhac = docJson(fNhac, [])
-    const ds = chonViec(so, homNay, new Set(daNhac.filter((n) => n.loai === 'xac_nhan').map((n) => n.viec)))
+    const ds = chonViec(so, homNay, new Set(daNhac.filter((n) => n.loai === 'xac_nhan').map((n) => n.viec))).filter(([, v]) => !daNhacLuot.some((x) => trungViec(x, v)) && daNhacLuot.push(v))
     if (!ds.length) continue
     soNhom++
     const kenh = that ? k.id : KENH_DOI

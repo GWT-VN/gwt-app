@@ -81,3 +81,16 @@ test('napTenGoi: tên gọi ngắn từ sổ đội (theo id hoặc tên); một
   assert.equal(dongViec({ viec: 'Giao máy', ai: 'Sơn', ngay_giao: '2026-10-28', han: '2026-11-18' }, o), '🔻 Giao máy - Sơn `28/10 → 18/11 · trễ 2 ngày`')
   m.clear()
 })
+
+test('gộp việc trùng giữa các kênh: hiện ở kênh đầu kèm "cũng ở #…", kênh sau bỏ; khác người / khác hạn thì không gộp', async () => {
+  const { theBaoCao, trungViec } = await import('../chay/api/the-viec.mjs')
+  assert.ok(trungViec({ viec: 'Khảo sát nhà anh Dũng – Việt Hưng', ai: 'anh Bình', han: '2026-11-22' }, { viec: 'Khảo sát nhà anh Dũng', ai: 'anh Bình', han: '2026-11-22' }))
+  assert.ok(!trungViec({ viec: 'Khảo sát nhà anh Dũng', ai: 'anh Bình', han: '2026-11-22' }, { viec: 'Khảo sát nhà anh Dũng', ai: 'anh Linh', han: '2026-11-22' }))
+  assert.ok(!trungViec({ viec: 'Thay lõi chị Hường', ai: 'anh Bình', han: '' }, { viec: 'Khảo sát nhà anh Dũng', ai: 'anh Bình', han: '' }))
+  const rong = { viec_moi: [], viec_doi: [], viec_xong: [], viec_huy: [], nho_moi: [], nho_bo: [], can_xem: [], bo_qua: { so: 0, mau: [] } }
+  const [tin] = theBaoCao({ guild: '1', tu: 0, den: 1, soKenh: 2, soTin: 2, chi: 0, gioVN, homNay: '2026-11-20', khongMoi: 0, khongDoc: [], loiAI: [], ketQua: [
+    { id: '10', ten: 'lich-ky-thuat', soTin: 1, quaHan: 0, bao: { ...rong, viec_moi: [{ viec: 'Khảo sát nhà anh Dũng – Việt Hưng', ai: 'anh Bình', han: '2026-11-22' }] } },
+    { id: '20', ten: 'anh-nhu', soTin: 1, quaHan: 0, bao: { ...rong, viec_moi: [{ viec: 'Khảo sát nhà anh Dũng', ai: 'anh Bình', han: '2026-11-22' }] } }] })
+  assert.equal(tin.embeds.length, 1)
+  assert.match(tin.embeds[0].description, /Khảo sát nhà anh Dũng – Việt Hưng - anh Bình `hạn 22\/11` · cũng ở #anh-nhu$/)
+})

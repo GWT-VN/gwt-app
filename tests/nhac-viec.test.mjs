@@ -123,3 +123,11 @@ test('nhóm cuối ngày (kỹ thuật): sáng không nhắc; 17h một thẻ vi
   assert.match(e.footer.text, /^5 việc còn mở · 1 xong hôm nay · GWT nhắc việc$/)
   assert.equal(await nhac({ ch: CH, api, goc, now: chieu, cheDo: 'that', cuoiNgay: ['10'], log: () => {} }), null)
 })
+
+test('nhắc sáng: việc trùng ở hai nhóm chỉ nhắc ở nhóm đầu', async () => {
+  const { goc, gui, api } = moi()
+  writeFileSync(join(goc, '20', 'so.json'), JSON.stringify({ dem: 1, nho: [], viec: [{ id: 'v1', ai: 'Sơn', ai_ids: ['111'], viec: 'giao máy CTS20', han: '2026-11-19', tin: '20/9', ngay: '2026-11-18' }] }))
+  await nhac({ ch: CH, api, goc, now: NOW, cheDo: 'that', log: () => {} })
+  assert.equal(gui.filter((g) => JSON.stringify(g.body).includes('giao máy CTS20')).length, 1)
+  assert.ok(!gui.some((g) => g.path === '/channels/20/messages'))
+})

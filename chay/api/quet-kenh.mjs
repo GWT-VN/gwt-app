@@ -385,8 +385,11 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
   return { soTin, chi, ketQua, khongDoc, loiAI }
 }
 
-// Kênh Nho quét = kenh/nhom-cv.json `kenh` trừ agents/nho/quet-kenh.json `bo_qua` (nhom-cv.json dùng chung với bản tin 8h/17h của Bắp).
-export const kenhQuet = (ch, cau = {}) => { const bo = new Set((cau.bo_qua ?? []).map((k) => k.id)); return { ...ch, kenh: ch.kenh.filter((k) => !bo.has(k.id)) } }
+// Kênh Nho quét = kenh/nhom-cv.json `kenh` − agents/nho/quet-kenh.json `bo_qua` + `them` (nhom-cv.json dùng chung với bản tin 8h/17h của Bắp, không sửa).
+export const kenhQuet = (ch, cau = {}) => {
+  const bo = new Set((cau.bo_qua ?? []).map((k) => k.id)), kenh = ch.kenh.filter((k) => !bo.has(k.id))
+  return { ...ch, kenh: [...kenh, ...(cau.them ?? []).filter((k) => !bo.has(k.id) && !kenh.some((x) => x.id === k.id))] }
+}
 
 // ---- RÀ SOÁT TUẦN (anh Dũng 20/11): mỗi tuần đọc lại cả sổ từng kênh — việc lâu không ai nhắc → đánh dấu cần xác nhận
 // (KHÔNG tự đóng), ghi nhớ / đề xuất wiki đã cũ → bỏ, bối cảnh → rút gọn. node chay/api/quet-kenh.mjs --ra-soat
@@ -517,10 +520,11 @@ export async function docGanNhat(api, id, n = 300) {
   return ds.slice(0, n).reverse()
 }
 
-export async function lapHoSo({ ch, api, goiAI, goc, logsDir, now = new Date(), nguCanh = '', thu = false, log = console.error }) {
+export async function lapHoSo({ ch, api, goiAI, goc, logsDir, now = new Date(), nguCanh = '', thu = false, chiThieu = false, log = console.error }) {
   const homNay = ngayVN(now), ra = []
   let chi = 0
   for (const k of ch.kenh) {
+    if (chiThieu && docJson(join(goc, k.id, 'so.json'), {}).ho_so) continue // --chi-thieu: chỉ kênh chưa có hồ sơ
     const ds = await docGanNhat(api, k.id)
     if (!Array.isArray(ds)) { ra.push({ k, loi: `Discord ${ds}` }); continue }
     const that = ds.filter((m) => !laTinNhac(m))
@@ -582,7 +586,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const ch = kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), docJson(join(GOC, 'agents', 'nho', 'quet-kenh.json'), {}))
     ;(await import('./the-viec.mjs')).napTenGoi(docJsonChu(join(GOC, 'agents', 'doi.md')))
     if (process.argv.includes('--ho-so')) {
-      const { ra, chi } = await lapHoSo({ ch, api, goiAI, goc: join(home, 'Bots', 'agent-nho', 'quet'), logsDir, thu: process.argv.includes('--thu'), nguCanh: nguCanhNguoi(docJsonChu(join(GOC, 'agents', 'doi.md'))), log })
+      const { ra, chi } = await lapHoSo({ ch, api, goiAI, goc: join(home, 'Bots', 'agent-nho', 'quet'), logsDir, thu: process.argv.includes('--thu'), chiThieu: process.argv.includes('--chi-thieu'), nguCanh: nguCanhNguoi(docJsonChu(join(GOC, 'agents', 'doi.md'))), log })
       const the = ra.map(({ k, soTin, hoSo, loi }) => ({ title: `#${k.ten}${soTin ? ` · đọc ${soTin} tin` : ''}`, url: `https://discord.com/channels/${ch.guild}/${k.id}`, color: loi ? 0x9ca3af : 0x14b8a6, description: loi ? `_Chưa lập được: ${loi}_` : hoSo }))
       const { goiThe } = await import('./the-viec.mjs')
       for (const p of goiThe(the, `📒 **Hồ sơ kênh${process.argv.includes('--thu') ? ' (bản thử, chưa ghi sổ)' : ''}** · ${ra.filter((x) => x.hoSo).length} kênh · ~$${chi.toFixed(3)}`)) await gui(KENH_DOI, p)
