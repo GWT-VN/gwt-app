@@ -8,7 +8,7 @@
 // AI lỗi ở một kênh → không dời mốc kênh đó (lượt sau đọc lại). Danh sách kênh: kenh/nhom-cv.json `kenh`.
 //   node chay/api/quet-kenh.mjs          một lượt quét
 //   node chay/api/quet-kenh.mjs --dem    chỉ đếm tin mới từng kênh (không AI, không ghi gì, không báo) — thử quyền + ước lượng
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chiaTin } from '../../thu-vien/chia-tin.mjs'
@@ -18,7 +18,7 @@ const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const MODEL = 'claude-haiku-5-5'
 export const KENH_DOI = '1556863437219430491' // #bắp-team
 const NGAY_MS = 24 * 3600e3, VN = 7 * 3600e3
-const TRAN_PHAN = 120_000 // ký tự tin mỗi lần gọi AI: giữ prompt < 100K token (giá Haiku tăng 5× trên mức đó)
+const TRAN_PHAN = 60_000 // ký tự tin mỗi lần gọi AI: prompt < 100K token (giá Haiku tăng 5× trên mức đó), đầu ra vừa max_tokens
 
 export const snowflakeTu = (ms) => String(BigInt(Math.max(0, Math.floor(ms) - 1420070400000)) << 22n)
 const ghiDe = (f, s) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(`${f}.tmp`, s); renameSync(`${f}.tmp`, f) }
@@ -32,7 +32,7 @@ export async function docSau(api, id, sau) {
   const ds = []
   for (let moc = sau, lan = 0; lan < 20; lan++) {
     const r = await api('GET', `/channels/${id}/messages?limit=100&after=${moc}`)
-    if (r.status !== 200) return lan ? ds : r.status
+    if (r.status !== 200) { if (!lan) return r.status; break } // trang sau lỗi: vẫn sắp xếp phần đã đọc
     if (!r.json.length) break
     ds.push(...r.json)
     moc = r.json.reduce((a, m) => (BigInt(m.id) > BigInt(a) ? m.id : a), moc)
@@ -51,8 +51,13 @@ export function dongTin(m) {
   return `[${gioVN(Date.parse(m.timestamp)).slice(0, 16).replace('T', ' ')}] ${ai}: ${phan.filter(Boolean).join(' ')} (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
 }
 
-// Che SĐT Việt Nam và dãy số liền ≥ 9 chữ số (số tài khoản). Giữ số tiền có dấu chấm và ngày.
-export const che = (s) => String(s ?? '').replace(/(?:\+84|\b0)\d{2,3}[\s.]?\d{3}[\s.]?\d{3,4}\b/g, '[SĐT]').replace(/\b\d{9,}\b/g, '[số]').trim().slice(0, 300)
+// Che SĐT Việt Nam (0/+84 + 8–10 chữ số, cho phép cách bằng dấu cách/chấm/gạch) và dãy ≥ 8 chữ số liền hoặc cách bằng dấu cách
+// (số tài khoản). Giữ: số tiền có dấu chấm (1.000.000.000) hoặc có đơn vị (150000000đ, 500k), ngày 2026-11-22.
+// ponytail: số tiền ≥ 8 chữ số viết liền không đơn vị bị che nhầm thành [số] — chấp nhận, che thừa an toàn hơn sót.
+const KHONG_TIEN = String.raw`(?![\d]|[.,]\d|\s?(?:đ|vn[dđ]|k\b))`
+const SDT = new RegExp(String.raw`(?<![\w.,])(?:\+84[\s.-]?|0)\d(?:[\s.-]?\d){7,9}` + KHONG_TIEN, 'giu')
+const SO_DAI = new RegExp(String.raw`(?<![\w.,])\d(?:\s?\d){7,}` + KHONG_TIEN, 'giu')
+export const che = (s) => String(s ?? '').replace(SDT, '[SĐT]').replace(SO_DAI, '[số]').trim().slice(0, 300)
 const ngayHopLe = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s)) ? s : '')
 
 const CHU = { type: 'string' }
@@ -169,71 +174,96 @@ export function giaUsd(u = {}) {
   return (vao * (cao ? 0.5 : 0.1) + (u.output_tokens ?? 0) * (cao ? 2.5 : 0.5)) / 1e6
 }
 
-function chiaPhan(dong, tran) {
+// Lô tin cho một lần gọi AI. Phần tử: { id, chat (kênh/thread chứa tin), dong }.
+function chiaPhan(ds, tran) {
   const ra = [[]]; let n = 0
-  for (const d of dong) { if (n + d.length > tran && ra.at(-1).length) { ra.push([]); n = 0 } ra.at(-1).push(d); n += d.length + 1 }
+  for (const d of ds) { if (n + d.dong.length > tran && ra.at(-1).length) { ra.push([]); n = 0 } ra.at(-1).push(d); n += d.dong.length + 1 }
   return ra
 }
+const lonNhat = (a, b) => (a === undefined || BigInt(b) > BigInt(a) ? b : a)
+const baoRong = () => ({ viec_moi: [], viec_xong: [], viec_huy: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } })
+function gopBao(gop, b) {
+  for (const x of Object.keys(gop)) if (x !== 'bo_qua') gop[x].push(...b[x])
+  gop.bo_qua.so += b.bo_qua.so ?? 0; gop.bo_qua.mau.push(...(b.bo_qua.mau ?? []))
+}
 
-// io: api(method, path) → {status, json}; goiAI({he, noi}) → {kq, usd}; gui(kênh, chữ). goc = thư mục sổ quét.
+// io: api(method, path) → {status, json}; goiAI({he, noi}) → {kq, usd} (lỗi mang e.usd nếu đã tốn tiền, e.quaDai khi đầu ra
+// vượt max_tokens); gui(kênh, chữ). goc = thư mục sổ quét.
 export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date(), tranChi = 5, chiDem = false, log = console.error }) {
   if (!chiDem && docChi({ dir: logsDir, ten: 'nho', now }) >= tranChi) { log(`quet-kenh: đã chạm hạn mức chi ngày $${tranChi}, bỏ lượt`); return null }
-  const fMoc = join(goc, 'moc.json'), moc = docJson(fMoc, {}), homNay = ngayVN(now), dau = snowflakeTu(now.getTime() - NGAY_MS)
-  const tg = await api('GET', `/guilds/${ch.guild}/threads/active`)
-  const thread = tg.status === 200 ? (tg.json.threads ?? []) : []
+  const fMoc = join(goc, 'moc.json'), moc = docJson(fMoc, {}), homNay = ngayVN(now)
+  const lanCuoi = docJson(join(goc, 'lan-cuoi.json'), {}).ms ?? now.getTime() - NGAY_MS
+  const dau = snowflakeTu(now.getTime() - NGAY_MS) // kênh chưa có mốc: 24 giờ gần nhất
+  const dauThread = snowflakeTu(Math.min(lanCuoi, now.getTime() - NGAY_MS)) // thread mới thấy: từ lần chạy trước (máy tắt lâu không sót)
   const ketQua = [], khongDoc = [], loiAI = [], dem = {}
   let soTin = 0, chi = 0, khongMoi = 0
+  const tg = await api('GET', `/guilds/${ch.guild}/threads/active`)
+  if (tg.status !== 200) khongDoc.push(`thread đang mở (Discord ${tg.status})`)
+  const dangMo = tg.status === 200 ? (tg.json.threads ?? []) : []
   for (const k of ch.kenh) {
-    const chats = [{ id: k.id }, ...thread.filter((t) => String(t.parent_id) === k.id).map((t) => ({ id: String(t.id), ten: t.name }))]
-    const tin = new Map(), ds = [], mocMoi = {}
-    let docDuoc = true
-    for (const c of chats) {
-      const r = await docSau(api, c.id, moc[c.id] ?? dau)
-      if (!Array.isArray(r)) { if (c.id === k.id) { docDuoc = false; khongDoc.push(`#${k.ten} (Discord ${r})`) } continue }
-      if (!r.length) continue
-      mocMoi[c.id] = r.at(-1).id
-      for (const m of r) { tin.set(m.id, c.id); ds.push({ id: m.id, dong: (c.ten ? `[thread "${c.ten}"] ` : '') + dongTin(m) }) }
+    const r0 = await docSau(api, k.id, moc[k.id] ?? dau)
+    if (!Array.isArray(r0)) { khongDoc.push(`#${k.ten} (Discord ${r0})`); continue }
+    const ds = r0.map((m) => ({ id: m.id, chat: k.id, dong: dongTin(m) }))
+    // Thread: đang mở + đã lưu trữ kể từ lần chạy trước (thread tự lưu trữ giữa hai lượt vẫn được đọc).
+    // ponytail: không đọc thread riêng tư đã lưu trữ (cần quyền Manage Threads)
+    const lt = await api('GET', `/channels/${k.id}/threads/archived/public?limit=50`)
+    if (lt.status !== 200) khongDoc.push(`#${k.ten} › thread đã lưu trữ (Discord ${lt.status})`)
+    const daLuu = lt.status === 200 ? (lt.json.threads ?? []).filter((t) => Date.parse(t.thread_metadata?.archive_timestamp) >= lanCuoi) : []
+    const cacThread = [...new Map([...dangMo.filter((t) => String(t.parent_id) === k.id), ...daLuu].map((t) => [String(t.id), t])).values()]
+    for (const t of cacThread) {
+      const r = await docSau(api, String(t.id), moc[t.id] ?? dauThread)
+      if (!Array.isArray(r)) { khongDoc.push(`#${k.ten} › thread "${t.name}" (Discord ${r})`); continue }
+      ds.push(...r.map((m) => ({ id: m.id, chat: String(t.id), dong: `[thread "${t.name}"] ${dongTin(m)}` })))
     }
-    if (!docDuoc) continue
     dem[k.ten] = ds.length
     if (chiDem) continue
-    if (!ds.length) { khongMoi++; continue }
-    soTin += ds.length
-    const dong = ds.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)).map((x) => x.dong)
-    let so = docJson(join(goc, k.id, 'so.json'), moiSo())
-    const gop = { viec_moi: [], viec_xong: [], viec_huy: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } }
-    try {
-      for (const phan of chiaPhan(dong, TRAN_PHAN)) {
-        const { kq, usd } = await goiAI({ he: HUONG_DAN, noi: loiNhac(k.ten, so, phan, homNay) })
-        chi += usd; congChi({ dir: logsDir, ten: 'nho', delta: usd, now })
-        const r = apDung(so, kq, { tin, homNay }); so = r.so
-        for (const x of Object.keys(gop)) if (x !== 'bo_qua') gop[x].push(...r.bao[x])
-        gop.bo_qua.so += r.bao.bo_qua.so ?? 0; gop.bo_qua.mau.push(...(r.bao.bo_qua.mau ?? []))
-      }
-    } catch (e) {
-      if (e?.usd) { chi += e.usd; congChi({ dir: logsDir, ten: 'nho', delta: e.usd, now }) }
-      loiAI.push(`#${k.ten}`); log(`quet-kenh: #${k.ten}: ${e?.message ?? e}`); continue
+    const fSo = join(goc, k.id, 'so.json')
+    let so = docJson(fSo, moiSo())
+    const ghiSo = () => {
+      const md = veSo(k.ten, so, { guild: ch.guild, homNay })
+      ghiDe(fSo, JSON.stringify(so, null, 2)); ghiDe(join(goc, k.id, 'tasklist.md'), md.tasklist); ghiDe(join(goc, k.id, 'nho.md'), md.nho)
     }
-    const md = veSo(k.ten, so, { guild: ch.guild, homNay })
-    ghiDe(join(goc, k.id, 'so.json'), JSON.stringify(so, null, 2))
-    ghiDe(join(goc, k.id, 'tasklist.md'), md.tasklist)
-    ghiDe(join(goc, k.id, 'nho.md'), md.nho)
-    Object.assign(moc, mocMoi); ghiDe(fMoc, JSON.stringify(moc, null, 2))
-    ketQua.push({ ten: k.ten, soTin: ds.length, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
+    if (!ds.length) { // kênh im: vẫn bỏ ghi nhớ hết hạn + vẽ lại dấu quá hạn
+      khongMoi++
+      if (existsSync(fSo)) { so = apDung(so, {}, { tin: new Map(), homNay }).so; ghiSo() }
+      continue
+    }
+    soTin += ds.length
+    ds.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+    const tin = new Map(ds.map((x) => [x.id, x.chat])), gop = baoRong()
+    // Mỗi lô xong là ghi sổ + dời mốc ngay: lô sau lỗi thì lượt sau chỉ đọc lại từ lô lỗi. Đầu ra quá dài → chia đôi lô.
+    const xuLy = async (phan) => {
+      try {
+        const { kq, usd } = await goiAI({ he: HUONG_DAN, noi: loiNhac(k.ten, so, phan.map((x) => x.dong), homNay) })
+        chi += usd; congChi({ dir: logsDir, ten: 'nho', delta: usd, now })
+        const r = apDung(so, kq, { tin, homNay }); so = r.so; gopBao(gop, r.bao); ghiSo()
+        for (const x of phan) moc[x.chat] = lonNhat(moc[x.chat], x.id)
+        ghiDe(fMoc, JSON.stringify(moc, null, 2))
+      } catch (e) {
+        if (e?.usd) { chi += e.usd; congChi({ dir: logsDir, ten: 'nho', delta: e.usd, now }) }
+        if (!e?.quaDai || phan.length < 2) throw e
+        const g = Math.ceil(phan.length / 2); await xuLy(phan.slice(0, g)); await xuLy(phan.slice(g))
+      }
+    }
+    try { for (const phan of chiaPhan(ds, TRAN_PHAN)) await xuLy(phan) } catch (e) { loiAI.push(`#${k.ten}`); log(`quet-kenh: #${k.ten}: ${e?.message ?? e}`) }
+    if (existsSync(fSo)) ketQua.push({ ten: k.ten, soTin: ds.length, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
   }
   if (chiDem) return { dem, khongDoc }
-  const tu = docJson(join(goc, 'lan-cuoi.json'), { ms: now.getTime() - NGAY_MS }).ms
-  for (const p of chiaTin(veBao({ guild: ch.guild, tu, den: now.getTime(), soKenh: ch.kenh.length, soTin, chi, ketQua, khongMoi, khongDoc, loiAI }), 1900)) await gui(KENH_DOI, p)
+  const bao = veBao({ guild: ch.guild, tu: lanCuoi, den: now.getTime(), soKenh: ch.kenh.length, soTin, chi, ketQua, khongMoi, khongDoc, loiAI })
+  try { for (const p of chiaTin(bao, 1900)) await gui(KENH_DOI, p) } catch (e) { log(`quet-kenh: gửi báo cáo lỗi (${e?.message ?? e}); bản báo cáo:\n${bao}`) }
   ghiDe(join(goc, 'lan-cuoi.json'), JSON.stringify({ ms: now.getTime() }))
   log(`quet-kenh: ${soTin} tin, ${ketQua.length} kênh có tin, chi $${chi.toFixed(4)}`)
   return { soTin, chi, ketQua, khongDoc, loiAI }
 }
 
-// Discord REST bằng token Nho (thử lại một lần khi bị giới hạn tốc độ).
+// Discord REST bằng token Nho (thử lại một lần khi bị giới hạn tốc độ; lỗi mạng → status 0, không ném).
 export const taoApi = (token, f = fetch) => async (method, path, body) => {
   for (let lan = 0; ; lan++) {
-    const r = await f(`https://discord.com/api/v10${path}`, { method, signal: AbortSignal.timeout(15_000),
-      headers: { Authorization: `Bot ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    let r
+    try {
+      r = await f(`https://discord.com/api/v10${path}`, { method, signal: AbortSignal.timeout(15_000),
+        headers: { Authorization: `Bot ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    } catch { return { status: 0, json: {} } } // mạng lỗi/quá giờ: như HTTP lỗi, kênh đó lượt sau đọc lại
     const json = await r.json().catch(() => ({}))
     if (r.status === 429 && lan === 0) { await new Promise((x) => setTimeout(x, Math.min((json.retry_after ?? 1) * 1000, 10_000))); continue }
     return { status: r.status, json }
@@ -254,14 +284,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (!token) throw new Error(`thiếu DISCORD_BOT_TOKEN trong ~/.claude/channels/${a.discord.state}/.env`)
     if (!key) throw new Error('thiếu ANTHROPIC_API_KEY trong ~/Bots/.secrets/anthropic.env')
     const { default: Anthropic } = await import('@anthropic-ai/sdk')
-    const { jsonSchemaOutputFormat } = await import('@anthropic-ai/sdk/helpers/json-schema')
     const client = new Anthropic({ apiKey: key })
+    // messages.create + tự parse: usage luôn có để ghi chi, kể cả khi đầu ra hỏng/cắt ngang.
     const goiAI = async ({ he, noi }) => {
-      const r = await client.messages.parse({ model: MODEL, max_tokens: 16000, system: he, messages: [{ role: 'user', content: noi }],
-        output_config: { format: jsonSchemaOutputFormat(SCHEMA) } })
+      const r = await client.messages.create({ model: MODEL, max_tokens: 16000, system: he, messages: [{ role: 'user', content: noi }],
+        output_config: { format: { type: 'json_schema', schema: SCHEMA } } })
       const usd = giaUsd(r.usage)
-      if (r.stop_reason !== 'end_turn' || !r.parsed_output) throw Object.assign(new Error(`AI không trả kết quả hợp lệ (${r.stop_reason})`), { usd })
-      return { kq: r.parsed_output, usd }
+      if (r.stop_reason === 'max_tokens') throw Object.assign(new Error('đầu ra quá dài'), { usd, quaDai: true })
+      if (r.stop_reason !== 'end_turn') throw Object.assign(new Error(`AI dừng (${r.stop_reason})`), { usd })
+      try { return { kq: JSON.parse(r.content.find((b) => b.type === 'text')?.text ?? ''), usd } } catch { throw Object.assign(new Error('AI không trả JSON'), { usd }) }
     }
     const api = taoApi(token)
     const gui = async (kenh, content) => {

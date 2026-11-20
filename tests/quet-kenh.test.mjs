@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu } from '../chay/api/quet-kenh.mjs'
+import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu, docSau, taoApi } from '../chay/api/quet-kenh.mjs'
 
 const tinMap = (o) => new Map(Object.entries(o))
 const kqRong = { viec_moi: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } }
@@ -28,6 +28,9 @@ test('apDung: việc mới có id, link chỉ khi id tin có thật, che SĐT/s�
 test('che: giữ số tiền và ngày, chỉ che SĐT và dãy số dài', () => {
   assert.equal(che('giá 300.000.000đ ngày 2026-11-22'), 'giá 300.000.000đ ngày 2026-11-22')
   assert.equal(che('gọi +84912345678 hoặc 0912.345.678'), 'gọi [SĐT] hoặc [SĐT]')
+  for (const sdt of ['0912-345-678', '+84 912 345 678', '028 3812 3456', '0912 345 678']) assert.equal(che(`số ${sdt} nhé`), 'số [SĐT] nhé', sdt)
+  for (const tk of ['1903 5678 9012', '12345678', '1903456789012']) assert.equal(che(`tk ${tk}`), 'tk [số]', tk)
+  for (const tien of ['1.000.000.000', '150000000đ', '150000000 vnd', '500k', '2.500.000']) assert.equal(che(`chuyển ${tien}`), `chuyển ${tien}`, tien)
 })
 
 test('apDung: xong/huỷ gỡ khỏi sổ, đang làm đổi hạn, id lạ bỏ qua', () => {
@@ -64,11 +67,12 @@ test('giaUsd: Haiku 5.5, đắt hơn khi prompt > 100K token', () => {
 // ---- quet(): Discord + AI giả
 const CH = { guild: '1', kenh: [{ id: '10', ten: 'sales-poe' }, { id: '20', ten: 'kho-eton' }, { id: '30', ten: 'cong-no' }] }
 const NOW = new Date('2026-11-20T10:00:00Z')
-function apiGia(tinTheoKenh, { loi = {} } = {}) {
+function apiGia(tinTheoKenh, { loi = {}, luuTru = {} } = {}) {
   const goi = []
   const api = async (method, path) => {
     goi.push(path)
     if (path.startsWith('/guilds/')) return { status: 200, json: { threads: [{ id: '11', parent_id: '10', name: 'đơn A' }] } }
+    if (path.includes('/threads/archived/')) return { status: 200, json: { threads: luuTru[path.split('/')[2]] ?? [] } }
     const m = path.match(/^\/channels\/(\d+)\/messages\?limit=100&after=(\d+)$/)
     if (loi[m[1]]) return { status: loi[m[1]], json: {} }
     const ds = (tinTheoKenh[m[1]] ?? []).filter((t) => BigInt(t.id) > BigInt(m[2]))
@@ -157,4 +161,68 @@ test('veBao: báo mẫu bỏ qua, quá hạn, cắt theo tin', () => {
   assert.match(s, /Việc: Sơn · giao máy · hạn 22\/11 <https:\/\/discord\.com\/channels\/1\/10\/5>/)
   assert.match(s, /Bỏ qua \(mẫu\): "ok anh" · "đã nhận"/)
   assert.match(s, /1 việc quá hạn/)
+})
+
+test('docSau: trang sau lỗi → phần đã đọc vẫn sắp cũ → mới (mốc lấy id lớn nhất)', async () => {
+  let lan = 0
+  const api = async () => (lan++ === 0 ? { status: 200, json: Array.from({ length: 100 }, (_, i) => ({ id: String(1100 - i) })) } : { status: 500, json: {} })
+  const ds = await docSau(api, '10', '1000')
+  assert.equal(ds.at(-1).id, '1100')
+  assert.equal(ds[0].id, '1001')
+})
+
+test('taoApi: lỗi mạng → status 0, không ném', async () => {
+  const r = await taoApi('x', async () => { throw new Error('ECONNRESET') })('GET', '/channels/1')
+  assert.equal(r.status, 0)
+})
+
+test('quet: thread đã lưu trữ từ lần trước vẫn được đọc; thread lưu trữ cũ hơn thì bỏ', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const moi = new Date(NOW.getTime() - 2 * 3600e3).toISOString(), cu = new Date(NOW.getTime() - 48 * 3600e3).toISOString()
+  const { api } = apiGia({ 12: [tin(String(base + 1n), 'lắp xong đơn B')], 13: [tin(String(base + 2n), 'tin thread cũ')] }, {
+    luuTru: { 20: [{ id: '12', parent_id: '20', name: 'đơn B', thread_metadata: { archive_timestamp: moi } },
+      { id: '13', parent_id: '20', name: 'cũ', thread_metadata: { archive_timestamp: cu } }] } })
+  const noi = []
+  await quet({ ch: CH, api, goiAI: async (x) => { noi.push(x.noi); return { kq: kqRong, usd: 0 } }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(noi.length, 1)
+  assert.match(noi[0], /thread "đơn B"/)
+  assert.doesNotMatch(noi[0], /tin thread cũ/)
+})
+
+test('quet: lô đầu ra quá dài → chia đôi; lô lỗi giữ mốc từ lô đó, lô trước đã dời mốc', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const dai = 'x'.repeat(25_000)
+  const ds = [1, 2, 3, 4].map((n) => tin(String(base + BigInt(n)), `${n === 3 ? 'HỎNG' : ''}${dai}`)) // ~3 lô 60K
+  const { api } = apiGia({ 10: ds })
+  let goi = 0
+  const goiAI = async ({ noi }) => {
+    goi++
+    if (goi === 1) throw Object.assign(new Error('dài'), { quaDai: true, usd: 0.001 })
+    if (noi.includes('HỎNG')) throw Object.assign(new Error('AI hỏng'), { usd: 0.001 })
+    return { kq: kqRong, usd: 0.001 }
+  }
+  const gui = []
+  await quet({ ch: CH, api, goiAI, gui: async (k, s) => gui.push(s), goc, logsDir: logs, now: NOW, log: () => {} })
+  const moc = JSON.parse(readFileSync(join(goc, 'moc.json'), 'utf8'))
+  assert.equal(moc['10'], String(base + 2n)) // tin 1–2 xong (sau khi chia đôi), tin 3 lỗi → dừng
+  assert.equal(JSON.parse(readFileSync(join(logs, 'chi-nho-2026-11-20.json'), 'utf8')).luot, goi) // lần lỗi vẫn ghi chi
+  assert.match(gui.join('\n'), /Lỗi khi phân loại.*#sales-poe/)
+})
+
+test('quet: kênh im vẫn bỏ ghi nhớ hết hạn; gửi báo cáo lỗi không làm hỏng lượt', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const { mkdirSync, writeFileSync } = await import('node:fs')
+  mkdirSync(join(goc, '20'), { recursive: true })
+  writeFileSync(join(goc, '20', 'so.json'), JSON.stringify({ dem: 1, viec: [], nho: [{ id: 'n1', noi_dung: 'KM cũ', han: '2026-11-19' }] }))
+  const { api } = apiGia({})
+  const loi = []
+  const r = await quet({ ch: CH, api, goiAI: async () => { throw new Error('không gọi') }, gui: async () => { throw new Error('Discord 500') },
+    goc, logsDir: logs, now: NOW, log: (s) => loi.push(s) })
+  assert.equal(JSON.parse(readFileSync(join(goc, '20', 'so.json'), 'utf8')).nho.length, 0)
+  assert.match(readFileSync(join(goc, '20', 'nho.md'), 'utf8'), /chưa có/)
+  assert.ok(r)
+  assert.ok(loi.some((s) => /gửi báo cáo lỗi/.test(s)))
+  assert.ok(existsSync(join(goc, 'lan-cuoi.json')))
 })
