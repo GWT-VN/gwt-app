@@ -503,3 +503,4 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Chế độ ở `agents/bap/nhac-viec.json`: `thu` = đăng hết vào #bắp-team, không ping ai; `that` = đăng ở từng nhóm, ping đúng người được giao. Đổi chế độ chỉ cần sửa file + pull, không cần cài lại nhãn.
 - Xong việc: thả ✅ vào tin nhắc (lượt quét sau gạch, không qua AI; ✅ của bot không tính) hoặc trả lời tin nhắc ("xong" / hạn mới / "bỏ").
 - Chạy lại trong ngày: `node chay/api/nhac-viec.mjs --ngay` (mặc định mỗi ngày một lần, mốc ở `~/Bots/agent-nho/quet/nhac-lan-cuoi.json`).
+- **Nhóm kỹ thuật ghi chú cuối ngày** (anh Dũng 20/11): kênh trong `cuoi_ngay` của `agents/bap/nhac-viec.json` (lắp đặt POU/POE, trao đổi kỹ thuật, lịch kỹ thuật HN, anh Như tư vấn, chị Trang và kỹ thuật) KHÔNG nhắc sáng, không tag. Sau lượt quét 17h, Bắp đăng MỘT thẻ "📝 Việc cuối ngày": việc còn mở + việc xong/huỷ hôm nay (`so.da_xong`, giữ 7 ngày). Một lần/ngày (`~/Bots/agent-nho/quet/nhac-cuoi-ngay.json`).

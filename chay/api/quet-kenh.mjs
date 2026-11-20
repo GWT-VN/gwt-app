@@ -132,6 +132,13 @@ ${dong.join('\n')}`
 
 export const moiSo = () => ({ dem: 0, viec: [], nho: [] })
 
+// Việc đã xong / huỷ trong 7 ngày gần nhất (so.da_xong) — cho ghi chú cuối ngày ở nhóm kỹ thuật (chay/api/nhac-viec.mjs).
+export function themDaXong(so, xong, homNay) {
+  if (!xong.length) return so
+  const tu = new Date(Date.parse(homNay) - 7 * NGAY_MS).toISOString().slice(0, 10)
+  return { ...so, da_xong: [...(so.da_xong ?? []).filter((x) => x.ngay_xong >= tu), ...xong.map((v) => ({ ...v, ngay_xong: homNay }))] }
+}
+
 // Áp kết quả AI vào sổ (không sửa sổ gốc). tin: Map(id tin → id kênh/thread chứa nó) — id ngoài Map là AI bịa, không gắn link.
 export function apDung(so0, kq, { tin, homNay, nguoi = new Map() }) {
   const so = structuredClone(so0)
@@ -263,7 +270,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
     if (!that.length && ds.length) { for (const x of ds) moc[x.chat] = lonNhat(moc[x.chat], x.id); ghiDe(fMoc, JSON.stringify(moc, null, 2)) }
     if (!that.length) { // kênh im: vẫn gạch việc ✅, bỏ ghi nhớ hết hạn + vẽ lại dấu quá hạn
       khongMoi++
-      if (existsSync(fSo)) { so = apDung(so, {}, { tin: new Map(), homNay }).so; ghiSo() }
+      if (existsSync(fSo)) { so = themDaXong(apDung(so, {}, { tin: new Map(), homNay }).so, dx.xong, homNay); ghiSo() }
       if (dx.xong.length) ketQua.push({ id: k.id, ten: k.ten, soTin: 0, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
       continue
     }
@@ -300,6 +307,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
       }
     }
     try { for (const phan of chiaPhan(ds, TRAN_PHAN)) await xuLy(phan) } catch (e) { loiAI.push(`#${k.ten}`); log(`quet-kenh: #${k.ten}: ${e?.message ?? e}`) }
+    if (gop.viec_xong.length || gop.viec_huy.length) { so = themDaXong(so, [...gop.viec_xong, ...gop.viec_huy.map((v) => ({ ...v, huy: true }))], homNay); ghiSo() }
     if (existsSync(fSo)) ketQua.push({ id: k.id, ten: k.ten, soTin: that.length, bao: gop, quaHan: so.viec.filter((v) => v.han && v.han < homNay).length })
   }
   if (chiDem) return { dem, khongDoc }

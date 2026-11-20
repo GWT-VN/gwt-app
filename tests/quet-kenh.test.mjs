@@ -317,3 +317,9 @@ test('quet hai bước: Haiku bỏ hết → không gọi Sonnet; tin trả lờ
   assert.equal(sonnet.length, 1) // chỉ #kho-eton (tin trả lời)
   assert.match(sonnet[0][1], /xong rồi/)
 })
+
+test('themDaXong: lưu việc xong 7 ngày gần nhất, bỏ mục cũ hơn', async () => {
+  const { themDaXong } = await import('../chay/api/quet-kenh.mjs')
+  const so = themDaXong({ viec: [], nho: [], da_xong: [{ id: 'v1', ngay_xong: '2026-11-10' }, { id: 'v2', ngay_xong: '2026-11-15' }] }, [{ id: 'v3', viec: 'a' }], '2026-11-20')
+  assert.deepEqual(so.da_xong.map((x) => [x.id, x.ngay_xong]), [['v2', '2026-11-15'], ['v3', '2026-11-20']])
+})
