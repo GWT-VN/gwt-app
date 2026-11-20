@@ -29,6 +29,7 @@ test('che: giữ số tiền và ngày, chỉ che SĐT và dãy số dài', () =
   assert.equal(che('giá 300.000.000đ ngày 2026-11-22'), 'giá 300.000.000đ ngày 2026-11-22')
   assert.equal(che('gọi +84912345678 hoặc 0912.345.678'), 'gọi [SĐT] hoặc [SĐT]')
   for (const sdt of ['0912-345-678', '+84 912 345 678', '028 3812 3456', '0912 345 678']) assert.equal(che(`số ${sdt} nhé`), 'số [SĐT] nhé', sdt)
+  assert.equal(che('0912345678,0987654321'), '[SĐT],[SĐT]') // pii-ok: số giả cho test che
   for (const tk of ['1903 5678 9012', '12345678', '1903456789012']) assert.equal(che(`tk ${tk}`), 'tk [số]', tk)
   for (const tien of ['1.000.000.000', '150000000đ', '150000000 vnd', '500k', '2.500.000']) assert.equal(che(`chuyển ${tien}`), `chuyển ${tien}`, tien)
 })
@@ -176,13 +177,13 @@ test('taoApi: lỗi mạng → status 0, không ném', async () => {
   assert.equal(r.status, 0)
 })
 
-test('quet: thread đã lưu trữ từ lần trước vẫn được đọc; thread lưu trữ cũ hơn thì bỏ', async () => {
+test('quet: thread đã lưu trữ có tin sau mốc được đọc; thread không có tin mới thì bỏ', async () => {
   const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
   const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
   const moi = new Date(NOW.getTime() - 2 * 3600e3).toISOString(), cu = new Date(NOW.getTime() - 48 * 3600e3).toISOString()
   const { api } = apiGia({ 12: [tin(String(base + 1n), 'lắp xong đơn B')], 13: [tin(String(base + 2n), 'tin thread cũ')] }, {
-    luuTru: { 20: [{ id: '12', parent_id: '20', name: 'đơn B', thread_metadata: { archive_timestamp: moi } },
-      { id: '13', parent_id: '20', name: 'cũ', thread_metadata: { archive_timestamp: cu } }] } })
+    luuTru: { 20: [{ id: '12', parent_id: '20', name: 'đơn B', last_message_id: String(base + 1n), thread_metadata: { archive_timestamp: moi } },
+      { id: '13', parent_id: '20', name: 'cũ', last_message_id: snowflakeTu(NOW.getTime() - 48 * 3600e3), thread_metadata: { archive_timestamp: cu } }] } })
   const noi = []
   await quet({ ch: CH, api, goiAI: async (x) => { noi.push(x.noi); return { kq: kqRong, usd: 0 } }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
   assert.equal(noi.length, 1)
@@ -225,4 +226,16 @@ test('quet: kênh im vẫn bỏ ghi nhớ hết hạn; gửi báo cáo lỗi kh�
   assert.ok(r)
   assert.ok(loi.some((s) => /gửi báo cáo lỗi/.test(s)))
   assert.ok(existsSync(join(goc, 'lan-cuoi.json')))
+})
+
+test('quet: thread lưu trữ mà lượt trước đọc lỗi → lượt sau vẫn đọc lại (lọc theo tin cuối, không theo giờ lưu trữ)', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3))
+  const luu = { 20: [{ id: '12', parent_id: '20', name: 'đơn B', last_message_id: String(base + 1n), thread_metadata: { archive_timestamp: new Date(NOW.getTime() - 2 * 3600e3).toISOString() } }] }
+  const { api } = apiGia({ 12: [tin(String(base + 1n), 'lắp xong đơn B')] }, { luuTru: luu })
+  await quet({ ch: CH, api, goiAI: async () => { throw new Error('AI hỏng') }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  const sau = new Date(NOW.getTime() + 9 * 3600e3)
+  const noi = []
+  await quet({ ch: CH, api, goiAI: async (x) => { noi.push(x.noi); return { kq: kqRong, usd: 0 } }, gui: async () => {}, goc, logsDir: logs, now: sau, log: () => {} })
+  assert.ok(noi.some((n) => /lắp xong đơn B/.test(n)))
 })

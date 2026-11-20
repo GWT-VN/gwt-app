@@ -55,7 +55,7 @@ export function dongTin(m) {
 // (số tài khoản). Giữ: số tiền có dấu chấm (1.000.000.000) hoặc có đơn vị (150000000đ, 500k), ngày 2026-11-22.
 // ponytail: số tiền ≥ 8 chữ số viết liền không đơn vị bị che nhầm thành [số] — chấp nhận, che thừa an toàn hơn sót.
 const KHONG_TIEN = String.raw`(?![\d]|[.,]\d|\s?(?:đ|vn[dđ]|k\b))`
-const SDT = new RegExp(String.raw`(?<![\w.,])(?:\+84[\s.-]?|0)\d(?:[\s.-]?\d){7,9}` + KHONG_TIEN, 'giu')
+const SDT = new RegExp(String.raw`(?<![\w.])(?:\+84[\s.-]?|0)\d(?:[\s.-]?\d){7,9}(?!\d|\s?(?:đ|vn[dđ]|k\b))`, 'giu') // SĐT không có phần thập phân: "0912…,0987…" che cả hai
 const SO_DAI = new RegExp(String.raw`(?<![\w.,])\d(?:\s?\d){7,}` + KHONG_TIEN, 'giu')
 export const che = (s) => String(s ?? '').replace(SDT, '[SĐT]').replace(SO_DAI, '[số]').trim().slice(0, 300)
 const ngayHopLe = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s)) ? s : '')
@@ -208,7 +208,8 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
     // ponytail: không đọc thread riêng tư đã lưu trữ (cần quyền Manage Threads)
     const lt = await api('GET', `/channels/${k.id}/threads/archived/public?limit=50`)
     if (lt.status !== 200) khongDoc.push(`#${k.ten} › thread đã lưu trữ (Discord ${lt.status})`)
-    const daLuu = lt.status === 200 ? (lt.json.threads ?? []).filter((t) => Date.parse(t.thread_metadata?.archive_timestamp) >= lanCuoi) : []
+    // Lọc theo tin cuối > mốc của thread (không theo giờ lưu trữ): thread lỗi ở lượt trước vẫn được đọc lại.
+    const daLuu = lt.status === 200 ? (lt.json.threads ?? []).filter((t) => t.last_message_id && BigInt(t.last_message_id) > BigInt(moc[t.id] ?? dauThread)) : []
     const cacThread = [...new Map([...dangMo.filter((t) => String(t.parent_id) === k.id), ...daLuu].map((t) => [String(t.id), t])).values()]
     for (const t of cacThread) {
       const r = await docSau(api, String(t.id), moc[t.id] ?? dauThread)
