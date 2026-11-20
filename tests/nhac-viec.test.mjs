@@ -19,14 +19,14 @@ test('chonViec: quá hạn → hôm nay → cần xác nhận mới; bỏ việc
 })
 
 test('tinViec gọn: nhãn theo loại, ping ở content (chỉ khi that), id + hướng dẫn ở chân thẻ', () => {
-  assert.equal(tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY }).content, '(sẽ tag: Sơn)') // chạy thử: không tag thật
+  assert.equal(tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY }).content, undefined) // chạy thử: không tag
   const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY, that: true })
   assert.equal(a.content, '<@111>')
   const [e] = a.embeds
   assert.equal(e.author.name, '🔴 Quá hạn 2 ngày')
   assert.equal(e.title, 'giao máy CTS20')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.equal(e.description, '👤 <@111>　·　📅 19/11')
+  assert.equal(e.description, '👤 Sơn　·　📅 19/11')
   assert.match(e.footer.text, /^v1 · Xong → thả ✅ .*GWT nhắc việc$/)
   const b = tinViec('hom_nay', SO.viec[1], { guild: '1', homNay: HOM_NAY })
   assert.equal(b.content, undefined)
@@ -59,7 +59,7 @@ test('nhac thu: đăng hết vào #bắp-team, không ping ai; nhóm không có 
   assert.deepEqual(r, { soNhom: 1, soTin: 4, loi: [] })
   assert.ok(gui.every((g) => g.path === '/channels/1556863437219430491/messages'))
   assert.ok(gui.every((g) => g.body.allowed_mentions.parse.length === 0 && g.body.allowed_mentions.users.length === 0))
-  assert.ok(gui.every((g) => !/<@\d/.test(g.body.content ?? '')), 'chạy thử: content không có tag thật')
+  assert.ok(gui.every((g) => !/<@\d/.test(JSON.stringify(g.body))), 'chạy thử: không có tag ở đâu cả')
   assert.match(gui[0].body.content, /THỬ \(sẽ đăng ở #sales-poe\)/)
   assert.match(gui[0].body.content, /🚨 \*\*NHẮC VIỆC SÁNG 21\/11\*\* · #sales-poe · 3 việc/)
   const nh = JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8'))

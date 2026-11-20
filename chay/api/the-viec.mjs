@@ -6,8 +6,8 @@ export const CHAN_NHAC = 'GWT nhắc việc' // chân thẻ nhắc việc — qu
 const cat = (s, n) => { s = String(s ?? ''); return s.length > n ? `${s.slice(0, n - 1)}…` : s }
 export const ngayNgan = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '—')
 export const lienKet = (guild, tin) => (tin ? `https://discord.com/channels/${guild}/${tin}` : undefined)
-// Tag trong thẻ chỉ HIỆN tên, không ping; muốn ping phải đặt trong content của tin (nhac-viec làm vậy).
-export const nguoiLam = (v) => (v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : cat(v.ai || 'chưa rõ', 200))
+// Anh Dũng 20/11: trong thẻ chỉ GHI TÊN, không dùng tag (<@id>). Tag thật (ping) chỉ ở content tin nhắc khi bật chế độ "that".
+export const nguoiLam = (v) => cat(v.ai || 'chưa rõ', 200)
 
 // Thẻ một việc (tin nhắc của Bắp): nhãn nhỏ ở dòng author, tiêu đề = nội dung việc (bấm ra tin gốc), một dòng người · hạn.
 export function theViec(v, { guild, nhan = '', mau = MAU.moi, chan } = {}) {

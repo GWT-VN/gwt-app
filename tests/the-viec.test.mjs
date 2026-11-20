@@ -9,7 +9,7 @@ test('theViec gọn: nhãn ở author, tiêu đề = việc (link tin gốc), m�
   assert.equal(e.author.name, '🔴 Quá hạn 2 ngày')
   assert.equal(e.title, 'giao máy')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.equal(e.description, '👤 <@111>　·　📅 22/11')
+  assert.equal(e.description, '👤 Sơn　·　📅 22/11') // chỉ tên, không tag
   assert.equal(e.fields, undefined)
   assert.match(theViec({ id: 'v2', viec: 'a', ai: 'Hiền' }, { guild: '1' }).description, /👤 Hiền　·　📅 chưa có hạn/)
   assert.equal(theViec({ id: 'v2', viec: 'a'.repeat(400), ai: '' }, { guild: '1' }).title.length, 256)
