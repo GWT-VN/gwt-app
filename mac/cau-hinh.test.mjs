@@ -282,7 +282,7 @@ test('cai-launchd --in: in plist ra stdout, không ghi file; --chi chỉ in đú
   const home = mkdtempSync(join(tmpdir(), 'h-'))
   const tat = run(home, '--in')
   assert.equal(tat.status, 0)
-  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 16)
+  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 17)
   assert.ok(!co(join(home, 'Library')), '--in không được ghi gì vào HOME')
   const mot = run(home, '--in', '--chi', 'com.gwt.bap.ton')
   assert.deepEqual([...mot.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].map((m) => m[1]), ['com.gwt.bap.ton'])
@@ -382,4 +382,11 @@ test('sao-luu.sh: tar lỗi → ghi dòng {"ngay","loi"} vào log, thoát khác 
   const j = JSON.parse(readFileSync(join(repo, 'logs/sao-luu.log'), 'utf8').trim().split('\n').at(-1))
   assert.equal(j.ngay, '2026-11-20'); assert.ok(j.loi)
   assert.deepEqual(readdirSync(join(home, 'Bots/.sao-luu-dem')), [])
+})
+
+test('Nho quét kênh: nhãn com.gwt.agent.nho.quet 8h/17h gọi chay/api/quet-kenh.mjs, có trong cả hai vòng for n', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.agent\.nho\.quet lich:8,17 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" nhoquet/)
+  assert.equal(cai.match(/^for n in .*com\.gwt\.agent\.nho\.quet; do/gm)?.length, 2)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /nhoquet\)\s+exec node chay\/api\/quet-kenh\.mjs/)
 })

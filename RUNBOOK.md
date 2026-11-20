@@ -485,3 +485,12 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   (KHÔNG `-k`; rào `conTienTrinh` giúp watchdog bị ngắt giữa chừng vẫn an toàn). Đổi đường = tắt hẳn phiên tmux cũ, chờ tiến trình cũ chết
   (tối đa 60 giây), rồi mới mở loại mới; còn tiến trình cũ của agent trên máy thì không mở gì, ghi `KẸT` vào `logs/watchdog-agent.log`
   và thoát mã 2. Agent chưa có `mcp` + `cho_phep` (Dâu) không có đường lùi phiên: ở lại api.
+
+### Nho tự đọc 23 kênh nhóm công việc (từ 2026-11-20)
+
+- Nhãn `com.gwt.agent.nho.quet` chạy 8:00 và 17:00 → `chay/api/quet-kenh.mjs`. Token Nho, model Haiku 5.5, chi cộng vào `logs/chi-nho-<ngày>.json` (chung hạn mức ngày của Nho).
+- Chỉ đọc tin MỚI: mốc từng kênh/thread ở `~/Bots/agent-nho/quet/moc.json` (lần đầu: 24 giờ gần nhất). Đọc lại từ đầu một kênh = xoá dòng của kênh đó trong `moc.json`.
+- Sổ mỗi kênh: `~/Bots/agent-nho/quet/<id kênh>/so.json` (nguồn), `tasklist.md` + `nho.md` (bản đọc, sinh lại mỗi lượt — sửa `so.json`, không sửa .md).
+- Báo thử vào #bắp-team sau mỗi lượt. Kênh "Chưa đọc được (Discord 403)" = Nho chưa có quyền View Channel + Read Message History ở kênh đó.
+- Thử quyền / đếm tin không tốn tiền: `node chay/api/quet-kenh.mjs --dem` (không AI, không ghi mốc, không báo).
+- Tắt: `launchctl bootout gui/$(id -u)/com.gwt.agent.nho.quet`.

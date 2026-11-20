@@ -1,6 +1,6 @@
 // chay/api/so-chi.mjs — sổ chi API theo agent theo ngày (giờ Việt Nam): logs/chi-<tên>-<YYYY-MM-DD>.json = { tong, luot }.
 // total_cost_usd của SDK là ước tính phía client; phiên resume đã gồm chi phí các lượt trước → chỉ cộng chênh lệch.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const ngayVN = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
@@ -26,6 +26,6 @@ export function congChi({ dir, ten, delta, now = new Date() }) {
   const s = doc(f)
   s.tong = (s.tong ?? 0) + delta
   s.luot = (s.luot ?? 0) + 1
-  writeFileSync(f, JSON.stringify(s))
+  writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify(s)); renameSync(`${f}.${process.pid}.tmp`, f) // 2 tiến trình cùng ghi (Nho + quét kênh): không để ai đọc nửa file
   return s.tong
 }

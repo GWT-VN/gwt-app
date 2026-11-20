@@ -232,6 +232,17 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.agent.nho.quet",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay/api/quet-kenh\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.agent.dau",
    "dot": null,
    "ghi": true,
