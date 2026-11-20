@@ -9,9 +9,10 @@ export const lienKet = (guild, tin) => (tin ? `https://discord.com/channels/${gu
 // Anh Dũng 20/11: trong thẻ chỉ GHI TÊN, không dùng tag (<@id>). Tag thật (ping) chỉ ở content tin nhắc khi bật chế độ "that".
 export const nguoiLam = (v) => cat(v.ai || 'chưa rõ', 200)
 
-// Thẻ một việc (tin nhắc của Bắp): nhãn nhỏ ở dòng author, tiêu đề = nội dung việc (bấm ra tin gốc), một dòng người · hạn.
+// Thẻ một việc (tin nhắc của Bắp, kiểu B anh Dũng chọn 20/11): dòng nhỏ "nhãn · #kênh", tiêu đề = việc (bấm ra tin gốc),
+// một dòng "người · hạn". Màu viền thay cho biểu tượng.
 export function theViec(v, { guild, nhan = '', mau = MAU.moi, chan } = {}) {
-  const e = { title: cat(v.viec, 256), color: mau, description: `👤 ${nguoiLam(v)}　·　📅 ${v.han ? ngayNgan(v.han) : 'chưa có hạn'}` }
+  const e = { title: cat(v.viec, 256), color: mau, description: `${nguoiLam(v)} · ${v.han ? `hạn ${ngayNgan(v.han)}` : 'chưa có hạn'}` }
   if (nhan) e.author = { name: cat(nhan, 256) }
   const url = lienKet(guild, v.tin)
   if (url) e.url = url
