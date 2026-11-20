@@ -117,7 +117,7 @@ test('nhóm cuối ngày (kỹ thuật): sáng không nhắc; 17h một thẻ vi
   assert.ok(!/<@\d/.test(JSON.stringify(body)))
   const [e] = body.embeds
   assert.equal(e.title, '📝 Việc cuối ngày 21/11 — #sales-poe')
-  assert.match(e.description, /🔴 \*\*giao máy CTS20\*\* — Sơn · quá hạn 19\/11/)
+  assert.match(e.description, /^🔴 \[giao máy CTS20\]\(https:\/\/discord\.com\/channels\/1\/10\/5\) — Sơn · quá hạn 19\/11/)
   assert.match(e.description, /\*\*Xong hôm nay\*\*\n✅ ~~lắp xong máy A~~ — Sơn/)
   assert.doesNotMatch(e.description, /việc tuần trước/)
   assert.match(e.footer.text, /^5 việc còn mở · 1 xong hôm nay · GWT nhắc việc$/)

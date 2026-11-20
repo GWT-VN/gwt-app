@@ -24,9 +24,11 @@ export function theViec(v, { guild, nhan = '', mau = MAU.moi, chan } = {}) {
 export function dongViec(v, { guild, homNay, loai = 'mo' }) {
   const tre = loai === 'mo' && v.han && v.han < homNay
   const cham = loai === 'xong' ? '✅' : loai === 'huy' ? '✖️' : tre ? '🔴' : v.han === homNay ? '🟠' : v.can_xac_nhan ? '🟡' : '🔵'
-  const viec = loai === 'mo' ? `**${cat(v.viec, 140)}**` : `~~${cat(v.viec, 140)}~~`
+  // Gọn (anh Dũng 20/11 "rối quá"): tên việc ngắn, chính nó là link tin gốc; sau đó chỉ tên người + hạn. Chấm màu = trạng thái.
+  const ten = cat(v.viec, 70).replace(/[[\]]/g, '')
   const url = lienKet(guild, v.tin)
-  return `${cham} ${viec} — ${nguoiLam(v)}${v.han && loai === 'mo' ? ` · ${tre ? 'quá hạn ' : 'hạn '}${ngayNgan(v.han)}` : ''}${v.can_xac_nhan && loai === 'mo' ? ' · cần xác nhận' : ''}${url ? ` · [tin](${url})` : ''}`
+  const viec = loai === 'mo' ? (url ? `[${ten}](${url})` : ten) : `~~${ten}~~`
+  return `${cham} ${viec} — ${nguoiLam(v)}${v.han && loai === 'mo' ? ` · ${tre ? 'quá hạn ' : 'hạn '}${ngayNgan(v.han)}` : ''}`
 }
 
 const doDai = (e) => JSON.stringify(e).length
@@ -60,7 +62,7 @@ export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi
     const mo = [...dong, ...(nho.length ? ['', '**Ghi nhớ**', ...nho] : [])].join('\n')
     the.push({ title: cat(`#${k.ten}`, 256), url: `https://discord.com/channels/${guild}/${k.id}`,
       color: k.quaHan ? MAU.qua_han : b.viec_moi.length ? MAU.moi : MAU.kenh, description: cat(mo, 4000),
-      footer: { text: `${k.soTin ?? 0} tin · ${b.bo_qua.so} bỏ qua${k.quaHan ? ` · ${k.quaHan} việc quá hạn` : ''}` } })
+      ...(k.soTin || k.quaHan ? { footer: { text: [k.soTin && `${k.soTin} tin mới`, k.quaHan && `${k.quaHan} quá hạn`].filter(Boolean).join(' · ') } } : {}) })
   }
   return goiThe(the, cat(dau.join('\n'), 2000))
 }
