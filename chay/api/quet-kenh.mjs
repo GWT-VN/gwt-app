@@ -60,7 +60,58 @@ export function dongTin(m) {
   const r = m.referenced_message
   const goc = r && [r.content, ...(r.embeds ?? []).flatMap((e) => [e.author?.name, e.title, String(e.footer?.text ?? '').split(' · ')[0]])].filter(Boolean).join(' ')
   const traLoi = r ? `(trả lời tin ${r.id} của ${r.author?.global_name || r.author?.username || '?'}: "${String(goc || '').replace(/<@!?\d+>/g, '@…').slice(0, 160)}") ` : ''
-  return `[${gioVN(Date.parse(m.timestamp)).slice(0, 16).replace('T', ' ')}] ${ai}: ${traLoi}${phan.filter(Boolean).join(' ')} (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
+  return `[${gioVN(Date.parse(m.timestamp) || (/^\d{5,25}$/.test(String(m.id)) ? Number(BigInt(m.id) >> 22n) + 1420070400000 : 0)).slice(0, 16).replace('T', ' ')}] ${ai}: ${traLoi}${phan.filter(Boolean).join(' ')} (id: ${m.id}${tep})`.replace(/[\r\n]+/g, ' ⏎ ')
+}
+
+// ---- NGỮ CẢNH THEO CHUỖI HỘI THOẠI (anh Dũng 20/11, cách B + cửa sổ nhỏ): cho mỗi kênh / thread có tin mới, <tin_truoc> =
+// chuỗi trả lời (lần ngược ≤ 3 bước) + tin 24 giờ qua của người liên quan (người gửi / được tag trong tin mới, ≤ 15) + tin 2 giờ
+// liền trước (≤ 20). Gộp, bỏ trùng, cũ → mới, ≤ 40 dòng.
+export const msTu = (id) => Number(BigInt(id) >> 22n) + 1420070400000
+const theoId = (a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)
+export function chonNguCanh(truoc, moi, { gioNho = 2, gioNguoi = 24, toiDaNho = 20, toiDaNguoi = 15 } = {}) {
+  if (!moi.length) return []
+  const dau = msTu([...moi].sort(theoId)[0].id)
+  const nguoi = new Set(moi.flatMap((m) => [m.author, ...(m.mentions ?? [])]).filter((u) => u?.id && !u.bot).map((u) => String(u.id)))
+  const lienQuan = (m) => nguoi.has(String(m.author?.id)) || (m.mentions ?? []).some((u) => nguoi.has(String(u.id)))
+  const cuaSo = truoc.filter((m) => msTu(m.id) >= dau - gioNho * 3600e3).slice(-toiDaNho)
+  const theoNguoi = truoc.filter((m) => msTu(m.id) >= dau - gioNguoi * 3600e3 && lienQuan(m)).slice(-toiDaNguoi)
+  return [...new Map([...theoNguoi, ...cuaSo].map((m) => [m.id, m])).values()].sort(theoId)
+}
+
+// Lần ngược chuỗi trả lời từ các tin mới, tối đa `buoc` bước; tin còn thiếu thì đọc lẻ. Bỏ tin đã có (daCo / tin mới).
+export async function docChuoiTraLoi(api, chat, moi, daCo = [], buoc = 3) {
+  const ra = [], co = new Set([...daCo, ...moi.map((m) => m.id)].map(String))
+  const ke = (m) => m.referenced_message ?? (m.message_reference?.message_id ? { id: m.message_reference.message_id, thieu: true } : null)
+  let hang = moi.map(ke).filter(Boolean)
+  for (let b = 0; b < buoc && hang.length; b++) {
+    const tiep = []
+    for (const r of hang) {
+      if (co.has(String(r.id))) continue
+      co.add(String(r.id))
+      let m = r
+      if (r.thieu) { const x = await api('GET', `/channels/${chat}/messages/${r.id}`); if (x.status !== 200) continue; m = x.json }
+      ra.push(m)
+      if (m.message_reference?.message_id) tiep.push({ id: m.message_reference.message_id, thieu: true })
+    }
+    hang = tiep
+  }
+  return ra
+}
+
+export async function docNguCanh(api, kenhId, ds, toiDa = 40) {
+  const theoChat = new Map()
+  for (const x of ds) { if (!theoChat.has(x.chat)) theoChat.set(x.chat, []); theoChat.get(x.chat).push(x.m) }
+  const tat = []
+  for (const [chat, moi] of theoChat) {
+    moi.sort(theoId)
+    const t = await api('GET', `/channels/${chat}/messages?limit=100&before=${moi[0].id}`) // 1 lần gọi cho người liên quan + cửa sổ nhỏ
+    const chon = chonNguCanh(t.status === 200 ? [...t.json].reverse() : [], moi)
+    const chuoi = await docChuoiTraLoi(api, chat, moi, chon.map((m) => m.id))
+    tat.push(...[...chon, ...chuoi].map((m) => ({ m, chat })))
+  }
+  const moiId = new Set(ds.map((x) => String(x.id)))
+  return [...new Map(tat.filter((x) => !moiId.has(String(x.m.id))).map((x) => [x.m.id, x])).values()]
+    .sort((a, b) => theoId(a.m, b.m)).slice(-toiDa).map((x) => `${x.chat !== kenhId ? '[thread] ' : ''}${dongTin(x.m)}`)
 }
 
 // Tin nhắc việc do bot đăng (chay/api/nhac-viec.mjs): mở đầu cố định — đổi mẫu tin bên đó thì sửa ở đây.
@@ -322,11 +373,11 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
   const dangMo = tg.status === 200 ? (tg.json.threads ?? []) : []
   for (const k of ch.kenh) {
     const r0 = await docSau(api, k.id, moc[k.id] ?? dau)
-    let truoc = null // ngữ cảnh: tối đa 15 tin ngay trước tin mới đầu tiên của kênh (đọc khi cần, chỉ cho bước phân loại)
-    const docTruoc = async () => { if (truoc) return truoc; const t = r0[0] ? await api('GET', `/channels/${k.id}/messages?limit=15&before=${r0[0].id}`) : null; truoc = t?.status === 200 ? [...t.json].reverse().map(dongTin) : []; return truoc }
+    let truoc = null // ngữ cảnh theo chuỗi hội thoại (docs/superpowers/specs/2026-11-20-nho-ngu-canh-chuoi-design.md), đọc khi cần
+    const docTruoc = async () => { try { truoc ??= await docNguCanh(api, k.id, ds) } catch (e) { log(`quet-kenh: #${k.ten}: không lấy được ngữ cảnh (${e?.message ?? e})`); truoc = [] } return truoc } // ngữ cảnh hỏng không chặn phân loại
     if (!Array.isArray(r0)) { khongDoc.push(`#${k.ten} (Discord ${r0})`); continue }
     const cp = (m) => docCuPhap(m, ngayVN(new Date(Date.parse(m.timestamp))))
-    const ds = r0.map((m) => ({ id: m.id, chat: k.id, dong: dongTin(m), nguoi: nguoiTrongTin(m), bo: laTinNhac(m), traLoi: !!m.referenced_message, cp: cp(m) }))
+    const ds = r0.map((m) => ({ id: m.id, chat: k.id, m, dong: dongTin(m), nguoi: nguoiTrongTin(m), bo: laTinNhac(m), traLoi: !!m.referenced_message, cp: cp(m) }))
     // Thread: đang mở + đã lưu trữ kể từ lần chạy trước (thread tự lưu trữ giữa hai lượt vẫn được đọc).
     // ponytail: không đọc thread riêng tư đã lưu trữ (cần quyền Manage Threads)
     const lt = await api('GET', `/channels/${k.id}/threads/archived/public?limit=50`)
@@ -337,7 +388,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
     for (const t of cacThread) {
       const r = await docSau(api, String(t.id), moc[t.id] ?? dauThread)
       if (!Array.isArray(r)) { khongDoc.push(`#${k.ten} › thread "${t.name}" (Discord ${r})`); continue }
-      ds.push(...r.map((m) => ({ id: m.id, chat: String(t.id), dong: `[thread "${t.name}"] ${dongTin(m)}`, nguoi: nguoiTrongTin(m), bo: laTinNhac(m), traLoi: !!m.referenced_message, cp: cp(m) })))
+      ds.push(...r.map((m) => ({ id: m.id, chat: String(t.id), m, dong: `[thread "${t.name}"] ${dongTin(m)}`, nguoi: nguoiTrongTin(m), bo: laTinNhac(m), traLoi: !!m.referenced_message, cp: cp(m) })))
     }
     dem[k.ten] = ds.filter((x) => !x.bo).length
     if (chiDem) continue
