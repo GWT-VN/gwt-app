@@ -116,6 +116,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (!token) throw new Error('thiếu DISCORD_BOT_TOKEN của Bắp trong ~/.claude/channels/discord/.env')
     const ch = kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), docJson(join(GOC, 'agents', 'nho', 'quet-kenh.json'), {}))
     const { che_do: cheDo = 'thu', cuoi_ngay: cuoiNgay = [] } = docJson(join(GOC, 'agents', 'bap', 'nhac-viec.json'), {})
+    try { (await import('./the-viec.mjs')).napTenGoi(readFileSync(join(GOC, 'agents', 'doi.md'), 'utf8')) } catch {}
     await nhac({ ch, api: taoApi(token), goc: join(home, 'Bots', 'agent-nho', 'quet'), cheDo, cuoiNgay: cuoiNgay.map((k) => k.id),
       ngay: process.argv.includes('--ngay'), log })
   } catch (e) {

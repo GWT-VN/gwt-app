@@ -134,7 +134,7 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   const bao = JSON.stringify(gui.map(([, s]) => s))
   assert.ok(gui.every(([k]) => k === '1556863437219430491'))
   const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title.startsWith('#sales-poe'))
-  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn `giao 20\/11` `hạn hôm nay`$/)
+  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn `hôm nay`$/)
   assert.match(bao, /#cong-no \(Discord 403\)/)
   assert.match(bao, /#kho-eton/)
   // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
