@@ -14,6 +14,7 @@ Luật: người tag thẳng agent nào cũng được. Không biết hỏi ai t
 | Người | Discord id | Vai |
 | --- | --- | --- |
 | Tuyết Trang (chị Trang) | 1479777814046834750 | **Sếp** — thường là người giao việc |
+| Anh Như (Nguyễn Hữu Như, Discord "Donald Nguyen") | 1479862507488149617 | **Giám đốc kỹ thuật** |
 | Hồ Tùng Hiệp | 598530482224889856 | Trợ lý |
 | Kiều Trang | 751262484253507614 | Trợ lý |
 | Thanh Hiền (chị Hiền) | 1481522492966305882 | Trợ lý |
