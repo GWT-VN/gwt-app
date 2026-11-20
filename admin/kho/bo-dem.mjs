@@ -33,11 +33,17 @@ export function taoBoDem({ layDau, tuoiDau = 60e3, tuoiKhongDau = 10 * 60e3, tuo
     } catch {}                                 // lưu đĩa hỏng chỉ mất bản đệm, không hỏng lượt
   }
   const tk = { hoi_dau: 0, tai: 0, trung: 0 }
-  const dauHienTai = async () => {
-    if (bayGio() - dauLuc < tuoiDau) return dau
-    dau = await layDau()                     // lỗi (402, mạng…) ném ra ngoài — không đoán là "không đổi"
-    dauLuc = bayGio(); tk.hoi_dau++
-    return dau
+  // Nhiều lệnh đọc chạy SONG SONG (Promise.all ở dongBoSheet) cùng lúc dấu hết hạn → chỉ hỏi DB MỘT lần, các lệnh kia chờ chung
+  // (20/11/2026 log Supabase: 4 lần hỏi dấu trong cùng 1 giây).
+  let dangHoi = null, the = 0                // the: tăng mỗi lần boHet — câu hỏi dấu gửi TRƯỚC khi ghi không được ghi đè dấu
+  const dauHienTai = () => {
+    if (bayGio() - dauLuc < tuoiDau) return Promise.resolve(dau)
+    if (dangHoi) return dangHoi
+    const g = the
+    const p = layDau()                      // lỗi (402, mạng…) ném ra ngoài — không đoán là "không đổi"
+      .then((d) => { tk.hoi_dau++; if (g === the) { dau = d; dauLuc = bayGio() } return d })
+      .finally(() => { if (dangHoi === p) dangHoi = null })
+    return (dangHoi = p)
   }
   return {
     /** Đọc qua bộ đệm: `khoa` = tên + tham số của lệnh đọc. */
@@ -51,7 +57,7 @@ export function taoBoDem({ layDau, tuoiDau = 60e3, tuoiKhongDau = 10 * 60e3, tuo
       return gt
     },
     /** Vừa ghi → mọi bản đệm cũ hết hiệu lực, lần đọc sau hỏi dấu mới. */
-    boHet() { kho.clear(); dau = undefined; dauLuc = -Infinity; luu() },
+    boHet() { kho.clear(); dau = undefined; dauLuc = -Infinity; dangHoi = null; the++; luu() },
     /** Dấu hỏi được gần nhất (undefined = chưa hỏi / vừa bỏ). */
     dau: () => dau,
     thongKe: () => ({ ...tk }),

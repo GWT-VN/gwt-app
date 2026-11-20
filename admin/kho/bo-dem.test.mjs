@@ -142,3 +142,32 @@ test('đếm lưu lượng: chốt mỗi giờ, ước MB/ngày', () => {
   assert.equal(r.tong_kb, 150)
   assert.equal(r.uoc_mb_ngay, 3.5)              // 150 KB/giờ × 24 ≈ 3,5 MB
 })
+
+test('4 lệnh đọc song song lúc dấu hết hạn → chỉ hỏi dấu MỘT lần (log Supabase 20/11: 4 lần cùng 1 giây)', async () => {
+  const g = gia(), dh = dongHo()
+  let cho
+  g.db.dauVanTay = () => new Promise((ok) => { g.hoi++; cho = () => ok('a') })
+  const bd = taoBoDem({ layDau: g.db.dauVanTay, bayGio: dh.now })
+  const db = bocDb(g.db, bd, { doc: ['ton', 'tim'] })
+  const p = Promise.all([db.ton(), db.tim(1), db.tim(2), db.tim(3)])
+  await new Promise((ok) => setImmediate(ok)); cho()
+  await p
+  assert.equal(g.hoi, 1)
+  assert.equal(bd.thongKe().hoi_dau, 1)
+})
+
+test('ghi trong lúc đang hỏi dấu → câu trả lời cũ không được dùng làm dấu', async () => {
+  const g = gia(), dh = dongHo()
+  let cho
+  g.db.dauVanTay = () => new Promise((ok) => { g.hoi++; const d = g.dau; cho = () => ok(d) })
+  const bd = taoBoDem({ layDau: g.db.dauVanTay, bayGio: dh.now })
+  const db = bocDb(g.db, bd, { doc: ['ton'], ghi: ['ghiDong'] })
+  const p = db.ton()
+  await new Promise((ok) => setImmediate(ok))
+  await db.ghiDong()                           // dấu trên DB đổi thành 'a+'
+  cho(); await p
+  assert.equal(bd.dau(), undefined, 'dấu "a" hỏi trước khi ghi không được giữ')
+  setImmediate(() => cho?.())
+  await db.ton()
+  assert.equal(g.hoi, 2)
+})
