@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ngayVN } from './so-chi.mjs'
 import { taoApi, KENH_DOI, kenhQuet } from './quet-kenh.mjs'
-import { theViec, dongViec, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
+import { theViec, theKenh, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TOI_DA_VIEC = 10 // mỗi nhóm; còn lại gộp một dòng
@@ -36,7 +36,7 @@ export function tinViec(loai, v, { guild, homNay, that = false, kenh = '' }) {
     : 'Xong → thả ✅ · chưa xong → trả lời kèm hạn mới'
   // Chạy thử (anh Dũng 20/11): KHÔNG tag thật — chỉ ghi chữ thường người sẽ được tag.
   const tag = that && v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : '' // chạy thử: không tag, tên đã có trong thẻ
-  return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan: kenh ? `${nhan} · #${kenh}` : nhan, mau, chan: `${v.id} · ${cuoi} · ${CHAN_NHAC}` })] }
+  return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, homNay, kenh, mau, chan: `${v.id} · ${cuoi} · ${CHAN_NHAC}` })] } // nhãn nằm trong (trạng thái) của tiêu đề
 }
 
 // Tin mở đầu mỗi nhóm: một dòng chữ (mở đầu khớp MO_DAU_NHAC bên quet-kenh.mjs).
@@ -46,13 +46,12 @@ export function tinDau(k, n, { homNay, that }) {
 
 // Ghi chú cuối ngày (nhóm kỹ thuật, anh Dũng 20/11): MỘT thẻ — việc còn mở + việc xong hôm nay. Không tag, không nhắc sáng.
 export function theCuoiNgay(k, so, { guild, homNay, that }) {
-  const mo = so.viec.map((v) => dongViec(v, { guild, homNay }))
-  const xong = (so.da_xong ?? []).filter((v) => v.ngay_xong === homNay).map((v) => dongViec(v, { guild, homNay, loai: v.huy ? 'huy' : 'xong' }))
-  if (!mo.length && !xong.length) return null
-  const ds = [...(mo.length ? mo : ['_Không còn việc mở._']), ...(xong.length ? ['', '**Xong hôm nay**', ...xong] : [])]
+  const homNayXong = (so.da_xong ?? []).filter((v) => v.ngay_xong === homNay)
+  const xong = homNayXong.filter((v) => !v.huy), huy = homNayXong.filter((v) => v.huy)
+  if (!so.viec.length && !homNayXong.length) return null
   return { ...(that ? {} : { content: `🧪 THỬ (sẽ đăng ở #${k.ten})` }),
-    embeds: [{ title: `📝 Việc cuối ngày ${ngayNgan(homNay)} — #${k.ten}`, url: `https://discord.com/channels/${guild}/${k.id}`, color: MAU.kenh,
-      description: ds.join('\n').slice(0, 4000), footer: { text: `${mo.length} việc còn mở · ${xong.length} xong hôm nay · ${CHAN_NHAC}` } }] }
+    embeds: theKenh({ guild, homNay, k, mo: so.viec, xong, huy, tieuDe: `📝 Việc cuối ngày ${ngayNgan(homNay)} — #${k.ten}`, mau: MAU.kenh,
+      chan: `${so.viec.length} việc còn mở · ${xong.length} xong hôm nay · ${CHAN_NHAC}` }).slice(0, 10) }
 }
 
 // io: api (token Bắp), goc = thư mục sổ quét của Nho. Gọi sau MỖI lượt quét: sáng (< 12h) → nhắc việc các nhóm thường;
