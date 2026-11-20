@@ -17,10 +17,11 @@ test('theViec gọn: nhãn ở author, tiêu đề = việc (link tin gốc), m�
 
 test('dongViec: chấm màu theo trạng thái, quá hạn / hôm nay / cần xác nhận, xong gạch ngang', () => {
   const o = { guild: '1', homNay: '2026-11-20' }
-  assert.equal(dongViec({ viec: 'giao máy', ai: 'Sơn', han: '2026-11-19', tin: '10/5' }, o), '🔴 **giao máy** — Sơn · quá hạn 19/11 · [tin](https://discord.com/channels/1/10/5)')
+  assert.equal(dongViec({ viec: 'giao máy', ai: 'Sơn', han: '2026-11-19', tin: '10/5' }, o), '🔴 [giao máy](https://discord.com/channels/1/10/5) — Sơn · quá hạn 19/11')
+  assert.ok(dongViec({ viec: 'x'.repeat(200), ai: 'S' }, o).length < 90)
   assert.match(dongViec({ viec: 'a', ai: 'X', han: '2026-11-20' }, o), /^🟠 .* · hạn 20\/11$/)
-  assert.match(dongViec({ viec: 'a', ai: 'X', can_xac_nhan: true }, o), /^🟡 .* · cần xác nhận$/)
-  assert.match(dongViec({ viec: 'a', ai: 'X' }, o), /^🔵 \*\*a\*\* — X$/)
+  assert.equal(dongViec({ viec: 'a', ai: 'X', can_xac_nhan: true }, o), '🟡 a — X')
+  assert.equal(dongViec({ viec: 'a', ai: 'X' }, o), '🔵 a — X')
   assert.match(dongViec({ viec: 'a', ai: 'X', han: '2026-11-01' }, { ...o, loai: 'xong' }), /^✅ ~~a~~ — X$/)
 })
 
@@ -41,7 +42,7 @@ test('theBaoCao gọn: một dòng tóm tắt, mỗi kênh một thẻ (việc t
   assert.equal(tin[0].embeds.length, 1)
   const [k] = tin[0].embeds
   assert.equal(k.title, '#sales-poe'); assert.equal(k.url, 'https://discord.com/channels/1/10'); assert.equal(k.color, MAU.qua_han)
-  assert.equal(k.description.split('\n')[0], '🔴 **giao máy** — Sơn · quá hạn 19/11 · [tin](https://discord.com/channels/1/10/5)')
+  assert.equal(k.description.split('\n')[0], '🔴 [giao máy](https://discord.com/channels/1/10/5) — Sơn · quá hạn 19/11')
   assert.match(k.description, /✅ ~~gọi khách~~ — Hiền\n\n\*\*Ghi nhớ\*\*\n📌 giá lắp 300k · \[tin\]/)
-  assert.equal(k.footer.text, '3 tin · 2 bỏ qua · 1 việc quá hạn')
+  assert.equal(k.footer.text, '3 tin mới · 1 quá hạn')
 })
