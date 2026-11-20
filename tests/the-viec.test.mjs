@@ -1,17 +1,27 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { theViec, goiThe, theBaoCao, MAU } from '../chay/api/the-viec.mjs'
+import { theViec, dongViec, goiThe, theBaoCao, MAU } from '../chay/api/the-viec.mjs'
 
 const gioVN = (ms) => new Date(ms + 7 * 3600e3).toISOString()
 
-test('theViec: tiêu đề [id] việc, link tin gốc, người làm hiện tag (không ping), hạn dd/mm', () => {
-  const e = theViec({ id: 'v1', viec: 'giao máy', ai: 'Sơn', ai_ids: ['111'], han: '2026-11-22', tin: '10/5' }, { guild: '1', nhan: '🔴 QUÁ HẠN', mau: MAU.qua_han, chan: 'x' })
-  assert.equal(e.title, '🔴 QUÁ HẠN · [v1] giao máy')
+test('theViec gọn: nhãn ở author, tiêu đề = việc (link tin gốc), một dòng người · hạn', () => {
+  const e = theViec({ id: 'v1', viec: 'giao máy', ai: 'Sơn', ai_ids: ['111'], han: '2026-11-22', tin: '10/5' }, { guild: '1', nhan: '🔴 Quá hạn 2 ngày', mau: MAU.qua_han, chan: 'x' })
+  assert.equal(e.author.name, '🔴 Quá hạn 2 ngày')
+  assert.equal(e.title, 'giao máy')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.deepEqual(e.fields.map((f) => f.value), ['<@111>', '22/11'])
-  assert.equal(e.color, MAU.qua_han)
+  assert.equal(e.description, '👤 <@111>　·　📅 22/11')
+  assert.equal(e.fields, undefined)
+  assert.match(theViec({ id: 'v2', viec: 'a', ai: 'Hiền' }, { guild: '1' }).description, /👤 Hiền　·　📅 chưa có hạn/)
   assert.equal(theViec({ id: 'v2', viec: 'a'.repeat(400), ai: '' }, { guild: '1' }).title.length, 256)
-  assert.equal(theViec({ id: 'v2', viec: 'a', ai: '' }, { guild: '1' }).url, undefined)
+})
+
+test('dongViec: chấm màu theo trạng thái, quá hạn / hôm nay / cần xác nhận, xong gạch ngang', () => {
+  const o = { guild: '1', homNay: '2026-11-20' }
+  assert.equal(dongViec({ viec: 'giao máy', ai: 'Sơn', han: '2026-11-19', tin: '10/5' }, o), '🔴 **giao máy** — Sơn · quá hạn 19/11 · [tin](https://discord.com/channels/1/10/5)')
+  assert.match(dongViec({ viec: 'a', ai: 'X', han: '2026-11-20' }, o), /^🟠 .* · hạn 20\/11$/)
+  assert.match(dongViec({ viec: 'a', ai: 'X', can_xac_nhan: true }, o), /^🟡 .* · cần xác nhận$/)
+  assert.match(dongViec({ viec: 'a', ai: 'X' }, o), /^🔵 \*\*a\*\* — X$/)
+  assert.match(dongViec({ viec: 'a', ai: 'X', han: '2026-11-01' }, { ...o, loai: 'xong' }), /^✅ ~~a~~ — X$/)
 })
 
 test('goiThe: ≤ 10 thẻ mỗi tin, content chỉ ở tin đầu', () => {
@@ -20,18 +30,18 @@ test('goiThe: ≤ 10 thẻ mỗi tin, content chỉ ở tin đầu', () => {
   assert.equal(p[0].content, 'đầu'); assert.equal(p[1].content, undefined)
 })
 
-test('theBaoCao: tin tóm tắt + mỗi kênh thẻ kênh, thẻ việc, thẻ ghi nhớ', () => {
-  const tin = theBaoCao({ guild: '1', tu: 0, den: 3600e3, soKenh: 17, soTin: 3, chi: 0.004, gioVN, khongMoi: 16, khongDoc: ['#x (Discord 403)'], loiAI: [],
-    ketQua: [{ id: '10', ten: 'sales-poe', quaHan: 1, bao: { viec_moi: [{ id: 'v1', ai: 'Sơn', viec: 'giao máy', han: '2026-11-22', tin: '10/5', can_xac_nhan: true }],
-      viec_doi: [], viec_xong: [{ id: 'v0', viec: 'gọi khách', ai: 'Hiền', tin: '10/4' }], viec_huy: [], nho_moi: [{ noi_dung: 'giá lắp 300k', han: '', tin: '10/6' }], nho_bo: [],
-      bo_qua: { so: 2, mau: ['ok anh'] } } }] })
-  assert.match(tin[0].content, /17 kênh · 3 tin mới/)
-  assert.match(tin[0].content, /#x \(Discord 403\)/)
-  const [kenh, viec, xong, nho] = tin[1].embeds
-  assert.equal(kenh.url, 'https://discord.com/channels/1/10')
-  assert.match(kenh.description, /🔴 \*\*1\*\* quá hạn/)
-  assert.match(kenh.footer.text, /"ok anh"/)
-  assert.equal(viec.color, MAU.xac_nhan); assert.match(viec.fields[2].value, /Cần xác nhận/)
-  assert.equal(xong.color, MAU.xong)
-  assert.match(nho.description, /📌 giá lắp 300k · \[tin gốc\]\(https:\/\/discord\.com\/channels\/1\/10\/6\)/)
+test('theBaoCao gọn: một dòng tóm tắt, mỗi kênh một thẻ (việc từng dòng + ghi nhớ), kênh không có gì thì không có thẻ', () => {
+  const rong = { viec_moi: [], viec_doi: [], viec_xong: [], viec_huy: [], nho_moi: [], nho_bo: [], bo_qua: { so: 4, mau: [] } }
+  const tin = theBaoCao({ guild: '1', tu: 0, den: 3600e3, soKenh: 17, soTin: 3, chi: 0.004, gioVN, homNay: '2026-11-20', khongMoi: 16, khongDoc: ['#x (Discord 403)'], loiAI: [],
+    ketQua: [{ id: '10', ten: 'sales-poe', soTin: 3, quaHan: 1, bao: { ...rong, viec_moi: [{ id: 'v1', ai: 'Sơn', viec: 'giao máy', han: '2026-11-19', tin: '10/5' }],
+      viec_xong: [{ id: 'v0', viec: 'gọi khách', ai: 'Hiền' }], nho_moi: [{ noi_dung: 'giá lắp 300k', han: '', tin: '10/6' }], bo_qua: { so: 2, mau: ['ok'] } } },
+    { id: '20', ten: 'kho', soTin: 4, quaHan: 0, bao: rong }] })
+  assert.equal(tin.length, 1)
+  assert.match(tin[0].content, /^📋 \*\*Nho đọc 17 kênh\*\* · .* · 3 tin mới · ~\$0\.004\n⚠️ Chưa đọc được: #x \(Discord 403\)$/)
+  assert.equal(tin[0].embeds.length, 1)
+  const [k] = tin[0].embeds
+  assert.equal(k.title, '#sales-poe'); assert.equal(k.url, 'https://discord.com/channels/1/10'); assert.equal(k.color, MAU.qua_han)
+  assert.equal(k.description.split('\n')[0], '🔴 **giao máy** — Sơn · quá hạn 19/11 · [tin](https://discord.com/channels/1/10/5)')
+  assert.match(k.description, /✅ ~~gọi khách~~ — Hiền\n\n\*\*Ghi nhớ\*\*\n📌 giá lắp 300k · \[tin\]/)
+  assert.equal(k.footer.text, '3 tin · 2 bỏ qua · 1 việc quá hạn')
 })
