@@ -86,12 +86,22 @@ export function theViec(v, { guild, homNay, kenh = '', mau = MAU.moi, chan } = {
 
 // Thẻ theo kênh: tiêu đề "#kênh · N việc", mỗi việc một dòng, ghi nhớ bên dưới.
 export function theKenh({ guild, homNay, k, mo = [], xong = [], huy = [], nho = [], canXem = [], wiki = [], tieuDe, mau, chan }) {
-  const dong = [...mo.map((v) => dongViec(v, { guild, homNay })), ...xong.map((v) => dongViec(v, { guild, homNay, loai: 'xong' })),
+  const dong = [...mo.map((v) => `${dongViec(v, { guild, homNay })}${v._cungO?.length ? ` · cũng ở ${v._cungO.map((t) => `#${t}`).join(', ')}` : ''}`), ...xong.map((v) => dongViec(v, { guild, homNay, loai: 'xong' })),
     ...huy.map((v) => dongViec(v, { guild, homNay, loai: 'huy' }))]
   const muc = (ten, ds) => (ds.length ? ['', `**${ten}**`, ...ds] : [])
   const mota = [...(dong.length ? dong : canXem.length || wiki.length || nho.length ? [] : ['_Không còn việc mở._']), ...muc('Cần check', canXem), ...muc('Đề xuất wiki', wiki), ...muc('Ghi nhớ', nho)].join('\n').replace(/^\n+/, '')
   return [{ title: cat(tieuDe ?? `#${k.ten}`, 256), url: `https://discord.com/channels/${guild}/${k.id}`, color: mau,
     description: cat(mota, 4000), ...(chan ? { footer: { text: cat(chan, 2048) } } : {}) }]
+}
+
+// Việc trùng giữa các kênh (cùng việc đăng ở 2 kênh): cùng người làm + cùng hạn + tên gần giống (≥ 60% từ chung, bỏ dấu).
+const tuCua = (s) => new Set(String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1))
+export function trungViec(a, b) {
+  if (nguoiLam(a) !== nguoiLam(b) || (a.han ?? '') !== (b.han ?? '')) return false
+  const x = tuCua(a.viec), y = tuCua(b.viec)
+  if (!x.size || !y.size) return false
+  const chung = [...x].filter((w) => y.has(w)).length
+  return chung / Math.min(x.size, y.size) >= 0.6
 }
 
 const doDai = (e) => JSON.stringify(e).length
@@ -114,6 +124,13 @@ export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi
   const dau = [`📋 **Nho đọc ${soKenh} kênh** · ${gio(tu)} → ${gio(den)} · ${soTin} tin mới${ketQua.length ? '' : ' · không có việc mới'} · ~$${chi.toFixed(3)}`]
   if (khongDoc.length) dau.push(`⚠️ Chưa đọc được: ${khongDoc.join(', ')}`)
   if (loiAI.length) dau.push(`⚠️ Lỗi, lượt sau đọc lại: ${loiAI.join(', ')}`)
+  // Gộp việc trùng giữa các kênh (làm TRƯỚC khi vẽ thẻ): việc lặp ở kênh sau bỏ, thẻ kênh đầu ghi "cũng ở #…".
+  const daCo = [], moCua = new Map()
+  for (const k of ketQua) moCua.set(k, [...k.bao.viec_moi, ...k.bao.viec_doi].flatMap((v) => {
+    const goc = daCo.find((x) => trungViec(x, v))
+    if (goc) { goc._cungO.push(k.ten); return [] }
+    const c = { ...v, _cungO: [] }; daCo.push(c); return [c]
+  }))
   const the = []
   for (const k of ketQua) {
     const b = k.bao
@@ -123,7 +140,7 @@ export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi
     const canXem = [...(b.can_xem ?? []).map((x) => `👀 ${cat(x.noi_dung, 90)}${x.nguoi ? ` - ${cat(x.nguoi, 40)}` : ''}${lk(x.tin)}`),
       ...(b.check_thanh_viec ?? []).map((x) => `👀 ~~${cat(x.noi_dung, 70)}~~ → thành việc: ${cat(x.viec, 50)}`),
       ...(b.check_dong ?? []).map((x) => `👀 ~~${cat(x.noi_dung, 70)}~~ \`đã xử lý\``)]
-    const mo = [...b.viec_moi, ...b.viec_doi]
+    const mo = moCua.get(k)
     if (!mo.length && !b.viec_xong.length && !b.viec_huy.length && !nho.length && !wiki.length && !canXem.length) continue
     const dem = [mo.length && `${mo.length} việc`, b.viec_xong.length && `${b.viec_xong.length} xong`, (b.can_xem ?? []).length && `${b.can_xem.length} cần check`].filter(Boolean).join(' · ')
     the.push(...theKenh({ guild, homNay, k, mo, xong: b.viec_xong, huy: b.viec_huy, nho, canXem, wiki, tieuDe: `#${k.ten}${dem ? ` · ${dem}` : ''}`,

@@ -456,3 +456,9 @@ test('hồ sơ kênh: đọc lùi ~300 tin, lập hồ sơ (bỏ tin nhắc củ
   assert.match(hs, /- Cách giao việc: tag người \+ yêu cầu\n  · mẫu: "@Hiền gọi khách \[SĐT\]"/)
   assert.match(loiNhac('x', { viec: [], nho: [], ho_so: hs, ho_so_ngay: '2026-11-20' }, ['a'], '2026-11-20'), /HỒ SƠ KÊNH \(cách kênh này làm việc — rút từ lịch sử kênh, 2026-11-20\):\n- Mục đích: Bán máy POE/)
 })
+
+test('kenhQuet: thêm kênh (them), không trùng, bỏ qua thắng thêm', async () => {
+  const { kenhQuet } = await import('../chay/api/quet-kenh.mjs')
+  const r = kenhQuet(CH, { bo_qua: [{ id: '20' }, { id: '50' }], them: [{ id: '40', ten: 'marketing' }, { id: '10', ten: 'trùng' }, { id: '50', ten: 'x' }] })
+  assert.deepEqual(r.kenh.map((k) => k.id), ['10', '30', '40'])
+})

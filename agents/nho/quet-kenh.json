@@ -1,5 +1,5 @@
 {
- "_help": "Kênh Nho KHÔNG quét (chay/api/quet-kenh.mjs) dù có trong kenh/nhom-cv.json. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM.",
+ "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing.",
  "bo_qua": [
   {
    "id": "1485464743828258856",
@@ -24,6 +24,73 @@
   {
    "id": "1561625842650456184",
    "ten": "sơn-công-việc-hoàn-thành"
+  },
+  {
+   "id": "1484011603778211962",
+   "ten": "sales-pou",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484011858666197193",
+   "ten": "sales-poe",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484056858489655326",
+   "ten": "thu-tiền-khách-hàng",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484054249305538700",
+   "ten": "lắp-đặt-pou",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484054316166811790",
+   "ten": "lắp-đặt-poe",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484054367895289866",
+   "ten": "trao-đổi-kĩ-thuật-sản-phẩm",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1484059792619339877",
+   "ten": "chị-trang-và-kĩ-thuật",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1561633287120752710",
+   "ten": "hàng-bảo-hành-trưng-bày-đã-dùng-test",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  },
+  {
+   "id": "1506957895772803142",
+   "ten": "công-nợ-khách-hàng",
+   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+  }
+ ],
+ "them": [
+  {
+   "id": "1484012386951368924",
+   "ten": "marketing"
+  },
+  {
+   "id": "1484058237543387196",
+   "ten": "design"
+  },
+  {
+   "id": "1493118557058236426",
+   "ten": "video-marketing-vs-a-như"
+  },
+  {
+   "id": "1539228008739512330",
+   "ten": "video-tham-khảo"
+  },
+  {
+   "id": "1542078062810763274",
+   "ten": "video-marketing"
   }
  ]
 }
