@@ -29,14 +29,14 @@ export function chonViec(so, homNay, daNhac = new Set()) {
 }
 
 // Mỗi việc một tin: content = tag người được giao (để PING — tag trong thẻ không ping) + một thẻ việc. ✅ / trả lời vào tin này.
-export function tinViec(loai, v, { guild, homNay, that = false }) {
-  const [nhan, mau] = loai === 'qua_han' ? [`🔴 Quá hạn ${soNgay(v.han, homNay)} ngày`, MAU.qua_han] : loai === 'hom_nay' ? ['🟠 Hạn hôm nay', MAU.hom_nay] : ['🟡 Cần xác nhận', MAU.xac_nhan]
+export function tinViec(loai, v, { guild, homNay, that = false, kenh = '' }) {
+  const [nhan, mau] = loai === 'qua_han' ? [`Quá hạn ${soNgay(v.han, homNay)} ngày`, MAU.qua_han] : loai === 'hom_nay' ? ['Hạn hôm nay', MAU.hom_nay] : ['Cần xác nhận', MAU.xac_nhan]
   const cuoi = loai === 'xac_nhan'
     ? 'Đúng là việc → trả lời kèm hạn · không phải → trả lời "bỏ"'
     : 'Xong → thả ✅ · chưa xong → trả lời kèm hạn mới'
   // Chạy thử (anh Dũng 20/11): KHÔNG tag thật — chỉ ghi chữ thường người sẽ được tag.
   const tag = that && v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : '' // chạy thử: không tag, tên đã có trong thẻ
-  return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan, mau, chan: `${v.id} · ${cuoi} · ${CHAN_NHAC}` })] }
+  return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan: kenh ? `${nhan} · #${kenh}` : nhan, mau, chan: `${v.id} · ${cuoi} · ${CHAN_NHAC}` })] }
 }
 
 // Tin mở đầu mỗi nhóm: một dòng chữ (mở đầu khớp MO_DAU_NHAC bên quet-kenh.mjs).
@@ -94,7 +94,7 @@ export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay
     try {
       await dang(tinDau(k, ds.length, { homNay, that }))
       for (const [loai, v] of ds.slice(0, TOI_DA_VIEC)) {
-        const msg = await dang(tinViec(loai, v, { guild: ch.guild, homNay, that }), v.ai_ids ?? [])
+        const msg = await dang(tinViec(loai, v, { guild: ch.guild, homNay, that, kenh: k.ten }), v.ai_ids ?? [])
         daNhac.push({ msg, chat: kenh, viec: v.id, loai, ngay: homNay })
         ghiDe(fNhac, JSON.stringify(daNhac, null, 2))
       }

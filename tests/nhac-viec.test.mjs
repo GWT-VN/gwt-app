@@ -20,17 +20,17 @@ test('chonViec: quá hạn → hôm nay → cần xác nhận mới; bỏ việc
 
 test('tinViec gọn: nhãn theo loại, ping ở content (chỉ khi that), id + hướng dẫn ở chân thẻ', () => {
   assert.equal(tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY }).content, undefined) // chạy thử: không tag
-  const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY, that: true })
+  const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY, that: true, kenh: 'sales-poe' })
   assert.equal(a.content, '<@111>')
   const [e] = a.embeds
-  assert.equal(e.author.name, '🔴 Quá hạn 2 ngày')
+  assert.equal(e.author.name, 'Quá hạn 2 ngày · #sales-poe')
   assert.equal(e.title, 'giao máy CTS20')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.equal(e.description, '👤 Sơn　·　📅 19/11')
+  assert.equal(e.description, 'Sơn · hạn 19/11')
   assert.match(e.footer.text, /^v1 · Xong → thả ✅ .*GWT nhắc việc$/)
   const b = tinViec('hom_nay', SO.viec[1], { guild: '1', homNay: HOM_NAY })
   assert.equal(b.content, undefined)
-  assert.equal(b.embeds[0].author.name, '🟠 Hạn hôm nay')
+  assert.equal(b.embeds[0].author.name, 'Hạn hôm nay')
   assert.match(tinViec('xac_nhan', SO.viec[3], { guild: '1', homNay: HOM_NAY }).embeds[0].footer.text, /"bỏ"/)
 })
 
