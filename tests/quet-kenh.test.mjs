@@ -76,7 +76,7 @@ function apiGia(tinTheoKenh, { loi = {}, luuTru = {} } = {}) {
     goi.push(path)
     if (path.startsWith('/guilds/')) return { status: 200, json: { threads: [{ id: '11', parent_id: '10', name: 'đơn A' }] } }
     if (path.includes('/threads/archived/')) return { status: 200, json: { threads: luuTru[path.split('/')[2]] ?? [] } }
-    if (/messages\?limit=15&before=/.test(path)) return { status: 200, json: [] } // ngữ cảnh tin trước
+    if (/messages\?limit=100&before=/.test(path)) return { status: 200, json: [] } // ngữ cảnh tin trước
     const m = path.match(/^\/channels\/(\d+)\/messages\?limit=100&after=(\d+)$/)
     if (loi[m[1]]) return { status: loi[m[1]], json: {} }
     const ds = (tinTheoKenh[m[1]] ?? []).filter((t) => BigInt(t.id) > BigInt(m[2]))
@@ -463,4 +463,29 @@ test('kenhQuet: thêm kênh (them), không trùng, bỏ qua thắng thêm', asyn
   const { kenhQuet } = await import('../chay/api/quet-kenh.mjs')
   const r = kenhQuet(CH, { bo_qua: [{ id: '20' }, { id: '50' }], them: [{ id: '40', ten: 'marketing' }, { id: '10', ten: 'trùng' }, { id: '50', ten: 'x' }] })
   assert.deepEqual(r.kenh.map((k) => k.id), ['10', '30', '40'])
+})
+
+test('ngữ cảnh theo chuỗi: người liên quan trong 24 giờ + cửa sổ 2 giờ + chuỗi trả lời (đọc lẻ tin thiếu), bỏ trùng, cũ → mới', async () => {
+  const { chonNguCanh, docChuoiTraLoi, docNguCanh, snowflakeTu } = await import('../chay/api/quet-kenh.mjs')
+  const id = (h) => snowflakeTu(Date.parse('2026-11-20T10:00:00Z') - h * 3600e3)
+  const u = (i, ten) => ({ id: i, username: ten })
+  const trang = u('1', 'Tuyết Trang'), hien = u('2', 'Thanh Hiền'), son = u('3', 'Sơn'), nhu = u('4', 'Donald')
+  const moi = [{ id: id(0), content: '@Thanh Hiền xem cho xong nhé', author: trang, mentions: [hien], timestamp: '2026-11-20T10:00:00Z' }]
+  const truoc = [
+    { id: id(20), content: 'biên bản nghiệm thu bản 1', author: hien, mentions: [] },      // người liên quan, 20 giờ trước → lấy
+    { id: id(30), content: 'chuyện hôm kia', author: hien, mentions: [] },                 // quá 24 giờ → bỏ
+    { id: id(10), content: 'Sơn đi kho', author: son, mentions: [] },                       // không liên quan, ngoài 2 giờ → bỏ
+    { id: id(1), content: 'anh Như góp ý Điều 1-4', author: nhu, mentions: [] },           // trong 2 giờ → lấy
+  ].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+  assert.deepEqual(chonNguCanh(truoc, moi).map((m) => m.content), ['biên bản nghiệm thu bản 1', 'anh Như góp ý Điều 1-4'])
+  const r1 = { id: id(5), content: 'gửi chị bản sửa', author: hien, message_reference: { message_id: id(40) } }
+  const goc = { id: id(40), content: 'chị Trang: sửa biên bản nghiệm thu', author: trang, mentions: [hien] }
+  const doc = []
+  const api = async (m, path) => { doc.push(path); if (path.endsWith(`/messages/${id(40)}`)) return { status: 200, json: goc }; if (path.includes('limit=100')) return { status: 200, json: [...truoc].reverse() }; return { status: 404, json: {} } }
+  const traLoi = { ...moi[0], referenced_message: r1 }
+  const chuoi = await docChuoiTraLoi(api, '10', [traLoi])
+  assert.deepEqual(chuoi.map((m) => m.content), ['gửi chị bản sửa', 'chị Trang: sửa biên bản nghiệm thu'])
+  const dong = await docNguCanh(api, '10', [{ id: traLoi.id, chat: '10', m: traLoi }])
+  assert.equal(dong.length, 4)
+  assert.ok(dong[0].includes('chị Trang: sửa biên bản') && dong.at(-1).includes('anh Như góp ý'))
 })
