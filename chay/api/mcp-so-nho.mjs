@@ -36,7 +36,7 @@ export function locViec(sos, { nguoi, quaHan = false, homNay, guild }) {
     if (n && !(boDau(v.ai).includes(n) || (v.ai_ids ?? []).includes(String(nguoi).replace(/^@/, '')))) continue
     const tre = v.han && v.han < homNay
     if (quaHan && !tre) continue
-    ra.push(`#${kenh.ten} · [${v.id}] ${v.ai || '?'} · ${v.viec}${v.han ? ` · hạn ${v.han}` : ''}${tre ? ' · ⚠️ QUÁ HẠN' : ''}` +
+    ra.push(`#${kenh.ten} · [${v.id}] ${v.ai || '?'} · ${v.viec}${v.chi_tiet ? ` (${v.chi_tiet})` : ''}${v.han ? ` · hạn ${v.han}` : ''}${tre ? ' · ⚠️ QUÁ HẠN' : ''}` +
       `${v.trang_thai === 'dang_lam' ? ' · đang làm' : ''}${v.can_xac_nhan ? ' · cần xác nhận' : ''}${v.tin ? ` · https://discord.com/channels/${guild}/${v.tin}` : ''}`)
   }
   return ra

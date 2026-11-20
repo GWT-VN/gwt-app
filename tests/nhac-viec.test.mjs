@@ -23,14 +23,13 @@ test('tinViec gọn: nhãn theo loại, ping ở content (chỉ khi that), id + 
   const a = tinViec('qua_han', SO.viec[0], { guild: '1', homNay: HOM_NAY, that: true, kenh: 'sales-poe' })
   assert.equal(a.content, '<@111>')
   const [e] = a.embeds
-  assert.equal(e.author.name, 'Quá hạn 2 ngày · #sales-poe')
-  assert.equal(e.title, 'giao máy CTS20')
+  assert.equal(e.title, 'giao máy CTS20 - Sơn (quá hạn 2 ngày)')
+  assert.equal(e.description, '-# #sales-poe')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
-  assert.equal(e.description, 'Sơn · hạn 19/11')
   assert.match(e.footer.text, /^v1 · Xong → thả ✅ .*GWT nhắc việc$/)
   const b = tinViec('hom_nay', SO.viec[1], { guild: '1', homNay: HOM_NAY })
   assert.equal(b.content, undefined)
-  assert.equal(b.embeds[0].author.name, 'Hạn hôm nay')
+  assert.equal(b.embeds[0].title, 'gọi lại khách - Hiền (hạn hôm nay)')
   assert.match(tinViec('xac_nhan', SO.viec[3], { guild: '1', homNay: HOM_NAY }).embeds[0].footer.text, /"bỏ"/)
 })
 
@@ -98,7 +97,7 @@ test('nhac: việc cần xác nhận chỉ hỏi một lần; quá hạn thì nh
   const ngaySau = new Date(NOW.getTime() + 864e5)
   const gui = []
   await nhac({ ch: CH, api: async (m, p, b) => { gui.push(JSON.stringify(b.embeds)); return { status: 200, json: { id: '1' } } }, goc, now: ngaySau, cheDo: 'thu', log: () => {} })
-  assert.ok(gui.some((c) => /Quá hạn 3 ngày/.test(c) && /giao máy CTS20/.test(c)))
+  assert.ok(gui.some((c) => /giao máy CTS20 - Sơn \(quá hạn 3 ngày\)/.test(c)))
   assert.ok(!gui.some((c) => /có thể là việc/.test(c)))
 })
 
@@ -117,8 +116,8 @@ test('nhóm cuối ngày (kỹ thuật): sáng không nhắc; 17h một thẻ vi
   assert.ok(!/<@\d/.test(JSON.stringify(body)))
   const [e] = body.embeds
   assert.equal(e.title, '📝 Việc cuối ngày 21/11 — #sales-poe')
-  assert.match(e.description, /^🔴 \[giao máy CTS20\]\(https:\/\/discord\.com\/channels\/1\/10\/5\) — Sơn · quá hạn 19\/11/)
-  assert.match(e.description, /\*\*Xong hôm nay\*\*\n✅ ~~lắp xong máy A~~ — Sơn/)
+  assert.match(e.description, /^🔻 \[giao máy CTS20\]\(https:\/\/discord\.com\/channels\/1\/10\/5\) - Sơn \(quá hạn 2 ngày\)/)
+  assert.match(e.description, /✓ ~~lắp xong máy A~~ - Sơn \(xong\)/)
   assert.doesNotMatch(e.description, /việc tuần trước/)
   assert.match(e.footer.text, /^5 việc còn mở · 1 xong hôm nay · GWT nhắc việc$/)
   assert.equal(await nhac({ ch: CH, api, goc, now: chieu, cheDo: 'that', cuoiNgay: ['10'], log: () => {} }), null)

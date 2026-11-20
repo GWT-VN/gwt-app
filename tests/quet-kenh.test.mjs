@@ -132,8 +132,8 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   assert.equal(JSON.parse(readFileSync(join(logs, 'chi-nho-2026-11-20.json'), 'utf8')).tong, 0.01)
   const bao = JSON.stringify(gui.map(([, s]) => s))
   assert.ok(gui.every(([k]) => k === '1556863437219430491'))
-  const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title === '#sales-poe')
-  assert.match(theKenh.description, /^🟠 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) — Sơn · hạn 20\/11$/)
+  const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title.startsWith('#sales-poe'))
+  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn \(hạn hôm nay\)$/)
   assert.match(bao, /#cong-no \(Discord 403\)/)
   assert.match(bao, /#kho-eton/)
   // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
@@ -268,7 +268,7 @@ test('quet: ✅ của người thật trên tin nhắc → việc xong (không g
   const so = JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8'))
   assert.deepEqual(so.viec.map((v) => v.id), ['v2'])
   assert.deepEqual(JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8')).map((x) => x.viec), ['v2'])
-  assert.ok(gui.flatMap((s) => s.embeds ?? []).some((e) => /✅ ~~giao máy~~/.test(e.description)))
+  assert.ok(gui.flatMap((s) => s.embeds ?? []).some((e) => /✓ ~~\[giao máy\]\(https:[^)]*\)~~ - .* \(xong\)/.test(e.description)))
 })
 
 test('xetDaXong: ✅ trên tin CẦN XÁC NHẬN = xác nhận (bỏ cờ), không phải xong; chỉ ✅ của người được giao mới tính', async () => {
@@ -322,4 +322,11 @@ test('themDaXong: lưu việc xong 7 ngày gần nhất, bỏ mục cũ hơn', a
   const { themDaXong } = await import('../chay/api/quet-kenh.mjs')
   const so = themDaXong({ viec: [], nho: [], da_xong: [{ id: 'v1', ngay_xong: '2026-11-10' }, { id: 'v2', ngay_xong: '2026-11-15' }] }, [{ id: 'v3', viec: 'a' }], '2026-11-20')
   assert.deepEqual(so.da_xong.map((x) => [x.id, x.ngay_xong]), [['v2', '2026-11-15'], ['v3', '2026-11-20']])
+})
+
+test('apDung: lưu chi_tiet riêng (che SĐT), tên việc giữ ngắn', () => {
+  const { so } = apDung(moiSo(), { ...kqRong, viec_moi: [{ ai: 'Thanh Hiền', ai_ids: [], viec: 'Sửa biên bản nghiệm thu', chi_tiet: 'số HĐ 07/AB-PV, gọi 0912345678', han: '', tin: '', can_xac_nhan: false }] }, // pii-ok: số giả
+    { tin: new Map(), homNay: '2026-11-20' })
+  assert.equal(so.viec[0].viec, 'Sửa biên bản nghiệm thu')
+  assert.match(so.viec[0].chi_tiet, /07\/AB-PV, gọi \[SĐT\]/)
 })
