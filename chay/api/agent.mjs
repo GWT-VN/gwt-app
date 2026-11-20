@@ -228,7 +228,7 @@ export function taoGui({ fetch, token, ten, home, log = () => {} }) {
 }
 
 // Vòng chạy. Trả Promise<lý do dừng> ('het-tien' | 'loi-api' | 'loi-la' | 'gateway'); chạy bình thường thì không bao giờ xong.
-export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch, moGateway = moGatewayThat, now = () => new Date(), log = console.error }) {
+export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch, moGateway = moGatewayThat, now = () => new Date(), log = console.error, nghe }) {
   const wd = join(home, 'Bots', `agent-${ten}`)
   const bimat = [key, token]
   const ghiLog = (s) => log(che(s, bimat))
@@ -403,6 +403,7 @@ export function chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch,
     let access
     try { access = JSON.parse(readFileSync(fAccess, 'utf8')) } catch { return ghiLog(`agent ${ten}: không đọc được access.json, bỏ tin`) }
     const tin = { ...d, thread_parent_id: cha.get(d.channel_id) } // thread chưa rõ kênh cha → xetTin bỏ (không có trong groups)
+    if (nghe) Promise.resolve().then(() => nghe(tin)).catch((e) => ghiLog(`agent ${ten}: nghe tin lỗi: ${e?.message ?? e}`)) // vd Nho ghi việc cú pháp
     if (!xetTin(tin, access, a.discord.bot_id)) return
     hang.push(tin)
     if (hang.length > TOI_DA_HANG) { const b = hang.shift(); ghiLog(`agent ${ten}: hàng đợi đầy, bỏ tin ${b.id} kênh ${b.channel_id}`) }
@@ -453,7 +454,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const tuyChon = taoTuyChon(a, { repo: GOC, mkt, home, key })
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     log(`agent ${ten}: bắt đầu bộ chạy API (model ${a.model})`)
-    const lyDo = await chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch: globalThis.fetch, log })
+    let nghe
+    if (a.cu_phap) { // Nho: tin "Task/Work/Việc: …" ở các kênh nhóm công việc → ghi sổ + ☑️ ngay
+      const Q = await import('./quet-kenh.mjs')
+      const ch = Q.kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), JSON.parse(readFileSync(join(GOC, 'agents', ten, 'quet-kenh.json'), 'utf8')))
+      const api = Q.taoApi(token), goc = join(home, 'Bots', `agent-${ten}`, 'quet')
+      nghe = async (tin) => { const v = await Q.ghiViecCuPhap({ tin, ch, goc, api }); if (v) log(`agent ${ten}: ghi việc cú pháp ${v.id} "${v.viec}" kênh ${tin.channel_id}`) }
+    }
+    const lyDo = await chay({ ten, a, tuyChon, token, key, home, logsDir, query, fetch: globalThis.fetch, log, nghe })
     log(`agent ${ten}: thoát (${lyDo})`)
     process.exit(maThoat(lyDo))
   } catch (e) {

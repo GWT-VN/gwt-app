@@ -338,3 +338,36 @@ test('nguCanhNguoi: lấy mục Người trong công ty từ doi.md; không có 
   assert.match(n, /Tuyết Trang \(chị Trang\) \| 1479777814046834750 \| \*\*Sếp\*\*/)
   assert.equal(nguCanhNguoi('# Đội\nkhông có mục'), '')
 })
+
+test('quet: tin cú pháp Task/Việc → ghi việc không qua AI, có người giao + giờ hạn, thả ☑️; lượt sau không ghi trùng', async () => {
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), logs = mkdtempSync(join(tmpdir(), 'chi-'))
+  const base = BigInt(snowflakeTu(NOW.getTime() - 3600e3)), id1 = String(base + 1n)
+  const m = { ...tin(id1, 'Task: Làm banner BF CTD50 <@2>\nDeadline: 25/11 17h'), author: { id: '1479777814046834750', global_name: 'Tuyết Trang' }, mentions: [{ id: '2', global_name: 'Dún' }] }
+  const { api: g } = apiGia({ 10: [m] })
+  const goi = []
+  const api = async (method, path, body) => { goi.push(`${method} ${path}`); return method === 'PUT' ? { status: 204, json: {} } : g(method, path, body) }
+  let ai = 0
+  await quet({ ch: CH, api, goiAI: async () => { ai++; return { kq: { giu: [], bo_qua: { so: 0, mau: [] } }, usd: 0 } }, gui: async () => {}, goc, logsDir: logs, now: NOW, log: () => {} })
+  assert.equal(ai, 0)
+  const so = JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8'))
+  assert.deepEqual([so.viec[0].viec, so.viec[0].ai, so.viec[0].han, so.viec[0].gio, so.viec[0].giao_boi, so.viec[0].nguon], ['Làm banner BF CTD50', 'Dún', '2026-11-25', '17:00', 'Tuyết Trang', 'cu_phap'])
+  assert.ok(goi.includes(`PUT /channels/10/messages/${id1}/reactions/${encodeURIComponent('☑️')}/@me`))
+  const { ghiViecCuPhap } = await import('../chay/api/quet-kenh.mjs')
+  const lai = await ghiViecCuPhap({ tin: { ...m, channel_id: '10', timestamp: NOW.toISOString() }, ch: CH, goc, api, now: NOW })
+  assert.equal(lai, null) // đã ghi rồi
+  assert.equal(JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8')).viec.length, 1)
+})
+
+test('ghiViecCuPhap: tin cú pháp lúc Nho nghe → ghi sổ ngay + ☑️; kênh ngoài danh sách / tin thường / tin bot → bỏ', async () => {
+  const { ghiViecCuPhap } = await import('../chay/api/quet-kenh.mjs')
+  const goc = mkdtempSync(join(tmpdir(), 'quet-')), goi = []
+  const api = async (method, path) => { goi.push(`${method} ${path}`); return { status: 204, json: {} } }
+  const m = { id: '777', channel_id: '10', timestamp: NOW.toISOString(), content: 'Việc: Gọi khách Hà Đông <@2> - Deadline: mai', author: { id: '1', global_name: 'Tuyết Trang' }, mentions: [{ id: '2', global_name: 'Sơn' }] }
+  const v = await ghiViecCuPhap({ tin: m, ch: CH, goc, api, now: NOW })
+  assert.equal(v.viec, 'Gọi khách Hà Đông'); assert.equal(v.han, '2026-11-21'); assert.equal(v.tin, '10/777')
+  assert.match(readFileSync(join(goc, '10', 'tasklist.md'), 'utf8'), /Gọi khách Hà Đông/)
+  assert.deepEqual(goi, [`PUT /channels/10/messages/777/reactions/${encodeURIComponent('☑️')}/@me`])
+  assert.equal(await ghiViecCuPhap({ tin: { ...m, channel_id: '99' }, ch: CH, goc, api, now: NOW }), null)
+  assert.equal(await ghiViecCuPhap({ tin: { ...m, id: '778', content: 'chào cả nhà' }, ch: CH, goc, api, now: NOW }), null)
+  assert.equal(await ghiViecCuPhap({ tin: { ...m, id: '779', author: { bot: true } }, ch: CH, goc, api, now: NOW }), null)
+})
