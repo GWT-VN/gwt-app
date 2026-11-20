@@ -330,3 +330,11 @@ test('apDung: lưu chi_tiet riêng (che SĐT), tên việc giữ ngắn', () => 
   assert.equal(so.viec[0].viec, 'Sửa biên bản nghiệm thu')
   assert.match(so.viec[0].chi_tiet, /07\/AB-PV, gọi \[SĐT\]/)
 })
+
+test('nguCanhNguoi: lấy mục Người trong công ty từ doi.md; không có thì rỗng', async () => {
+  const { nguCanhNguoi } = await import('../chay/api/quet-kenh.mjs')
+  const { readFileSync } = await import('node:fs')
+  const n = nguCanhNguoi(readFileSync(new URL('../agents/doi.md', import.meta.url), 'utf8'))
+  assert.match(n, /Tuyết Trang \(chị Trang\) \| 1479777814046834750 \| \*\*Sếp\*\*/)
+  assert.equal(nguCanhNguoi('# Đội\nkhông có mục'), '')
+})

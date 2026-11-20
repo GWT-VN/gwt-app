@@ -20,7 +20,8 @@ export function xetTin(tin, access, botId) {
   if ((nhom.allowFrom ?? []).length > 0 && !nhom.allowFrom.includes(ai.id)) return false
   if (!(nhom.requireMention ?? true)) return true
   if ((tin.mentions ?? []).some((m) => m.id === botId)) return true
-  if (tin.referenced_message?.author?.id === botId) return true
+  // Trả lời vào tin của bot mà tag người khác (không tag bot) → đang nói với người đó, bot im (anh Dũng 20/11: Nho trả lời thay chị Trang).
+  if (tin.referenced_message?.author?.id === botId && !(tin.mentions ?? []).some((m) => m.id !== botId && !m.bot)) return true
   return (access.mentionPatterns ?? []).some((p) => { try { return new RegExp(p, 'i').test(tin.content ?? '') } catch { return false } })
 }
 

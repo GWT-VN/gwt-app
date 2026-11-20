@@ -29,6 +29,7 @@ const TRAN_PHAN = 60_000 // ký tự tin mỗi lần gọi AI: prompt < 100K tok
 
 export const snowflakeTu = (ms) => String(BigInt(Math.max(0, Math.floor(ms) - 1420070400000)) << 22n)
 const ghiDe = (f, s) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(`${f}.tmp`, s); renameSync(`${f}.tmp`, f) }
+const docJsonChu = (f) => { try { return readFileSync(f, 'utf8') } catch { return '' } }
 const docJson = (f, macDinh) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return macDinh } }
 const gioVN = (ms) => new Date(ms + VN).toISOString()
 const ngayNgan = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '')
@@ -225,7 +226,10 @@ export async function xetDaXong(api, dirKenh, so0, now) {
 
 // io: api(method, path) → {status, json}; goiAI({he, noi}) → {kq, usd} (lỗi mang e.usd nếu đã tốn tiền, e.quaDai khi đầu ra
 // vượt max_tokens); gui(kênh, chữ). goc = thư mục sổ quét.
-export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date(), tranChi = 5, chiDem = false, log = console.error }) {
+// Mục "## Người trong công ty" của agents/doi.md (vai trò, ai giao việc) — thêm vào lời dặn phân loại.
+export const nguCanhNguoi = (doiMd) => { const i = String(doiMd ?? '').indexOf('## Người trong công ty'); return i < 0 ? '' : `\n\n${String(doiMd).slice(i).trim()}` }
+
+export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date(), tranChi = 5, chiDem = false, nguCanh = '', log = console.error }) {
   if (!chiDem && docChi({ dir: logsDir, ten: 'nho', now }) >= tranChi) { log(`quet-kenh: đã chạm hạn mức chi ngày $${tranChi}, bỏ lượt`); return null }
   const fMoc = join(goc, 'moc.json'), moc = docJson(fMoc, {}), homNay = ngayVN(now)
   const lanCuoi = docJson(join(goc, 'lan-cuoi.json'), {}).ms ?? now.getTime() - NGAY_MS
@@ -292,7 +296,7 @@ export async function quet({ ch, api, goiAI, gui, goc, logsDir, now = new Date()
           let kq = { viec_moi: [], viec_doi: [], nho_moi: [], nho_bo: [] }
           if (conLai.length) {
             const nguoi = new Map(conLai.flatMap((x) => x.nguoi))
-            const r2 = await goiAI({ model: MODEL_PHAN_LOAI, he: HUONG_DAN, noi: loiNhac(k.ten, so, conLai.map((x) => x.dong), homNay, nguoi), schema: SCHEMA })
+            const r2 = await goiAI({ model: MODEL_PHAN_LOAI, he: HUONG_DAN + nguCanh, noi: loiNhac(k.ten, so, conLai.map((x) => x.dong), homNay, nguoi), schema: SCHEMA })
             chi += r2.usd; congChi({ dir: logsDir, ten: 'nho', delta: r2.usd, now })
             kq = r2.kq
           }
@@ -366,7 +370,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     }
     const ch = kenhQuet(JSON.parse(readFileSync(join(GOC, 'kenh', 'nhom-cv.json'), 'utf8')), docJson(join(GOC, 'agents', 'nho', 'quet-kenh.json'), {}))
     const r = await quet({ ch, api, goiAI, gui, goc: join(home, 'Bots', 'agent-nho', 'quet'), logsDir,
-      tranChi: a.tran_chi_ngay_usd ?? 5, chiDem: process.argv.includes('--dem'), log })
+      tranChi: a.tran_chi_ngay_usd ?? 5, chiDem: process.argv.includes('--dem'), nguCanh: nguCanhNguoi(docJsonChu(join(GOC, 'agents', 'doi.md'))), log })
     if (r?.dem) process.stdout.write(JSON.stringify(r, null, 2) + '\n')
   } catch (e) {
     log(e?.message ?? String(e)); process.exit(1)

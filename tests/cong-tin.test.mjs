@@ -124,3 +124,11 @@ test('taoTinGui: quá 10 tệp → tệp chia nhiều tin, mỗi tin ≤ 10, tin
   assert.deepEqual(p.slice(1).map((x) => x.content), ['', ''])
   assert.ok(p.every((x) => x.allowed_mentions.parse.length === 0))
 })
+
+test('xetTin: trả lời vào tin bot nhưng tag NGƯỜI khác (không tag bot) → bot im; trả lời không tag ai → bot trả lời', async () => {
+  const BOT = '42', base = { author: { id: '1' }, guild_id: 'g', channel_id: 'c', content: 'C ơi check giúp e', referenced_message: { author: { id: BOT } } }
+  const access = { groups: { c: { requireMention: true } } }
+  assert.equal(xetTin({ ...base, mentions: [{ id: '1479777814046834750' }] }, access, BOT), false)
+  assert.equal(xetTin({ ...base, mentions: [] }, access, BOT), true)
+  assert.equal(xetTin({ ...base, mentions: [{ id: BOT }, { id: '7' }] }, access, BOT), true) // tag cả bot → bot trả lời
+})
