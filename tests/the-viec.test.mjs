@@ -51,3 +51,10 @@ test('theBaoCao: một dòng tóm tắt; mỗi kênh có thay đổi một thẻ
   assert.equal(k.description, '🔻 [giao máy](https://discord.com/channels/1/10/5) - Sơn `quá hạn 1 ngày`\n✓ ~~gọi khách~~ - Hiền `xong`\n\n**Ghi nhớ**\ngiá lắp 300k')
   assert.equal(trangThai({ han: '' }, { homNay: '2026-11-20' }), 'mới')
 })
+
+test('giờ hạn trong khung; thẻ nhắc ghi người giao', async () => {
+  const { dongViec, theViec } = await import('../chay/api/the-viec.mjs')
+  assert.match(dongViec({ viec: 'a', ai: 'S', han: '2026-11-25', gio: '17:00' }, o), /`hạn 17h 25\/11`$/)
+  assert.match(dongViec({ viec: 'a', ai: 'S', han: '2026-11-20', gio: '09:30' }, o), /`hạn hôm nay 9h30`$/)
+  assert.equal(theViec({ viec: 'a', ai: 'Dún', han: '2026-11-20', gio: '17:00', giao_boi: 'Tuyết Trang' }, { ...o, kenh: 'design' }).description, '`hạn hôm nay 17h` · Tuyết Trang giao · #design')
+})

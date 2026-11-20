@@ -504,3 +504,9 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Xong việc: thả ✅ vào tin nhắc (lượt quét sau gạch, không qua AI; ✅ của bot không tính) hoặc trả lời tin nhắc ("xong" / hạn mới / "bỏ").
 - Chạy lại trong ngày: `node chay/api/nhac-viec.mjs --ngay` (mặc định mỗi ngày một lần, mốc ở `~/Bots/agent-nho/quet/nhac-lan-cuoi.json`).
 - **Nhóm kỹ thuật ghi chú cuối ngày** (anh Dũng 20/11): kênh trong `cuoi_ngay` của `agents/bap/nhac-viec.json` (lắp đặt POU/POE, trao đổi kỹ thuật, lịch kỹ thuật HN, anh Như tư vấn, chị Trang và kỹ thuật) KHÔNG nhắc sáng, không tag. Sau lượt quét 17h, Bắp đăng MỘT thẻ "📝 Việc cuối ngày": việc còn mở + việc xong/huỷ hôm nay (`so.da_xong`, giữ 7 ngày). Một lần/ngày (`~/Bots/agent-nho/quet/nhac-cuoi-ngay.json`).
+
+### Cú pháp giao việc (anh Dũng 20/11)
+
+- Tin mở đầu `Task:` / `Work:` / `Việc:` (có dấu `:` `-` `->` sau từ khoá) ở kênh Nho quét → việc chắc chắn, đọc bằng code (`chay/api/cu-phap.mjs`), không qua AI. Người làm = người được tag; người giao = người gửi; dòng `Deadline:` (tuỳ chọn) hiểu `25/11`, `25/11 17h`, `mai`, `thứ 6`, `thứ 6 tuần sau`…
+- Nho (agent.json `cu_phap: true`) nghe Gateway: gặp tin cú pháp → ghi sổ NGAY + thả ☑️ (không trả lời). Lượt quét 8h/17h gặp lại thì bỏ (trùng tin). Cần quyền **Add Reactions** cho Nho ở kênh đó.
+- ☑️ = Nho đã ghi; ✅ = người làm báo xong (thả vào tin nhắc của Bắp).
