@@ -76,6 +76,7 @@ function apiGia(tinTheoKenh, { loi = {}, luuTru = {} } = {}) {
     goi.push(path)
     if (path.startsWith('/guilds/')) return { status: 200, json: { threads: [{ id: '11', parent_id: '10', name: 'đơn A' }] } }
     if (path.includes('/threads/archived/')) return { status: 200, json: { threads: luuTru[path.split('/')[2]] ?? [] } }
+    if (/messages\?limit=15&before=/.test(path)) return { status: 200, json: [] } // ngữ cảnh tin trước
     const m = path.match(/^\/channels\/(\d+)\/messages\?limit=100&after=(\d+)$/)
     if (loi[m[1]]) return { status: loi[m[1]], json: {} }
     const ds = (tinTheoKenh[m[1]] ?? []).filter((t) => BigInt(t.id) > BigInt(m[2]))
@@ -133,7 +134,7 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   const bao = JSON.stringify(gui.map(([, s]) => s))
   assert.ok(gui.every(([k]) => k === '1556863437219430491'))
   const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title.startsWith('#sales-poe'))
-  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn `hạn hôm nay`$/)
+  assert.match(theKenh.description, /^🔸 \[giao máy CTS20 cho khách X\]\(https:\/\/discord\.com\/channels\/1\/10\/\d+\) - Sơn `giao 20\/11` `hạn hôm nay`$/)
   assert.match(bao, /#cong-no \(Discord 403\)/)
   assert.match(bao, /#kho-eton/)
   // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
@@ -370,4 +371,35 @@ test('ghiViecCuPhap: tin cú pháp lúc Nho nghe → ghi sổ ngay + ☑️; kê
   assert.equal(await ghiViecCuPhap({ tin: { ...m, channel_id: '99' }, ch: CH, goc, api, now: NOW }), null)
   assert.equal(await ghiViecCuPhap({ tin: { ...m, id: '778', content: 'chào cả nhà' }, ch: CH, goc, api, now: NOW }), null)
   assert.equal(await ghiViecCuPhap({ tin: { ...m, id: '779', author: { bot: true } }, ch: CH, goc, api, now: NOW }), null)
+})
+
+test('apDung: tin cần xem (không lưu sổ, chỉ báo), đề xuất wiki (lưu so.wiki, không trùng), bối cảnh kênh, ngày giao theo tin gốc', () => {
+  const idTin = snowflakeTu(Date.parse('2026-11-19T03:00:00Z'))
+  const { so, bao } = apDung({ dem: 0, viec: [], nho: [], wiki: [{ noi_dung: 'Lắp 30A cần van giảm áp' }] }, { ...kqRong,
+    viec_moi: [{ ai: 'Thanh Hiền', ai_ids: [], viec: 'Xem biên bản nghiệm thu', chi_tiet: '', giao_boi: 'Tuyết Trang', han: '', tin: idTin, can_xac_nhan: false }],
+    nho_moi: [{ noi_dung: 'Lắp 30A cần van giảm áp', han: '', tin: '', can_xac_nhan: false, wiki: true }, { noi_dung: 'Giá lắp HN 300k', han: '', tin: '', can_xac_nhan: false, wiki: true }],
+    can_xem: [{ noi_dung: 'Khách hỏi lịch bảo trì chưa ai trả lời', nguoi: 'Thanh Hiền', tin: '' }],
+    boi_canh: '- Đang sửa biên bản nghiệm thu showroom, chờ bên A ký' }, { tin: new Map([[idTin, '10']]), homNay: '2026-11-20' })
+  assert.equal(so.viec[0].ngay_giao, '2026-11-19'); assert.equal(so.viec[0].giao_boi, 'Tuyết Trang')
+  assert.deepEqual(so.wiki.map((w) => w.noi_dung), ['Lắp 30A cần van giảm áp', 'Giá lắp HN 300k'])
+  assert.equal(bao.can_xem[0].nguoi, 'Thanh Hiền'); assert.equal(so.can_xem, undefined)
+  assert.match(so.boi_canh, /chờ bên A ký/); assert.equal(so.boi_canh_ngay, '2026-11-20')
+})
+
+test('loiNhac: có bối cảnh cũ + tin trước đó (chỉ để hiểu), tin mới tách riêng', async () => {
+  const { loiNhac } = await import('../chay/api/quet-kenh.mjs')
+  const s = loiNhac('showroom', { viec: [], nho: [], boi_canh: '- đang sửa biên bản', boi_canh_ngay: '2026-11-19' }, ['[..] Tuyết Trang: @Thanh Hiền xem cho xong nhé (id: 9)'], '2026-11-20', new Map(), ['[..] Donald: biên bản sửa Điều 1-4 (id: 8)'])
+  assert.match(s, /BỐI CẢNH CŨ \(Nho tóm tắt các lượt trước, cập nhật 2026-11-19\):\n- đang sửa biên bản/)
+  assert.match(s, /TIN TRƯỚC ĐÓ .*KHÔNG xếp nhóm\):\n\[\.\.\] Donald: biên bản sửa Điều 1-4 \(id: 8\)\n\nTIN MỚI \(cũ → mới\):\n\[\.\.\] Tuyết Trang/)
+})
+
+test('apRaSoat: việc cũ → cần xác nhận (không xoá), bỏ ghi nhớ / wiki cũ, rút gọn bối cảnh', async () => {
+  const { apRaSoat } = await import('../chay/api/quet-kenh.mjs')
+  const so0 = { dem: 3, viec: [{ id: 'v1', viec: 'Gọi khách cũ', ai: 'Sơn' }, { id: 'v2', viec: 'Việc mới', ai: 'Hiền' }], nho: [{ id: 'n3', noi_dung: 'KM tháng 10' }],
+    wiki: [{ noi_dung: 'a' }, { noi_dung: 'b' }], boi_canh: 'dài dòng' }
+  const { so, doi } = apRaSoat(so0, { viec_cu: [{ id: 'v1', ly_do: 'giao 3 tuần, không ai nhắc' }, { id: 'v9', ly_do: 'x' }], nho_bo: [{ id: 'n3', ly_do: 'hết KM' }],
+    wiki_bo: [{ id: 'w1', ly_do: 'sai' }], boi_canh: 'gọn' }, '2026-11-23')
+  assert.equal(so.viec.length, 2); assert.equal(so.viec[0].can_xac_nhan, true); assert.equal(so.viec[0].ra_soat_ngay, '2026-11-23')
+  assert.equal(so.nho.length, 0); assert.deepEqual(so.wiki.map((w) => w.noi_dung), ['b']); assert.equal(so.boi_canh, 'gọn')
+  assert.equal(doi.length, 3); assert.equal(so0.viec[0].can_xac_nhan, undefined)
 })

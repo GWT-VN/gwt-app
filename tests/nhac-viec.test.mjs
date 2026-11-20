@@ -24,13 +24,13 @@ test('tinViec gọn: nhãn theo loại, ping ở content (chỉ khi that), id + 
   assert.equal(a.content, '<@111>')
   const [e] = a.embeds
   assert.equal(e.title, 'giao máy CTS20 - Sơn')
-  assert.equal(e.description, '`quá hạn 2 ngày` · #sales-poe')
+  assert.equal(e.description, '`quá hạn 2 ngày` · giao 18/11 · #sales-poe')
   assert.equal(e.url, 'https://discord.com/channels/1/10/5')
   assert.match(e.footer.text, /^v1 · Xong → thả ✅ .*GWT nhắc việc$/)
   const b = tinViec('hom_nay', SO.viec[1], { guild: '1', homNay: HOM_NAY })
   assert.equal(b.content, undefined)
   assert.equal(b.embeds[0].title, 'gọi lại khách - Hiền')
-  assert.equal(b.embeds[0].description, '`hạn hôm nay`')
+  assert.equal(b.embeds[0].description, '`hạn hôm nay` · giao 20/11')
   assert.match(tinViec('xac_nhan', SO.viec[3], { guild: '1', homNay: HOM_NAY }).embeds[0].footer.text, /"bỏ"/)
 })
 
@@ -117,7 +117,7 @@ test('nhóm cuối ngày (kỹ thuật): sáng không nhắc; 17h một thẻ vi
   assert.ok(!/<@\d/.test(JSON.stringify(body)))
   const [e] = body.embeds
   assert.equal(e.title, '📝 Việc cuối ngày 21/11 — #sales-poe')
-  assert.match(e.description, /^🔻 \[giao máy CTS20\]\(https:\/\/discord\.com\/channels\/1\/10\/5\) - Sơn `quá hạn 2 ngày`/)
+  assert.match(e.description, /^🔻 \[giao máy CTS20\]\(https:\/\/discord\.com\/channels\/1\/10\/5\) - Sơn `giao 18\/11` `quá hạn 2 ngày`/)
   assert.match(e.description, /✓ ~~lắp xong máy A~~ - Sơn `xong`/)
   assert.doesNotMatch(e.description, /việc tuần trước/)
   assert.match(e.footer.text, /^5 việc còn mở · 1 xong hôm nay · GWT nhắc việc$/)

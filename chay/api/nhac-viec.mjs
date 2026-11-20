@@ -24,7 +24,7 @@ export function chonViec(so, homNay, daNhac = new Set()) {
   const homQua = new Date(Date.parse(homNay) - 864e5).toISOString().slice(0, 10)
   const quaHan = so.viec.filter((v) => v.han && v.han < homNay).sort((a, b) => a.han.localeCompare(b.han))
   const homNayDs = so.viec.filter((v) => v.han === homNay)
-  const xacNhan = so.viec.filter((v) => v.can_xac_nhan && (!v.han || v.han > homNay) && v.ngay >= homQua && !daNhac.has(v.id)) // hỏi xác nhận một lần
+  const xacNhan = so.viec.filter((v) => v.can_xac_nhan && (!v.han || v.han > homNay) && (v.ngay >= homQua || (v.ra_soat_ngay ?? '') >= homQua) && !daNhac.has(v.id)) // hỏi xác nhận một lần
   return [...quaHan.map((v) => ['qua_han', v]), ...homNayDs.map((v) => ['hom_nay', v]), ...xacNhan.map((v) => ['xac_nhan', v])]
 }
 

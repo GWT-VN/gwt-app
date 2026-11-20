@@ -58,3 +58,14 @@ test('giờ hạn trong khung; thẻ nhắc ghi người giao', async () => {
   assert.match(dongViec({ viec: 'a', ai: 'S', han: '2026-11-20', gio: '09:30' }, o), /`hạn hôm nay 9h30`$/)
   assert.equal(theViec({ viec: 'a', ai: 'Dún', han: '2026-11-20', gio: '17:00', giao_boi: 'Tuyết Trang' }, { ...o, kenh: 'design' }).description, '`hạn hôm nay 17h` · Tuyết Trang giao · #design')
 })
+
+test('theBaoCao: mục Cần xem + Đề xuất wiki trong thẻ kênh; ngày giao trong khung', async () => {
+  const { theBaoCao } = await import('../chay/api/the-viec.mjs')
+  const rong = { viec_moi: [], viec_doi: [], viec_xong: [], viec_huy: [], nho_moi: [], nho_bo: [], can_xem: [], bo_qua: { so: 0, mau: [] } }
+  const [tin] = theBaoCao({ guild: '1', tu: 0, den: 1, soKenh: 1, soTin: 2, chi: 0, gioVN, homNay: '2026-11-20', khongMoi: 0, khongDoc: [], loiAI: [],
+    ketQua: [{ id: '10', ten: 'showroom', soTin: 2, quaHan: 0, bao: { ...rong, viec_moi: [{ viec: 'Xem biên bản nghiệm thu', ai: 'Thanh Hiền', ngay_giao: '2026-11-20' }],
+      can_xem: [{ noi_dung: 'Khách hỏi lịch bảo trì', nguoi: 'Thanh Hiền', tin: '10/7' }], nho_moi: [{ noi_dung: 'Lắp 30A cần van giảm áp', wiki: true, tin: '10/8' }] } }] })
+  const e = tin.embeds[0]
+  assert.equal(e.title, '#showroom · 1 việc · 1 cần xem')
+  assert.equal(e.description, '🔹 Xem biên bản nghiệm thu - Thanh Hiền `giao 20/11`\n\n**Cần xem**\n👀 Khách hỏi lịch bảo trì - Thanh Hiền · [tin](https://discord.com/channels/1/10/7)\n\n**Đề xuất wiki**\n📚 Lắp 30A cần van giảm áp · [tin](https://discord.com/channels/1/10/8)')
+})

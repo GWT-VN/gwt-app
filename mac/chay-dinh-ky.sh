@@ -1,5 +1,5 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx|saoluu|nhoquet
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx|saoluu|nhoquet|nhorasoat
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (7h + 18h; bản tin đơn Shopee vào #e-com)
@@ -40,7 +40,8 @@ case "$1" in
                ". mac/env.sh; while true; do node kenh/nhom-cv.mjs bao --lich >> logs/nhomcv-bao.log 2>&1; sleep 60; done" ;;
   tondb)     exec node shopee/ton-db.mjs ;;
   nhoquet)   node chay/api/quet-kenh.mjs; exec node chay/api/nhac-viec.mjs ;;   # Bắp nhắc việc SAU khi Nho quét xong; nhac-viec tự bỏ lượt chiều + chỉ một lần/ngày
+  nhorasoat) exec node chay/api/quet-kenh.mjs --ra-soat ;;   # 7h thứ Hai: Nho rà soát sổ tuần
   saoluu)    exec /bin/zsh mac/sao-luu.sh ;;
   khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|saoluu|nhoquet" >&2; exit 2 ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|saoluu|nhoquet|nhorasoat" >&2; exit 2 ;;
 esac
