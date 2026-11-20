@@ -14,7 +14,8 @@
 #   tondb     → shopee/ton-db.mjs (mỗi 15 phút; ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP)
 #   nhomcv    → giữ tmux "nhomcv" (phiên Bắp nhóm công việc, kenh/start-nhom.sh) + "nhomcv-bao" (tin riêng 8h/17h,
 #               kenh/nhom-cv.mjs bao --lich mỗi phút; claude -p phải chạy trong tmux như troly). Gọi kèm sau "kenh".
-#   nhoquet   → chay/api/quet-kenh.mjs (8h, 17h; Nho đọc tin mới 23 kênh nhóm công việc bằng Haiku 5.5, báo #bắp-team)
+#   nhoquet   → chay/api/quet-kenh.mjs (8h, 17h; Nho đọc tin mới các kênh nhóm công việc bằng Haiku 5.5, báo #bắp-team)
+#               rồi riêng 8h: chay/api/nhac-viec.mjs (Bắp nhắc việc từng nhóm, tag người được giao)
 #   saoluu    → mac/sao-luu.sh (02:30 mỗi ngày; tar bộ nhớ kênh + trạng thái → ~/Bots/.sao-luu-dem, giữ 14 bản)
 #   khonx     → admin/kho/nx-chay.mjs theo-doi (launchd mỗi 5 phút; bên trong lặp mỗi 20 giây: kênh kho → sổ + ✅/⏳/❌ → Sheet, chỉ ghi tab đổi)
 DIR="${0:A:h:h}"
@@ -38,7 +39,7 @@ case "$1" in
              tmux has-session -t '=nhomcv-bao' 2>/dev/null || tmux new-session -d -s nhomcv-bao -c "$DIR" \
                ". mac/env.sh; while true; do node kenh/nhom-cv.mjs bao --lich >> logs/nhomcv-bao.log 2>&1; sleep 60; done" ;;
   tondb)     exec node shopee/ton-db.mjs ;;
-  nhoquet)   exec node chay/api/quet-kenh.mjs ;;
+  nhoquet)   node chay/api/quet-kenh.mjs; exec node chay/api/nhac-viec.mjs ;;   # Bắp nhắc việc SAU khi Nho quét xong; nhac-viec tự bỏ lượt chiều + chỉ một lần/ngày
   saoluu)    exec /bin/zsh mac/sao-luu.sh ;;
   khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây
   *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|saoluu|nhoquet" >&2; exit 2 ;;

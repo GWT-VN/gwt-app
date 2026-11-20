@@ -14,7 +14,7 @@
 #   com.gwt.bap.tondb     — mỗi 15 phút: ảnh tồn Shopee → Masterdata sales.shopee_stocks cho chatbot GWT-ERP (shopee/ton-db.mjs)
 #   com.gwt.bap.khonx     — THƯỜNG TRỰC (KeepAlive): bot đọc kênh kho ~20 giây/lượt → sổ kho v2 + Sheet (admin/kho/nx-chay.mjs theo-doi)
 #   com.gwt.agent.bo|nho|dau — lúc đăng nhập + mỗi 10 phút: giữ tmux "agent-<tên>" sống, phiên Claude của Bơ/Nho/Dâu (chay/phien/watchdog-agent.sh)
-#   com.gwt.agent.nho.quet — 8:00 và 17:00: Nho đọc tin mới 23 kênh nhóm công việc, ghi sổ việc/nhớ, báo #bắp-team (chay/api/quet-kenh.mjs)
+#   com.gwt.agent.nho.quet — 8:00 và 17:00: Nho đọc tin mới các kênh nhóm công việc, ghi sổ việc/nhớ, báo #bắp-team (chay/api/quet-kenh.mjs)
 #   com.gwt.bap.saoluu    — 02:30 mỗi ngày: sao lưu bộ nhớ kênh + trạng thái ra ~/Bots/.sao-luu-dem (mac/sao-luu.sh)
 # LaunchAgent chạy TRONG phiên đăng nhập màn hình → mở được Keychain (claude, git). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh mac/cai-launchd.sh go

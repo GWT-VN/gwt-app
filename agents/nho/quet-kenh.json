@@ -1,0 +1,29 @@
+{
+ "_help": "Kênh Nho KHÔNG quét (chay/api/quet-kenh.mjs) dù có trong kenh/nhom-cv.json. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM.",
+ "bo_qua": [
+  {
+   "id": "1485464743828258856",
+   "ten": "báo-cáo-công-việc"
+  },
+  {
+   "id": "1517122864766124122",
+   "ten": "báo-cáo-doanh-thu"
+  },
+  {
+   "id": "1561624678215192637",
+   "ten": "sơn-book-lịch-làm-việc"
+  },
+  {
+   "id": "1561624977839751168",
+   "ten": "sơn-trao-đổi-công-việc"
+  },
+  {
+   "id": "1561625684135125162",
+   "ten": "sơn-kho-hcm"
+  },
+  {
+   "id": "1561625842650456184",
+   "ten": "sơn-công-việc-hoàn-thành"
+  }
+ ]
+}
