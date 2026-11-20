@@ -42,7 +42,8 @@ function moTruong({ boQua = [BQ], kenh = [], tl = {} } = {}) {
   e.io = { goc, chung, repo: REPO, api, tmux, log: (o) => e.logs.push(o) }
   return e
 }
-const baoAi = (e, chu) => e.goi.filter((g) => g.method === 'POST' && g.path === `/channels/${KENH_BAO}/messages` && g.body.content.includes(chu))
+// 20/11: thông báo không đăng Discord nữa, chỉ ghi log → đọc từ e.logs (giữ dạng { body: { content } } cho các test cũ)
+const baoAi = (e, chu) => e.logs.filter((l) => l.viec === 'bao' && l.noi_dung.includes(chu)).map((l) => ({ body: { content: l.noi_dung } }))
 const tmuxLenh = (e, lenh) => e.tmuxGoi.filter((a) => a[0] === lenh)
 
 test('chưa có bo-qua.txt → không gọi Discord, không tmux, không tạo gì', async () => {
@@ -70,7 +71,8 @@ test('kênh mới đọc được → đủ file, access.json chỉ kênh đó, 
   assert.equal(statSync(st).mode & 0o777, 0o700); assert.equal(statSync(join(st, 'access.json')).mode & 0o777, 0o600)
   assert.ok(lstatSync(join(st, '.env')).isSymbolicLink()); assert.equal(readlinkSync(join(st, '.env')), join(e.chung, '.env'))
   const b = baoAi(e, `<#${MOI}>`)
-  assert.equal(b.length, 1); assert.match(b[0].body.content, /🆕/); assert.deepEqual(b[0].body.allowed_mentions, { parse: [] })
+  assert.equal(b.length, 1); assert.match(b[0].body.content, /🆕/)
+  assert.ok(!e.goi.some((g) => g.method === 'POST' && g.path === `/channels/${KENH_BAO}/messages`), 'không đăng #ai-team')
   const moi = tmuxLenh(e, 'new-session')
   assert.equal(moi.length, 1)
   assert.deepEqual(moi[0].slice(0, 6), ['new-session', '-d', '-s', `kenh-bap-${MOI}`, '-c', kd])
