@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apDung, moiSo, che, giaUsd, quet, veBao, snowflakeTu, docSau, taoApi, MODEL_DOC, MODEL_PHAN_LOAI } from '../chay/api/quet-kenh.mjs'
+import { apDung, moiSo, che, giaUsd, quet, snowflakeTu, docSau, taoApi, MODEL_DOC, MODEL_PHAN_LOAI } from '../chay/api/quet-kenh.mjs'
 
 const tinMap = (o) => new Map(Object.entries(o))
 const kqRong = { viec_moi: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 0, mau: [] } }
@@ -130,10 +130,13 @@ test('quet: chỉ đọc sau mốc, ghi sổ + dời mốc; kênh lỗi AI giữ
   assert.match(readFileSync(join(goc, '10', 'tasklist.md'), 'utf8'), /giao máy CTS20/)
   assert.ok(existsSync(join(goc, '10', 'nho.md')))
   assert.equal(JSON.parse(readFileSync(join(logs, 'chi-nho-2026-11-20.json'), 'utf8')).tong, 0.01)
-  const bao = gui.map(([, s]) => s).join('\n')
+  const bao = JSON.stringify(gui.map(([, s]) => s))
   assert.ok(gui.every(([k]) => k === '1556863437219430491'))
-  assert.match(bao, /\*\*#sales-poe\*\* — 1 việc mới/)
-  assert.match(bao, /<https:\/\/discord\.com\/channels\/1\/10\//)
+  const theKenh = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => e.title === '#sales-poe')
+  assert.match(theKenh.description, /\*\*1\*\* việc mới/)
+  const theViec = gui.flatMap(([, s]) => s.embeds ?? []).find((e) => /giao máy CTS20/.test(e.title))
+  assert.match(theViec.url, /^https:\/\/discord\.com\/channels\/1\/10\//)
+  assert.deepEqual(theViec.fields.map((f) => f.name), ['Người làm', 'Hạn', 'Trạng thái'])
   assert.match(bao, /#cong-no \(Discord 403\)/)
   assert.match(bao, /#kho-eton/)
   // lượt 2: không có tin mới sau mốc → không gọi AI ở #sales-poe
@@ -163,16 +166,6 @@ test('quet --dem: chỉ đếm, không gọi AI, không ghi mốc', async () => 
   assert.equal(existsSync(join(goc, 'moc.json')), false)
 })
 
-test('veBao: báo mẫu bỏ qua, quá hạn, cắt theo tin', () => {
-  const s = veBao({ guild: '1', tu: NOW.getTime() - 9 * 3600e3, den: NOW.getTime(), soKenh: 23, soTin: 3, chi: 0.004,
-    ketQua: [{ ten: 'sales-poe', soTin: 3, quaHan: 1, bao: { viec_moi: [{ ai: 'Sơn', viec: 'giao máy', han: '2026-11-22', tin: '10/5' }],
-      viec_xong: [], viec_huy: [], viec_doi: [], nho_moi: [], nho_bo: [], bo_qua: { so: 2, mau: ['ok anh', 'đã nhận'] } } }],
-    khongMoi: 22, khongDoc: [], loiAI: [] })
-  assert.match(s, /23 kênh · 3 tin mới/)
-  assert.match(s, /Việc: Sơn · giao máy · hạn 22\/11 <https:\/\/discord\.com\/channels\/1\/10\/5>/)
-  assert.match(s, /Bỏ qua \(mẫu\): "ok anh" · "đã nhận"/)
-  assert.match(s, /1 việc quá hạn/)
-})
 
 test('docSau: trang sau lỗi → phần đã đọc vẫn sắp cũ → mới (mốc lấy id lớn nhất)', async () => {
   let lan = 0
@@ -219,7 +212,7 @@ test('quet: lô đầu ra quá dài → chia đôi; lô lỗi giữ mốc từ l
   const moc = JSON.parse(readFileSync(join(goc, 'moc.json'), 'utf8'))
   assert.equal(moc['10'], String(base + 2n)) // tin 1–2 xong (sau khi chia đôi), tin 3 lỗi → dừng
   assert.equal(JSON.parse(readFileSync(join(logs, 'chi-nho-2026-11-20.json'), 'utf8')).luot, goi) // lần lỗi vẫn ghi chi
-  assert.match(gui.join('\n'), /Lỗi khi phân loại.*#sales-poe/)
+  assert.match(JSON.stringify(gui), /Lỗi khi phân loại.*#sales-poe/)
 })
 
 test('quet: kênh im vẫn bỏ ghi nhớ hết hạn; gửi báo cáo lỗi không làm hỏng lượt', async () => {
@@ -278,7 +271,7 @@ test('quet: ✅ của người thật trên tin nhắc → việc xong (không g
   const so = JSON.parse(readFileSync(join(goc, '10', 'so.json'), 'utf8'))
   assert.deepEqual(so.viec.map((v) => v.id), ['v2'])
   assert.deepEqual(JSON.parse(readFileSync(join(goc, '10', 'nhac.json'), 'utf8')).map((x) => x.viec), ['v2'])
-  assert.match(gui.join('\n'), /Xong: giao máy/)
+  assert.ok(gui.flatMap((s) => s.embeds ?? []).some((e) => /giao máy/.test(e.title) && e.fields.some((f) => /Xong/.test(f.value))))
 })
 
 test('xetDaXong: ✅ trên tin CẦN XÁC NHẬN = xác nhận (bỏ cờ), không phải xong; chỉ ✅ của người được giao mới tính', async () => {
