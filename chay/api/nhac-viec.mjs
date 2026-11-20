@@ -9,7 +9,8 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ngayVN } from './so-chi.mjs'
-import { taoApi, KENH_DOI, kenhQuet } from './quet-kenh.mjs' // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
+import { taoApi, KENH_DOI, kenhQuet } from './quet-kenh.mjs'
+import { theViec, MAU, CHAN_NHAC } from './the-viec.mjs' // chân thẻ CHAN_NHAC = dấu để Nho không đọc lại tin nhắc // mở đầu tin ở đây phải khớp MO_DAU_NHAC bên quet-kenh.mjs
 
 const GOC = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TOI_DA_VIEC = 10 // mỗi nhóm; còn lại gộp một dòng
@@ -27,14 +28,20 @@ export function chonViec(so, homNay, daNhac = new Set()) {
   return [...quaHan.map((v) => ['qua_han', v]), ...homNayDs.map((v) => ['hom_nay', v]), ...xacNhan.map((v) => ['xac_nhan', v])]
 }
 
-const ai = (v) => (v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : `**${v.ai || 'chưa rõ ai'}**`)
-const link = (guild, tin) => (tin ? ` · <https://discord.com/channels/${guild}/${tin}>` : '')
+// Mỗi việc một tin: content = tag người được giao (để PING — tag trong thẻ không ping) + một thẻ việc. ✅ / trả lời vào tin này.
 export function tinViec(loai, v, { guild, homNay }) {
-  const nhan = loai === 'qua_han' ? `🔴 **QUÁ HẠN ${soNgay(v.han, homNay)} NGÀY**` : loai === 'hom_nay' ? '⏰ **HẠN HÔM NAY**' : '❓ **CẦN XÁC NHẬN**'
+  const [nhan, mau] = loai === 'qua_han' ? [`🔴 QUÁ HẠN ${soNgay(v.han, homNay)} NGÀY`, MAU.qua_han] : loai === 'hom_nay' ? ['⏰ HẠN HÔM NAY', MAU.hom_nay] : ['❓ CẦN XÁC NHẬN', MAU.xac_nhan]
   const cuoi = loai === 'xac_nhan'
-    ? '→ Đúng là việc thì trả lời tin này kèm hạn · không phải việc thì trả lời "bỏ"'
-    : '→ Xong rồi thì thả ✅ vào tin này · chưa xong thì trả lời tin này kèm hạn mới'
-  return `${nhan} · ${ai(v)} · [${v.id}] ${v.viec}${v.han ? ` · hạn ${ngayNgan(v.han)}` : ''}${link(guild, v.tin)}\n${cuoi}`
+    ? 'Đúng là việc → trả lời tin này kèm hạn · không phải việc → trả lời "bỏ"'
+    : 'Xong rồi → thả ✅ vào tin này · chưa xong → trả lời tin này kèm hạn mới'
+  const tag = v.ai_ids?.length ? v.ai_ids.map((id) => `<@${id}>`).join(' ') : ''
+  return { ...(tag ? { content: tag } : {}), embeds: [theViec(v, { guild, nhan, mau, chan: `${cuoi} · ${CHAN_NHAC}` })] }
+}
+
+export function tinDau(k, n, { guild, homNay, that }) {
+  return { ...(that ? {} : { content: `🧪 THỬ — sẽ đăng ở #${k.ten}, chưa ping ai` }),
+    embeds: [{ title: `🚨 NHẮC VIỆC SÁNG ${ngayNgan(homNay)} — #${k.ten}`, url: `https://discord.com/channels/${guild}/${k.id}`, color: MAU.qua_han,
+      description: `**${n}** việc cần xử lý ngay`, footer: { text: CHAN_NHAC } }] }
 }
 
 // io: api (token Bắp), goc = thư mục sổ quét của Nho. Trả { soNhom, soTin, loi }.
@@ -53,19 +60,19 @@ export async function nhac({ ch, api, goc, now = new Date(), cheDo = 'thu', ngay
     if (!ds.length) continue
     soNhom++
     const kenh = that ? k.id : KENH_DOI
-    const dang = async (content, ids = []) => {
-      const r = await api('POST', `/channels/${kenh}/messages`, { content, allowed_mentions: { parse: [], users: that ? [...new Set(ids)].slice(0, 100) : [] } })
+    const dang = async (tin, ids = []) => {
+      const r = await api('POST', `/channels/${kenh}/messages`, { ...tin, allowed_mentions: { parse: [], users: that ? [...new Set(ids)].slice(0, 100) : [] } })
       if (r.status !== 200) throw new Error(`Discord ${r.status}`)
       soTin++; return r.json.id
     }
     try {
-      await dang(`${that ? '' : `🧪 [THỬ — sẽ đăng ở #${k.ten}, chưa ping ai]\n`}🚨 **NHẮC VIỆC SÁNG ${ngayNgan(homNay)} — #${k.ten}** · ${ds.length} việc cần xử lý ngay`)
+      await dang(tinDau(k, ds.length, { guild: ch.guild, homNay, that }))
       for (const [loai, v] of ds.slice(0, TOI_DA_VIEC)) {
         const msg = await dang(tinViec(loai, v, { guild: ch.guild, homNay }), v.ai_ids ?? [])
         daNhac.push({ msg, chat: kenh, viec: v.id, loai, ngay: homNay })
         ghiDe(fNhac, JSON.stringify(daNhac, null, 2))
       }
-      if (ds.length > TOI_DA_VIEC) await dang(`…và ${ds.length - TOI_DA_VIEC} việc khác đang chờ — hỏi Nho "việc kênh này" để xem đủ.`)
+      if (ds.length > TOI_DA_VIEC) await dang({ embeds: [{ description: `…và **${ds.length - TOI_DA_VIEC}** việc khác đang chờ — hỏi Nho "việc kênh này" để xem đủ.`, color: MAU.kenh, footer: { text: CHAN_NHAC } }] })
     } catch (e) { loi.push(`#${k.ten} (${e?.message ?? e})`); log(`nhac-viec: #${k.ten}: ${e?.message ?? e}`) }
   }
   if (soTin || !loi.length) ghiDe(fLan, JSON.stringify({ ngay: homNay })) // đăng hỏng hết (token/Discord lỗi) → lượt sau thử lại

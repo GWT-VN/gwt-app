@@ -17,7 +17,7 @@ for d in shopee admin tro-ly; do buoc "test $d" zsh -o pipefail -c "cd '$GOC/$d'
 buoc "test repo" zsh -o pipefail -c "node --test tests/*.test.mjs hooks/*.test.mjs mac/cau-hinh.test.mjs 2>&1 | tail -4"
 buoc "cài chay/api" cai chay/api
 buoc "SDK đúng bản khoá" zsh -o pipefail -c "cd chay/api && node -e \"import('@anthropic-ai/claude-agent-sdk').then(m=>{const v=require('./node_modules/@anthropic-ai/claude-agent-sdk/package.json').version;if(typeof m.query!=='function'||v!=='0.3.328')process.exit(1)})\""
-buoc "test chay/api" zsh -o pipefail -c "node --test tests/api-agent.test.mjs tests/so-chi.test.mjs tests/cong-tin.test.mjs tests/gateway.test.mjs tests/quet-kenh.test.mjs tests/nhac-viec.test.mjs tests/mcp-so-nho.test.mjs 2>&1 | tail -4"
+buoc "test chay/api" zsh -o pipefail -c "node --test tests/api-agent.test.mjs tests/so-chi.test.mjs tests/cong-tin.test.mjs tests/gateway.test.mjs tests/quet-kenh.test.mjs tests/nhac-viec.test.mjs tests/mcp-so-nho.test.mjs tests/the-viec.test.mjs 2>&1 | tail -4"
 buoc "quét bí mật/PII toàn cây" zsh -o pipefail -c "git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py"
 if (( $#do )); then print -r -- "ĐỎ: ${(j:, :)do}"; exit 1; fi
 print -r -- "XANH HẾT"
