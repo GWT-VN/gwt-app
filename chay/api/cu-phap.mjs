@@ -58,5 +58,5 @@ export function docCuPhap(m, ngayTin) {
   const ngan = tenViec.length > 60 ? `${tenViec.slice(0, 60).replace(/\s+\S*$/, '')}…` : tenViec
   const chiTiet = [ngan !== tenViec ? tenViec : '', ...con, hanChu && !han ? `Deadline: ${hanChu}` : ''].filter(Boolean).join(' · ')
   return { viec: ngan, chi_tiet: chiTiet, ai: nguoi.map(ten).join(', '), ai_ids: nguoi.map((u) => String(u.id)), han: han?.han ?? '', gio: han?.gio ?? '',
-    tin: m.id, giao_boi: ten(m.author ?? {}), can_xac_nhan: !nguoi.length || (!!hanChu && !han), nguon: 'cu_phap' }
+    tin: m.id, tra_loi_tin: String(m.referenced_message?.id ?? m.message_reference?.message_id ?? ''), giao_boi: ten(m.author ?? {}), can_xac_nhan: !nguoi.length || (!!hanChu && !han), nguon: 'cu_phap' }
 }

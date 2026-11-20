@@ -5,4 +5,4 @@
            "so": { "file": "chay/api/mcp-so-nho.mjs", "env": {} } },
   "cho_phep": ["mcp__kenh__doc_lich_su_kenh", "mcp__kenh__luu_tasklist", "mcp__kenh__ghi_nho",
                "mcp__kenh__tim_tri_thuc", "mcp__kenh__doc_tai_lieu", "mcp__kenh__so_lieu_may",
-               "mcp__so__xem_viec", "mcp__so__xem_ghi_nho", "mcp__so__doc_kenh"] }
+               "mcp__so__xem_viec", "mcp__so__xem_ghi_nho", "mcp__so__xem_can_check", "mcp__so__doc_kenh"] }

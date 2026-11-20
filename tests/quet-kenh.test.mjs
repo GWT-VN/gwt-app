@@ -403,3 +403,33 @@ test('apRaSoat: việc cũ → cần xác nhận (không xoá), bỏ ghi nhớ /
   assert.equal(so.nho.length, 0); assert.deepEqual(so.wiki.map((w) => w.noi_dung), ['b']); assert.equal(so.boi_canh, 'gọn')
   assert.equal(doi.length, 3); assert.equal(so0.viec[0].can_xac_nhan, undefined)
 })
+
+test('cần check: lưu sổ (c1); lượt sau AI chuyển thành việc (tu_check) hoặc đóng (check_dong); không ghi trùng', () => {
+  const o = { tin: new Map([['7', '10'], ['8', '10']]), homNay: '2026-11-20' }
+  let r = apDung(moiSo(), { ...kqRong, can_xem: [{ noi_dung: 'Đã báo khách lỗi đường nước chưa?', nguoi: 'Ngọc Bình', tin: '7' }, { noi_dung: 'Khách hỏi giá lõi', nguoi: '', tin: '8' }] }, o)
+  assert.deepEqual(r.so.check.map((c) => [c.id, c.noi_dung, c.tin]), [['c1', 'Đã báo khách lỗi đường nước chưa?', '10/7'], ['c2', 'Khách hỏi giá lõi', '10/8']])
+  r = apDung(r.so, { ...kqRong, can_xem: [{ noi_dung: 'Khách hỏi giá lõi', nguoi: '', tin: '8' }] }, o)
+  assert.equal(r.so.check.length, 2) // không trùng
+  r = apDung(r.so, { ...kqRong, viec_moi: [{ ai: 'Ngọc Bình', ai_ids: [], viec: 'Gọi báo khách lỗi đường nước', chi_tiet: '', giao_boi: 'Tuyết Trang', han: '', tin: '', can_xac_nhan: false, tu_check: 'c1' }],
+    check_dong: [{ id: 'c2', ly_do: 'Hiền đã trả lời giá' }] }, o)
+  assert.equal(r.so.check.length, 0)
+  assert.equal(r.so.viec[0].tu_check, 'c1')
+  assert.deepEqual(r.bao.check_thanh_viec.map((c) => [c.id, c.viec]), [['c1', 'Gọi báo khách lỗi đường nước']])
+  assert.deepEqual(r.bao.check_dong.map((c) => [c.id, c.ly_do]), [['c2', 'Hiền đã trả lời giá']])
+})
+
+test('cần check → việc bằng cú pháp: chị Trang trả lời vào tin gốc "Task: … @người"', () => {
+  const o = { tin: new Map([['7', '10'], ['9', '10']]), homNay: '2026-11-20' }
+  let r = apDung(moiSo(), { ...kqRong, can_xem: [{ noi_dung: 'Đã báo khách lỗi đường nước chưa?', nguoi: '', tin: '7' }] }, o)
+  r = apDung(r.so, { viec_moi: [{ viec: 'Gọi báo khách', ai: 'Ngọc Bình', ai_ids: [], han: '', tin: '9', tra_loi_tin: '7', giao_boi: 'Tuyết Trang', can_xac_nhan: false, nguon: 'cu_phap' }] }, o)
+  assert.equal(r.so.check.length, 0); assert.equal(r.so.viec[0].tu_check, 'c1')
+})
+
+test('rà soát: bỏ mục cần check đã cũ, đề xuất chuyển thành việc', async () => {
+  const { apRaSoat } = await import('../chay/api/quet-kenh.mjs')
+  const so0 = { dem: 2, viec: [], nho: [], check: [{ id: 'c1', noi_dung: 'Khách hỏi lịch', ngay: '2026-11-15' }, { id: 'c2', noi_dung: 'Xin duyệt báo giá', ngay: '2026-11-14' }] }
+  const { so, doi } = apRaSoat(so0, { viec_cu: [], nho_bo: [], wiki_bo: [], check_bo: [{ id: 'c1', ly_do: 'đã hẹn xong' }], check_de_xuat: [{ id: 'c2', de_xuat: 'chuyển thành việc cho chị Trang' }], boi_canh: '' }, '2026-11-23')
+  assert.deepEqual(so.check.map((c) => c.id), ['c2'])
+  assert.match(doi.join('\n'), /~~Khách hỏi lịch~~ \(đã hẹn xong\)/)
+  assert.match(doi.join('\n'), /Xin duyệt báo giá `từ 14\/11` → đề xuất: chuyển thành việc cho chị Trang/)
+})

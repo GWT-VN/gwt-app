@@ -59,7 +59,7 @@ export function theKenh({ guild, homNay, k, mo = [], xong = [], huy = [], nho = 
   const dong = [...mo.map((v) => dongViec(v, { guild, homNay })), ...xong.map((v) => dongViec(v, { guild, homNay, loai: 'xong' })),
     ...huy.map((v) => dongViec(v, { guild, homNay, loai: 'huy' }))]
   const muc = (ten, ds) => (ds.length ? ['', `**${ten}**`, ...ds] : [])
-  const mota = [...(dong.length ? dong : canXem.length || wiki.length || nho.length ? [] : ['_Không còn việc mở._']), ...muc('Cần xem', canXem), ...muc('Đề xuất wiki', wiki), ...muc('Ghi nhớ', nho)].join('\n').replace(/^\n+/, '')
+  const mota = [...(dong.length ? dong : canXem.length || wiki.length || nho.length ? [] : ['_Không còn việc mở._']), ...muc('Cần check', canXem), ...muc('Đề xuất wiki', wiki), ...muc('Ghi nhớ', nho)].join('\n').replace(/^\n+/, '')
   return [{ title: cat(tieuDe ?? `#${k.ten}`, 256), url: `https://discord.com/channels/${guild}/${k.id}`, color: mau,
     description: cat(mota, 4000), ...(chan ? { footer: { text: cat(chan, 2048) } } : {}) }]
 }
@@ -90,10 +90,12 @@ export function theBaoCao({ guild, tu, den, soKenh, soTin, chi, ketQua, khongMoi
     const lk = (t) => (t ? ` · [tin](${lienKet(guild, t)})` : '')
     const nho = [...b.nho_moi.filter((n) => !n.wiki).map((n) => `${cat(n.noi_dung, 100)}${n.han ? ` (tới ${ngayNgan(n.han)})` : ''}`), ...b.nho_bo.map((n) => `~~${cat(n.noi_dung, 80)}~~ (bỏ)`)]
     const wiki = b.nho_moi.filter((n) => n.wiki).map((n) => `📚 ${cat(n.noi_dung, 100)}${lk(n.tin)}`)
-    const canXem = (b.can_xem ?? []).map((x) => `👀 ${cat(x.noi_dung, 90)}${x.nguoi ? ` - ${cat(x.nguoi, 40)}` : ''}${lk(x.tin)}`)
+    const canXem = [...(b.can_xem ?? []).map((x) => `👀 ${cat(x.noi_dung, 90)}${x.nguoi ? ` - ${cat(x.nguoi, 40)}` : ''}${lk(x.tin)}`),
+      ...(b.check_thanh_viec ?? []).map((x) => `👀 ~~${cat(x.noi_dung, 70)}~~ → thành việc: ${cat(x.viec, 50)}`),
+      ...(b.check_dong ?? []).map((x) => `👀 ~~${cat(x.noi_dung, 70)}~~ \`đã xử lý\``)]
     const mo = [...b.viec_moi, ...b.viec_doi]
     if (!mo.length && !b.viec_xong.length && !b.viec_huy.length && !nho.length && !wiki.length && !canXem.length) continue
-    const dem = [mo.length && `${mo.length} việc`, b.viec_xong.length && `${b.viec_xong.length} xong`, canXem.length && `${canXem.length} cần xem`].filter(Boolean).join(' · ')
+    const dem = [mo.length && `${mo.length} việc`, b.viec_xong.length && `${b.viec_xong.length} xong`, (b.can_xem ?? []).length && `${b.can_xem.length} cần check`].filter(Boolean).join(' · ')
     the.push(...theKenh({ guild, homNay, k, mo, xong: b.viec_xong, huy: b.viec_huy, nho, canXem, wiki, tieuDe: `#${k.ten}${dem ? ` · ${dem}` : ''}`,
       mau: k.quaHan ? MAU.qua_han : mo.length ? MAU.moi : MAU.kenh }))
   }
