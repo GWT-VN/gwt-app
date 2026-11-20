@@ -219,14 +219,20 @@ export async function guiTongKetDiscord(token, noiDung, { kenh = KENH_TONG_KET, 
 }
 
 /** Kết nối thật: role kho_bot_serial (cùng tài khoản DB app của bot), gọi hàm bot_ds_don. */
+// Pool dùng chung (admin/kho/db-app.mjs). Mỗi phút chỉ hỏi dấu vân tay bot_ds_don_dau (~40 byte); danh sách đơn 60 ngày (~22 KB)
+// chỉ tải lại khi dấu đổi — trước 20/11/2026 tải mỗi phút ≈ 32 MB/ngày. Chưa áp hàm dấu → tải mỗi lần như cũ.
 export async function ketNoiThat() {
-  const url = env(join(homedir(), 'Bots', '.secrets', 'kho-bot-serial.env')).KHO_BOT_SERIAL_DB_URL
-  if (!url) throw new Error('Thiếu KHO_BOT_SERIAL_DB_URL')
-  const { default: pg } = await import('../../shopee/node_modules/pg/lib/index.js')
-  const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
+  const { qApp, laThieuHam } = await import('../kho/db-app.mjs')
+  const { taoBoDem } = await import('../kho/bo-dem.mjs')
+  let bd = null, ngay = null
   return async (tuNgay) => {
-    const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect()
-    try { return (await c.query('select * from bot_ds_don($1::date)', [tuNgay])).rows } finally { await c.end() }
+    if (ngay !== tuNgay) {
+      ngay = tuNgay
+      bd = taoBoDem({ tuoiDau: 0, tuoiKhongDau: 0, layDau: async () => {
+        try { return (await qApp('select bot_ds_don_dau($1::date) d', [tuNgay]))[0].d } catch (e) { if (laThieuHam(e)) return null; throw e }
+      } })
+    }
+    return bd.doc('ds', () => qApp('select * from bot_ds_don($1::date)', [tuNgay]))
   }
 }
 

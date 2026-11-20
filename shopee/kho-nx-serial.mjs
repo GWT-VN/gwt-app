@@ -108,18 +108,27 @@ export const NHAN_SU_KIEN = { kho_nhap: 'Nhập kho', kho_xuat: 'Xuất kho', ti
 export { bo as boDauSerial }
 
 // ---------------------------------------------------------------- DB (role kho_bot_serial — chỉ gọi hàm kho_bot_*)
-export async function ketNoiSerial(url) {
-  const { default: pg } = await import('pg')
-  const { cauHinhSsl } = await import('./tri-thuc.mjs')
-  const pool = new pg.Pool({ connectionString: url, ssl: cauHinhSsl().ssl, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true })   // CA gốc Supabase (dùng chung mọi dự án)
-  const q = async (sql, a = []) => (await pool.query(sql, a)).rows
+// `q` = hàm truy vấn có sẵn (pool dùng chung của vòng theo-doi, admin/kho/db-app.mjs) → không tạo pool riêng, dong() không đóng gì.
+export async function ketNoiSerial(url, { q: qChung = null } = {}) {
+  let pool = null
+  if (!qChung) {
+    const { default: pg } = await import('pg')
+    const { cauHinhSsl } = await import('./tri-thuc.mjs')
+    pool = new pg.Pool({ connectionString: url, ssl: cauHinhSsl().ssl, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true })   // CA gốc Supabase (dùng chung mọi dự án)
+  }
+  const q = qChung ?? (async (sql, a = []) => (await pool.query(sql, a)).rows)
   return {
+    // Dấu vân tay (md5 của đúng kết quả dsSerial + lichSu, tính trên DB, ~40 byte). Chưa áp hàm kho_bot_dau_van_tay → null.
+    dauVanTay: async (caTest) => {
+      try { return (await q('select kho_bot_dau_van_tay($1) d', [!!caTest]))[0].d }
+      catch (e) { if (e?.code === '42883' || /does not exist/i.test(String(e?.message))) return null; throw e }
+    },
     dsSerial: async (caTest) => q('select * from kho_bot_ds_serial($1)', [!!caTest]),
     lichSu: async (caTest) => q('select * from kho_bot_lich_su($1, 3000)', [!!caTest]),
     ghi: async (p) => (await q('select kho_bot_ghi($1::jsonb) r', [JSON.stringify(p)]))[0].r,
     xoaTin: async (id) => (await q('select kho_bot_xoa_tin($1) n', [id]))[0].n,
     donTest: async (nhan) => (await q('select kho_bot_don_test($1) n', [nhan]))[0].n,
-    dong: () => pool.end(),
+    dong: async () => { await pool?.end() },
   }
 }
 export const chiMucSerial = (rows) => new Map(rows.map((r) => [r.serial, r]))
