@@ -12,12 +12,12 @@ const TEN = ['bap', 'bo', 'nho', 'dau']
 const bap = JSON.parse(readFileSync(join(GOC, 'bot-settings.json'), 'utf8'))
 // Nhà Marketing-kit giả: bo + dau hình dạng như bản thật (o: mkt/agent-team, @rules lồng nhau).
 const BO_JSON = { ten: 'bo', ten_hien_thi: 'Bơ Marketing', duong_chay: 'phien', model: 'claude-opus-5-5',
-  discord: { state: 'bo', bot_id: '157281944567860839' }, cong_cu_goc: ['WebSearch'],
+  discord: { state: 'bo', bot_id: '1572819445678608394' }, cong_cu_goc: ['WebSearch'],
   mcp: { doc: { o: 'agent-team', file: 'tro-ly/mcp.mjs', env: { TRO_LY_WIKI: '1', TRO_LY_SHOPEE: '1', TRO_LY_TAI_CHINH: '0' } },
          anh: { o: 'mkt', file: 'tools/mcp-anh.mjs' } },
   cho_phep: ['mcp__doc__tim_tri_thuc'] }
 const DAU_JSON = { ten: 'dau', ten_hien_thi: 'Dâu Designer', duong_chay: 'api', model: '',
-  discord: { state: 'dau', bot_id: '157281894100763047' }, cong_cu_anh: { o: 'mkt', file: 'tools/gen_anh/local.py', cong: 8770 } }
+  discord: { state: 'dau', bot_id: '1572818941007630477' }, cong_cu_anh: { o: 'mkt', file: 'tools/gen_anh/local.py', cong: 8770 } }
 function dungMkt() {
   const m = mkdtempSync(join(tmpdir(), 'mkt-'))
   const w = (f, t) => { mkdirSync(dirname(join(m, f)), { recursive: true }); writeFileSync(join(m, f), t) }
@@ -39,6 +39,8 @@ test('agent.json: 4 agent đủ trường; bot_id khớp /^\\d{17,20}$/; bot_id 
     assert.equal(A[t].ten, t)
     assert.ok(A[t].ten_hien_thi && A[t].duong_chay && 'model' in A[t] && A[t].discord.state)
     assert.match(A[t].discord.bot_id, /^\d{17,20}$/)
+    // ID cụt một chữ số vẫn khớp regex (đã gặp 20/11: cả 4 ID thiếu số cuối → tag @bot không gọi được): ngày tạo trong snowflake phải ≥ 2025
+    assert.ok(Number(BigInt(A[t].discord.bot_id) >> 22n) + 1420070400000 >= Date.UTC(2025, 0, 1), `${t}: bot_id ${A[t].discord.bot_id} có vẻ bị cụt số`)
   }
   assert.equal(new Set(TEN.map((t) => A[t].discord.bot_id)).size, 4)
   assert.equal(A.dau.duong_chay, 'api')
