@@ -15,6 +15,8 @@ import { tachTin, chuanTen } from '../../shopee/kho-nx-doc.mjs'
 import { dungDongSo, keHoachLuot, ghepAnh, duongDanAnh, tepKem, duyetTheoTenDaHoc } from './nx-so.mjs'
 import { dongBoSheet, oLink } from './nx-sheet.mjs'
 import { suKienSerial, bieuTuongCoSerial, laTinTinhTrang, chiMucSerial, ketNoiSerial } from '../../shopee/kho-nx-serial.mjs'
+import { taoBoDem, bocDb, demLuuLuong, chotLuuLuong, laLoiHanMuc } from './bo-dem.mjs'
+import { qApp } from './db-app.mjs'
 
 export const KENH_NX = '1484056527173062737'
 export const GUILD = '1484009253831315456'
@@ -55,17 +57,24 @@ export async function docKenh(token, { tuMs, kenh = KENH_NX }) {
 }
 
 // ---------------------------------------------------------------- Supabase (REST, service_role — chỉ GET + rpc đọc ở xem-truoc)
-function sb({ dot3 = false } = {}) {   // dot3 = DB đã có hàm sửa hai chiều (migration wh_sua_hai_chieu)
-  const e = env(join(homedir(), 'Bots', '.secrets', 'admin.env'))
-  if (!e.SUPABASE_URL?.includes('qynpywysgltspmgnhhga') || !e.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Thiếu SUPABASE_URL/KEY (Masterdata) trong admin.env')
+// `thu` = { url, key } chỉ dùng khi thử trên Supabase local; bot thật luôn đọc admin.env.
+export function sb({ dot3 = false, thu = null } = {}) {   // dot3 = DB đã có hàm sửa hai chiều (migration wh_sua_hai_chieu)
+  const e = thu ? { SUPABASE_URL: thu.url, SUPABASE_SERVICE_ROLE_KEY: thu.key } : env(join(homedir(), 'Bots', '.secrets', 'admin.env'))
+  if (!thu && (!e.SUPABASE_URL?.includes('qynpywysgltspmgnhhga') || !e.SUPABASE_SERVICE_ROLE_KEY)) throw new Error('Thiếu SUPABASE_URL/KEY (Masterdata) trong admin.env')
   const h = { apikey: e.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${e.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }
   const goi = async (path, init = {}) => {
     const r = await fetch(`${e.SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { ...h, ...(init.headers ?? {}) } })
     const txt = await r.text()
+    demLuuLuong('masterdata', Buffer.byteLength(txt) + 400)      // + ~400 byte header phản hồi
     if (!r.ok) throw new Error(`Supabase ${r.status}: ${txt.slice(0, 200)}`)
     return txt ? JSON.parse(txt) : null      // 201/204 với Prefer return=minimal: thân rỗng
   }
   return {
+    // Dấu vân tay sổ kho (md5 các bảng bot đọc, tính trên DB — db/kho-nx/dau-van-tay-masterdata.sql). Chưa áp hàm → null.
+    dauVanTay: async () => {
+      try { return await goi('rpc/kho_nx_dau_van_tay', { method: 'POST', body: '{}' }) }
+      catch (e) { if (/PGRST202|Supabase 404/.test(String(e.message))) return null; throw e }
+    },
     tinDaGhi: async () => goi(`wh_master?select=discord_msg_id,source_ts&warehouse=eq.NX&discord_msg_id=not.is.null&order=source_ts.desc&limit=5000`),
     tenGoiDb: async () => goi('wh_alias?select=raw_norm,internal_code'),
     tenMa: async () => goi(`catalog_item?select=${encodeURIComponent('"Mã nội bộ","Tên ngắn gọn (đề xuất)"')}`),
@@ -117,16 +126,32 @@ function sb({ dot3 = false } = {}) {   // dot3 = DB đã có hàm sửa hai chi�
   }
 }
 
+// Bộ đệm Masterdata dùng suốt vòng theo-doi (admin/kho/bo-dem.mjs): đọc lại chỉ khi dấu vân tay đổi; ghi bất kỳ → bỏ đệm.
+export const DOC_MD = ['tenGoiDb', 'tenMa', 'tonNX', 'nhatKyNX', 'choDuyetNX', 'baoCao', 'danhMuc', 'lichSuSua', 'daCoTrongSo', 'conChoDuyet', 'coSuaTay', 'ngayCuaTin']
+export const GHI_MD = ['duyet', 'boQua', 'duyetTuDong', 'sua', 'huy', 'ghiDong', 'xoaDongCuaTin', 'donTest', 'ganAnh', 'hocTen', 'kiemKe']
+function sbDem({ dot3 = false } = {}) {
+  const goc = sb({ dot3 })
+  const c = globalThis.__boDemMD
+  if (!c || c.dot3 !== dot3) globalThis.__boDemMD = { dot3, bd: taoBoDem({ layDau: () => goc.dauVanTay(), tep: join(homedir(), 'Bots', '.state', `bo-dem-masterdata${dot3 ? '-d3' : ''}.bin`) }) }
+  return bocDb(goc, globalThis.__boDemMD.bd, { doc: DOC_MD, ghi: GHI_MD })
+}
+
 // ---------------------------------------------------------------- Serial (DB app GWT, role kho_bot_serial) — Đợt 2
 // Bật bằng kenh/kho-nx.json serial_bat = true (sau khi migration kho_bot_serial đã áp lên DB app + role có mật khẩu).
 const urlSerial = () => env(join(homedir(), 'Bots', '.secrets', 'kho-bot-serial.env')).KHO_BOT_SERIAL_DB_URL
-function moSerial() {
+// Kết nối = pool dùng chung (admin/kho/db-app.mjs, giữ mở suốt vòng); danh sách serial + lịch sử đọc qua bộ đệm dấu vân tay
+// (kho_bot_dau_van_tay — db/kho-serial/dau-van-tay-app.sql). Dấu mới nhất để ở globalThis.__dauSerialApp cho bot ticket dùng.
+function moSerial(caTest) {
   let db = null, cm = null
+  const bds = (globalThis.__boDemSerial ??= {})
   const lay = async () => {
-    if (!db) { const u = urlSerial(); if (!u) throw new Error('Thiếu KHO_BOT_SERIAL_DB_URL (~/Bots/.secrets/kho-bot-serial.env)'); db = await ketNoiSerial(u) }
-    return db
+    if (db) return db
+    const goc = await ketNoiSerial(null, { q: qApp })
+    const bd = (bds[!!caTest] ??= taoBoDem({ layDau: async () => (globalThis.__dauSerialApp = await goc.dauVanTay(!!caTest)),
+      tep: join(homedir(), 'Bots', '.state', `bo-dem-serial${caTest ? '-test' : ''}.bin`) }))
+    return (db = bocDb(goc, bd, { doc: ['dsSerial', 'lichSu'], ghi: ['ghi', 'xoaTin', 'donTest'] }))
   }
-  return { lay, chiMuc: async (caTest) => (cm ??= chiMucSerial(await (await lay()).dsSerial(caTest))), dong: async () => db?.dong() }
+  return { lay, chiMuc: async (c) => (cm ??= chiMucSerial(await (await lay()).dsSerial(c))), dong: async () => {} }   // pool chung: không đóng
 }
 
 // ---------------------------------------------------------------- Google Drive — ảnh kèm tin kho
@@ -256,17 +281,27 @@ async function bieuTuong(token, id, them, bo, kenh = KENH_NX) {
   if (them) { const r = await fetch(u(them), { method: 'PUT', headers: h }); if (!r.ok && r.status !== 204) throw new Error(`thả ${them} lỗi ${r.status}`) }
 }
 
+const NGHI_HAN_MUC_MS = 30 * 60e3
+const CANH_BAO_MB_NGAY = 100                           // ~3 GB/tháng = 60% hạn mức egress Free → báo động trong log
+/** Mỗi giờ ghi một dòng log lưu lượng DB (KB theo nguồn, số lần hỏi dấu / tải / dùng đệm). moiMs = 0 → ghi ngay (lúc thoát). */
+function logLuuLuong(moiMs = 3600e3) {
+  const r = chotLuuLuong(moiMs)
+  if (!r || !r.tong_kb) return
+  const bd = { masterdata: globalThis.__boDemMD?.bd.thongKe(), serial: Object.fromEntries(Object.entries(globalThis.__boDemSerial ?? {}).map(([k, v]) => [k, v.thongKe()])) }
+  console.log(new Date().toISOString(), r.uoc_mb_ngay > CANH_BAO_MB_NGAY ? `CẢNH BÁO lưu lượng DB cao (> ${CANH_BAO_MB_NGAY} MB/ngày):` : 'lưu lượng DB:', JSON.stringify({ ...r, bo_dem: bd }))
+}
+
 async function chay({ tu }) {
   const token = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
   if (!token) throw new Error('Thiếu token Discord của Bắp')
-  const ch = cauHinhNX(), db = sb({ dot3: ch.dot3 }), api = await sheets()
+  const ch = cauHinhNX(), db = sbDem({ dot3: ch.dot3 }), api = await sheets()
   let tt = docTT()
   // Lần đầu, hoặc vừa đổi kênh (test ↔ thật): mốc mới = lúc này — chỉ ghi tin MỚI, không quét lại tin cũ của kênh.
   if (!tt || (tt.kenh ?? KENH_NX) !== ch.kenh) tt = { kenh: ch.kenh, che_do: ch.cheDo, bat_dau: new Date().toISOString(), tin: {} }
   if (tu) tt.bat_dau = new Date(`${tu}T00:00:00+07:00`).toISOString()      // ghi bù có chủ đích
   // Vừa bật serial: tin "không phải phiếu" xử lý trước đó (chưa biết đọc tin tình trạng máy) → đọc lại một lần.
   if (ch.serialBat) for (const [id, v] of Object.entries(tt.tin)) if (v.la_phieu === false && !v.serial_v) delete tt.tin[id]
-  const sr = ch.serialBat ? moSerial() : null
+  const sr = ch.serialBat ? moSerial(!!ch.testBatch) : null
   const kq = { moi: 0, sua: 0, xoa: 0, dong: 0, len_xanh: 0, hoc_ten: 0, loi: [] }
 
   // 1) Học tên gọi đã soát (cột "Mã đúng" ở tab Ghép tên gọi) → wh_alias.
@@ -471,6 +506,8 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
       try {
         while (Date.now() < den) {
           const t0 = Date.now()
+          // Đang nghỉ vì hạn mức (Supabase 402 / 429): không gọi gì, chờ hết giờ nghỉ.
+          if (Date.now() < (globalThis.__nghiDen ?? 0)) { await new Promise((ok) => setTimeout(ok, Math.min(moi, den - Date.now()))); continue }
           try {
             const r = JSON.parse(await chay({}))
             luot++
@@ -481,7 +518,9 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 const { cauHinhTicket, chayTicket, ketNoiTicket } = await import('../ticket/tk-chay.mjs')
                 const chT = cauHinhTicket()
                 if (chT.bat) {
-                  if (!globalThis.__ketNoiTk || Date.now() - globalThis.__ketNoiTk.luc > 30 * 60e3) globalThis.__ketNoiTk = { ...(await ketNoiTicket(chT)), luc: Date.now() }
+                  // Nạp lại danh sách serial của bot ticket (~230 KB) khi dấu vân tay serial đổi (tối đa 6 giờ/lần); chưa có dấu → 30 phút như cũ.
+                  const dauS = globalThis.__dauSerialApp, tk = globalThis.__ketNoiTk
+                  if (!tk || Date.now() - tk.luc > (dauS ? 6 * 3600e3 : 30 * 60e3) || (dauS && tk.dau !== dauS)) globalThis.__ketNoiTk = { ...(await ketNoiTicket(chT)), luc: Date.now(), dau: dauS }
                   const t = await chayTicket({ token: env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN, ...globalThis.__ketNoiTk, ch: chT })
                   if (t.thu_tra_loi || t.loi.length) console.log(new Date().toISOString(), 'ticket:', JSON.stringify(t))
                 }
@@ -516,6 +555,28 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 globalThis.__ghiSheetLoi = loi
               }
             }
+            // Đơn Hannah Olala: file HO → báo Discord + ghi sổ Sales (admin/sales/hannah.mjs) — theo khung giờ gio_quet (mặc định 9h, 11h, 15h, 17h
+            // giờ VN, mỗi khung một lượt; lượt lỗi → thử lại sau ~10 phút trong cùng khung), bật bằng kenh/hannah.json bat.
+            if (Date.now() - (globalThis.__hannahLuc ?? 0) > 10 * 60e3) {
+              try {
+                const H = await import('../sales/hannah.mjs')
+                const chH = H.cauHinhHannah()
+                const luotH = chH.bat ? H.denLuot(chH) : null
+                if (luotH) {
+                  globalThis.__hannahLuc = Date.now()
+                  const G = await import('../sales/ghi-sheet.mjs')
+                  globalThis.__hannahIo ??= await H.ioThat(await G.sheetsApi())
+                  const tokenH = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
+                  const h = await H.chayHannah({ ch: chH, io: globalThis.__hannahIo, gui: G.guiDiscordKenh(tokenH, chH.kenh_bao), luot: luotH })
+                  if (h.bao.length || h.ghi.length || h.dien_ma.length || h.cap_nhat.length || h.canh_bao.length || h.loi.length) console.log(new Date().toISOString(), 'Hannah:', JSON.stringify(h))
+                }
+                globalThis.__hannahLoi = null
+              } catch (e) {
+                const loi = String(e?.message ?? e).slice(0, 200)
+                if (loi !== globalThis.__hannahLoi) console.error(new Date().toISOString(), 'lỗi Hannah:', loi)
+                globalThis.__hannahLoi = loi
+              }
+            }
             // Sheet lỗi CTS20 ↔ ticket CSKH (admin/ticket/sheet-cts20.mjs) — mỗi ~10 phút, bật bằng kenh/ticket-sheet-cts20.json bat.
             if (Date.now() - (globalThis.__cts20Luc ?? 0) > 55e3) {
               globalThis.__cts20Luc = Date.now()
@@ -537,12 +598,19 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
             }
             const coViec = r.moi || r.sua || r.xoa || r.len_xanh || r.loi.length || r.sheet.ghi?.length || r.sheet.loi.length
             if (coViec) console.log(new Date().toISOString(), JSON.stringify(r))
-          } catch (e) { console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300)) }
+          } catch (e) {
+            console.error(new Date().toISOString(), 'lỗi lượt:', String(e?.message ?? e).slice(0, 300))
+            if (laLoiHanMuc(e)) {                            // 20/11/2026: bị khoá 402 mà vẫn gọi lại mỗi 20 giây → nay nghỉ 30 phút
+              globalThis.__nghiDen = Date.now() + NGHI_HAN_MUC_MS
+              console.error(new Date().toISOString(), `HẠN MỨC: nghỉ ${NGHI_HAN_MUC_MS / 60e3} phút, không gọi DB/Discord`)
+            }
+          }
+          logLuuLuong()
           const nghi = moi - (Date.now() - t0)
           if (Date.now() + Math.max(nghi, 0) >= den) break
           if (nghi > 0) await new Promise((ok) => setTimeout(ok, nghi))
         }
-      } finally { try { (await import('node:fs')).unlinkSync(khoa) } catch {} }
+      } finally { logLuuLuong(0); try { (await import('node:fs')).unlinkSync(khoa) } catch {} }
       return `${new Date().toISOString()} theo-doi xong ${luot} lượt`
     },
     'don-test': async () => {

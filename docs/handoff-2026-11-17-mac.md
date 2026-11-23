@@ -1,5 +1,9 @@
 # Handoff 2026-11-17 — làm tiếp từ máy Mac cá nhân
 
+> ⚠️ **Lỗi thời một phần (23/11/2026):** viết TRƯỚC khi tách repo. Chỗ nào ghi `gwt-discord-bot` (clone, `~/Bots/gwt-discord-bot`)
+> thì dùng `GWT-VN/GWT-Agent-Team` / thư mục `~/Bots/GWT-Agent-Team` — repo cũ đã gộp vào đây và archive. Đọc mục
+> "Repo cũ đã NGỪNG" trong [`README.md`](../README.md) trước, nhất là bẫy lịch launchd trùng tên trên Mac mini.
+
 Viết cho phiên Claude Code mở trên **máy Mac cá nhân của chủ dự án** (không phải Mac mini chạy bot). Mac mini
 (`gwtai@bella-mac-mini.tail0de2dd.ts.net`, Tailscale) là máy CHẠY bot; máy này chỉ để sửa code và điều khiển Mac mini.
 

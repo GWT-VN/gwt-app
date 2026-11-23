@@ -698,7 +698,8 @@ export async function ketNoiCts20() {
   if (!url) throw new Error('Thiếu KHO_BOT_SERIAL_DB_URL')
   const { default: pg } = await import('../../shopee/node_modules/pg/lib/index.js')
   const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
-  const q = async (sql, a) => { const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect(); try { return (await c.query(sql, a)).rows } finally { await c.end() } }
+  const { qApp } = await import('../kho/db-app.mjs')
+  const q = (sql, a) => qApp(sql, a)                     // pool dùng chung (đọc); ghi vẫn mở kết nối riêng để chạy trong giao dịch
   return {
     // co = có hàm bản 1; v2 = đã áp bot-dong-bo-cts20-v2.sql (nối ±7 ngày, so ghi chú chuẩn hoá) — chỉ khi đó bot mới cho tạo ticket.
     // v3 = bot_dong_bo_cts20_phien_ban() ≥ 3 (bot-dong-bo-cts20-v3.sql: ghi chú có ngày → created_at đúng ngày).

@@ -153,7 +153,8 @@ export async function ketNoiTicket(ch = cauHinhTicket()) {
   const url = env(join(homedir(), 'Bots', '.secrets', 'kho-bot-serial.env')).KHO_BOT_SERIAL_DB_URL
   const { default: pg } = await import('../../shopee/node_modules/pg/lib/index.js')
   const { cauHinhSsl } = await import('../../shopee/tri-thuc.mjs')
-  const q = async (sql, a) => { const c = new pg.Client({ connectionString: url, ssl: cauHinhSsl().ssl, connectionTimeoutMillis: 15_000, query_timeout: 30_000, keepAlive: true }); await c.connect(); try { return (await c.query(sql, a)).rows } finally { await c.end() } }
+  const { qApp } = await import('../kho/db-app.mjs')
+  const q = (sql, a) => qApp(sql, a)                     // pool dùng chung — không mở kết nối mới mỗi câu
   const tra = async (sdt, serials, ma) => (await q('select bot_tra_ticket($1, $2, $3) r', [sdt, serials, ma]))[0].r
   const chiMuc = new Map((await q('select serial, internal_code from kho_bot_ds_serial(false)', [])).map((r) => [r.serial, r]))
   let sheet = null
