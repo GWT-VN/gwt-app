@@ -3,7 +3,7 @@
 Tên hiển thị đổi ở Discord Developer Portal (Bot → Username), không cần sửa cấu hình: bot nhận @ theo ID. Nhớ sửa dòng
 "Tên bạn là" trong `CLAUDE.md` rồi khởi động lại bot.
 
-Repo: `GWT-VN/gwt-discord-bot` (private). Thiết kế đầy đủ: repo GWT-ERP nhánh `docs/discord-bot-erp-api`,
+Repo: `GWT-VN/GWT-Agent-Team` (private; `gwt-discord-bot` cũ đã gộp vào đây và archive 23/11/2026, xem README). Thiết kế đầy đủ: repo GWT-ERP nhánh `docs/discord-bot-erp-api`,
 `docs/superpowers/specs/2026-09-30-bot-discord-erp-api-design.md` (§9, §10; quyết định đã chốt ở §13.1).
 Cấu hình hiện tại = **GĐ0**: bot đọc kho tri thức chatbot ERP + Wiki ERP (bản sao chỉ đọc, xem cuối file) + khuyến mại
 + tìm web; không gọi ERP, không ghi gì.
