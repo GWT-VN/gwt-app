@@ -32,7 +32,7 @@ const SO_POU = () => [TD_SO,
   dongSo('261113-U001', '', 46339, 'HANNAH', 'Khách Hai (nhập tay)', '0900000003', 'CTD50NG', 'Đang giao'),
   dongSo('261113-U002', '', 46339, 'HANNAH', 'Khách Một (nhập tay)', '0900000002', 'CTD50NG', 'Đang giao'),
   dongSo('261116-U001', 'HO1000004', 46342, 'HANNAH', 'Khách Ba', '0900000004', 'CTS20NG', 'Đang giao'),
-  dongSo('261118-U001', '', 46344, '', 'Khách khác', '0912345678', 'CTD50NG', 'Mới'),
+  dongSo('261118-U001', '', 46344, '', 'Khách khác', '0900000005', 'CTD50NG', 'Mới'),
 ]
 
 function ioGia(so) {
