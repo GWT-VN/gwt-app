@@ -1,0 +1,8 @@
+{
+  "_help": "Bot kho HCM (admin/kho/hcm-chay.mjs, launchd lượt): đọc báo cáo nhập-xuất-tồn Eton CCP → sổ wh_master (warehouse HCM) → tin thông báo mỗi chứng từ. che_do 'test': gửi tin vào kenh_test. che_do 'that': gửi vào kenh_that (#kho-eton; để trống thì bot báo lỗi cấu hình, chưa chạy). bat_dau: chỉ báo tin cho chứng từ có ngày >= ngày này (ghi sổ thì vẫn ghi cả cửa sổ lui_ngay). lui_ngay: mỗi lượt đọc lại từ N ngày trước tới hôm nay. Nạp lịch sử: node admin/kho/hcm-chay.mjs nap-cu --tu YYYY-MM-DD (không gửi tin). Đăng nhập lại CCP: node admin/kho/hcm-chay.mjs dang-nhap.",
+  "che_do": "test",
+  "kenh_test": "1566765911690575983",
+  "kenh_that": "",
+  "bat_dau": "2026-11-25T00:00:00+07:00",
+  "lui_ngay": 7
+}
