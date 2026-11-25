@@ -167,6 +167,18 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.bap.khohcm",
+   "dot": 4,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh khohcm( |$)",
+    "hcm-chay\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.bap.watchdog",
    "dot": 5,
    "ghi": true,
