@@ -64,15 +64,15 @@ export function dongSo(x, ghep, { luc }) {
   return { dong, canh_bao }
 }
 
-/** Cùng khoá Eton → cộng ActualQty, giữ dòng đầu. */
+/** Cùng khoá Eton → cộng ActualQty, giữ dòng đầu. Trả {items, trung: [khoá bị gộp]} để lượt ghi cảnh báo. */
 export function gopTrungKhoa(items) {
-  const m = new Map()
+  const m = new Map(), trung = new Set()
   for (const it of items) {
     const k = khoaEton(it)
-    if (m.has(k)) m.get(k).ActualQty += it.ActualQty
+    if (m.has(k)) { m.get(k).ActualQty += it.ActualQty; trung.add(k) }
     else m.set(k, { ...it })
   }
-  return [...m.values()]
+  return { items: [...m.values()], trung: [...trung] }
 }
 
 const GIOI_HAN = 1900
@@ -106,6 +106,7 @@ export function tinThongBao(dongs, tenMa) {
 const NHAN_DANG_NHAP = 'Kho HCM: CCP hết phiên. Mở VNC Mac mini (user gwtai), chạy `node admin/kho/hcm-chay.mjs dang-nhap`, đăng nhập, đóng cửa sổ.'
 const NHAN_LOI = {
   eton_loi: 'Kho HCM: Eton lỗi', bi_chan: 'Kho HCM: URL bị chặn, có thể Eton đổi giao diện', ghi_loi: 'Kho HCM: ghi sổ/Discord lỗi',
+  cau_hinh: 'Kho HCM: lỗi cấu hình',
 }
 
 /** Chống lặp báo lỗi. luc chỉ để ghi mốc mở lỗi (mặc định giờ hiện tại). */

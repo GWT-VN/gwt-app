@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { choPhep, mocNgay, kiemTrang, LoiDangNhap, LoiEton } from './hcm-doc.mjs'
+import { choPhep, mocNgay, kiemTrang, ketUrl, gioiHan, LoiDangNhap, LoiEton } from './hcm-doc.mjs'
 
 test('choPhep: whitelist fail-closed', () => {
   const ok = [['GET', 'https://ccp.eton.vn/Product/CreateSingle'], ['OPTIONS', 'https://ccp.eton.vn/x'],
@@ -23,4 +23,18 @@ test('kiemTrang', () => {
   assert.throws(() => kiemTrang('{}'), LoiEton)
   assert.throws(() => kiemTrang('{"HasError":true,"ErrorMessages":["x"],"Items":[]}'), LoiEton)
   assert.deepEqual(kiemTrang('{"Items":[1],"TotalPages":1}').Items, [1])
+})
+
+test('ketUrl: trang báo cáo ok, login idp đăng nhập, bước chuyển OIDC chờ tiếp', () => {
+  assert.equal(ketUrl('https://ccp.eton.vn/Report/ReportInventoryInboundAndOutbound'), 'ok')
+  assert.equal(ketUrl('https://ccp.eton.vn/Report/ReportInventoryInboundAndOutbound?x=1'), 'ok')
+  assert.equal(ketUrl('https://idp.eton.vn/login?signin=x'), 'dang_nhap')
+  assert.equal(ketUrl('https://idp.eton.vn/connect/authorize/callback?client_id=a'), null)
+  assert.equal(ketUrl('https://idp.eton.vn/connect/authorize?client_id=a'), null)
+  assert.equal(ketUrl('https://ccp.eton.vn/signin-oidc'), null)
+})
+
+test('gioiHan: treo → LoiEton; xong kịp → giá trị', async () => {
+  await assert.rejects(gioiHan(new Promise(() => {}), 20, 'treo'), (e) => e instanceof LoiEton && e.message === 'treo')
+  assert.equal(await gioiHan(Promise.resolve(7), 1000, 'x'), 7)
 })

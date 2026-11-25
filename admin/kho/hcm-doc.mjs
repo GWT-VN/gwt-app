@@ -1,5 +1,7 @@
 // Bộ đọc CCP Eton (kho HCM) — CHỈ ĐỌC. Trang CCP có nút tạo/huỷ đơn thật, nên an toàn nằm ở đây:
 // mọi request tới eton.vn đi qua `choPhep` (danh sách trắng, fail-closed); file này không thao tác bấm nút nào.
+// WebSocket (SignalR sau /reportHub/negotiate) KHÔNG đi qua ctx.route: hub chỉ đẩy xuống (push-only),
+// không code trang nào gọi hub method, nên không có đường ghi qua đó.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -25,6 +27,20 @@ export function choPhep(method, url) {
 
 export class LoiDangNhap extends Error { constructor(m) { super(m); this.name = 'LoiDangNhap' } }
 export class LoiEton extends Error { constructor(m) { super(m); this.name = 'LoiEton' } }
+
+/** URL sau goto: 'ok' = trang báo cáo, 'dang_nhap' = trang login idp, null = đang chuyển (authorize, form_post…) → chờ tiếp. */
+export function ketUrl(href) {
+  const u = new URL(href)
+  if (u.origin + u.pathname === TRANG_BAO_CAO) return 'ok'
+  if (u.hostname === 'idp.eton.vn' && /login/i.test(u.pathname)) return 'dang_nhap'
+  return null
+}
+
+/** Promise p hoặc LoiEton sau ms (treo → lỗi, launchd mới chạy được lượt sau). */
+export function gioiHan(p, ms, nhan) {
+  let t
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new LoiEton(nhan)), ms) })]).finally(() => clearTimeout(t))
+}
 
 /** 'YYYY-MM-DD' 00:00 giờ VN (UTC+7) dạng ISO UTC. */
 export const mocNgay = (ngay) => new Date(Date.parse(`${ngay}T00:00:00.000Z`) - 7 * 3600e3).toISOString()
@@ -53,20 +69,24 @@ export function kiemTrang(text) {
 
 /** Đọc báo cáo nhập-xuất-tồn của CCP từ ngày `tu` tới `den` (giờ VN, gồm cả 2 đầu) → mảng Items. */
 export async function docNhapXuat(page, { tu, den }) {
+  // Cookie CCP chỉ sống trong phiên → mỗi lần mở đi ccp → idp authorize → form_post tự submit → ccp/signin-oidc; goto có thể xong giữa chừng.
   await page.goto(TRANG_BAO_CAO)
-  if (new URL(page.url()).hostname === 'idp.eton.vn') throw new LoiDangNhap('CCP Eton đòi đăng nhập lại')
+  try { await page.waitForURL((u) => ketUrl(u.href) !== null, { timeout: 30e3 }) } catch {
+    throw new LoiEton(`CCP không về trang báo cáo sau 30 s (đang ở ${new URL(page.url()).origin}${new URL(page.url()).pathname})`)
+  }
+  if (ketUrl(page.url()) === 'dang_nhap') throw new LoiDangNhap('CCP Eton đòi đăng nhập lại')
   const tuIso = mocNgay(tu)
   const denIso = new Date(Date.parse(mocNgay(den)) + 86400e3 - 1000).toISOString()   // 23:59:59 giờ VN
   const items = []
   for (let trang = 1, tong = 1; trang <= tong; trang++) {
-    const text = await page.evaluate(async (b) => {
+    const text = await gioiHan(page.evaluate(async (b) => {
       const r = await fetch('/Report/GetReportInventoryInboundAndOutbound', {
-        method: 'POST', credentials: 'include',
+        method: 'POST', credentials: 'include', signal: AbortSignal.timeout(60e3),
         headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' },
         body: new URLSearchParams(b).toString(),
       })
       return r.text()
-    }, { FromDate: tuIso, ToDate: denIso, SearchContent: '', WarehouseId: '-1', TransDesc: '', ObjectType: '', PageIndex: String(trang), RecordsPerPage: '1000' })
+    }, { FromDate: tuIso, ToDate: denIso, SearchContent: '', WarehouseId: '-1', TransDesc: '', ObjectType: '', PageIndex: String(trang), RecordsPerPage: '1000' }), 120e3, `CCP treo khi đọc trang ${trang}`)
     const j = kiemTrang(text)
     items.push(...j.Items)
     tong = j.TotalPages ?? 1

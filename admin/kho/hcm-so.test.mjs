@@ -58,8 +58,10 @@ test('dongSo: xuất có mã, điều chỉnh âm, tình trạng lạ', () => {
 })
 
 test('gopTrungKhoa', () => {
-  const r = gopTrungKhoa([item({ ActualQty: -1 }), item({ ActualQty: -2 })])
-  assert.equal(r.length, 1); assert.equal(r[0].ActualQty, -3)
+  const r = gopTrungKhoa([item({ ActualQty: -1 }), item({ ActualQty: -2 }), item({ Sku: 'KHAC' })])
+  assert.equal(r.items.length, 2); assert.equal(r.items[0].ActualQty, -3)
+  assert.deepEqual(r.trung, [khoaEton(item())])
+  assert.deepEqual(gopTrungKhoa([item()]).trung, [])
 })
 
 test('tinThongBao: một tin mỗi chứng từ, ⏳ và tình trạng', () => {

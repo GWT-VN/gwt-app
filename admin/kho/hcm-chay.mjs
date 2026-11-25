@@ -13,6 +13,7 @@ import { demLuuLuong } from './bo-dem.mjs'
 export const TRANG_THAI = join(homedir(), 'Bots', 'logs', 'khohcm-trang-thai.json')
 const env = (f) => (existsSync(f) ? Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^"|"$/g, '')])) : {})
 const ngayVN = (d = new Date()) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10)
+const tom = (e, n = 200) => String(e?.message ?? e).slice(0, n)
 const luiNgay = (ngay, n) => new Date(Date.parse(`${ngay}T00:00:00Z`) - n * 86400e3).toISOString().slice(0, 10)
 
 export function docTrangThai(file = TRANG_THAI) {
@@ -24,7 +25,11 @@ export function ghiTrangThai(tt, file = TRANG_THAI) {
   writeFileSync(tam, JSON.stringify(tt, null, 1)); renameSync(tam, file)
 }
 
-/** Đọc + ghi sổ phần chung của lượt thường và nap-cu. Ném {loai, ...} qua trả về, không ném. */
+/**
+ * Đọc + ghi sổ phần chung của lượt thường và nap-cu. Lỗi trả về {loi}, không ném.
+ * Ghi lô lỗi (1 dòng độc: trigger WHE01 serial, FK…) → ghi lại từng dòng; dòng vẫn lỗi bỏ qua, nằm ở loiGhi,
+ * và bị loại khỏi `dongs` (không báo tin) — lượt sau daCo không thấy nên thử lại.
+ */
 async function docVaGhi({ doc, db, tu, den, luc }) {
   let items
   try { items = await doc({ tu, den }) } catch (e) {
@@ -34,15 +39,25 @@ async function docVaGhi({ doc, db, tu, den, luc }) {
     const [catalog, aliasSp, whAlias] = await Promise.all([db.danhMuc(), db.aliasSp(), db.whAlias()])
     const ghep = taoGhepMa({ catalog, aliasSp, whAlias })
     const canh_bao = [], dongs = []
-    for (const it of gopTrungKhoa(items)) {
+    const g = gopTrungKhoa(items)
+    if (g.trung.length) canh_bao.push(`Eton trùng khoá, đã gộp qty (${g.trung.length}): ${g.trung.slice(0, 3).join(', ')}`)
+    for (const it of g.items) {
       const r = dongSo(it, ghep, { luc }); dongs.push(r.dong); if (r.canh_bao) canh_bao.push(r.canh_bao)
     }
     const co = await db.daCo(dongs.map((d) => d.eton_key))
-    const moi = dongs.filter((d) => !co.has(d.eton_key))
-    if (moi.length) await db.ghi(moi)
+    let moi = dongs.filter((d) => !co.has(d.eton_key))
+    const hong = []
+    if (moi.length) {
+      try { await db.ghi(moi) } catch {
+        for (const d of moi) try { await db.ghi([d]) } catch (e) { hong.push([d.eton_key, tom(e, 80)]) }
+      }
+    }
+    const boQua = new Set(hong.map(([k]) => k))
+    moi = moi.filter((d) => !boQua.has(d.eton_key))
     const tenMa = new Map(catalog.map((c) => [c['Mã nội bộ'], c['Tên ngắn gọn (đề xuất)']]))
-    return { dongs, moi, canh_bao, tenMa }
-  } catch (e) { return { loi: { loai: 'ghi_loi', chi_tiet: String(e?.message ?? e).slice(0, 200) } } }
+    const loiGhi = hong.length ? { loai: 'ghi_loi', chi_tiet: `bỏ qua ${hong.length} dòng: ${hong.map(([k, m]) => `${k}: ${m}`).join(' ; ')}`.slice(0, 300) } : null
+    return { dongs: dongs.filter((d) => !boQua.has(d.eton_key)), moi, canh_bao, tenMa, loiGhi }
+  } catch (e) { return { loi: { loai: 'ghi_loi', chi_tiet: tom(e) } } }
 }
 
 /**
@@ -54,7 +69,8 @@ export async function chayLuot({ doc, db, gui, dm, ch, tt, homNay, biChan = [], 
   tt = { ...tt, tin: { ...(tt?.tin ?? {}) } }
   const kq = { moi: 0, tin: 0, canh_bao: [], loi: null }
   const r = await docVaGhi({ doc, db, tu: luiNgay(homNay, ch.lui_ngay ?? 7), den: homNay, luc })
-  if (r.loi) kq.loi = r.loi
+  const chan = [...new Set(biChan)].slice(0, 3).join(' ')
+  if (r.loi) kq.loi = chan ? { ...r.loi, chi_tiet: `${r.loi.chi_tiet} | bị chặn: ${chan}` } : r.loi
   else {
     kq.moi = r.moi.length; kq.canh_bao = r.canh_bao
     const mocTin = String(ch.bat_dau).slice(0, 10)
@@ -63,8 +79,9 @@ export async function chayLuot({ doc, db, gui, dm, ch, tt, homNay, biChan = [], 
       for (const t of tinThongBao(can, r.tenMa)) {
         tt.tin[t.chung_tu] = await gui(ch.kenh, t.noi_dung) ?? true; kq.tin++
       }
-    } catch (e) { kq.loi = { loai: 'ghi_loi', chi_tiet: String(e?.message ?? e).slice(0, 200) } }
-    if (!kq.loi && biChan.length) kq.loi = { loai: 'bi_chan', chi_tiet: [...new Set(biChan)].slice(0, 3).join(' ') }
+    } catch (e) { kq.loi = { loai: 'ghi_loi', chi_tiet: tom(e) } }
+    if (!kq.loi && r.loiGhi) kq.loi = r.loiGhi
+    if (!kq.loi && chan) kq.loi = { loai: 'bi_chan', chi_tiet: chan }
   }
   const q = quyetBaoLoi(tt, { loi: kq.loi }, luc)
   tt = { ...tt, ...q.trangThai }
@@ -72,7 +89,7 @@ export async function chayLuot({ doc, db, gui, dm, ch, tt, homNay, biChan = [], 
   return { tt, ket_qua: kq }
 }
 
-/** nap-cu: ghi sổ tu..homNay, không gửi tin; mọi chứng từ đọc được vào tt.tin (đã báo). Trả {tt, tong:{mã→qty có dấu}, loi}. */
+/** nap-cu: ghi sổ tu..homNay, không gửi tin; mọi chứng từ ghi được vào tt.tin (đã báo). Trả {tt, tong:{mã→qty có dấu}, loi} (loi = dòng bị bỏ qua, nếu có). */
 export async function napCu({ doc, db, tt, tu, homNay, luc = new Date().toISOString() }) {
   const r = await docVaGhi({ doc, db, tu, den: homNay, luc })
   if (r.loi) return { tt, tong: {}, loi: r.loi }
@@ -82,7 +99,7 @@ export async function napCu({ doc, db, tt, tu, homNay, luc = new Date().toISOStr
     const ma = d.internal_code ?? `(chưa mã) ${d.raw_name}`
     tong[ma] = (tong[ma] ?? 0) + (d.loai === 'Xuất' ? -d.qty : d.qty)   // quy ước wh__qty_dau
   }
-  return { tt: { ...tt, tin }, tong, loi: null }
+  return { tt: { ...tt, tin }, tong, loi: r.loiGhi }
 }
 
 const loc = (v) => `"${String(v).replace(/[\\"]/g, '\\$&')}"`
@@ -115,6 +132,13 @@ export function dbHcm(e) {
   }
 }
 
+/** Lỗi trước khi chạy được lượt (cấu hình, env Supabase…): báo DM 1 lần (mo.cau_hinh), lượt sạch kế tiếp tự xoá + báo chạy lại. */
+export async function baoLoiCauHinh({ tt, dm, e, luc = new Date().toISOString() }) {
+  const q = quyetBaoLoi(tt, { loi: { loai: 'cau_hinh', chi_tiet: tom(e) } }, luc)
+  if (q.nhan) await dm(q.nhan)
+  return { ...tt, ...q.trangThai }
+}
+
 export function cauHinhHcm(file = fileURLToPath(new URL('../../kenh/kho-hcm.json', import.meta.url))) {
   const c = JSON.parse(readFileSync(file, 'utf8'))
   const kenh = c.che_do === 'that' ? c.kenh_that : c.kenh_test
@@ -131,6 +155,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const admin = env(join(homedir(), 'Bots', '.secrets', 'admin.env'))
   const token = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
   const dm = (t) => dmDung(t, { env: { DISCORD_BOT_TOKEN: token, DUNG_USER_ID: admin.DUNG_USER_ID } })
+  if (lenh === 'luot' && (!token || !admin.DUNG_USER_ID)) {
+    console.error('Thiếu DISCORD_BOT_TOKEN (~/.claude/channels/discord/.env) hoặc DUNG_USER_ID (admin.env): không gửi tin/DM được, dừng.')
+    process.exit(1)
+  }
   try {
     if (lenh === 'dang-nhap') {
       const { ctx } = await moTrinhDuyet({ coGiaoDien: true })
@@ -151,13 +179,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           if (!/^\d{4}-\d{2}-\d{2}$/.test(tu ?? '')) throw new Error('nap-cu cần --tu YYYY-MM-DD')
           const r = await napCu({ doc, db, tt, tu, homNay })
           if (r.loi) { console.error(`nap-cu lỗi ${r.loi.loai}: ${r.loi.chi_tiet}`); process.exitCode = 1 }
-          else {
-            ghiTrangThai(r.tt)
+          ghiTrangThai(r.tt)   // lỗi đọc: tt không đổi; dòng bị bỏ qua: chứng từ đã ghi vẫn vào tt.tin
+          if (Object.keys(r.tong).length) {
             console.log(`Tổng qty có dấu theo mã (${tu} → ${homNay}):`)
             for (const [ma, q] of Object.entries(r.tong).sort()) console.log(`${ma}\t${q}`)
           }
         }
       } finally { if (tr) await tr.dong() }
     } else console.error('Dùng: luot | dang-nhap | nap-cu --tu YYYY-MM-DD')
-  } catch (e) { console.error(String(e?.message ?? e)); process.exitCode = 1 }
+  } catch (e) {
+    console.error(String(e?.message ?? e)); process.exitCode = 1
+    if (lenh === 'luot') ghiTrangThai(await baoLoiCauHinh({ tt: docTrangThai(), dm, e }))
+  }
 }

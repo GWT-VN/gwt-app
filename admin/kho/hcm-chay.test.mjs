@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chayLuot, napCu } from './hcm-chay.mjs'
+import { writeFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chayLuot, napCu, cauHinhHcm, baoLoiCauHinh } from './hcm-chay.mjs'
 import { LoiDangNhap, LoiEton } from './hcm-doc.mjs'
 
 const it = (o) => ({ ObjectCode: 'PN1', ObjectType: 'X', TransType: 'PO_RECEIVED', ConditionType: 1, ConditionTypeName: 'Hàng mới',
@@ -102,4 +105,49 @@ test('doc ném Error thường (mở trình duyệt lỗi) 2 lượt → dm đú
   await chayLuot({ ...deps, tt: r1.tt })
   assert.equal(c.dm.length, 1)
   assert.equal(deps.db.g.ghi.length, 0); assert.equal(c.gui.length, 0)
+})
+
+test('1 dòng độc làm lô ghi lỗi → ghi lại từng dòng, dòng tốt ghi + báo tin, dòng độc vào chi_tiet ghi_loi, dm 1 lần', async () => {
+  const { c, deps } = khoiTao()
+  const DOC = 'PN1|LA-LA|PO_RECEIVED|1', goc = deps.db.ghi
+  deps.db.ghi = async (d) => { if (d.some((x) => x.eton_key === DOC)) throw new Error('WHE01 MA_QUAN_LY_SERIAL'); return goc(d) }
+  const r1 = await chayLuot(deps)
+  assert.deepEqual(deps.db.g.ghi.map((x) => x.eton_key), ['PN1|GT-A|PO_RECEIVED|1'])
+  assert.equal(r1.ket_qua.moi, 1)
+  assert.equal(r1.ket_qua.loi.loai, 'ghi_loi'); assert.match(r1.ket_qua.loi.chi_tiet, /PN1\|LA-LA.*WHE01/)
+  assert.equal(c.gui.length, 1); assert.doesNotMatch(c.gui[0][1], /LA-LA/)
+  assert.equal(c.dm.length, 1)
+  const r2 = await chayLuot({ ...deps, tt: r1.tt })
+  assert.equal(r2.ket_qua.loi.loai, 'ghi_loi'); assert.equal(c.dm.length, 1); assert.equal(c.gui.length, 1)
+})
+
+test('doc ném + biChan có URL → chi_tiet giữ URL bị chặn', async () => {
+  const { deps } = khoiTao({ doc: async () => { throw new LoiDangNhap('het phien') }, biChan: ['POST https://ccp.eton.vn/x'] })
+  const r = await chayLuot(deps)
+  assert.equal(r.ket_qua.loi.loai, 'dang_nhap'); assert.match(r.ket_qua.loi.chi_tiet, /POST https:\/\/ccp\.eton\.vn\/x/)
+})
+
+test('Eton trả 2 dòng trùng khoá → gộp, có cảnh báo', async () => {
+  const { deps } = khoiTao({ doc: async () => [it({ Sku: 'GT-A' }), it({ Sku: 'GT-A', ActualQty: 2 })] })
+  const r = await chayLuot(deps)
+  assert.equal(deps.db.g.ghi.length, 1); assert.equal(deps.db.g.ghi[0].qty, 5)
+  assert.ok(r.ket_qua.canh_bao.some((x) => /trùng khoá/.test(x)))
+})
+
+test('cauHinhHcm: che_do that + kenh_that trống → ném; test → kenh_test', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'khohcm-')), 'k.json')
+  writeFileSync(f, JSON.stringify({ che_do: 'that', kenh_test: 'T', kenh_that: '', bat_dau: '2026-11-25' }))
+  assert.throws(() => cauHinhHcm(f), /kenh_that trống/)
+  writeFileSync(f, JSON.stringify({ che_do: 'test', kenh_test: 'T', kenh_that: '', bat_dau: '2026-11-25' }))
+  assert.equal(cauHinhHcm(f).kenh, 'T')
+})
+
+test('baoLoiCauHinh: dm 1 lần qua 2 lượt lỗi; lượt sạch sau đó báo chạy lại, xoá mo', async () => {
+  const dms = [], dm = async (t) => { dms.push(t) }
+  let tt = await baoLoiCauHinh({ tt: { tin: {}, mo: {} }, dm, e: new Error('Thiếu SUPABASE_URL') })
+  tt = await baoLoiCauHinh({ tt, dm, e: new Error('Thiếu SUPABASE_URL') })
+  assert.equal(dms.length, 1); assert.match(dms[0], /lỗi cấu hình — Thiếu SUPABASE_URL/); assert.ok(tt.mo.cau_hinh)
+  const { deps } = khoiTao({ dm, tt })
+  const r = await chayLuot(deps)
+  assert.equal(dms.at(-1), 'Kho HCM chạy lại bình thường.'); assert.deepEqual(r.tt.mo, {})
 })
