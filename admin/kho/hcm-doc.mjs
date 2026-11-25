@@ -31,7 +31,7 @@ export const mocNgay = (ngay) => new Date(Date.parse(`${ngay}T00:00:00.000Z`) - 
 
 export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {} } = {}) {
   const { chromium } = await import('playwright')   // nạp muộn: test phần thuần không cần trình duyệt
-  const ctx = await chromium.launchPersistentContext(HO_SO, { headless: !coGiaoDien, viewport: null })
+  const ctx = await chromium.launchPersistentContext(HO_SO, { headless: !coGiaoDien, viewport: null, serviceWorkers: 'block' })   // service worker sẽ lách ctx.route
   await ctx.route(/eton\.vn/, (route) => {
     const r = route.request()
     if (choPhep(r.method(), r.url())) return route.continue()
@@ -40,6 +40,15 @@ export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {} } = {
   })
   const page = ctx.pages()[0] ?? await ctx.newPage()
   return { ctx, page, dong: () => ctx.close() }
+}
+
+/** Kiểm 1 trang trả về: không phải JSON → LoiDangNhap; HasError / sai dạng → LoiEton. */
+export function kiemTrang(text) {
+  let j
+  try { j = JSON.parse(text) } catch { throw new LoiDangNhap('CCP Eton trả về không phải JSON (hết phiên?)') }
+  if (j?.HasError) throw new LoiEton([].concat(j.ErrorMessages ?? 'lỗi không rõ').join('; '))
+  if (!j || !Array.isArray(j.Items)) throw new LoiEton('CCP trả JSON sai dạng')
+  return j
 }
 
 /** Đọc báo cáo nhập-xuất-tồn của CCP từ ngày `tu` tới `den` (giờ VN, gồm cả 2 đầu) → mảng Items. */
@@ -58,10 +67,8 @@ export async function docNhapXuat(page, { tu, den }) {
       })
       return r.text()
     }, { FromDate: tuIso, ToDate: denIso, SearchContent: '', WarehouseId: '-1', TransDesc: '', ObjectType: '', PageIndex: String(trang), RecordsPerPage: '1000' })
-    let j
-    try { j = JSON.parse(text) } catch { throw new LoiDangNhap('CCP Eton trả về không phải JSON (hết phiên?)') }
-    if (j.HasError) throw new LoiEton([].concat(j.ErrorMessages ?? 'lỗi không rõ').join('; '))
-    items.push(...(j.Items ?? []))
+    const j = kiemTrang(text)
+    items.push(...j.Items)
     tong = j.TotalPages ?? 1
   }
   return items

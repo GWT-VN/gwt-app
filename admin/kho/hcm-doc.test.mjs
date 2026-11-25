@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { choPhep, mocNgay } from './hcm-doc.mjs'
+import { choPhep, mocNgay, kiemTrang, LoiDangNhap, LoiEton } from './hcm-doc.mjs'
 
 test('choPhep: whitelist fail-closed', () => {
   const ok = [['GET', 'https://ccp.eton.vn/Product/CreateSingle'], ['OPTIONS', 'https://ccp.eton.vn/x'],
@@ -15,4 +15,12 @@ test('choPhep: whitelist fail-closed', () => {
 test('mocNgay: 00:00 giờ VN → UTC', () => {
   assert.equal(mocNgay('2026-11-25'), '2026-11-24T17:00:00.000Z')
   assert.equal(mocNgay('2026-01-01'), '2025-12-31T17:00:00.000Z')
+})
+
+test('kiemTrang', () => {
+  assert.throws(() => kiemTrang('<html>'), LoiDangNhap)
+  assert.throws(() => kiemTrang('null'), LoiEton)
+  assert.throws(() => kiemTrang('{}'), LoiEton)
+  assert.throws(() => kiemTrang('{"HasError":true,"ErrorMessages":["x"],"Items":[]}'), LoiEton)
+  assert.deepEqual(kiemTrang('{"Items":[1],"TotalPages":1}').Items, [1])
 })
