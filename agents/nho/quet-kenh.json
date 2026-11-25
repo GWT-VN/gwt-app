@@ -1,5 +1,5 @@
 {
- "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe (đã cấp quyền, kiểm 25/11 OK); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong).",
+ "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe (đã cấp quyền, kiểm 25/11 OK); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong); thêm dũng (theo nhân sự, kiểm 25/11 đọc được).",
  "bo_qua": [
   {
    "id": "1485464743828258856",
@@ -79,6 +79,10 @@
   {
    "id": "1484054530202271915",
    "ten": "chăm-sóc-khách-hàng"
+  },
+  {
+   "id": "1572059408639332450",
+   "ten": "dũng"
   }
  ]
 }
