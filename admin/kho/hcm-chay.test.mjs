@@ -94,3 +94,12 @@ test('napCu: ghi sổ, không gửi, tt.tin đủ chứng từ, tổng có dấu
   assert.deepEqual(Object.keys(r.tt.tin).sort(), ['PN1', 'PX1'])
   assert.equal(r.tong['GT-A'], 3)
 })
+
+test('doc ném Error thường (mở trình duyệt lỗi) 2 lượt → dm đúng 1 lần ở lượt 2, không ghi/gửi', async () => {
+  const { c, deps } = khoiTao({ doc: async () => { throw new Error('launch failed') } })
+  const r1 = await chayLuot(deps)
+  assert.equal(c.dm.length, 0)
+  await chayLuot({ ...deps, tt: r1.tt })
+  assert.equal(c.dm.length, 1)
+  assert.equal(deps.db.g.ghi.length, 0); assert.equal(c.gui.length, 0)
+})

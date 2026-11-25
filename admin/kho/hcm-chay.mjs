@@ -139,9 +139,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (lenh === 'luot' || lenh === 'nap-cu') {
       const ch = cauHinhHcm(), db = dbHcm(admin), tt = docTrangThai(), homNay = ngayVN()
       const biChan = []
-      const { page, dong } = await moTrinhDuyet({ biChan: (m, u) => biChan.push(`${m} ${u}`) })
+      let tr   // mở trình duyệt khi cần, trong doc: lỗi mở (khoá hồ sơ, thiếu Chromium) thành eton_loi, đi đường báo lỗi chung
+      const doc = async (kt) => docNhapXuat((tr ??= await moTrinhDuyet({ biChan: (m, u) => biChan.push(`${m} ${u}`) })).page, kt)
       try {
-        const doc = (kt) => docNhapXuat(page, kt)
         if (lenh === 'luot') {
           const r = await chayLuot({ doc, db, gui: (k, nd) => guiKenh(token, k, nd), dm, ch, tt, homNay, biChan })
           ghiTrangThai(r.tt)
@@ -157,7 +157,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             for (const [ma, q] of Object.entries(r.tong).sort()) console.log(`${ma}\t${q}`)
           }
         }
-      } finally { await dong() }
+      } finally { if (tr) await tr.dong() }
     } else console.error('Dùng: luot | dang-nhap | nap-cu --tu YYYY-MM-DD')
   } catch (e) { console.error(String(e?.message ?? e)); process.exitCode = 1 }
 }
