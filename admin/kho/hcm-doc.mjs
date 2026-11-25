@@ -1,0 +1,68 @@
+// Bộ đọc CCP Eton (kho HCM) — CHỈ ĐỌC. Trang CCP có nút tạo/huỷ đơn thật, nên an toàn nằm ở đây:
+// mọi request tới eton.vn đi qua `choPhep` (danh sách trắng, fail-closed); file này không thao tác bấm nút nào.
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+export const HO_SO = join(homedir(), 'Bots', '.eton-ccp')
+const CCP = 'https://ccp.eton.vn'
+const TRANG_BAO_CAO = `${CCP}/Report/ReportInventoryInboundAndOutbound`
+
+// So theo origin + pathname (bỏ query). 7 POST đọc cuối: trang báo cáo tự gọi khi mở (đo ở spike 25/11).
+export const POST_CHO = new Set([
+  'https://idp.eton.vn/login', `${CCP}/signin-oidc`,
+  `${CCP}/Report/GetReportInventoryInboundAndOutbound`,
+  ...['/reportHub/negotiate', '/ActionCenter/GetActionCenterInformation', '/Report/AllWarehouses', '/Report/AllObjectTypes',
+    '/Report/AllTradingTypes', '/Report/GetConditionTypes', '/Category/GetCategoryByClient'].map((p) => CCP + p),
+])
+const CSP_BO_QUA = 'https://idp.eton.vn/csp/report'   // trang tự POST báo CSP: chặn nhưng không báo biChan
+
+export function choPhep(method, url) {
+  const m = String(method).toUpperCase()
+  if (m === 'GET' || m === 'OPTIONS') return true
+  if (m !== 'POST') return false
+  try { const u = new URL(url); return POST_CHO.has(u.origin + u.pathname) } catch { return false }
+}
+
+export class LoiDangNhap extends Error { constructor(m) { super(m); this.name = 'LoiDangNhap' } }
+export class LoiEton extends Error { constructor(m) { super(m); this.name = 'LoiEton' } }
+
+/** 'YYYY-MM-DD' 00:00 giờ VN (UTC+7) dạng ISO UTC. */
+export const mocNgay = (ngay) => new Date(Date.parse(`${ngay}T00:00:00.000Z`) - 7 * 3600e3).toISOString()
+
+export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {} } = {}) {
+  const { chromium } = await import('playwright')   // nạp muộn: test phần thuần không cần trình duyệt
+  const ctx = await chromium.launchPersistentContext(HO_SO, { headless: !coGiaoDien, viewport: null })
+  await ctx.route(/eton\.vn/, (route) => {
+    const r = route.request()
+    if (choPhep(r.method(), r.url())) return route.continue()
+    if (!r.url().startsWith(CSP_BO_QUA)) biChan(r.method(), r.url())
+    return route.abort()
+  })
+  const page = ctx.pages()[0] ?? await ctx.newPage()
+  return { ctx, page, dong: () => ctx.close() }
+}
+
+/** Đọc báo cáo nhập-xuất-tồn của CCP từ ngày `tu` tới `den` (giờ VN, gồm cả 2 đầu) → mảng Items. */
+export async function docNhapXuat(page, { tu, den }) {
+  await page.goto(TRANG_BAO_CAO)
+  if (new URL(page.url()).hostname === 'idp.eton.vn') throw new LoiDangNhap('CCP Eton đòi đăng nhập lại')
+  const tuIso = mocNgay(tu)
+  const denIso = new Date(Date.parse(mocNgay(den)) + 86400e3 - 1000).toISOString()   // 23:59:59 giờ VN
+  const items = []
+  for (let trang = 1, tong = 1; trang <= tong; trang++) {
+    const text = await page.evaluate(async (b) => {
+      const r = await fetch('/Report/GetReportInventoryInboundAndOutbound', {
+        method: 'POST', credentials: 'include',
+        headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' },
+        body: new URLSearchParams(b).toString(),
+      })
+      return r.text()
+    }, { FromDate: tuIso, ToDate: denIso, SearchContent: '', WarehouseId: '-1', TransDesc: '', ObjectType: '', PageIndex: String(trang), RecordsPerPage: '1000' })
+    let j
+    try { j = JSON.parse(text) } catch { throw new LoiDangNhap('CCP Eton trả về không phải JSON (hết phiên?)') }
+    if (j.HasError) throw new LoiEton([].concat(j.ErrorMessages ?? 'lỗi không rõ').join('; '))
+    items.push(...(j.Items ?? []))
+    tong = j.TotalPages ?? 1
+  }
+  return items
+}
