@@ -526,6 +526,28 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
                 }
               } catch (e) { console.error(new Date().toISOString(), 'lỗi ticket:', String(e?.message ?? e).slice(0, 200)) }
             }
+            // Báo ticket MỚI tạo trên app lên Discord, tag chị Trang + anh Như (admin/ticket/tk-bao-moi.mjs) — mỗi ~60 giây,
+            // bật bằng kenh/ticket.json bao_moi.bat. Hỏi DB một câu dấu vân tay (~40 byte) — đổi mới tải danh sách.
+            if (Date.now() - (globalThis.__baoTkLuc ?? 0) > 55e3) {
+              globalThis.__baoTkLuc = Date.now()
+              try {
+                const { cauHinhTicket } = await import('../ticket/tk-chay.mjs')
+                const chB = cauHinhTicket().bao_moi
+                if (chB?.bat && chB.kenh) {
+                  const B = await import('../ticket/tk-bao-moi.mjs')
+                  const { qApp } = await import('./db-app.mjs')
+                  const tokenB = env(join(homedir(), '.claude', 'channels', 'discord', '.env')).DISCORD_BOT_TOKEN
+                  const { tt, kq } = await B.chayBaoMoi({ q: qApp, gui: B.guiKenhCoTag(tokenB, chB.kenh), ch: chB, tt: B.docTT() })
+                  B.luuTT(tt)
+                  if (kq.khoi_tao !== undefined || kq.bao.length || kq.loi) console.log(new Date().toISOString(), 'báo ticket mới:', JSON.stringify(kq))
+                }
+                globalThis.__baoTkLoi = null
+              } catch (e) {
+                const loi = String(e?.message ?? e).slice(0, 200)                 // cùng lỗi (vd chưa chạy SQL bot_ticket_moi) chỉ ghi log một lần
+                if (loi !== globalThis.__baoTkLoi) console.error(new Date().toISOString(), 'lỗi báo ticket mới:', loi)
+                globalThis.__baoTkLoi = loi
+              }
+            }
             // Báo đơn mới vào #báo-cáo-doanh-thu (admin/sales/bao-don.mjs) — mỗi ~60 giây, bật bằng kenh/kho-nx.json bao_don_bat. Chờ đơn nhập xong (yên 10 phút) mới báo; đơn đổi sau khi báo → sửa tin cũ.
             if (cauHinhNX().baoDon && Date.now() - (globalThis.__baoDonLuc ?? 0) > 55e3) {
               globalThis.__baoDonLuc = Date.now()
