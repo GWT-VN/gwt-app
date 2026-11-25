@@ -1,5 +1,5 @@
 {
- "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe, thu-tiền-khách-hàng (cần cấp quyền xem cho Nho trên Discord; chưa cấp thì báo cáo ghi \"không đọc được\"); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong).",
+ "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe (đã cấp quyền, kiểm 25/11 OK); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong).",
  "bo_qua": [
   {
    "id": "1485464743828258856",
@@ -28,22 +28,27 @@
   {
    "id": "1484054367895289866",
    "ten": "trao-đổi-kĩ-thuật-sản-phẩm",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+   "ly_do": "chưa có quyền xem — kiểm 25/11 vẫn 403"
   },
   {
    "id": "1484059792619339877",
    "ten": "chị-trang-và-kĩ-thuật",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+   "ly_do": "chưa có quyền xem — kiểm 25/11 vẫn 403"
   },
   {
    "id": "1561633287120752710",
    "ten": "hàng-bảo-hành-trưng-bày-đã-dùng-test",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+   "ly_do": "chưa có quyền xem — kiểm 25/11 vẫn 403"
   },
   {
    "id": "1506957895772803142",
    "ten": "công-nợ-khách-hàng",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
+   "ly_do": "chưa có quyền xem — kiểm 25/11 vẫn 403"
+  },
+  {
+   "id": "1484056858489655326",
+   "ten": "thu-tiền-khách-hàng",
+   "ly_do": "chưa có quyền xem — kiểm 25/11 vẫn 403"
   }
  ],
  "them": [
