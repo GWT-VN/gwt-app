@@ -9,5 +9,15 @@
   "_che_do_that": "Khi chạy thật (che_do 'that'): #chăm-sóc-khách-hàng VỪA là nơi đọc tin ticket VỪA là nơi bot trả lời (✅ mã ticket / ⏳ thiếu gì). Kho test chỉ dùng giai đoạn thử.",
   "_chay_that": "Chạy thật từ 04/11/2026: #chăm-sóc-khách-hàng đọc + tạo ticket + trả lời. Chỉ tin MỚI từ lúc bật (mốc ở ~/Bots/.state/ticket.json that.bat_dau).",
   "_kenh_that_that": "1484054530202271915",
-  "_thu_05_11": "05/11/2026 sáng: thử ở Kho test (đạt: tạo, cập nhật, thiếu thông tin, khách thật). 05/11 14:5x: Hiệp duyệt → kenh_that về #chăm-sóc-khách-hàng (mốc bat_dau tự đặt lại = lúc đổi kênh, không quét tin cũ)."
+  "_thu_05_11": "05/11/2026 sáng: thử ở Kho test (đạt: tạo, cập nhật, thiếu thông tin, khách thật). 05/11 14:5x: Hiệp duyệt → kenh_that về #chăm-sóc-khách-hàng (mốc bat_dau tự đặt lại = lúc đổi kênh, không quét tin cũ).",
+  "bao_moi": {
+    "bat": true,
+    "kenh": "1484054530202271915",
+    "tag": [
+      "1479777814046834750",
+      "1479862507488149617"
+    ],
+    "ngay": 30
+  },
+  "_bao_moi": "Báo ticket MỚI tạo trên app vào kenh (#chăm-sóc-khách-hàng), tag chị Trang (1479777814046834750) + anh Như (1479862507488149617) — chị Trang yêu cầu 25/11/2026 (admin/ticket/tk-bao-moi.mjs, cần SQL db/ticket/bot-ticket-moi.sql). Ticket tạo từ tin Discord: câu trả lời ✅ của bot ticket tự kèm tag. Lần đầu bật chỉ ghi nhớ; báo bù: node admin/ticket/tk-bao-moi.mjs bu --tu YYYY-MM-DD. Tắt: bat=false."
 }

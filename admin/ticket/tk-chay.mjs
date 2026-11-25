@@ -89,7 +89,9 @@ export async function chayTicket({ token, tra, chiMuc, sheet = null, taoTicket =
         const noiDung = tinDaTao(r, xem)
         if (cu?.tra_loi) await dc(token, `/channels/${ch.kenh_that}/messages/${cu.tra_loi}`, { method: 'PATCH', body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
         else {
-          const tl = await dc(token, `/channels/${ch.kenh_that}/messages`, { method: 'POST', body: JSON.stringify({ content: noiDung, message_reference: { message_id: m.id }, allowed_mentions: { parse: [] } }) })
+          // Ticket MỚI tạo từ tin → tag người cần nắm (kenh/ticket.json bao_moi.tag; chị Trang yêu cầu 25/11/2026). Ticket tạo trên app: tk-bao-moi.mjs.
+          const tag = r.moi && !laKenhThu && ch.bao_moi?.bat ? (ch.bao_moi.tag ?? []) : []
+          const tl = await dc(token, `/channels/${ch.kenh_that}/messages`, { method: 'POST', body: JSON.stringify({ content: tag.length ? `${noiDung}\n${tag.map((id) => `<@${id}>`).join(' ')}` : noiDung, message_reference: { message_id: m.id }, allowed_mentions: { parse: [], users: tag } }) })
           tt.that.tin[m.id] = { tra_loi: tl.id }
         }
         const bt = r.co_khach && r.co_may ? '✅' : '⏳', btCu = cu?.bieu_tuong
