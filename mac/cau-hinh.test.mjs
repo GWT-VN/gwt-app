@@ -390,3 +390,11 @@ test('Nho quét kênh: nhãn com.gwt.agent.nho.quet 8h/17h gọi chay/api/quet-k
   assert.equal(cai.match(/^for n in .*com\.gwt\.agent\.nho\.quet com\.gwt\.agent\.nho\.rasoat; do/gm)?.length, 2)
   assert.match(doc('mac/chay-dinh-ky.sh'), /nhoquet\)\s+node chay\/api\/quet-kenh\.mjs; exec node chay\/api\/nhac-viec\.mjs ;;/)
 })
+
+test('cai-launchd --in: mọi plist (cả Bắp lẫn Admin) qua được plutil -lint (25/11: KeepAlive từng in ra chữ \\n → plist hỏng)', { skip: process.platform !== 'darwin' }, async () => {
+  const { execSync } = await import('node:child_process')
+  for (const s of ['mac/cai-launchd.sh', 'admin/mac/cai-launchd.sh']) {
+    const ra = execSync(`zsh ${s} --in`, { cwd: GOC, encoding: 'utf8' })
+    for (const p of ra.split('<?xml').slice(1)) execSync('plutil -lint -s -', { input: '<?xml' + p })
+  }
+})
