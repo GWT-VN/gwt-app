@@ -47,7 +47,9 @@ export const mocNgay = (ngay) => new Date(Date.parse(`${ngay}T00:00:00.000Z`) - 
 
 export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {} } = {}) {
   const { chromium } = await import('playwright')   // nạp muộn: test phần thuần không cần trình duyệt
-  const ctx = await chromium.launchPersistentContext(HO_SO, { headless: !coGiaoDien, viewport: null, serviceWorkers: 'block' })   // service worker sẽ lách ctx.route
+  // channel 'chromium' = chế độ ngầm mới, CÙNG binary Chrome với lúc có cửa sổ. Bản headless-shell mặc định không giải mã được
+  // cookie do bản có cửa sổ ghi → xoá sạch phiên CCP (đo trên Mac mini 25/11). serviceWorkers: service worker sẽ lách ctx.route.
+  const ctx = await chromium.launchPersistentContext(HO_SO, { channel: 'chromium', headless: !coGiaoDien, viewport: null, serviceWorkers: 'block' })
   await ctx.route(/eton\.vn/, (route) => {
     const r = route.request()
     if (choPhep(r.method(), r.url())) return route.continue()
