@@ -263,6 +263,17 @@ test('Tồn DB: launchd com.gwt.bap.tondb mỗi 900 giây, có trong cả hai v�
   assert.match(doc('mac/chay-dinh-ky.sh'), /tondb\)\s+exec node shopee\/ton-db\.mjs/)
 })
 
+// Kho HCM (Eton): launchd com.gwt.bap.khohcm mỗi 900 giây, có trong cả hai vòng for n; chay-dinh-ky có case khohcm.
+test('Kho HCM: launchd com.gwt.bap.khohcm mỗi 900 giây, có trong cả hai vòng for n; chay-dinh-ky có case khohcm', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.bap\.khohcm 900 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" khohcm/)
+  const vong = cai.match(/for n in [^;]+;/g)
+  assert.equal(vong.length, 2)
+  for (const v of vong) assert.match(v, /\bcom\.gwt\.bap\.khohcm\b/)
+  assert.match(cai, /\(com\.gwt\.bap\.\(watchdog\|[^)]*\bkhohcm\b[^)]*\)/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /khohcm\)\s+exec node admin\/kho\/hcm-chay\.mjs luot/)
+})
+
 // Giá Shopee ngày sale (sổ yêu cầu tính năng 26/10): launchd com.gwt.bap.gia mỗi ngày một giờ; script tự lọc ngày sale.
 test('Giá ngày sale: giờ chạy đặt MỘT chỗ (GIO_GIA_SALE), launchd com.gwt.bap.gia có trong cả hai vòng for n; chay-dinh-ky có case gia', () => {
   const cai = doc('mac/cai-launchd.sh')
@@ -282,7 +293,7 @@ test('cai-launchd --in: in plist ra stdout, không ghi file; --chi chỉ in đú
   const home = mkdtempSync(join(tmpdir(), 'h-'))
   const tat = run(home, '--in')
   assert.equal(tat.status, 0)
-  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 18)
+  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 19)
   assert.ok(!co(join(home, 'Library')), '--in không được ghi gì vào HOME')
   const mot = run(home, '--in', '--chi', 'com.gwt.bap.ton')
   assert.deepEqual([...mot.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].map((m) => m[1]), ['com.gwt.bap.ton'])
