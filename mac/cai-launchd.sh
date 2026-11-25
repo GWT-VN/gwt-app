@@ -29,7 +29,7 @@ IN=; CHI=; (( ${@[(Ie)--in]} )) && IN=1; i=${@[(Ie)--chi]}; (( i )) && CHI=${@[i
 GIO_GIA_SALE=7 # giờ đăng giá ngày sale (chốt 7h 2026-11-17; trước 9h) — chỉ đặt ở đây; đổi xong chạy lại script này
 lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 mỗi ngày; "ngay:2:30" → 2:30 mỗi ngày; "thu:1:8" → 8:00 thứ Hai (1=T2 … 7=CN); "giu" → chạy THƯỜNG TRỰC (KeepAlive, thoát thì 10 giây sau chạy lại)
   if [[ $1 == giu ]]; then
-    print -r -- "  <key>KeepAlive</key><true/>\n  <key>ThrottleInterval</key><integer>10</integer>"
+    print -r -- "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
   elif [[ $1 == ngay:* ]]; then
     local p=(${(s.:.)1})
     print -r -- "  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>${p[2]}</integer><key>Minute</key><integer>${p[3]}</integer></dict>"

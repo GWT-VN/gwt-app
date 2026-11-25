@@ -22,7 +22,7 @@ git push -u origin <nhánh>          # rồi mở PR vào main của repo này
 ```
 
 **Bẫy trên Mac mini:** `mac/cai-launchd.sh` của repo cũ và repo này dùng CÙNG tên lịch (`com.gwt.bap.*`) và cùng token
-Bắp — chạy ở thư mục nào thì lịch trỏ về thư mục đó, thay luôn bên kia. Đã từng có lúc Bắp/kho NX chạy từ
-`~/Bots/gwt-discord-bot` còn Nho chạy từ `~/Bots/GWT-Agent-Team`. Trước khi cài lịch: xem lịch đang trỏ đâu
+Bắp — chạy ở thư mục nào thì lịch trỏ về thư mục đó, thay luôn bên kia. Đến 25/11/2026 kho NX và phiên Admin vẫn chạy
+từ thư mục repo cũ; từ 25/11 mọi lịch `com.gwt.*` chạy từ `~/Bots/GWT-Agent-Team`. Trước khi cài lịch: xem lịch đang trỏ đâu
 (`for f in ~/Library/LaunchAgents/com.gwt.*.plist; do print "${f:t:r} → $(grep -o 'Bots/[^/<]*' $f | head -1)"; done`),
 cài từng nhãn bằng `--chi <nhãn>`, và chỉ cài cả bộ khi chủ dự án chốt chuyển hẳn.
