@@ -1,5 +1,5 @@
 {
- "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing.",
+ "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe, thu-tiền-khách-hàng (cần cấp quyền xem cho Nho trên Discord; chưa cấp thì báo cáo ghi \"không đọc được\"); thêm e-com, chăm-sóc-khách-hàng.",
  "bo_qua": [
   {
    "id": "1485464743828258856",
@@ -24,21 +24,6 @@
   {
    "id": "1561625842650456184",
    "ten": "sơn-công-việc-hoàn-thành"
-  },
-  {
-   "id": "1484011603778211962",
-   "ten": "sales-pou",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
-  },
-  {
-   "id": "1484011858666197193",
-   "ten": "sales-poe",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
-  },
-  {
-   "id": "1484056858489655326",
-   "ten": "thu-tiền-khách-hàng",
-   "ly_do": "chưa có quyền xem — tạm bỏ qua 20/11"
   },
   {
    "id": "1484054249305538700",
@@ -91,6 +76,14 @@
   {
    "id": "1542078062810763274",
    "ten": "video-marketing"
+  },
+  {
+   "id": "1484059123959205948",
+   "ten": "e-com"
+  },
+  {
+   "id": "1484054530202271915",
+   "ten": "chăm-sóc-khách-hàng"
   }
  ]
 }
