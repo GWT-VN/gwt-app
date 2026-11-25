@@ -1,64 +1,56 @@
 name: ci
+# Tiết kiệm phút GitHub (25/11/2026: hết hạn mức 12 đô từ 19/11):
+# - CHỈ chạy ở PR — bỏ lượt chạy lại y hệt khi gộp vào main; hook kiem.sh trên máy vẫn chặn trước mỗi lần push.
+# - MỘT job macOS (mỗi job bị làm tròn lên 1 phút, macOS ~10 lần giá Linux) — trước là 5 job macOS + 1 job Linux.
+# - Bỏ qua PR chỉ sửa tài liệu; lượt mới của cùng PR huỷ lượt cũ đang chạy.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
-  test:
+  kiem:
     # macOS: một số test của bot dùng plutil/launchd/BSD date (Mac mini là môi trường thật)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        pkg: [shopee, admin, tro-ly]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # các gói import chéo nhau (vd tro-ly -> shopee/tri-thuc.mjs cần zod) nên cài đủ cả ba
-      - run: for d in shopee admin tro-ly; do (cd $d && npm ci); done
-      - run: npm test
-        working-directory: ${{ matrix.pkg }}
-  test-repo:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # mac/cau-hinh.test.mjs import shopee/bao-cao.mjs (cần zod)
-      - run: cd shopee && npm ci
-      - run: node --test tests/*.test.mjs hooks/*.test.mjs mac/cau-hinh.test.mjs
-  test-api:
-    # Bộ chạy API: gói SDK riêng ở chay/api (KHÔNG --omit=optional: binary Claude Code nằm trong optionalDependencies)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: cd chay/api && npm ci
-      - name: SDK cài đúng bản khoá, có query()
-        working-directory: chay/api
-        run: node -e "import('@anthropic-ai/claude-agent-sdk').then(m=>{const v=require('./node_modules/@anthropic-ai/claude-agent-sdk/package.json').version;if(typeof m.query!=='function'||v!=='0.3.328')process.exit(1);console.log('sdk',v)})"
-      - run: node --test tests/api-agent.test.mjs tests/so-chi.test.mjs tests/cong-tin.test.mjs tests/gateway.test.mjs
-  scan:
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Quét bí mật/PII trên file thay đổi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            shopee/package-lock.json
+            admin/package-lock.json
+            tro-ly/package-lock.json
+            chay/api/package-lock.json
+      - name: Quét bí mật/PII — các commit của PR, rồi toàn bộ cây
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            A="${{ github.event.pull_request.base.sha }}"; B="${{ github.event.pull_request.head.sha }}"
-          else
-            A="${{ github.event.before }}"; B="${{ github.sha }}"
-          fi
-          case "$A" in
-            0000000*|"") git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py ;; # push đầu/nhánh mới: quét toàn bộ
-            *) python3 tools/scripts/scan_pii_secrets.py --range "$A" "$B" ;;
-          esac
-      - name: Quét bí mật/PII toàn bộ cây (mọi lần chạy, kể cả PR)
-        run: git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py
+          python3 tools/scripts/scan_pii_secrets.py --range "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          git ls-files -z | xargs -0 python3 tools/scripts/scan_pii_secrets.py
+      # các gói import chéo nhau (vd tro-ly -> shopee/tri-thuc.mjs cần zod) nên cài đủ cả ba.
+      # chay/api: KHÔNG --omit=optional (binary Claude Code nằm trong optionalDependencies)
+      - run: for d in shopee admin tro-ly chay/api; do (cd $d && npm ci); done
+      - name: test shopee
+        if: ${{ !cancelled() }}
+        run: cd shopee && npm test
+      - name: test admin
+        if: ${{ !cancelled() }}
+        run: cd admin && npm test
+      - name: test tro-ly
+        if: ${{ !cancelled() }}
+        run: cd tro-ly && npm test
+      - name: test repo
+        if: ${{ !cancelled() }}
+        run: node --test tests/*.test.mjs hooks/*.test.mjs mac/cau-hinh.test.mjs
+      - name: SDK cài đúng bản khoá, có query()
+        if: ${{ !cancelled() }}
+        working-directory: chay/api
+        run: node -e "import('@anthropic-ai/claude-agent-sdk').then(m=>{const v=require('./node_modules/@anthropic-ai/claude-agent-sdk/package.json').version;if(typeof m.query!=='function'||v!=='0.3.328')process.exit(1);console.log('sdk',v)})"
+      - name: test api
+        if: ${{ !cancelled() }}
+        run: node --test tests/api-agent.test.mjs tests/so-chi.test.mjs tests/cong-tin.test.mjs tests/gateway.test.mjs
