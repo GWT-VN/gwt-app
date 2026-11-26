@@ -64,27 +64,85 @@ test('dòng người đã BỎ QUA giữ bỏ qua khi tin bị sửa', async () 
   assert.equal(s[0].qty, 6)
 })
 
-test('đổi TÊN hàng trong dòng → bỏ quyết định cũ, theo kết quả bot (chờ duyệt lại)', async () => {
+test('đổi TÊN hàng trong dòng → dòng cũ HUỶ, món mới là dòng MỚI (không dùng lại id cho hàng khác)', async () => {
   const d = await db()
   await goi(d, 'wh_duyet_dong', { ...APP, id: 2, ma: 'LX-PP-003' })
   const ds = BAN_DAU(); ds[1] = dong(2, 'lõi than', 2)
-  await ghiLai(d, ds)
+  const kq = await ghiLai(d, ds)
   const s = await so(d)
-  assert.equal(s[1].id, 2); assert.equal(s[1].raw_name, 'lõi than')
-  assert.equal(s[1].internal_code, null); assert.equal(s[1].review_status, 'need_review')
+  const cu = s.find((x) => x.id === 2), moi = s.find((x) => x.raw_name === 'lõi than')
+  assert.equal(cu.raw_name, 'lõi pp'); assert.equal(cu.review_status, 'rejected')
+  assert.notEqual(moi.id, 2); assert.equal(moi.internal_code, null); assert.equal(moi.review_status, 'need_review')
+  assert.equal(kq.ghi_moi, 1); assert.equal(kq.huy, 1)
 })
 
-test('thêm dòng ở ĐẦU tin (số dòng dịch đi) → quyết định đi theo tên hàng, không theo số dòng', async () => {
+test('thêm dòng ở ĐẦU tin (số dòng dịch đi) → mỗi món giữ đúng id + quyết định của nó, không đổi line_no dòng cũ', async () => {
   const d = await db()
   await goi(d, 'wh_duyet_dong', { ...APP, id: 2, ma: 'LX-PP-003' })
   const ds = [dong(1, 'băng keo', 1), ...BAN_DAU().map((x) => ({ ...x, line_no: x.line_no + 1 }))]
   const kq = await ghiLai(d, ds)
   const s = await so(d)
   assert.equal(s.length, 4)
-  const loi = s.find((x) => x.raw_name === 'lõi pp')
+  assert.deepEqual(s.filter((x) => x.id <= 3).map((x) => [x.id, x.line_no, x.raw_name]), [[1, 1, 'CTD50'], [2, 2, 'lõi pp'], [3, 3, 'thùng carton']])
+  const loi = s.find((x) => x.id === 2)
   assert.equal(loi.internal_code, 'LX-PP-003'); assert.equal(loi.review_status, 'approved')
-  assert.equal(s.find((x) => x.raw_name === 'băng keo').review_status, 'need_review')
-  assert.equal(kq.ghi_moi, 1)
+  const bk = s.find((x) => x.raw_name === 'băng keo')
+  assert.equal(bk.review_status, 'need_review'); assert.ok(bk.line_no > 3, 'dòng mới lấy số dòng sau dòng cũ')
+  assert.equal(kq.ghi_moi, 1); assert.equal(kq.cap_nhat, 0)
+})
+
+test('hai dòng CÙNG tên, người duyệt hai mã khác nhau → mỗi dòng giữ mã của mình', async () => {
+  const d = await db()
+  await d.exec(`update wh_master set raw_name = 'lõi pp' where id = 3`)
+  await goi(d, 'wh_duyet_dong', { ...APP, id: 2, ma: 'LX-PP-003' })
+  await goi(d, 'wh_duyet_dong', { ...APP, id: 3, ma: 'CTS10NW' })
+  const ds = BAN_DAU(); ds[2] = dong(3, 'lõi pp', 1); ds[0].qty = 6
+  await ghiLai(d, ds)
+  const s = await so(d)
+  assert.equal(s.find((x) => x.id === 2).internal_code, 'LX-PP-003')
+  assert.equal(s.find((x) => x.id === 3).internal_code, 'CTS10NW')
+})
+
+test('quyết định của dòng đã khoá KHÔNG lan sang dòng khác cùng tên', async () => {
+  const d = await db()
+  await d.exec(`update wh_master set raw_name = 'lõi pp' where id = 3`)
+  await goi(d, 'wh_huy_dong', { ...APP, id: 2, ly_do: 'nhắn trùng' })        // huỷ (khoá) dòng 2
+  const ds = BAN_DAU(); ds[2] = dong(3, 'lõi pp', 1); ds[0].qty = 6
+  await ghiLai(d, ds)
+  const s = await so(d)
+  assert.equal(s.find((x) => x.id === 3).review_status, 'need_review')
+})
+
+test('dòng khoá + tin dịch dòng → món của dòng khoá không bị ghi đôi', async () => {
+  const d = await db()
+  await goi(d, 'wh_sua_dong', { ...APP, id: 2, sua: { internal_code: 'LX-PP-003' } })
+  const ds = [dong(1, 'băng keo', 1), ...BAN_DAU().map((x) => ({ ...x, line_no: x.line_no + 1 }))]
+  const kq = await ghiLai(d, ds)
+  const s = await so(d)
+  assert.equal(s.filter((x) => x.raw_name === 'lõi pp').length, 1)
+  assert.equal(kq.khoa, 1); assert.equal(kq.ghi_moi, 1)
+})
+
+test('không ghi đè cột người khác điền (đối tác) và ghi chú BỎ QUA', async () => {
+  const d = await db()
+  await d.exec(`update wh_master set counterparty = 'Đại lý A' where id = 1`)
+  await goi(d, 'wh_bo_qua_dong', { ...APP, id: 3, ly_do: 'quà tặng' })
+  const ds = BAN_DAU(); ds[0].qty = 6; ds[2].qty = 2
+  await ghiLai(d, ds)
+  const r1 = (await rows(d, `select counterparty from wh_master where id = 1`))[0], s = await so(d)
+  assert.equal(r1.counterparty, 'Đại lý A')
+  assert.match(s.find((x) => x.id === 3).note, /BỎ QUA/)
+  assert.equal(s.find((x) => x.id === 3).qty, 2, 'SL theo tin vẫn cập nhật')
+})
+
+test('người duyệt → tin sửa bỏ món → tin sửa thêm lại món → quyết định của người được KHÔI PHỤC', async () => {
+  const d = await db()
+  await goi(d, 'wh_duyet_dong', { ...APP, id: 2, ma: 'LX-PP-003' })
+  await ghiLai(d, [BAN_DAU()[0], BAN_DAU()[2]])
+  assert.equal((await so(d)).find((x) => x.id === 2).review_status, 'rejected')
+  await ghiLai(d, BAN_DAU())
+  const r = (await so(d)).find((x) => x.id === 2)
+  assert.equal(r.review_status, 'approved'); assert.equal(r.internal_code, 'LX-PP-003'); assert.equal(r.reviewed_by, 'ai@gwt.vn')
 })
 
 test('tin sửa bỏ bớt dòng → dòng đó HUỶ (rejected + ghi chú + lịch sử), không xoá vật lý', async () => {
@@ -134,8 +192,11 @@ test('gọi lại cùng nội dung → không đổi gì, không thêm lịch s�
   const ds = BAN_DAU(); ds[0].qty = 6
   await ghiLai(d, ds)
   const truoc = (await lichSu(d)).length
+  const capNhatLuc = async () => (await rows(d, `select array_agg(updated_at order by id)::text t from wh_master where discord_msg_id = '${TIN}'`))[0].t
+  const luc = await capNhatLuc()
   const kq = await ghiLai(d, ds)
   assert.equal((await lichSu(d)).length, truoc)
+  assert.equal(await capNhatLuc(), luc, 'không đổi gì thì không UPDATE (trigger không chạy, updated_at giữ nguyên)')
   assert.equal(kq.cap_nhat, 0); assert.equal(kq.huy, 0); assert.equal(kq.ghi_moi, 0)
 })
 

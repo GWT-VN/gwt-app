@@ -4,11 +4,16 @@
 -- Trước đây bot xoá vật lý mọi dòng chưa khoá của tin rồi ghi lại → (1) dòng người đã DUYỆT mã (không bấm nhớ tên) quay về chờ
 -- duyệt, dòng đã BỎ QUA hiện lại; (2) lịch sử sửa trỏ vào id đã mất; (3) tin xoá → dòng sổ mất hẳn, trái luật "huỷ = rejected,
 -- không xoá vật lý" (sua-hai-chieu.sql). Nay một hàm:
---  * Dòng khớp theo (tin, số dòng) → cập nhật tại chỗ, giữ id. Dòng khoá (sua_tay_luc) không đụng, chỉ đếm `khoa` để bot báo ⚠️.
---  * Quyết định của NGƯỜI (duyệt / bỏ qua — reviewed_by không phải bot / discord) đi theo TÊN HÀNG (bỏ hoa thường + dấu cách),
---    không theo số dòng: thêm dòng ở đầu tin không làm mất quyết định. Đổi tên hàng → theo kết quả bot (chờ duyệt lại nếu tên lạ).
---  * Dòng không còn trong tin (tin sửa bỏ bớt / tin xoá = dong rỗng) → rejected + ghi chú + lịch sử, KHÔNG xoá.
---  * Mọi thay đổi trường nghiệp vụ ghi wh_nhat_ky_sua nguồn 'discord'. Gọi lại cùng nội dung = không đổi gì.
+--  * Mỗi dòng của tin mới được GHÉP với đúng một dòng cũ CÙNG TÊN HÀNG (bỏ hoa thường + dấu cách; cùng tên nhiều dòng → ưu tiên
+--    cùng số dòng, rồi số dòng nhỏ trước). Một id luôn là một món: KHÔNG đổi line_no, KHÔNG dùng lại id cho hàng khác (cột Portal
+--    như khách / serial / đối tác, và lệnh duyệt theo id trên Sheet, luôn trỏ đúng món).
+--  * Quyết định nằm ở DÒNG, không lan sang dòng khác: dòng người đã duyệt / bỏ qua (reviewed_by không phải bot… / discord:…) chỉ
+--    nhận trường lấy từ tin (ngày, loại, SL, lý do, người gửi, ảnh); mã, trạng thái, ghi chú giữ nguyên. Dòng do bot quyết theo
+--    kết quả bot mới. Dòng khoá (sua_tay_luc) không đụng, đếm `khoa` để bot báo ⚠️.
+--  * Món không còn trong tin (tin sửa bỏ bớt / đổi tên / tin xoá = dong rỗng) → rejected + ghi chú + lịch sử (giữ quyết định cũ ở
+--    `truoc`), KHÔNG xoá. Món đó quay lại trong lần sửa sau → khôi phục quyết định của người từ lịch sử.
+--  * Món mới → dòng mới, số dòng sau dòng lớn nhất hiện có của tin. Không cột nào ngoài phần bot quản bị ghi (counterparty, khách…).
+--  * Không có gì đổi → không UPDATE (trigger không chạy, updated_at giữ). Mọi thay đổi trường nghiệp vụ ghi wh_nhat_ky_sua nguồn 'discord'.
 -- Ai gọi: service_role (bot). Bot ghi tin MỚI vẫn bằng insert như cũ; hàm này cho tin sửa / xoá (gọi cho tin mới cũng đúng).
 -- Cách lùi: drop function public.wh_ghi_lai_tin(jsonb), public.wh__ten_khoa(text); chạy lại wh__kiem_nguon bản trong sua-hai-chieu.sql
 --           (bot tự quay về đường xoá + ghi lại cũ khi không thấy hàm).
@@ -32,8 +37,10 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_kho text := nullif(btrim(p->>'kho'), ''); v_tin text := nullif(btrim(p->>'discord_msg_id'), '');
   v_ds jsonb := coalesce(p->'dong', '[]'); v_ai text; v_ly_bo text := coalesce(nullif(btrim(p->>'ly_do'), ''), 'tin Discord sửa: bỏ dòng');
-  v_qd jsonb; q jsonb; n jsonb; r public.wh_master; v_co boolean;
-  v_ma text; v_rs text; v_rb text; v_ra timestamptz; v_giu boolean; v_note text; tr jsonb; sa jsonb;
+  v_dung bigint[] := '{}'; v_max int; v_line int; n jsonb; r public.wh_master; h jsonb; v_kieu text;
+  x_ngay date; x_loai text; x_ten text; x_qty numeric; x_ly text; x_note text; x_ma text; x_rs text; x_rb text; x_ra timestamptz;
+  x_map text; x_mk text; x_ms real; x_sc text; x_sn text; x_cand jsonb; x_keeper text; x_kid text; x_ts timestamptz; x_anh text;
+  b_ma text; b_rs text; tr jsonb; sa jsonb;
   c_moi int := 0; c_cn int := 0; c_huy int := 0; c_khoa int := 0; c_giu int := 0;
 begin
   perform public.wh__kiem_nguon(p);
@@ -45,82 +52,108 @@ begin
   end if;
   v_ai := 'discord:' || btrim(p->>'nguoi');
   perform 1 from public.wh_master where warehouse = v_kho and discord_msg_id = v_tin for update;
-
-  -- Quyết định của người theo tên hàng (chụp TRƯỚC khi đổi; nhiều dòng cùng tên → quyết định mới nhất).
-  select coalesce(jsonb_object_agg(k, d), '{}') into v_qd from (
-    select distinct on (public.wh__ten_khoa(m.raw_name)) public.wh__ten_khoa(m.raw_name) k,
-           jsonb_build_object('ma', m.internal_code, 'rs', m.review_status, 'rb', m.reviewed_by, 'ra', m.reviewed_at) d
-      from public.wh_master m
-     where m.warehouse = v_kho and m.discord_msg_id = v_tin and m.review_status in ('approved', 'rejected')
-       and coalesce(m.reviewed_by, '') <> '' and m.reviewed_by !~* '^(bot|discord:)'
-     order by public.wh__ten_khoa(m.raw_name), m.reviewed_at desc nulls last, m.id desc) x;
+  select coalesce(max(line_no), 0) into v_max from public.wh_master where warehouse = v_kho and discord_msg_id = v_tin;
 
   for n in select * from jsonb_array_elements(v_ds) loop
-    v_ma := nullif(btrim(n->>'internal_code'), ''); v_rs := coalesce(nullif(n->>'review_status', ''), 'need_review');
-    v_rb := nullif(n->>'reviewed_by', ''); v_ra := case when v_rs = 'approved' then now() end; v_giu := false;
-    q := v_qd->public.wh__ten_khoa(n->>'raw_name');
-    if q is not null then
-      v_giu := (q->>'ma') is distinct from v_ma or (q->>'rs') is distinct from v_rs;
-      v_ma := q->>'ma'; v_rs := q->>'rs'; v_rb := q->>'rb'; v_ra := (q->>'ra')::timestamptz;
-    end if;
+    -- Kết quả bot cho dòng này
+    b_ma := nullif(btrim(n->>'internal_code'), ''); b_rs := coalesce(nullif(n->>'review_status', ''), 'need_review');
+    -- Trường lấy từ tin (luôn theo tin)
+    x_ngay := (n->>'ngay')::date; x_loai := n->>'loai'; x_ten := n->>'raw_name'; x_qty := (n->>'qty')::numeric;
+    x_ly := nullif(n->>'purpose', ''); x_keeper := n->>'keeper'; x_kid := nullif(n->>'keeper_id', '');
 
-    select * into r from public.wh_master where warehouse = v_kho and discord_msg_id = v_tin and line_no = (n->>'line_no')::int;
-    v_co := found;
-    if not v_co then
+    select * into r from public.wh_master m
+     where m.warehouse = v_kho and m.discord_msg_id = v_tin and not (m.id = any(v_dung))
+       and public.wh__ten_khoa(m.raw_name) = public.wh__ten_khoa(x_ten)
+     order by (m.line_no = (n->>'line_no')::int) desc, m.line_no, m.id
+     limit 1;
+
+    if not found then                                    -- món mới → dòng mới, số dòng sau mọi dòng hiện có
+      v_line := greatest((n->>'line_no')::int, v_max + 1); v_max := v_line;
       insert into public.wh_master (warehouse, discord_msg_id, line_no, ngay, loai, internal_code, raw_name, qty, purpose, note, counterparty,
              keeper, keeper_id, map_status, match_kind, match_sim, suggest_code, suggest_name, suggest_candidates,
              review_status, reviewed_by, reviewed_at, source_ts, image_folder_url, test_batch)
-      values (v_kho, v_tin, (n->>'line_no')::int, (n->>'ngay')::date, n->>'loai', v_ma, n->>'raw_name', (n->>'qty')::numeric,
-             nullif(n->>'purpose', ''), nullif(n->>'note', ''), nullif(n->>'counterparty', ''),
-             n->>'keeper', nullif(n->>'keeper_id', ''), coalesce(nullif(n->>'map_status', ''), 'pending'), nullif(n->>'match_kind', ''),
+      values (v_kho, v_tin, v_line, x_ngay, x_loai, b_ma, x_ten, x_qty, x_ly, nullif(n->>'note', ''), nullif(n->>'counterparty', ''),
+             x_keeper, x_kid, coalesce(nullif(n->>'map_status', ''), 'pending'), nullif(n->>'match_kind', ''),
              (n->>'match_sim')::real, nullif(n->>'suggest_code', ''), nullif(n->>'suggest_name', ''), nullif(n->'suggest_candidates', 'null'::jsonb),
-             v_rs, v_rb, v_ra, (n->>'source_ts')::timestamptz, nullif(n->>'image_folder_url', ''), nullif(n->>'test_batch', ''));
-      c_moi := c_moi + 1; c_giu := c_giu + v_giu::int;
+             b_rs, nullif(n->>'reviewed_by', ''), case when b_rs = 'approved' then now() end, (n->>'source_ts')::timestamptz,
+             nullif(n->>'image_folder_url', ''), nullif(n->>'test_batch', ''))
+      returning id into r.id;
+      v_dung := v_dung || r.id;                          -- dòng vừa ghi không bị vòng huỷ bên dưới bắt nhầm
+      c_moi := c_moi + 1;
       continue;
     end if;
+    v_dung := v_dung || r.id;
     if r.sua_tay_luc is not null then c_khoa := c_khoa + 1; continue; end if;
 
-    v_note := nullif(n->>'note', '');
-    -- Quyết định không đổi → giữ cả người + lúc duyệt cũ.
-    if r.internal_code is not distinct from v_ma and r.review_status = v_rs then v_rb := r.reviewed_by; v_ra := r.reviewed_at; end if;
-    tr := '{}'; sa := '{}';
-    if r.ngay is distinct from (n->>'ngay')::date then tr := tr || jsonb_build_object('ngay', r.ngay); sa := sa || jsonb_build_object('ngay', (n->>'ngay')::date); end if;
-    if r.loai is distinct from n->>'loai' then tr := tr || jsonb_build_object('loai', r.loai); sa := sa || jsonb_build_object('loai', n->>'loai'); end if;
-    if r.raw_name is distinct from n->>'raw_name' then tr := tr || jsonb_build_object('raw_name', r.raw_name); sa := sa || jsonb_build_object('raw_name', n->>'raw_name'); end if;
-    if r.qty is distinct from (n->>'qty')::numeric then tr := tr || jsonb_build_object('qty', r.qty); sa := sa || jsonb_build_object('qty', (n->>'qty')::numeric); end if;
-    if r.purpose is distinct from nullif(n->>'purpose', '') then tr := tr || jsonb_build_object('purpose', r.purpose); sa := sa || jsonb_build_object('purpose', nullif(n->>'purpose', '')); end if;
-    if r.note is distinct from v_note then tr := tr || jsonb_build_object('note', r.note); sa := sa || jsonb_build_object('note', v_note); end if;
-    if r.internal_code is distinct from v_ma then tr := tr || jsonb_build_object('internal_code', r.internal_code); sa := sa || jsonb_build_object('internal_code', v_ma); end if;
-    if r.review_status is distinct from v_rs then tr := tr || jsonb_build_object('trang_thai', r.review_status); sa := sa || jsonb_build_object('trang_thai', v_rs); end if;
+    x_ts := coalesce((n->>'source_ts')::timestamptz, r.source_ts); x_anh := coalesce(nullif(n->>'image_folder_url', ''), r.image_folder_url);
+    -- Mặc định: giữ nguyên quyết định + phần gợi ý của dòng
+    x_ma := r.internal_code; x_rs := r.review_status; x_rb := r.reviewed_by; x_ra := r.reviewed_at; x_note := r.note;
+    x_map := r.map_status; x_mk := r.match_kind; x_ms := r.match_sim; x_sc := r.suggest_code; x_sn := r.suggest_name; x_cand := r.suggest_candidates;
+    h := null;
+    if r.review_status = 'rejected' and coalesce(r.reviewed_by, '') ~* '^discord:' then
+      select l.truoc into h from public.wh_nhat_ky_sua l
+       where l.bang = 'wh_master' and l.khoa = r.id::text and l.nguon = 'discord' and l.hanh_dong = 'huy' order by l.id desc limit 1;
+      if not (h->>'trang_thai' in ('approved', 'rejected') and coalesce(h->>'reviewed_by', '') <> '' and h->>'reviewed_by' !~* '^(bot|discord:)') then h := null; end if;
+    end if;
 
-    update public.wh_master set ngay = (n->>'ngay')::date, loai = n->>'loai', raw_name = n->>'raw_name', qty = (n->>'qty')::numeric,
-           purpose = nullif(n->>'purpose', ''), note = v_note, counterparty = nullif(n->>'counterparty', ''),
-           keeper = n->>'keeper', keeper_id = nullif(n->>'keeper_id', ''), map_status = coalesce(nullif(n->>'map_status', ''), r.map_status),
-           match_kind = nullif(n->>'match_kind', ''), match_sim = (n->>'match_sim')::real, suggest_code = nullif(n->>'suggest_code', ''),
-           suggest_name = nullif(n->>'suggest_name', ''), suggest_candidates = nullif(n->'suggest_candidates', 'null'::jsonb),
-           internal_code = v_ma, review_status = v_rs, reviewed_by = v_rb, reviewed_at = v_ra,
-           source_ts = coalesce((n->>'source_ts')::timestamptz, r.source_ts),
-           image_folder_url = coalesce(nullif(n->>'image_folder_url', ''), r.image_folder_url)
+    if h is not null then                                -- món quay lại: khôi phục quyết định của người trước khi Discord huỷ
+      v_kieu := 'nguoi_khoi_phuc';
+      x_ma := h->>'internal_code'; x_rs := h->>'trang_thai'; x_rb := h->>'reviewed_by'; x_ra := (h->>'reviewed_at')::timestamptz; x_note := h->>'note';
+    elsif r.review_status in ('approved', 'rejected') and coalesce(r.reviewed_by, '') <> '' and r.reviewed_by !~* '^(bot|discord:)' then
+      v_kieu := 'nguoi';                                 -- người đã quyết: chỉ nhận trường lấy từ tin
+    else
+      v_kieu := 'bot';                                   -- bot quyết (hoặc dòng Discord huỷ không có quyết định người) → theo bot mới
+      x_ma := b_ma; x_rs := b_rs; x_note := nullif(n->>'note', '');
+      x_map := coalesce(nullif(n->>'map_status', ''), r.map_status); x_mk := nullif(n->>'match_kind', ''); x_ms := (n->>'match_sim')::real;
+      x_sc := nullif(n->>'suggest_code', ''); x_sn := nullif(n->>'suggest_name', ''); x_cand := nullif(n->'suggest_candidates', 'null'::jsonb);
+      if r.internal_code is distinct from x_ma or r.review_status is distinct from x_rs then
+        x_rb := nullif(n->>'reviewed_by', ''); x_ra := case when x_rs = 'approved' then now() end;
+      end if;
+    end if;
+
+    if (r.ngay, r.loai, r.raw_name, r.qty, r.purpose, r.note, r.internal_code, r.review_status, r.reviewed_by, r.reviewed_at, r.keeper, r.keeper_id,
+        r.map_status, r.match_kind, r.match_sim, r.suggest_code, r.suggest_name, r.suggest_candidates, r.source_ts, r.image_folder_url)
+       is not distinct from
+       (x_ngay, x_loai, x_ten, x_qty, x_ly, x_note, x_ma, x_rs, x_rb, x_ra, x_keeper, x_kid,
+        x_map, x_mk, x_ms, x_sc, x_sn, x_cand, x_ts, x_anh) then
+      continue;                                          -- không đổi gì → không UPDATE
+    end if;
+
+    tr := '{}'; sa := '{}';
+    if r.ngay is distinct from x_ngay then tr := tr || jsonb_build_object('ngay', r.ngay); sa := sa || jsonb_build_object('ngay', x_ngay); end if;
+    if r.loai is distinct from x_loai then tr := tr || jsonb_build_object('loai', r.loai); sa := sa || jsonb_build_object('loai', x_loai); end if;
+    if r.raw_name is distinct from x_ten then tr := tr || jsonb_build_object('raw_name', r.raw_name); sa := sa || jsonb_build_object('raw_name', x_ten); end if;
+    if r.qty is distinct from x_qty then tr := tr || jsonb_build_object('qty', r.qty); sa := sa || jsonb_build_object('qty', x_qty); end if;
+    if r.purpose is distinct from x_ly then tr := tr || jsonb_build_object('purpose', r.purpose); sa := sa || jsonb_build_object('purpose', x_ly); end if;
+    if r.note is distinct from x_note then tr := tr || jsonb_build_object('note', r.note); sa := sa || jsonb_build_object('note', x_note); end if;
+    if r.internal_code is distinct from x_ma then tr := tr || jsonb_build_object('internal_code', r.internal_code); sa := sa || jsonb_build_object('internal_code', x_ma); end if;
+    if r.review_status is distinct from x_rs then tr := tr || jsonb_build_object('trang_thai', r.review_status); sa := sa || jsonb_build_object('trang_thai', x_rs); end if;
+
+    update public.wh_master set ngay = x_ngay, loai = x_loai, raw_name = x_ten, qty = x_qty, purpose = x_ly, note = x_note,
+           internal_code = x_ma, review_status = x_rs, reviewed_by = x_rb, reviewed_at = x_ra, keeper = x_keeper, keeper_id = x_kid,
+           map_status = x_map, match_kind = x_mk, match_sim = x_ms, suggest_code = x_sc, suggest_name = x_sn, suggest_candidates = x_cand,
+           source_ts = x_ts, image_folder_url = x_anh
      where id = r.id;
     if sa <> '{}' then
-      perform public.wh__lich_su(r.id, case when r.review_status = 'rejected' and v_rs <> 'rejected' then 'khoi_phuc' else 'sua' end, tr, sa,
+      perform public.wh__lich_su(r.id, case when r.review_status = 'rejected' and x_rs <> 'rejected' then 'khoi_phuc' else 'sua' end, tr, sa,
                                  p || jsonb_build_object('ly_do', 'tin Discord sửa'));
-      c_cn := c_cn + 1; c_giu := c_giu + v_giu::int;
+      c_cn := c_cn + 1;
     end if;
+    if v_kieu <> 'bot' and (b_ma is distinct from x_ma or b_rs is distinct from x_rs) then c_giu := c_giu + 1; end if;
   end loop;
 
-  -- Dòng không còn trong tin → huỷ (rejected), không xoá vật lý.
+  -- Món không còn trong tin → huỷ (rejected), không xoá vật lý. Quyết định cũ lưu ở `truoc` để khôi phục nếu món quay lại.
   for r in select * from public.wh_master m
-            where m.warehouse = v_kho and m.discord_msg_id = v_tin
-              and m.line_no not in (select (e->>'line_no')::int from jsonb_array_elements(v_ds) e)
-            order by m.line_no loop
+            where m.warehouse = v_kho and m.discord_msg_id = v_tin and not (m.id = any(v_dung))
+            order by m.line_no, m.id loop
     if r.sua_tay_luc is not null then c_khoa := c_khoa + 1; continue; end if;
     if r.review_status = 'rejected' then continue; end if;
     update public.wh_master set review_status = 'rejected', reviewed_by = v_ai, reviewed_at = now(),
            note = btrim(coalesce(r.note || ' · ', '') || 'huỷ: ' || v_ly_bo)
      where id = r.id;
-    perform public.wh__lich_su(r.id, 'huy', jsonb_build_object('trang_thai', r.review_status), jsonb_build_object('trang_thai', 'rejected'),
-                               p || jsonb_build_object('ly_do', v_ly_bo));
+    perform public.wh__lich_su(r.id, 'huy',
+      jsonb_build_object('trang_thai', r.review_status, 'internal_code', r.internal_code, 'reviewed_by', r.reviewed_by, 'reviewed_at', r.reviewed_at, 'note', r.note),
+      jsonb_build_object('trang_thai', 'rejected'), p || jsonb_build_object('ly_do', v_ly_bo));
     c_huy := c_huy + 1;
   end loop;
 
