@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { laTinTicket, tachTicket, xemTruocTicket, tinXemTruoc } from './tk-doc.mjs'
 import { khopSerial } from '../../shopee/kho-nx-serial.mjs'
+import { APP_URL } from '../app-url.mjs'
 
 const FILE_CH = fileURLToPath(new URL('../../kenh/ticket.json', import.meta.url))
 const FILE_TT = join(homedir(), 'Bots', '.state', 'ticket.json')
@@ -139,7 +140,7 @@ export function goiTaoTicket(m, tach, xem, linkTin, { phienBan = 1 } = {}) {
 export function tinDaTao(r, xem) {
   const t = xem.ticket, du = r.co_khach && r.co_may
   return [
-    `${du ? '✅' : '⏳'} ${r.moi ? 'Đã tạo' : 'Đã cập nhật'} ticket **${r.ticket_code}** · [mở trên app](<https://cs-admin.gwt.vn/ticket/${encodeURIComponent(r.ticket_code)}>) · phụ trách: chị Hiền`,
+    `${du ? '✅' : '⏳'} ${r.moi ? 'Đã tạo' : 'Đã cập nhật'} ticket **${r.ticket_code}** · [mở trên app](<${APP_URL}/ticket/${encodeURIComponent(r.ticket_code)}>) · phụ trách: chị Hiền`,
     `• Khách: ${t.khach ? t.khach.ten : 'CHƯA GẮN'} · Máy: ${r.co_may ? t.serial : 'CHƯA GẮN'}${t.ma ? ` (${t.ma})` : ''} · Loại: ${t.loai}`,
     ...(r.them_ghi_chu ? [`• Thêm ${r.them_ghi_chu} ghi chú`] : []),
     ...(du ? [] : [`⏳ **Cần bổ sung:** ${xem.thieu.join('; ')} — bổ sung trên app rồi SỬA tin này, bot sẽ gắn lại.`]),

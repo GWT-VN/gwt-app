@@ -25,7 +25,7 @@ test('tin báo (mẫu CEO): tiền, khách, tỉnh, kênh lên đầu; SP; mã +
   assert.match(dong[4], /^-# 261104-U001 · POU · ngày 04\/11\/2026 · nhập trên Sheet Sales · \[xem đơn\]\(<.*gid=1711217276>\)$/)
   const a = tinBaoDon(D('261104-U002', 'app', { nguoi_tao: 'hien@gwt.vn', order_date: new Date(2026, 10, 5), channel: 'Trực tiếp', channel_detail: null, province: null }))
   assert.match(a, /📍 \*\*chưa ghi tỉnh\*\*/); assert.match(a, /Kênh: \*\*Trực tiếp\*\*\n/)
-  assert.match(a, /ngày 05\/11\/2026 · nhập trên app \(hien@gwt\.vn\)/); assert.match(a, /cs-admin\.gwt\.vn\/sales\/don\/261104-U002/)
+  assert.match(a, /ngày 05\/11\/2026 · nhập trên app \(hien@gwt\.vn\)/); assert.match(a, /customer-support-three-puce\.vercel\.app\/sales\/don\/261104-U002/)
   assert.ok(!/0\d{9}/.test(s + a))
 })
 

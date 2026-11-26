@@ -17,7 +17,7 @@ test('LINH HOẠT: khách chưa có + không serial → vẫn gửi tạo ticket
   assert.match(p.description, /\[Bot\] Chưa gắn máy — tin ghi: USH10 · GTUN-8600HP-G/); assert.match(p.description, /Địa chỉ \(theo tin\): chung cư X/)
   assert.deepEqual(p.ghi_chu, ['05/11/2026: hẹn kỹ thuật']); assert.equal(p.ngay_tao, '2026-11-04'); assert.equal(p.tac_gia, 'Thanh Hiền')
   const s = tinDaTao({ ticket_code: 'TK-2611-001', moi: true, them_ghi_chu: 1, co_khach: false, co_may: false }, xem)
-  assert.match(s, /^⏳ Đã tạo ticket \*\*TK-2611-001\*\*/); assert.match(s, /cs-admin\.gwt\.vn\/ticket\/TK-2611-001/); assert.match(s, /Cần bổ sung:.*SỬA tin này/)
+  assert.match(s, /^⏳ Đã tạo ticket \*\*TK-2611-001\*\*/); assert.match(s, /customer-support-three-puce\.vercel\.app\/ticket\/TK-2611-001/); assert.match(s, /Cần bổ sung:.*SỬA tin này/)
 })
 
 test('đủ khách + máy → ✅; tin sửa → "Đã cập nhật"', () => {

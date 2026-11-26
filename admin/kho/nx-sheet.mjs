@@ -4,6 +4,7 @@
 // Dựng dòng = hàm thuần (test); dongBoSheet() = IO (Sheets + REST Supabase truyền vào).
 
 import { createHash } from 'node:crypto'
+import { APP_URL, APP_HOST } from '../app-url.mjs'
 
 export const KENH_NX = '1484056527173062737'
 /** Dấu vân tay nội dung một tab (tiêu đề + dòng) — giống lần trước thì KHÔNG ghi lại tab đó (tiết kiệm lượt ghi Google, chạy được mỗi ~20 giây). */
@@ -44,7 +45,7 @@ export const TAB_SERIAL = {
 const NHAN_SK = { kho_nhap: 'Nhập kho', kho_xuat: 'Xuất kho', tinh_trang: 'Tình trạng', lap_dat: 'Lắp đặt', dat_trung_bay: 'Trưng bày', dat_thu_hoi_bao_hanh: 'Thu hồi bảo hành' }
 const gioVi = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '')
 const ngayVN = (iso) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso)) : '')
-export const APP_MAY = 'https://cs-admin.gwt.vn/may/'
+export const APP_MAY = `${APP_URL}/may/`
 // Ghi chú sự kiện trong DB kèm link (app hiện đủ); trên Sheet tách link ra cột riêng cho gọn.
 const RE_ANH = /\s*·?\s*Ảnh\/video:\s*(https?:\/\/\S+)/, RE_TIN = /\s*·?\s*Tin:\s*https?:\/\/\S+/g
 export const tachLinkGhiChu = (g) => ({ chu: String(g ?? '').replace(RE_ANH, '').replace(RE_TIN, '').trim(), anh: RE_ANH.exec(String(g ?? ''))?.[1] ?? '' })
@@ -258,7 +259,7 @@ export function dongTomTat(t, { luc = new Date() } = {}) {
     [['Từng lần nhập / xuất', 'tab', '"Nhật ký MM/YYYY" — mỗi tháng một tab, gom theo ngày'], 'so'],
     [['Đầu kỳ · nhập · xuất · cuối kỳ', 'tab', '"Báo cáo tháng"'], 'so'],
     [['Ai sửa gì', 'tab', '"Lịch sử sửa"'], 'so'],
-    [['Trên app', 'web', 'cs-admin.gwt.vn/kho'], 'so'],
+    [['Trên app', 'web', `${APP_HOST}/kho`], 'so'],
   ]
 }
 

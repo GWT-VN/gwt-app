@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { dongSheet, SHEET } from '../chung/link-sheet.mjs'
+import { APP_URL } from '../app-url.mjs'
 
 // Kênh báo đơn: kenh/kho-nx.json bao_don_kenh (10/11/2026 Hiệp: #báo-cáo-doanh-thu, cùng kênh tổng kết). Quy tắc 05/11/2026: MỌI bot gửi vào Kho test trước, người dùng duyệt mới chuyển
 // sang #chăm-sóc-khách-hàng (1484054530202271915).
@@ -54,7 +55,7 @@ const tenKenh = (d) => (d.channel ? `${d.channel}${d.channel_detail && d.channel
  */
 export function tinBaoDon(d) {
   const loai = LOAI[d.source_tab] ?? d.source_tab ?? ''
-  const link = d.nguon === 'app' ? `https://cs-admin.gwt.vn/sales/don/${encodeURIComponent(d.order_code)}`
+  const link = d.nguon === 'app' ? `${APP_URL}/sales/don/${encodeURIComponent(d.order_code)}`
     : `https://docs.google.com/spreadsheets/d/${SHEET_SALES}/edit#gid=${GID[d.source_tab] ?? 0}`
   const nguon = d.nguon === 'app' ? `nhập trên app (${d.nguoi_tao ?? '?'})` : 'nhập trên Sheet Sales'
   return [

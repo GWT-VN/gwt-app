@@ -82,7 +82,7 @@ test('dấu không đổi → không tải danh sách, không gửi', async () =
 test('nội dung tin: gọn tên máy, có link app, không có SĐT; tin báo bù gộp một tin', () => {
   assert.equal(tenMay('Máy lọc nước GE CTD50'), 'CTD50')
   const s = tinTicketMoi(tk('TK-2611-016', { kt: 'Thợ Demo' }), TAG)
-  assert.match(s, /cs-admin\.gwt\.vn\/ticket\/TK-2611-016/)
+  assert.match(s, /customer-support-three-puce\.vercel\.app\/ticket\/TK-2611-016/)
   assert.match(s, /Máy: CTS20 · Hà Nội · Loại: Rò rỉ nước/)
   assert.match(s, /CS: Hiền · Kỹ thuật: Thợ Demo/)
   const b = tinBaoBu([tk('TK-2611-003'), tk('TK-2611-004', { state: 'Done' })], '2026-11-16', TAG)
