@@ -113,6 +113,14 @@ export function sb({ dot3 = false, thu = null } = {}) {   // dot3 = DB đã có 
       headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } }) : null,
     // Dòng đã SỬA TAY (app / Sheet) bị khoá: tin Discord sửa lại không xoá / ghi đè dòng đó.
     xoaDongCuaTin: async (id) => goi(`wh_master?warehouse=eq.NX&discord_msg_id=eq.${encodeURIComponent(id)}${dot3 ? '&sua_tay_luc=is.null' : ''}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }),
+    // Tin sửa / xoá → ghi lại TẠI CHỖ (db/kho-serial/ghi-lai-tin.sql, review 26/11/2026): giữ quyết định duyệt / bỏ qua của người,
+    // huỷ (rejected) thay vì xoá, lịch sử nguồn discord. DB chưa có hàm → null: người gọi quay về xoaDongCuaTin + ghiDong như cũ.
+    ghiLaiTin: async (id, dong, nguoi, lyDo) => {
+      try {
+        return await goi('rpc/wh_ghi_lai_tin', { method: 'POST', body: JSON.stringify({ p: { kho: 'NX', discord_msg_id: id, nguon: 'discord',
+          nguoi: nguoi || 'không rõ', ...(lyDo ? { ly_do: lyDo } : {}), dong } }) })
+      } catch (e) { if (/PGRST202|Supabase 404/.test(String(e.message))) return null; throw e }
+    },
     conChoDuyet: async (id) => (await goi(`wh_master?select=id&warehouse=eq.NX&review_status=eq.need_review&discord_msg_id=eq.${encodeURIComponent(id)}`)).length,
     donTest: async (nhan) => goi(`wh_master?warehouse=eq.NX&test_batch=eq.${encodeURIComponent(nhan)}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } }),
     ganAnh: async (id, link) => goi(`wh_master?warehouse=eq.NX&discord_msg_id=eq.${encodeURIComponent(id)}`, { method: 'PATCH',
@@ -128,7 +136,7 @@ export function sb({ dot3 = false, thu = null } = {}) {   // dot3 = DB đã có 
 
 // Bộ đệm Masterdata dùng suốt vòng theo-doi (admin/kho/bo-dem.mjs): đọc lại chỉ khi dấu vân tay đổi; ghi bất kỳ → bỏ đệm.
 export const DOC_MD = ['tenGoiDb', 'tenMa', 'tonNX', 'nhatKyNX', 'choDuyetNX', 'baoCao', 'danhMuc', 'lichSuSua', 'daCoTrongSo', 'conChoDuyet', 'coSuaTay', 'ngayCuaTin']
-export const GHI_MD = ['duyet', 'boQua', 'duyetTuDong', 'sua', 'huy', 'ghiDong', 'xoaDongCuaTin', 'donTest', 'ganAnh', 'hocTen', 'kiemKe']
+export const GHI_MD = ['duyet', 'boQua', 'duyetTuDong', 'sua', 'huy', 'ghiDong', 'xoaDongCuaTin', 'ghiLaiTin', 'donTest', 'ganAnh', 'hocTen', 'kiemKe']
 function sbDem({ dot3 = false } = {}) {
   const goc = sb({ dot3 })
   const c = globalThis.__boDemMD
@@ -348,9 +356,13 @@ async function chay({ tu }) {
     const cu = tt.tin[m.id] ? { ...tt.tin[m.id] } : undefined
     const coTinhTrang = !!sr && !tach.la_phieu && laTinTinhTrang(m.noi_dung)
     const linkAnh = r.dong.length || coTinhTrang ? await layAnh(m, tach) : null
-    if (laSua) await db.xoaDongCuaTin(m.id)
     const bayGio = new Date().toISOString()
-    await db.ghiDong(r.dong.map((d) => ({ ...d, image_folder_url: linkAnh, reviewed_at: d.review_status === 'approved' ? bayGio : null })))
+    const dongGhi = r.dong.map((d) => ({ ...d, image_folder_url: linkAnh, reviewed_at: d.review_status === 'approved' ? bayGio : null }))
+    const lai = laSua ? await db.ghiLaiTin(m.id, dongGhi, m.ai) : null
+    if (!lai) {                                          // tin mới, hoặc DB chưa có wh_ghi_lai_tin
+      if (laSua) await db.xoaDongCuaTin(m.id)
+      await db.ghiDong(dongGhi)
+    }
     // Serial (phiếu có serial / tin tình trạng máy) → lịch sử máy trên app. Lỗi serial không làm hỏng phần sổ.
     let bt = r.bieu_tuong, soSerial = cu?.so_serial ?? 0, canhBao = cu?.canh_bao_serial ?? []
     if (sr && (tach.la_phieu || coTinhTrang || soSerial)) {
@@ -366,7 +378,7 @@ async function chay({ tu }) {
     // Tin bị sửa trên Discord mà có dòng đã SỬA TAY → bot giữ dòng sửa tay, thả ⚠️ để người quản lý xem lại.
     if (laSua && ch.dot3) {
       try {
-        if (await db.coSuaTay(m.id)) { await bieuTuong(token, m.id, '⚠️', null, ch.kenh); kq.loi.push(`tin ${m.id}: sửa trên Discord nhưng có dòng đã sửa tay — giữ bản sửa tay, cần xem lại`) }
+        if (lai ? lai.khoa > 0 : await db.coSuaTay(m.id)) { await bieuTuong(token, m.id, '⚠️', null, ch.kenh); kq.loi.push(`tin ${m.id}: sửa trên Discord nhưng có dòng đã sửa tay — giữ bản sửa tay, cần xem lại`) }
       } catch (e) { kq.loi.push(`tin ${m.id}: ${e.message}`) }
     }
     tt.tin[m.id] = { ...(tt.tin[m.id] ?? {}), luc: m.luc, sua: m.sua ?? null, so_dong: r.dong.length, bieu_tuong: bt,
@@ -377,7 +389,10 @@ async function chay({ tu }) {
   for (const m of k.sua) { try { await ghiTin(m, true); kq.sua++ } catch (e) { kq.loi.push(`sửa tin ${m.id}: ${String(e.message).slice(0, 160)}`) } }
   for (const id of k.xoa) {
     try {
-      await db.xoaDongCuaTin(id)
+      // Tin xoá → huỷ các dòng (rejected + lịch sử), không xoá vật lý; dòng đã sửa tay giữ lại và báo (tin đã mất, không thả ⚠️ được).
+      const lai = await db.ghiLaiTin(id, [], 'Discord (tin đã xoá)', 'tin Discord bị xoá')
+      if (!lai) await db.xoaDongCuaTin(id)
+      else if (lai.khoa) kq.loi.push(`xoá tin ${id}: ${lai.khoa} dòng đã sửa tay — giữ lại trên sổ, cần xem lại`)
       if (sr && tt.tin[id]?.so_serial) await (await sr.lay()).xoaTin(id)
       tt.tin[id] = { ...tt.tin[id], da_xoa: true }; kq.xoa++
     } catch (e) { kq.loi.push(`xoá tin ${id}: ${e.message}`) }
