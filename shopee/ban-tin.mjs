@@ -19,6 +19,8 @@ import { docBiMat } from './token.mjs'
 import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
+// Tin ĐƠN MỚI (🆕 + thẻ số tiền) → #bot-sales (Dũng 26/11/2026). ⏰/🔁/🐢/🔑, lỗi, đề xuất chuẩn bị đơn vẫn ở #e-com.
+export const KENH_DON_MOI = '1517122864766124122'
 const DIR = dirname(fileURLToPath(import.meta.url))
 export const docGiaPlan = () => JSON.parse(readFileSync(join(DIR, 'gia-plan.json'), 'utf8'))
 const TRANG_THAI = join(DIR, '.trang-thai.json')
@@ -40,7 +42,7 @@ const che = (s) => String(s).replace(/(access_token|refresh_token|sign|partner_k
 const TOI_DA_DE_XUAT = 15
 const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|cap-quyen|error_param.*token/i.test(s)
 
-export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, docPlan = docGiaPlan, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+export async function chayBanTin({ khach, dangTin, dangTinMoi = dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, docPlan = docGiaPlan, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
     const muc = chonMuc(dons, { nowMs, trangThai })
@@ -61,7 +63,10 @@ export async function chayBanTin({ khach, dangTin, trangThai, nowMs, canhBao = n
       try { plan = docPlan() } catch (e) { console.log(`không đọc được plan: ${che(e?.message ?? e)}`) }
       ganTien(muc.canTien, escrows, plan)
     }
-    for (const t of dinhDang(muc, { nowMs, canhBao })) await dangTin(t)
+    // Đơn mới (kể cả đơn mới mà gấp, có thẻ tiền trong ⏰) → dangTinMoi; ⏰ vẫn giữ dòng chữ ở #e-com, bỏ thẻ.
+    const gapMoi = muc.quaHan.filter((d) => d._tien)
+    for (const t of dinhDang({ quaHan: [], moi: [...gapMoi, ...muc.moi] }, { nowMs })) await dangTinMoi(t)
+    for (const t of dinhDang({ ...muc, moi: [], quaHan: muc.quaHan.map(({ _tien, ...d }) => d) }, { nowMs, canhBao })) await dangTin(t)
     // Bật cách giao mặc định (tu-chuan-bi.mjs) → mỗi đơn MỚI chờ lấy hàng một đề xuất chuẩn bị. Lỗi một đơn không chặn bản tin.
     const canDeXuat = deXuat ? muc.moi.filter((x) => x.order_status === 'READY_TO_SHIP') : []
     // ponytail: tối đa 15 đề xuất mỗi lần (đợt sale dồn đơn); phần còn lại báo 1 dòng để người nhờ Bắp chuẩn bị tay
@@ -88,14 +93,14 @@ function tokenDiscord() {
 }
 
 // tin = chuỗi, hoặc { content?, embeds } (thẻ số tiền đơn mới, dinhDang).
-async function dangDiscord(tin) {
+async function dangDiscord(tin, kenh = KENH_ECOM) {
   for (let i = 0; i < 5; i++) {
-    const r = await fetch(`https://discord.com/api/v10/channels/${KENH_ECOM}/messages`, {
+    const r = await fetch(`https://discord.com/api/v10/channels/${kenh}/messages`, {
       method: 'POST', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bot ${tokenDiscord()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...(typeof tin === 'string' ? { content: tin } : tin), allowed_mentions: { parse: [] } }),
     })
     if (r.status === 429) { const d = await r.json().catch(() => ({})); await new Promise((ok) => setTimeout(ok, (d.retry_after ?? 1) * 1000 + 100)); continue }
-    if (!r.ok) throw new Error(`Discord ${r.status} khi đăng vào #e-com — Bắp đã có quyền View/Send ở #e-com chưa?`)
+    if (!r.ok) throw new Error(`Discord ${r.status} khi đăng vào kênh ${kenh} — Bắp đã có quyền View/Send ở kênh đó chưa?`)
     return
   }
   throw new Error('Discord 429 quá 5 lần')
@@ -112,6 +117,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let canhBao = null
   try { if (existsSync(MAC_DINH.biMatPath)) canhBao = canhBaoKey(docBiMat(MAC_DINH.biMatPath).partner_key_het_han, nowMs) } catch {}
   const dangTin = dry ? async (t) => console.log(xemTin(t) + '\n────') : dangDiscord
+  const dangTinMoi = dry ? async (t) => console.log('[#bot-sales]\n' + xemTin(t) + '\n────') : (t) => dangDiscord(t, KENH_DON_MOI)
   const khach = taoKhach()
   let deXuat = null
   if (!dry) { // đề xuất chuẩn bị đơn: chỉ khi đã đặt cách giao mặc định qua Discord
@@ -119,7 +125,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const chuanBi = taoSua({ khach, discord, kenhCha }).thaoTac.chuan_bi_don
     deXuat = taoXuLyDonMoi({ kenh: KENH_ECOM, chuanBi, dangTin: dangDiscord, nhatKy: nhatKyFile(), duyet: taoDuyet({ discord, kenhCha, thaoTac: { chuan_bi_don: chuanBi } }) })
   }
-  const r = await chayBanTin({ khach, dangTin, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat })
+  const r = await chayBanTin({ khach, dangTin, dangTinMoi, trangThai: docTrangThai(), nowMs, canhBao, cheDo: cd, deXuat })
   if (!dry && r.ok) ghiTrangThai(r.trangThai)
   console.log(`${new Date(nowMs).toISOString()} bản tin ${r.ok ? 'OK' : 'LỖI: ' + r.loi}${dry ? ' (dry)' : ''}`)
   process.exitCode = r.ok ? 0 : 1
