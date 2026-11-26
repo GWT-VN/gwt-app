@@ -66,7 +66,8 @@ test('[2026-11-17] đơn mới mà GẤP (hạn ≤ bản tin kế tiếp): gi�
   for (const cheDo of ['moi', 'day']) {
     const da = []
     const r = await chayBanTin({ khach: { donGanDay: async () => [gap] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(luc - 3600e3), nowMs: luc, cheDo, docPlan: () => null })
-    assert.equal(da.length, 1, cheDo); assert.match(da[0], /GAP1/)
+    // 'day': thẻ GAP1 đi tin đơn mới, dòng ⏰ GAP1 ở lại tin chính (2026-11-26) → 2 tin; 'moi': 1 tin.
+    assert.equal(da.length, cheDo === 'day' ? 2 : 1, cheDo); assert.match(da[0], /GAP1/)
     assert.ok(r.trangThai.daBao.moi.GAP1, cheDo)
   }
 })
@@ -84,4 +85,14 @@ test('[2026-11-11] đơn mới: hỏi escrow + đọc plan rồi in số tiền;
   const r = await chayBanTin({ khach: { donGanDay: async () => [{ ...d }], escrowLo: async () => { throw new Error('escrow hỏng') } },
     docPlan: () => { throw new Error('plan hỏng') }, dangTin: async (t) => da2.push(xemTin(t)), trangThai: trangThaiMoi(0), nowMs: now })
   assert.equal(r.ok, true); assert.match(da2[0], /Trả chờ Shopee\nNhận chờ Shopee\n-# A1 · .* · chưa có plan/)
+})
+
+test('[2026-11-26] chỉ tin ĐƠN MỚI sang kênh riêng; ⏰ quá hạn và 🔑 ở lại kênh cũ', async () => {
+  const { _tien, ...goc } = don // test trước gắn _tien lên `don` (ganTien sửa tại chỗ)
+  const cu = { ...goc, order_sn: 'CU1', pay_time: s(now - 5 * 86400e3), create_time: s(now - 5 * 86400e3), ship_by_date: s(now + 3600e3) }
+  const moi = [], cu2 = []
+  await chayBanTin({ khach: { donGanDay: async () => [{ ...goc }, cu] }, docPlan: () => null, dangTin: async (t) => cu2.push(xemTin(t)),
+    dangTinMoi: async (t) => moi.push(xemTin(t)), trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now, canhBao: '🔑 key sắp hết hạn' })
+  assert.equal(moi.length, 1); assert.match(moi[0], /A1/); assert.doesNotMatch(moi[0], /CU1|🔑/)
+  assert.equal(cu2.length, 1); assert.match(cu2[0], /CU1/); assert.match(cu2[0], /🔑/); assert.doesNotMatch(cu2[0], /A1/)
 })
