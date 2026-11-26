@@ -161,8 +161,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   try {
     if (lenh === 'dang-nhap') {
-      const { ctx } = await moTrinhDuyet({ coGiaoDien: true })
-      console.log('Đăng nhập CCP Eton trong cửa sổ vừa mở, xong thì đóng cửa sổ.')
+      const { ctx, page } = await moTrinhDuyet({ coGiaoDien: true })
+      await page.goto('https://ccp.eton.vn/ActionCenter').catch(() => {})   // mở sẵn trang CCP (→ trang đăng nhập), không để about:blank
+      console.log('Đăng nhập CCP Eton trong cửa sổ vừa mở (tích ghi nhớ nếu có), thấy Trung tâm hành động thì tắt hẳn bằng Cmd+Q.')
       await ctx.waitForEvent('close', { timeout: 0 })
     } else if (lenh === 'luot' || lenh === 'nap-cu') {
       const ch = cauHinhHcm(), db = dbHcm(admin), tt = docTrangThai(), homNay = ngayVN()
