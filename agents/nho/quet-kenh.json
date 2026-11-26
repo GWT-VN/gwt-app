@@ -1,5 +1,5 @@
 {
- "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe (đã cấp quyền, kiểm 25/11 OK); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong); thêm dũng (theo nhân sự, kiểm 25/11 đọc được); thêm tùng-hiệp (Nho đã có quyền xem — để hỏi Nho tổng hợp yêu cầu CSKH).",
+ "_help": "Kênh Nho quét (chay/api/quet-kenh.mjs) = kenh/nhom-cv.json `kenh` − `bo_qua` + `them`. Anh Dũng 20/11: bỏ category report + Sơn - Kỹ thuật HCM; tạm bỏ 9 kênh Nho chưa có quyền xem; thêm 5 kênh marketing. Anh Dũng 25/11: mở lại sales-pou, sales-poe (đã cấp quyền, kiểm 25/11 OK); thêm e-com, chăm-sóc-khách-hàng; mở lại lắp-đặt-poe, lắp-đặt-pou (đối chiếu việc lắp xong); thêm dũng (theo nhân sự, kiểm 25/11 đọc được); thêm tùng-hiệp (Nho đã có quyền xem — để hỏi Nho tổng hợp yêu cầu CSKH). 26/11: thêm minh-ánh-ctv-fanpage, kiều-trang, anh-như, tùng-hiệp (theo nhân sự), training-sales-và-cskh, bảo-hành-bảo-trì-poe — kiểm token Nho đọc được. Thêm đõ-thanh-hiền (tên kênh trên Discord viết đõ). asisstant: anh Dũng chốt bỏ qua.",
  "bo_qua": [
   {
    "id": "1485464743828258856",
@@ -87,6 +87,30 @@
   {
    "id": "1567427656117657611",
    "ten": "tùng-hiệp"
+  },
+  {
+   "id": "1484057534569381928",
+   "ten": "minh-ánh-ctv-fanpage"
+  },
+  {
+   "id": "1539103308332015656",
+   "ten": "kiều-trang"
+  },
+  {
+   "id": "1551892909119246368",
+   "ten": "anh-như"
+  },
+  {
+   "id": "1484057657043189860",
+   "ten": "training-sales-và-cskh"
+  },
+  {
+   "id": "1484057202296619108",
+   "ten": "bảo-hành-bảo-trì-poe"
+  },
+  {
+   "id": "1511240451230011473",
+   "ten": "đõ-thanh-hiền"
   }
  ]
 }
