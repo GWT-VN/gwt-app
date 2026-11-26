@@ -81,7 +81,7 @@ test('Serial theo mã: sắp theo mã rồi serial, nhãn trạng thái + sự k
     { serial: 'NEW1', internal_code: 'CTS10NB', ten: null, trang_thai_nhan: 'Chờ duyệt (chưa có trong danh sách)', cho_duyet: true },
   ])
   assert.deepEqual(d.map((r) => r[2]), ['F1', 'NEW1', 'F2'])
-  assert.deepEqual(d[2].slice(3, 7), ['Tồn kho', 'Tình trạng', '04/11/2026', 'vỏ ố']); assert.equal(d[2][7], 'https://cs-admin.gwt.vn/may/F2')
+  assert.deepEqual(d[2].slice(3, 7), ['Tồn kho', 'Tình trạng', '04/11/2026', 'vỏ ố']); assert.equal(d[2][7], 'https://customer-support-three-puce.vercel.app/may/F2')
   assert.equal(d[1][7], '')
 })
 

@@ -10,9 +10,10 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { APP_URL } from '../app-url.mjs'
 
 export const FILE_TT = join(homedir(), 'Bots', '.state', 'ticket-bao-moi.json')
-const URL_APP = (ma) => `https://cs-admin.gwt.vn/ticket/${encodeURIComponent(ma)}`
+const URL_APP = (ma) => `${APP_URL}/ticket/${encodeURIComponent(ma)}`
 const TRANG_THAI = { Open: 'Đang mở', Done: 'Đã xong', Cancel: 'Đã huỷ', Pending: 'Đang chờ' }
 const gon = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t }
 /** "Máy lọc nước GE CTS20" → "CTS20" (bỏ phần chung cho gọn). */

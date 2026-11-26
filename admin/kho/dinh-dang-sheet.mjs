@@ -5,6 +5,7 @@
 //   node admin/kho/dinh-dang-sheet.mjs <sheet_id>        định dạng Sheet có sẵn (tự tạo tab bot còn thiếu)
 //   node admin/kho/dinh-dang-sheet.mjs --tao-moi "<tên>"  tạo Sheet mới (tài khoản OAuth Admin) rồi định dạng; in ra ID
 import { TAB } from '../../shopee/kho-sheet.mjs'
+import { APP_HOST } from '../app-url.mjs'
 
 export const TAB_HUONG_DAN = '📘 Hướng dẫn'
 const MO_TA_KHOA = 'kho-bot: chỉ xem'
@@ -60,7 +61,7 @@ export const VI_DU = [
 const HD = [
   ['tieu_de', 'SỔ KHO NGUYỄN XIỂN — HƯỚNG DẪN', ''],
   ['dong', 'Bảng này để làm gì', 'Theo dõi nhập / xuất / tồn kho Nguyễn Xiển. Anh kỹ thuật nhắn trong kênh Discord kho như vẫn làm — bot tự đọc, tự ghi sổ, tự cập nhật bảng này mỗi 5 phút.'],
-  ['dong', 'Một sổ, ba nơi', 'Sổ kho nằm ở MỘT chỗ (DB). Bảng này, app GWT (cs-admin.gwt.vn/kho) và tin Discord đều đọc / ghi cùng sổ đó → sửa ở Sheet hay ở app thì nơi kia cũng tự cập nhật. Mọi lần sửa đều được ghi lại ở tab "Lịch sử sửa": ai sửa, lúc nào, sửa từ đâu, trước → sau.'],
+  ['dong', 'Một sổ, ba nơi', `Sổ kho nằm ở MỘT chỗ (DB). Bảng này, app GWT (${APP_HOST}/kho) và tin Discord đều đọc / ghi cùng sổ đó → sửa ở Sheet hay ở app thì nơi kia cũng tự cập nhật. Mọi lần sửa đều được ghi lại ở tab "Lịch sử sửa": ai sửa, lúc nào, sửa từ đâu, trước → sau.`],
   ['dong', 'Lưu ý quan trọng', 'KHÔNG cần gọi Bắp, không cần tag ai. Chỉ gõ vào các cột có TIÊU ĐỀ VÀNG / Ô VÀNG — cột khác bot ghi đè mỗi 5 phút. Gõ xong đợi tối đa 5 phút để bot áp vào sổ.'],
   ['trong', '', ''],
   ['muc', '1. CÁCH NHẮN (kênh Discord kho)', ''],
@@ -89,7 +90,7 @@ const HD = [
   ['dong', 'Ai sửa — tự ghi', 'Cột "Sửa bởi (tự ghi)" tự điền email người sửa + giờ (script gắn trong bảng). Đừng gõ vào cột này. Không có email → lịch sử ghi "sheet (không rõ người)".'],
   ['dong', 'Sửa sai thì sao', 'Bot ghi "❌ <lý do>" vào cột "Sửa bởi" của dòng đó (vd mã không có trong danh mục, SL không phải số) và giữ nguyên sổ — sửa lại ô cho đúng.'],
   ['dong', 'Dòng sửa tay bị khoá', 'Đã sửa tay thì tin Discord gốc có sửa lại bot cũng không ghi đè dòng đó (báo ⚠️).'],
-  ['dong', 'Sửa trên app', 'cs-admin.gwt.vn/kho — Nhật ký (Sửa / Huỷ), Chờ duyệt (Duyệt / Bỏ qua), Kiểm kê, Lịch sử sửa. Chỉ tài khoản quản trị (ai@gwt.vn) được sửa; mọi người khác xem.'],
+  ['dong', 'Sửa trên app', `${APP_HOST}/kho — Nhật ký (Sửa / Huỷ), Chờ duyệt (Duyệt / Bỏ qua), Kiểm kê, Lịch sử sửa. Chỉ tài khoản quản trị (ai@gwt.vn) được sửa; mọi người khác xem.`],
   ['trong', '', ''],
   ['muc', '5. VIỆC CỦA NGƯỜI QUẢN LÝ', ''],
   ['dong', 'Ghép tên gọi (1 lần)', 'Tab "Ghép tên gọi": các cách gọi đã gặp, bot gợi ý sẵn mã. Soát và gõ mã đúng vào cột "Mã đúng" — bot học, các tin sau tự vào sổ.'],
