@@ -45,19 +45,43 @@ export function gioiHan(p, ms, nhan) {
 /** 'YYYY-MM-DD' 00:00 giờ VN (UTC+7) dạng ISO UTC. */
 export const mocNgay = (ngay) => new Date(Date.parse(`${ngay}T00:00:00.000Z`) - 7 * 3600e3).toISOString()
 
-export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {} } = {}) {
-  const { chromium } = await import('playwright')   // nạp muộn: test phần thuần không cần trình duyệt
-  // channel 'chromium' = chế độ ngầm mới, CÙNG binary Chrome với lúc có cửa sổ. Bản headless-shell mặc định không giải mã được
-  // cookie do bản có cửa sổ ghi → xoá sạch phiên CCP (đo trên Mac mini 25/11). serviceWorkers: service worker sẽ lách ctx.route.
-  const ctx = await chromium.launchPersistentContext(HO_SO, { channel: 'chromium', headless: !coGiaoDien, viewport: null, serviceWorkers: 'block' })
+/** Cổng điều khiển của trình duyệt treo (lệnh dang-nhap). CHỈ nghe 127.0.0.1 trên Mac mini. */
+export const CDP_TREO = 'http://127.0.0.1:9333'
+
+/** Gắn khoá chỉ đọc lên một context: chỉ GET/OPTIONS + POST trong danh sách trắng tới *.eton.vn. */
+async function ganKhoa(ctx, biChan) {
   await ctx.route(/eton\.vn/, (route) => {
     const r = route.request()
     if (choPhep(r.method(), r.url())) return route.continue()
     if (!r.url().startsWith(CSP_BO_QUA)) biChan(r.method(), r.url())
     return route.abort()
   })
+}
+
+/**
+ * Trình duyệt cho bot. Ưu tiên DÙNG CHUNG trình duyệt đang treo (dang-nhap, CEO muốn treo 26/11): mở 1 tab riêng, đọc xong
+ * đóng tab + ngắt kết nối (không tắt trình duyệt — đo trên Mac mini: browser.close() của connectOverCDP chỉ ngắt).
+ * Không có trình duyệt treo → tự mở ngầm như cũ.
+ * giu: mở CÓ cửa sổ + cổng CDP_TREO để treo lâu (lệnh dang-nhap).
+ */
+export async function moTrinhDuyet({ coGiaoDien = false, biChan = () => {}, giu = false } = {}) {
+  const { chromium } = await import('playwright')   // nạp muộn: test phần thuần không cần trình duyệt
+  if (!coGiaoDien && !giu) {
+    const b = await chromium.connectOverCDP(CDP_TREO, { timeout: 3000 }).catch(() => null)
+    if (b) {
+      const ctx = b.contexts()[0]
+      await ganKhoa(ctx, biChan)
+      const page = await ctx.newPage()
+      return { ctx, page, treo: true, dong: async () => { await page.close().catch(() => {}); await b.close().catch(() => {}) } }
+    }
+  }
+  // channel 'chromium' = chế độ ngầm mới, CÙNG binary Chrome với lúc có cửa sổ. Bản headless-shell mặc định không giải mã được
+  // cookie do bản có cửa sổ ghi → xoá sạch phiên CCP (đo trên Mac mini 25/11). serviceWorkers: service worker sẽ lách ctx.route.
+  const args = giu ? ['--remote-debugging-port=' + new URL(CDP_TREO).port, '--remote-debugging-address=127.0.0.1'] : []
+  const ctx = await chromium.launchPersistentContext(HO_SO, { channel: 'chromium', headless: !(coGiaoDien || giu), viewport: null, serviceWorkers: 'block', args })
+  await ganKhoa(ctx, biChan)
   const page = ctx.pages()[0] ?? await ctx.newPage()
-  return { ctx, page, dong: () => ctx.close() }
+  return { ctx, page, treo: false, dong: () => ctx.close() }
 }
 
 /** Kiểm 1 trang trả về: không phải JSON → LoiDangNhap; HasError / sai dạng → LoiEton. */
