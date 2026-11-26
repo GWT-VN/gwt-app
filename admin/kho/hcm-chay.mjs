@@ -161,8 +161,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   try {
     if (lenh === 'dang-nhap') {
-      const { ctx } = await moTrinhDuyet({ coGiaoDien: true })
-      console.log('Đăng nhập CCP Eton trong cửa sổ vừa mở, xong thì đóng cửa sổ.')
+      // Treo trình duyệt (CEO chốt 26/11): mở CÓ cửa sổ + cổng nội bộ; các lượt bot mở tab trong trình duyệt này. Chạy trong tmux.
+      const { ctx, page } = await moTrinhDuyet({ giu: true })
+      await page.goto('https://ccp.eton.vn/ActionCenter').catch(() => {})   // mở sẵn trang CCP (→ trang đăng nhập), không để about:blank
+      console.log('Đăng nhập CCP Eton trong cửa sổ vừa mở (tích ghi nhớ nếu có), rồi CỨ ĐỂ cửa sổ mở — bot dùng chung trình duyệt này.')
       await ctx.waitForEvent('close', { timeout: 0 })
     } else if (lenh === 'luot' || lenh === 'nap-cu') {
       const ch = cauHinhHcm(), db = dbHcm(admin), tt = docTrangThai(), homNay = ngayVN()
