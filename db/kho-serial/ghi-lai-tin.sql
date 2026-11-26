@@ -4,8 +4,9 @@
 -- Trước đây bot xoá vật lý mọi dòng chưa khoá của tin rồi ghi lại → (1) dòng người đã DUYỆT mã (không bấm nhớ tên) quay về chờ
 -- duyệt, dòng đã BỎ QUA hiện lại; (2) lịch sử sửa trỏ vào id đã mất; (3) tin xoá → dòng sổ mất hẳn, trái luật "huỷ = rejected,
 -- không xoá vật lý" (sua-hai-chieu.sql). Nay một hàm:
---  * Mỗi dòng của tin mới được GHÉP với đúng một dòng cũ CÙNG TÊN HÀNG (bỏ hoa thường + dấu cách; cùng tên nhiều dòng → ưu tiên
---    cùng số dòng, rồi số dòng nhỏ trước). Một id luôn là một món: KHÔNG đổi line_no, KHÔNG dùng lại id cho hàng khác (cột Portal
+--  * Mỗi dòng của tin mới được GHÉP với đúng một dòng cũ CÙNG TÊN HÀNG (bỏ hoa thường + dấu cách), 2 lượt: khớp đủ tên + loại + SL
+--    trước, rồi phần còn lại ưu tiên cùng loại → cùng số dòng → số dòng nhỏ (chèn / dịch dòng không tráo id giữa các dòng cùng
+--    tên). Một id luôn là một món: KHÔNG đổi line_no, KHÔNG dùng lại id cho hàng khác (cột Portal
 --    như khách / serial / đối tác, và lệnh duyệt theo id trên Sheet, luôn trỏ đúng món).
 --  * Quyết định nằm ở DÒNG, không lan sang dòng khác: dòng người đã duyệt / bỏ qua (reviewed_by không phải bot… / discord:…) chỉ
 --    nhận trường lấy từ tin (ngày, loại, SL, lý do, người gửi, ảnh); mã, trạng thái, ghi chú giữ nguyên. Dòng do bot quyết theo
@@ -37,7 +38,8 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_kho text := nullif(btrim(p->>'kho'), ''); v_tin text := nullif(btrim(p->>'discord_msg_id'), '');
   v_ds jsonb := coalesce(p->'dong', '[]'); v_ai text; v_ly_bo text := coalesce(nullif(btrim(p->>'ly_do'), ''), 'tin Discord sửa: bỏ dòng');
-  v_dung bigint[] := '{}'; v_max int; v_line int; n jsonb; r public.wh_master; h jsonb; v_kieu text;
+  v_dung bigint[] := '{}'; v_cap jsonb := '{}'; v_lan int; v_id bigint; rec record;
+  v_max int; v_line int; n jsonb; r public.wh_master; h jsonb; v_kieu text;
   x_ngay date; x_loai text; x_ten text; x_qty numeric; x_ly text; x_note text; x_ma text; x_rs text; x_rb text; x_ra timestamptz;
   x_map text; x_mk text; x_ms real; x_sc text; x_sn text; x_cand jsonb; x_keeper text; x_kid text; x_ts timestamptz; x_anh text;
   b_ma text; b_rs text; tr jsonb; sa jsonb;
@@ -54,20 +56,32 @@ begin
   perform 1 from public.wh_master where warehouse = v_kho and discord_msg_id = v_tin for update;
   select coalesce(max(line_no), 0) into v_max from public.wh_master where warehouse = v_kho and discord_msg_id = v_tin;
 
-  for n in select * from jsonb_array_elements(v_ds) loop
+  -- Ghép 2 lượt (cùng tên mới được ghép): lượt 1 chỉ cặp khớp ĐỦ tên + loại + SL (món không đổi — chèn / dịch dòng không làm tráo id
+  -- giữa các dòng cùng tên); lượt 2 phần còn lại, ưu tiên cùng loại → cùng số dòng → số dòng nhỏ.
+  for v_lan in 1..2 loop
+    for rec in select t.x, t.i from jsonb_array_elements(v_ds) with ordinality t(x, i) order by t.i loop
+      continue when v_cap ? rec.i::text;
+      select m.id into v_id from public.wh_master m
+       where m.warehouse = v_kho and m.discord_msg_id = v_tin and not (m.id = any(v_dung))
+         and public.wh__ten_khoa(m.raw_name) = public.wh__ten_khoa(rec.x->>'raw_name')
+         and (v_lan = 2 or (m.loai = rec.x->>'loai' and m.qty = (rec.x->>'qty')::numeric))
+       order by (m.loai = rec.x->>'loai') desc, (m.line_no = (rec.x->>'line_no')::int) desc, m.line_no, m.id
+       limit 1;
+      if found then v_cap := v_cap || jsonb_build_object(rec.i::text, v_id); v_dung := v_dung || v_id; end if;
+    end loop;
+  end loop;
+
+  for rec in select t.x, t.i from jsonb_array_elements(v_ds) with ordinality t(x, i) order by t.i loop
+    n := rec.x;
     -- Kết quả bot cho dòng này
     b_ma := nullif(btrim(n->>'internal_code'), ''); b_rs := coalesce(nullif(n->>'review_status', ''), 'need_review');
     -- Trường lấy từ tin (luôn theo tin)
     x_ngay := (n->>'ngay')::date; x_loai := n->>'loai'; x_ten := n->>'raw_name'; x_qty := (n->>'qty')::numeric;
     x_ly := nullif(n->>'purpose', ''); x_keeper := n->>'keeper'; x_kid := nullif(n->>'keeper_id', '');
 
-    select * into r from public.wh_master m
-     where m.warehouse = v_kho and m.discord_msg_id = v_tin and not (m.id = any(v_dung))
-       and public.wh__ten_khoa(m.raw_name) = public.wh__ten_khoa(x_ten)
-     order by (m.line_no = (n->>'line_no')::int) desc, m.line_no, m.id
-     limit 1;
+    if v_cap ? rec.i::text then select * into r from public.wh_master where id = (v_cap->>rec.i::text)::bigint; end if;
 
-    if not found then                                    -- món mới → dòng mới, số dòng sau mọi dòng hiện có
+    if not (v_cap ? rec.i::text) then                      -- món mới → dòng mới, số dòng sau mọi dòng hiện có
       v_line := greatest((n->>'line_no')::int, v_max + 1); v_max := v_line;
       insert into public.wh_master (warehouse, discord_msg_id, line_no, ngay, loai, internal_code, raw_name, qty, purpose, note, counterparty,
              keeper, keeper_id, map_status, match_kind, match_sim, suggest_code, suggest_name, suggest_candidates,
@@ -82,7 +96,6 @@ begin
       c_moi := c_moi + 1;
       continue;
     end if;
-    v_dung := v_dung || r.id;
     if r.sua_tay_luc is not null then c_khoa := c_khoa + 1; continue; end if;
 
     x_ts := coalesce((n->>'source_ts')::timestamptz, r.source_ts); x_anh := coalesce(nullif(n->>'image_folder_url', ''), r.image_folder_url);

@@ -103,6 +103,27 @@ test('hai dòng CÙNG tên, người duyệt hai mã khác nhau → mỗi dòng 
   assert.equal(s.find((x) => x.id === 3).internal_code, 'CTS10NW')
 })
 
+test('cùng tên khác LOẠI (Nhập / Xuất) + chèn dòng ở đầu → mỗi id giữ đúng loại của nó', async () => {
+  const d = await db()
+  await d.exec(`update wh_master set raw_name = 'lõi', loai = 'Nhập', qty = 2 where id = 2; update wh_master set raw_name = 'lõi', loai = 'Xuất', qty = 2 where id = 3`)
+  const ds = [BAN_DAU()[0], dong(2, 'băng keo', 1, { loai: 'Nhập' }), dong(3, 'lõi', 2, { loai: 'Nhập' }), dong(4, 'lõi', 2, { loai: 'Xuất' })]
+  await ghiLai(d, ds)
+  const r = await rows(d, `select id, loai from wh_master where id in (2, 3) order by id`)
+  assert.deepEqual(r.map((x) => x.loai), ['Nhập', 'Xuất'])
+})
+
+test('cùng tên khác SL + chèn một dòng cùng tên ở đầu → SL không trượt giữa các id đã duyệt', async () => {
+  const d = await db()
+  await d.exec(`update wh_master set raw_name = 'lõi', qty = 2 where id = 2; update wh_master set raw_name = 'lõi', qty = 3 where id = 3`)
+  await goi(d, 'wh_duyet_dong', { ...APP, id: 2, ma: 'LX-PP-003' })
+  await goi(d, 'wh_duyet_dong', { ...APP, id: 3, ma: 'CTS10NW' })
+  const ds = [BAN_DAU()[0], dong(2, 'lõi', 1), dong(3, 'lõi', 2), dong(4, 'lõi', 3)]
+  const kq = await ghiLai(d, ds)
+  const r = await rows(d, `select id, qty::float qty, internal_code from wh_master where id in (2, 3) order by id`)
+  assert.deepEqual(r.map((x) => [x.qty, x.internal_code]), [[2, 'LX-PP-003'], [3, 'CTS10NW']])
+  assert.equal(kq.ghi_moi, 1); assert.equal(kq.cap_nhat, 0)
+})
+
 test('quyết định của dòng đã khoá KHÔNG lan sang dòng khác cùng tên', async () => {
   const d = await db()
   await d.exec(`update wh_master set raw_name = 'lõi pp' where id = 3`)
