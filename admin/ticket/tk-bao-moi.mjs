@@ -1,7 +1,7 @@
 // BÁO TICKET MỚI LÊN DISCORD — chị Trang yêu cầu 25/11/2026: "bot báo ticket được lên thành công trên hệ thống vào discord cho chị nắm
 // (mỗi lần như thế tag chị và anh Như)". Từ 16/11 CSKH tạo ticket thẳng trên app nên bot ticket (tk-chay.mjs, chỉ xử lý tin Discord) không báo.
 //
-//  • Ticket tạo TRÊN APP (không có discord_msg_id) → một tin ở kênh bao_moi.kenh (#chăm-sóc-khách-hàng, chỗ bot ticket đang trả lời), tag bao_moi.tag.
+//  • Ticket tạo TRÊN APP (không có discord_msg_id) → một tin ở kênh bao_moi.kenh (kênh báo riêng từ 27/11/2026; trước là #chăm-sóc-khách-hàng), tag bao_moi.tag.
 //  • Ticket tạo TỪ TIN DISCORD → bot ticket đã trả lời ✅ ngay dưới tin; câu trả lời đó tự kèm tag (tk-chay.mjs) → ở đây bỏ qua, không báo hai lần.
 //  • Lần đầu bật (chưa có bộ nhớ): ghi nhớ ticket đang có, KHÔNG báo. Báo bù ticket cũ: chạy tay `bu` (dưới).
 // Mỗi ~60 giây hỏi DB hàm bot_ticket_moi(dấu) (db/ticket/bot-ticket-moi.sql): không đổi → ~40 byte; đổi → ticket 30 ngày gần nhất (~4 KB).
