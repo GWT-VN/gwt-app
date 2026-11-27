@@ -72,8 +72,10 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const homNay = ngayVNHomNay()
   const ngayDau = ngayCuaLan(them.ngay_bao, t.created_at)
   const cuoi = lanLoi.at(-1)
-  const cuoiMd = lanMd.length > 1 ? lanMd.at(-1) : undefined
-  const ngayCuoi = md ? (cuoiMd?.reported_on ?? ngayDau) : cuoi ? ngayCuaLan(cuoi.ngay, cuoi.created_at) : ngayDau
+  // MD: lần không có ngày khách báo để trống (CEO 27/11) → "lần cuối" = ngày mới nhất trong các lần CÓ ngày (như view
+  // machine_issue_stats), không lấy ngày tạo ticket; không lần nào có ngày → null (đầu ticket ẩn "lần cuối").
+  const ngayCuoiMd = lanMd.length ? (lanMd.map((l) => l.reported_on).filter((n): n is string => !!n).sort().at(-1) ?? null) : ngayDau
+  const ngayCuoi = md ? ngayCuoiMd : cuoi ? ngayCuaLan(cuoi.ngay, cuoi.created_at) : ngayDau
   const soLan = md ? Math.max(1, lanMd.length) : 1 + lanLoi.length
 
   // PROTOTYPE vứt đi: ?variant=<gì cũng được> → trang chi tiết bản gọn dựng bằng DS v2 (CEO duyệt khung 26/11, thay 7 PA

@@ -120,7 +120,7 @@ function TheLan({ lan, nguoi, luu, moSan, vuaThem }: { lan: LanThe; nguoi: strin
       tieuDe={
         <>
           Lần {so}
-          <span className="font-normal tabular-nums text-muted-foreground">· khách báo {ngayNgan(lan.ngay ?? homNay())}</span>
+          <span className="font-normal tabular-nums text-muted-foreground">· khách báo {ngayNgan(lan.ngay)}</span>
         </>
       }
       thaoTac={

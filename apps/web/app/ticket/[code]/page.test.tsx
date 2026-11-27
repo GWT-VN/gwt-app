@@ -1,11 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
+import { ngayVNHienThi } from '@/lib/loi/ngayTicket'
 import TicketPage from './page'
 
 const quyen = vi.hoisted(() => ({ sua: true, lichKT: true, chiPhi: true, xemKhach: true, xemTatCa: true }))
 const nguon = vi.hoisted(() => ({ v: 'st' as 'st' | 'md' }))
 const goiSt = vi.hoisted(() => ({ listLanLoi: 0 }))
+// Lần lỗi MD trả về (null = mặc định 2 lần có ngày bên dưới); test ngày trống đặt riêng rồi trả null.
+const lanMdThay = vi.hoisted(() => ({ v: null as null | { report_no: number; reported_on: string | null }[] }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({}), notFound: () => { throw new Error('Not found') } }))
 vi.mock('@/app/actions', () => ({
@@ -35,7 +38,8 @@ vi.mock('@/app/ticket/loi-actions', () => ({
   danhMucLoi: async () => [],
 }))
 vi.mock('@/app/ticket/lan-loi-md-actions', () => ({
-  listLanLoiMd: async () => [
+  listLanLoiMd: async () => lanMdThay.v?.map((l) => ({ id: `r${l.report_no}`, serial: 'TEST-001', issue_code: 'E3', issue_name: 'Lỗi E3',
+    customer_said: 'x', handling: null, status: 'cho_xu_ly', created_by: null, ...l })) ?? [
     { id: 'r1', report_no: 1, serial: 'TEST-001', issue_code: 'E3', issue_name: 'Lỗi E3', reported_on: '2026-11-23', customer_said: 'Nước rò', handling: null, status: 'da_xu_ly', created_by: null },
     { id: 'r2', report_no: 2, serial: 'TEST-001', issue_code: 'E3', issue_name: 'Lỗi E3', reported_on: '2026-11-25', customer_said: 'Khách báo lại (MD)', handling: null, status: 'cho_xu_ly', created_by: null },
   ],
@@ -151,6 +155,26 @@ describe('Chi tiết ticket khi CSKH_NGUON=md', () => {
       expect(html).not.toContain('＋ Thêm máy')
     } finally {
       nguon.v = 'st'
+    }
+  })
+
+  // CEO 27/11: lần không có ngày khách báo (reported_on null) để trống → "lần cuối" bỏ qua lần trống, không lấy ngày
+  // tạo ticket / ngày báo của ticket; cả ticket không lần nào có ngày → không hiện "lần cuối".
+  it('lần cuối = ngày mới nhất trong các lần CÓ ngày; mọi lần trống ngày → không hiện, không vỡ', async () => {
+    nguon.v = 'md'
+    try {
+      lanMdThay.v = [{ report_no: 1, reported_on: '2026-11-24' }, { report_no: 2, reported_on: null }, { report_no: 3, reported_on: null }]
+      let html = await moTicket()
+      expect(html).toContain('3 lần lỗi')
+      expect(html).toContain(`lần cuối ${ngayVNHienThi('2026-11-24')}`)
+      lanMdThay.v = [{ report_no: 1, reported_on: null }, { report_no: 2, reported_on: null }]
+      html = await moTicket()
+      expect(html).toContain('2 lần lỗi')
+      expect(html).not.toContain('lần cuối')
+      expect(html).not.toContain('Invalid')
+    } finally {
+      nguon.v = 'st'
+      lanMdThay.v = null
     }
   })
 

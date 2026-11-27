@@ -55,6 +55,15 @@ test('MD: đổi chip trạng thái → suaLanLoiMd(id, mã, { status: "da_xu_ly
   await waitFor(() => expect(suaLanLoiMd).toHaveBeenCalledWith(ID, MA, { status: 'da_xu_ly' }))
 })
 
+// CEO 27/11: lần không có ngày khách báo (MD reported_on null) → "khách báo —", không lấy hôm nay / ngày tạo ticket.
+test('MD: lần reported_on null → đầu thẻ "· khách báo —"; lần có ngày vẫn hiện ngày', async () => {
+  docLanLoi.mockResolvedValue({ md: true, ds: [{ ...lanMd, reported_on: null }, { ...lanMd, id: 'x2', report_no: 2, reported_on: '2026-09-04' }] })
+  mo()
+  expect(await screen.findByText('· khách báo —')).toBeTruthy()
+  expect(screen.getByText('· khách báo 04/09')).toBeTruthy()
+  expect(document.body.textContent).not.toContain('Invalid')
+})
+
 test('MD: trạng thái đọc từ DB, có "Không lỗi"', async () => {
   docLanLoi.mockResolvedValue({ md: true, ds: [{ ...lanMd, status: 'khong_loi' }] })
   mo()
