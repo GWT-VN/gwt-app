@@ -24,8 +24,15 @@ export function dangKy(s, ctx) {
       quy: z.enum(['tamung', 'tienmat']).optional().describe('Đè quỹ: chỉ khi bộ máy báo không khai quỹ mà tin viết không dấu (vd "tam ung")'),
       loai: z.enum(['thu', 'chi']).optional().describe('Đè thu/chi: chỉ kênh Trang khi bộ máy báo thiếu tiền tố mà tin viết không dấu'),
       ghi_chu_them: z.string().max(60).optional().describe('Từ gốc trong tin đã đọc ra quy/loai — nối vào Ghi chú thành "Bot đọc: …"'),
+      doc: z.object({
+        loai: z.enum(['thu', 'chi']),
+        so_tien: z.number().int().positive().describe('Số tiền VND đúng như CÓ trong chữ của tin (không lấy STK/SĐT)'),
+        noi_dung: z.string().min(1).max(120).describe('Diễn giải ngắn của khoản, tiếng Việt có dấu'),
+        de_nghi_thanh_toan: z.boolean().optional().describe('true khi tin là người khác nhờ chị Trang chi/thanh toán hộ'),
+      }).optional().describe('CHỈ kênh sổ-chị-trang, khi xem_tin_quy báo thieu_anh / cho / nhac "kênh Trang…" mà Bắp đọc chắc tin là một khoản (mục "Tin không theo cú pháp")'),
     },
-  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id, { quy: a.quy, loai: a.loai, ghiChuThem: a.ghi_chu_them, ...(a.so_tien_anh !== undefined && { soTienAnh: a.so_tien_anh }) })))
+  }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id, { quy: a.quy, loai: a.loai, ghiChuThem: a.ghi_chu_them, ...(a.so_tien_anh !== undefined && { soTienAnh: a.so_tien_anh }),
+    ...(a.doc && { doc: { loai: a.doc.loai, soTien: a.doc.so_tien, noiDung: a.doc.noi_dung, deNghiThanhToan: a.doc.de_nghi_thanh_toan } }) })))
 
   s.registerTool('xem_anh_quy', {
     description: 'Chỉ khi xem_tin_quy báo nhac "không thấy số tiền" mà tin có ảnh: xem ảnh đính trực tiếp của tin để đọc số tiền (tối đa 4 ảnh; ảnh > 3,5 MB được thu nhỏ). Chỉ đọc.',

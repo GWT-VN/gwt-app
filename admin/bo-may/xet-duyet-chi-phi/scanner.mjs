@@ -380,7 +380,7 @@ const TOTAL_BEFORE = /(?:tổng|tổng\s+cộng|tất\s+cả)\s*(?:là|:|=)?\s*$
 // số dạng đó ("Thuê kho 5tr/tháng") vẫn đọc như cũ, không làm mất số tiền duy nhất.
 const DON_GIA_SAU = /^\s*\/\s*[a-zà-ỹ]/i;
 const TY_GIA_TRUOC = /t[ỷy]\s*gi[áa]\s*[:=]?\s*$/i;
-function extractAmount(text) {
+export function extractAmount(text) {
   const s = String(text);
   const hits = [];
   for (const m of s.matchAll(MONEY_ANY)) {

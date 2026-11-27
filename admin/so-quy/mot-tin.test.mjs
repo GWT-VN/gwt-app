@@ -622,3 +622,66 @@ test('_state / _rep đọc hỏng → lệnh báo lỗi (không bao giờ chấm
     assert.deepEqual(t.goi, [])
   }
 })
+
+// ── Dũng 2026-11-27: Bắp đọc tin KHÔNG theo cú pháp ở kênh chị Trang (đối số `doc` của ghi_tin_quy) ──
+// Ca thật: người khác nhờ chị Trang chi/thanh toán hộ (đề nghị thanh toán) — không tiền tố "chi", có/không ảnh, kèm STK.
+const C3TR = '<@1479777814046834750> Chị thanh toán giúp em chi hải quan và phí làm công bố hợp quy cho lô hàng máy CTD50, CTS20 ạ, số tiền là: 3.000.000đ không có hóa đơn STK: 1122334455 Chủ TK: Nguyễn Văn A Ngân hàng Timo'
+const C800 = "<@1479777814046834750> Chị chi giúp em tiền mua token cho công ty Lucy's ạ (không có hóa đơn): 800.000đ ạ, Tk của em không đủ ạ NGUYEN VAN B - 9988776655443 - MBBank"
+const trangTin = (content, o = {}) => tin(content, { channel_id: KTRANG, author: { id: PAYER, username: 'hien' }, ...o })
+const DOC3 = { loai: 'chi', soTien: 3000000, noiDung: 'Hải quan + phí công bố hợp quy lô CTD50, CTS20', deNghiThanhToan: true }
+const DOC8 = { loai: 'chi', soTien: 800000, noiDung: "Mua token cho công ty Lucy's", deNghiThanhToan: true }
+const tenGoiDoc = (g) => (g[0] === 'commit' || g[0] === 'mirror' ? g[0] : g[0] === 'xoa' ? `xoa ${g[2]}` : g[0] === 'reply' ? 'reply' : `${g[0]} ${g[3]}`)
+
+test('Bắp đọc — 3tr hải quan (không ảnh, có STK, không tiền tố): bộ máy 📷; doc đề nghị thanh toán → ghi CHI Quỹ tiền mặt, ✅, nhắc bổ sung chứng từ MỘT lần', async () => {
+  const m = trangTin(C3TR, { attachments: [] })
+  assert.equal((await moi(m).s.xem(KTRANG, ID)).ket_qua, 'thieu_anh')
+  const t = moi(m); const kq = await t.s.ghi(KTRANG, ID, { doc: DOC3 })
+  assert.deepEqual(t.goi.map(tenGoiDoc), ['commit', `unreact 📷`, 'react ✅', 'reply', 'mirror'])
+  const [, tab, dienGiai, ids, ghiChu, chi] = t.goi[0]
+  assert.deepEqual([tab, dienGiai, ids, chi], ['Quỹ tiền mặt', DOC3.noiDung, [ID], 3000000])
+  assert.match(ghiChu, /Đề nghị thanh toán — chưa có chứng từ/); assert.match(ghiChu, /Bắp đọc/)
+  const rep = t.goi.find((g) => g[0] === 'reply'); assert.match(rep[3], /bổ sung chứng từ/); assert.deepEqual(rep[4].mentions, [PAYER])
+  assert.match(kq, /^đã ghi: /)
+})
+test('Bắp đọc — 800k token (có ảnh, không tiền tố, từng ⚠️): doc → ghi CHI, gỡ ⚠️ + xoá rep cũ, ✅, nhắc bổ sung chứng từ', async () => {
+  const m = trangTin(C800)
+  const x = await moi(m).s.xem(KTRANG, ID); assert.equal(x.ket_qua, 'nhac'); assert.match(x.reason, /^kênh Trang/)
+  const t = moi(m, { rep: new Map([[ID, { repMsgId: '555', reason: x.reason }]]) }); await t.s.ghi(KTRANG, ID, { doc: DOC8 })
+  assert.deepEqual(t.goi.map(tenGoiDoc), ['commit', 'unreact ⚠️', 'xoa 555', `unreact 📷`, 'react ✅', 'reply', 'mirror'])
+  assert.deepEqual([t.goi[0][1], t.goi[0][5]], ['Quỹ tiền mặt', 800000]); assert.equal(t.anh.length, 1)
+})
+test('Bắp đọc — tin có ảnh, KHÔNG phải đề nghị thanh toán: ghi, không nhắc chứng từ; "quỹ chị Trang" vẫn do bộ máy chọn tab', async () => {
+  const t = moi(trangTin('Mua vòi nước 1.407.280đ quỹ chị Trang')); await t.s.ghi(KTRANG, ID, { doc: { loai: 'chi', soTien: 1407280, noiDung: 'Mua vòi nước' } })
+  assert.deepEqual(t.goi.map(tenGoiDoc), ['commit', `unreact 📷`, 'react ✅', 'mirror']); assert.equal(t.goi[0][1], 'Quỹ chị Trang')
+  assert.doesNotMatch(t.goi[0][4], /Đề nghị thanh toán/)
+})
+test('Bắp đọc — rào của bộ máy: số tiền phải có trong chữ, không ảnh chỉ khi đề nghị thanh toán, chỉ kênh Trang, không reply/quá hạn/ghi được sẵn/đè kèm', async () => {
+  const tu = async (m, kenh, de, re) => { const t = moi(m); await assert.rejects(t.s.ghi(kenh, ID, de), re); assert.deepEqual(t.goi, []) }
+  const k3 = trangTin(C3TR, { attachments: [] })
+  await tu(k3, KTRANG, { doc: { ...DOC3, soTien: 3500000 } }, /không có trong chữ/)
+  await tu(k3, KTRANG, { doc: { ...DOC3, soTien: 1122334455 } }, /không có trong chữ/) // STK không phải số tiền
+  await tu(k3, KTRANG, { doc: { ...DOC3, deNghiThanhToan: false } }, /đề nghị thanh toán/)
+  await tu(tin(C3TR, { attachments: [] }), KCHI, { doc: DOC3 }, /kênh chị Trang/)
+  await tu(trangTin(C800, { message_reference: { message_id: '1500000000000000009' } }), KTRANG, { doc: DOC8 }, /không ghi được/)
+  await tu(trangTin(C800, { timestamp: '2026-10-01T03:00:00+00:00' }), KTRANG, { doc: DOC8 }, /không ghi được/)
+  await tu(trangTin('chi Mua mực in 350k'), KTRANG, { doc: { loai: 'chi', soTien: 350000, noiDung: 'Mua mực in' } }, /bộ máy tự ghi được/)
+  await tu(trangTin(C800), KTRANG, { doc: DOC8, loai: 'chi' }, /không dùng kèm/)
+  await tu(trangTin(C800), KTRANG, { doc: { ...DOC8, soTien: 0 } }, /số tiền/)
+  await tu(trangTin(C800), KTRANG, { doc: { ...DOC8, noiDung: '  ' } }, /nội dung/)
+  await tu(trangTin('Chị chi giúp em 800.000đ tiền token, hóa đơn sau'), KTRANG, { doc: DOC8 }, /hóa đơn khai chưa rõ/)
+})
+test('Bắp đọc — trùng dòng đã có (cùng người, ngày, số, diễn giải) → từ chối nghi trùng, không ghi', async () => {
+  const dongSo = [{ ngay: '12/10/2026', dienGiai: DOC8.noiDung, nguoi: 'Chị Hiền', thu: 0, chi: 800000 }]
+  const t = moi(trangTin(C800), { dongSo }); await assert.rejects(t.s.ghi(KTRANG, ID, { doc: DOC8 }), /nghi trùng/); assert.deepEqual(t.goi, [])
+})
+test('Bắp đọc — chế độ nháp: trả bản nháp ghi_quy (bap_doc, de_nghi_thanh_toan), không ghi gì', async () => {
+  const t = moi(trangTin(C3TR, { attachments: [] }), { che_do: 'nhap' }); const r = await t.s.ghi(KTRANG, ID, { doc: DOC3 })
+  assert.equal(r.nhap.viec, 'ghi_quy'); assert.equal(r.nhap.bap_doc, true); assert.equal(r.nhap.de_nghi_thanh_toan, true); assert.equal(r.nhap.tien, '3.000.000đ')
+  assert.deepEqual(t.goi, [])
+})
+test('Bắp đọc — đề nghị thanh toán VỪA gửi (bộ máy còn "chờ" ảnh gửi liền): doc bỏ qua chờ, ghi luôn; không doc vẫn chờ', async () => {
+  const m = trangTin(C3TR, { attachments: [], timestamp: '2026-10-12T04:59:00+00:00' })
+  assert.equal((await moi(m).s.xem(KTRANG, ID)).ket_qua, 'cho')
+  const t = moi(m); await t.s.ghi(KTRANG, ID, { doc: DOC3 }); assert.equal(t.goi[0][0], 'commit')
+  const t2 = moi(m); await assert.rejects(t2.s.ghi(KTRANG, ID, { doc: { ...DOC3, soTien: 3000000, deNghiThanhToan: false } }), /không ghi được/); assert.deepEqual(t2.goi, [])
+})
