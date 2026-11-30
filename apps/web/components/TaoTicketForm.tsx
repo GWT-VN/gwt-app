@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { OSuaNhap, OSuaTrangThai } from '@/components/ui/inline-edit'
 import { ghiTrangThaiSauTao } from '@/app/ticket/_danh-sach/luu-ticket'
-import { macDinhTao, mucTrangThai, NHOM_TT, TEN_NHOM, trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { macDinhTao, mucTaoTicket, NHOM_TT, TEN_NHOM, trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { Textarea } from '@/components/ui/textarea'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -211,18 +211,17 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null, dsTT 
             <Input id={`${id}-ngay`} type="date" value={ngay} max={HOM_NAY()} onChange={(e) => setNgay(e.target.value)} />
           </Field>
           {dsTT ? (
-            // md: chọn 2 tầng như ô trạng thái của bảng (nhóm → loại, CEO 30/11); chọn = đổi giá trị cục bộ (OSuaNhap — chưa
-            // lưu gì nên không toast), lưu lúc bấm Tạo.
+            // md: chỉ option nhóm Open (mucTaoTicket — tạo thẳng vào Done là đóng không qua kiểm xử lý) nên danh sách phẳng,
+            // không 2 tầng; chọn = đổi giá trị cục bộ (OSuaNhap — chưa lưu gì nên không toast), lưu lúc bấm Tạo.
             <Field>
               <FieldLabel id={`${id}-trang-thai`}>Trạng thái</FieldLabel>
               <div className="flex min-h-(--control-size-md) items-center">
                 <OSuaNhap>
                   <OSuaTrangThai
-                    haiTang
                     nhanId={`${id}-trang-thai`}
                     ma="ticket mới"
                     value={{ tt: state }}
-                    muc={mucTrangThai(dsTT)}
+                    muc={mucTaoTicket(dsTT)}
                     onLuu={(v) => setState(v.tt)}
                   />
                 </OSuaNhap>

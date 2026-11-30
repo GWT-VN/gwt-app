@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 // MD giả: customization.field_options / v_ticket_status (đọc) + rpc set_ticket_status (ghi).
 let bangGoi: string[] = []
 let locGoi: unknown[][] = []
-// customer_care.issue_reports (đã lọc bỏ khong_loi ở DB): lần 1 có xử lý, lần 2 trống, lần 3 chỉ khoảng trắng.
-const LAN = [
-  { id: 'r1', report_no: 1, customer_said: 'kêu', handling: 'Thay lõi' },
-  { id: 'r2', report_no: 2, customer_said: null, handling: null },
-  { id: 'r3', report_no: 3, customer_said: 'rỉ', handling: '  ' },
+// customer_care.issue_reports: lần 1 có xử lý + chờ xử lý (mở), lần 2 trống, lần 3 chỉ khoảng trắng + đang xử lý (mở),
+// lần 4 "không lỗi" không xử lý (không tính thiếu).
+let LAN: unknown[] = []
+const LAN_MAU = [
+  { id: 'r1', report_no: 1, customer_said: 'kêu', handling: 'Thay lõi', status: 'cho_xu_ly' },
+  { id: 'r2', report_no: 2, customer_said: null, handling: null, status: 'da_xu_ly' },
+  { id: 'r3', report_no: 3, customer_said: 'rỉ', handling: '  ', status: 'dang_xu_ly' },
+  { id: 'r4', report_no: 4, customer_said: null, handling: null, status: 'khong_loi' },
 ]
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 let rpcKq: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null }
@@ -22,6 +25,7 @@ function builder(bang: string) {
   bangGoi.push(bang)
   const b: Record<string, unknown> = {}
   for (const k of ['select', 'eq', 'in', 'order', 'neq']) b[k] = (...a: unknown[]) => (locGoi.push([k, ...a]), b)
+  b.maybeSingle = async () => ({ data: { description: 'Máy rò', created_at: '2026-11-20T03:00:00Z', serial: 'SN-1' }, error: null })
   const kq = () =>
     bang === 'issue_reports'
       ? { data: LAN, error: null }
@@ -57,12 +61,13 @@ import { revalidatePath } from 'next/cache'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import { updateTicket } from '@/app/actions'
-import { doiTrangThai, dsTrangThai, lanThieuXuLy } from './trang-thai-actions'
+import { doiTrangThai, dsTrangThai, lanKhiDong } from './trang-thai-actions'
 
 const UUID = '33333333-3333-4333-8333-333333333333'
 beforeEach(() => {
   bangGoi = []
   locGoi = []
+  LAN = LAN_MAU
   rpcGoi = []
   rpcKq = { data: { changed: true, group_changed: false, state: 'Open', old_state: 'Open' }, error: null }
   vi.unstubAllEnvs()
@@ -92,7 +97,7 @@ describe('dsTrangThai', () => {
 
 describe('doiTrangThai', () => {
   test('md, đổi trong cùng nhóm → gọi RPC set_ticket_status, không ghiAudit, làm mới trang', async () => {
-    expect(await doiTrangThai('TK-1', UUID)).toEqual({ ok: true })
+    expect(await doiTrangThai('TK-1', UUID)).toEqual({ ok: true, lanDong: [], doiNhom: false })
     expect(rpcGoi).toEqual([{ ten: 'set_ticket_status', arg: { p_ticket: 'TK-1', p_option: UUID, p_by: 'cs@gwt.vn' } }])
     expect(vi.mocked(doQuyen)).toHaveBeenCalledWith('cs.ticket.tao_sua')
     expect(ghiAudit).not.toHaveBeenCalled()
@@ -102,12 +107,23 @@ describe('doiTrangThai', () => {
   })
   test('md, đổi nhóm (Open → Done) → ghiAudit như đóng / mở ticket', async () => {
     rpcKq = { data: { changed: true, group_changed: true, state: 'Done', old_state: 'Open' }, error: null }
-    expect(await doiTrangThai('TK-1', UUID)).toEqual({ ok: true })
+    expect(await doiTrangThai('TK-1', UUID)).toEqual({ ok: true, lanDong: [], doiNhom: true })
     expect(ghiAudit).toHaveBeenCalledWith('doi_trang_thai', 'ticket:TK-1', { tu: 'Open', sang: 'Done', option: UUID, nguon: 'md' })
   })
-  test('md, dongLan → p_close_reports: true (đóng luôn lần còn mở)', async () => {
-    expect(await doiTrangThai('TK-1', UUID, { dongLan: true })).toEqual({ ok: true })
-    expect(rpcGoi[0].arg).toEqual({ p_ticket: 'TK-1', p_option: UUID, p_by: 'cs@gwt.vn', p_close_reports: true })
+  test('md, dongLan → p_close_reports: true; trả lanDong (trạng thái cũ các lần vừa đóng, để Hoàn tác)', async () => {
+    const LD = [{ id: UUID, status: 'cho_xu_ly' }]
+    rpcKq = { data: { changed: true, group_changed: true, state: 'Done', old_state: 'Open', closed_reports: LD }, error: null }
+    expect(await doiTrangThai('TK-1', UUID, { dongLan: true })).toEqual({ ok: true, lanDong: LD, doiNhom: true })
+    expect(rpcGoi[0]).toEqual({ ten: 'set_ticket_status', arg: { p_ticket: 'TK-1', p_option: UUID, p_by: 'cs@gwt.vn', p_close_reports: true } })
+  })
+  test('md, traLan (Hoàn tác đóng) → RPC undo_close_ticket một lần; traLan sai dạng → lỗi, không gọi RPC', async () => {
+    const LD = [{ id: UUID, status: 'dang_xu_ly' as const }]
+    expect((await doiTrangThai('TK-1', UUID, { traLan: LD })).ok).toBe(true)
+    expect(rpcGoi).toEqual([{ ten: 'undo_close_ticket', arg: { p_ticket: 'TK-1', p_option: UUID, p_by: 'cs@gwt.vn', p_reports: LD } }])
+    rpcGoi = []
+    const sai = [{ id: 'x', status: 'da_xu_ly' }] as unknown as typeof LD
+    expect((await doiTrangThai('TK-1', UUID, { traLan: sai })).ok).toBe(false)
+    expect(rpcGoi).toEqual([])
   })
   test('md, RPC báo P0001 → trả đúng câu của DB', async () => {
     rpcKq = { data: null, error: { code: 'P0001', message: 'Trạng thái không dùng được' } }
@@ -127,20 +143,27 @@ describe('doiTrangThai', () => {
   })
 })
 
-describe('lanThieuXuLy', () => {
-  test('md → lần chưa ghi xử lý (trống / khoảng trắng) của ticket, bỏ khong_loi ở DB', async () => {
-    expect(await lanThieuXuLy('TK-1')).toEqual([
-      { id: 'r2', lan: 2, khachBao: null },
-      { id: 'r3', lan: 3, khachBao: 'rỉ' },
-    ])
+describe('lanKhiDong', () => {
+  test('md → thiếu = lần chưa ghi xử lý (trống / khoảng trắng, bỏ khong_loi); conMo = số lần chờ / đang xử lý', async () => {
+    expect(await lanKhiDong('TK-1')).toEqual({
+      thieu: [
+        { id: 'r2', lan: 2, khachBao: null },
+        { id: 'r3', lan: 3, khachBao: 'rỉ' },
+      ],
+      conMo: 2,
+    })
     expect(bangGoi).toEqual(['issue_reports'])
     expect(locGoi).toContainEqual(['eq', 'ticket_code', 'TK-1'])
-    expect(locGoi).toContainEqual(['neq', 'status', 'khong_loi'])
   })
-  test('st / mã sai → [], không gọi MD', async () => {
-    expect(await lanThieuXuLy('')).toEqual([])
+  test('md, ticket chưa có lần lỗi → một mục lần 1 sẽ tạo (khách báo = mô tả, ngày tạo theo giờ VN, máy của ticket)', async () => {
+    LAN = []
+    expect(await lanKhiDong('TK-1')).toEqual({ thieu: [{ id: null, lan: 1, khachBao: 'Máy rò', ngay: '2026-11-20', serial: 'SN-1' }], conMo: 0 })
+    expect(bangGoi).toEqual(['issue_reports', 'v_tickets'])
+  })
+  test('st / mã sai → không hỏi gì, không gọi MD', async () => {
+    expect(await lanKhiDong('')).toEqual({ thieu: [], conMo: 0 })
     vi.stubEnv('CSKH_NGUON', '')
-    expect(await lanThieuXuLy('TK-1')).toEqual([])
+    expect(await lanKhiDong('TK-1')).toEqual({ thieu: [], conMo: 0 })
     expect(mdClient).not.toHaveBeenCalled()
   })
 })

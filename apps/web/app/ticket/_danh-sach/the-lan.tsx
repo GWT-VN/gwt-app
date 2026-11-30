@@ -13,7 +13,7 @@
 import { useRef, useState } from 'react'
 import { Plus } from '@phosphor-icons/react/ssr'
 import type { Lan } from '@/app/ticket/[code]/_prototype/chung'
-import type { TrangThaiLanMd } from '@/app/ticket/lan-loi-md-actions'
+import type { TrangThaiLanMd } from '@/lib/loi/lanLoi'
 import { Button } from '@/components/ui/button'
 import { OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'

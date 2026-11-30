@@ -2,8 +2,8 @@
 // khỏi sua-ticket.ts để component dùng chung (components/ticket/TrangThaiTicket) không kéo theo loi-actions. Lỗi → NÉM để
 // ô InlineEdit trả giá trị cũ + báo. Ticket Demo (bộ nhớ) không lưu.
 import { updateTicket, type Ticket } from '@/app/actions'
-import { doiTrangThai, lanThieuXuLy, type LanThieu } from '@/app/ticket/trang-thai-actions'
-import { trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { doiTrangThai, lanKhiDong, type KhiDong, type LanDong } from '@/app/ticket/trang-thai-actions'
+import { trangThaiKhiTao, type NhomTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { DEMO_KHONG_LUU, laDemo } from './chung'
 
 export type SuaTruong = { state?: Ticket['state']; cs_phu_trach?: string | null; ky_thuat?: string | null; ticket_type?: string }
@@ -14,33 +14,47 @@ export async function luuTicket(ma: string, patch: SuaTruong): Promise<void> {
   if (!r.ok) throw new Error(r.error)
 }
 
-/** Hộp đóng ticket (useHopDong, HopDongTicket.tsx): tự ghi xử lý + đóng; true = đã đóng, false = người dùng huỷ. */
-export type MoHopDong = (ma: string, o: OptionTT, lanThieu: LanThieu[]) => Promise<boolean>
+/** Hộp đóng ticket (useHopDong, HopDongTicket.tsx) tự ghi xử lý + đóng: trả các lần vừa đóng (trạng thái cũ) = đã đóng,
+ *  false = người dùng huỷ. */
+export type MoHopDong = (ma: string, o: OptionTT, kd: KhiDong) => Promise<LanDong[] | false>
+/** Bên gọi có hộp: `mo` mở hộp; `daDong` nhớ lần lỗi hộp vừa đóng theo ticket → đổi lại sang option không phải Done (Hoàn
+ *  tác) thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
+export type DongTicket = { mo: MoHopDong; daDong: Map<string, LanDong[]> }
+
+/** Ticket người dùng vừa MỞ LẠI trong phiên này (tới khi tải lại trang) — dải gợi ý đóng không hiện ngay sau khi mở lại. */
+export const moLaiTrongPhien = new Set<string>()
 
 /**
  * Trạng thái kiểu Notion (CSKH_NGUON=md): option → doiTrangThai (RPC MD; đổi nhóm = đóng / mở ticket). MỌI đường đổi trạng
- * thái (ô bảng, Xem nhanh, đầu trang chi tiết, kéo thẻ, dải gợi ý đóng) qua đây. Vào nhóm Done + có `moHop`: còn lần lỗi
- * chưa ghi xử lý → mở hộp (spec quyết định 8); huỷ → ném AbortError (ô / thẻ về giá trị cũ, không báo lỗi). Không `moHop`
- * → RPC tự chặn (P0001 "Còn lần lỗi chưa ghi xử lý: …") thành câu lỗi.
+ * thái (ô bảng, Xem nhanh, đầu trang chi tiết, kéo thẻ, dải gợi ý đóng) qua đây. ĐÓNG ticket (vào nhóm Done từ nhóm `tu`
+ * khác Done) + có `dong` (spec quyết định 8–9, §8): chưa có lần lỗi / còn lần chưa ghi xử lý / còn lần đang mở → mở hộp;
+ * huỷ → ném AbortError (ô / thẻ về giá trị cũ, không báo lỗi); không có gì phải hỏi → đóng thẳng. Đổi option trong Done
+ * → không hỏi (RPC cũng không kiểm). Không `dong` → RPC tự chặn (P0001) thành câu lỗi.
  */
-export async function luuTrangThai(ma: string, o: OptionTT, moHop?: MoHopDong): Promise<void> {
+export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, tu?: NhomTT): Promise<void> {
   if (laDemo(ma)) throw new Error(DEMO_KHONG_LUU)
-  if (moHop && o.nhom === 'Done') {
-    const thieu = await lanThieuXuLy(ma)
-    if (thieu.length) {
-      if (!(await moHop(ma, o, thieu))) throw new DOMException('Đã huỷ đóng ticket', 'AbortError')
+  if (dong && o.nhom === 'Done' && tu !== 'Done') {
+    const kd = await lanKhiDong(ma)
+    if (kd.thieu.length || kd.conMo) {
+      const kq = await dong.mo(ma, o, kd)
+      if (kq === false) throw new DOMException('Đã huỷ đóng ticket', 'AbortError')
+      if (kq.length) dong.daDong.set(ma, kq)
+      else dong.daDong.delete(ma)
       return
     }
   }
-  const r = await doiTrangThai(ma, o.id)
+  const tra = o.nhom === 'Done' ? undefined : dong?.daDong.get(ma)
+  const r = await (tra ? doiTrangThai(ma, o.id, { traLan: tra }) : doiTrangThai(ma, o.id))
   if (!r.ok) throw new Error(r.error)
+  if (tra) dong?.daDong.delete(ma)
+  if (o.nhom === 'Open' && r.doiNhom) moLaiTrongPhien.add(ma)
 }
 
 /** Kéo thẻ Kanban sang cột option (md, nhóm theo Trạng thái): bản lạc quan (state = nhóm của option) + lưu doiTrangThai.
  *  Cột không phải option → null (bên gọi đi đường cũ). */
-export function keoTrangThai(ma: string, cot: string, ds: readonly OptionTT[], moHop?: MoHopDong) {
+export function keoTrangThai(ma: string, cot: string, ds: readonly OptionTT[], dong?: DongTicket, tu?: NhomTT) {
   const o = ds.find((x) => x.id === cot)
-  return o ? { moi: { state: o.nhom, trang_thai: o } satisfies Partial<Ticket>, luu: () => luuTrangThai(ma, o, moHop) } : null
+  return o ? { moi: { state: o.nhom, trang_thai: o } satisfies Partial<Ticket>, luu: () => luuTrangThai(ma, o, dong, tu) } : null
 }
 
 /**

@@ -31,7 +31,7 @@ export function ChipTT({ t, ds, className }: { t: Pick<Ticket, 'state' | 'trang_
 /** Ô sửa trạng thái: md (`ds`) → option chia 3 nhóm, lưu `luuTrangThai` (vào nhóm Done thiếu xử lý → hộp đóng ticket);
  *  st → 3 trạng thái cũ, lưu `luuTicket`. */
 export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | null }) {
-  const { moHop, hop } = useHopDong()
+  const { dong, hop } = useHopDong()
   if (!ds)
     return (
       <OSuaTrangThai
@@ -46,7 +46,7 @@ export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | n
   const luu = (id: string) => {
     const chon = ds.find((x) => x.id === id)
     if (!chon) throw new Error('Trạng thái không hợp lệ.')
-    return luuTrangThai(t.ticket_code, chon, moHop)
+    return luuTrangThai(t.ticket_code, chon, dong, t.state)
   }
   return (
     <>

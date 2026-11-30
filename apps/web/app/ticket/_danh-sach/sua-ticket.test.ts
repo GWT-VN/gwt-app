@@ -4,13 +4,13 @@ vi.mock('@/app/actions', () => ({ updateTicket: vi.fn(async () => ({ ok: true })
 vi.mock('@/app/ticket/loi-actions', () => ({}))
 vi.mock('@/app/ticket/trang-thai-actions', () => ({
   doiTrangThai: vi.fn(async () => ({ ok: true })),
-  lanThieuXuLy: vi.fn(async () => [{ id: 'r2', lan: 2, khachBao: null }]),
+  lanKhiDong: vi.fn(async () => ({ thieu: [{ id: 'r2', lan: 2, khachBao: null }], conMo: 1 })),
 }))
 
 import { updateTicket } from '@/app/actions'
-import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
+import { doiTrangThai, type LanDong } from '@/app/ticket/trang-thai-actions'
 import { keoTrangThai } from './sua-ticket'
-import { ghiTrangThaiSauTao } from './luu-ticket'
+import { ghiTrangThaiSauTao, moLaiTrongPhien } from './luu-ticket'
 
 const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel') => ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh: false, nguongNgay: null, an: false })
 const ds = [o('cho-khach', 'Open'), o('doi-may', 'Done')]
@@ -28,14 +28,27 @@ describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', ()
   })
   test('sang cột Done khi còn lần thiếu xử lý → mở hộp; Huỷ → ném AbortError (thẻ về cột cũ, không báo), không đổi trạng thái', async () => {
     vi.mocked(doiTrangThai).mockClear()
-    const moHop = vi.fn(async () => false)
-    const e = await keoTrangThai('TK-1', 'doi-may', ds, moHop)!.luu().catch((x: unknown) => x)
-    expect(moHop).toHaveBeenCalledWith('TK-1', ds[1], [{ id: 'r2', lan: 2, khachBao: null }])
+    const dong = { mo: vi.fn(async (): Promise<LanDong[] | false> => false), daDong: new Map<string, LanDong[]>() }
+    const e = await keoTrangThai('TK-1', 'doi-may', ds, dong)!.luu().catch((x: unknown) => x)
+    expect(dong.mo).toHaveBeenCalledWith('TK-1', ds[1], { thieu: [{ id: 'r2', lan: 2, khachBao: null }], conMo: 1 })
     expect(e instanceof DOMException && e.name === 'AbortError').toBe(true)
     expect(doiTrangThai).not.toHaveBeenCalled()
-    moHop.mockResolvedValueOnce(true)
-    await keoTrangThai('TK-1', 'doi-may', ds, moHop)!.luu()
+  })
+  test('đóng qua hộp (đóng luôn lần mở) rồi kéo về cột Open (Hoàn tác) → trả trạng thái cũ các lần trong cùng RPC, rồi quên', async () => {
+    vi.mocked(doiTrangThai).mockClear()
+    const LD: LanDong[] = [{ id: '11111111-1111-4111-8111-111111111111', status: 'cho_xu_ly' }]
+    const dong = { mo: vi.fn(async (): Promise<LanDong[] | false> => LD), daDong: new Map<string, LanDong[]>() }
+    await keoTrangThai('TK-1', 'doi-may', ds, dong)!.luu()
     expect(doiTrangThai).not.toHaveBeenCalled() // hộp tự ghi + đóng
+    expect(dong.daDong.get('TK-1')).toEqual(LD)
+    await keoTrangThai('TK-1', 'cho-khach', ds, dong)!.luu()
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-1', 'cho-khach', { traLan: LD })
+    expect(dong.daDong.has('TK-1')).toBe(false)
+  })
+  test('mở lại (đổi nhóm sang Open) → nhớ trong phiên để dải gợi ý đóng không hiện ngay', async () => {
+    vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: true, lanDong: [], doiNhom: true })
+    await keoTrangThai('TK-8', 'cho-khach', ds)!.luu()
+    expect(moLaiTrongPhien.has('TK-8')).toBe(true)
   })
   test('lỗi lưu → ném để thẻ về cột cũ', async () => {
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'Trạng thái không dùng được' })

@@ -2,7 +2,7 @@
 // Nguồn MD: customization.field_options + view v_ticket_status (Ruling 2). Dùng được cả client lẫn server.
 // MỘT chỗ cho nhãn / màu / thứ tự trạng thái — nơi khác không tự khai lại {Open: 'Đang mở'…}.
 import type { MucTrangThai } from '@/components/ui/inline-edit'
-import type { TrangThaiLanMd } from '@/app/ticket/lan-loi-md-actions'
+import type { TrangThaiLanMd } from '@/lib/loi/lanLoi'
 import { mauBadge, type MauOption } from './mau'
 
 export type NhomTT = 'Open' | 'Done' | 'Cancel'
@@ -99,6 +99,10 @@ export function sapTheoTrangThai<T extends { ticket_code: string; state: NhomTT;
 /** Option mặc định khi tạo ticket = mặc định (chưa ẩn) của nhóm Open ("Mới tiếp nhận"). */
 export const macDinhTao = (ds: readonly OptionTT[]): OptionTT => trangThaiHieuLuc('Open', null, ds)
 
+/** Mục chọn trạng thái lúc TẠO ticket: chỉ option nhóm Open — tạo thẳng vào Done là đóng mà không qua kiểm xử lý (spec
+ *  quyết định 8); huỷ thì tạo rồi chọn lý do huỷ. */
+export const mucTaoTicket = (ds: readonly OptionTT[]): MucTrangThai[] => mucTrangThai(ds.filter((o) => o.nhom === 'Open'))
+
 /** Tạo ticket với option `id`: `state` = nhóm của option; `ghiThem` = option KHÔNG phải mặc định của nhóm → phải ghi
  *  ticket_extras sau khi tạo (doiTrangThai); mặc định thì view tự suy ra, không cần ghi. */
 export function trangThaiKhiTao(id: string, ds: readonly OptionTT[]): { state: NhomTT; ghiThem: OptionTT | null } {
@@ -107,6 +111,6 @@ export function trangThaiKhiTao(id: string, ds: readonly OptionTT[]): { state: N
 }
 
 /** Dải gợi ý "Mọi lần lỗi đã xử lý — đóng ticket?" (spec quyết định 9 — ticket KHÔNG tự đóng): ticket đang mở, có ≥ 1 lần
- *  lỗi và mọi lần đã xử lý / không lỗi. */
+ *  "đã xử lý" và mọi lần đã xử lý / không lỗi (toàn "không lỗi" → không gợi ý: câu "đã xử lý" sai nghĩa). */
 export const goiYDong = (lan: readonly { status: TrangThaiLanMd }[], state: NhomTT): boolean =>
-  state === 'Open' && lan.length > 0 && lan.every((l) => l.status === 'da_xu_ly' || l.status === 'khong_loi')
+  state === 'Open' && lan.some((l) => l.status === 'da_xu_ly') && lan.every((l) => l.status === 'da_xu_ly' || l.status === 'khong_loi')

@@ -10,10 +10,9 @@ import { cskhNguon } from '@/lib/cskh/nguon'
 import { listLanLoi } from '@/app/ticket/lan-loi-actions'
 import type { KQ } from '@/lib/loi/ganDongMayServer'
 import { laUuid, maTicketHopLe, MA_LOI, thongBaoLoiDb } from '@/lib/loi/kiemDauVao'
-import { GIOI_HAN_LAN_LOI, type LanLoi as LanLoiSt } from '@/lib/loi/lanLoi'
+import { GIOI_HAN_LAN_LOI, type LanLoi as LanLoiSt, type TrangThaiLanMd } from '@/lib/loi/lanLoi'
 import { kiemNgay, ngayVNHomNay } from '@/lib/loi/ngayTicket'
 
-export type TrangThaiLanMd = 'cho_xu_ly' | 'dang_xu_ly' | 'da_xu_ly' | 'khong_loi'
 export type LanLoi = {
   id: string
   report_no: number

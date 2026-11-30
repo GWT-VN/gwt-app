@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { mauBadge } from './mau'
 import { chipLoc } from '@/bang/locTruong'
-import { macDinhTao, MUC_TT_CU, mucTrangThai, sapTheoTrangThai, trangThaiHieuLuc, trangThaiKhiTao, tuyChonLocTT, type OptionTT } from './trang-thai'
+import { macDinhTao, mucTaoTicket, MUC_TT_CU, mucTrangThai, sapTheoTrangThai, trangThaiHieuLuc, trangThaiKhiTao, tuyChonLocTT, type OptionTT } from './trang-thai'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], macDinh = false, an = false): OptionTT => ({
   id, nhan, mau: 'gray', nhom, macDinh, nguongNgay: null, an,
@@ -85,5 +85,12 @@ describe('lọc / sắp / tạo theo option (md)', () => {
       { gt: 'Done', nhan: 'Đã xong', color: 'success', nhom: 'Đã đóng' },
       { gt: 'Cancel', nhan: 'Đã huỷ', color: 'secondary', nhom: 'Đã đóng' },
     ])
+  })
+})
+
+describe('mucTaoTicket — tạo ticket chỉ vào nhóm Open (spec quyết định 8: Done phải qua kiểm xử lý)', () => {
+  test('bỏ option nhóm Done / Cancel và option đã ẩn', () => {
+    const ds = [o('moi', 'Mới', 'Open'), o('an', 'Ẩn', 'Open', false, true), o('xong', 'Xong', 'Done'), o('huy', 'Huỷ', 'Cancel')]
+    expect(mucTaoTicket(ds).map((m) => m.gt)).toEqual(['moi'])
   })
 })

@@ -448,7 +448,7 @@ export function TicketF({
   const [sua, setSua] = useState<Record<string, Sua>>({})
   const [kbTam, setKbTam] = useState<Record<string, string | null>>({})
   // Kéo thẻ sang cột option nhóm Done khi còn lần lỗi chưa ghi xử lý → hộp đóng ticket; Huỷ → thẻ về cột cũ (AbortError).
-  const { moHop, hop: hopDong } = useHopDong()
+  const { dong: dongTk, hop: hopDong } = useHopDong()
   const c = useCotBang(COT, { url: true })
   // Tách sẵn: luật react-hooks/refs coi cả `c` là ref nếu `c.refBang` gắn thẳng vào `ref=`.
   const { refBang } = c
@@ -563,7 +563,7 @@ export function TicketF({
     if (nhomTheo === 'loai' && !gt) throw new Error('Loại không được để trống')
     const ten = cotNhom.find((x) => x.id === cot && gt)?.nhan ?? null
     // md: cột Trạng thái = option → nhóm của option thành state (lạc quan), lưu doiTrangThai (vào Done qua kiểm xử lý).
-    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds, moHop) : null
+    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds, dongTk, rows.find((x) => x.ticket_code === id)?.state) : null
     const moi: Sua =
       keo
         ? keo.moi
