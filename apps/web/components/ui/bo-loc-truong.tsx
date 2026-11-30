@@ -360,20 +360,19 @@ const oTick = (checked: boolean | 'indeterminate') => (
  * có ×; gõ trong cùng ô để tìm không dấu; Backspace khi ô trống bỏ chip cuối — trống mà chưa có chip thì về danh sách
  * trường; ⊗ xoá hết) + danh sách Checkbox + Badge (không màu → chữ). Trường có `nhom` (trạng thái) chọn 2 TẦNG: tầng 1 =
  * nhóm (tick = cả nhóm, một phần = `indeterminate` + "k/n"), rê / → / bấm › mở tầng 2 (pop con neo bên phải dòng nhóm) =
- * giá trị con; ← hoặc Esc đóng tầng 2. Gõ tìm → bỏ tầng, hiện thẳng giá trị khớp kèm tên nhóm mờ. Bấm trơn ở tầng 1 /
- * danh sách phẳng = tick rồi ĐÓNG pop (CEO 27/11); giữ Ctrl/⌘/Shift để chọn tiếp; tầng 2 luôn giữ mở (chọn nhiều loại).
+ * giá trị con; ← hoặc Esc đóng tầng 2. Gõ tìm → bỏ tầng, hiện thẳng giá trị khớp kèm tên nhóm mờ. Tick (chuột hay
+ * Enter) ở MỌI tầng KHÔNG đóng pop — "Giữ mở như Notion" (CEO 30/11, thay luật 27/11 "chọn xong đóng; Ctrl/⌘/Shift chọn
+ * tiếp"); đóng bằng Esc / bấm ra ngoài.
  */
 function ChonNhieu({
   truong: t,
   nhap,
   onNhap,
-  onXong,
   lui,
 }: {
   truong: TruongLoc
   nhap: DieuKienLoc
   onNhap: (d: DieuKienLoc) => void
-  onXong: (cuoi?: DieuKienLoc) => void
   lui?: () => void
 }) {
   const [go, setGo] = useState('')
@@ -383,11 +382,6 @@ function ChonNhieu({
   const oTim = useRef<HTMLInputElement>(null)
   const ds2 = useRef<HTMLDivElement>(null)
   const [hang] = useState(() => new Map<string, HTMLElement>())
-  // cmdk `onSelect` không kèm sự kiện → ghi phím bổ trợ lúc nhấn chuột/phím ngay trước đó.
-  const phu = useRef(false)
-  const ghiPhu = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
-    phu.current = e.ctrlKey || e.metaKey || e.shiftKey
-  }
   const chon = nhap.giaTri
   const ten = tenGiaTri(t)
   const mau = (g: string) => t.tuyChon?.find((m) => m.giaTri === g)?.mau
@@ -401,14 +395,8 @@ function ChonNhieu({
   const ghiChu = !muc.length ? 'Chưa có giá trị nào' : !gtDs.length ? `Không có mục nào khớp "${go.trim()}"` : ''
   useGanMucSang(goc, sangThat)
 
-  const doi = (giaTri: string[], dong = false) => {
-    const d = { ...nhap, giaTri }
-    onNhap(d)
-    if (dong) onXong(d)
-  }
-  // `giu` mặc định = đang giữ Ctrl/⌘/Shift lúc bấm (đọc ref trong handler, không trong render).
-  const bam = (g: string, giu?: boolean) =>
-    doi(t.nhom ? doiChonNhom(chon, t.nhom, g) : chon.includes(g) ? chon.filter((x) => x !== g) : [...chon, g], !(giu ?? phu.current))
+  const doi = (giaTri: string[]) => onNhap({ ...nhap, giaTri })
+  const bam = (g: string) => doi(t.nhom ? doiChonNhom(chon, t.nhom, g) : chon.includes(g) ? chon.filter((x) => x !== g) : [...chon, g])
   const daChon = (g: string) => chon.includes(g) || (!!cha(g) && chon.includes(cha(g)!.giaTri))
   const nhan = (g: string, m?: MauBadge) =>
     m ? (
@@ -424,7 +412,6 @@ function ChonNhieu({
   return (
     <Command
       ref={goc}
-      onKeyDownCapture={ghiPhu}
       onKeyDown={(e) => {
         // → trên dòng nhóm đang sáng: mở tầng 2 (focus vào đó).
         if (e.key === 'ArrowRight' && nhom && nhom.some((n) => n.giaTri === sangThat)) {
@@ -500,7 +487,6 @@ function ChonNhieu({
       <CommandList
         label={`Giá trị ${t.ten}`}
         className={cs.trongPopDs}
-        onPointerDownCapture={ghiPhu}
         onMouseDown={(e) => e.preventDefault()}
       >
         {nhom
@@ -543,7 +529,6 @@ function ChonNhieu({
               )
             })
           : phang.map((m) => (
-              // eslint-disable-next-line react-hooks/refs -- `phu.current` chỉ đọc trong onSelect (handler), không lúc render
               <CommandItem key={m.giaTri} value={m.giaTri} aria-checked={daChon(m.giaTri)} onSelect={() => bam(m.giaTri)}>
                 {oTick(daChon(m.giaTri))}
                 {nhan(m.giaTri, m.mau)}
@@ -578,7 +563,7 @@ function ChonNhieu({
               setMo2(null)
             }}
           >
-            <TangHai nhom={nhom2} daChon={daChon} mau={mau} nhan={nhan} onChon={(g) => bam(g, true)} goc={ds2} />
+            <TangHai nhom={nhom2} daChon={daChon} mau={mau} nhan={nhan} onChon={bam} goc={ds2} />
           </PopoverContent>
         </Popover>
       )}
@@ -651,7 +636,7 @@ function SuaDieuKien({
   let giaTri: ReactNode = null
   if (!canGiaTri(nhap.phep)) giaTri = null
   else if (t.kieu === 'chon' || t.kieu === 'nguoi')
-    giaTri = <ChonNhieu truong={t} nhap={nhap} onNhap={onNhap} onXong={onXong} lui={lui} />
+    giaTri = <ChonNhieu truong={t} nhap={nhap} onNhap={onNhap} lui={lui} />
   else if (t.kieu === 'ngay')
     giaTri =
       nhap.phep === 'khoang' ? (

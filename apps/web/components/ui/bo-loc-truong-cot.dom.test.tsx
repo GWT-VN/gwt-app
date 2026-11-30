@@ -87,6 +87,10 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     await user.keyboard('{Escape}')
     await user.click(within(pop).getByRole('option', { name: 'Tôi' }))
     expect(chip()).toEqual(['Phụ trách'])
+    // Tick không đóng pop (CEO 30/11 "Giữ mở như Notion"), kể cả Enter.
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(nutCot('Phụ trách')))

@@ -58,7 +58,7 @@ const moLoc = async (user: ReturnType<typeof userEvent.setup>) => {
 }
 
 describe('nút Lọc → trường → điều kiện → giá trị → chip', () => {
-  test('bàn phím: focus ô "Tìm trường", lọc không dấu, Enter vào trường, Shift+Enter tick giữ pop, Enter tick + đóng, focus về nút', async () => {
+  test('bàn phím: focus ô "Tìm trường", lọc không dấu, Enter vào trường, Enter tick GIỮ pop (như Notion), Esc đóng, focus về nút', async () => {
     const user = userEvent.setup()
     const onDoi = vi.fn()
     render(<Man onDoi={onDoi} />)
@@ -77,16 +77,24 @@ describe('nút Lọc → trường → điều kiện → giá trị → chip', 
     await waitFor(() => expect(document.activeElement).toBe(giaTri))
     // Vòng 2 (CEO 30/11): phép = nút chữ nhỏ ở đầu pop (không còn ô Select).
     expect(within(pop).getByRole('button', { name: 'Điều kiện lọc Tỉnh/TP' }).textContent).toContain('là')
-    // Shift+Enter: tick mà GIỮ pop (chọn nhiều).
-    await user.keyboard('{ArrowDown}{Shift>}{Enter}{/Shift}')
+    // Enter: tick mà GIỮ pop (CEO 30/11 "Giữ mở như Notion" — thay luật 27/11 chọn xong đóng).
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
     expect(onDoi).toHaveBeenLastCalledWith('tinh', { truong: 'tinh', phep: 'la', giaTri: ['Đà Nẵng'] })
     // Chip CHỈ nhãn trường (CEO 30/11 "chip chỉ cần chữ label"); giá trị ở aria-label.
     expect(chip()).toEqual(['Tỉnh/TP'])
     expect(screen.getByRole('button', { name: 'Sửa lọc Tỉnh/TP là Đà Nẵng' })).toBeTruthy()
     expect(within(pop).getByRole('option', { name: 'Đà Nẵng' }).getAttribute('aria-checked')).toBe('true')
-    // Enter trơn: tick rồi ĐÓNG pop (CEO 27/11 "bấm filter xong thì phải ẩn menu chọn đi").
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(chip()).toEqual(['Tỉnh/TP'])
+    expect(screen.getByRole('button', { name: 'Sửa lọc Tỉnh/TP là Đà Nẵng, TP.HCM' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+    // Bấm chuột cũng giữ pop.
+    await user.click(within(pop).getByRole('option', { name: 'Hà Nội' }))
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+    // Esc lần 1 về danh sách trường (vào từ danh sách), lần 2 đóng pop → focus về nút Lọc.
+    await user.keyboard('{Escape}')
+    await within(pop).findByRole('combobox', { name: 'Tìm trường' })
+    await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(nut))
   })
@@ -136,7 +144,9 @@ describe('nút Lọc → trường → điều kiện → giá trị → chip', 
     expect(within(ds).getAllByRole('option').map((x) => x.textContent)).toEqual(['Tôi', 'Mai'])
     await user.keyboard('{Enter}')
     expect(chip()).toEqual(['Phụ trách'])
-    // Chọn xong pop đóng → mở lại từ chip để đổi điều kiện.
+    // Chọn xong pop vẫn mở (như Notion); Esc ×2 đóng → mở lại từ chip để đổi điều kiện.
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+    await user.keyboard('{Escape}{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
     await user.click(screen.getByRole('button', { name: 'Sửa lọc Phụ trách là Tôi' }))
     const pop2 = await screen.findByRole('dialog', { name: 'Lọc Phụ trách' })
@@ -152,10 +162,8 @@ describe('nút Lọc → trường → điều kiện → giá trị → chip', 
     render(<Man />)
     const pop = await moLoc(user)
     await user.click(within(pop).getByRole('option', { name: 'Tỉnh/TP' }))
-    // Giữ Shift khi bấm = chọn nhiều, pop không đóng.
-    await user.keyboard('{Shift>}')
+    // Bấm chọn nhiều, pop không đóng.
     for (const t of ['Hà Nội', 'Đà Nẵng', 'TP.HCM', 'Huế']) await user.click(await within(pop).findByRole('option', { name: t }))
-    await user.keyboard('{/Shift}')
     expect(chip()).toEqual(['Tỉnh/TP'])
     await user.click(within(pop).getByRole('button', { name: 'Điều kiện lọc Tỉnh/TP' }))
     await user.click(screen.getByRole('menuitemradio', { name: 'trống' }))
@@ -218,7 +226,7 @@ describe('nút Lọc → trường → điều kiện → giá trị → chip', 
 })
 
 describe('chip', () => {
-  test('bấm chip → sửa; bỏ giá trị cuối → pop đóng, chip tự gỡ, focus về nút Lọc', async () => {
+  test('bấm chip → sửa; bỏ giá trị cuối → pop vẫn mở; Esc đóng → chip tự gỡ, focus về nút Lọc', async () => {
     const user = userEvent.setup()
     const onDoi = vi.fn()
     render(<Man dau={[{ truong: 'tt', phep: 'la', giaTri: ['Open'] }]} onDoi={onDoi} />)
@@ -226,6 +234,8 @@ describe('chip', () => {
     const pop = await screen.findByRole('dialog', { name: 'Lọc Trạng thái' })
     expect(within(pop).queryByRole('button', { name: 'Quay lại' })).toBeNull()
     await user.click(within(pop).getByRole('option', { name: 'Đang mở' }))
+    expect(screen.getByRole('dialog', { name: 'Lọc Trạng thái' })).toBeTruthy()
+    await user.keyboard('{Escape}')
     await waitFor(() => expect(chip()).toEqual([]))
     expect(onDoi).toHaveBeenLastCalledWith('tt', null)
     // Chip mất → focus không rơi về body: hết chip thì về nút Lọc.

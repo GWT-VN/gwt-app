@@ -66,18 +66,14 @@ describe('đầu pop + ô token', () => {
     render(<Man />)
     const pop = await moTruong(user, 'Trạng thái')
     await user.keyboard('chờ')
-    await user.keyboard('{Shift>}')
     await user.click(within(pop).getByRole('option', { name: /Chờ khách/ }))
     await user.click(within(pop).getByRole('option', { name: /Chờ kỹ thuật/ }))
-    await user.keyboard('{/Shift}')
     expect(token(pop).map((t) => [t.textContent, t.querySelector('[data-slot="badge"]')?.getAttribute('data-color')])).toEqual([
       ['Chờ khách', 'pink'], ['Chờ kỹ thuật', 'orange'],
     ])
     await user.click(within(pop).getByRole('button', { name: 'Bỏ Chờ khách' }))
     expect(token(pop).map((t) => t.textContent)).toEqual(['Chờ kỹ thuật'])
-    await user.keyboard('{Shift>}')
     await user.click(within(pop).getByRole('option', { name: /Chờ khách/ }))
-    await user.keyboard('{/Shift}')
     // Xoá chữ tìm → ô trống: Backspace bỏ chip cuối.
     await user.clear(within(pop).getByRole('combobox', { name: 'Tìm Trạng thái' }))
     await user.keyboard('{Backspace}')
@@ -118,6 +114,36 @@ describe('đầu pop + ô token', () => {
 })
 
 describe('trạng thái 2 tầng (nhóm → loại)', () => {
+  test('giữ mở như Notion: tick ở tầng 1 / tầng 2 / kết quả gõ tìm (chuột hay Enter) không đóng pop; Esc đóng, focus về nút Lọc', async () => {
+    const user = userEvent.setup()
+    render(<Man />)
+    const pop = await moTruong(user, 'Trạng thái')
+    const mo = () => expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+    await user.click(within(pop).getByRole('option', { name: /Đã xong/ }))
+    mo()
+    await user.keyboard('{Enter}')
+    mo()
+    within(pop).getByRole('option', { name: /Đang mở/ }).focus()
+    await user.click(within(pop).getByRole('option', { name: /Đang mở/ }))
+    await user.keyboard('{ArrowRight}')
+    const pop2 = await screen.findByRole('dialog', { name: 'Đang mở' })
+    await user.click(within(pop2).getByRole('option', { name: 'Chờ khách' }))
+    mo()
+    await user.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Đang mở' })).toBeNull())
+    await user.keyboard('huỷ')
+    await user.click(within(pop).getByRole('option', { name: /Đã huỷ/ }))
+    mo()
+    await user.keyboard('{Enter}')
+    mo()
+    // Esc: về danh sách trường (vào từ danh sách) rồi đóng.
+    await user.keyboard('{Escape}')
+    await within(pop).findByRole('combobox', { name: 'Tìm trường' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Lọc' })))
+  })
+
   test('tầng 1 = 3 nhóm; tick "Đang mở" = cả nhóm (tt=Open); tầng 2 bỏ 1 → nhóm mixed, 6 id', async () => {
     const user = userEvent.setup()
     const onDoi = vi.fn()
@@ -126,9 +152,7 @@ describe('trạng thái 2 tầng (nhóm → loại)', () => {
     expect(within(pop).getAllByRole('option').map((x) => x.querySelector('[data-slot="nhom-ten"]')?.textContent)).toEqual([
       'Đang mở', 'Đã xong', 'Đã huỷ',
     ])
-    await user.keyboard('{Shift>}')
     await user.click(within(pop).getByRole('option', { name: /Đang mở/ }))
-    await user.keyboard('{/Shift}')
     expect(onDoi).toHaveBeenLastCalledWith('tt', { truong: 'tt', phep: 'la', giaTri: ['Open'] })
     const nhomMo = () => within(pop).getByRole('option', { name: /Đang mở/ })
     expect(nhomMo().querySelector('[data-slot="checkbox"]')?.getAttribute('data-state')).toBe('checked')
