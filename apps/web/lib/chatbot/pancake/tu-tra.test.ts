@@ -311,6 +311,22 @@ describe("kiemCanCu", () => {
     expect(kiemCanCu("Dạ ạ.", [{ y: "a", trich: "Giải pháp lọc tổng … làm mềm nước" }], NGUON)).toEqual([]);
     expect(kiemCanCu("Dạ ạ.", [{ y: "b", trich: "Giải pháp lọc tổng … khử phèn" }], NGUON)).toEqual(["b"]);
   });
+  it("trích dài rớt ≤ 4 chữ so với nguồn → đạt; thêm chữ, đổi số, đảo thứ tự, rớt quá 4 chữ → không đạt (2026-11-30)", () => {
+    const Q = "Quà tặng: 4. 01 Lõi NF trị giá 5.000.000 VNĐ (Được tặng dưới dạng voucher để đổi sản phẩm khi hết hạn lõi sau khi sử dụng 24 tháng); 5. Miễn phí vận chuyển\n"
+      + "- Thông số kỹ thuật: Công suất làm nóng: 40 L/giờ (≥ 90°C). Công suất làm lạnh: 5 L/giờ (làm lạnh sâu tới 5°C).";
+    const k = (trich: string) => kiemCanCu("Dạ ạ.", [{ y: "x", trich }], Q);
+    expect(k("01 Lõi NF trị giá 5.000.000 VNĐ (Được tặng dưới dạng voucher để đổi sản phẩm khi hết hạn lõi sau 24 tháng)")).toEqual([]);
+    expect(k("01 Lõi NF trị giá 5.000.000 VNĐ (Được tặng dưới dạng voucher để đổi sản phẩm khi hết hạn lõi sau 36 tháng)")).toEqual(["x"]);
+    expect(k("Công suất làm lạnh: 40 L/giờ (≥ 90°C)")).toEqual(["x"]);
+    expect(k("01 Lõi NF tặng miễn phí trị giá 5.000.000 VNĐ")).toEqual(["x"]);
+    expect(k("01 Lõi NF voucher 24 tháng")).toEqual(["x"]); // rớt quá 4 chữ
+  });
+  it("trích nhiều dòng (dòng nguồn không liền nhau): từng dòng phải có, số đếm theo cả trích", () => {
+    const N = "- Giá niêm yết GE CTS20: 39.950.000 đ (đã gồm VAT)\n- Chu kỳ thay lõi PCF: 12 tháng một lần\n- Khuyến mãi tháng này (giá bán trực tiếp): còn 33.957.500 đ";
+    const tr = "Giá niêm yết GE CTS20: 39.950.000 đ (đã gồm VAT)\n- Khuyến mãi tháng này (giá bán trực tiếp): còn 33.957.500 đ";
+    expect(kiemCanCu("Dạ CTS20 còn 33.957.500 đ (giá niêm yết 39.950.000 đ) ạ.", [{ y: "giá", trich: tr }], N)).toEqual([]);
+    expect(kiemCanCu("Dạ ạ.", [{ y: "giá", trich: "Giá niêm yết GE CTS20: 39.950.000 đ\n- Khuyến mãi: còn 29.000.000 đ" }], N)).toEqual(["giá"]);
+  });
   it("trích 'ảnh khách' không còn là căn cứ (bot không đọc ảnh)", () => {
     expect(kiemCanCu("Dạ máy trong ảnh là CTS20 ạ.", [{ y: "mã máy", trich: "ảnh khách" }], NGUON)).toEqual(["mã máy"]);
   });

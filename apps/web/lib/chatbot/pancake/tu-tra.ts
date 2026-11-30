@@ -129,6 +129,22 @@ const chuSo = (s: string) => s.replace(/\D/g, "");
 const chuanTrich = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
 export interface CanCu { y: string; trich: string }
 
+// Đo 2026-11-30: Haiku chép câu trích dài hay RỚT vài chữ ("sau 24 tháng" ↔ nguồn "sau khi sử dụng 24 tháng") → 1/5 lần soạn CTS20
+// bị chặn oan, chuyển NV. Chấp nhận trích từ 4 chữ trở lên khớp nguồn theo đúng thứ tự, chỉ BỎ SÓT ≤ 4 chữ — không thêm chữ, không đổi
+// số, không đảo thứ tự (bịa "lạnh 40 L/giờ" từ "nóng 40 L/giờ … lạnh 5 L/giờ" vẫn rớt).
+// ponytail: quét tuyến tính từng chỗ khớp chữ đầu, O(nguồn × trích) — nguồn vài nghìn chữ, đủ nhanh.
+const tachChu = (s: string) => s.split(/[\s,;:.()/]+/).filter(Boolean);
+function khopBoSot(p: string[], g: string[], toiDaSot = 4): boolean {
+  if (p.length < 4) return false;
+  for (let i = 0; i < g.length; i += 1) {
+    if (g[i] !== p[0]) continue;
+    let j = 1, sot = 0;
+    for (let k = i + 1; j < p.length && k < g.length && sot <= toiDaSot; k += 1) { if (g[k] === p[j]) j += 1; else sot += 1; }
+    if (j === p.length && sot <= toiDaSot) return true;
+  }
+  return false;
+}
+
 /**
  * Kiểm căn cứ (chặn bịa lớp 6, đã chốt 2026-10-23): câu trích phải có NGUYÊN VĂN trong `nguon` (lời dặn + tin đầu + kết quả công cụ
  * — đúng những gì model đã đọc; trích có "…" thì từng phần phải có), và mỗi số đáng kể của `traLoi` phải nằm trong một câu trích.
@@ -139,9 +155,11 @@ export interface CanCu { y: string; trich: string }
 export function kiemCanCu(traLoi: string, canCu: readonly CanCu[], nguon: string, nguonSo = nguon, hotline = ""): string[] {
   const goc = chuanTrich(nguon);
   const gocSo = chuanTrich(nguonSo);
+  const chu = new Map([[goc, tachChu(goc)], [gocSo, tachChu(gocSo)]]);
   const coTrong = (trich: string, g: string) => {
-    const phan = chuanTrich(trich).split(/…|\.\.\./).map((p) => p.trim()).filter((p) => p.length >= 3);
-    return phan.length > 0 && phan.every((p) => g.includes(p));
+    // Mỗi DÒNG của trích kiểm riêng như "…": đo 2026-11-30, Haiku gộp hai dòng không liền nhau (giá niêm yết + khuyến mãi) vào một trích.
+    const phan = trich.split(/\n|…|\.\.\./).map(chuanTrich).filter((p) => p.length >= 3);
+    return phan.length > 0 && phan.every((p) => g.includes(p) || khopBoSot(tachChu(p), chu.get(g)!));
   };
   const sai = canCu.filter((c) => !coTrong(c.trich, goc)).map((c) => c.y.trim() || c.trich.trim());
   const soCuaChu = (s: string) => [...s.normalize("NFKC").matchAll(SO_DANG_KE)].map((m) => chuSo(m[0]));
