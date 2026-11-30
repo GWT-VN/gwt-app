@@ -256,6 +256,11 @@ describe("lời dặn", () => {
     for (const s of ["NHÁP; nhân viên sẽ xem trước", "Thẻ trả lời nhanh", "ẢNH KHÁCH GỬI", "ảnh khách", "chot_nhap", "CÁCH GWT TRẢ LỜI"]) expect(he).not.toContain(s);
     expect(he).toContain("Viết xong thì gọi chot_tra_loi đúng một lần.");
   });
+  it("bảng giá nhiều máy: không kể từng món nhưng PHẢI ghi tổng giá trị quà mỗi máy", () => {
+    expect(he).toContain("mỗi máy có quà PHẢI ghi tổng giá trị quà ngay sau giá");
+    expect(he).toContain("+ quà tặng trị giá <tổng giá trị quà>");
+    expect(he).not.toContain("gửi bảng giá nhiều máy thì không kèm đoạn quà");
+  });
   it("có luật quảng cáo (chép ERP, 2026-11-30): câu chung chung → chỉ mã quảng cáo, không liệt kê máy khác", () => {
     expect(he).toContain("Có dòng \"Khách vừa nhắn từ quảng cáo\"");
     expect(he).toContain("KHÔNG liệt kê các máy khác cùng nhóm");
