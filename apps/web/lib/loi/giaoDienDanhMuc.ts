@@ -6,12 +6,6 @@ export const NHAN_TRANG_THAI: Record<TrangThaiLoi, string> = {
   cho_duyet: 'Chờ duyệt', da_duyet: 'Đã duyệt', ngung: 'Ngừng dùng',
 }
 
-/** Hiện tối đa `max` cách ghi, phần dư gom thành "+n". */
-export function tomTatDanhSach(ds: string[], max = 3): string {
-  if (ds.length <= max) return ds.join(', ')
-  return `${ds.slice(0, max).join(', ')} +${ds.length - max}`
-}
-
 export function catNgan(s: string | null, max = 80): string {
   if (!s) return ''
   return s.length > max ? `${s.slice(0, max).trimEnd()}…` : s

@@ -39,7 +39,7 @@ function ChiDau({ ds }: { ds: string[] }) {
 
 function cotLoi(choSua: boolean, x: ThaoTac): CotF<LoiDanhMuc>[] {
   const cot: CotF<LoiDanhMuc>[] = [
-    // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Tên chuẩn của lỗi; Mã thành cột phụ (12 mờ).
+    // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Tên chuẩn của lỗi; Mã thành cột phụ (chữ phụ).
     { id: 'ten', ten: 'Tên chuẩn', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 280, o: (d) => <span className="font-medium">{d.ten}</span>, title: (d) => d.ten },
     {
       id: 'code', ten: 'Mã', kieu: 'thuong',

@@ -12,7 +12,7 @@ import { TAB_GIA } from '../truong-sales'
 import type { DongGia } from './actions'
 
 const COT: CotBang[] = [
-  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Tên sản phẩm; Mã nội bộ thành cột phụ (12 mờ).
+  // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Tên sản phẩm; Mã nội bộ thành cột phụ (chữ phụ).
   { id: 'ten', ten: 'Tên sản phẩm', kieu: 'sap', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 400, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'ma', ten: 'Mã nội bộ', kieu: 'sap', toiThieu: 100, nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' } },
   { id: 'thue', ten: 'Thuế', kieu: 'thuong' },

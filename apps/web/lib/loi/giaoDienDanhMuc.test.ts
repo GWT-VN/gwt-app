@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   apDungPhanLoai, chayNhap, chayThuPhanLoai, chayXemTruoc, dongBaoCao, duocNhap, formTuLoi, loiTuForm,
-  nhanDoiTrangThai, nhanNutNhap, tomTatDanhSach, tomTatXemTruoc, TOI_DA_LOI_HIEN, XAC_NHAN_PHAN_LOAI_LAI, type XemTruoc,
+  nhanDoiTrangThai, nhanNutNhap, tomTatXemTruoc, TOI_DA_LOI_HIEN, XAC_NHAN_PHAN_LOAI_LAI, type XemTruoc,
 } from './giaoDienDanhMuc'
 
 const xt = (loi: { dong: number; loi: string }[] = []): Extract<XemTruoc, { ok: true }> => ({
@@ -14,10 +14,6 @@ const xt = (loi: { dong: number; loi: string }[] = []): Extract<XemTruoc, { ok: 
 })
 
 describe('helper bảng', () => {
-  it('tóm tắt tối đa 3 + n', () => {
-    expect(tomTatDanhSach(['a', 'b'])).toBe('a, b')
-    expect(tomTatDanhSach(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c +2')
-  })
   it('form <-> lỗi: textarea một dòng một mục', () => {
     const f = { ...formTuLoi({ code: 'X1', nhom: null, ten: 'T', aliases: ['a', 'b'], ma_may: [], dau_hieu: null, huong_xu_ly: null, nguon: null, trang_thai: 'cho_duyet', duyet_boi: null, duyet_luc: null, thu_tu: 10 }), aliases: 'a\n\n b \na' }
     expect(loiTuForm(f)).toMatchObject({ aliases: ['a', 'b'], nhom: null, thu_tu: 10 })

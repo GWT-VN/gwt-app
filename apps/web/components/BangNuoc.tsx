@@ -17,7 +17,7 @@ const Khach = ({ r }: { r: DongNuoc }) =>
   )
 
 const COT: CotF<DongNuoc>[] = [
-  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Khách; Ngày đo thành cột phụ (12 mờ).
+  // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Khách; Ngày đo thành cột phụ (chữ phụ).
   { id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 260, title: (r) => r.ten_khach, o: (r) => <Khach r={r} /> },
   {
     id: 'ngay', ten: 'Ngày đo', kieu: 'thuong', ngay: true,
