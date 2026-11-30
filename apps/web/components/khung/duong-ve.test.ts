@@ -1,6 +1,19 @@
 import { expect, test } from 'vitest'
 import { lapKhu } from '@/lib/khung/ban-do-menu'
-import { buocDi, capCua, docDauVet } from './duong-ve'
+import { buocDi, capCua, docDauVet, dsCungDanhSach } from './duong-ve'
+
+test('dsCungDanhSach: chỉ bản ghi cùng kiểu, giữ thứ tự, bỏ trùng / không chữ / ?query', () => {
+  const ra = dsCungDanhSach('/khach/2', [
+    { href: '/khach/1', ten: 'An' },
+    { href: '/ticket/T9', ten: 'T9' },
+    { href: '/khach/2?tab=ticket', ten: 'Bình' },
+    { href: '/khach/2', ten: 'Bình' },
+    { href: '/khach/3', ten: '' },
+    { href: '/khach', ten: 'Tất cả' },
+  ])
+  expect(ra).toEqual([{ href: '/khach/1', ten: 'An' }, { href: '/khach/2', ten: 'Bình' }])
+  expect(dsCungDanhSach('/', [{ href: '/a', ten: 'a' }])).toEqual([])
+})
 
 const KHU = lapKhu({ co: () => true, chiKyThuat: false, vaoCS: true, vaoSales: true, suaDs: false })
 
@@ -34,6 +47,13 @@ test('lọc trên danh sách rồi mới mở chi tiết → trước mang lọc
   d = buocDi(d, t('/khach-hang', '?q=binh'))
   d = buocDi(d, t('/khach/9'))
   expect(d.truoc?.url).toBe('/khach-hang?q=binh')
+})
+
+test('chuyển giữa hai khách (menu View) → trước vẫn là danh sách gốc', () => {
+  let d = buocDi(null, t('/khach-hang', '?q=an'))
+  d = buocDi(d, t('/khach/1'))
+  d = buocDi(d, t('/khach/2'))
+  expect(d.truoc).toEqual(t('/khach-hang', '?q=an'))
 })
 
 test('dấu vết hỏng → null', () => {

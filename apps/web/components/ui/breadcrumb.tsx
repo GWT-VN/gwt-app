@@ -9,6 +9,7 @@ import {
   breadcrumbLink,
   breadcrumbList,
   breadcrumbPage,
+  breadcrumbPageNut,
   breadcrumbSeparator,
 } from './detail-styles'
 
@@ -41,6 +42,14 @@ function BreadcrumbLink({ asChild, className, ...props }: ComponentProps<'a'> & 
 
 function BreadcrumbPage({ className, ...props }: ComponentProps<'span'>) {
   return <span data-slot="breadcrumb-page" aria-current="page" className={cn(breadcrumbPage, className)} {...props} />
+}
+
+/**
+ * Mục cuối dạng nút (đặt trong `DropdownMenuTrigger asChild`): mở menu chuyển sang bản ghi khác cùng danh sách, như Notion.
+ * Vẫn `aria-current="page"` — là trang đang xem; nút chỉ thêm hành vi mở menu.
+ */
+function BreadcrumbPageButton({ className, ...props }: ComponentProps<'button'>) {
+  return <button type="button" data-slot="breadcrumb-page" aria-current="page" className={cn(breadcrumbPageNut, className)} {...props} />
 }
 
 function BreadcrumbSeparator({ children, className, ...props }: ComponentProps<'li'>) {
@@ -79,6 +88,7 @@ export {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbPage,
+  BreadcrumbPageButton,
   BreadcrumbSeparator,
   BreadcrumbEllipsis,
 }

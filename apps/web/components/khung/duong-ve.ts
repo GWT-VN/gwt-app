@@ -5,10 +5,18 @@ import { mucCuaDuong, type IdKhu, type KhuBanDo, type MucBanDo } from '@/lib/khu
 export type Trang = { path: string; url: string }
 export type DauVet = { truoc: Trang | null; hien: Trang }
 
-/** Đi sang trang mới → trang đang đứng thành "trước". Cùng đường dẫn (F5, đổi ?lọc / ?tab) → chỉ cập nhật url hiện tại. */
+const chaCua = (path: string) => path.replace(/\/[^/]+$/, '')
+
+/**
+ * Đi sang trang mới → trang đang đứng thành "trước". Cùng đường dẫn (F5, đổi ?lọc / ?tab) → chỉ cập nhật url hiện tại.
+ * Sang bản ghi CÙNG LOẠI (cùng cha: `/khach/a` → `/khach/b`, như chọn trong menu "View") → giữ "trước" cũ = danh sách gốc,
+ * để mục "Khách hàng" vẫn về danh sách chứ không về khách vừa xem.
+ */
 export function buocDi(cu: DauVet | null, hien: Trang): DauVet {
   if (!cu) return { truoc: null, hien }
   if (cu.hien.path === hien.path) return { truoc: cu.truoc, hien }
+  const cha = chaCua(hien.path)
+  if (cha && cha === chaCua(cu.hien.path) && cu.truoc) return { truoc: cu.truoc, hien }
   return { truoc: cu.hien, hien }
 }
 
@@ -40,4 +48,23 @@ export function capCua(path: string, khu: KhuBanDo[]): { khu: Cap & { id: IdKhu 
     }
   }
   return null
+}
+
+/** Một bản ghi trong menu chuyển bản ghi của đường dẫn. */
+export type BanGhi = { href: string; ten: string }
+
+/**
+ * Bản ghi CÙNG KIỂU với liên kết vừa bấm, theo thứ tự hiện trên màn: cùng đường dẫn cha (`/khach/<id>` ↔ `/khach/<id khác>`),
+ * bỏ ?query, bỏ trùng, bỏ liên kết không chữ; tối đa 100. Liên kết khác kiểu trong cùng bảng (vd `/ticket/…`) bị loại.
+ */
+export function dsCungDanhSach(bam: string, cac: BanGhi[]): BanGhi[] {
+  const cha = (h: string) => h.split('?')[0].replace(/\/[^/]+$/, '')
+  const goc = cha(bam)
+  if (!goc) return []
+  const ra = new Map<string, string>()
+  for (const x of cac) {
+    const h = x.href.split('?')[0]
+    if (cha(h) === goc && h !== goc && x.ten && !ra.has(h)) ra.set(h, x.ten)
+  }
+  return [...ra].slice(0, 100).map(([href, ten]) => ({ href, ten }))
 }

@@ -27,14 +27,20 @@ export const breadcrumbItem = [
   '[[data-slot=breadcrumb-item]+&]:before:border-current [[data-slot=breadcrumb-item]+&]:before:text-(--color-text-tertiary)',
 ].join(' ')
 /**
- * Icon đứng trước chữ của một mục (như Notion: mỗi cấp một icon — CEO 30/11): Phosphor 16, cách chữ 6, nằm INLINE để mục
- * cuối vẫn cắt … được (flex thì chữ trần không cắt); hạ -3px cho tâm icon trùng tâm dòng 20.
+ * Icon đứng trước chữ của một mục (như Notion — CEO 30/11; chỉ mục là MENU cấp 1 có icon, mục bản ghi không): Phosphor 16,
+ * cách chữ 6, nằm INLINE để mục cuối vẫn cắt … được (flex thì chữ trần không cắt); hạ -3px cho tâm icon trùng tâm dòng 20.
  */
 const BC_ICON = '[&>svg]:inline [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:me-1.5 [&>svg]:align-[-3px]'
-/** `a`: màu kế thừa, không gạch chân, bo radius-sm · hover foreground · focus-visible outline 2 ring cách 2. */
+/**
+ * Nền hover kiểu Notion (CEO 30/11 "hover rõ ràng"; alpha-04 quá mờ — như Notion ~8%): ô bo radius-md alpha-08, TOẢ RA NGOÀI 4px (âm lề = đệm) — mép chữ
+ * không lùi so với tiêu đề; 4 < khoảng cách 6 tới dấu "/" nên nền không đè dấu.
+ */
+const BC_HOVER = '-mx-1 px-1 py-0.5 rounded-md hover:bg-(--alpha-08) hover:text-foreground'
+/** `a`: màu kế thừa, không gạch chân · hover nền alpha-08 + foreground · focus-visible outline 2 ring cách 2. */
 export const breadcrumbLink = [
   kv,
-  'rounded-sm text-inherit no-underline hover:text-foreground',
+  'text-inherit no-underline',
+  BC_HOVER,
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   BC_ICON,
 ].join(' ')
@@ -44,6 +50,16 @@ export const breadcrumbSeparator = `${kv} flex items-center text-(--color-text-t
 export const breadcrumbEllipsis = `${kv} flex size-(--control-size-md) items-center justify-center [&>svg]:size-4`
 /** Mục cuối (`aria-current="page"`): foreground, tabular-nums (mã bản ghi), cắt … khi hẹp. */
 export const breadcrumbPage = `${kv} overflow-hidden text-ellipsis text-foreground tabular-nums ${BC_ICON}`
+/**
+ * Mục cuối là NÚT mở menu các bản ghi cùng danh sách (Notion: bấm tên trang → "View: …"): chữ như `breadcrumbPage`,
+ * hover như liên kết, mở menu giữ nền.
+ */
+export const breadcrumbPageNut = [
+  kv,
+  'min-w-0 cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap border-none bg-transparent text-foreground tabular-nums',
+  BC_HOVER,
+  'data-[state=open]:bg-(--alpha-08) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+].join(' ')
 
 /* ---------- PageHeader ---------- */
 
