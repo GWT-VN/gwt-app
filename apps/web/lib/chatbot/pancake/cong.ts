@@ -1,6 +1,7 @@
 import type { Nhom } from "./phan-loai.ts";
 import { tachDoan } from "./dung-tin.ts";
 import type { KetQuaTra } from "./tu-tra.ts";
+import { mangQuangCao, type QuangCao } from "./quang-cao.ts";
 
 /** R3: chỉ ba nhóm này được tự gửi. */
 export const NHOM_DUOC_GUI: ReadonlySet<string> = new Set(["tu_van", "loi_loc", "hoi_gia"]);
@@ -30,6 +31,15 @@ export function chanTruocSoan(o: {
   if (o.nhom === "hoi_gia" && (KHACH_HOI_GIAM.test(o.tinKhach.normalize("NFC")) || KHACH_HOI_GIAM_KHONG_DAU.test(boDau(o.tinKhach)))) return "hoi_tra_gop_giam_gia";
   return null;
 }
+
+// anh Dũng chốt 2026-11-30: khách xin TƯ VẤN lọc tổng (chọn bộ, nhà mình dùng bộ nào…) → bot không tự tư vấn, chỉ xin SĐT rồi
+// báo NV. Hỏi GIÁ lọc tổng vẫn để bot báo giá + quà. Nhận lọc tổng: tin khách nhắc lọc tổng / WH.. / đầu nguồn, hoặc khách
+// vừa bấm quảng cáo mảng lọc tổng (quảng cáo nhắc cả máy lọc uống — "ca_hai" — không tính).
+const KHACH_NHAC_LOC_TONG = /loc ?tong|(?<![a-z])wh ?\d|wholehouse|dau nguon/;
+export const laTuVanLocTong = (o: { nhom: Nhom | null; tinKhach: string; quangCao?: QuangCao | null }): boolean =>
+  o.nhom === "tu_van" && (KHACH_NHAC_LOC_TONG.test(boDau(o.tinKhach)) || (o.quangCao ? mangQuangCao(o.quangCao)?.mang === "loc_tong" : false));
+export const XIN_SO_LOC_TONG = "Dạ hệ thống lọc tổng cần chuyên gia tư vấn theo nguồn nước, số người và số điểm dùng nước của nhà mình để chọn đúng bộ ạ. "
+  + "Anh/chị để lại số điện thoại giúp em, chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết ạ.";
 
 /** Lý do chuyển người SAU khi soạn; null = được tự gửi. */
 export function chanSauSoan(k: KetQuaTra): string | null {

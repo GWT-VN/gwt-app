@@ -1,6 +1,6 @@
 /** Một lượt bot Pancake cho một page (spec §5 bước 0–10). Hai pha như bot cũ: A đọc + phân loại, B soạn + gửi. KHÔNG ném. */
 import type { taoBao } from "./bao.ts";
-import { chanSauSoan, chanTruocSoan } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laTuVanLocTong, XIN_SO_LOC_TONG } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
@@ -187,7 +187,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         nvTrong24h: tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
         botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text,
       });
-      if (chanTruoc) return chuyen(chanTruoc);
+      const qc = await quangCaoCua(tin, Date.parse(kh.luc));
+      const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }); // tư vấn lọc tổng: xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp"
+      if (chanTruoc && !(tvlt && chanTruoc === "gap")) return chuyen(chanTruoc);
 
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.
       const truoc = truocDo.has(id) ? truocDo.get(id)! : tin.map((t) => Date.parse(t.inserted_at))
@@ -204,7 +206,10 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const soXh = so?.xung_ho?.goi === "anh/chị" ? undefined : so?.xung_ho; // "anh/chị" không phải xưng hô đã học
       const doanGoi: XungHo | null = soXh ? null : doan?.gioi === "nam" ? { goi: "anh", xung: "em" } : doan?.gioi === "nu" ? { goi: "chị", xung: "em" } : null;
-      const k = await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: await quangCaoCua(tin, Date.parse(kh.luc)) });
+      if (tvlt && (ls.daCoSdt || d.coSdt)) return chuyen("tu_van_loc_tong"); // đã có số: NV gọi, bot không xin lại
+      const k: KetQuaTra = tvlt
+        ? { traLoi: XIN_SO_LOC_TONG, canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
+        : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc });
       const chanSau = chanSauSoan(k);
       if (chanSau) return chuyen(chanSau);
 
@@ -217,11 +222,13 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const kXh = k.xungHo?.goi === "anh/chị" ? null : k.xungHo; // GPT "anh/chị" không mang thông tin: không học, không đè đoán
       const xh = kXh ?? soXh ?? doanGoi;
       const laDoan = Boolean(xh && doanGoi && xh.goi === doanGoi.goi && xh.xung === doanGoi.xung); // chỉ là đoán từ tên → không ghi vào sổ
-      const tinGui = dungTinGui(k.traLoi, { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !(ls.daCoSdt || d.coSdt) });
+      const tinGui = dungTinGui(k.traLoi, { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && !(ls.daCoSdt || d.coSdt) });
       if (!tinGui.length) return chuyen("rong");
 
-      const baoDaGui = (tinDa: string[], thu: boolean) =>
-        p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu });
+      const baoDaGui = async (tinDa: string[], thu: boolean) => {
+        await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu });
+        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: "tư vấn lọc tổng — bot đã xin SĐT, NV theo dõi", tomTat: d.tomTat ?? "", khieuNai: false });
+      };
       if (p.ch.cheDo === "thu") {
         kq.thu += 1;
         await baoDaGui(tinGui, true).catch(ghiLoi);

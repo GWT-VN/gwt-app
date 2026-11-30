@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chanSauSoan, chanTruocSoan } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laTuVanLocTong } from "./cong.ts";
 import type { KetQuaTra } from "./tu-tra.ts";
 
 const tr = (extra: Partial<Parameters<typeof chanTruocSoan>[0]> = {}) => chanTruocSoan({
@@ -75,5 +75,24 @@ describe("chanSauSoan", () => {
     expect(sau({ traLoi: "Dạ bên em hỗ trợ trả góp 0% ạ." })).toBe("tra_loi_nhac_tra_gop");
     expect(sau({ traLoi: "Anh mua qua Facebook hoặc trên Shopee ạ." })).toBe("tra_loi_nhac_shopee");
     expect(sau({ traLoi: "Dạ CTS20 bên em còn hàng ạ." })).toBeNull();
+  });
+});
+
+describe("laTuVanLocTong — tư vấn lọc tổng: bot xin SĐT, báo NV (2026-11-30)", () => {
+  const tv = (tinKhach: string, o: Partial<Parameters<typeof laTuVanLocTong>[0]> = {}) => laTuVanLocTong({ nhom: "tu_van", tinKhach, ...o });
+  it("tin khách nhắc lọc tổng / WH / đầu nguồn (có dấu hay không)", () => {
+    expect(tv("Tư vấn tôi hệ thống lọc tổng?")).toBe(true);
+    expect(tv("tu van loc tong giup em")).toBe(true);
+    expect(tv("WH15A hợp nhà em không")).toBe(true);
+    expect(tv("cần lọc đầu nguồn cho nhà 3 tầng")).toBe(true);
+  });
+  it("khách bấm quảng cáo lọc tổng → tính; quảng cáo cả hai (WH-CTS20) hay máy lọc uống → không", () => {
+    expect(tv("Nhà mình 5 người", { quangCao: { ten: "260402-Engagement-WH-Lapdat" } })).toBe(true);
+    expect(tv("Nhà mình 5 người", { quangCao: { ten: "261005-Engagement-WH-CTS20 Dino" } })).toBe(false);
+    expect(tv("Nhà mình 5 người", { quangCao: { ten: "260828-Engage-CTD50-Người dùng" } })).toBe(false);
+  });
+  it("hỏi GIÁ lọc tổng vẫn để bot báo giá; tư vấn máy lọc uống không tính", () => {
+    expect(tv("Giá hệ thống lọc tổng GE là bao nhiêu?", { nhom: "hoi_gia" })).toBe(false);
+    expect(tv("máy nào hợp nhà 4 người")).toBe(false);
   });
 });

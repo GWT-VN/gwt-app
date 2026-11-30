@@ -70,6 +70,21 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
 }
 
 describe("chayMotLuot", () => {
+  it("tư vấn lọc tổng (kể cả bộ phân loại ghi gấp) → không soạn, gửi câu xin SĐT, báo NV; khách đã có số → chỉ chuyển NV", async () => {
+    const hoi = (luc: string): TinPancake => ({ ...tinKhach(luc), message: "Tư vấn tôi hệ thống lọc tổng?", original_message: "Tư vấn tôi hệ thống lọc tổng?" });
+    const t = dung({ tinLanGet: () => [hoi(lui(180))], nhom: "tu_van", pl: { gap: true, maMay: null } });
+    await t.chay();
+    expect(t.soan).not.toHaveBeenCalled();
+    expect((t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết");
+    expect((t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại SĐT để được chuyên gia liên hệ");
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("bot đã xin SĐT") }));
+    const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
+    const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null } });
+    await k.chay();
+    expect(k.gui).not.toHaveBeenCalled();
+    expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: "tu_van_loc_tong" }));
+  });
+
   it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {
     const bam: TinPancake = { id: "m0", message: "", inserted_at: lui(200), from: { id: "u1" }, attachments: [{ type: "ad_click", ad_id: "120250714256660345" }] };
     const dsQuangCao = vi.fn(async () => [{ id: "120250714256660345", name: "260828-Engage-CTD50-Người dùng", campaign_name: "C1" }]);
