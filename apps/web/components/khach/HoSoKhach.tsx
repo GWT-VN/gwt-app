@@ -21,7 +21,7 @@ import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
-import { NguonKhach } from './NguonKhach'
+import { NguonKhach, OKenhBan, type KenhKhach } from './NguonKhach'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -96,7 +96,8 @@ export function HoSoKhach({
   baoTri: BaoTriHoSo[]
   lienHe?: LienHeHoSo[]
   diaChiPhu?: DiaChiHoSo[]
-  kenh?: string | null
+  /** Kênh bán hàng (dim_channel) — dropdown sửa tại chỗ; null = demo / không nạp được. */
+  kenh?: KenhKhach | null
   demo: boolean
   tab?: TabHoSo
 }) {
@@ -195,7 +196,7 @@ export function HoSoKhach({
             data-module="khach"
             className="flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1"
           >
-            {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh, may.length > 0).map((n) => (
+            {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0).map((n) => (
               <NhomThuocTinh key={n.ma} n={n} />
             ))}
           </div>
@@ -372,7 +373,8 @@ const DsTrongO = ({ children }: { children: ReactNode }) => (
   <ul className="m-0 flex list-none flex-col gap-1 border-none border-current p-0">{children}</ul>
 )
 
-type TruongTT = { nhan: string; gt?: ReactNode }
+/** `luon`: ô sửa được — luôn hiện (kể cả trống), `co` = đã có giá trị (để đếm). */
+type TruongTT = { nhan: string; gt?: ReactNode; luon?: boolean; co?: boolean }
 type NhomTT = { ma: string; ten: string; moSan: boolean; truong: TruongTT[] }
 const coGiaTri = (v: ReactNode) => !(v === null || v === undefined || v === false || v === '')
 
@@ -381,7 +383,7 @@ const coGiaTri = (v: ReactNode) => !(v === null || v === undefined || v === fals
  * "nghiên cứu CRM khác"): mọi trường của khách gom MỘT chỗ, theo nhóm; chỉ trường CÓ dữ liệu hiện sẵn, trường trống gập
  * sau nút "Hiện N trường trống" (bấm → hiện đủ theo đúng thứ tự, trống ghi "Chưa có"). Dữ liệu nhiều kênh import sau.
  */
-function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[], kenh: string | null, daMua: boolean): NhomTT[] {
+function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[], oKenh: ReactNode, coKenh: boolean, daMua: boolean): NhomTT[] {
   // Khách chưa có dòng liên hệ riêng → SĐT chính của hồ sơ.
   const sdt: LienHeHoSo[] = lienHe.length > 0 ? lienHe : khach.sdt ? [{ id: 'chinh', sdt: khach.sdt, ten: null, vaiTro: null, chinh: true }] : []
   const diaChi = [...(khach.diaChi ? [{ id: 'chinh', diaChi: khach.diaChi, loai: 'Chính' }] : []), ...phu]
@@ -457,11 +459,10 @@ function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[]
       ten: 'Kênh',
       moSan: true,
       truong: [
-        // CEO 30/11: nguồn khách là MỘT giá trị kèm logo (không liệt kê Facebook/Zalo/Shopee… thành trường riêng). Ưu tiên kênh
-        // đã gán (dim_channel: Ecom · Shopee, Đại lý · …, KOL · …) — nó cũng là "Đại lý / đối tác" cũ nên gộp làm một dòng;
-        // chưa gán kênh → nguồn ghi trên hồ sơ (customers.source).
-        { nhan: 'Nguồn khách', gt: (kenh || khach.nguon) && <NguonKhach ten={(kenh || khach.nguon)!} /> },
-        { nhan: 'Kênh gần nhất' },
+        // CEO 30/11: nguồn khách là MỘT giá trị kèm logo (không liệt kê Facebook/Zalo/Shopee… thành trường riêng); kênh bán hàng
+        // (dim_channel) tách riêng ngay dưới, là dropdown, mặc định tự nhận khi bot chuyển dữ liệu về.
+        { nhan: 'Nguồn khách', gt: khach.nguon && <NguonKhach ten={khach.nguon} /> },
+        { nhan: 'Kênh bán hàng', gt: oKenh, luon: !!oKenh, co: coKenh },
       ],
     },
     {
@@ -481,9 +482,9 @@ function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[]
 
 function NhomThuocTinh({ n }: { n: NhomTT }) {
   const [hienTrong, setHienTrong] = useState(false)
-  const co = n.truong.filter((t) => coGiaTri(t.gt))
-  const soTrong = n.truong.length - co.length
-  const hien = hienTrong ? n.truong : co
+  const co = n.truong.filter((t) => (t.luon ? t.co : coGiaTri(t.gt)))
+  const soTrong = n.truong.filter((t) => !t.luon && !coGiaTri(t.gt)).length
+  const hien = hienTrong ? n.truong : n.truong.filter((t) => t.luon || coGiaTri(t.gt))
   return (
     <TheGap tieuDe={<>{n.ten} <Dem n={co.length} chu={`${co.length}/${n.truong.length}`} /></>} moSan={n.moSan} data-module={`tt-${n.ma}`}>
       {hien.length > 0 && (

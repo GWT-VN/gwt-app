@@ -69,7 +69,6 @@ export default async function CustomerPage({
     ? await dongMayTheoTickets(tickets.slice(0, GIOI_HAN.soMaTicket).map((t) => t.ticket_code)).catch(() => ({}) as Record<string, never>)
     : {}
   const tenMay = (s: string) => machines.find((m) => m.serial === s)?.product_name ?? null
-  const k = customer.channel_id == null ? null : kenh.find((x) => x.id === customer.channel_id)
   return (
     <ManV2>
       <Suspense>
@@ -92,7 +91,7 @@ export default async function CustomerPage({
           dongLoi={tickets.flatMap((t) => dongLoiCuaTicket(t, dongTheoMa[t.ticket_code] ?? [], tenMay))}
           lienHe={contacts.map((c) => ({ id: c.id, sdt: c.phone, ten: c.contact_name, vaiTro: c.role, chinh: c.is_primary }))}
           diaChiPhu={diaChi.map((d) => ({ id: d.id, diaChi: d.dia_chi, loai: d.loai, tinh: d.tinh }))}
-          kenh={k ? [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ') : null}
+          kenh={{ ds: kenh, id: customer.channel_id ?? null, tuDong: !!customer.channel_tu_dong }}
           baoTri={baoTri.map((v) => ({ id: v.visit_id, lan: v.lan_thu, ngay: v.due_date, xong: v.completed_at, boMay: v.bo_may }))}
         />
       </Suspense>

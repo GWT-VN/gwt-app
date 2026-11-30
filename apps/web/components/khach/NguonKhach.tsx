@@ -1,4 +1,9 @@
+'use client'
+
 import type { ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { ganKenh, type Kenh } from '@/app/actions'
+import { OSuaChon } from '@/components/ui/inline-edit'
 import { Globe, Handshake, Megaphone, Phone, Ruler, Storefront } from '@phosphor-icons/react/ssr'
 
 /**
@@ -72,5 +77,35 @@ export function NguonKhach({ ten }: { ten: string }) {
       {logoNguon(ten)}
       <span className="truncate">{ten}</span>
     </span>
+  )
+}
+
+/** Kênh bán hàng của khách (dim_channel của Sales: Ecom · Shopee, Đại lý · …, KOL · …). `tuDong` = máy / bot tự điền. */
+export type KenhKhach = { ds: Kenh[]; id: number | null; tuDong: boolean }
+export const tenKenh = (k: Pick<Kenh, 'channel_l1' | 'channel_l2'>) => [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ')
+
+/**
+ * Ô Kênh bán hàng — dropdown sửa tại chỗ (CEO 30/11), DS `OSuaChon` (26 kênh > 10 → gõ để tìm, CHUAN-FILTER), mỗi mục có
+ * logo. Mặc định TỰ NHẬN: kênh do máy / bot điền (`channel_tu_dong`, vd theo đơn đầu tiên bên Sales) hiện kèm "· tự nhận";
+ * CSKH chọn tay → `ganKenh` lưu và gỡ cờ tự nhận. Danh mục kênh rỗng (thiếu quyền `he_thong.kenh`) → null, ô hiện "Chưa có".
+ */
+export function OKenhBan({ khachId, ma, k }: { khachId: string; ma: string; k: KenhKhach }) {
+  const router = useRouter()
+  if (!k.ds.length) return null
+  const options = k.ds.map((x) => ({ gt: String(x.id), nhan: tenKenh(x), anMa: true, icon: logoNguon(tenKenh(x)) ?? undefined }))
+  return (
+    <OSuaChon
+      ma={ma}
+      truong="Kênh bán hàng"
+      value={k.id == null ? null : String(k.id)}
+      options={options}
+      chuaGiao="Chưa có"
+      hienNhan={k.tuDong ? (n) => `${n} · tự nhận` : undefined}
+      onLuu={async (v) => {
+        const r = await ganKenh(khachId, v ? Number(v) : null)
+        if (!r.ok) throw new Error(r.error)
+        router.refresh()
+      }}
+    />
   )
 }
