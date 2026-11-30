@@ -35,7 +35,7 @@ function TinhTrangBadge({ tt }: { tt: string }) {
 
 /** `id` = khoá sắp xếp của maintenanceDue (COT_BAO_TRI) cho cột `sap`. */
 const COT: CotBang[] = [
-  { id: 'customer_name', ten: 'Khách', kieu: 'sap', khoa: true, toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'customer_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', toiThieu: 112 },
   { id: 'section', ten: 'Công trình', kieu: 'thuong', rongToiDa: 260 },
   { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 220 },
@@ -257,6 +257,7 @@ export function BangBaoTri({
             ref={refBang}
             aria-label="Lịch bảo trì"
             layout="fixed"
+            cotChinh={cotBang.chinh}
             style={{ minWidth: cotBang.tongRong + RONG_THEM_COT + (choChon ? RONG_O_CHON : 0) }}
           >
             <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={choChon} />

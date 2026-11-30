@@ -19,11 +19,12 @@ const MAU_HANH_DONG: Record<string, 'info' | 'danger' | 'success' | 'secondary' 
   sua: 'info', huy: 'danger', duyet: 'success', bo_qua: 'secondary', kiem_ke: 'warning',
 }
 const COT: CotBang[] = [
-  { id: 'luc', ten: 'Lúc', kieu: 'thuong', khoa: true },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Dòng / mã bị sửa; Lúc thành cột phụ (12 mờ).
+  { id: 'dong', ten: 'Dòng / mã', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 320 },
+  { id: 'luc', ten: 'Lúc', kieu: 'thuong' },
   { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong' },
   { id: 'nguon', ten: 'Nguồn', kieu: 'thuong' },
   { id: 'nguoi', ten: 'Người', kieu: 'thuong' },
-  { id: 'dong', ten: 'Dòng / mã', kieu: 'thuong', rongToiDa: 320 },
   { id: 'doi', ten: 'Thay đổi', kieu: 'thuong', rongToiDa: 360 },
   { id: 'ly_do', ten: 'Lý do', kieu: 'thuong', rongToiDa: 240 },
 ]

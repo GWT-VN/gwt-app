@@ -63,7 +63,9 @@ test('Đơn hàng: tìm + tab + Lọc trong thanh công cụ, bảng ghim Mã đ
   expect(within(tb).getByRole('link', { name: 'Tạo đơn' }).getAttribute('href')).toBe('/sales/don/moi')
   const table = screen.getByRole('table', { name: 'Đơn hàng' })
   expect(table.getAttribute('data-layout')).toBe('fixed')
-  expect(within(table).getByRole('columnheader', { name: /Mã đơn/ }).hasAttribute('data-ghim')).toBe(true)
+  // CEO 30/11: cột chính (đầu, ghim) = Khách (như Ticket); Mã đơn là cột phụ, vẫn là link.
+  expect(within(table).getByRole('columnheader', { name: /Khách/ }).hasAttribute('data-ghim')).toBe(true)
+  expect(within(table).getByRole('columnheader', { name: /Mã đơn/ }).hasAttribute('data-ghim')).toBe(false)
   expect(within(table).getByRole('link', { name: /ORD-1/ }).getAttribute('href')).toBe('/sales/don/ORD-1')
   // Nhãn "App" vẫn còn (đơn tạo trên app sửa/xoá được).
   expect(within(table).getByText('App')).toBeTruthy()
@@ -159,7 +161,8 @@ test('Bảng giá: tìm trong thanh công cụ, link chính sách / đối tác,
   expect(within(tb).getByRole('tablist', { name: 'Tab sản phẩm' })).toBeTruthy()
   expect(within(tb).getByRole('link', { name: 'Chính sách giá đại lý' })).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Bảng giá niêm yết' })
-  expect(within(table).getByRole('row', { name: /MSP.*Máy lọc.*10%/ })).toBeTruthy()
+  // Cột chính Tên sản phẩm đứng đầu (CEO 30/11), Mã nội bộ sau.
+  expect(within(table).getByRole('row', { name: /Máy lọc.*MSP.*10%/ })).toBeTruthy()
   await user.click(within(within(table).getByRole('columnheader', { name: /^Tên sản phẩm/ })).getByRole('button'))
   await user.click(screen.getByRole('menuitemradio', { name: 'Tên từ A đến Z' }))
   expect(nav.push).toHaveBeenLastCalledWith('/sales/gia?q=loc&cot=ten&chieu=asc', { scroll: false })

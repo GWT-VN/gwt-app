@@ -120,15 +120,16 @@ function mucLoi(ds: DuLieuTicket['dsLoi'], t: Ticket): MucChon[] {
  *  "Mã máy và lỗi tăng thêm 1 weight nhưng cho giảm sắc độ xuống". "+N" / "Chưa phân loại" giữ chữ thường. */
 const CHU_CAP = 'font-medium text-muted-foreground'
 
-/** "+N" dòng máy khác — như nhau ở cột Máy và Loại lỗi (cặp đọc ngang cùng hàng). */
+/**
+ * Dòng máy khác của ticket ở cột Máy / Loại lỗi: ô CHỈ hiện dòng đầu, không còn "+N" (CEO 30/11 — mọi bảng); đủ danh
+ * sách ở title của ô (`dsDong`) + sr-only ở đây cho trình đọc màn hình.
+ */
 function ThemDong({ t }: { t: Ticket }) {
-  const n = soDongThem(t)
-  return n ? (
-    <span className="shrink-0 tabular-nums text-muted-foreground" title={t.dong_may?.slice(1).map((d) => d.nhan).join(' · ')}>
-      +{n}
-    </span>
-  ) : null
+  const khac = soDongThem(t) ? t.dong_may!.slice(1).map((d) => d.nhan) : []
+  return khac.length ? <span className="sr-only">, thêm {khac.join(' · ')}</span> : null
 }
+/** Title của ô Máy / Loại lỗi khi ticket có > 1 dòng máy: mọi dòng "MÃ · lỗi". */
+const dsDong = (t: Ticket) => (soDongThem(t) ? t.dong_may!.map((d) => d.nhan).join(' · ') : undefined)
 
 /** Thanh hàng loạt: Gắn việc cho các ticket đang chọn (trên trang này; ticket Demo bỏ qua). */
 function NutGanViecHangLoat({ rows, onMo }: { rows: Ticket[]; onMo: (ds: Ticket[]) => void }) {
@@ -157,9 +158,10 @@ const XEM_F = ['danh-sach', 'gon', 'bang', 'kanban'] as const satisfies readonly
 // vừa tiêu đề + ô dài nhất của trang đang xem (`useCotBang` đo, `refBang`); cột chữ tự do có trần `rongToiDa` để một giá
 // trị cực dài không kéo cột rộng vô lý — quá trần mới cắt (ô có title). Tổng vượt khung → bảng cuộn ngang.
 const COT: CotBang[] = [
-  // CEO 26/11 "thế đổi lại ticket ở đầu bảng đi": cột đầu (khoá, ghim) = Mã ticket; Khách là cột thường.
-  { id: 'ma', ten: 'Mã ticket', kieu: 'thuong', khoa: true },
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 400 },
+  // CEO 30/11 "cột chính của nội dung phải ở cột đầu": cột đầu (khoá, ghim, CHÍNH — 14 thường) = Khách; Mã ticket là
+  // cột phụ (12 mờ) ngay sau (thay luật 26/11 "ticket ở đầu bảng").
+  { id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 400 },
+  { id: 'ma', ten: 'Mã ticket', kieu: 'thuong' },
   { id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 240 },
   { id: 'loi', ten: 'Loại lỗi', kieu: 'thuong', rongToiDa: 240 },
   { id: 'bh', ten: 'Bảo hành', kieu: 'thuong' },
@@ -227,7 +229,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
     const ds = sua && t.customer_id ? sua.mayKhach[t.customer_id] : undefined
     const dangChon = dongDau(t)?.serial ?? t.serial
     return (
-      <span className="flex min-w-0 items-center gap-2 border-none border-current">
+      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t)}>
         {sua && ds?.length ? (
           <span className={cn('contents', CHU_CAP)}>
             <OSuaChon
@@ -241,7 +243,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
             />
           </span>
         ) : (
-          <span className={cn('min-w-0 truncate', CHU_CAP)} title={[t.product_name, t.source_serial].filter(Boolean).join(' · ') || undefined}>
+          <span className={cn('min-w-0 truncate', CHU_CAP)} title={dsDong(t) ?? ([t.product_name, t.source_serial].filter(Boolean).join(' · ') || undefined)}>
             {maMayDong(t)}
           </span>
         )}
@@ -255,7 +257,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
     if (sua)
       // Bấm ô → chọn lỗi CỦA MÁY cùng hàng (danh mục ma_may, như DB) + "Chưa phân loại"; lưu vào dòng máy đầu.
       return (
-        <span className="flex min-w-0 items-center gap-2 border-none border-current">
+        <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t)}>
           <span className={cn('contents', d && !d.chuaPhanLoai && CHU_CAP)}>
           <OSuaChon
             ma={t.ticket_code}
@@ -276,7 +278,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
         </span>
       )
     return (
-      <span className="flex min-w-0 items-center gap-2 border-none border-current">
+      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t)}>
         <span className={cn('min-w-0 truncate', !d || d.chuaPhanLoai ? 'text-muted-foreground' : CHU_CAP)}>{d?.loi_ten ?? '—'}</span>
         <ThemDong t={t} />
       </span>
@@ -708,7 +710,7 @@ export function TicketF({
     // `?bang=luoi`: bản thử bảng có viền cột, bo 24 (CEO 27/11) — mặc định giữ bảng dạng dòng.
     <TableWrap luoi={luoi}>
       <KeoCot cot={c.hien} doiCho={c.doiCho}>
-        <Table ref={refBang} layout="fixed" style={{ minWidth: tongRong }}>
+        <Table ref={refBang} layout="fixed" cotChinh={c.chinh} style={{ minWidth: tongRong }}>
           {/* Cột cuối (dưới ô "+") ăn phần dư của khung. */}
           <ColCotBang hien={c.hien} doRong={c.doRong} choDo={c.choDo} />
           <TableHeader>

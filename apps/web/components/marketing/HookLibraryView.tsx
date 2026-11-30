@@ -27,7 +27,7 @@ export default function HookLibraryView({ rows, tabRieng = [], coTab = false, qu
 
   const cot: CotMkt<HookItem>[] = [
     // Câu dài: NameButton tự xuống dòng (a11y 27/11 — không cắt câu mẫu).
-    { id: "cau", ten: "Câu", kieu: "sap", khoa: true, toiThieu: 240, rongToiDa: 440, sap: (r) => r.text,
+    { id: "cau", ten: "Câu", kieu: "sap", khoa: true, chinh: true, toiThieu: 240, rongToiDa: 440, sap: (r) => r.text,
       nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => <NameButton onOpen={() => setOpenId(r.id)}>{r.text}</NameButton> },
     { id: "loai", ten: "Loại", kieu: "sap", sap: (r) => kindLabel(r.kind), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },

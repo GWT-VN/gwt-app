@@ -35,7 +35,7 @@ const khoaDong = (r: CoreDue) => `${r.serial}-${r.filter_code}`
 
 /** `id` = khoá sắp xếp của coreForecast (COT_LOI) cho cột `sap`. */
 const COT: CotBang[] = [
-  { id: 'customer_name', ten: 'Khách', kieu: 'sap', khoa: true, toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'customer_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', toiThieu: 112 },
   { id: 'serial', ten: 'Serial', kieu: 'sap', toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
   { id: 'product_name', ten: 'Máy', kieu: 'thuong', toiThieu: 120, rongToiDa: 260 },
@@ -265,6 +265,7 @@ export function BangLoi({
             ref={refBang}
             aria-label="Lịch thay lõi"
             layout="fixed"
+            cotChinh={cotBang.chinh}
             style={{ minWidth: cotBang.tongRong + RONG_THEM_COT + (choChon ? RONG_O_CHON : 0) }}
           >
             <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={choChon} />

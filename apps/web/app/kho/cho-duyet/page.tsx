@@ -17,9 +17,10 @@ export const metadata = { title: 'Chờ duyệt mã · GWT Kho' }
 export const dynamic = 'force-dynamic'
 
 const COT: CotBang[] = [
-  { id: 'ngay', ten: 'Ngày', kieu: 'thuong', khoa: true },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Tên ghi trong tin (hàng cần duyệt); Ngày thành cột phụ (12 mờ).
+  { id: 'raw_name', ten: 'Tên ghi trong tin', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 280 },
+  { id: 'ngay', ten: 'Ngày', kieu: 'thuong' },
   { id: 'loai', ten: 'Loại', kieu: 'thuong' },
-  { id: 'raw_name', ten: 'Tên ghi trong tin', kieu: 'thuong', rongToiDa: 280 },
   { id: 'qty', ten: 'SL', kieu: 'thuong', phai: true },
   { id: 'purpose', ten: 'Lý do / cho ai', kieu: 'thuong', rongToiDa: 220 },
   { id: 'goi_y', ten: 'Bot gợi ý mã', kieu: 'thuong', rongToiDa: 240 },

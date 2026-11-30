@@ -18,6 +18,11 @@ import { KIEU_NGAY_MAC_DINH, laKieuNgay, type KieuNgay } from '@/lib/dinh-dang-n
  * "Định dạng ngày" (CEO 26/11 "cho phép chọn định dạng date ở ô label cột"); ô đọc `useCotBang().kieuNgay(id)` rồi gọi
  * `hienNgay(v, kieu)` (lib/dinh-dang-ngay), URL `cot_ngay=tao:gio` (chỉ ghi cột khác mặc định) · `ngayMacDinh` = kiểu
  * mặc định riêng của cột (vd Cập nhật = 'tuong-doi', CEO 26/11 "Để Tương đối"); không khai = dd/MM của toàn app.
+ * `chinh` = CỘT CHÍNH của bảng = thực thể của menu (Ticket → Khách, Khách hàng → tên KH, Máy đã lắp → Mã máy — CEO 30/11
+ * "menu nào thì phần quan trọng phải hiện lên trước… nội dung phụ phía sau cho mờ và nhỏ hơn" · "cột chính của nội dung
+ * phải ở cột đầu"). Khai ở vị trí ĐẦU mảng; luôn đứng đầu (bỏ qua thứ tự đã lưu / kéo), không ẩn, không kéo. Ô cột chính
+ * 14/20 chữ thường (`--text-text-sm`, foreground), mọi cột khác 12/18 mờ (`--text-text-xs`, muted) — bảng bật bằng
+ * `<Table cotChinh={useCotBang().chinh}>`. Bảng có cột ghim thì cột chính kiêm luôn `khoa` (ghim trái).
  */
 export type NghiaSap = {
   /** Câu nói nghĩa chiều tăng dần của giá trị, vd "Gần hạn nhất trước" — không ghi "Tăng dần". */
@@ -38,6 +43,7 @@ type CotChung = {
   icon?: ReactNode
   ngay?: boolean
   ngayMacDinh?: KieuNgay
+  chinh?: boolean
 }
 export type CotBang =
   | (CotChung & { kieu: 'sap'; nghia: NghiaSap })
@@ -72,6 +78,8 @@ export const toiThieu = (c: CotBang) => c.toiThieu ?? RONG_TOI_THIEU
 const ngayMd = (c: CotBang | undefined) => c?.ngayMacDinh ?? KIEU_NGAY_MAC_DINH
 /** Cột GHIM trái khi bảng cuộn ngang: cột `khoa` đứng ĐẦU hàng (vị trí 0 trong `hien`) — như cột nhãn của Twenty. */
 export const laGhim = (c: CotBang, viTri: number) => !!c.khoa && viTri === 0
+/** Cột đứng yên ở vị trí khai báo, không kéo / ẩn / dời: cột `khoa` hoặc cột chính (`chinh`). */
+export const coDinh = (c: CotBang) => !!c.khoa || !!c.chinh
 
 /**
  * Cột `khoa` đứng YÊN ở vị trí khai báo (cột khoá đầu = cột ghim). Kéo thả (dnd-kit cho thả TRƯỚC cột khoá) hoặc URL
@@ -80,7 +88,7 @@ export const laGhim = (c: CotBang, viTri: number) => !!c.khoa && viTri === 0
  * thứ tự đi qua hàm này.
  */
 export function giuCotKhoa(thuTu: string[], cot: CotBang[]): string[] {
-  const khoa = cot.flatMap((c, i) => (c.khoa && thuTu.includes(c.id) ? [[c.id, i] as const] : []))
+  const khoa = cot.flatMap((c, i) => (coDinh(c) && thuTu.includes(c.id) ? [[c.id, i] as const] : []))
   const ra = thuTu.filter((x) => !khoa.some(([id]) => id === x))
   for (const [id, i] of khoa) ra.splice(Math.min(i, ra.length), 0, id)
   return ra
@@ -97,7 +105,7 @@ export function doiChoMang(thuTu: string[], id: string, dich: string, ben: BenTh
 /** `keoTay` = CHỈ cột người dùng đã kéo co dãn (px) — cột vắng mặt dùng `rong` khai sẵn hoặc vừa nội dung. */
 type TrangThaiCot = { thuTu: string[]; keoTay: Record<string, number>; an: string[]; ngay: Record<string, KieuNgay> }
 
-export const anDuoc = (c: CotBang) => !c.khoa && !c.batBuoc
+export const anDuoc = (c: CotBang) => !coDinh(c) && !c.batBuoc
 
 const macDinh = (cot: CotBang[]): TrangThaiCot => ({
   thuTu: cot.map((c) => c.id),
@@ -314,10 +322,12 @@ export function useCotBang(cot: CotBang[], { url = false }: { url?: boolean } = 
   const ke = (id: string, ben: BenTha) => {
     const i = hien.findIndex((c) => c.id === id)
     const k = i < 0 ? undefined : hien[ben === 'trai' ? i - 1 : i + 1]
-    return k && !k.khoa ? k : null
+    return k && !coDinh(k) ? k : null
   }
 
   return {
+    /** Id cột chính (`chinh`) — đưa cho `<Table cotChinh>`: ô cột chính 14 thường, ô cột khác 12 mờ. */
+    chinh: cot.find((c) => c.chinh)?.id,
     thuTu: s.thuTu,
     /** Độ rộng đang dùng của MỌI cột: kéo tay → `rong` khai → vừa nội dung (đã đo) → `RONG_CHO_DO`. */
     doRong,
@@ -370,14 +380,14 @@ export function useCotBang(cot: CotBang[], { url = false }: { url?: boolean } = 
     /** "Thêm cột" (`ThemCot`): hiện cột đang ẩn và đưa nó về CUỐI bảng (sau cột đang hiện cuối cùng). */
     themCot: (id: string) =>
       setS((t) =>
-        cot.some((c) => c.id === id && !c.khoa)
+        cot.some((c) => c.id === id && !coDinh(c))
           ? { ...t, thuTu: [...t.thuTu.filter((x) => x !== id), id], an: t.an.filter((x) => x !== id) }
           : t,
       ),
     /** Mục Dời trái / Dời phải / Ẩn cho menu tiêu đề cột `id` (`TieuDeCot menuCot`); cột khoá → `undefined` (không mục). */
     menuCot: (id: string): MenuCot | undefined => {
       const x = hien.find((c) => c.id === id)
-      if (!x || x.khoa) return undefined
+      if (!x || coDinh(x)) return undefined
       const trai = ke(id, 'trai')
       const phai = ke(id, 'phai')
       return {

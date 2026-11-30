@@ -42,7 +42,7 @@ function mo(rows = [may], choChon = true) {
   )
 }
 
-test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Serial ghim, link máy/khách, bảo hành = Badge DS', () => {
+test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Máy (chính) ghim, link máy/khách, bảo hành = Badge DS', () => {
   mo()
   const toolbar = screen.getByRole('heading', { name: 'Máy đã lắp' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
   expect(within(toolbar).getByRole('textbox', { name: 'Tìm máy' })).toBeTruthy()
@@ -52,8 +52,26 @@ test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Serial 
   expect(screen.queryByRole('combobox', { name: 'Chế độ xem' })).toBeNull()
   const table = screen.getByRole('table', { name: 'Máy đã lắp' })
   expect(table.getAttribute('data-layout')).toBe('fixed')
-  expect(within(table).getByRole('columnheader', { name: /Serial/ }).hasAttribute('data-ghim')).toBe(true)
+  // CEO 30/11: cột chính (đầu, ghim) = Mã máy; Serial là cột phụ.
+  expect(within(table).getByRole('columnheader', { name: /^Máy/ }).hasAttribute('data-ghim')).toBe(true)
+  expect(within(table).getByRole('columnheader', { name: /Serial/ }).hasAttribute('data-ghim')).toBe(false)
   expect(within(table).getByRole('link', { name: 'SN-MAU-1' }).getAttribute('href')).toBe('/may/SN-MAU-1')
+  // Cột chính Mã máy: chỉ mã ngắn ("Máy lọc GE GN610" → "GN610", tên đủ ở title), bấm mở máy; ô chính 14 foreground,
+  // ô Serial + Khách là ô phụ (13 muted) — CEO 30/11.
+  const oMay = within(table).getByRole('link', { name: 'GN610' })
+  expect(oMay.getAttribute('href')).toBe('/may/SN-MAU-1')
+  const tdMay = oMay.closest('td')!
+  expect(tdMay.getAttribute('data-vai')).toBe('chinh')
+  expect(oMay.getAttribute('title')).toBe('Máy lọc GE GN610')
+  expect(tdMay.className).toContain('[font:var(--text-cot-chinh)]')
+  for (const ten of ['SN-MAU-1', 'Khách mẫu']) {
+    const td = within(table).getByRole('link', { name: ten }).closest('td')!
+    expect(td.getAttribute('data-vai')).toBe('phu')
+    expect(td.className).toContain('[font:var(--text-cot-phu)]')
+    expect(td.className).toContain('text-muted-foreground')
+  }
+  // Cột chính đứng đầu (ngay sau ô chọn).
+  expect(within(table).getAllByRole('columnheader').map((x) => x.textContent?.trim()).slice(1, 3)).toEqual([expect.stringMatching(/^Máy/), expect.stringMatching(/^Serial/)])
   expect(within(table).getByRole('link', { name: 'Khách mẫu' }).getAttribute('href')).toBe('/khach/k1')
   expect(within(table).getByText('Chưa kích hoạt').closest('[data-color]')?.getAttribute('data-color')).toBe('secondary')
   // Lọc Bảo hành trên URL hiện thành chip ở NHÃN CỘT (khuôn F), không còn hàng chip dưới thanh công cụ.

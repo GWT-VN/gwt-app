@@ -20,8 +20,9 @@ export const metadata = { title: 'Tồn kho · GWT Kho' }
 export const dynamic = 'force-dynamic'
 
 const COT: CotBang[] = [
-  { id: 'ma', ten: 'Mã', kieu: 'thuong', khoa: true },
-  { id: 'ten', ten: 'Tên', kieu: 'thuong', rongToiDa: 320 },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường, bấm mở mã) = Tên hàng; Mã thành cột phụ (12 mờ).
+  { id: 'ten', ten: 'Tên', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 320 },
+  { id: 'ma', ten: 'Mã', kieu: 'thuong' },
   { id: 'danh_muc', ten: 'Danh mục', kieu: 'thuong', rongToiDa: 200 },
   { id: 'don_vi', ten: 'ĐVT', kieu: 'thuong' },
   { id: 'nhap', ten: 'Nhập', kieu: 'thuong', phai: true },
@@ -92,7 +93,11 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
             href: `/kho/ma/${encodeURIComponent(d.internal_code)}${k !== 'NX' ? `?kho=${k}` : ''}`,
             o: {
               ma: <LinkMa ma={d.internal_code} kho={k} />,
-              ten: d.ten ?? '',
+              ten: (
+                <Link href={`/kho/ma/${encodeURIComponent(d.internal_code)}${k !== 'NX' ? `?kho=${k}` : ''}`} prefetch={false} className="block truncate hover:underline">
+                  {d.ten || d.internal_code}
+                </Link>
+              ),
               danh_muc: <span className="text-muted-foreground">{d.danh_muc ?? ''}</span>,
               don_vi: <span className="text-muted-foreground">{d.don_vi ?? ''}</span>,
               nhap: sl(d.tong_nhap),

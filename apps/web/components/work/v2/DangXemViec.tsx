@@ -31,10 +31,11 @@ export type ViecXem = Pick<
 export const COT_VIEC: CotBang[] = [
   // Mọi cột tự vừa nội dung (CEO 26/11 "chiều rộng cột = chiều dài content dài nhất"): số khai cũ 76 làm tiêu đề
   // "Ưu tiên" bị cắt khi vừa sắp vừa lọc (thêm 2 dấu).
+  // CEO 30/11 "cột chính của nội dung phải ở cột đầu": Việc = cột chính (đầu, 14 thường, không ẩn / kéo); Ưu tiên, Mã
+  // là cột phụ (12 mờ) sau nó. Không khai `rong` → tự vừa tên việc dài nhất (CEO 26/11), trần 480: quá trần mới cắt.
+  { id: 'viec', ten: 'Việc', kieu: 'thuong', chinh: true, rongToiDa: 480 },
   { id: 'uu', ten: 'Ưu tiên', kieu: 'sap', nghia: { tang: 'Gấp trước', giam: 'Thấp trước' } },
   { id: 'ma', ten: 'Mã', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới tạo trước' } },
-  // Không khai `rong` → tự vừa tên việc dài nhất (CEO 26/11, useCotBang đo), trần 480: quá trần mới cắt (ô có title).
-  { id: 'viec', ten: 'Việc', kieu: 'thuong', khoa: true, rongToiDa: 480 },
   { id: 'tt', ten: 'Trạng thái', kieu: 'loc' },
   { id: 'nguoi', ten: 'Người', kieu: 'thuong', rongToiDa: 240 },
   {
@@ -346,7 +347,7 @@ export function BangViec({
     <TableWrap luoi={luoi}>
       {/* Mọi cột rộng cố định theo `c.doRong` (Việc tự vừa nội dung, có trần), cột trống cuối ăn phần dư — kéo tay co cột
           nào chỉ cột đó đổi (học Twenty). */}
-      <Table ref={refBang} layout="fixed" style={{ minWidth: 36 + c.tongRong }}>
+      <Table ref={refBang} layout="fixed" cotChinh={c.chinh} style={{ minWidth: 36 + c.tongRong }}>
         <ColCotBang hien={c.hien} doRong={c.doRong} choDo={c.choDo} />
         <TableHeader>
           <TableRow>

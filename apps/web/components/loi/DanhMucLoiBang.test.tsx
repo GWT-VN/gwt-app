@@ -30,11 +30,14 @@ const rows = [
 ]
 
 describe('DanhMucLoiBang', () => {
-  it('hiện danh sách, cách ghi rút gọn, phương án cắt 80 ký tự', () => {
+  it('hiện danh sách, cách ghi chỉ giá trị đầu (không "+N", đủ ở title + sr-only), phương án cắt 80 ký tự', () => {
     const h = ve(<DanhMucLoiBang rows={rows} choSua={false} />)
     expect(h).toContain('data-slot="table"')
     expect(h).toContain('Rò nước')
-    expect(h).toContain('a, b, c +1')
+    // CEO 30/11: bỏ bộ đếm "+N" trong ô ở mọi bảng.
+    expect(h).not.toContain('+1')
+    expect(h).toContain('title="a, b, c, d"')
+    expect(h).toMatch(/sr-only">, thêm (<!-- -->)?b, c, d</)
     expect(h).toContain('x'.repeat(80) + '…')
     expect(h).toContain('Đã duyệt')
   })

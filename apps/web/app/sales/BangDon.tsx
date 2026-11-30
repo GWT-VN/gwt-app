@@ -16,9 +16,11 @@ import type { DonRow } from './actions'
 import { TAB_DON } from './truong-sales'
 
 const COT: CotBang[] = [
-  { id: 'ma', ten: 'Mã đơn', kieu: 'sap', khoa: true, toiThieu: 140, nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' } },
+  // CEO 30/11 "cột chính phải ở cột đầu" (như Ticket → Khách): Khách = cột chính (đầu, ghim, 14 thường, bấm mở đơn);
+  // Mã đơn thành cột phụ (12 mờ).
+  { id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'ma', ten: 'Mã đơn', kieu: 'sap', toiThieu: 140, nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' } },
   { id: 'ngay', ten: 'Ngày', kieu: 'sap', ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
-  { id: 'khach', ten: 'Khách', kieu: 'sap', toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', rongToiDa: 200 },
   { id: 'tt', ten: 'Tình trạng', kieu: 'thuong', rongToiDa: 200 },
   { id: 'tp', ten: 'Thanh toán', kieu: 'thuong', rongToiDa: 200 },
@@ -72,7 +74,11 @@ export function BangDon(p: {
       o={(d, id, ngay) =>
         id === 'ma' ? <MaDon d={d} />
         : id === 'ngay' ? hienNgay(d.order_date, ngay(id))
-        : id === 'khach' ? d.customer_name || '—'
+        : id === 'khach' ? (
+          <Link href={href(d)} prefetch={false} className="block truncate hover:underline">
+            {d.customer_name || '—'}
+          </Link>
+        )
         : id === 'tinh' ? d.province || '—'
         : id === 'tt' ? d.fulfillment_status || '—'
         : id === 'tp' ? d.payment_status || '—'

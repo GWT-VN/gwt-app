@@ -19,7 +19,7 @@ const Sua = ({ r, kenh }: { r: DongSoatKenh; kenh: Kenh[] }) => (
 
 function cotKenh(kenh: Kenh[]): CotF<DongSoatKenh>[] {
   return [
-    { id: 'ten', ten: 'Khách', kieu: 'thuong', khoa: true, toiThieu: 128, rongToiDa: 260, title: (r) => r.ten, o: (r) => <Ten r={r} /> },
+    { id: 'ten', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, title: (r) => r.ten, o: (r) => <Ten r={r} /> },
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt ?? '—'}</span> },
     { id: 'ma_kh', ten: 'Mã KH', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.ma_kh ?? '—'}</span> },
     { id: 'tinh', ten: 'Tỉnh', kieu: 'thuong', o: (r) => r.tinh ?? '—' },

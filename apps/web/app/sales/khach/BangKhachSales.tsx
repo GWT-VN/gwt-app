@@ -13,8 +13,9 @@ import type { KhachRow } from '../actions'
 import { TAB_KHACH_SALES } from '../truong-sales'
 
 const COT: CotBang[] = [
-  { id: 'ma', ten: 'Mã KH', kieu: 'sap', khoa: true, toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
-  { id: 'ten', ten: 'Tên', kieu: 'sap', toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường, bấm mở khách) = Tên; Mã KH thành cột phụ (12 mờ).
+  { id: 'ten', ten: 'Tên', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'ma', ten: 'Mã KH', kieu: 'sap', toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
   { id: 'phone', ten: 'SĐT', kieu: 'sap', toiThieu: 112, nghia: { tang: 'Số nhỏ trước', giam: 'Số lớn trước' } },
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'sap', rongToiDa: 200, nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' } },
   { id: 'don', ten: 'Đơn', kieu: 'sap', phai: true, nghia: { tang: 'Ít đơn trước', giam: 'Nhiều đơn trước' } },

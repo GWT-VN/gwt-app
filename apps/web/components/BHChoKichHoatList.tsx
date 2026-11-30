@@ -30,7 +30,7 @@ type ODong = {
 function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
   return [
     {
-      id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
+      id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
       o: (r) => r.customer_id ? (
         <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">{r.ten_khach ?? '—'}</Link>
       ) : (
@@ -87,7 +87,7 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
 
 const COT_SERIAL: CotF<MayChoSerial>[] = [
   {
-    id: 'serial', ten: 'Mã tạm', kieu: 'thuong', khoa: true,
+    id: 'serial', ten: 'Mã tạm', kieu: 'thuong', khoa: true, chinh: true,
     o: (m) => <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="font-medium tabular-nums hover:underline">{m.serial}</Link>,
   },
   { id: 'internal_code', ten: 'Máy', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.internal_code ?? '—'}</span> },

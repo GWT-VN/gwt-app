@@ -17,11 +17,12 @@ const Khach = ({ r }: { r: DongNuoc }) =>
   )
 
 const COT: CotF<DongNuoc>[] = [
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Khách; Ngày đo thành cột phụ (12 mờ).
+  { id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 260, title: (r) => r.ten_khach, o: (r) => <Khach r={r} /> },
   {
-    id: 'ngay', ten: 'Ngày đo', kieu: 'thuong', khoa: true, ngay: true,
+    id: 'ngay', ten: 'Ngày đo', kieu: 'thuong', ngay: true,
     o: (r, kieu) => <span className="tabular-nums">{hienNgay(r.ngay, kieu)}</span>,
   },
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 260, title: (r) => r.ten_khach, o: (r) => <Khach r={r} /> },
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', o: (r) => r.tinh ?? '—' },
   { id: 'dia_chi', ten: 'Địa chỉ', kieu: 'thuong', rongToiDa: 320, title: (r) => r.dia_chi, o: (r) => <span className="text-muted-foreground">{r.dia_chi ?? '—'}</span> },
   { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 240, title: (r) => r.bo_may, o: (r) => r.bo_may ?? '—' },

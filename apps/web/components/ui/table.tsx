@@ -60,13 +60,21 @@ export function TableWrap({ vien, luoi, className, ...props }: ComponentProps<'d
 /** Vẻ bảng: `du-lieu` = `.b-bang` (dạng xem Bảng, mặc định) · `thuong` = `.ui-table` (bảng thường của artifact). */
 type VeBang = 'du-lieu' | 'thuong'
 const VeCtx = createContext<VeBang>('du-lieu')
+/** Id cột chính của bảng (`Table cotChinh`); `undefined` = bảng không phân cột chính / phụ (chữ ô như cũ). */
+const ChinhCtx = createContext<string | undefined>(undefined)
 
+/**
+ * `cotChinh` = id cột chính (`useCotBang().chinh`, cột khai `chinh`): ô `TableCell cot` của cột đó 14/20 foreground, ô
+ * cột khác 12/18 muted (CEO 30/11 "phần quan trọng phải hiện lên trước… nội dung phụ cho mờ và nhỏ hơn"). Tiêu đề không
+ * đổi; Badge / chip / chữ màu ngữ nghĩa trong ô giữ cỡ + màu riêng (tự khai màu).
+ */
 export function Table({
   layout = 'auto',
   variant = 'du-lieu',
+  cotChinh,
   className,
   ...props
-}: ComponentProps<'table'> & { layout?: 'auto' | 'fixed'; variant?: VeBang }) {
+}: ComponentProps<'table'> & { layout?: 'auto' | 'fixed'; variant?: VeBang; cotChinh?: string }) {
   const bang = (
     <table
       data-slot="table"
@@ -78,7 +86,9 @@ export function Table({
   )
   return (
     <VeCtx.Provider value={variant}>
-      {useContext(TrongKhung) ? bang : <div data-slot="table-container" className={s.tableContainer}>{bang}</div>}
+      <ChinhCtx.Provider value={cotChinh}>
+        {useContext(TrongKhung) ? bang : <div data-slot="table-container" className={s.tableContainer}>{bang}</div>}
+      </ChinhCtx.Provider>
     </VeCtx.Provider>
   )
 }
@@ -150,13 +160,23 @@ export function TableCell({
   ...props
 }: ComponentProps<'td'> & { cot?: string; phai?: boolean; ghim?: boolean }) {
   const ve = useContext(VeCtx)
+  const chinh = useContext(ChinhCtx)
+  const vai = chinh && cot ? (cot === chinh ? 'chinh' : 'phu') : undefined
   return (
     <td
       data-slot="table-cell"
       data-cot={cot}
       data-ghim={ghim ? '' : undefined}
+      data-vai={vai}
       {...useOKeo(cot)}
-      className={cn(ve === 'thuong' ? s.tdThuong : cn(s.td, s.oKeo), phai && s.phai, ghim && s.oGhim, className)}
+      className={cn(
+        ve === 'thuong' ? s.tdThuong : cn(s.td, s.oKeo),
+        vai === 'chinh' && s.oChinh,
+        vai === 'phu' && s.oPhu,
+        phai && s.phai,
+        ghim && s.oGhim,
+        className,
+      )}
       {...props}
     />
   )

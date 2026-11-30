@@ -32,7 +32,7 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
   const current = rows.find((r) => r.id === openId) ?? null;
 
   const cot: CotMkt<AnalysisRow>[] = [
-    { id: "video", ten: "Video", kieu: "sap", khoa: true, toiThieu: 200, rongToiDa: 360, sap: ten, chu: ten,
+    { id: "video", ten: "Video", kieu: "sap", khoa: true, chinh: true, toiThieu: 200, rongToiDa: 360, sap: ten, chu: ten,
       nghia: { tang: "Tên từ A đến Z", giam: "Tên từ Z đến A" },
       o: (r) => <NameButton onOpen={() => setOpenId(r.id)}>{ten(r)}</NameButton> },
     { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,

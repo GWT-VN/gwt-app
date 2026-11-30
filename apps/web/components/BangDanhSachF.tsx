@@ -239,6 +239,7 @@ export function BangDanhSachF<T>({
                   ref={refBang}
                   aria-label={tieuDe}
                   layout="fixed"
+                  cotChinh={cotBang.chinh}
                   style={{ minWidth: cotBang.tongRong + RONG_THEM_COT + (choChon ? RONG_O_CHON : 0) }}
                 >
                   <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={choChon} />

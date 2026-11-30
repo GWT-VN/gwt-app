@@ -20,6 +20,7 @@ import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
 import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
+import { maMayNgan } from '@/app/ticket/_danh-sach/truong-f'
 import { laMaBo } from '@/lib/danhSach'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
@@ -38,8 +39,10 @@ function BaoHanhMay({ m }: { m: Machine }) {
 
 /** `id` = khoá sắp xếp của searchMachines (COT_MAY) cho cột `sap`. */
 const COT: CotBang[] = [
-  { id: 'serial', ten: 'Serial', kieu: 'sap', khoa: true, toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
-  { id: 'product_name', ten: 'Máy', kieu: 'sap', toiThieu: 120, rongToiDa: 280, nghia: { tang: 'Tên máy từ A đến Z', giam: 'Tên máy từ Z đến A' } },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Mã máy — chỉ mã ngắn "CTS20" ("CTS20 là đủ hiểu"), tên đủ ở title;
+  // Serial thành cột phụ (12 mờ).
+  { id: 'product_name', ten: 'Máy', kieu: 'sap', khoa: true, chinh: true, toiThieu: 96, rongToiDa: 280, nghia: { tang: 'Tên máy từ A đến Z', giam: 'Tên máy từ Z đến A' } },
+  { id: 'serial', ten: 'Serial', kieu: 'sap', toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
   { id: 'customer_name', ten: 'Khách', kieu: 'sap', toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', toiThieu: 112 },
   { id: 'install_date', ten: 'Ngày lắp', kieu: 'sap', ngay: true, nghia: { tang: 'Lắp lâu nhất trước', giam: 'Lắp gần nhất trước' } },
@@ -75,13 +78,21 @@ function MenuMay({ m, mo }: { m: Machine; mo: (m: Machine) => void }) {
 const O: Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; title?: string }> = {
   serial: (m) => ({
     o: (
-      <Link href={duongDanMay(m)} prefetch={false} className="font-medium tabular-nums hover:underline">
+      <Link href={duongDanMay(m)} prefetch={false} className="tabular-nums hover:underline">
         {m.serial}
       </Link>
     ),
     title: m.serial,
   }),
-  product_name: (m) => ({ o: m.product_name ?? '—', title: m.product_name ?? undefined }),
+  // Cột chính: mã máy ngắn (maMayNgan — "Máy lọc nước GE CTS20" → "CTS20"), bấm mở máy như serial. Tên đủ ở title của
+  // LINK (title của ô bị doVuaNoiDung gỡ khi chữ vừa cột có trần).
+  product_name: (m) => ({
+    o: (
+      <Link href={duongDanMay(m)} prefetch={false} className="hover:underline" title={m.product_name ?? undefined}>
+        {maMayNgan(m)}
+      </Link>
+    ),
+  }),
   customer_name: (m) => ({
     o: m.customer_id ? (
       <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">
@@ -249,6 +260,7 @@ export function BangMay({
             ref={refBang}
             aria-label="Máy đã lắp"
             layout="fixed"
+            cotChinh={cotBang.chinh}
             style={{ minWidth: cotBang.tongRong + RONG_THEM_COT + (choChon ? RONG_O_CHON : 0) }}
           >
             <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={choChon} />

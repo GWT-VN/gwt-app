@@ -33,7 +33,7 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
 
   const cot: CotMkt<IdeaRow>[] = [
     // Ý tưởng dài: NameButton tự xuống dòng, cắt 90 ký tự như cũ (đủ câu ở ngăn chi tiết).
-    { id: "y_tuong", ten: "Ý tưởng GWT", kieu: "sap", khoa: true, toiThieu: 240, rongToiDa: 420, sap: yTuong, chu: yTuong,
+    { id: "y_tuong", ten: "Ý tưởng GWT", kieu: "sap", khoa: true, chinh: true, toiThieu: 240, rongToiDa: 420, sap: yTuong, chu: yTuong,
       nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => {
         const idea = yTuong(r);

@@ -39,9 +39,10 @@ function chiTiet(o: Record<string, unknown> | null): string {
 }
 
 const COT: CotBang[] = [
-  { id: 'luc', ten: 'Lúc', kieu: 'thuong', khoa: true },
+  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Hành động (bản ghi nhật ký); Lúc thành cột phụ (12 mờ).
+  { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 240 },
+  { id: 'luc', ten: 'Lúc', kieu: 'thuong' },
   { id: 'actor', ten: 'Người', kieu: 'thuong', rongToiDa: 240 },
-  { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong', rongToiDa: 240 },
   { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'thuong', rongToiDa: 280 },
   { id: 'chi_tiet', ten: 'Chi tiết', kieu: 'thuong', rongToiDa: 420 },
   { id: 'ket_qua', ten: 'Kết quả', kieu: 'thuong' },

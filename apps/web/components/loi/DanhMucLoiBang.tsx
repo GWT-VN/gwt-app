@@ -16,7 +16,7 @@ import type { MucChon } from '@/bang'
 import { luuLoi, datTrangThaiLoi } from '@/app/ticket/loi-actions'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import type { LoiDanhMuc, TrangThaiLoi } from '@/lib/loi/kieu'
-import { catNgan, formTuLoi, loiTuForm, NHAN_TRANG_THAI, tomTatDanhSach, type FormLoi } from '@/lib/loi/giaoDienDanhMuc'
+import { catNgan, formTuLoi, loiTuForm, NHAN_TRANG_THAI, type FormLoi } from '@/lib/loi/giaoDienDanhMuc'
 
 const MAU: Record<TrangThaiLoi, 'warning' | 'success' | 'secondary'> = {
   cho_duyet: 'warning',
@@ -26,20 +26,32 @@ const MAU: Record<TrangThaiLoi, 'warning' | 'success' | 'secondary'> = {
 
 type ThaoTac = { ban: boolean; sua: (d: LoiDanhMuc) => void; doi: (code: string, tt: TrangThaiLoi) => void }
 
+/** Ô nhiều giá trị: CHỈ giá trị đầu (cắt "…"), không "+N" (CEO 30/11 — mọi bảng); đủ danh sách ở title ô + sr-only. */
+function ChiDau({ ds }: { ds: string[] }) {
+  if (!ds.length) return <>—</>
+  return (
+    <span className="block truncate">
+      {ds[0]}
+      {ds.length > 1 && <span className="sr-only">, thêm {ds.slice(1).join(', ')}</span>}
+    </span>
+  )
+}
+
 function cotLoi(choSua: boolean, x: ThaoTac): CotF<LoiDanhMuc>[] {
   const cot: CotF<LoiDanhMuc>[] = [
+    // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Tên chuẩn của lỗi; Mã thành cột phụ (12 mờ).
+    { id: 'ten', ten: 'Tên chuẩn', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 280, o: (d) => <span className="font-medium">{d.ten}</span>, title: (d) => d.ten },
     {
-      id: 'code', ten: 'Mã', kieu: 'thuong', khoa: true,
+      id: 'code', ten: 'Mã', kieu: 'thuong',
       o: (d) => (
-        <span className="tabular-nums font-medium">
-          {d.code}{d.code === CHUA_PHAN_LOAI && <span className="ml-1 font-normal text-muted-foreground">(hệ thống)</span>}
+        <span className="tabular-nums">
+          {d.code}{d.code === CHUA_PHAN_LOAI && <span className="ml-1">(hệ thống)</span>}
         </span>
       ),
     },
-    { id: 'ten', ten: 'Tên chuẩn', kieu: 'thuong', rongToiDa: 280, o: (d) => d.ten, title: (d) => d.ten },
     { id: 'nhom', ten: 'Nhóm', kieu: 'thuong', o: (d) => d.nhom ?? '—' },
     { id: 'ma_may', ten: 'Mã máy', kieu: 'thuong', rongToiDa: 240, o: (d) => d.ma_may.join(', ') || '—', title: (d) => d.ma_may.join(', ') },
-    { id: 'aliases', ten: 'Các cách ghi', kieu: 'thuong', rongToiDa: 280, o: (d) => tomTatDanhSach(d.aliases) || '—', title: (d) => d.aliases.join(', ') },
+    { id: 'aliases', ten: 'Các cách ghi', kieu: 'thuong', rongToiDa: 280, o: (d) => <ChiDau ds={d.aliases} />, title: (d) => d.aliases.join(', ') },
     {
       id: 'huong_xu_ly', ten: 'Phương án xử lý', kieu: 'thuong', rongToiDa: 420, title: (d) => d.huong_xu_ly,
       o: (d) => (

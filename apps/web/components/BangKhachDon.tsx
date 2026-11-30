@@ -21,7 +21,7 @@ function Sdt({ c }: { c: Khach }) {
 
 const COT: CotF<Khach>[] = [
   {
-    id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, toiThieu: 128, rongToiDa: 260, title: (c) => c.full_name,
+    id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, title: (c) => c.full_name,
     nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
     o: (c) => <Link href={href(c)} prefetch={false} className="font-medium hover:underline">{c.full_name}</Link>,
   },

@@ -55,7 +55,7 @@ import {
 import { VungDoc } from './skeleton'
 import { KeoCtx, useOKeo } from './table'
 import * as s from './table-styles'
-import { laGhim, RONG_O_CHON, toiThieu, type BenTha, type CotBang, type MenuCot, type NgayCot } from './use-cot-bang'
+import { coDinh, laGhim, RONG_O_CHON, toiThieu, type BenTha, type CotBang, type MenuCot, type NgayCot } from './use-cot-bang'
 
 /**
  * Câu đọc cho thao tác cột KHÔNG qua kéo (menu tiêu đề Dời trái/phải/Ẩn, nút "+" `ThemCot`): `KeoCot` giữ một vùng
@@ -169,7 +169,7 @@ type Keo = {
 }
 
 function TieuDeKeo(p: PropsTieuDeCot) {
-  const so = useSortable({ id: p.cot.id, disabled: { draggable: !!p.cot.khoa, droppable: false } })
+  const so = useSortable({ id: p.cot.id, disabled: { draggable: coDinh(p.cot), droppable: false } })
   const keo: Keo = {
     datO: so.setNodeRef,
     datTay: so.setActivatorNodeRef,
@@ -183,7 +183,7 @@ function TieuDeKeo(p: PropsTieuDeCot) {
       }
       so.listeners?.onKeyDown?.(e)
     },
-    moTa: p.cot.khoa ? undefined : so.attributes['aria-describedby'],
+    moTa: coDinh(p.cot) ? undefined : so.attributes['aria-describedby'],
     dangKeo: !!so.active,
   }
   return <ODau p={p} keo={keo} />
@@ -194,7 +194,7 @@ function ODau({ p, keo }: { p: PropsTieuDeCot; keo?: Keo }) {
   const coKeo = !!keo
   const { datO, datTay, onPointerDown: nhanKeo, onKeyDown: phimKeo, moTa, dangKeo } = keo ?? {}
   const { cot, sap, loc, moLoc, coDan, viTri = 0, menuPhai, la = 'th', className, ngay } = p
-  const menuCot = cot.khoa ? undefined : p.menuCot
+  const menuCot = coDinh(cot) ? undefined : p.menuCot
   const [mo, setMo] = useState(false)
   const bd = useRef<{ x: number; w: number } | null>(null)
   const oKeo = useOKeo(cot.id)
@@ -475,7 +475,7 @@ function ODau({ p, keo }: { p: PropsTieuDeCot; keo?: Keo }) {
         </DropdownMenuContent>
       </DropdownMenu>
     )
-  } else if (coKeo && !cot.khoa) {
+  } else if (coKeo && !coDinh(cot)) {
     // Cột không menu: nhãn là tay cầm bàn phím (role button của dnd-kit) — không có gì khác để focus.
     noiDung = (
       <span
@@ -505,7 +505,7 @@ function ODau({ p, keo }: { p: PropsTieuDeCot; keo?: Keo }) {
       role={la === 'div' ? 'columnheader' : undefined}
       aria-sort={ariaSort}
       {...oKeo}
-      className={cn(s.th, coKeo && !cot.khoa && s.thKeo, s.oKeo, cot.phai && s.phai, ghim && s.thGhim, className)}
+      className={cn(s.th, coKeo && !coDinh(cot) && s.thKeo, s.oKeo, cot.phai && s.phai, ghim && s.thGhim, className)}
       style={{ zIndex: Math.max(3, 20 - viTri) }}
       onPointerDown={nhanKeo}
       onClick={bamO}

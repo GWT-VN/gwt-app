@@ -95,6 +95,14 @@ export const td = cn(
  * (một lớp nền), thua "đã chọn". Focus phím: vòng 2px ring lùi vào −2 (khung cuộn cắt vòng ngoài). Không reset outline
  * bằng utility tắt-outline của Tailwind (NGUON: mất vòng focus) — dùng thuộc tính outline:none thô + kiểu solid khi focus.
  */
+/**
+ * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w550,
+ * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w550, muted. Phần tử
+ * con tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.
+ */
+export const oChinh = '[font:var(--text-cot-chinh)] text-(--color-text-cot-chinh) [&_.font-medium]:[font-weight:inherit]'
+export const oPhu = '[font:var(--text-cot-phu)] text-muted-foreground [&_.font-medium]:[font-weight:inherit]'
+
 export const tr = cn(
   'not-data-[state=selected]:hover:[&>td]:bg-(--alpha-02)',
   'data-[state=selected]:[&>td]:bg-(--color-background-info-soft-alpha,var(--alpha-05))',

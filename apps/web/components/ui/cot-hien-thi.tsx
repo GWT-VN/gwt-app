@@ -20,7 +20,7 @@ import { cdDongCot, cdKeChua } from './data-view-styles'
 import { useDsPortal } from './ds-root'
 import { menuLabel } from './menu-styles'
 import { CamBienPhimKeo, useEscKhiKeo } from './tieu-de-cot'
-import { anDuoc, type BenTha, type CotBang } from './use-cot-bang'
+import { anDuoc, coDinh, type BenTha, type CotBang } from './use-cot-bang'
 
 /**
  * CotHienThi — thân trang "Cột hiển thị" của ⚙ `CaiDatHienThi` (học Twenty 26/11, mục C): hai nhóm "Đang hiện" / "Đang
@@ -72,8 +72,8 @@ export function CotHienThi({
     goc.current?.querySelector<HTMLElement>(`[data-mat="${x}"]`)?.focus()
   }, [an])
 
-  const khoa = cot.filter((c) => c.khoa)
-  const hien = cot.filter((c) => !c.khoa && !an.includes(c.id))
+  const khoa = cot.filter(coDinh)
+  const hien = cot.filter((c) => !coDinh(c) && !an.includes(c.id))
   const dangAn = cot.filter((c) => anDuoc(c) && an.includes(c.id))
   // Một danh sách cho cả hai nhóm, mốc `__an` chia: trên = hiện, dưới = ẩn.
   const ids = [...hien.map((c) => c.id), MOC_AN, ...dangAn.map((c) => c.id)]

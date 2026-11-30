@@ -18,7 +18,7 @@ import type { CtkmRow } from './actions'
 import { CtkmActions } from './CtkmActions'
 
 const COT: CotBang[] = [
-  { id: 'ten', ten: 'Chương trình', kieu: 'sap', khoa: true, toiThieu: 160, rongToiDa: 320, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'ten', ten: 'Chương trình', kieu: 'sap', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 320, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'ma', ten: 'Mã', kieu: 'thuong' },
   { id: 'ngay', ten: 'Thời gian', kieu: 'sap', ngay: true, nghia: { tang: 'Bắt đầu sớm trước', giam: 'Bắt đầu muộn trước' } },
   { id: 'tt', ten: 'Trạng thái', kieu: 'thuong' },
@@ -48,10 +48,14 @@ function TrangThai({ c, choDuyet }: { c: CtkmRow; choDuyet: boolean }) {
 
 function Kenh({ c }: { c: CtkmRow }) {
   if (c.so_kenh === 0) return <span className="text-(--color-text-danger)">chưa chọn kênh — sẽ không áp cho đơn nào</span>
+  // Ô chỉ hiện kênh ĐẦU, không "+N" (CEO 30/11 — mọi bảng); đủ danh sách ở title + sr-only.
+  const khac = c.kenh_nhan.slice(1)
   return (
-    <span className="inline-flex items-center gap-1">
-      {c.kenh_nhan.slice(0, 3).map((k) => <Badge key={k} variant="soft" color="info">{k}</Badge>)}
-      {c.so_kenh > 3 && <span className="text-muted-foreground">+{c.so_kenh - 3}</span>}
+    <span className="inline-flex min-w-0 items-center gap-1" title={c.kenh_nhan.join(', ')}>
+      <Badge variant="soft" color="info" className="min-w-0">
+        <span className="min-w-0 truncate">{c.kenh_nhan[0]}</span>
+      </Badge>
+      {khac.length > 0 && <span className="sr-only">, thêm {khac.join(', ')}</span>}
     </span>
   )
 }

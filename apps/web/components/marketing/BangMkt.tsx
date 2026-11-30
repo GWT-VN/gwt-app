@@ -198,7 +198,7 @@ export function BangMkt<T>({
           ) : (
             <TableWrap tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
-                <Table ref={refBang} aria-label={tieuDe} layout="fixed" style={{ minWidth: cotBang.tongRong + RONG_THEM_COT }}>
+                <Table ref={refBang} aria-label={tieuDe} layout="fixed" cotChinh={cotBang.chinh} style={{ minWidth: cotBang.tongRong + RONG_THEM_COT }}>
                   <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={false} />
                   <TableHeader>
                     <TableRow>

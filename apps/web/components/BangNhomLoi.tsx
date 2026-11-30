@@ -12,7 +12,7 @@ const href = (r: IssueReport) => `/nhom-loi/${r.code}`
 
 const COT: CotF<IssueReport>[] = [
   {
-    id: 'ten', ten: 'Nhóm lỗi', kieu: 'thuong', khoa: true, toiThieu: 160, rongToiDa: 300, title: (r) => r.ten,
+    id: 'ten', ten: 'Nhóm lỗi', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 300, title: (r) => r.ten,
     o: (r) => (
       <span className="inline-flex items-center gap-2">
         <Link href={href(r)} prefetch={false} className="font-medium hover:underline">{r.ten}</Link>
