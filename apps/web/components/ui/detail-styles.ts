@@ -152,6 +152,8 @@ export const timelineMark = [
   '[box-shadow:inset_0_0_0_1px_var(--alpha-10)] [&_svg]:size-3.5',
   'data-[color=danger]:bg-(--color-background-danger-soft-alpha) data-[color=danger]:text-(--color-text-danger-soft) data-[color=danger]:[box-shadow:none]',
   'data-[color=success]:bg-(--color-background-success-soft-alpha) data-[color=success]:text-(--color-text-success-soft) data-[color=success]:[box-shadow:none]',
+  // GWT 30/11 (prototype dòng thời gian lần lỗi): `info` = mốc của KHÁCH, tách với mốc nội bộ (Avatar xám) — artifact chưa có.
+  'data-[color=info]:bg-(--color-background-info-soft-alpha) data-[color=info]:text-(--color-text-info-soft) data-[color=info]:[box-shadow:none]',
 ].join(' ')
 /** Mốc là Avatar: cỡ mốc 24, giữ nền alpha-08 của Avatar, không viền. */
 export const timelineMarkAvatar = 'size-6 bg-(--alpha-08) [box-shadow:none]'

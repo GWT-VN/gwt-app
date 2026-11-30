@@ -30,7 +30,8 @@ export type MucTimeline = {
   luc: string
   /** Icon sự kiện (Phosphor, đặt sẵn `aria-hidden`); không có → Avatar chữ cái đầu của `ai`. */
   icon?: ReactNode
-  color?: 'danger' | 'success'
+  /** Màu mốc icon. `info` (GWT 30/11) = mốc của khách, phân biệt với mốc nội bộ. */
+  color?: 'danger' | 'success' | 'info'
   noiDung?: ReactNode
   tep?: TepTimeline[]
 }
