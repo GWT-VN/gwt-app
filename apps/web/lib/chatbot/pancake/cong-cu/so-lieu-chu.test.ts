@@ -124,6 +124,10 @@ describe("khoiSoLieu — giá lõi", () => {
     });
     expect(k).toContain("- Chu kỳ thay Bộ lọc GE CFNC cho máy CTS10: 12 tháng một lần (giá 5.000.000 đ)");
   });
+  it("lõi có giá khuyến mãi Facebook: báo giá bán trực tiếp kèm niêm yết", () => {
+    const k = khoiSoLieu({ ...MAY, loi: [{ tenLoi: "Bộ lọc GE CFNC cho máy CTS10", chuKy: "12 tháng", gia: 3500000, giaNiemYet: 5000000 }] });
+    expect(k).toContain("- Chu kỳ thay Bộ lọc GE CFNC cho máy CTS10: 12 tháng một lần (giá bán trực tiếp 3.500.000 đ, giá niêm yết 5.000.000 đ)");
+  });
 });
 
 describe("khoiThongSo", () => {

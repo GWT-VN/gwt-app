@@ -51,6 +51,8 @@ export interface LoiLoc {
    * số ở nguồn khác.
    */
   gia: number | null;
+  /** Giá niêm yết khi `gia` là giá khuyến mãi Facebook (anh Dũng chốt 2026-11-30: giá lõi theo artifact bảng giá); vắng = `gia` là niêm yết. */
+  giaNiemYet?: number;
   /** Lõi TỰ SỤC RỬA, không thay định kỳ (xem `LOI_TU_SUC_RUA`). Khi bật, `chuKy` để rỗng và KHÔNG được đọc ra. */
   khongThayDinhKy?: true;
 }
@@ -251,13 +253,18 @@ export async function docSoLieuMay(
   // máy mơ hồ đã thoát ở trên nên không tốn lượt này.
   const tenLoiDs = [...new Set(hangLoi.map((h) => String(h?.filter_name ?? "").trim()).filter(Boolean))];
   const hangGiaLoi = tenLoiDs.length > 0
-    ? await doc("chatbot_price", "product_name, gia_ban", "product_name", tenLoiDs)
+    ? await doc("chatbot_price", "internal_code, product_name, gia_ban", "product_name", tenLoiDs)
     : [];
-  const giaLoiTheoTen = new Map<string, number>();
+  // Giá lõi khuyến mãi tháng này (view chatbot_promotion, theo mã lõi): thấp hơn niêm yết thì báo giá đó, kèm niêm yết để so.
+  const maLoiDs = [...new Set(hangGiaLoi.map((h) => String(h?.internal_code ?? "").trim()).filter(Boolean))];
+  const hangKmLoi = maLoiDs.length > 0 ? await doc("chatbot_promotion", "internal_code, gia_sau_km", "internal_code", maLoiDs) : [];
+  const kmLoi = new Map(hangKmLoi.map((h) => [String(h?.internal_code ?? ""), soHoac(h?.gia_sau_km)] as const));
+  const giaLoiTheoTen = new Map<string, { gia: number; giaNiemYet?: number }>();
   for (const h of hangGiaLoi) {
     const t = String(h?.product_name ?? "").trim().toLowerCase();
     const d = Number(h?.gia_ban ?? 0);
-    if (t && Number.isFinite(d) && d > 0) giaLoiTheoTen.set(t, d);
+    const k = kmLoi.get(String(h?.internal_code ?? "").trim()) ?? null;
+    if (t && Number.isFinite(d) && d > 0) giaLoiTheoTen.set(t, k !== null && k > 0 && k < d ? { gia: k, giaNiemYet: d } : { gia: d });
   }
 
   // Gộp trùng: CTS10NB và CTS10NW dùng CHUNG bộ lọc, nên tra hai mã ra hai dòng
@@ -270,7 +277,8 @@ export async function docSoLieuMay(
     if (tenLoi && danhDauLoiTuRua(h?.filter_code)) {
       thay.set(`${tenLoi}|`, { tenLoi, chuKy: "", gia: null, khongThayDinhKy: true });
     } else if (tenLoi && chuKy) {
-      thay.set(`${tenLoi}|${chuKy}`, { tenLoi, chuKy, gia: giaLoiTheoTen.get(tenLoi.toLowerCase()) ?? null });
+      const g = giaLoiTheoTen.get(tenLoi.toLowerCase());
+      thay.set(`${tenLoi}|${chuKy}`, { tenLoi, chuKy, gia: g?.gia ?? null, ...(g?.giaNiemYet ? { giaNiemYet: g.giaNiemYet } : {}) });
     }
   }
 

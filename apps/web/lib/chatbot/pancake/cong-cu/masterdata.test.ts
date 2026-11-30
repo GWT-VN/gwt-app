@@ -19,7 +19,10 @@ function khachGia(
     schema: () => ({
       from: (ten: string) => ({
         select: () => ({
-          in: async () => ({ data: bang[ten] ?? [], error: null }),
+          // Lọc như PostgREST `.in(cot, gt)`; dòng không có cột đó thì giữ (bảng giả viết gọn).
+          in: async (cot: string, gt: readonly string[]) => ({
+            data: (bang[ten] ?? []).filter((r) => !(cot in (r as object)) || gt.includes(String((r as Record<string, unknown>)[cot]).trim())), error: null,
+          }),
           then: (res: (v: { data: unknown; error: null }) => void) => res({ data: alias, error: null }),
         }),
       }),
@@ -113,6 +116,21 @@ describe("docSoLieuMay — giá lõi khớp theo tên", () => {
     const sl = await docSoLieuMay("CTS10", khach as never);
     expect(sl?.gia).toEqual([{ ten: "Máy lọc nước GE CTS10", dong: 30950000 }]);
     expect(sl?.loi[0].gia).toBe(5000000);
+  });
+
+  it("lõi có khuyến mãi Facebook tháng này (theo mã lõi) → gia = giá KM, giaNiemYet = giá gốc; không lẫn vào KM của máy", async () => {
+    const khach = khachGia(
+      [{ alias_norm: "CTS10NB", internal_code: "CTS10NB" }],
+      {
+        chatbot_price: [GIA_MAY, GIA_LOI],
+        chatbot_machine_filter: [{ internal_code: "CTS10NB", filter_name: "Bộ lọc GE CFNC cho máy CTS10", chu_ky_raw: "12 tháng" }],
+        chatbot_warranty: [],
+        chatbot_promotion: [{ internal_code: "LX-CFNC-001-G", kenh: "Facebook", gia_sau_km: 3500000 }],
+      },
+    );
+    const sl = await docSoLieuMay("CTS10", khach as never);
+    expect(sl?.loi[0]).toMatchObject({ gia: 3500000, giaNiemYet: 5000000 });
+    expect(sl?.khuyenMai).toBeNull();
   });
 
   it("lõi KHÔNG khớp tên (WH-family) → gia null, ", async () => {

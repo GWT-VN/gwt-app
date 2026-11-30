@@ -100,7 +100,8 @@ export function khoiSoLieu(sl: SoLieuMay | null): string {
   for (const l of sl.loi) {
     d.push(l.khongThayDinhKy
       ? `- ${l.tenLoi}: KHÔNG CẦN THAY (${CAU_TU_SUC_RUA})`
-      : `- Chu kỳ thay ${l.tenLoi}: ${l.chuKy} một lần` + (l.gia !== null ? ` (giá ${tienViet(l.gia)})` : ""));
+      : `- Chu kỳ thay ${l.tenLoi}: ${l.chuKy} một lần` + (l.gia === null ? ""
+        : l.giaNiemYet ? ` (giá bán trực tiếp ${tienViet(l.gia)}, giá niêm yết ${tienViet(l.giaNiemYet)})` : ` (giá ${tienViet(l.gia)})`));
   }
   if (sl.baoHanh) {
     const b = sl.baoHanh;

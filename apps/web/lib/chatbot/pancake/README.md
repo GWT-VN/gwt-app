@@ -71,6 +71,20 @@ Không bao giờ bật cả hai cùng lúc — tắt bản mới TRƯỚC:
 2. Thêm lại `com.gwt.pancake` vào danh sách nhãn của `cai-launchd.sh`, rồi `launchctl enable gui/$(id -u)/com.gwt.pancake` và `bash GWT-Agent-Team/mac/cai-launchd.sh --chi com.gwt.pancake` (bootstrap).
 3. Hội thoại bản mới đã `da_xu_ly` nên bot cũ không trả lại tin cũ.
 
+## Giá và khuyến mãi bot báo
+
+anh Dũng chốt 2026-11-30: giá máy, % giảm, quà và giá lõi bán trực tiếp (Facebook) lấy theo artifact bảng giá
+https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM, **không** lấy từ sheet CTKM nữa.
+
+- Dữ liệu nằm ở `chatbot.promotions` (Masterdata), `kenh = 'Facebook'`, `source = 'bang-gia-artifact'`; bot đọc qua view
+  `api.chatbot_promotion` (chỉ tháng hiện tại). Máy: CTS20NG, CTD50NG, CTS10NB/NW, GPUN-4000XEN-G (GN610), GTUN-8600HP-G
+  (USH10), WH15A, WH30A. Lõi: 15 mã lõi (giá sau KM < niêm yết thì bot báo "giá bán trực tiếp …, giá niêm yết …").
+- Job `com.gwt.dong-bo-ctkm` (06:00, đọc tab "Tracking FB") **đã tắt** trên Mac mini 2026-11-30 (`launchctl bootout` +
+  `disable`). Bật lại sẽ xoá và ghi đè các dòng tháng hiện tại có `source = 'sheet-ctkm'` — dòng `bang-gia-artifact` không bị xoá
+  nhưng bị upsert đè nếu sheet có cùng mã.
+- View chỉ thấy tháng hiện tại: đã chép sẵn tháng 11 và tháng 12/2026. Sang tháng mới, hoặc artifact đổi giá, phải ghi lại
+  `chatbot.promotions` (Data → `execute_sql`) — không thì bot báo giá niêm yết, không quà.
+
 ## Kiểm bằng SQL
 
 ```sql
