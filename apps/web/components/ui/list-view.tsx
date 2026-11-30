@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, SlidersHorizontal } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import { Badge, BadgeDot } from './badge'
@@ -113,6 +113,8 @@ export function ListView<T>({
     : [{ gt: '', nhan: null, dong }]
 
   const chinh = cotChinhDs(cot)
+  const vo = useRef<HTMLDivElement>(null)
+  useThangCotMa(vo)
   const veDong = (d: T) => {
     const k = khoa(d)
     const hang = (
@@ -152,7 +154,7 @@ export function ListView<T>({
   }
 
   return (
-    <div data-slot="list-view" className={cn(l.vo, className)}>
+    <div ref={vo} data-slot="list-view" className={cn(l.vo, className)}>
       <div role="table" aria-label={nhan} className={l.bang} style={luoi}>
         <div role="rowgroup">
           <div role="row" data-slot="list-view-header" className={l.hangDau}>
@@ -197,6 +199,32 @@ export function ListView<T>({
       </div>
     </div>
   )
+}
+
+/** Chữ mã (`NutMoMa` / `MaCho`) trong các dòng của ListView. */
+const CHU_MA = '[data-slot=list-view-row] :is([data-slot=list-view-ma],[data-slot=list-view-ma-cho])>span'
+
+/**
+ * Thẳng cột mã ↔ tên (CEO 30/11 "dạng list này cũng phải cho thẳng cột vào nhé mới dễ xem"): đo chữ mã rộng nhất trong
+ * danh sách đang hiện → `--lv-ma` trên vỏ; `NutMoMa` / `MaCho` lấy đó làm bề rộng tối thiểu → chữ ngay sau mã (tên khách,
+ * tên việc) bắt đầu cùng một x ở mọi dòng. Mã không bao giờ cắt (shrink-0), tên tự cắt (min-w-0 truncate). Đo lại mỗi lần
+ * render + khi vỏ đổi khổ (container query ẩn / hiện mã ở ≤ 860).
+ */
+function useThangCotMa(vo: { current: HTMLDivElement | null }) {
+  useLayoutEffect(() => {
+    const el = vo.current
+    if (!el) return
+    const do_ = () => {
+      let max = 0
+      for (const s of el.querySelectorAll<HTMLElement>(CHU_MA)) max = Math.max(max, s.getBoundingClientRect().width)
+      el.style.setProperty('--lv-ma', `${max}px`)
+    }
+    do_()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(do_)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
 }
 
 function lopO<T>(c: CotDanhSach<T>) {

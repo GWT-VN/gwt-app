@@ -326,3 +326,28 @@ describe('ListView — cột chính theo cờ, không theo vị trí', () => {
     expect(vai([{ ...BAT, dienThoai: undefined }, { ...NGUON }])).toEqual({ bat: 'chinh', nguon: 'phu' })
   })
 })
+
+// CEO 30/11 "dạng list này cũng phải cho thẳng cột vào": mã dài ngắn khác nhau → tên sau mã phải bắt đầu cùng x.
+describe('ListView — thẳng cột mã ↔ tên', () => {
+  test('vỏ mang --lv-ma = chữ mã rộng nhất; NutMoMa lấy --lv-ma làm bề rộng tối thiểu', () => {
+    const rong: Record<string, number> = { 'TK-D101': 52.5, 'SEED-TK-003': 81.25, 'GWT-260053': 74 }
+    const goc = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      return { width: rong[this.textContent ?? ''] ?? 0 } as DOMRect
+    }
+    try {
+      const dong = Object.keys(rong).map((ma) => ({ ma, uu: 'P1', loai: 'ro-ri', khach: `Khách ${ma}` }))
+      const cot: CotDanhSach<Ve>[] = [
+        { id: 'ma', ten: 'Ticket', rong: '1fr', dienThoai: 'tren', o: (d) => <><NutMoMa ma={d.ma} luonHien /><NutMoTen ten={d.khach} /></> },
+      ]
+      const { container } = render(<ListView aria-label="Ve" cot={cot} dong={dong} khoa={(d) => d.ma} onMo={() => {}} />)
+      const vo = container.querySelector<HTMLElement>('[data-slot=list-view]')!
+      expect(vo.style.getPropertyValue('--lv-ma')).toBe('81.25px')
+      for (const nut of container.querySelectorAll('[data-slot=list-view-ma]')) {
+        expect(nut.className).toContain('min-w-[calc(var(--lv-ma,0px)+var(--spacing)*3)]')
+      }
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = goc
+    }
+  })
+})

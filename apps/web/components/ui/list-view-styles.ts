@@ -152,6 +152,8 @@ export const maCho = 'cursor-default hover:bg-transparent'
 export const nutMoMa = cn(
   kv,
   'inline-flex shrink-0 items-center gap-2.5 min-w-0 max-w-full h-[30px] -mx-1.5 px-1.5 rounded-(--radius-md)',
+  // Thẳng cột mã ↔ tên: bề rộng tối thiểu = chữ mã dài nhất của danh sách (`--lv-ma`, ListView đo) + đệm 2 bên.
+  'min-w-[calc(var(--lv-ma,0px)+var(--spacing)*3)]',
   'bg-transparent text-inherit [font:inherit] text-left cursor-pointer hover:bg-(--alpha-05)',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring) focus-visible:outline-offset-0',
   '@max-[860px]:hidden',
