@@ -3,6 +3,7 @@
 // ô InlineEdit trả giá trị cũ + báo. Ticket Demo (bộ nhớ) không lưu.
 import { updateTicket, type Ticket } from '@/app/actions'
 import { doiTrangThai, lanKhiDong, type KhiDong, type LanDong } from '@/app/ticket/trang-thai-actions'
+import { THOI_GIAN_XONG } from '@/components/ui/toast-styles'
 import { trangThaiKhiTao, type NhomTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { DEMO_KHONG_LUU, laDemo } from './chung'
 
@@ -17,8 +18,8 @@ export async function luuTicket(ma: string, patch: SuaTruong): Promise<void> {
 /** Hộp đóng ticket (useHopDong, HopDongTicket.tsx) tự ghi xử lý + đóng: trả các lần vừa đóng (trạng thái cũ) = đã đóng,
  *  false = người dùng huỷ. */
 export type MoHopDong = (ma: string, o: OptionTT, kd: KhiDong) => Promise<LanDong[] | false>
-/** Bên gọi có hộp: `mo` mở hộp; `daDong` nhớ lần lỗi hộp vừa đóng theo ticket → đổi lại sang option không phải Done (Hoàn
- *  tác) thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
+/** Bên gọi có hộp: `mo` mở hộp; `daDong` nhớ lần lỗi hộp vừa đóng theo ticket TỚI KHI toast Hoàn tác hết hạn → trong lúc
+ *  đó bấm Hoàn tác hoặc mở lại (sang nhóm Open) thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
 export type DongTicket = { mo: MoHopDong; daDong: Map<string, LanDong[]> }
 
 /** Ticket người dùng vừa MỞ LẠI trong phiên này (tới khi tải lại trang) — dải gợi ý đóng không hiện ngay sau khi mở lại. */
@@ -30,23 +31,29 @@ export const moLaiTrongPhien = new Set<string>()
  * khác Done) + có `dong` (spec quyết định 8–9, §8): chưa có lần lỗi / còn lần chưa ghi xử lý / còn lần đang mở → mở hộp;
  * huỷ → ném AbortError (ô / thẻ về giá trị cũ, không báo lỗi); không có gì phải hỏi → đóng thẳng. Đổi option trong Done
  * → không hỏi (RPC cũng không kiểm). Không `dong` → RPC tự chặn (P0001) thành câu lỗi.
+ * `hoanTac` = cú lưu này là nút Hoàn tác của toast (InlineEdit) → trả trạng thái lần lỗi dù option cũ thuộc nhóm nào; đổi
+ * tay sang Cancel thì KHÔNG trả (lần lỗi giữ "đã xử lý").
+ * ponytail: dấu hết hạn theo hẹn giờ THOI_GIAN_XONG từ lúc đóng, không theo toast thật (giữ focus trong toast kéo dài toast
+ * mà dấu vẫn hết) — nối sự kiện tắt toast nếu gặp.
  */
-export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, tu?: NhomTT): Promise<void> {
+export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, tu?: NhomTT, hoanTac?: boolean): Promise<void> {
   if (laDemo(ma)) throw new Error(DEMO_KHONG_LUU)
   if (dong && o.nhom === 'Done' && tu !== 'Done') {
     const kd = await lanKhiDong(ma)
     if (kd.thieu.length || kd.conMo) {
       const kq = await dong.mo(ma, o, kd)
       if (kq === false) throw new DOMException('Đã huỷ đóng ticket', 'AbortError')
-      if (kq.length) dong.daDong.set(ma, kq)
-      else dong.daDong.delete(ma)
+      if (kq.length) {
+        dong.daDong.set(ma, kq)
+        setTimeout(() => dong.daDong.get(ma) === kq && dong.daDong.delete(ma), THOI_GIAN_XONG)
+      } else dong.daDong.delete(ma)
       return
     }
   }
-  const tra = o.nhom === 'Done' ? undefined : dong?.daDong.get(ma)
+  const tra = o.nhom === 'Open' || (hoanTac && o.nhom !== 'Done') ? dong?.daDong.get(ma) : undefined
   const r = await (tra ? doiTrangThai(ma, o.id, { traLan: tra }) : doiTrangThai(ma, o.id))
   if (!r.ok) throw new Error(r.error)
-  if (tra) dong?.daDong.delete(ma)
+  if (o.nhom !== 'Done') dong?.daDong.delete(ma)
   if (o.nhom === 'Open' && r.doiNhom) moLaiTrongPhien.add(ma)
 }
 

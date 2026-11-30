@@ -43,14 +43,14 @@ export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | n
     )
   const o = trangThaiHieuLuc(t.state, t.trang_thai?.id ?? null, ds)
   // 2 tầng (CEO 30/11): nhóm → loại.
-  const luu = (id: string) => {
+  const luu = (id: string, hoanTac?: boolean) => {
     const chon = ds.find((x) => x.id === id)
     if (!chon) throw new Error('Trạng thái không hợp lệ.')
-    return luuTrangThai(t.ticket_code, chon, dong, t.state)
+    return luuTrangThai(t.ticket_code, chon, dong, t.state, hoanTac)
   }
   return (
     <>
-      <OSuaTrangThai haiTang ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v) => luu(v.tt)} />
+      <OSuaTrangThai haiTang ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v, hoanTac) => luu(v.tt, hoanTac)} />
       {hop}
     </>
   )

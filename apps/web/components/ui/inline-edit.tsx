@@ -88,7 +88,8 @@ import { laChiNgay, MUI_VN, tachIso } from '@/lib/gio'
  *   bảng cắt; cuộn → pop bám theo ô (Radix autoUpdate). Esc / bấm ngoài đóng, focus về ô.
  */
 
-type Luu<T> = (moi: T) => unknown
+/** `hoanTac` = cú lưu là nút Hoàn tác của toast (về giá trị cũ) — bên gọi cần phân biệt thì đọc (vd trả trạng thái lần lỗi). */
+type Luu<T> = (moi: T, hoanTac?: boolean) => unknown
 
 const bang = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const chuLoi = (e: unknown) => (e instanceof Error && e.message ? e.message : 'lỗi không rõ')
@@ -120,7 +121,8 @@ function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong
   async function ghi(moi: T, cu: T, chu: string | null): Promise<void> {
     setGt(moi)
     try {
-      await onLuu(moi)
+      // Hoàn tác (`chu` null) báo thêm cờ thứ hai; lưu thường gọi đúng một đối số như cũ.
+      await (chu === null ? onLuu(moi, true) : onLuu(moi))
     } catch (e) {
       setGt(cu)
       if (daHuy(e)) return

@@ -130,7 +130,8 @@ test('Hoàn tác: gọi onLuu với giá trị cũ, ô hiện lại giá trị c
   await act(async () => {
     await xong.mock.calls[0][1]!.hoanTac!()
   })
-  expect(onLuu).toHaveBeenLastCalledWith('P1')
+  // Cờ thứ hai = Hoàn tác (bên gọi phân biệt được với lưu thường).
+  expect(onLuu).toHaveBeenLastCalledWith('P1', true)
   expect(o.textContent).toBe('Gấp')
 })
 
@@ -507,6 +508,6 @@ test('OSuaNguoi tìm phía server: chọn A rồi B, Hoàn tác của B → ô h
   await act(async () => {
     await xong.mock.calls[1][1]!.hoanTac!()
   })
-  expect(onLuu).toHaveBeenLastCalledWith('NV03')
+  expect(onLuu).toHaveBeenLastCalledWith('NV03', true)
   expect(o.textContent).toContain('Kiều Trang')
 })

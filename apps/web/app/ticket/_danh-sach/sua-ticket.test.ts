@@ -10,10 +10,10 @@ vi.mock('@/app/ticket/trang-thai-actions', () => ({
 import { updateTicket } from '@/app/actions'
 import { doiTrangThai, type LanDong } from '@/app/ticket/trang-thai-actions'
 import { keoTrangThai } from './sua-ticket'
-import { ghiTrangThaiSauTao, moLaiTrongPhien } from './luu-ticket'
+import { ghiTrangThaiSauTao, luuTrangThai, moLaiTrongPhien } from './luu-ticket'
 
 const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel') => ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh: false, nguongNgay: null, an: false })
-const ds = [o('cho-khach', 'Open'), o('doi-may', 'Done')]
+const ds = [o('cho-khach', 'Open'), o('doi-may', 'Done'), o('khach-huy', 'Cancel')]
 
 describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', () => {
   test('sang cột option → lạc quan state = nhóm của option, lưu bằng doiTrangThai (không updateTicket)', async () => {
@@ -53,6 +53,44 @@ describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', ()
   test('lỗi lưu → ném để thẻ về cột cũ', async () => {
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'Trạng thái không dùng được' })
     await expect(keoTrangThai('TK-1', 'cho-khach', ds)!.luu()).rejects.toThrow('Trạng thái không dùng được')
+  })
+})
+
+describe('traLan — trả trạng thái lần lỗi hộp đóng vừa đóng', () => {
+  const LD: LanDong[] = [{ id: '22222222-2222-4222-8222-222222222222', status: 'dang_xu_ly' }]
+  const dongQuaHop = async () => {
+    const dong = { mo: vi.fn(async (): Promise<LanDong[] | false> => LD), daDong: new Map<string, LanDong[]>() }
+    await luuTrangThai('TK-2', ds[1], dong, 'Open')
+    vi.mocked(doiTrangThai).mockClear()
+    return dong
+  }
+  test('đóng rồi đổi sang Cancel → KHÔNG trả trạng thái lần lỗi, quên dấu', async () => {
+    const dong = await dongQuaHop()
+    await luuTrangThai('TK-2', ds[2], dong, 'Done')
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'khach-huy')
+    expect(dong.daDong.has('TK-2')).toBe(false)
+  })
+  test('đóng rồi mở lại (sang Open) → trả', async () => {
+    const dong = await dongQuaHop()
+    await luuTrangThai('TK-2', ds[0], dong, 'Done')
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'cho-khach', { traLan: LD })
+  })
+  test('bấm Hoàn tác (về option cũ, kể cả Cancel) → trả', async () => {
+    const dong = await dongQuaHop()
+    await luuTrangThai('TK-2', ds[2], dong, 'Done', true)
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'khach-huy', { traLan: LD })
+  })
+  test('toast Hoàn tác hết hạn → xoá dấu: mở lại sau đó không trả', async () => {
+    vi.useFakeTimers()
+    try {
+      const dong = await dongQuaHop()
+      vi.advanceTimersByTime(5001)
+      expect(dong.daDong.has('TK-2')).toBe(false)
+      await luuTrangThai('TK-2', ds[0], dong, 'Done')
+      expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'cho-khach')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
