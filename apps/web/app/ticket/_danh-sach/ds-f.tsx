@@ -29,10 +29,12 @@ import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
 import { CaiDatHienThi, DataViewToolbar, TrangDuLieu, type CaiDatRef, type DangXem } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { OSuaChon, OSuaNguoi, OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
+import { ChipTrangThai, OSuaChon, OSuaNguoi, OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
-import { luuLoi, luuMay, luuTicket, taoLoiMoi } from './sua-ticket'
+import { mauBadge } from '@/lib/tuy-bien/mau'
+import { mucTrangThai, trangThaiHieuLuc, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { luuLoi, luuMay, luuTicket, luuTrangThai, taoLoiMoi } from './sua-ticket'
 import type { MayKhach } from '@/app/ticket/loi-actions'
 import { KanbanBoard, NoiDungTheTruong, type CotKanban, type TruongThe } from '@/components/ui/kanban-board'
 import { ListView, NutMoMa, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
@@ -197,6 +199,8 @@ type NgCanhO = {
     /** Đổi máy: lạc quan cả cặp Máy + Bảo hành (+ Loại lỗi về Chưa phân loại), lỗi thì trả cả cặp. */
     doiMay: (t: Ticket, serial: string) => Promise<void>
   } | null
+  /** CSKH_NGUON=md: trạng thái kiểu Notion (option + option hiệu lực theo mã + mục chọn). Không có → 3 trạng thái cũ (TT). */
+  tt?: { ds: OptionTT[]; cua: Record<string, string>; muc: MucTrangThai[] }
 }
 
 const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
@@ -293,12 +297,21 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
   },
   // Bảo hành dạng CHỮ (một nhãn màu mỗi hàng là Trạng thái); hết BH chữ đỏ, chưa kích hoạt mờ, không serial "—".
   bh: (t) => (t.serial ? <span className="whitespace-nowrap"><ChuBaoHanh t={t} ngan /></span> : <span className="text-muted-foreground">—</span>),
-  tt: (t, { sua }) =>
-    sua ? (
-      <OSuaTrangThai ma={t.ticket_code} value={{ tt: t.state }} muc={TT} onLuu={(v) => luuTicket(t.ticket_code, { state: v.tt as Ticket['state'] })} />
+  tt: (t, { sua, tt }) => {
+    if (!tt)
+      return sua ? (
+        <OSuaTrangThai ma={t.ticket_code} value={{ tt: t.state }} muc={TT} onLuu={(v) => luuTicket(t.ticket_code, { state: v.tt as Ticket['state'] })} />
+      ) : (
+        <TrangThaiO t={t} />
+      )
+    // CSKH_NGUON=md: option kiểu Notion (3 nhóm), option hiệu lực theo Ruling 2 (view MD; Demo / chưa nạp → mặc định nhóm).
+    const o = trangThaiHieuLuc(t.state, tt.cua[t.ticket_code] ?? null, tt.ds)
+    return sua ? (
+      <OSuaTrangThai ma={t.ticket_code} value={{ tt: o.id }} muc={tt.muc} onLuu={(v) => luuTrangThai(t.ticket_code, v.tt)} />
     ) : (
-      <TrangThaiO t={t} />
-    ),
+      <ChipTrangThai muc={{ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau) }} value={{ tt: o.id }} />
+    )
+  },
   cs: (t, { sua }) =>
     sua ? (
       <OSuaNguoi
@@ -432,6 +445,7 @@ export function TicketF({
   quyenSua = false,
   nhanVien = [],
   mayKhach = {},
+  trangThai,
   dau,
 }: DuLieuTicket & { dau?: ReactNode }) {
   const spRo = useSearchParams()
@@ -670,6 +684,7 @@ export function TicketF({
     sua: quyenSua
       ? { nhanVien, loai: mucLoai(tuyChonLoc.loai ?? []), dsLoi, mayKhach, doiMay }
       : null,
+    tt: trangThai && { ...trangThai, muc: mucTrangThai(trangThai.ds) },
   }
   const duongDan = (ma: string) => `/ticket/${encodeURIComponent(ma)}`
   const menuDong = (d: Dong) => (

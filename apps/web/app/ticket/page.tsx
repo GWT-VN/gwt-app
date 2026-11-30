@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { danhMucLoi, mayCuaCacKhach } from '@/app/ticket/loi-actions'
+import { dsTrangThai, trangThaiCuaTicket } from '@/app/ticket/trang-thai-actions'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { docAnToan, THIEU_DANH_MUC } from '@/lib/loi/anToan'
 import { searchTickets, ticketTypes, khoaTatCaTicket, listBangView, listTabView, type Ticket } from '@/app/actions'
 import { currentStaff, listStaff } from '@/lib/nen-tang/nhan-su'
@@ -68,6 +70,18 @@ async function duLieuF(sp: SP): Promise<DuLieuTicket> {
     () => mayCuaCacKhach(ketQua.rows.flatMap((r) => (r.customer_id ? [r.customer_id] : []))),
     {},
   )
+  // CSKH_NGUON=md: trạng thái kiểu Notion (option + option hiệu lực của các ticket trên trang). Đọc lỗi → 3 trạng thái cũ.
+  const { data: trangThai } =
+    cskhNguon() === 'md'
+      ? await docAnToan(
+          'trangThai',
+          async () => {
+            const [ds, cua] = await Promise.all([dsTrangThai(), trangThaiCuaTicket(ketQua.rows.map((r) => r.ticket_code))])
+            return { ds, cua }
+          },
+          undefined,
+        )
+      : { data: undefined }
   // Demo: cùng tìm kiếm (locDemo) + bộ lọc trường (apLoc, "Tôi" = TOI_DEMO).
   const locDemoTheo = (d: ReturnType<typeof dieuKien>) => (demo ? apLoc(locDemo({ q: d.q }), d.dk, TRUONG_F, { toi: TOI_DEMO }) : [])
   const demoHien = locDemoTheo(hien)
@@ -90,6 +104,7 @@ async function duLieuF(sp: SP): Promise<DuLieuTicket> {
     tuyChonLoc: tuyChonF(demo ? [...cotDb, ...TICKET_DEMO] : cotDb),
     tabRieng,
     quyenTabChung: viewChung,
+    trangThai,
   }
 }
 

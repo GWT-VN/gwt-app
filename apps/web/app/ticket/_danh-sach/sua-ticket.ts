@@ -3,6 +3,7 @@
 // không lưu: ném "Demo — không lưu" thay vì gọi action.
 import { updateTicket, type Ticket } from '@/app/actions'
 import { deXuatLoi, doiMayTicket, suaDongMay, themDongMay } from '@/app/ticket/loi-actions'
+import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { DEMO_KHONG_LUU, laDemo } from './chung'
 import { dongDau, maCuaMay } from './truong-f'
@@ -12,6 +13,13 @@ export type SuaTruong = { state?: Ticket['state']; cs_phu_trach?: string | null;
 export async function luuTicket(ma: string, patch: SuaTruong): Promise<void> {
   if (laDemo(ma)) throw new Error(DEMO_KHONG_LUU)
   const r = await updateTicket(ma, patch)
+  if (!r.ok) throw new Error(r.error)
+}
+
+/** Trạng thái kiểu Notion (CSKH_NGUON=md): option id → doiTrangThai (RPC MD; đổi nhóm = đóng / mở ticket). */
+export async function luuTrangThai(ma: string, optionId: string): Promise<void> {
+  if (laDemo(ma)) throw new Error(DEMO_KHONG_LUU)
+  const r = await doiTrangThai(ma, optionId)
   if (!r.ok) throw new Error(r.error)
 }
 
