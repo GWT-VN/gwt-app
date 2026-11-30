@@ -352,7 +352,7 @@ function DauSua({
 
 /** Ô tick của dòng giá trị (DS Checkbox, chỉ để nhìn — dòng cmdk mới là chỗ bấm / phím). */
 const oTick = (checked: boolean | 'indeterminate') => (
-  <Checkbox checked={checked} tabIndex={-1} aria-hidden="true" className="pointer-events-none" />
+  <Checkbox size="sm" checked={checked} tabIndex={-1} aria-hidden="true" className="pointer-events-none" />
 )
 
 /**

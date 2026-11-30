@@ -110,6 +110,19 @@ export function KhoiCheckboxHang() {
       <BienThe ten="Lỗi" moTa="Bắt buộc tick trước khi lưu; câu lỗi thẳng chữ nhãn.">
         <Loi id="ds-cbh-loi" />
       </BienThe>
+      <BienThe ten='size="sm"' moTa="14px — ô trong dòng menu / pop lọc (multi-select). Form giữ cỡ mặc định 18.">
+        <div data-so="sm" className="flex flex-wrap items-center gap-5">
+          <ChoiceLabel className="items-center">
+            <Checkbox size="sm" /> Chưa chọn
+          </ChoiceLabel>
+          <ChoiceLabel className="items-center">
+            <Checkbox size="sm" defaultChecked /> Đã chọn
+          </ChoiceLabel>
+          <ChoiceLabel className="items-center">
+            <Checkbox size="sm" defaultChecked="indeterminate" /> Một phần
+          </ChoiceLabel>
+        </div>
+      </BienThe>
     </KhoiHang>
   )
 }
