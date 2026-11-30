@@ -69,7 +69,7 @@ describe('dieuKienOrTicket — TRUONG_F → .or() của v_tickets', () => {
 // Trạng thái kiểu Notion (CSKH_NGUON=md): `tt` mang nhóm (Open|Done|Cancel) hoặc id option.
 describe('dieuKienOrTicket — Trạng thái option (md)', () => {
   const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false, an = false) =>
-    ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh, nguongNgay: null, an })
+    ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh, nguongNgay: null, an, khachThay: null, baoKhach: false })
   const ds = [o('moi', 'Open', true), o('cho', 'Open'), o('kt', 'Open'), o('xong', 'Done', true), o('doi', 'Done')]
   const tt = { ds }
   const orTT = (q: Record<string, string>) => dieuKienOrTicket(dk(q), { tt })

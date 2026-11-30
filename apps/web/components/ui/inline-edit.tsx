@@ -49,6 +49,8 @@ import {
   deOPop,
   khach,
   LY_DO_CHO,
+  mucPhu,
+  mucPhuKhung,
   luuY,
   nguoi,
   oSua,
@@ -278,6 +280,8 @@ export type MucTrangThai = {
    * có tiêu đề + vạch ngăn. Bỏ trống ở mọi mục = danh sách phẳng như cũ.
    */
   nhom?: string
+  /** Dòng phụ dưới chip trong menu chọn (vd "Khách thấy: Đang chờ linh kiện" — option trạng thái kiểu Notion). */
+  phu?: string
 }
 export type GiaTriTrangThai = { tt: string; lyDo?: string }
 
@@ -292,6 +296,17 @@ export function ChipTrangThai({ muc, value, caret }: { muc?: MucTrangThai; value
       {value.lyDo && <span className={chipPhu}> · {value.lyDo}</span>}
       {caret && <BadgeCaret />}
     </Badge>
+  )
+}
+
+/** Chip của một mục trong menu chọn; có `phu` → dòng phụ 12px muted dưới chip, chữ thẳng mép chữ tên. */
+function ChipMuc({ muc, value }: { muc: MucTrangThai; value: GiaTriTrangThai }) {
+  if (!muc.phu) return <ChipTrangThai muc={muc} value={value} />
+  return (
+    <span className={mucPhuKhung}>
+      <ChipTrangThai muc={muc} value={value} />
+      <span className={mucPhu}>{muc.phu}</span>
+    </span>
   )
 }
 
@@ -395,7 +410,7 @@ export function OSuaTrangThai({
                       .filter((m) => (m.nhom ?? '') === n)
                       .map((m) => (
                         <MucRadio key={m.gt} value={m.gt} chip onSelect={() => luu({ tt: m.gt })}>
-                          <ChipTrangThai muc={m} value={{ tt: m.gt }} />
+                          <ChipMuc muc={m} value={{ tt: m.gt }} />
                         </MucRadio>
                       ))}
                   </DropdownMenuRadioGroup>
@@ -451,7 +466,7 @@ export function OSuaTrangThai({
                   >
                     {/* data-hoi-ly-do: điểm focus khi quay lại từ bước 2. */}
                     <span data-hoi-ly-do={m.hoiLyDo || undefined} className="contents">
-                      <ChipTrangThai muc={m} value={{ tt: m.gt, lyDo: m.gt === gt.tt ? gt.lyDo : undefined }} />
+                      <ChipMuc muc={m} value={{ tt: m.gt, lyDo: m.gt === gt.tt ? gt.lyDo : undefined }} />
                     </span>
                   </MucRadio>
                 </Fragment>

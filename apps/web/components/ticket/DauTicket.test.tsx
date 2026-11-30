@@ -95,7 +95,7 @@ describe('DauTicket', () => {
 
 describe('DauTicket — trạng thái kiểu Notion (CSKH_NGUON=md)', () => {
   const o = (id: string, nhan: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false) =>
-    ({ id, nhan, mau: 'pink' as const, nhom, macDinh, nguongNgay: null, an: false })
+    ({ id, nhan, mau: 'pink' as const, nhom, macDinh, nguongNgay: null, an: false, khachThay: null, baoKhach: false })
   const ds = [o('m', 'Mới tiếp nhận', 'Open', true), o('k', 'Chờ khách', 'Open'), o('d', 'Đã đổi máy', 'Done')]
   it('ô Trạng thái hiện tên option (menu option, không phải ô chọn 3 trạng thái)', () => {
     const h = renderToStaticMarkup(<DauTicket {...co} ttDs={ds} ttHienTai={ds[1]} />)

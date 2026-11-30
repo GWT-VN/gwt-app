@@ -24,7 +24,7 @@ import { GoiYDongTicket, HopDongTicket } from './HopDongTicket'
 import { OTrangThai } from './TrangThaiTicket'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], macDinh = false): OptionTT =>
-  ({ id, nhan, mau: 'green', nhom, macDinh, nguongNgay: null, an: false })
+  ({ id, nhan, mau: 'green', nhom, macDinh, nguongNgay: null, an: false, khachThay: null, baoKhach: false })
 const DS = [
   o('11111111-1111-4111-8111-111111111111', 'Mới tiếp nhận', 'Open', true),
   o('33333333-3333-4333-8333-333333333333', 'Đã sửa xong', 'Done', true),

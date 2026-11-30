@@ -11,7 +11,7 @@ import { ChipLoc, NutLoc, type TruongLoc } from './bo-loc-truong'
 import { DsRoot } from './ds-root'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], mau: OptionTT['mau'] = 'gray', macDinh = false): OptionTT =>
-  ({ id, nhan, mau, nhom, macDinh, nguongNgay: null, an: false })
+  ({ id, nhan, mau, nhom, macDinh, nguongNgay: null, an: false, khachThay: null, baoKhach: false })
 const DS = [
   o('o1', 'Mới tiếp nhận', 'Open', 'gray', true), o('o2', 'CSKH đang xử lý', 'Open', 'blue'), o('o3', 'Chờ kỹ thuật', 'Open', 'orange'),
   o('o4', 'Máy tại trung tâm BH', 'Open', 'purple'), o('o5', 'Chờ linh kiện / hãng', 'Open', 'yellow'), o('o6', 'Chờ khách', 'Open', 'pink'),

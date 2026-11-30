@@ -12,7 +12,7 @@ import { doiTrangThai, type LanDong } from '@/app/ticket/trang-thai-actions'
 import { keoTrangThai } from './sua-ticket'
 import { ghiTrangThaiSauTao, luuTrangThai, moLaiTrongPhien } from './luu-ticket'
 
-const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel') => ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh: false, nguongNgay: null, an: false })
+const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel') => ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh: false, nguongNgay: null, an: false, khachThay: null, baoKhach: false })
 const ds = [o('cho-khach', 'Open'), o('doi-may', 'Done'), o('khach-huy', 'Cancel')]
 
 describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', () => {

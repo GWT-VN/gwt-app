@@ -18,6 +18,10 @@ export type OptionTT = {
   macDinh: boolean
   nguongNgay: number | null
   an: boolean
+  /** Tên trạng thái khách thấy (field_options.customer_label); null = chưa đặt / st. */
+  khachThay: string | null
+  /** Vào trạng thái này thì báo khách (notify_customer) — chưa có kênh gửi; st luôn false. */
+  baoKhach: boolean
 }
 
 /**
@@ -31,7 +35,7 @@ const MAU_CU: Record<NhomTT, { nhan: MauOption; semantic: MucTrangThai['color'] 
 }
 /** 3 trạng thái cũ (CSKH_NGUON ≠ md): id = giá trị tickets.state, mỗi cái là mặc định của nhóm mình. */
 export const TT_CU: readonly OptionTT[] = NHOM_TT.map((g) => ({
-  id: g, nhan: TEN_NHOM[g], mau: MAU_CU[g].nhan, nhom: g, macDinh: true, nguongNgay: null, an: false,
+  id: g, nhan: TEN_NHOM[g], mau: MAU_CU[g].nhan, nhom: g, macDinh: true, nguongNgay: null, an: false, khachThay: null, baoKhach: false,
 }))
 /** Mục chọn 3 trạng thái cũ (st) — màu semantic + menu 2 nhóm "Đang mở" / "Đã đóng" như trước. */
 export const MUC_TT_CU: MucTrangThai[] = TT_CU.map((o) => ({
@@ -53,9 +57,12 @@ export function trangThaiHieuLuc(state: NhomTT, optionId: string | null, ds: rea
   )
 }
 
-/** Mục chọn của ô Trạng thái (OSuaTrangThai): option chưa ẩn, chia 3 nhóm theo thứ tự `ds`. */
+/** Mục chọn của ô Trạng thái (OSuaTrangThai): option chưa ẩn, chia 3 nhóm theo thứ tự `ds`; có tên khách thấy → dòng phụ. */
 export const mucTrangThai = (ds: readonly OptionTT[]): MucTrangThai[] =>
-  ds.filter((o) => !o.an).map((o) => ({ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom] }))
+  ds.filter((o) => !o.an).map((o) => ({
+    gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom],
+    ...(o.khachThay ? { phu: `Khách thấy: ${o.khachThay}` } : {}),
+  }))
 
 /**
  * Giá trị lọc trường Trạng thái kiểu Notion, chọn 2 tầng (CEO 30/11 "gộp lại (đang mở) → sang menu thứ 2 chọn loại"):

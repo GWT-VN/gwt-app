@@ -16,9 +16,9 @@ let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 let rpcKq: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null }
 const OPT = [
   { id: 'c1', label: 'Đã huỷ', color: 'gray', status_group: 'Cancel', is_default: true, stale_days: null, hidden_at: null, sort_order: 11 },
-  { id: 'o2', label: 'Chờ khách', color: 'pink', status_group: 'Open', is_default: false, stale_days: 14, hidden_at: null, sort_order: 6 },
+  { id: 'o2', label: 'Chờ khách', color: 'pink', status_group: 'Open', is_default: false, stale_days: 14, hidden_at: null, sort_order: 6, customer_label: 'Chờ anh/chị phản hồi', notify_customer: true },
   { id: 'd1', label: 'Đã sửa xong', color: 'green', status_group: 'Done', is_default: true, stale_days: null, hidden_at: null, sort_order: 8 },
-  { id: 'o1', label: 'Mới tiếp nhận', color: 'gray', status_group: 'Open', is_default: true, stale_days: 14, hidden_at: '2026-11-30T00:00:00Z', sort_order: 1 },
+  { id: 'o1', label: 'Mới tiếp nhận', color: 'gray', status_group: 'Open', is_default: true, stale_days: 14, hidden_at: '2026-11-30T00:00:00Z', sort_order: 1, customer_label: null, notify_customer: false },
 ]
 
 function builder(bang: string) {
@@ -85,13 +85,18 @@ describe('dsTrangThai', () => {
     expect((await dsTrangThai()).map((x) => x.nhan)).toEqual(['Đang mở', 'Đã xong', 'Đã huỷ'])
     expect(mdClient).not.toHaveBeenCalled()
   })
+  test('st → 3 trạng thái cũ không có tên khách thấy, không báo khách', async () => {
+    vi.stubEnv('CSKH_NGUON', '')
+    expect((await dsTrangThai()).map((x) => [x.khachThay, x.baoKhach])).toEqual([[null, false], [null, false], [null, false]])
+  })
   test('md → option của customization.field_options, xếp theo nhóm Open → Done → Cancel rồi thứ tự; quyền cs.ticket.xem', async () => {
     const ds = await dsTrangThai()
     expect(bangGoi).toEqual(['field_options'])
     expect(vi.mocked(doQuyen)).toHaveBeenCalledWith('cs.ticket.xem')
     expect(ds.map((x) => x.id)).toEqual(['o1', 'o2', 'd1', 'c1'])
-    expect(ds[0]).toEqual({ id: 'o1', nhan: 'Mới tiếp nhận', mau: 'gray', nhom: 'Open', macDinh: true, nguongNgay: 14, an: true })
+    expect(ds[0]).toEqual({ id: 'o1', nhan: 'Mới tiếp nhận', mau: 'gray', nhom: 'Open', macDinh: true, nguongNgay: 14, an: true, khachThay: null, baoKhach: false })
     expect(ds[1].an).toBe(false)
+    expect([ds[1].khachThay, ds[1].baoKhach]).toEqual(['Chờ anh/chị phản hồi', true])
   })
 })
 

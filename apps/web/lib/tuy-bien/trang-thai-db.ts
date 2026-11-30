@@ -13,13 +13,14 @@ const LO_MA = 200
 type DongOption = {
   id: string; label: string; color: MauOption; status_group: NhomTT; is_default: boolean
   stale_days: number | null; hidden_at: string | null; sort_order: number
+  customer_label: string | null; notify_customer: boolean
 }
 
 /** Mọi option trạng thái ticket (kể cả đã ẩn — ticket đang dùng vẫn hiện tên), nhóm Open → Done → Cancel rồi thứ tự. */
 export async function docOptionTT(): Promise<OptionTT[]> {
   const { data, error } = await db()
     .from('field_options')
-    .select('id, label, color, status_group, is_default, stale_days, hidden_at, sort_order')
+    .select('id, label, color, status_group, is_default, stale_days, hidden_at, sort_order, customer_label, notify_customer')
     .eq('table_name', 'tickets')
     .eq('field_key', 'trang_thai')
     .order('sort_order')
@@ -28,6 +29,7 @@ export async function docOptionTT(): Promise<OptionTT[]> {
     .sort((a, b) => NHOM_TT.indexOf(a.status_group) - NHOM_TT.indexOf(b.status_group) || a.sort_order - b.sort_order)
     .map((r) => ({
       id: r.id, nhan: r.label, mau: r.color, nhom: r.status_group, macDinh: r.is_default, nguongNgay: r.stale_days, an: !!r.hidden_at,
+      khachThay: r.customer_label, baoKhach: r.notify_customer,
     }))
 }
 

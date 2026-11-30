@@ -4,7 +4,7 @@ import { chipLoc } from '@/bang/locTruong'
 import { macDinhTao, mucTaoTicket, MUC_TT_CU, mucTrangThai, sapTheoTrangThai, trangThaiHieuLuc, trangThaiKhiTao, tuyChonLocTT, type OptionTT } from './trang-thai'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], macDinh = false, an = false): OptionTT => ({
-  id, nhan, mau: 'gray', nhom, macDinh, nguongNgay: null, an,
+  id, nhan, mau: 'gray', nhom, macDinh, nguongNgay: null, an, khachThay: null, baoKhach: false,
 })
 
 describe('trangThaiHieuLuc (Ruling 2, bản JS)', () => {
@@ -31,6 +31,10 @@ describe('mucTrangThai', () => {
       { gt: 'm', nhan: 'Mới', color: 'gray', nhom: 'Đang mở' },
       { gt: 'd', nhan: 'Xong', color: 'gray', nhom: 'Đã xong' },
     ])
+  })
+  test('option có tên khách thấy → dòng phụ "Khách thấy: …"; không có → không dòng phụ', () => {
+    const ds = [{ ...o('l', 'Chờ linh kiện / hãng', 'Open'), khachThay: 'Đang chờ linh kiện' }, o('k', 'Chờ khách', 'Open')]
+    expect(mucTrangThai(ds).map((m) => m.phu)).toEqual(['Khách thấy: Đang chờ linh kiện', undefined])
   })
 })
 

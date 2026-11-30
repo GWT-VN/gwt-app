@@ -99,6 +99,13 @@ export const luuY = 'inline-flex shrink-0 items-center text-(--color-text-danger
 export const chipPhu = 'font-normal opacity-80'
 
 /**
+ * Mục menu trạng thái có dòng phụ (`MucTrangThai.phu`, vd "Khách thấy: …"): chip trên, dòng phụ 12/18 muted dưới. Lề trái
+ * 17 = Badge sm đệm 7 + chấm 6 + gap 4 → chữ dòng phụ thẳng mép chữ tên trong chip (không thẳng mép viên).
+ */
+export const mucPhuKhung = 'flex min-w-0 flex-col items-start gap-0.5'
+export const mucPhu = 'pl-[17px] text-[12px] leading-[18px] font-normal text-muted-foreground'
+
+/**
  * Khung pop RecordPicker (`.ui-menu.b-noi.b-noi-kh`): rộng 400 (tối đa 100vw − 32), không trần cao / không cuộn ở khung
  * (danh sách bên trong tự cuộn — chân "Tạo mới" luôn thấy), đệm đáy 6. Ghép SAU menuContent qua cn().
  */
