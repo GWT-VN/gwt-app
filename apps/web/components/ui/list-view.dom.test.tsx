@@ -351,3 +351,31 @@ describe('ListView — thẳng cột mã ↔ tên', () => {
     }
   })
 })
+
+describe('NutMoTen — nút mở bản ghi bằng tên (một bản dùng chung: ListView, ô Bảng, Ads TenMo)', () => {
+  test('không onClick → bấm nổi lên dòng (onMo của ListView)', async () => {
+    const onMo = vi.fn()
+    const cot: CotDanhSach<Ve>[] = [{ id: 'ten', ten: 'Khách', rong: '1fr', o: (v) => <NutMoTen ten={v.khach} /> }]
+    render(<ListView aria-label="DS" cot={cot} dong={[VE[0]]} khoa={(v) => v.ma} onMo={onMo} moKhi="ten" />)
+    await userEvent.click(screen.getByRole('button', { name: VE[0].khach }))
+    expect(onMo).toHaveBeenCalledOnce()
+  })
+  test('onClick (ô Bảng) → tự xử lý, không nổi lên; ngu = ngữ cảnh sr-only TRƯỚC chữ hiện; title', async () => {
+    const onMo = vi.fn()
+    const bam = vi.fn()
+    const cot: CotDanhSach<Ve>[] = [
+      { id: 'ten', ten: 'Khách', rong: '1fr', o: (v) => <NutMoTen ten={v.khach} ngu="Khẩn:" title="đủ" onClick={bam} /> },
+    ]
+    render(<ListView aria-label="DS" cot={cot} dong={[VE[0]]} khoa={(v) => v.ma} onMo={onMo} />)
+    const nut = screen.getByRole('button', { name: `Khẩn: ${VE[0].khach}` })
+    expect(nut.getAttribute('title')).toBe('đủ')
+    expect(nut.hasAttribute('aria-label')).toBe(false)
+    await userEvent.click(nut)
+    expect(bam).toHaveBeenCalledOnce()
+    expect(onMo).not.toHaveBeenCalled()
+  })
+  test('children thay ten (nội dung giàu: badge trong nút)', () => {
+    render(<NutMoTen onClick={() => {}}>lên 01/11 <span>Mới</span></NutMoTen>)
+    expect(screen.getByRole('button', { name: 'lên 01/11 Mới' })).toBeTruthy()
+  })
+})

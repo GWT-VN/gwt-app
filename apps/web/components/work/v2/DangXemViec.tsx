@@ -17,7 +17,7 @@ import { MaCho, NutMoMa, NutMoTen } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { cotDem, hangNhap as hangNhapBang } from '@/components/ui/table-styles'
 import { ColCotBang, TieuDeCot, type PropsTieuDeCot } from '@/components/ui/tieu-de-cot'
-import type { CotBang, useCotBang } from '@/components/ui/use-cot-bang'
+import { RONG_O_CHON, type CotBang, type useCotBang } from '@/components/ui/use-cot-bang'
 import { hienNgay, KIEU_NGAY_MAC_DINH, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { mocThoiGian, nhanHan, soNgayToiHan } from '@/lib/work'
 import { chac, doiNguoiChinh, GOI_Y_THEM_NGAN, HanChu, hanLuu, hanO, TT, UU, type GiaTriNhap, type Uu } from './chung'
@@ -347,7 +347,7 @@ export function BangViec({
     <TableWrap luoi={luoi}>
       {/* Mọi cột rộng cố định theo `c.doRong` (Việc tự vừa nội dung, có trần), cột trống cuối ăn phần dư — kéo tay co cột
           nào chỉ cột đó đổi (học Twenty). */}
-      <Table ref={refBang} layout="fixed" cotChinh={c.chinh} style={{ minWidth: 36 + c.tongRong }}>
+      <Table ref={refBang} layout="fixed" cotChinh={c.chinh} style={{ minWidth: RONG_O_CHON + c.tongRong }}>
         <ColCotBang hien={c.hien} doRong={c.doRong} choDo={c.choDo} />
         <TableHeader>
           <TableRow>

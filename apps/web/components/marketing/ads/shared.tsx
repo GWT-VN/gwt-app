@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { nutMoTen } from "@/components/ui/list-view-styles";
+import { NutMoTen } from "@/components/ui/list-view";
 import { chuChinh } from "@/components/ui/table-styles";
 import { cn } from "@/lib/utils";
 import type { Camp, Decision } from "@/lib/marketing/ads-analysis";
@@ -32,17 +32,9 @@ export function campLabel(c: Pick<Camp, "creative" | "name" | "startDate">): str
  */
 export function TenMo({ onOpen, children, ngu }: { onOpen: () => void; children: ReactNode; ngu?: string }) {
   return (
-    <button
-      type="button"
-      className={cn(nutMoTen, chuChinh, "whitespace-normal [overflow-wrap:anywhere]")}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-    >
-      {ngu && <span className="sr-only">{ngu} </span>}
+    <NutMoTen onClick={onOpen} ngu={ngu} className={cn(chuChinh, "whitespace-normal [overflow-wrap:anywhere]")}>
       {children}
-    </button>
+    </NutMoTen>
   );
 }
 

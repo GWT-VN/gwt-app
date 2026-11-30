@@ -361,11 +361,48 @@ export function NhanDau({ children, gon }: { children: ReactNode; gon?: boolean 
  * `.b-mo-ticket`: nút mã mở bản ghi — bấm nổi lên dòng (`onMo` của ListView), không tự xử lý. ListView ẩn mã khi khung
  * ≤ 860 (bấm dòng vẫn mở); `luonHien` = cột Mã của Bảng (luôn hiện, bên gọi bắt cú bấm).
  */
-/** Tên mở bản ghi (`moKhi="ten"`) — bấm nổi lên dòng như `NutMoMa`; ở Table bên gọi bắt cú bấm. */
-export function NutMoTen({ ten }: { ten: string }) {
+/**
+ * Tên mở bản ghi — MỘT nút dùng chung (ListView `moKhi="ten"`, ô Bảng, bảng Ads `TenMo`). Không `onClick` → bấm nổi lên
+ * dòng (`onMo` của ListView) như `NutMoMa`; có `onClick` (ô Bảng) → tự xử lý, chặn nổi bọt. Tên truy cập = chữ đang hiện
+ * (WCAG 2.5.3); `ngu` = ngữ cảnh chỉ cho trình đọc màn hình, đặt TRƯỚC chữ hiện (vd "Khẩn:"). `children` thay `ten` khi
+ * nội dung giàu (badge trong nút).
+ */
+export function NutMoTen({
+  ten,
+  children,
+  onClick,
+  ngu,
+  title,
+  className,
+}: {
+  ten?: string
+  children?: ReactNode
+  onClick?: () => void
+  ngu?: string
+  title?: string
+  className?: string
+}) {
   return (
-    <button type="button" data-slot="list-view-ten" className={l.nutMoTen}>
-      {ten}
+    <button
+      type="button"
+      data-slot="list-view-ten"
+      title={title}
+      className={cn(l.nutMoTen, className)}
+      onClick={
+        onClick &&
+        ((e) => {
+          e.stopPropagation()
+          onClick()
+        })
+      }
+    >
+      {/* Dấu cách NGOÀI span sr-only (span tuyệt đối → dấu cách đầu dòng bị gộp, không lộ ra): tên truy cập "ngu tên". */}
+      {ngu && (
+        <>
+          <span className="sr-only">{ngu}</span>{' '}
+        </>
+      )}
+      {children ?? ten}
     </button>
   )
 }
