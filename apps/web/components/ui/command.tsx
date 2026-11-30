@@ -1,7 +1,7 @@
 // Nguồn: shadcn/ui new-york-v4 @45bbf9b (MIT) — xem THIRD-PARTY-NOTICES.md
 'use client'
 
-import { useLayoutEffect, type ComponentProps, type RefObject } from 'react'
+import { useLayoutEffect, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { MagnifyingGlass } from '@phosphor-icons/react/ssr'
 import { Command as CommandPrimitive } from 'cmdk'
 import { cn } from '@/lib/utils'
@@ -58,12 +58,28 @@ function CommandInput({
   className,
   wrapperClassName,
   wrapperSlot = 'command-input-wrapper',
+  dau,
   children,
   ...props
-}: ComponentProps<typeof CommandPrimitive.Input> & { wrapperClassName?: string; wrapperSlot?: string }) {
+}: ComponentProps<typeof CommandPrimitive.Input> & {
+  wrapperClassName?: string
+  wrapperSlot?: string
+  /** GWT thêm: phần ĐẦU hàng, sau kính lúp, trước ô gõ — vd chip token của ô lọc multi-select (bo-loc-truong). */
+  dau?: ReactNode
+}) {
   return (
-    <div data-slot={wrapperSlot} className={cn(s.commandInputWrapper, wrapperClassName)}>
+    <div
+      data-slot={wrapperSlot}
+      className={cn(s.commandInputWrapper, wrapperClassName)}
+      // Bấm chỗ trống của hàng (kính lúp, khe giữa chip token…) → focus ô gõ, như ô combobox chuẩn; nút/ô gõ tự lo.
+      onMouseDown={(e) => {
+        if ((e.target as Element).closest('button, input, a')) return
+        e.preventDefault()
+        e.currentTarget.querySelector<HTMLInputElement>('[data-slot="command-input"]')?.focus()
+      }}
+    >
       <MagnifyingGlass aria-hidden="true" className={s.commandInputIcon} />
+      {dau}
       <CommandPrimitive.Input data-slot="command-input" className={cn(s.commandInput, className)} {...props} />
       {children}
     </div>

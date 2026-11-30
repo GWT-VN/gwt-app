@@ -1,17 +1,34 @@
 'use client'
 
-import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref, type RefCallback } from 'react'
-import { ArrowLeft, CalendarBlank, Check, EyeSlash, SlidersHorizontal, ListBullets, TextT, User, X } from '@phosphor-icons/react/ssr'
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref, type RefCallback } from 'react'
+import {
+  CalendarBlank,
+  CaretDown,
+  CaretRight,
+  Check,
+  DotsThree,
+  EyeSlash,
+  ListBullets,
+  SlidersHorizontal,
+  TextT,
+  Trash,
+  User,
+  X,
+  XCircle,
+} from '@phosphor-icons/react/ssr'
 import {
   canGiaTri,
+  chipLoc,
+  chonNhom,
+  doiChonNhom,
   laRong,
-  nhanChip,
   PHEP,
   PHEP_MAC_DINH,
   TEN_PHEP,
   TOI,
   type DieuKienLoc,
   type KieuTruong,
+  type NhomGiaTri,
   type PhepLoc,
 } from '@/bang/locTruong'
 import { boDau } from '@/bang/timkiem'
@@ -20,17 +37,26 @@ import { cn } from '@/lib/utils'
 import { chipKhung, chipX } from './bang-styles'
 import { Badge, BadgeDot, type badgeVariants } from './badge'
 import { Button } from './button'
-import { Command, CommandInput, CommandItem, CommandList, CommandSeparator, useGanMucSang } from './command'
+import { Checkbox } from './checkbox'
+import { chipX as chipXTrung } from './detail-styles'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
+import { Command, CommandInput, CommandItem, CommandList, useGanMucSang } from './command'
 import * as cs from './command-styles'
 import { cdDau } from './data-view-styles'
 import { DatePicker } from './date-picker'
 import { DateRangePicker } from './date-range-picker'
 import { Input } from './input'
-import { menuCheck, menuContent, menuItem, menuLabel, menuSeparator } from './menu-styles'
+import { MENU_SUB, menuCheck, menuContent, menuItem, menuLabel, menuSeparator } from './menu-styles'
 import type { NgayCot } from './use-cot-bang'
 import { KIEU_NGAY } from '@/lib/dinh-dang-ngay'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { TooltipNhanh } from './tooltip'
 
 /**
@@ -58,11 +84,13 @@ export type TruongLoc = {
   id: string
   ten: string
   kieu: KieuTruong
-  /** Chọn/người: các giá trị (mã + nhãn). Người tự có "Tôi" ghim đầu (giá trị `TOI`). `nhom` = mục TIÊU ĐỀ nhóm (vạch
-   *  ngăn phía trên, chữ nhãn nhóm; vẫn tick được = chọn cả nhóm — trạng thái kiểu Notion); `mau` = hiện nhãn thành Badge soft
-   *  màu đó (option có màu). */
-  tuyChon?: { giaTri: string; nhan: string; nhom?: boolean; mau?: MauBadge }[]
+  /** Chọn/người: các giá trị (mã + nhãn). Người tự có "Tôi" ghim đầu (giá trị `TOI`). `mau` = giá trị là Badge soft màu đó
+   *  (option có màu) ở danh sách + chip token; không màu → chữ. */
+  tuyChon?: GiaTriLoc[]
+  /** Chọn 2 TẦNG (trạng thái kiểu Notion): tầng 1 = nhóm (giá trị nhóm = chọn cả nhóm), tầng 2 = giá trị con (`con`). */
+  nhom?: NhomGiaTri[]
 }
+type GiaTriLoc = { giaTri: string; nhan: string; mau?: MauBadge }
 type OnDoi = (truong: string, d: DieuKienLoc | null) => void
 /** Mở pop lọc của một trường từ ngoài; `neo` = nơi neo pop + nhận lại focus khi đóng (vd nút tiêu đề cột). */
 /** Mở từ tiêu đề cột: thêm "Ẩn cột" ở cuối pop (CEO 27/11 "chỉ giữ lại action ẩn cột ở cuối cùng"). */
@@ -144,86 +172,65 @@ const khungPop = cn(menuContent, 'w-[280px] max-w-[calc(100vw-32px)] max-h-(--ra
 const TU_FOCUS = '[data-tu-focus]'
 
 /**
- * Chân pop lọc mở từ tiêu đề cột (kiểu mục menu DS): cột ngày → nhóm "Định dạng ngày" (chọn một, có dấu ✓ — trước ở menu
- * cột, CEO 26/11) · vạch · "Ẩn cột". Bấm "Ẩn cột" đóng pop (`dong`); đổi định dạng giữ pop mở.
+ * Chân pop lọc mở từ tiêu đề cột NGÀY: nhóm "Định dạng ngày" (chọn một, có dấu ✓ — trước ở menu cột, CEO 26/11). "Ẩn cột"
+ * nằm trong ⋯ ở đầu pop (CEO 30/11, đầu pop một dòng kiểu Notion).
  */
-function ChanCot({ phu, dong }: { phu?: PhuMoLoc; dong: () => void }) {
+function ChanCot({ phu }: { phu?: PhuMoLoc }) {
   // `phu` chụp lúc mở pop → giữ kiểu đang chọn tại chỗ để dấu ✓ theo kịp khi đổi.
   const [kieu, setKieu] = useState(phu?.ngay?.kieu)
   const idNhom = useId()
-  if (!phu?.anCot && !phu?.ngay) return null
-  const { anCot, ngay } = phu
+  if (!phu?.ngay) return null
+  const { ngay } = phu
   const mucLop = cn(menuItem, 'hover:bg-(--menu-item-bg)')
   return (
     <>
-      {ngay && (
-        <>
-          <div role="separator" className={menuSeparator} />
-          <div role="group" aria-labelledby={idNhom}>
-            <div id={idNhom} className={menuLabel}>
-              Định dạng ngày
-            </div>
-            {KIEU_NGAY.map((k) => (
-              <button
-                key={k.kieu}
-                type="button"
-                aria-pressed={kieu === k.kieu}
-                className={mucLop}
-                onClick={() => {
-                  setKieu(k.kieu)
-                  ngay.onDoi(k.kieu)
-                }}
-              >
-                <CalendarBlank aria-hidden="true" />
-                {k.nhan}
-                {kieu === k.kieu && <Check aria-hidden="true" className={menuCheck} />}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {anCot && (
-        <>
-          <div role="separator" className={menuSeparator} />
+      <div role="separator" className={menuSeparator} />
+      <div role="group" aria-labelledby={idNhom}>
+        <div id={idNhom} className={menuLabel}>
+          Định dạng ngày
+        </div>
+        {KIEU_NGAY.map((k) => (
           <button
+            key={k.kieu}
             type="button"
+            aria-pressed={kieu === k.kieu}
             className={mucLop}
             onClick={() => {
-              dong()
-              anCot()
+              setKieu(k.kieu)
+              ngay.onDoi(k.kieu)
             }}
           >
-            <EyeSlash aria-hidden="true" />
-            Ẩn cột
+            <CalendarBlank aria-hidden="true" />
+            {k.nhan}
+            {kieu === k.kieu && <Check aria-hidden="true" className={menuCheck} />}
           </button>
-        </>
-      )}
+        ))}
+      </div>
     </>
   )
 }
 
 const moi = (t: TruongLoc): DieuKienLoc => ({ truong: t.id, phep: PHEP_MAC_DINH[t.kieu], giaTri: [] })
-const tenGiaTri = (t: TruongLoc) => (g: string) => t.tuyChon?.find((m) => m.giaTri === g)?.nhan ?? g
+/** Nhãn của một giá trị lọc: giá trị (option) → nhóm (trạng thái 2 tầng) → chính nó. Dùng chung cho chip + tab. */
+export const tenGiaTriLoc = (t: TruongLoc) => (g: string) =>
+  g === TOI ? 'Tôi' : (t.tuyChon?.find((m) => m.giaTri === g)?.nhan ?? t.nhom?.find((m) => m.giaTri === g)?.nhan ?? g)
+const tenGiaTri = tenGiaTriLoc
 
-/** Danh sách có ô tìm (cmdk) — dùng cho danh sách trường và giá trị. Mục sáng tự giữ (lọc ngoài, như ThemCot). */
+/** Danh sách có ô tìm (cmdk) — danh sách trường của nút Lọc. Mục sáng tự giữ (lọc ngoài, như ThemCot). */
 function DsTim({
   tenTim,
   tenDs,
   goiY,
   muc,
   onChon,
-  tachSau,
   rong,
   bamMep,
 }: {
   tenTim: string
   tenDs: string
   goiY: string
-  muc: { gt: string; nhan: string; dau?: ReactNode; chon?: boolean; nhom?: boolean; mau?: MauBadge }[]
-  /** `giu`: bấm kèm Ctrl/⌘/Shift (hoặc Space/Enter kèm phím đó) — bên gọi giữ pop mở để chọn tiếp. */
-  onChon: (gt: string, giu: boolean) => void
-  /** Vạch sau mục thứ i (mục ghim) — chỉ khi không gõ tìm. */
-  tachSau?: number
+  muc: { gt: string; nhan: string; dau?: ReactNode }[]
+  onChon: (gt: string) => void
   rong: string
   /** Ô tìm là hàng đầu pop → tràn mép trên (trongPopHangTim); nằm giữa pop → kẻ cả trên. */
   bamMep?: boolean
@@ -231,21 +238,14 @@ function DsTim({
   const [go, setGo] = useState('')
   const [sang, setSang] = useState('')
   const goc = useRef<HTMLDivElement>(null)
-  // cmdk `onSelect` không kèm sự kiện → ghi phím bổ trợ lúc nhấn chuột/phím ngay trước đó.
-  const phu = useRef(false)
-  const ghiPhu = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
-    phu.current = e.ctrlKey || e.metaKey || e.shiftKey
-  }
   const tu = boDau(go.trim())
   const ds = tu ? muc.filter((m) => boDau(m.nhan).includes(tu)) : muc
   const sangThat = ds.some((m) => m.gt === sang) ? sang : (ds[0]?.gt ?? '')
-  const nhieu = muc.some((m) => m.chon !== undefined)
   const ghiChu = !muc.length ? rong : !ds.length ? `Không có mục nào khớp "${go.trim()}"` : ''
   useGanMucSang(goc, sangThat)
   return (
     <Command
       ref={goc}
-      onKeyDownCapture={ghiPhu}
       value={sangThat}
       onValueChange={setSang}
       shouldFilter={false}
@@ -265,32 +265,105 @@ function DsTim({
       <div aria-live="polite" className={ghiChu ? cs.commandEmpty : kv}>
         {ghiChu}
       </div>
-      <CommandList label={tenDs} className={cs.trongPopDs} onPointerDownCapture={ghiPhu}>
-        {ds.map((m, i) => (
-          <Fragment key={m.gt}>
-            {m.nhom && i > 0 && <CommandSeparator alwaysRender />}
-            <CommandItem value={m.gt} aria-checked={nhieu ? !!m.chon : undefined} onSelect={() => onChon(m.gt, phu.current)}>
-              {m.dau}
-              {m.mau ? (
-                <Badge variant="soft" color={m.mau} className="min-w-0">
-                  <BadgeDot />
-                  <span className="min-w-0 truncate">{m.nhan}</span>
-                </Badge>
-              ) : (
-                <span className={cn('min-w-0 truncate', m.nhom && 'text-[12px] font-semibold text-muted-foreground')}>{m.nhan}</span>
-              )}
-              {m.chon && <Check aria-hidden="true" className={menuCheck} />}
-            </CommandItem>
-            {!tu && i === tachSau && <CommandSeparator alwaysRender />}
-          </Fragment>
+      <CommandList label={tenDs} className={cs.trongPopDs}>
+        {ds.map((m) => (
+          <CommandItem key={m.gt} value={m.gt} onSelect={() => onChon(m.gt)}>
+            {m.dau}
+            <span className="min-w-0 truncate">{m.nhan}</span>
+          </CommandItem>
         ))}
       </CommandList>
     </Command>
   )
 }
 
-/** Trang sửa một điều kiện: đầu (← + tên trường) · Select phép · ô giá trị theo kiểu. */
-function SuaDieuKien({
+/**
+ * Đầu trang sửa — MỘT dòng kiểu Notion (CEO 30/11): `<Tên trường> <phép ⌄>` · nút ⋯ (Xoá bộ lọc · Ẩn cột khi mở từ tiêu
+ * đề cột). Phép = DropdownMenu radio của DS (nút chữ nhỏ), thay ô Select rộng + hàng "← Trường" cũ.
+ */
+function DauSua({
+  truong: t,
+  nhap,
+  onNhap,
+  onXoa,
+  anCot,
+}: {
+  truong: TruongLoc
+  nhap: DieuKienLoc
+  onNhap: (d: DieuKienLoc) => void
+  onXoa: () => void
+  anCot?: () => void
+}) {
+  const doiPhep = (p: PhepLoc) => {
+    // Chọn/người/chữ giữ giá trị; ngày chỉ giữ khi cùng dạng một ngày (trước ↔ từ).
+    const mot = (x: PhepLoc) => x === 'truoc' || x === 'sau'
+    const giu = t.kieu !== 'ngay' || (mot(p) && mot(nhap.phep))
+    onNhap({ ...nhap, phep: p, giaTri: canGiaTri(p) && giu ? nhap.giaTri : [] })
+  }
+  return (
+    <div className={cn(cdDau, 'pl-2')}>
+      <span className="min-w-0 truncate">{t.ten}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="xs"
+            // Ngày / phép không cần giá trị: nút phép là ô đầu tiên nhận focus.
+            data-tu-focus={t.kieu === 'ngay' || !canGiaTri(nhap.phep) ? '' : undefined}
+            aria-label={`Điều kiện lọc ${t.ten}`}
+            className="font-normal text-muted-foreground"
+          >
+            {TEN_PHEP[nhap.phep]}
+            <CaretDown aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuRadioGroup value={nhap.phep} onValueChange={(p) => doiPhep(p as PhepLoc)}>
+            {PHEP[t.kieu].map((p) => (
+              <DropdownMenuRadioItem key={p} value={p}>
+                {TEN_PHEP[p]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-xs" aria-label={`Tuỳ chọn lọc ${t.ten}`} className="ml-auto">
+            <DotsThree weight="bold" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onXoa}>
+            <Trash aria-hidden="true" />
+            Xoá bộ lọc
+          </DropdownMenuItem>
+          {anCot && (
+            <DropdownMenuItem onSelect={anCot}>
+              <EyeSlash aria-hidden="true" />
+              Ẩn cột
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+/** Ô tick của dòng giá trị (DS Checkbox, chỉ để nhìn — dòng cmdk mới là chỗ bấm / phím). */
+const oTick = (checked: boolean | 'indeterminate') => (
+  <Checkbox checked={checked} tabIndex={-1} aria-hidden="true" className="pointer-events-none" />
+)
+
+/**
+ * Giá trị trường chọn / người — multi-select kiểu Notion (CEO 30/11): ô TOKEN (giá trị đã chọn = Badge màu option, mỗi cái
+ * có ×; gõ trong cùng ô để tìm không dấu; Backspace khi ô trống bỏ chip cuối — trống mà chưa có chip thì về danh sách
+ * trường; ⊗ xoá hết) + danh sách Checkbox + Badge (không màu → chữ). Trường có `nhom` (trạng thái) chọn 2 TẦNG: tầng 1 =
+ * nhóm (tick = cả nhóm, một phần = `indeterminate` + "k/n"), rê / → / bấm › mở tầng 2 (pop con neo bên phải dòng nhóm) =
+ * giá trị con; ← hoặc Esc đóng tầng 2. Gõ tìm → bỏ tầng, hiện thẳng giá trị khớp kèm tên nhóm mờ. Bấm trơn ở tầng 1 /
+ * danh sách phẳng = tick rồi ĐÓNG pop (CEO 27/11); giữ Ctrl/⌘/Shift để chọn tiếp; tầng 2 luôn giữ mở (chọn nhiều loại).
+ */
+function ChonNhieu({
   truong: t,
   nhap,
   onNhap,
@@ -300,39 +373,286 @@ function SuaDieuKien({
   truong: TruongLoc
   nhap: DieuKienLoc
   onNhap: (d: DieuKienLoc) => void
-  /** Đóng pop; `cuoi` = điều kiện vừa đặt (state `nhap` chưa kịp cập nhật). */
   onXong: (cuoi?: DieuKienLoc) => void
   lui?: () => void
 }) {
-  const doiPhep = (p: PhepLoc) => {
-    // Chọn/người/chữ giữ giá trị; ngày chỉ giữ khi cùng dạng một ngày (trước ↔ từ).
-    const mot = (x: PhepLoc) => x === 'truoc' || x === 'sau'
-    const giu = t.kieu !== 'ngay' || (mot(p) && mot(nhap.phep))
-    onNhap({ ...nhap, phep: p, giaTri: canGiaTri(p) && giu ? nhap.giaTri : [] })
+  const [go, setGo] = useState('')
+  const [sang, setSang] = useState('')
+  const [mo2, setMo2] = useState<{ nhom: string; phim: boolean } | null>(null)
+  const goc = useRef<HTMLDivElement>(null)
+  const oTim = useRef<HTMLInputElement>(null)
+  const ds2 = useRef<HTMLDivElement>(null)
+  const [hang] = useState(() => new Map<string, HTMLElement>())
+  // cmdk `onSelect` không kèm sự kiện → ghi phím bổ trợ lúc nhấn chuột/phím ngay trước đó.
+  const phu = useRef(false)
+  const ghiPhu = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    phu.current = e.ctrlKey || e.metaKey || e.shiftKey
   }
+  const chon = nhap.giaTri
+  const ten = tenGiaTri(t)
+  const mau = (g: string) => t.tuyChon?.find((m) => m.giaTri === g)?.mau
+  const cha = (g: string) => t.nhom?.find((n) => n.con.includes(g))
+  const tu = boDau(go.trim())
+  const nhom = !tu && t.nhom?.length ? t.nhom : null
+  const muc: GiaTriLoc[] = [...(t.kieu === 'nguoi' ? [{ giaTri: TOI, nhan: 'Tôi' }] : []), ...(t.tuyChon ?? [])]
+  const phang = tu ? muc.filter((m) => boDau(m.nhan).includes(tu)) : muc
+  const gtDs = nhom ? nhom.map((n) => n.giaTri) : phang.map((m) => m.giaTri)
+  const sangThat = gtDs.includes(sang) ? sang : (gtDs[0] ?? '')
+  const ghiChu = !muc.length ? 'Chưa có giá trị nào' : !gtDs.length ? `Không có mục nào khớp "${go.trim()}"` : ''
+  useGanMucSang(goc, sangThat)
+
+  const doi = (giaTri: string[], dong = false) => {
+    const d = { ...nhap, giaTri }
+    onNhap(d)
+    if (dong) onXong(d)
+  }
+  // `giu` mặc định = đang giữ Ctrl/⌘/Shift lúc bấm (đọc ref trong handler, không trong render).
+  const bam = (g: string, giu?: boolean) =>
+    doi(t.nhom ? doiChonNhom(chon, t.nhom, g) : chon.includes(g) ? chon.filter((x) => x !== g) : [...chon, g], !(giu ?? phu.current))
+  const daChon = (g: string) => chon.includes(g) || (!!cha(g) && chon.includes(cha(g)!.giaTri))
+  const nhan = (g: string, m?: MauBadge) =>
+    m ? (
+      <Badge variant="soft" color={m} className="min-w-0">
+        <BadgeDot />
+        <span className="min-w-0 truncate">{ten(g)}</span>
+      </Badge>
+    ) : (
+      <span className="min-w-0 truncate">{ten(g)}</span>
+    )
+  const nhom2 = mo2 ? t.nhom?.find((n) => n.giaTri === mo2.nhom) : undefined
+
+  return (
+    <Command
+      ref={goc}
+      onKeyDownCapture={ghiPhu}
+      onKeyDown={(e) => {
+        // → trên dòng nhóm đang sáng: mở tầng 2 (focus vào đó).
+        if (e.key === 'ArrowRight' && nhom && nhom.some((n) => n.giaTri === sangThat)) {
+          e.preventDefault()
+          setMo2({ nhom: sangThat, phim: true })
+        }
+      }}
+      value={sangThat}
+      onValueChange={setSang}
+      shouldFilter={false}
+      vimBindings={false}
+      label={`Tìm ${t.ten}`}
+      className={cs.trongPopGoc}
+    >
+      <CommandInput
+        ref={oTim}
+        data-tu-focus=""
+        value={go}
+        onValueChange={setGo}
+        // LUÔN có placeholder + caret hiện cả khi ô trống (CEO 30/11 "không có trạng thái typing để user hiểu là cần bấm
+        // search"): mở pop là ô gõ tự focus, caret nhấp nháy ngay sau chip cuối. Riêng ô token — ô tìm menu thường vẫn ẩn caret.
+        placeholder="Tìm…"
+        className="min-w-16 placeholder-shown:caret-auto"
+        wrapperClassName={cn(
+          '-mx-(--menu-gutter) mb-(--menu-gutter) [border-top:1px_solid_var(--border)]',
+          'h-auto min-h-(--control-size-md) flex-wrap gap-y-1 py-1',
+        )}
+        onKeyDown={(e) => {
+          if (e.key !== 'Backspace' || go || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          if (chon.length) doi(chon.slice(0, -1))
+          else lui?.()
+        }}
+        dau={chon.map((g) => (
+          <span key={g} data-slot="token-loc" className="inline-flex min-w-0 max-w-full">
+            <Badge variant="soft" color={mau(g) ?? 'default'} className="min-w-0 pr-0.5">
+              <span className="min-w-0 truncate">{ten(g)}</span>
+              <button
+                type="button"
+                data-slot="chip-x"
+                aria-label={`Bỏ ${ten(g)}`}
+                className={cn(chipXTrung, 'ml-0 size-4 text-current')}
+                onClick={() => {
+                  doi(chon.filter((x) => x !== g))
+                  oTim.current?.focus()
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </Badge>
+          </span>
+        ))}
+      >
+        {chon.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Xoá hết"
+            className="ml-auto text-muted-foreground"
+            onClick={() => {
+              doi([])
+              oTim.current?.focus()
+            }}
+          >
+            <XCircle aria-hidden="true" />
+          </Button>
+        )}
+      </CommandInput>
+      <div aria-live="polite" className={ghiChu ? cs.commandEmpty : kv}>
+        {ghiChu}
+      </div>
+      {/* Bấm chuột vào dòng không lấy focus khỏi ô gõ (phím →/←/Backspace vẫn ở ô token). */}
+      <CommandList
+        label={`Giá trị ${t.ten}`}
+        className={cs.trongPopDs}
+        onPointerDownCapture={ghiPhu}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        {nhom
+          ? nhom.map((n) => {
+              const { ca, so } = chonNhom(chon, n)
+              return (
+                <CommandItem
+                  key={n.giaTri}
+                  ref={(el) => {
+                    if (el) hang.set(n.giaTri, el)
+                    else hang.delete(n.giaTri)
+                  }}
+                  value={n.giaTri}
+                  aria-checked={ca ? 'true' : so ? 'mixed' : 'false'}
+                  aria-haspopup="dialog"
+                  aria-expanded={mo2?.nhom === n.giaTri}
+                  onSelect={() => bam(n.giaTri)}
+                  onPointerMove={() => {
+                    if (mo2?.nhom !== n.giaTri) setMo2({ nhom: n.giaTri, phim: false })
+                  }}
+                >
+                  {oTick(ca ? true : so ? 'indeterminate' : false)}
+                  <span data-slot="nhom-ten" className="min-w-0 truncate">
+                    {n.nhan}
+                  </span>
+                  {!ca && so > 0 && (
+                    <span className="tabular-nums text-muted-foreground">
+                      {so}/{n.con.length}
+                    </span>
+                  )}
+                  <CaretRight
+                    aria-hidden="true"
+                    className={cn(menuCheck, 'text-muted-foreground')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMo2({ nhom: n.giaTri, phim: false })
+                    }}
+                  />
+                </CommandItem>
+              )
+            })
+          : phang.map((m) => (
+              // eslint-disable-next-line react-hooks/refs -- `phu.current` chỉ đọc trong onSelect (handler), không lúc render
+              <CommandItem key={m.giaTri} value={m.giaTri} aria-checked={daChon(m.giaTri)} onSelect={() => bam(m.giaTri)}>
+                {oTick(daChon(m.giaTri))}
+                {nhan(m.giaTri, m.mau)}
+                {tu && cha(m.giaTri) && (
+                  <span className="ml-auto shrink-0 text-[12px] leading-[18px] text-muted-foreground">{cha(m.giaTri)!.nhan}</span>
+                )}
+              </CommandItem>
+            ))}
+      </CommandList>
+      {nhom2 && (
+        <Popover open onOpenChange={(o) => !o && setMo2(null)}>
+          <PopoverAnchor virtualRef={{ current: hang.get(nhom2.giaTri) ?? null }} />
+          <PopoverContent
+            aria-label={nhom2.nhan}
+            side="right"
+            align="start"
+            sideOffset={MENU_SUB.sideOffset}
+            alignOffset={MENU_SUB.alignOffset}
+            collisionPadding={16}
+            className={khungPop}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault()
+              if (mo2?.phim) ds2.current?.focus()
+            }}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              oTim.current?.focus()
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft') return
+              e.preventDefault()
+              setMo2(null)
+            }}
+          >
+            <TangHai nhom={nhom2} daChon={daChon} mau={mau} nhan={nhan} onChon={(g) => bam(g, true)} goc={ds2} />
+          </PopoverContent>
+        </Popover>
+      )}
+    </Command>
+  )
+}
+
+/** Tầng 2 của trường chọn 2 tầng: các giá trị con của một nhóm (Checkbox + Badge), ↑/↓ + Enter, bấm = tick (giữ mở). */
+function TangHai({
+  nhom,
+  daChon,
+  mau,
+  nhan,
+  onChon,
+  goc,
+}: {
+  nhom: NhomGiaTri
+  daChon: (g: string) => boolean
+  mau: (g: string) => MauBadge | undefined
+  nhan: (g: string, m?: MauBadge) => ReactNode
+  onChon: (g: string) => void
+  goc: Ref<HTMLDivElement>
+}) {
+  const [sang, setSang] = useState(nhom.con[0] ?? '')
+  return (
+    <Command
+      ref={goc}
+      tabIndex={-1}
+      value={sang}
+      onValueChange={setSang}
+      shouldFilter={false}
+      vimBindings={false}
+      label={nhom.nhan}
+      className={cn(cs.trongPopGoc, '[outline:none]')}
+    >
+      <CommandList label={nhom.nhan} className={cs.trongPopDs} onMouseDown={(e) => e.preventDefault()}>
+        {nhom.con.map((g) => (
+          <CommandItem key={g} value={g} aria-checked={daChon(g)} onSelect={() => onChon(g)}>
+            {oTick(daChon(g))}
+            {nhan(g, mau(g))}
+          </CommandItem>
+        ))}
+      </CommandList>
+    </Command>
+  )
+}
+
+/** Trang sửa một điều kiện: đầu một dòng (tên · phép ⌄ · ⋯) · ô giá trị theo kiểu. */
+function SuaDieuKien({
+  truong: t,
+  nhap,
+  onNhap,
+  onXong,
+  onXoa,
+  anCot,
+  lui,
+}: {
+  truong: TruongLoc
+  nhap: DieuKienLoc
+  onNhap: (d: DieuKienLoc) => void
+  /** Đóng pop; `cuoi` = điều kiện vừa đặt (state `nhap` chưa kịp cập nhật). */
+  onXong: (cuoi?: DieuKienLoc) => void
+  /** ⋯ → "Xoá bộ lọc": gỡ điều kiện + đóng pop. */
+  onXoa: () => void
+  anCot?: () => void
+  /** Về danh sách trường (Backspace khi ô trống) — chỉ khi vào từ danh sách trường của nút Lọc. */
+  lui?: () => void
+}) {
   const ngay = (v: string | null) => onNhap({ ...nhap, giaTri: v ? [v] : [] })
   let giaTri: ReactNode = null
   if (!canGiaTri(nhap.phep)) giaTri = null
-  else if (t.kieu === 'chon' || t.kieu === 'nguoi') {
-    const muc = [...(t.kieu === 'nguoi' ? [{ giaTri: TOI, nhan: 'Tôi' }] : []), ...(t.tuyChon ?? [])]
-    giaTri = (
-      <DsTim
-        tenTim={`Tìm ${t.ten}`}
-        tenDs={`Giá trị ${t.ten}`}
-        goiY="Tìm…"
-        rong="Chưa có giá trị nào"
-        tachSau={t.kieu === 'nguoi' ? 0 : undefined}
-        muc={muc.map((m) => ({ gt: m.giaTri, nhan: m.nhan, chon: nhap.giaTri.includes(m.giaTri), nhom: m.nhom, mau: m.mau }))}
-        // Chọn một giá trị → áp lọc và ĐÓNG pop (CEO 27/11 "bấm filter xong thì phải ẩn menu chọn đi"); giữ Ctrl/⌘/Shift
-        // khi bấm để chọn tiếp nhiều giá trị.
-        onChon={(g, giu) => {
-          const d = { ...nhap, giaTri: nhap.giaTri.includes(g) ? nhap.giaTri.filter((x) => x !== g) : [...nhap.giaTri, g] }
-          onNhap(d)
-          if (!giu) onXong(d)
-        }}
-      />
-    )
-  } else if (t.kieu === 'ngay')
+  else if (t.kieu === 'chon' || t.kieu === 'nguoi')
+    giaTri = <ChonNhieu truong={t} nhap={nhap} onNhap={onNhap} onXong={onXong} lui={lui} />
+  else if (t.kieu === 'ngay')
     giaTri =
       nhap.phep === 'khoang' ? (
         <DateRangePicker
@@ -360,35 +680,8 @@ function SuaDieuKien({
     )
   return (
     <>
-      <div className={cn(cdDau, !lui && 'pl-2')}>
-        {lui && (
-          <Button variant="ghost" size="icon-sm" aria-label="Quay lại" onClick={lui}>
-            <ArrowLeft aria-hidden="true" />
-          </Button>
-        )}
-        {t.ten}
-      </div>
-      <div className={cn(kv, 'flex flex-col gap-1.5 pb-(--menu-gutter)')}>
-        <Select value={nhap.phep} onValueChange={(p) => doiPhep(p as PhepLoc)}>
-          <SelectTrigger
-            // Ngày / chọn không giá trị: Điều kiện là ô đầu tiên nhận focus.
-            data-tu-focus={t.kieu === 'ngay' ? '' : undefined}
-            aria-label={`Điều kiện lọc ${t.ten}`}
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PHEP[t.kieu].map((p) => (
-              <SelectItem key={p} value={p}>
-                {TEN_PHEP[p]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {t.kieu === 'ngay' || t.kieu === 'chu' ? giaTri : null}
-      </div>
-      {t.kieu === 'chon' || t.kieu === 'nguoi' ? giaTri : null}
+      <DauSua truong={t} nhap={nhap} onNhap={onNhap} onXoa={onXoa} anCot={anCot} />
+      {t.kieu === 'ngay' || t.kieu === 'chu' ? <div className={cn(kv, 'flex flex-col gap-1.5 pb-(--menu-gutter)')}>{giaTri}</div> : giaTri}
     </>
   )
 }
@@ -430,9 +723,12 @@ export function moLocCot(
   const x = truong.find((y) => y.id === id)
   if (!x) return undefined
   const d = dieuKien.find((y) => y.truong === id)
+  const c = d ? chipLoc(d, x.ten, tenGiaTri(x)) : undefined
   return {
     dang: !!d,
-    giaTri: d ? nhanChip(d, x.ten, tenGiaTri(x)).giaTri : undefined,
+    // Chip nhãn cột = CHỈ nhãn trường (CEO 30/11 "chip chỉ cần chữ label"); câu đầy đủ cho trình đọc màn hình / tooltip.
+    giaTri: c?.chu,
+    moTa: c?.du,
     onMo: (neo: HTMLElement, phu?: PhuMoLoc) => mo(id, neo, phu),
     onXoa: d && mo.xoa ? () => mo.xoa!(id) : undefined,
   }
@@ -462,6 +758,8 @@ export function NutLoc({
 }) {
   const [mo, setMo] = useState(false)
   const [phu, setPhu] = useState<PhuMoLoc>()
+  // Vào trang sửa từ danh sách trường của chính pop này → Esc / Backspace (ô trống) quay về danh sách.
+  const [tuDs, setTuDs] = useState(false)
   const { nhap, setNhap, doi, dong } = useNhap(dieuKien, onDoi)
   const khung = useRef<HTMLDivElement>(null)
   const ngoai = useNeoNgoai()
@@ -471,6 +769,7 @@ export function NutLoc({
       if (!x) return
       ngoai.dat(neo)
       setPhu(p)
+      setTuDs(false)
       setNhap(dieuKien.find((d) => d.truong === id) ?? moi(x))
       setMo(true)
     },
@@ -481,10 +780,14 @@ export function NutLoc({
   useEffect(() => {
     if (mo) focusTrong(khung.current)
   }, [mo, nhap?.truong])
-  const doiMo = (o: boolean, cuoi?: DieuKienLoc) => {
+  const doiMo = (o: boolean, cuoi?: DieuKienLoc | null) => {
     if (!o) dong(cuoi)
     else setPhu(undefined)
     setMo(o)
+  }
+  const lui = () => {
+    dong()
+    setNhap(null)
   }
   return (
     <>
@@ -522,6 +825,11 @@ export function NutLoc({
           focusTrong(khung.current)
         }}
         onCloseAutoFocus={(e) => void ngoai.traFocus(e)}
+        onEscapeKeyDown={(e) => {
+          if (!tuDs || !nhap) return
+          e.preventDefault()
+          lui()
+        }}
       >
         {t && nhap ? (
           <>
@@ -530,12 +838,20 @@ export function NutLoc({
               nhap={nhap}
               onNhap={doi}
               onXong={(d) => doiMo(false, d)}
-              lui={() => {
-                dong()
-                setNhap(null)
+              onXoa={() => {
+                onDoi(t.id, null)
+                doiMo(false, null)
               }}
+              anCot={
+                phu?.anCot &&
+                (() => {
+                  doiMo(false)
+                  phu.anCot!()
+                })
+              }
+              lui={tuDs ? lui : undefined}
             />
-            <ChanCot phu={phu} dong={() => doiMo(false)} />
+            <ChanCot phu={phu} />
           </>
         ) : (
           <DsTim
@@ -547,6 +863,7 @@ export function NutLoc({
             muc={truong.map((x) => ({ gt: x.id, nhan: x.ten, dau: ICON[x.kieu] }))}
             onChon={(id) => {
               const x = truong.find((y) => y.id === id)!
+              setTuDs(true)
               setNhap(dieuKien.find((d) => d.truong === id) ?? moi(x))
             }}
           />
@@ -575,7 +892,7 @@ export function ChipLoc({
   const goc = useRef<HTMLSpanElement>(null)
   const khung = useRef<HTMLDivElement>(null)
   const ngoai = useNeoNgoai()
-  const n = nhanChip(d, t.ten, tenGiaTri(t))
+  const n = chipLoc(d, t.ten, tenGiaTri(t))
   // Đóng khi rỗng = chip sắp mất → không trả focus về chữ chip (Radix) mà sang chỗ còn lại (`focusKeBen`) — mở từ tiêu
   // đề cột thì về tiêu đề đó.
   const seGo = useRef(false)
@@ -612,14 +929,15 @@ export function ChipLoc({
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label={`Sửa lọc ${n.truoc} ${n.giaTri}`}
+              aria-label={`Sửa lọc ${n.du}`}
+              title={n.du}
               className={cn(
                 kv,
                 'h-full min-w-0 truncate rounded-(--radius-full) bg-transparent pl-2.5 pr-0 text-inherit cursor-pointer',
                 '[outline:none] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-(--ring)',
               )}
             >
-              {n.truoc} <strong>{n.giaTri}</strong>
+              {n.chu}
             </button>
           </PopoverTrigger>
           <button type="button" aria-label={`Bỏ lọc ${t.ten}`} className={chipX} onClick={go}>
@@ -647,8 +965,23 @@ export function ChipLoc({
           ngoai.traFocus(e)
         }}
       >
-        {nhap && <SuaDieuKien truong={t} nhap={nhap} onNhap={doi} onXong={(c) => doiMo(false, c)} />}
-        {nhap && <ChanCot phu={phu} dong={() => doiMo(false)} />}
+        {nhap && (
+          <SuaDieuKien
+            truong={t}
+            nhap={nhap}
+            onNhap={doi}
+            onXong={(c) => doiMo(false, c)}
+            onXoa={() => doiMo(false, { ...d, phep: PHEP_MAC_DINH[t.kieu], giaTri: [] })}
+            anCot={
+              phu?.anCot &&
+              (() => {
+                doiMo(false)
+                phu.anCot!()
+              })
+            }
+          />
+        )}
+        {nhap && <ChanCot phu={phu} />}
       </PopoverContent>
     </Popover>
   )

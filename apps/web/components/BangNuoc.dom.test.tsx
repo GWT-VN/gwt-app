@@ -32,7 +32,7 @@ test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo 
   // Khuôn F 27/11: không còn hàng chip — điều kiện hiện ở NHÃN CỘT (chip "TÊN: GIÁ TRỊ"), nút "Xoá bộ lọc" ở thanh công cụ.
   expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
   const table = screen.getByRole('table', { name: 'Hồ sơ chất lượng nước' })
-  expect(within(table).getByRole('columnheader', { name: /Tỉnh\/TP: Hà Nội/ })).toBeTruthy()
+  expect(within(table).getByRole('columnheader', { name: /Tỉnh\/TP là Hà Nội/ })).toBeTruthy()
   expect(within(table).getByRole('columnheader', { name: /Ngày đo: .*đang lọc/ })).toBeTruthy()
   expect(within(toolbar).getByRole('button', { name: 'Xoá bộ lọc' })).toBeTruthy()
   expect(screen.getByText('Lọc tên/tỉnh chỉ áp dụng trong trang đang xem')).toBeTruthy()
@@ -53,7 +53,8 @@ test('"Xoá bộ lọc" gỡ mọi điều kiện trường khỏi URL; trườn
   )
   const toolbar = screen.getByRole('heading', { name: 'Hồ sơ chất lượng nước' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
   // Bảng rỗng → không có nhãn cột để mang chip: điều kiện hiện thành chip trong thanh công cụ.
-  expect(within(toolbar).getAllByText(/Hà Nội/).length).toBeGreaterThan(0)
+  // Chip chỉ nhãn trường (CEO 30/11) → giá trị nằm ở aria-label.
+  expect(within(toolbar).getByRole('button', { name: /Sửa lọc Tỉnh\/TP là Hà Nội/ })).toBeTruthy()
   fireEvent.click(within(toolbar).getByRole('button', { name: 'Xoá bộ lọc' }))
   expect(push).toHaveBeenLastCalledWith('/nuoc', { scroll: false })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { mauBadge } from './mau'
-import { nhanChip } from '@/bang/locTruong'
-import { macDinhTao, MUC_TT_CU, mucTrangThai, sapTheoTrangThai, TT_CU, trangThaiHieuLuc, trangThaiKhiTao, tuyChonLocTT, type OptionTT } from './trang-thai'
+import { chipLoc } from '@/bang/locTruong'
+import { macDinhTao, MUC_TT_CU, mucTrangThai, sapTheoTrangThai, trangThaiHieuLuc, trangThaiKhiTao, tuyChonLocTT, type OptionTT } from './trang-thai'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], macDinh = false, an = false): OptionTT => ({
   id, nhan, mau: 'gray', nhom, macDinh, nguongNgay: null, an,
@@ -28,17 +28,17 @@ describe('mucTrangThai', () => {
   test('bỏ option ẩn, giữ thứ tự, nhãn nhóm Open/Done/Cancel, màu qua mauBadge', () => {
     const ds = [o('m', 'Mới', 'Open', true), o('h', 'Ẩn', 'Open', false, true), o('d', 'Xong', 'Done', true)]
     expect(mucTrangThai(ds)).toEqual([
-      { gt: 'm', nhan: 'Mới', color: mauBadge('gray'), nhom: 'Đang mở' },
-      { gt: 'd', nhan: 'Xong', color: mauBadge('gray'), nhom: 'Đã xong' },
+      { gt: 'm', nhan: 'Mới', color: 'gray', nhom: 'Đang mở' },
+      { gt: 'd', nhan: 'Xong', color: 'gray', nhom: 'Đã xong' },
     ])
   })
 })
 
 describe('mauBadge', () => {
-  test('10 màu Notion đều ra một màu Badge DS; mặc định 3 trạng thái cũ giữ màu như hôm nay', () => {
+  test('mỗi màu Notion ra đúng màu Badge cùng tên (1:1, không gộp); màu lạ → default', () => {
     for (const m of ['default', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const)
-      expect(mauBadge(m)).toBeTruthy()
-    expect(TT_CU.map((x) => mauBadge(x.mau))).toEqual(['warning', 'success', 'secondary'])
+      expect(mauBadge(m)).toBe(m)
+    expect(mauBadge('cam' as never)).toBe('default')
   })
 })
 
@@ -47,18 +47,24 @@ describe('lọc / sắp / tạo theo option (md)', () => {
     o('m', 'Mới tiếp nhận', 'Open', true), o('k', 'Chờ khách', 'Open'), o('h', 'Cũ', 'Open', false, true),
     o('d', 'Đã sửa xong', 'Done', true), o('c', 'Đã huỷ', 'Cancel', true),
   ]
-  test('tuyChonLocTT: tiêu đề nhóm (giá trị = nhóm) rồi option của nhóm; option ẩn chỉ khi đang được lọc', () => {
-    expect(tuyChonLocTT(ds).map((x) => [x.giaTri, x.nhan, x.nhom])).toEqual([
-      ['Open', 'Đang mở', true], ['m', 'Mới tiếp nhận', false], ['k', 'Chờ khách', false],
-      ['Done', 'Đã xong', true], ['d', 'Đã sửa xong', false],
-      ['Cancel', 'Đã huỷ', true], ['c', 'Đã huỷ', false],
+  test('tuyChonLocTT: option (màu Badge 1:1) + 3 nhóm 2 tầng (giá trị nhóm = Open|Done|Cancel, con = id option theo thứ tự)', () => {
+    const { tuyChon, nhom } = tuyChonLocTT(ds)
+    expect(tuyChon.map((x) => [x.giaTri, x.nhan, x.mau])).toEqual([
+      ['m', 'Mới tiếp nhận', 'gray'], ['k', 'Chờ khách', 'gray'], ['d', 'Đã sửa xong', 'gray'], ['c', 'Đã huỷ', 'gray'],
     ])
-    expect(tuyChonLocTT(ds, ['h']).find((x) => x.giaTri === 'h')?.nhan).toBe('Cũ (đã ẩn)')
+    expect(nhom).toEqual([
+      { giaTri: 'Open', nhan: 'Đang mở', con: ['m', 'k'] },
+      { giaTri: 'Done', nhan: 'Đã xong', con: ['d'] },
+      { giaTri: 'Cancel', nhan: 'Đã huỷ', con: ['c'] },
+    ])
+    expect(tuyChonLocTT(ds, ['h']).tuyChon.find((x) => x.giaTri === 'h')?.nhan).toBe('Cũ (đã ẩn)')
+    expect(tuyChonLocTT(ds, ['h']).nhom[0].con).toEqual(['m', 'k', 'h'])
   })
-  test('chip lọc ghi TÊN option (hoặc tên nhóm khi chọn cả nhóm), không ghi id', () => {
-    const ten = (g: string) => tuyChonLocTT(ds).find((x) => x.giaTri === g)?.nhan ?? g
-    expect(nhanChip({ phep: 'la', giaTri: ['k'] }, 'Trạng thái', ten)).toEqual({ truoc: 'Trạng thái:', giaTri: 'Chờ khách' })
-    expect(nhanChip({ phep: 'la', giaTri: ['Done', 'k'] }, 'Trạng thái', ten).giaTri).toBe('Đã xong, Chờ khách')
+  test('chip lọc tt=Open / 2 option: chữ chip = "Trạng thái" (CEO 30/11); aria đủ câu bằng TÊN option / nhóm, không id', () => {
+    const { tuyChon, nhom } = tuyChonLocTT(ds)
+    const ten = (g: string) => tuyChon.find((x) => x.giaTri === g)?.nhan ?? nhom.find((x) => x.giaTri === g)?.nhan ?? g
+    expect(chipLoc({ phep: 'la', giaTri: ['Open'] }, 'Trạng thái', ten)).toEqual({ chu: 'Trạng thái', du: 'Trạng thái là Đang mở' })
+    expect(chipLoc({ phep: 'la', giaTri: ['k', 'm'] }, 'Trạng thái', ten)).toEqual({ chu: 'Trạng thái', du: 'Trạng thái là Chờ khách, Mới tiếp nhận' })
   })
   test('sapTheoTrangThai: nhóm Open → Done → Cancel rồi thứ tự option; giảm thì ngược; khẩn lên đầu', () => {
     const r = (ticket_code: string, state: 'Open' | 'Done' | 'Cancel', tt: string | null, khan = false) =>

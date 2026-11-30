@@ -39,5 +39,8 @@ export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | n
       />
     )
   const o = trangThaiHieuLuc(t.state, t.trang_thai?.id ?? null, ds)
-  return <OSuaTrangThai ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v) => luuTrangThai(t.ticket_code, v.tt)} />
+  // 2 tầng (CEO 30/11): nhóm → loại.
+  return (
+    <OSuaTrangThai haiTang ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v) => luuTrangThai(t.ticket_code, v.tt)} />
+  )
 }

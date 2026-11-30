@@ -50,7 +50,7 @@ test('Phân tích video: lọc tuyến + sắp chỉ số giảm dần theo URL 
   expect(ten.map((b) => b.textContent)).toEqual(['Máy RO gia đình', 'Nước cứng'])
   // Điều kiện lọc hiện ở nhãn cột (không còn hàng chip); bộ đếm theo số dòng đang hiện.
   expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
-  expect(within(screen.getByRole('table', { name: 'Video đã phân tích' })).getByRole('columnheader', { name: /Tuyến: A2/ })).toBeTruthy()
+  expect(within(screen.getByRole('table', { name: 'Video đã phân tích' })).getByRole('columnheader', { name: /Tuyến là A2/ })).toBeTruthy()
   expect(screen.getByText(/trên 2 video/)).toBeTruthy()
 })
 
@@ -86,11 +86,11 @@ test('Ý tưởng video: tab "Tất cả" + ô tìm; trạng thái cũ (nút l�
   expect(screen.getByRole('button', { name: 'Quay test TDS' })).toBeTruthy()
   expect(screen.queryByText('So sánh lõi lọc')).toBeNull()
   // Cột Trạng thái mang chip lọc.
-  expect(screen.getByRole('columnheader', { name: /Trạng thái: done/ })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: /Trạng thái là done/ })).toBeTruthy()
 })
 
 test('Ý tưởng video: cột "Nguồn" ↔ trường lọc nen_tang — chip ở nhãn cột Nguồn', () => {
   url.q = 'nen_tang=youtube'
   render(<DsRoot><IdeasView rows={[idea('a', 'Quay test TDS', 'done')]} /></DsRoot>)
-  expect(screen.getByRole('columnheader', { name: /Nguồn: YouTube/i })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: /Nguồn là YouTube/i })).toBeTruthy()
 })

@@ -7,7 +7,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import type { DieuKienLoc } from '@/bang/locTruong'
-import { ChipLoc, NutLoc, useMoLoc, type TruongLoc } from './bo-loc-truong'
+import { ChipLoc, moLocCot, NutLoc, useMoLoc, type TruongLoc } from './bo-loc-truong'
 import { DsRoot } from './ds-root'
 import { TieuDeCot } from './tieu-de-cot'
 import type { CotBang } from './use-cot-bang'
@@ -81,11 +81,12 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     const tim = await within(pop).findByRole('combobox', { name: 'Tìm Phụ trách' })
     await waitFor(() => expect(document.activeElement).toBe(tim))
     expect(within(pop).getAllByRole('option').map((o) => o.textContent)).toEqual(['Tôi', 'Mai'])
-    await user.click(within(pop).getByRole('combobox', { name: 'Điều kiện lọc Phụ trách' }))
-    expect((await screen.findAllByRole('option', { name: /là/ })).map((o) => o.textContent)).toEqual(['là', 'không là'])
+    // Vòng 2: phép = nút ở đầu pop → menu radio.
+    await user.click(within(pop).getByRole('button', { name: 'Điều kiện lọc Phụ trách' }))
+    expect((await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)).toEqual(['là', 'không là'])
     await user.keyboard('{Escape}')
     await user.click(within(pop).getByRole('option', { name: 'Tôi' }))
-    expect(chip()).toEqual(['Phụ trách: Tôi'])
+    expect(chip()).toEqual(['Phụ trách'])
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(nutCot('Phụ trách')))
@@ -98,11 +99,11 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     render(<Man dau={[{ truong: 'tt', phep: 'khong-la', giaTri: ['Done'] }]} />)
     await user.click(nutCot('Trạng thái'))
     const pop = await screen.findByRole('dialog', { name: 'Lọc Trạng thái' })
-    expect(within(pop).getByRole('combobox', { name: 'Điều kiện lọc Trạng thái' }).textContent).toContain('không là')
+    expect(within(pop).getByRole('button', { name: 'Điều kiện lọc Trạng thái' }).textContent).toContain('không là')
     expect(within(pop).getByRole('option', { name: 'Đã xong' }).getAttribute('aria-checked')).toBe('true')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(document.activeElement).toBe(nutCot('Trạng thái')))
-    expect(chip()).toEqual(['Trạng thái: Không Đã xong'])
+    expect(chip()).toEqual(['Trạng thái'])
   })
 
   test('bấm chip lọc ở nhãn cột → mở THẲNG pop lọc của cột (không qua menu cột)', async () => {
@@ -123,19 +124,21 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Bỏ lọc Trạng thái' }))
-    expect(chip()).toEqual(['Phụ trách: Mai'])
+    expect(chip()).toEqual(['Phụ trách'])
     expect(within(screen.getByRole('table')).queryByRole('button', { name: 'Bỏ lọc Trạng thái' })).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(nutCot('Trạng thái')))
     expect(nutCot('Trạng thái').textContent).not.toContain('đang lọc')
   })
 
-  test('cuối pop có "Ẩn cột" → đóng pop, ẩn cột', async () => {
+  test('⋯ ở đầu pop có "Ẩn cột" → đóng pop, ẩn cột', async () => {
     const user = userEvent.setup()
     render(<Man />)
     await user.click(nutCot('Phụ trách'))
     expect(screen.queryByRole('menu')).toBeNull()
     const pop = await screen.findByRole('dialog', { name: 'Lọc' })
-    await user.click(within(pop).getByRole('button', { name: 'Ẩn cột' }))
+    // Vòng 2 (CEO 30/11): "Ẩn cột" vào ⋯ của đầu pop một dòng (trước ở chân pop).
+    await user.click(within(pop).getByRole('button', { name: 'Tuỳ chọn lọc Phụ trách' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Ẩn cột' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Lọc' })).toBeNull())
     expect(screen.queryByRole('button', { name: /^Phụ trách/ })).toBeNull()
   })
@@ -146,7 +149,9 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     await user.click(screen.getByRole('button', { name: 'Lọc' }))
     const pop = await screen.findByRole('dialog', { name: 'Lọc' })
     await user.click(within(pop).getByRole('option', { name: /Phụ trách/ }))
-    expect(within(pop).queryByRole('button', { name: 'Ẩn cột' })).toBeNull()
+    await user.click(within(pop).getByRole('button', { name: 'Tuỳ chọn lọc Phụ trách' }))
+    expect(await screen.findByRole('menuitem', { name: 'Xoá bộ lọc' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Ẩn cột' })).toBeNull()
   })
 
   test('mở chip từ tiêu đề, bỏ hết giá trị rồi đóng → chip gỡ, focus vẫn về tiêu đề cột (không nhảy sang nút Lọc)', async () => {
@@ -158,5 +163,36 @@ describe('bấm tiêu đề cột → pop lọc của cột (không menu cột)'
     await user.keyboard('{Escape}')
     await waitFor(() => expect(chip()).toEqual([]))
     await waitFor(() => expect(document.activeElement).toBe(nutCot('Trạng thái')))
+  })
+})
+
+describe('chip ở nhãn cột: chỉ nhãn trường, không icon phễu (CEO 30/11)', () => {
+  test('moLocCot → chip "Trạng thái" (không giá trị / ":"), câu đầy đủ ở tooltip + sr-only; không icon lọc', () => {
+    const d: DieuKienLoc = { truong: 'tt', phep: 'la', giaTri: ['Open'] }
+    const m = moLocCot('tt', [d], TRUONG, Object.assign(() => {}, {}))!
+    expect(m).toMatchObject({ dang: true, giaTri: 'Trạng thái', moTa: 'Trạng thái là Đang mở' })
+    render(
+      <DsRoot>
+        <table><thead><tr><TieuDeCot cot={COT[0]} moLoc={m} /></tr></thead></table>
+      </DsRoot>,
+    )
+    const chipCot = screen.getByRole('button', { name: /Trạng thái là Đang mở/ }).querySelector('[data-slot="th-chip-loc"]')!
+    expect(chipCot.querySelector('[title]')?.textContent).toBe('Trạng thái')
+    expect(chipCot.querySelector('[title]')?.getAttribute('title')).toBe('Trạng thái là Đang mở')
+    expect([...chipCot.childNodes].filter((n) => !(n as Element).classList?.contains('sr-only')).map((n) => n.textContent).join('')).not.toMatch(/:|Đang mở/)
+    // "bỏ icon filter khi ở trạng thái filter active" → chip không có svg nào (không phễu).
+    expect(chipCot.querySelectorAll('svg')).toHaveLength(0)
+  })
+  test('chip có × : phần chữ không icon phễu, chỉ còn ×', () => {
+    const d: DieuKienLoc = { truong: 'tt', phep: 'la', giaTri: ['Open'] }
+    const m = moLocCot('tt', [d], TRUONG, Object.assign(() => {}, { xoa: () => {} }))!
+    render(
+      <DsRoot>
+        <table><thead><tr><TieuDeCot cot={COT[0]} moLoc={m} /></tr></thead></table>
+      </DsRoot>,
+    )
+    const chipCot = document.querySelector('[data-slot="th-chip-loc"]')!
+    expect(chipCot.querySelector('[data-slot="th-chip-mo"]')!.querySelectorAll('svg')).toHaveLength(0)
+    expect(chipCot.querySelectorAll('svg')).toHaveLength(1)
   })
 })

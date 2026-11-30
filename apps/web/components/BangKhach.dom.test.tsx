@@ -99,7 +99,7 @@ test('lọc ở nhãn cột: đang lọc Tỉnh/TP → tiêu đề thành chip; 
   try {
     mo([{ ...khach, province: 'Hà Nội' }])
     const table = screen.getByRole('table', { name: 'Khách hàng' })
-    expect(within(table).getByRole('columnheader', { name: /Tỉnh\/TP: Hà Nội/ })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Tỉnh\/TP là Hà Nội/ })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
     expect(push).toHaveBeenLastCalledWith('/khach-hang?q=an', { scroll: false })
   } finally {

@@ -57,7 +57,7 @@ test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Serial 
   expect(within(table).getByRole('link', { name: 'Khách mẫu' }).getAttribute('href')).toBe('/khach/k1')
   expect(within(table).getByText('Chưa kích hoạt').closest('[data-color]')?.getAttribute('data-color')).toBe('secondary')
   // Lọc Bảo hành trên URL hiện thành chip ở NHÃN CỘT (khuôn F), không còn hàng chip dưới thanh công cụ.
-  expect(within(table).getByRole('columnheader', { name: /Bảo hành: Chưa kích hoạt/ })).toBeTruthy()
+  expect(within(table).getByRole('columnheader', { name: /Bảo hành là Chưa kích hoạt/ })).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
   // Bộ đếm duy nhất = phân trang.
   expect(screen.getByText(/trên 1 máy/)).toBeTruthy()

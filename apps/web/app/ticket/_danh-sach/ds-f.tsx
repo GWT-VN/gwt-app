@@ -48,7 +48,7 @@ import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/
 import { XemNhanh } from '@/components/ui/xem-nhanh'
 import { cn } from '@/lib/utils'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
-import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
+import { moLocCot, NutLoc, tenGiaTriLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { chuaLuu, laDemo, mayLoi, mucLoai, NutTaoTicket, tenKhach, useDatUrl, type DuLieuTicket } from './chung'
 import { HopGanViec } from './the-tab'
@@ -447,16 +447,16 @@ export function TicketF({
     return s ? { ...t, ...s } : t
   })
   const ttCo = TT.filter((m) => tuyChonLoc.tt?.includes(m.gt))
+  // md: Trạng thái chọn 2 tầng kiểu Notion (nhóm → option, màu option); st: 3 trạng thái có trong dữ liệu như cũ.
+  const locTT = trangThai ? tuyChonLocTT(trangThai.ds, dk.find((d) => d.truong === 'tt')?.giaTri) : null
   const truongLoc: TruongLoc[] = TRUONG_F.map((x) => ({
     id: x.id,
     ten: x.ten,
     kieu: x.kieu,
+    ...(x.id === 'tt' && locTT ? { nhom: locTT.nhom } : {}),
     tuyChon:
       x.id === 'tt'
-        ? // md: option kiểu Notion chia 3 nhóm (tiêu đề nhóm = chọn cả nhóm); st: 3 trạng thái có trong dữ liệu như cũ.
-          trangThai
-          ? tuyChonLocTT(trangThai.ds, dk.find((d) => d.truong === 'tt')?.giaTri)
-          : ttCo.map((m) => ({ giaTri: m.gt, nhan: m.nhan }))
+        ? (locTT?.tuyChon ?? ttCo.map((m) => ({ giaTri: m.gt, nhan: m.nhan })))
         : x.id === 'loi'
           ? // Loại lỗi = mã danh mục lỗi (DB lọc theo mã), nhãn = tên lỗi.
             dsLoi.map((d) => ({ giaTri: d.code, nhan: d.ten }))
@@ -611,7 +611,7 @@ export function TicketF({
       ...(sp.get('q') ? [{ nhan: 'Tìm', giaTri: sp.get('q')! }] : []),
       ...dk.map((d) => {
         const x = truongLoc.find((y) => y.id === d.truong)!
-        const n = nhanChip(d, x.ten, (g) => x.tuyChon?.find((o) => o.giaTri === g)?.nhan ?? g)
+        const n = nhanChip(d, x.ten, tenGiaTriLoc(x))
         return { nhan: n.truoc.replace(/:$/, ''), giaTri: n.giaTri }
       }),
     ],

@@ -3,7 +3,7 @@
 // ô InlineEdit trả giá trị cũ + báo. Ticket Demo (bộ nhớ) không lưu.
 import { updateTicket, type Ticket } from '@/app/actions'
 import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
-import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { DEMO_KHONG_LUU, laDemo } from './chung'
 
 export type SuaTruong = { state?: Ticket['state']; cs_phu_trach?: string | null; ky_thuat?: string | null; ticket_type?: string }
@@ -26,4 +26,14 @@ export async function luuTrangThai(ma: string, optionId: string): Promise<void> 
 export function keoTrangThai(ma: string, cot: string, ds: readonly OptionTT[]) {
   const o = ds.find((x) => x.id === cot)
   return o ? { moi: { state: o.nhom, trang_thai: o } satisfies Partial<Ticket>, luu: () => luuTrangThai(ma, o.id) } : null
+}
+
+/**
+ * Sau khi tạo ticket (md): option không phải mặc định của nhóm → ghi ticket_extras bằng doiTrangThai (RPC MD
+ * `set_ticket_status`); mặc định thì view tự suy ra, không ghi. Trả false khi ghi lỗi (bên gọi báo cảnh báo).
+ */
+export async function ghiTrangThaiSauTao(ma: string, optionId: string, ds: readonly OptionTT[]): Promise<boolean> {
+  const { ghiThem } = trangThaiKhiTao(optionId, ds)
+  if (!ghiThem) return true
+  return (await doiTrangThai(ma, ghiThem.id).catch(() => ({ ok: false }))).ok
 }

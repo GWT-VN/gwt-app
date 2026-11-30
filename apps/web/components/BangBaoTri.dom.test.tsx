@@ -80,7 +80,7 @@ test('lọc ở nhãn cột: Tình trạng trên URL → tiêu đề thành chip
   try {
     mo()
     const table = screen.getByRole('table', { name: 'Lịch bảo trì' })
-    expect(within(table).getByRole('columnheader', { name: /Tình trạng: Quá hạn/ })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Tình trạng là Quá hạn/ })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
     expect(push).toHaveBeenLastCalledWith('/bao-tri?q=an', { scroll: false })

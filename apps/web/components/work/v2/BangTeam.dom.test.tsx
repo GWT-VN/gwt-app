@@ -112,7 +112,8 @@ test('lọc team từ URL (link cũ `?team=`): chỉ việc thuộc team đó, c
   man()
   expect(ma()).toEqual(['VIEC-1'])
   // Team không có cột → chip ở thanh công cụ cạnh nút Xoá bộ lọc (khuôn F `NutLoc coCot`).
-  expect(screen.getByText(/Team A/)).toBeTruthy()
+  // Chip chỉ nhãn trường (CEO 30/11) → tên team nằm ở aria-label.
+  expect(screen.getByRole('button', { name: /Sửa lọc Team là Team A/ })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
   expect(m.replace).toHaveBeenLastCalledWith('/work/team', { scroll: false })
   // Nút Lọc (phễu) thay "Thêm team" · "Thêm người" (CEO 26/11 "Thay bằng nút Lọc").

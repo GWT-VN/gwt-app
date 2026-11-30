@@ -33,6 +33,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu'
 import { Input } from './input'
@@ -290,6 +293,9 @@ export function ChipTrangThai({ muc, value, caret }: { muc?: MucTrangThai; value
  * Ô trạng thái: DS Badge soft + ▾ bên trong (`BadgeCaret`), menu radio các trạng thái. Mục `hoiLyDo` (vd "Chờ") mở
  * bước 2 "Chờ vì…" ngay trong menu (khách · KT · vật tư · hãng · duyệt — `lyDo`); chỉ lưu khi đủ trạng thái + lý do.
  * Bước 2: "Quay lại" hoặc ← về bước 1.
+ * `haiTang` (trạng thái kiểu Notion, CEO 30/11): menu tầng 1 = các NHÓM (`nhom` của mục, theo thứ tự), mỗi nhóm là mục mở
+ * menu con của DS (DropdownMenuSub — rê / → mở, ← đóng về nhóm); tầng 2 = mục của nhóm, chọn một. Mỗi tầng ít mục (≤ 7
+ * với bộ trạng thái ticket) nên không cần ô tìm (CHUAN-FILTER > 10).
  */
 export function OSuaTrangThai({
   ma,
@@ -298,6 +304,7 @@ export function OSuaTrangThai({
   onLuu,
   lyDo = LY_DO_CHO,
   truong = 'trạng thái',
+  haiTang = false,
 }: {
   ma: string
   value: GiaTriTrangThai
@@ -305,6 +312,7 @@ export function OSuaTrangThai({
   onLuu: Luu<GiaTriTrangThai>
   lyDo?: readonly string[]
   truong?: string
+  haiTang?: boolean
 }) {
   const tim = (v: string) => muc.find((m) => m.gt === v)
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma} → ${tim(v.tt)?.nhan ?? v.tt}${v.lyDo ? ` ${v.lyDo}` : ''}`)
@@ -364,7 +372,27 @@ export function OSuaTrangThai({
               <DropdownMenuSeparator />
             </>
           )}
-          {buoc2 ? (
+          {haiTang ? (
+            // Tầng 1 = nhóm (giữ thứ tự xuất hiện trong `muc`); tầng 2 = mục của nhóm.
+            [...new Set(muc.map((m) => m.nhom ?? ''))].map((n) => (
+              <DropdownMenuSub key={n}>
+                <DropdownMenuSubTrigger>
+                  <span className="min-w-0 truncate">{n}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup value={gt.tt}>
+                    {muc
+                      .filter((m) => (m.nhom ?? '') === n)
+                      .map((m) => (
+                        <MucRadio key={m.gt} value={m.gt} chip onSelect={() => luu({ tt: m.gt })}>
+                          <ChipTrangThai muc={m} value={{ tt: m.gt }} />
+                        </MucRadio>
+                      ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ))
+          ) : buoc2 ? (
             <>
               <DropdownMenuItem
                 onSelect={(e) => {

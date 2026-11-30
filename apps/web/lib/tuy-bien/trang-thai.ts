@@ -25,11 +25,13 @@ export const TT_CU: readonly OptionTT[] = [
   { id: 'Done', nhan: TEN_NHOM.Done, mau: 'green', nhom: 'Done', macDinh: true, nguongNgay: null, an: false },
   { id: 'Cancel', nhan: TEN_NHOM.Cancel, mau: 'gray', nhom: 'Cancel', macDinh: true, nguongNgay: null, an: false },
 ]
-/** Mục chọn 3 trạng thái cũ (st) — menu giữ 2 nhóm "Đang mở" / "Đã đóng" như trước. */
+/** Mục chọn 3 trạng thái cũ (st) — giữ Y màu semantic + menu 2 nhóm "Đang mở" / "Đã đóng" như trước (st không đổi;
+ *  màu nhãn kiểu Notion chỉ cho option md). */
+const MAU_CU: Record<NhomTT, MucTrangThai['color']> = { Open: 'warning', Done: 'success', Cancel: 'secondary' }
 export const MUC_TT_CU: MucTrangThai[] = TT_CU.map((o) => ({
   gt: o.id,
   nhan: o.nhan,
-  color: mauBadge(o.mau),
+  color: MAU_CU[o.nhom],
   nhom: o.nhom === 'Open' ? 'Đang mở' : 'Đã đóng',
 }))
 
@@ -50,17 +52,17 @@ export const mucTrangThai = (ds: readonly OptionTT[]): MucTrangThai[] =>
   ds.filter((o) => !o.an).map((o) => ({ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom] }))
 
 /**
- * Giá trị lọc trường Trạng thái (kiểu Notion): mỗi nhóm một TIÊU ĐỀ chọn được (giá trị = Open|Done|Cancel = chọn cả nhóm,
- * như tab "Đã xong" `tt=Done`), dưới là option chưa ẩn của nhóm (giá trị = id option). Option ẩn chỉ hiện khi đang được lọc
- * (chip vẫn ra tên). URL dùng chung khoá `tt`: `tt=Open,<uuid>` = nhóm Open HOẶC option đó.
+ * Giá trị lọc trường Trạng thái kiểu Notion, chọn 2 tầng (CEO 30/11 "gộp lại (đang mở) → sang menu thứ 2 chọn loại"):
+ * `tuyChon` = option (nhãn + màu Badge) — chip, tìm phẳng; `nhom` = 3 nhóm, giá trị nhóm = Open|Done|Cancel (chọn CẢ nhóm,
+ * như tab "Đã xong" `tt=Done`), `con` = id option của nhóm theo thứ tự. Option ẩn chỉ hiện khi đang được lọc, kèm "(đã ẩn)".
+ * URL dùng chung khoá `tt`: `tt=Open,<uuid>` = nhóm Open HOẶC option đó.
  */
 export function tuyChonLocTT(ds: readonly OptionTT[], dangChon: readonly string[] = []) {
-  return NHOM_TT.flatMap((g) => [
-    { giaTri: g as string, nhan: TEN_NHOM[g], nhom: true, mau: undefined as ReturnType<typeof mauBadge> | undefined },
-    ...ds
-      .filter((o) => o.nhom === g && (!o.an || dangChon.includes(o.id)))
-      .map((o) => ({ giaTri: o.id, nhan: o.an ? `${o.nhan} (đã ẩn)` : o.nhan, nhom: false, mau: mauBadge(o.mau) })),
-  ])
+  const hien = ds.filter((o) => !o.an || dangChon.includes(o.id))
+  return {
+    tuyChon: hien.map((o) => ({ giaTri: o.id, nhan: o.an ? `${o.nhan} (đã ẩn)` : o.nhan, mau: mauBadge(o.mau) })),
+    nhom: NHOM_TT.map((g) => ({ giaTri: g as string, nhan: TEN_NHOM[g], con: hien.filter((o) => o.nhom === g).map((o) => o.id) })),
+  }
 }
 
 /** Khoá sắp theo trạng thái: nhóm (Open → Done → Cancel) rồi thứ tự option (`ds` đã xếp sẵn). */

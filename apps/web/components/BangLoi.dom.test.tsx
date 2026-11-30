@@ -57,7 +57,7 @@ test('Lịch thay lõi dùng khuôn Ticket F: tìm ở đầu, tab tình trạng
   expect(within(table).getByRole('link', { name: 'SN-1' }).getAttribute('href')).toBe('/may/SN-1')
   expect(within(table).getByText('Quá 26 ngày').closest('[data-color]')?.getAttribute('data-color')).toBe('danger')
   // Lọc Tình trạng (tt trên URL) hiện thành chip ở NHÃN CỘT với nhãn dễ đọc; không còn hàng chip dưới thanh công cụ.
-  expect(within(table).getByRole('columnheader', { name: /Tình trạng: Quá hạn/ })).toBeTruthy()
+  expect(within(table).getByRole('columnheader', { name: /Tình trạng là Quá hạn/ })).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
 })
 

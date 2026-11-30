@@ -10,9 +10,10 @@ import { CaretDown } from '@phosphor-icons/react/ssr'
 import { Field, FieldDescription, FieldLabel, FieldSet, FieldLegend } from '@/components/ui/field'
 import { FormFooter, FormGrid, FormLayout, FormRequiredNote, FormSection } from '@/components/ui/form-layout'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
-import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
-import { macDinhTao, NHOM_TT, TEN_NHOM, trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { OSuaNhap, OSuaTrangThai } from '@/components/ui/inline-edit'
+import { ghiTrangThaiSauTao } from '@/app/ticket/_danh-sach/luu-ticket'
+import { macDinhTao, mucTrangThai, NHOM_TT, TEN_NHOM, trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { Textarea } from '@/components/ui/textarea'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -129,10 +130,11 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null, dsTT 
     // Kỹ thuật theo hồ sơ thợ: gán sau khi tạo (ghi kt_ho_so + tài khoản của thợ nếu có). Lỗi thì vẫn sang trang
     // ticket — ô Kỹ thuật ở đó hiện "chưa gán", chọn lại được; không để form gửi lại sinh ticket trùng.
     if (dsKt && kt) await ganKyThuat(r.code, kt)
-    // md: option không phải mặc định của nhóm → ghi ticket_extras (doiTrangThai). Lỗi thì vẫn sang trang ticket kèm cảnh
+    // md: option không phải mặc định của nhóm → ghi ticket_extras qua set_ticket_status (ghiTrangThaiSauTao). Lỗi thì vẫn
+    // sang trang ticket kèm cảnh báo (không mất lựa chọn im lặng). ⚠ createTicket còn ghi ST (đợt 2 mới về MD) → RPC MD
+    // báo "Không thấy ticket" tới khi ticket được chép sang MD.
     // báo (ticket ở mặc định của nhóm, chọn lại được) — không để form gửi lại sinh ticket trùng.
-    const ghiThem = dsTT ? trangThaiKhiTao(state, dsTT).ghiThem : null
-    const ttLoi = ghiThem ? !(await doiTrangThai(r.code, ghiThem.id).catch(() => ({ ok: false }))).ok : false
+    const ttLoi = dsTT ? !(await ghiTrangThaiSauTao(r.code, state, dsTT)) : false
     // Ticket đã tồn tại: luôn sang trang ticket (không để form gửi lại → trùng ticket); busy giữ nguyên.
     router.push(duongDanSauTao(r.code, 'canhBao' in r ? r.canhBao : ttLoi ? 'trang_thai_chua_luu' : undefined))
   }
@@ -208,20 +210,31 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null, dsTT 
             <FieldLabel htmlFor={`${id}-ngay`}>Ngày tạo</FieldLabel>
             <Input id={`${id}-ngay`} type="date" value={ngay} max={HOM_NAY()} onChange={(e) => setNgay(e.target.value)} />
           </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-trang-thai`}>Trạng thái</FieldLabel>
-            <NativeSelect id={`${id}-trang-thai`} value={state} onChange={(e) => setState(e.target.value)}>
-              {dsTT
-                ? NHOM_TT.map((g) => (
-                    <NativeSelectOptGroup key={g} label={TEN_NHOM[g]}>
-                      {dsTT.filter((o) => o.nhom === g && !o.an).map((o) => (
-                        <NativeSelectOption key={o.id} value={o.id}>{o.nhan}</NativeSelectOption>
-                      ))}
-                    </NativeSelectOptGroup>
-                  ))
-                : NHOM_TT.map((g) => <NativeSelectOption key={g} value={g}>{TEN_NHOM[g]}</NativeSelectOption>)}
-            </NativeSelect>
-          </Field>
+          {dsTT ? (
+            // md: chọn 2 tầng như ô trạng thái của bảng (nhóm → loại, CEO 30/11); chọn = đổi giá trị cục bộ (OSuaNhap — chưa
+            // lưu gì nên không toast), lưu lúc bấm Tạo.
+            <Field>
+              <FieldLabel id={`${id}-trang-thai`}>Trạng thái</FieldLabel>
+              <div className="flex min-h-(--control-size-md) items-center">
+                <OSuaNhap>
+                  <OSuaTrangThai
+                    haiTang
+                    ma="ticket mới"
+                    value={{ tt: state }}
+                    muc={mucTrangThai(dsTT)}
+                    onLuu={(v) => setState(v.tt)}
+                  />
+                </OSuaNhap>
+              </div>
+            </Field>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor={`${id}-trang-thai`}>Trạng thái</FieldLabel>
+              <NativeSelect id={`${id}-trang-thai`} value={state} onChange={(e) => setState(e.target.value)}>
+                {NHOM_TT.map((g) => <NativeSelectOption key={g} value={g}>{TEN_NHOM[g]}</NativeSelectOption>)}
+              </NativeSelect>
+            </Field>
+          )}
           <ChoiceLabel nhan="Khẩn" className="self-end pb-1.5">
             <Checkbox checked={khan} onCheckedChange={(value) => setKhan(value === true)} />
           </ChoiceLabel>

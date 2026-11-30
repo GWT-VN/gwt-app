@@ -7,6 +7,7 @@ vi.mock('@/app/ticket/trang-thai-actions', () => ({ doiTrangThai: vi.fn(async ()
 import { updateTicket } from '@/app/actions'
 import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
 import { keoTrangThai } from './sua-ticket'
+import { ghiTrangThaiSauTao } from './luu-ticket'
 
 const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel') => ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh: false, nguongNgay: null, an: false })
 const ds = [o('cho-khach', 'Open'), o('doi-may', 'Done')]
@@ -27,3 +28,20 @@ describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', ()
     await expect(keoTrangThai('TK-1', 'cho-khach', ds)!.luu()).rejects.toThrow('Trạng thái không dùng được')
   })
 })
+
+describe('ghiTrangThaiSauTao — tạo ticket md', () => {
+  const ds2 = [{ ...o('moi', 'Open'), macDinh: true }, o('cho-khach', 'Open')]
+  test('option không mặc định → doiTrangThai (RPC set_ticket_status) với đúng id; mặc định → không gọi', async () => {
+    vi.mocked(doiTrangThai).mockClear()
+    expect(await ghiTrangThaiSauTao('TK-9', 'cho-khach', ds2)).toBe(true)
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-9', 'cho-khach')
+    vi.mocked(doiTrangThai).mockClear()
+    expect(await ghiTrangThaiSauTao('TK-9', 'moi', ds2)).toBe(true)
+    expect(doiTrangThai).not.toHaveBeenCalled()
+  })
+  test('RPC lỗi (ticket chưa có ở MD) → false để form báo cảnh báo', async () => {
+    vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'Không thấy ticket' })
+    expect(await ghiTrangThaiSauTao('TK-9', 'cho-khach', ds2)).toBe(false)
+  })
+})
+

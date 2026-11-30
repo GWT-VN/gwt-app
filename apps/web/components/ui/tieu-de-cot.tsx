@@ -29,7 +29,7 @@ import {
   type UniqueIdentifier,
 } from '@dnd-kit/core'
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarBlank, CaretDown, EyeSlash, SlidersHorizontal, X } from '@phosphor-icons/react/ssr'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarBlank, CaretDown, EyeSlash, X } from '@phosphor-icons/react/ssr'
 import { KIEU_NGAY, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
@@ -107,8 +107,10 @@ export type PropsTieuDeCot<C extends CotBang = CotBang> = {
   moLoc?: {
     dang: boolean
     onMo: (neo: HTMLElement, phu?: PhuMoLoc) => void
-    /** Giá trị đang lọc → chip "TÊN: GIÁ TRỊ". */
+    /** Giá trị đang lọc → chip CHỈ chữ giá trị (CEO 30/11 "trong chip chỉ cần có chữ trạng thái thôi"), vd "Đang mở". */
     giaTri?: string
+    /** Câu đầy đủ của điều kiện ("Trạng thái là Đang mở") — tooltip + trình đọc màn hình (chữ chip đã bỏ tên cột). */
+    moTa?: string
     /** Có → chip có nút × bỏ lọc cột này ngay (CEO 27/11 "thêm icon X để tắt filter nhanh"). */
     onXoa?: () => void
   }
@@ -234,15 +236,16 @@ function ODau({ p, keo }: { p: PropsTieuDeCot; keo?: Keo }) {
     requestAnimationFrame(() => ke?.querySelector<HTMLElement>('button, input, [tabindex="0"]')?.focus())
   }
 
-  // Cột đang lọc: NHÃN thành chip xanh nhạt (chữ cột + phễu) thay hàng chip lọc trên bảng (CEO 27/11 "Tô label thôi là
+  // Cột đang lọc: NHÃN thành chip xanh nhạt (chữ cột, không phễu) thay hàng chip lọc trên bảng (CEO 27/11 "Tô label thôi là
   // được. cho label hiện thành chip"). Chip nằm trong vùng rê đã nới của nút tiêu đề (thSort).
   const chuChip = (
     <>
-      <span className="min-w-0 truncate">
-        {cot.ten}
-        {moLoc?.giaTri ? `: ${moLoc.giaTri}` : ''}
+      {/* Đang lọc theo trường → chip CHỈ nhãn trường (CEO 30/11 "chip chỉ cần chữ label"); câu đủ (phép + giá trị) ở sr-only / tooltip. */}
+      <span className="min-w-0 truncate" title={moLoc?.moTa} aria-hidden={moLoc?.giaTri ? true : undefined}>
+        {moLoc?.giaTri ?? cot.ten}
       </span>
-      <SlidersHorizontal aria-hidden="true" />
+      {moLoc?.giaTri && <span className="sr-only">{moLoc.moTa ?? moLoc.giaTri}</span>}
+      {/* Không icon phễu khi đang lọc (CEO 30/11 "bỏ icon filter khi ở trạng thái filter active đi cho đỡ rối"): chip = chữ + ×. */}
       {soLoc > 0 && <span aria-hidden="true">{soLoc}</span>}
       <span className="sr-only">, đang lọc{soLoc > 0 ? ` ${soLoc}` : ''}</span>
     </>

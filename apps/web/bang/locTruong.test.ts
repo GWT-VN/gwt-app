@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { apLoc, docDieuKien, docTatCa, ghiDieuKien, laRong, nhanChip, PHEP_MAC_DINH, TOI, type TruongDuLieu } from './locTruong'
+import { apLoc, chipLoc, chonNhom, docDieuKien, docTatCa, doiChonNhom, ghiDieuKien, laRong, nhanChip, PHEP_MAC_DINH, TOI, type TruongDuLieu } from './locTruong'
 
 type Dong = { tt: string; cs: string | null; han: string | null; khach: string | null }
 const TRUONG: TruongDuLieu<Dong>[] = [
@@ -120,5 +120,37 @@ describe('trường nhiều giá trị (người làm của một việc)', () =
   })
   test('"không là" = không người nào khớp (kể cả việc chưa giao)', () => {
     expect(so(apLoc(R, [{ truong: 'nguoi', phep: 'khong-la', giaTri: ['a'] }], T))).toEqual([1, 2])
+  })
+})
+
+describe('chipLoc — chữ chip CHỈ nhãn trường (CEO 30/11 "chip chỉ cần chữ label")', () => {
+  const ten = (g: string) => ({ Open: 'Đang mở', k: 'Chờ khách', kt: 'Chờ kỹ thuật' })[g] ?? g
+  test('mọi phép → chữ chip = nhãn trường (không giá trị / phép / ":"); aria đủ câu, không gộp "N lựa chọn"', () => {
+    expect(chipLoc({ phep: 'la', giaTri: ['Open'] }, 'Trạng thái', ten)).toEqual({ chu: 'Trạng thái', du: 'Trạng thái là Đang mở' })
+    expect(chipLoc({ phep: 'la', giaTri: ['k', 'kt'] }, 'Trạng thái', ten)).toEqual({ chu: 'Trạng thái', du: 'Trạng thái là Chờ khách, Chờ kỹ thuật' })
+    expect(chipLoc({ phep: 'la', giaTri: ['a', 'b', 'c', 'd'] }, 'Loại', ten).du).toBe('Loại là a, b, c, d')
+    expect(chipLoc({ phep: 'la', giaTri: [TOI] }, 'Phụ trách', ten)).toEqual({ chu: 'Phụ trách', du: 'Phụ trách là Tôi' })
+    expect(chipLoc({ phep: 'khong-la', giaTri: ['Cancel'] }, 'Trạng thái', (g) => (g === 'Cancel' ? 'Đã huỷ' : g))).toEqual({ chu: 'Trạng thái', du: 'Trạng thái không là Đã huỷ' })
+    expect(chipLoc({ phep: 'trong', giaTri: [] }, 'Tỉnh/TP', ten)).toEqual({ chu: 'Tỉnh/TP', du: 'Tỉnh/TP: Trống' })
+    expect(chipLoc({ phep: 'truoc', giaTri: ['2024-11-20'] }, 'Hạn', ten)).toEqual({ chu: 'Hạn', du: 'Hạn < 20/11/24' })
+  })
+})
+
+describe('doiChonNhom — chọn 2 tầng (nhóm → con)', () => {
+  const N = [{ giaTri: 'Open', nhan: 'Đang mở', con: ['a', 'b', 'c'] }, { giaTri: 'Done', nhan: 'Đã xong', con: ['d'] }]
+  test('bấm nhóm: chọn cả (bỏ con lẻ) / bỏ cả', () => {
+    expect(doiChonNhom(['a', 'd'], N, 'Open')).toEqual(['d', 'Open'])
+    expect(doiChonNhom(['Open'], N, 'Open')).toEqual([])
+  })
+  test('bỏ một con khỏi nhóm đang chọn cả → bung các con còn lại; chọn đủ con → gộp thành mã nhóm', () => {
+    expect(doiChonNhom(['Open', 'Done'], N, 'b')).toEqual(['a', 'c', 'Done'])
+    expect(doiChonNhom(['a', 'c'], N, 'b')).toEqual(['Open'])
+    expect(doiChonNhom(['a'], N, 'a')).toEqual([])
+    expect(doiChonNhom([], N, 'x')).toEqual(['x'])
+  })
+  test('chonNhom: cả / một phần / không', () => {
+    expect(chonNhom(['Open'], N[0])).toEqual({ ca: true, so: 3 })
+    expect(chonNhom(['a', 'c'], N[0])).toEqual({ ca: false, so: 2 })
+    expect(chonNhom([], N[1])).toEqual({ ca: false, so: 0 })
   })
 })

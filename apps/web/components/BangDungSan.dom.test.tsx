@@ -108,8 +108,8 @@ test('lọc ở nhãn cột: chip "TÊN: GIÁ TRỊ" ở tiêu đề (cả cột
   try {
     moLoc()
     const table = screen.getByRole('table', { name: 'Nhật ký nhập / xuất' })
-    expect(within(table).getByRole('columnheader', { name: /Loại: Nhập/ })).toBeTruthy()
-    expect(within(table).getByRole('columnheader', { name: /Trạng thái: void/ })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Loại là Nhập/ })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: /Trạng thái là void/ })).toBeTruthy()
     // Không còn hàng chip cũ dưới thanh công cụ.
     expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
     const toolbar = screen.getByRole('heading', { name: 'Nhật ký nhập / xuất' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement

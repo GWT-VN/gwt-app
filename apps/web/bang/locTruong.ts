@@ -171,3 +171,43 @@ export function nhanChip(d: Pick<DieuKienLoc, 'phep' | 'giaTri'>, ten: string, t
       return { truoc: `${ten}: Không chứa`, giaTri: d.giaTri[0] }
   }
 }
+
+/**
+ * Chữ CHIP lọc (chip ở nhãn cột + chip ở thanh đang lọc). CEO chốt 30/11: "Chip chỉ cần chữ label thôi là được. Nhiều giá
+ * trị dài quá cho highlight luôn thì ko hợp lý" → `chu` = CHỈ nhãn trường ("Trạng thái"), không giá trị / phép / ":" — mọi
+ * trường. Đang lọc thể hiện bằng kiểu chip; giá trị xem khi mở pop. `du` = câu đầy đủ cho aria-label / tooltip
+ * ("Trạng thái là Chờ khách, Chờ kỹ thuật"; không gộp "N lựa chọn").
+ */
+export function chipLoc(d: Pick<DieuKienLoc, 'phep' | 'giaTri'>, ten: string, tenGiaTri: (g: string) => string) {
+  const ds = d.giaTri.map((x) => (x === TOI ? 'Tôi' : tenGiaTri(x))).join(', ')
+  if (d.phep === 'la') return { chu: ten, du: `${ten} là ${ds}` }
+  if (d.phep === 'khong-la') return { chu: ten, du: `${ten} không là ${ds}` }
+  const n = nhanChip(d, ten, tenGiaTri)
+  return { chu: ten, du: `${n.truoc} ${n.giaTri}` }
+}
+
+/** Nhóm giá trị của trường chọn 2 tầng (trạng thái: nhóm → option). `giaTri` của nhóm = chọn CẢ nhóm. */
+export type NhomGiaTri = { giaTri: string; nhan: string; con: string[] }
+
+/**
+ * Bấm một giá trị trong trường có nhóm (`gt` = nhóm hoặc giá trị con). Luật: chọn đủ mọi con = lưu MÃ NHÓM (URL gọn
+ * `tt=Open`, tab cũ khớp); bỏ một con khỏi nhóm đang chọn cả → bung ra các con còn lại; bấm nhóm: đang chọn cả → bỏ,
+ * không → chọn cả (bỏ con lẻ của nhóm). Thứ tự giữ như cũ, giá trị mới thêm cuối.
+ */
+export function doiChonNhom(chon: readonly string[], nhom: readonly NhomGiaTri[], gt: string): string[] {
+  const g = nhom.find((x) => x.giaTri === gt)
+  if (g) return chon.includes(g.giaTri) ? chon.filter((x) => x !== g.giaTri) : [...chon.filter((x) => !g.con.includes(x)), g.giaTri]
+  const cha = nhom.find((x) => x.con.includes(gt))
+  if (!cha) return chon.includes(gt) ? chon.filter((x) => x !== gt) : [...chon, gt]
+  if (chon.includes(cha.giaTri)) {
+    const i = chon.indexOf(cha.giaTri)
+    return [...chon.slice(0, i), ...cha.con.filter((x) => x !== gt), ...chon.slice(i + 1)]
+  }
+  const moi = chon.includes(gt) ? chon.filter((x) => x !== gt) : [...chon, gt]
+  return cha.con.every((x) => moi.includes(x)) ? [...moi.filter((x) => !cha.con.includes(x)), cha.giaTri] : moi
+}
+
+/** Trạng thái chọn của một nhóm: cả nhóm / một phần (số con đang chọn) / không. */
+export function chonNhom(chon: readonly string[], g: NhomGiaTri): { ca: boolean; so: number } {
+  return chon.includes(g.giaTri) ? { ca: true, so: g.con.length } : { ca: false, so: g.con.filter((x) => chon.includes(x)).length }
+}
