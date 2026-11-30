@@ -40,7 +40,7 @@ const COT: CotBang[] = [
   { id: 'section', ten: 'Công trình', kieu: 'thuong', rongToiDa: 260 },
   { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 220 },
   { id: 'loai_goi', ten: 'Gói', kieu: 'thuong', rongToiDa: 200 },
-  { id: 'lan', ten: 'Lần', kieu: 'thuong', phai: true },
+  { id: 'lan', ten: 'Lần', kieu: 'thuong' },
   { id: 'tinh_trang', ten: 'Tình trạng', kieu: 'thuong' },
   { id: 'due_date', ten: 'Đến hạn', kieu: 'sap', ngay: true, nghia: { tang: 'Gần hạn nhất trước', giam: 'Xa hạn nhất trước' } },
   { id: 'nuoc', ten: 'Chỉ số nước', kieu: 'thuong', rongToiDa: 280 },

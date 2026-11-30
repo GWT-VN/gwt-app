@@ -25,7 +25,7 @@ const COT: CotF<DongNuoc>[] = [
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', o: (r) => r.tinh ?? '—' },
   { id: 'dia_chi', ten: 'Địa chỉ', kieu: 'thuong', rongToiDa: 320, title: (r) => r.dia_chi, o: (r) => <span className="text-muted-foreground">{r.dia_chi ?? '—'}</span> },
   { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 240, title: (r) => r.bo_may, o: (r) => r.bo_may ?? '—' },
-  { id: 'lan_thu', ten: 'Lần', kieu: 'thuong', phai: true, o: (r) => r.lan_thu ?? '—' },
+  { id: 'lan_thu', ten: 'Lần', kieu: 'thuong', o: (r) => r.lan_thu ?? '—' },
   {
     id: 'chi_so', ten: 'Chỉ số (trước → sau lọc)', kieu: 'thuong', batBuoc: true,
     o: (r) => (coDoNuoc(r.do_nuoc) ? <ChiSoNuoc d={r.do_nuoc} gonMotDong /> : <span className="text-muted-foreground">—</span>),

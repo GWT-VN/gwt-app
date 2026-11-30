@@ -33,7 +33,7 @@ const COT: (CotBang & { id: Exclude<keyof Khach, 'id'> })[] = [
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', batBuoc: true, toiThieu: 112 },
   { id: 'address', ten: 'Địa chỉ', kieu: 'thuong', toiThieu: 124, rongToiDa: 320 },
   { id: 'province', ten: 'Tỉnh/TP', kieu: 'sap', toiThieu: 92, nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' } },
-  { id: 'machines', ten: 'Máy', kieu: 'thuong', phai: true },
+  { id: 'machines', ten: 'Máy', kieu: 'thuong' },
   { id: 'customer_code', ten: 'Mã Sales', kieu: 'thuong', anMacDinh: true },
   { id: 'source', ten: 'Nguồn', kieu: 'thuong', anMacDinh: true, rongToiDa: 180 },
   { id: 'notes', ten: 'Ghi chú', kieu: 'thuong', anMacDinh: true, rongToiDa: 320 },

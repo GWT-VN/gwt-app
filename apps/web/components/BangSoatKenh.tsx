@@ -23,7 +23,7 @@ function cotKenh(kenh: Kenh[]): CotF<DongSoatKenh>[] {
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt ?? '—'}</span> },
     { id: 'ma_kh', ten: 'Mã KH', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.ma_kh ?? '—'}</span> },
     { id: 'tinh', ten: 'Tỉnh', kieu: 'thuong', o: (r) => r.tinh ?? '—' },
-    { id: 'so_may', ten: 'Máy', kieu: 'thuong', phai: true, o: (r) => r.so_may || '—' },
+    { id: 'so_may', ten: 'Máy', kieu: 'thuong', o: (r) => r.so_may || '—' },
     // Sửa được NGAY TẠI DÒNG: mở 113 hồ sơ để đổi một ô chọn là sai cách dùng.
     { id: 'kenh', ten: 'Kênh', kieu: 'thuong', batBuoc: true, o: (r) => <Sua r={r} kenh={kenh} /> },
   ]

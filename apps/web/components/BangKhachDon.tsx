@@ -29,7 +29,7 @@ const COT: CotF<Khach>[] = [
     id: 'notes', ten: 'Ghi chú', kieu: 'thuong', rongToiDa: 320, title: (c) => c.notes,
     o: (c) => (c.notes ? <span className="text-(--color-text-warning)">{c.notes}</span> : '—'),
   },
-  { id: 'machines', ten: 'Máy', kieu: 'thuong', phai: true, o: (c) => c.machines },
+  { id: 'machines', ten: 'Máy', kieu: 'thuong', o: (c) => c.machines },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', batBuoc: true, o: (c) => <Sdt c={c} /> },
   {
     id: 'address', ten: 'Địa chỉ', kieu: 'thuong', batBuoc: true, rongToiDa: 320, title: (c) => c.address,

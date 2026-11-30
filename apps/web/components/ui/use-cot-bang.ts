@@ -13,7 +13,7 @@ import { KIEU_NGAY_MAC_DINH, laKieuNgay, type KieuNgay } from '@/lib/dinh-dang-n
  * dài nhất để tránh bị cắt thông tin"): max(tiêu đề, mọi ô đang vẽ) + đệm ô, đo trên DOM sau khi vẽ (`refBang`) ·
  * `rongToiDa` = trần cho cột tự vừa (cột chữ dài như tên khách) — quá trần mới cắt, ô bị cắt có `title` · nhấp đúp tay co
  * dãn = bỏ số kéo tay, về mặc định (`rong` hoặc vừa nội dung) · `toiThieu` mặc định 56 · `khoa` = không kéo đổi chỗ,
- * không ẩn · `anMacDinh` = ẩn sẵn (bật lại trong ⚙ → Cột hiển thị hoặc nút "+" `ThemCot`) · `phai` = căn phải (số, hạn) ·
+ * không ẩn · `anMacDinh` = ẩn sẵn (bật lại trong ⚙ → Cột hiển thị hoặc nút "+" `ThemCot`) · `phai` = căn phải — CHỈ cho số tiền cần so hàng đơn vị; số đếm (Máy, Ticket, Khách) căn trái như nhãn (CEO 30/11 "không phải cứ số là lại cho căn phải") ·
  * `icon` = icon đứng trước tên ở danh sách chọn cột (`ThemCot`), không bắt buộc · `ngay` = cột hiện NGÀY → menu tiêu đề có
  * "Định dạng ngày" (CEO 26/11 "cho phép chọn định dạng date ở ô label cột"); ô đọc `useCotBang().kieuNgay(id)` rồi gọi
  * `hienNgay(v, kieu)` (lib/dinh-dang-ngay), URL `cot_ngay=tao:gio` (chỉ ghi cột khác mặc định) · `ngayMacDinh` = kiểu
