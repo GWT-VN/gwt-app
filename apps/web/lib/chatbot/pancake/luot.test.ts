@@ -51,7 +51,7 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia> } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
@@ -63,13 +63,25 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
   const phanLoai = vi.fn(async () => ({ nhom: (o.nhom ?? "hoi_gia") as never, gap: khieu, tomTat: "hỏi giá CTS20", maMay: "CTS20", ...(o.pl ?? {}) }));
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
-    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [hoiThoai], tinNhan } as never, gui, kho, phanLoai, soan, bao: bao as never,
+    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, phanLoai, soan, bao: bao as never,
     ch: CH({ cheDo: o.cheDo ?? "bat" }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
 }
 
 describe("chayMotLuot", () => {
+  it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {
+    const bam: TinPancake = { id: "m0", message: "", inserted_at: lui(200), from: { id: "u1" }, attachments: [{ type: "ad_click", ad_id: "120250714256660345" }] };
+    const dsQuangCao = vi.fn(async () => [{ id: "120250714256660345", name: "260828-Engage-CTD50-Người dùng", campaign_name: "C1" }]);
+    const t = dung({ tinLanGet: () => [tinKhach(lui(180)), bam], dsQuangCao });
+    await t.chay();
+    expect(t.soan.mock.calls[0][0].quangCao).toEqual({ adId: "120250714256660345", ten: "260828-Engage-CTD50-Người dùng", chienDich: "C1" });
+    expect(dsQuangCao).toHaveBeenCalledTimes(1);
+    const k = dung();
+    await k.chay();
+    expect(k.soan.mock.calls[0][0].quangCao).toBeNull();
+  });
+
   it("khách để lại SĐT → báo Discord 1 lần (không kèm số); lượt sau cùng khối không báo lại", async () => {
     const coSo = (luc: string): TinPancake => ({ ...tinKhach(luc), id: "m9", message: "tư vấn giúp em 0912 345 678", original_message: "tư vấn giúp em 0912 345 678" });
     const t = dung({ tinLanGet: () => [coSo(lui(180))] });

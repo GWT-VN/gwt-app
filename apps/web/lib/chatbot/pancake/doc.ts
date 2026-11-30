@@ -93,6 +93,10 @@ export function taoPancake(
         // Thứ tự API chưa xác minh mà loc.ts đi từ đầu mảng và lấy `tin[0]` làm tin mới nhất → ép mới nhất trước (sort ổn định; giờ hỏng = NaN → đứng yên).
         .sort((a, b) => Date.parse(b.inserted_at) - Date.parse(a.inserted_at));
     },
+    // Tên quảng cáo + chiến dịch theo ad_id (≤ 20 id/lần) — quang-cao.ts. Đo 2026-11-30: 269/290 hội thoại page Lọc tổng có ad_click, tra ra tên đủ.
+    dsQuangCao: async (adIds: string[]) =>
+      (await doc(`/v1/pages/${p}/ads`, { ad_ids: adIds.slice(0, 20).join(",") }, "data")) as
+        { id: string; name?: string | null; campaign_name?: string | null }[],
   };
 }
 export type PancakeClient = ReturnType<typeof taoPancake>;

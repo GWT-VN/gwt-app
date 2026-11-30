@@ -11,6 +11,7 @@ import { anPii } from "./an-pii.ts";
 import { NGUNG_BAN, nhomBaoGia } from "./cong-cu/danh-muc.ts";
 import type { CongCuTra, NhomGia } from "./cong-cu/cong-cu-tra.ts";
 import { GIAN_DOAN } from "./loc.ts";
+import { dongQuangCao, type QuangCao } from "./quang-cao.ts";
 import type { goiGpt, GoiCongCu } from "./openai.ts";
 import { chuanSoCuoc, xungHo as docXungHo, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 
@@ -39,7 +40,7 @@ export const LUAT_THAI_DO =
 /** Trần số tin (bubble) một câu trả lời (ERP tu-gui.ts). */
 export const TOI_DA_TIN_TRA_LOI = 6;
 
-export interface LuongTra { cauHoi: string; khachDaNoi: string[]; lichSu: string[]; maMay: string | null; daCoSdt: boolean; soCuoc: SoCuoc | null; xungHoMacDinh?: XungHo | null }
+export interface LuongTra { cauHoi: string; khachDaNoi: string[]; lichSu: string[]; maMay: string | null; daCoSdt: boolean; soCuoc: SoCuoc | null; xungHoMacDinh?: XungHo | null; quangCao?: QuangCao | null }
 export interface KetQuaTra {
   traLoi: string; canNv: boolean; khongTraLoi: boolean; lyDo: string;
   /** Lý do KHÔNG được tự gửi (căn cứ không khớp, tự hẹn lịch, hứa báo lại không chuyển NV, nói quá nguồn); rỗng = được. */
@@ -210,6 +211,8 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Khách hỏi giá mà GWT chưa gửi giá trong hội thoại (kể cả hỏi chung chưa rõ máy): báo giá ngay trong tin bằng bang_gia / tra_may — KHÔNG trả lời kiểu \"để lại số để báo giá\" hay \"giá tuỳ dòng\" mà không nêu giá.",
     `Máy đang bán — ${danhMuc()}.`,
     `Đã ngừng bán MÁY nhưng vẫn bán LÕI và vẫn bảo hành: ${[...NGUNG_BAN].join(", ")} — khách hỏi mua máy thì nói máy đã ngừng bán và gợi ý dòng đang bán; hỏi lõi, thay lõi, bảo hành thì trả lời bình thường.`,
+    // chép từ GWT-ERP tu-tra.ts @4996009 (đã chốt 2026-10-23/24) — dòng quảng cáo do quang-cao.ts dựng.
+    "Có dòng \"Khách vừa nhắn từ quảng cáo\": tin khách ngắn / chung chung (\"tính năng gì\", \"giá sao\", \"tư vấn giúp\") là hỏi về sản phẩm của quảng cáo đó — trả lời đúng mảng, đúng máy đó (lọc tổng hay máy lọc uống). Quảng cáo nêu MÃ máy (vd \"MÁY LỌC UỐNG CTS20\") thì coi như khách đã nêu mã đó: tra_may mã đó, chỉ báo giá / tính năng máy đó, KHÔNG liệt kê các máy khác cùng nhóm (CTD50, CTS10…) trừ khi khách hỏi so sánh hay hỏi máy khác — khách hỏi thêm mã nào thì trả lời cả mã đó (đã chốt 2026-10-23). Quảng cáo nhắc cả lọc tổng lẫn mã máy (vd tên có WH-CTS20): trả lời đúng mã máy đó, KHÔNG hỏi lại khách quan tâm dòng nào — khách hỏi thêm lọc tổng hay mã khác thì trả lời thêm (đã chốt 2026-10-24). Khách GÕ mã máy hay NHÓM máy khác quảng cáo (vd quảng cáo CTS20, khách gõ \"ctd50\", \"tư vấn lọc tổng\", \"âm tủ\") thì trả lời theo điều khách gõ — quảng cáo chỉ là bối cảnh (đã chốt 2026-10-24). Câu chung chung như \"máy lọc nước GE giá bao nhiêu\", \"máy này giá sao\" KHÔNG phải khách nêu nhóm — vẫn chỉ trả lời mã quảng cáo (đo 2026-10-24: quảng cáo CTD50 mà nháp liệt kê cả 3 máy để bàn).",
     "KHÔNG nhắc với khách các chữ nội bộ: \"quảng cáo\" (sai: \"máy anh/chị quan tâm từ quảng cáo\"), \"khách\" (gọi anh/chị), \"kênh Facebook\" / \"kênh\" của dòng khuyến mãi (chỉ nói \"tháng này\").",
     `Dòng «${GIAN_DOAN} N ngày —» trong hội thoại: cuộc chat ngắt N ngày rồi mới tiếp. Khách quay lại sau thời gian dài thì nhu cầu có thể đã khác (vừa bấm quảng cáo, hỏi dòng máy khác): trả lời theo điều khách hỏi BÂY GIỜ; phần trước dòng đó và sổ cũ chỉ là bối cảnh, không mặc định khách vẫn hỏi máy cũ — chưa rõ thì hỏi lại khách đang quan tâm dòng nào.`,
     "SỔ CUỘC CHAT là ghi chép của bot ở các lượt trước — để nhớ phần hội thoại cũ không còn hiện ở dưới. Hội thoại bên dưới thắng nếu khác sổ.",
@@ -238,6 +241,7 @@ export function dungTinTuTra(l: LuongTra): string {
       : l.xungHoMacDinh ? [`Cách gọi tạm (đoán theo tên Facebook, khách tự xưng khác thì theo khách): ${l.xungHoMacDinh.goi}/${l.xungHoMacDinh.xung}`] : []),
     `HỘI THOẠI TRƯỚC ĐÓ (cũ → mới):\n${l.lichSu.length ? l.lichSu.map((c) => `- ${ngoac(c)}`).join("\n") : "—"}`,
     `TIN KHÁCH ĐANG CHỜ TRẢ LỜI (cũ → mới):\n${cho.map((c) => `- ${ngoac(c)}`).join("\n")}`,
+    ...(l.quangCao ? [dongQuangCao(l.quangCao)] : []),
     `Máy bộ phân loại ghi (có thể sai, lời khách thắng): ${l.maMay ?? "—"}`,
     `Khách đã để số điện thoại: ${l.daCoSdt ? "có" : "không"}`,
   ].join("\n\n");

@@ -27,6 +27,15 @@ describe("taoPancake", () => {
     expect(new URL(url).pathname).toBe("/api/public_api/v1/pages/P1/conversations/c%201/messages");
   });
 
+  it("dsQuangCao: GET v1 ads, ad_ids nối phẩy (trần 20), trả mảng data", async () => {
+    const f = traJson({ success: true, data: [{ id: "1", name: "260828-Engage-CTD50", campaign_name: "C" }] });
+    const ds = await taoPancake("P1", "BIMAT", f as never).dsQuangCao(Array.from({ length: 25 }, (_, i) => String(i)));
+    expect(ds[0].name).toBe("260828-Engage-CTD50");
+    const u = new URL((f.mock.calls[0] as unknown as [string])[0]);
+    expect(u.pathname).toBe("/api/public_api/v1/pages/P1/ads");
+    expect(u.searchParams.get("ad_ids")!.split(",")).toHaveLength(20);
+  });
+
   it("HTTP lỗi → PancakeError mã + status, không chứa token", async () => {
     const e = await taoPancake("P1", "BIMAT", traJson({}, 401) as never).dsHoiThoai({ since: 1, until: 2 }).catch((x) => x);
     expect(e).toBeInstanceOf(PancakeError);

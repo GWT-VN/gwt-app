@@ -250,11 +250,15 @@ describe("CONG_CU (OpenAI strict)", () => {
 
 describe("lời dặn", () => {
   const he = dungLoiDanTuTra("");
-  it("không chào, xưng hô theo luật GIỌNG, không còn nháp / thẻ / ảnh / quảng cáo", () => {
+  it("không chào, xưng hô theo luật GIỌNG, không còn nháp / thẻ / ảnh", () => {
     expect(he).toContain("KHÔNG tự chào, không tự giới thiệu — hệ thống tự thêm lời chào");
     expect(he).toContain("ghi `xung_ho`: cách gọi khách suy từ hội thoại theo luật GIỌNG");
-    for (const s of ["NHÁP; nhân viên sẽ xem trước", "Thẻ trả lời nhanh", "ẢNH KHÁCH GỬI", "ảnh khách", "Khách vừa nhắn từ quảng cáo", "chot_nhap", "CÁCH GWT TRẢ LỜI"]) expect(he).not.toContain(s);
+    for (const s of ["NHÁP; nhân viên sẽ xem trước", "Thẻ trả lời nhanh", "ẢNH KHÁCH GỬI", "ảnh khách", "chot_nhap", "CÁCH GWT TRẢ LỜI"]) expect(he).not.toContain(s);
     expect(he).toContain("Viết xong thì gọi chot_tra_loi đúng một lần.");
+  });
+  it("có luật quảng cáo (chép ERP, 2026-11-30): câu chung chung → chỉ mã quảng cáo, không liệt kê máy khác", () => {
+    expect(he).toContain("Có dòng \"Khách vừa nhắn từ quảng cáo\"");
+    expect(he).toContain("KHÔNG liệt kê các máy khác cùng nhóm");
   });
   it("giữ luật cứng ERP: giọng, thái độ, số liệu, chuyển NV, hẹn lịch, căn cứ, danh mục", () => {
     expect(he).toContain(`GIỌNG (luật cứng): ${LUAT_GIONG} ${LUAT_XUNG_HO}`);
@@ -271,6 +275,10 @@ describe("lời dặn", () => {
     expect(dungLoiDanTuTra("1900 1234")).toContain("đưa hotline 1900 1234"); // pii-ok: số giả
     expect(he).toContain("chưa có số hotline trong dữ liệu — KHÔNG đưa số nào");
     expect(he).not.toContain("đưa hotline");
+  });
+  it("dungTinTuTra: có quảng cáo thì kèm dòng «Khách vừa nhắn từ quảng cáo»", () => {
+    expect(dungTinTuTra({ ...L, quangCao: { adId: "1", ten: "260828-Engage-CTD50-Người dùng" } }))
+      .toContain("Khách vừa nhắn từ quảng cáo: MÁY LỌC UỐNG CTD50");
   });
   it("dungTinTuTra: không có dòng quảng cáo", () => {
     expect(dungTinTuTra(L)).not.toContain("quảng cáo");

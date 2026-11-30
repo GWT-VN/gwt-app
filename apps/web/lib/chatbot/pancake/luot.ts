@@ -10,6 +10,7 @@ import { dangCho, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
+import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
 export interface KetQua {
   viec: "bo_qua_khoa" | "ngoai_gio" | "tat" | "xong" | "loi";
@@ -17,7 +18,7 @@ export interface KetQua {
 }
 export interface PhuThuocLuot {
   pageId: string; tenKenh: string;
-  pancake: Pick<PancakeClient, "dsHoiThoai" | "tinNhan">;
+  pancake: Pick<PancakeClient, "dsHoiThoai" | "tinNhan"> & Partial<Pick<PancakeClient, "dsQuangCao">>; // vắng dsQuangCao = không có tên quảng cáo
   gui?: (cid: string, msg: string) => Promise<string>; // cửa gửi duy nhất (gui-khach.ts) do bên gọi tiêm vào
   kho: KhoPancake;
   phanLoai: (tin: string, coSdt: boolean, lichSu: string[], tenKhach?: string | null) => Promise<PhanLoai>;
@@ -90,6 +91,17 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     const ungVien = [...ds.values()].filter((h) => dangCho(h) && (h.customers?.length ?? 0) < 2);
     const cu = await p.kho.docHoiThoai(p.pageId, ungVien.map((h) => h.id));
     const xong: string[] = [];
+    // Tên quảng cáo theo ad_id, nhớ trong lượt (nhiều khách cùng một quảng cáo). Tra hỏng → soạn thiếu tên, lượt sau thử lại.
+    const tenQc = new Map<string, Pick<QuangCao, "ten" | "chienDich">>();
+    async function quangCaoCua(tin: TinPancake[], moc: number): Promise<QuangCao | null> {
+      const qc = quangCaoTrongTin(tin, moc);
+      if (!qc?.adId || !p.pancake.dsQuangCao) return qc;
+      if (!tenQc.has(qc.adId)) {
+        const a = (await p.pancake.dsQuangCao([qc.adId]).catch(() => [])).find((x) => x.id === qc.adId);
+        if (a) tenQc.set(qc.adId, { ...(a.name ? { ten: a.name } : {}), ...(a.campaign_name ? { chienDich: a.campaign_name } : {}) });
+      }
+      return { ...qc, ...tenQc.get(qc.adId) };
+    }
     const doanTen = new Map<string, { gioi?: Gioi; tenGoi?: string | null }>(); // conversationId → đoán giới/tên gọi từ tên Facebook (chỉ trong lượt chạy này)
     for (const h of ungVien) {
       try {
@@ -192,7 +204,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const soXh = so?.xung_ho?.goi === "anh/chị" ? undefined : so?.xung_ho; // "anh/chị" không phải xưng hô đã học
       const doanGoi: XungHo | null = soXh ? null : doan?.gioi === "nam" ? { goi: "anh", xung: "em" } : doan?.gioi === "nu" ? { goi: "chị", xung: "em" } : null;
-      const k = await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi });
+      const k = await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: await quangCaoCua(tin, Date.parse(kh.luc)) });
       const chanSau = chanSauSoan(k);
       if (chanSau) return chuyen(chanSau);
 
