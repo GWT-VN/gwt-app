@@ -15,6 +15,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/ticket/_danh-sach/ds-f', () => ({ TT: [] }))
 // Ô trạng thái dùng chung (TrangThaiTicket) chỉ đọc ở hồ sơ khách — chặn đường lưu (server action) khỏi môi trường DOM.
 vi.mock('@/app/ticket/_danh-sach/luu-ticket', () => ({ luuTicket: vi.fn(), luuTrangThai: vi.fn() }))
+vi.mock('@/components/ticket/HopDongTicket', () => ({ useHopDong: () => ({ moHop: vi.fn(), hop: null }) }))
 vi.mock('@/app/ticket/_danh-sach/the-lan', () => ({ DsTheLan: () => null }))
 const { lanProps } = vi.hoisted(() => ({ lanProps: [] as { t: { ticket_code: string }; serial?: string }[] }))
 vi.mock('@/app/ticket/_danh-sach/the-tab', () => ({

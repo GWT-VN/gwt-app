@@ -72,7 +72,8 @@ export type PropsKanbanBoard = {
   cot: readonly CotKanban[]
   the: readonly TheKanban[]
   /**
-   * Thẻ đổi cột (kéo thả, menu "Chuyển sang…", hoặc Hoàn tác). Trả Promise được; ném lỗi / reject → toast lỗi có Thử lại.
+   * Thẻ đổi cột (kéo thả, menu "Chuyển sang…", hoặc Hoàn tác). Trả Promise được; ném lỗi / reject → toast lỗi có Thử lại;
+   * ném `DOMException` AbortError (người dùng huỷ hộp hỏi thêm) → không báo.
    * Bảng KHÔNG tự dời thẻ: bên gọi cập nhật `the`.
    */
   onChuyen: (id: string, cotMoi: string, lyDo?: string) => unknown
@@ -168,6 +169,19 @@ export function KanbanBoard({ cot, the, onChuyen, onMo, menuThe, lyDo = LY_DO_CH
     try {
       await onChuyen(t.id, c.id, ly)
     } catch (e) {
+      // AbortError = người dùng huỷ hộp hỏi thêm của bên gọi (vd đóng ticket) → thẻ về cột cũ, focus theo thẻ (phần tử mở
+      // hộp đã bị gỡ khi thẻ đổi cột), không báo lỗi.
+      // Thẻ có thể đã về cột cũ trước lúc này (bên gọi bỏ bản lạc quan rồi mới ném) → focus ngay; chưa về → chờ effect theo `the`.
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        const el = bangRef.current?.querySelector<HTMLElement>(
+          `[data-cot-id="${CSS.escape(cu.cot)}"] [data-the-id="${CSS.escape(t.id)}"]`,
+        )
+        if (el) {
+          theoThe.current = null
+          el.focus({ preventScroll: true })
+        } else theoThe.current = { id: t.id, cot: cu.cot }
+        return
+      }
       theoThe.current = null
       thongBao.loi(`${t.ten}: chưa chuyển được sang ${c.nhan} — ${chuLoi(e)}`, { thuLai: () => void ghi(t, c, ly, false) })
       return

@@ -64,7 +64,8 @@ const Loi = ({ chu }: { chu: string }) => <EmptyState size="sm" tieuDe="Chưa đ
  */
 /** `serial` = đang nằm trong thẻ MỘT máy (hồ sơ khách) → lần thêm mới gắn máy đó; không có (Xem nhanh) → server lấy máy lần gần nhất. */
 export function LanLoiThat({ t, serial }: { t: Ticket; serial?: string }) {
-  const kq = useDoc(t.ticket_code, () => docLanLoi(t.ticket_code))
+  // Khoá kèm `state`: đóng ticket (hộp đóng ghi xử lý + đóng luôn lần còn mở) / mở lại → đọc lại lần lỗi theo DB.
+  const kq = useDoc(`${t.ticket_code}#${t.state}`, () => docLanLoi(t.ticket_code))
   if (!kq) return <DangTai />
   // Ngày lần 1 = ngày tạo ticket theo giờ VN (ticket tạo 0–7h VN không lùi về hôm trước).
   const lan1: LanThe = { so: 1, ngay: ngayVNHomNay(new Date(t.created_at)), khach: t.description, xuLy: t.last_note, vatTu: [] }

@@ -31,6 +31,7 @@ import { CaiDatHienThi, DataViewToolbar, TrangDuLieu, type CaiDatRef, type DangX
 import { EmptyState } from '@/components/ui/empty-state'
 import { OSuaChon, OSuaNguoi, type MucTrangThai } from '@/components/ui/inline-edit'
 import { ChipTT, mucCuaTicket, OTrangThai } from '@/components/ticket/TrangThaiTicket'
+import { useHopDong } from '@/components/ticket/HopDongTicket'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import { MUC_TT_CU, mucTrangThai, tuyChonLocTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
@@ -446,6 +447,8 @@ export function TicketF({
   const dat = useDatUrl()
   const [sua, setSua] = useState<Record<string, Sua>>({})
   const [kbTam, setKbTam] = useState<Record<string, string | null>>({})
+  // Kéo thẻ sang cột option nhóm Done khi còn lần lỗi chưa ghi xử lý → hộp đóng ticket; Huỷ → thẻ về cột cũ (AbortError).
+  const { moHop, hop: hopDong } = useHopDong()
   const c = useCotBang(COT, { url: true })
   // Tách sẵn: luật react-hooks/refs coi cả `c` là ref nếu `c.refBang` gắn thẳng vào `ref=`.
   const { refBang } = c
@@ -559,8 +562,8 @@ export function TicketF({
     const gt = cot === KHONG_GT ? null : cot
     if (nhomTheo === 'loai' && !gt) throw new Error('Loại không được để trống')
     const ten = cotNhom.find((x) => x.id === cot && gt)?.nhan ?? null
-    // md: cột Trạng thái = option → nhóm của option thành state (lạc quan), lưu doiTrangThai.
-    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds) : null
+    // md: cột Trạng thái = option → nhóm của option thành state (lạc quan), lưu doiTrangThai (vào Done qua kiểm xử lý).
+    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds, moHop) : null
     const moi: Sua =
       keo
         ? keo.moi
@@ -873,6 +876,7 @@ export function TicketF({
               chieu: sp.get('chieu') ?? '',
             }}
           >
+            {hopDong}
             {dangXem === 'kanban' ? (
               <KanbanBoard
                 cot={cotKb}

@@ -26,6 +26,8 @@ import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
 import { docNguoiTicket } from '@/app/ticket/nguoi-actions'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { DauTicket } from '@/components/ticket/DauTicket'
+import { GoiYDongTicket } from '@/components/ticket/HopDongTicket'
+import { goiYDong } from '@/lib/tuy-bien/trang-thai'
 import { TicketList } from '@/components/TicketList'
 import { tomTatNhatKy } from '@/components/ticket/KhoiThuGon'
 import { ChuaCoSerial } from '@/components/ticket/ChuaCoSerial'
@@ -151,6 +153,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             ttDs={ttDs} ttHienTai={t.trang_thai ?? null}
           />
 
+          {/* Ticket không tự đóng (spec quyết định 9): mọi lần lỗi đã xử lý → gợi ý đóng, đóng vẫn qua kiểm xử lý. */}
+          {md && ttDs && quyen.sua && goiYDong(lanMd, t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
           {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}
           {t.may_khong_trong_he_thong && (
             <Alert color="danger">

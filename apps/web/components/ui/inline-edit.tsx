@@ -81,7 +81,8 @@ import { laChiNgay, MUI_VN, tachIso } from '@/lib/gio'
  * - Chặn nổi bọt lên dòng: bấm ô / mục menu (portal vẫn nổi bọt theo cây React) và Enter/Space không tới `onClick` /
  *   `onKeyDown` của dòng → không mở bản ghi.
  * - Lưu lạc quan: ô hiện giá trị mới ngay, gọi `onLuu(moi)`; xong → `thongBao.xong("<mã>: <trường> → <giá trị>")` có
- *   Hoàn tác (gọi `onLuu(cũ)`, ô về giá trị cũ); `onLuu` ném lỗi / reject → ô trả giá trị cũ + `thongBao.loi` có Thử lại.
+ *   Hoàn tác (gọi `onLuu(cũ)`, ô về giá trị cũ); `onLuu` ném lỗi / reject → ô trả giá trị cũ + `thongBao.loi` có Thử lại;
+ *   ném `DOMException` AbortError (người dùng huỷ hộp hỏi thêm) → ô trả giá trị cũ, không báo.
  *   `value` từ ngoài đổi (dữ liệu tải lại) → ô theo `value` mới.
  * - Menu/pop: portal vùng DS (z 90), bám ô, thiếu chỗ thì lật (Radix Popper, chừa mép 8), không bị vùng cuộn ngang của
  *   bảng cắt; cuộn → pop bám theo ô (Radix autoUpdate). Esc / bấm ngoài đóng, focus về ô.
@@ -91,6 +92,8 @@ type Luu<T> = (moi: T) => unknown
 
 const bang = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const chuLoi = (e: unknown) => (e instanceof Error && e.message ? e.message : 'lỗi không rõ')
+/** `onLuu` ném `DOMException` AbortError = người dùng huỷ (vd hộp hỏi thêm bấm Huỷ) → ô về giá trị cũ, không báo lỗi. */
+const daHuy = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
 /**
  * Giá trị đang hiện của ô + `luu(moi)` lạc quan. `xong(v)` = câu toast khi lưu xong; `truong` vào câu lỗi.
@@ -120,6 +123,7 @@ function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong
       await onLuu(moi)
     } catch (e) {
       setGt(cu)
+      if (daHuy(e)) return
       thongBao.loi(`${ma}: chưa lưu được ${truong} — ${chuLoi(e)}`, { thuLai: () => void ghi(moi, cu, chu) })
       return
     }

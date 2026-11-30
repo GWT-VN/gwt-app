@@ -5,6 +5,7 @@
 // st: 3 trạng thái cũ (MUC_TT_CU, lưu updateTicket state) y như trước.
 import type { Ticket } from '@/app/actions'
 import { luuTicket, luuTrangThai } from '@/app/ticket/_danh-sach/luu-ticket'
+import { useHopDong } from '@/components/ticket/HopDongTicket'
 import { ChipTrangThai, OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
 import { mauBadge } from '@/lib/tuy-bien/mau'
 import { MUC_TT_CU, mucTrangThai, trangThaiHieuLuc, type OptionTT } from '@/lib/tuy-bien/trang-thai'
@@ -27,8 +28,10 @@ export function ChipTT({ t, ds, className }: { t: Pick<Ticket, 'state' | 'trang_
   )
 }
 
-/** Ô sửa trạng thái: md (`ds`) → option chia 3 nhóm, lưu `luuTrangThai`; st → 3 trạng thái cũ, lưu `luuTicket`. */
+/** Ô sửa trạng thái: md (`ds`) → option chia 3 nhóm, lưu `luuTrangThai` (vào nhóm Done thiếu xử lý → hộp đóng ticket);
+ *  st → 3 trạng thái cũ, lưu `luuTicket`. */
 export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | null }) {
+  const { moHop, hop } = useHopDong()
   if (!ds)
     return (
       <OSuaTrangThai
@@ -40,7 +43,15 @@ export function OTrangThai({ t, ds }: { t: TTicket; ds?: readonly OptionTT[] | n
     )
   const o = trangThaiHieuLuc(t.state, t.trang_thai?.id ?? null, ds)
   // 2 tầng (CEO 30/11): nhóm → loại.
+  const luu = (id: string) => {
+    const chon = ds.find((x) => x.id === id)
+    if (!chon) throw new Error('Trạng thái không hợp lệ.')
+    return luuTrangThai(t.ticket_code, chon, moHop)
+  }
   return (
-    <OSuaTrangThai haiTang ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v) => luuTrangThai(t.ticket_code, v.tt)} />
+    <>
+      <OSuaTrangThai haiTang ma={t.ticket_code} value={{ tt: o.id }} muc={mucTrangThai(ds)} onLuu={(v) => luu(v.tt)} />
+      {hop}
+    </>
   )
 }

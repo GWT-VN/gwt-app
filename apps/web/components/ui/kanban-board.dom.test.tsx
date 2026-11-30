@@ -342,6 +342,25 @@ describe('Hoàn tác + lỗi', () => {
     await waitFor(() => expect(loi).toHaveBeenCalledWith('TK-D1: chưa chuyển được sang Đóng — mất mạng', expect.objectContaining({ thuLai: expect.any(Function) })))
     expect(xong).not.toHaveBeenCalled()
   })
+
+  test('onChuyen ném AbortError (bên gọi: người dùng huỷ hộp hỏi thêm) → không toast lỗi, không báo xong', async () => {
+    const user = userEvent.setup()
+    loi.mockClear()
+    xong.mockClear()
+    let huy!: (e: unknown) => void
+    const onChuyen = vi.fn(() => new Promise((_, rej) => (huy = rej)))
+    render(
+      <DsRoot>
+        <KanbanBoard cot={COT} the={THE} onChuyen={onChuyen} onMo={() => {}} />
+      </DsRoot>,
+    )
+    fireEvent.contextMenu(the('TK-D1'), { clientX: 40, clientY: 60 })
+    await user.click(await screen.findByRole('menuitem', { name: 'Đóng' }))
+    await waitFor(() => expect(onChuyen).toHaveBeenCalled())
+    await act(async () => huy(new DOMException('huỷ', 'AbortError')))
+    expect(loi).not.toHaveBeenCalled()
+    expect(xong).not.toHaveBeenCalled()
+  })
 })
 
 // ── Học hành vi Twenty (26/11, docs/rework/2026-11-26-f-hoc-hanh-vi-twenty.md mục F + G) ─────────────────────────────

@@ -2,7 +2,10 @@ import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/app/actions', () => ({ updateTicket: vi.fn(async () => ({ ok: true })) }))
 vi.mock('@/app/ticket/loi-actions', () => ({}))
-vi.mock('@/app/ticket/trang-thai-actions', () => ({ doiTrangThai: vi.fn(async () => ({ ok: true })) }))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({
+  doiTrangThai: vi.fn(async () => ({ ok: true })),
+  lanThieuXuLy: vi.fn(async () => [{ id: 'r2', lan: 2, khachBao: null }]),
+}))
 
 import { updateTicket } from '@/app/actions'
 import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
@@ -22,6 +25,17 @@ describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', ()
   })
   test('cột không phải option → null (đường cũ)', () => {
     expect(keoTrangThai('TK-1', 'Open', ds)).toBeNull()
+  })
+  test('sang cột Done khi còn lần thiếu xử lý → mở hộp; Huỷ → ném AbortError (thẻ về cột cũ, không báo), không đổi trạng thái', async () => {
+    vi.mocked(doiTrangThai).mockClear()
+    const moHop = vi.fn(async () => false)
+    const e = await keoTrangThai('TK-1', 'doi-may', ds, moHop)!.luu().catch((x: unknown) => x)
+    expect(moHop).toHaveBeenCalledWith('TK-1', ds[1], [{ id: 'r2', lan: 2, khachBao: null }])
+    expect(e instanceof DOMException && e.name === 'AbortError').toBe(true)
+    expect(doiTrangThai).not.toHaveBeenCalled()
+    moHop.mockResolvedValueOnce(true)
+    await keoTrangThai('TK-1', 'doi-may', ds, moHop)!.luu()
+    expect(doiTrangThai).not.toHaveBeenCalled() // hộp tự ghi + đóng
   })
   test('lỗi lưu → ném để thẻ về cột cũ', async () => {
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'Trạng thái không dùng được' })

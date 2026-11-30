@@ -153,6 +153,24 @@ test('lỗi khi lưu: ô trả giá trị cũ + thongBao.loi có Thử lại; kh
   expect(xong).not.toHaveBeenCalled()
 })
 
+test('onLuu ném AbortError (người dùng huỷ hộp hỏi thêm): ô trả giá trị cũ, không báo lỗi / xong', async () => {
+  const user = userEvent.setup()
+  let huy!: (e: unknown) => void
+  const onLuu = vi.fn(() => new Promise((_, rej) => (huy = rej)))
+  render(
+    <Dong>
+      <OSuaNhan ma="TK-1" truong="ưu tiên" value="P1" muc={UU} onLuu={onLuu} />
+    </Dong>,
+  )
+  const o = nut('Sửa ưu tiên TK-1')
+  await user.click(o)
+  await user.click(await screen.findByRole('menuitemradio', { name: 'Cao' }))
+  await act(async () => huy(new DOMException('huỷ', 'AbortError')))
+  expect(o.textContent).toBe('Gấp')
+  expect(loi).not.toHaveBeenCalled()
+  expect(xong).not.toHaveBeenCalled()
+})
+
 test('giá trị từ ngoài đổi (dữ liệu tải lại) → ô theo giá trị mới', () => {
   const { rerender } = render(
     <Dong>
