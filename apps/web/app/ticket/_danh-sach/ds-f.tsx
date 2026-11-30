@@ -58,7 +58,6 @@ import {
   COT_F,
   docViewF,
   dongDau,
-  dsDong,
   KHAN_CO,
   KHAN_KHONG,
   loiHopVoiMay,
@@ -126,7 +125,7 @@ const CHU_CAP = 'font-medium text-muted-foreground'
 
 /**
  * Dòng máy khác của ticket ở cột Máy / Loại lỗi: ô CHỈ hiện dòng đầu, không còn "+N" (CEO 30/11 — mọi bảng); đủ danh
- * sách ở title của ô (`dsDong`) + sr-only ở đây cho trình đọc màn hình.
+ * sách ở title của ô (`du` của sổ) + sr-only ở đây cho trình đọc màn hình.
  */
 function ThemDong({ t }: { t: Ticket }) {
   const khac = soDongThem(t) ? t.dong_may!.slice(1).map((d) => d.nhan) : []
@@ -219,7 +218,7 @@ const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
     const ds = sua && t.customer_id ? sua.mayKhach[t.customer_id] : undefined
     const dangChon = dongDau(t)?.serial ?? t.serial
     return (
-      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t)}>
+      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={F('may').du?.(t)}>
         {sua && ds?.length ? (
           <span className={cn('contents', CHU_CAP)}>
             <OSuaChon
