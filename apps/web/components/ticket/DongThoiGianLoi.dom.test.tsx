@@ -80,6 +80,13 @@ test('lần mới nhất mở, lần cũ gập + "Hiện 2 lần cũ hơn"; nhã
   for (const chu of ['Chờ xử lý', 'Đang xử lý', 'Đã xử lý', 'Không lỗi']) expect(container.textContent).not.toContain(chu)
 })
 
+test('đọc từ trên xuống (CEO 30/11): ô "Thêm mốc" nằm SAU mốc mới nhất của lần, không ở đầu lần', () => {
+  ve()
+  const ds = within(screen.getByRole('list', { name: 'Mốc trao đổi lần 3' })).getAllByRole('listitem')
+  const nut = screen.getByRole('button', { name: 'Thêm mốc vào Lần 3' })
+  expect(ds.at(-1)!.compareDocumentPosition(nut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
 test('thêm mốc: mở ô (Ai = Khách sẵn), gửi → themMoc(lần mới nhất, khach_bao, khach, không người); mốc mới lên dòng, ô vẫn mở; Esc gập', async () => {
   ve()
   fireEvent.click(screen.getByRole('button', { name: 'Thêm mốc vào Lần 3' }))

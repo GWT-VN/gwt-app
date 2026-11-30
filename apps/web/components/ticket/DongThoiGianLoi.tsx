@@ -3,8 +3,8 @@
 /**
  * Dòng thời gian lần lỗi (phương án A CEO duyệt 30/11, prototype /prototype/dong-thoi-gian-loi?variant=a — commit 15e6dea):
  * trục = TỪNG LẦN, mới nhất trên cùng ("Lần N", không ngày), lần cũ gập ("Hiện N lần cũ hơn"); dưới mỗi lần các mốc
- * "người · việc · ngày giờ" cũ → mới (khách = chip info "Khách", nội bộ = tên + chip CSKH/KT). Ô thêm mốc ở đầu lần mới
- * nhất + "Bắt đầu Lần N+1". Việc tiếp chưa xong ghim trên cùng, tick xong → vào dòng. KHÔNG có trạng thái nhỏ từng lần
+ * "người · việc · ngày giờ" cũ → mới (khách = chip info "Khách", nội bộ = tên + chip CSKH/KT). Ô thêm mốc ở CUỐI lần mới
+ * nhất, sau mốc mới nhất (CEO 30/11 "đọc từ trên xuống") + "Bắt đầu Lần N+1". Việc tiếp chưa xong ghim trên cùng, tick xong → vào dòng. KHÔNG có trạng thái nhỏ từng lần
  * (CEO 30/11 "chỉ trạng thái chung của ticket"). Dữ liệu cũ (customer_said / handling) = 2 mốc gộp, nhãn "Dữ liệu cũ".
  * Chỉ nguồn MD (customer_care.report_entries); ST vẫn dùng DsTheLan.
  */
@@ -309,7 +309,6 @@ export function DongThoiGianLoi({
           return (
             <TimelineItem key={l.so} nhom ai={`Lần ${l.so}`} loai={ds.some(laGop) && <BadgeGop />} icon={<span>{l.so}</span>}>
               <div data-lan={l.so} className="flex flex-col gap-3 border-none border-current">
-                {i === 0 && <ThemMoc key={l.so} so={l.so} nguoi={nguoi} them={them} lanMoi={lanMoi} />}
                 {ds.length ? (
                   <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={`Mốc trao đổi lần ${l.so}`}>
                     {ds.map((x) => (
@@ -322,6 +321,8 @@ export function DongThoiGianLoi({
                 ) : (
                   <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào.</p>
                 )}
+                {/* CEO 30/11 "đọc từ trên xuống": ô thêm mốc ở CUỐI lần mới nhất, sau mốc mới nhất (như ô trả lời hội thoại). */}
+                {i === 0 && <ThemMoc key={l.so} so={l.so} nguoi={nguoi} them={them} lanMoi={lanMoi} />}
               </div>
             </TimelineItem>
           )
