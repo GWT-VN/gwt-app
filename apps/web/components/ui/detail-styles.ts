@@ -171,6 +171,8 @@ export const timelineBody = [
   '[box-shadow:inset_0_0_0_1px_var(--alpha-08)] [overflow-wrap:anywhere] whitespace-pre-line',
 ].join(' ')
 export const timelineFiles = `${kv} col-start-2 mt-1.5 flex flex-wrap gap-1.5`
+/** Thân mục `nhom` (GWT 30/11): cột 2, cách dòng đầu 8, không khung — chứa danh sách mục con của nhóm. */
+export const timelineGroup = `${kv} col-start-2 mt-2 min-w-0`
 /** Hàng "Hiện N hoạt động cũ hơn": chữ nút thẳng mép nhãn ngày = mép avatar (lề âm = đệm nút sm; CEO 27/11). */
 export const timelineMore = `${kv} -mt-1 mb-3 -ml-(--control-gutter-sm) list-none`
 

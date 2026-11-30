@@ -1,8 +1,10 @@
 'use client'
 
-// PROTOTYPE vứt đi — dòng thời gian lần lỗi: A theo từng lần · B một dòng liền · C hai giọng. State chỉ trong bộ nhớ.
-import { useState, type FormEvent } from 'react'
-import { Archive, CaretDown, CheckCircle, PushPin, User } from '@phosphor-icons/react/ssr'
+// PROTOTYPE vứt đi — dòng thời gian lần lỗi: A trục = các lần · B một dòng liền · C hai giọng. State chỉ trong bộ nhớ.
+// Thứ tự (CEO 30/11): lần MỚI → CŨ theo trục (Lần 5 trên … Lần 1 dưới, lần cũ gập ở đáy); TRONG một lần mốc xếp cũ → mới
+// (đọc như hội thoại — ruling của điều phối, CEO lật được). Cột phải = thẻ Khách y hồ sơ khách (HoSoKhach).
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Archive, CaretDown, CheckCircle, Plus, PushPin, User } from '@phosphor-icons/react/ssr'
 import { ThanhPhuongAn } from '@/app/prototype/_chung/ThanhPhuongAn'
 import { isoNgay } from '@/bang/ngay'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
@@ -12,167 +14,203 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox, ChoiceLabel } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Composer } from '@/components/ui/composer'
 import { DatePicker } from '@/components/ui/date-picker'
-import { timelineList } from '@/components/ui/detail-styles'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { timelineBody, timelineHead, timelineList, timelineMore } from '@/components/ui/detail-styles'
+import { nutThem } from '@/components/ui/inline-edit-styles'
 import { Message, MessageContent, MessageGroup, MessageHeader } from '@/components/ui/message'
+import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { thongBao } from '@/components/ui/sonner'
-import { Textarea } from '@/components/ui/textarea'
-import { Timeline, TimelineDay, TimelineItem, type MucTimeline } from '@/components/ui/timeline'
-import { duLieuDau, lyDoChuaDong, mocCuaLan, NGUOI, tenNguoi, VAI, viecMo, type DuLieu, type Moc } from './du-lieu'
+import { TheGap } from '@/components/ui/the-gap'
+import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
+import { cn } from '@/lib/utils'
+import { duLieuDau, KHACH_DEMO, lanMoiTruoc, lyDoChuaDong, mocCuaLan, NGUOI, tenNguoi, VAI, viecMo, type DuLieu, type Moc } from './du-lieu'
 
 const PA = [
-  { ma: 'a', ten: 'Theo từng lần' },
+  { ma: 'a', ten: 'Trục = các lần' },
   { ma: 'b', ten: 'Một dòng liền' },
   { ma: 'c', ten: 'Hai giọng (hội thoại)' },
 ]
 const CACH: Record<string, string> = {
-  a: 'Mỗi lần lỗi là một mục có tiêu đề, trong đó là dòng thời gian; lần mới nhất ở dưới, lần cũ gập lại — bấm "Hiện 1 lần cũ hơn".',
-  b: 'Cả ticket là một dòng thời gian liền; giữa hai lần lỗi chỉ có vạch mảnh "Lần 2".',
+  a: 'Mỗi chấm trên trục là MỘT lần lỗi (Lần 5 trên cùng … lần cũ gập ở đáy, bấm "Hiện 4 lần cũ hơn"); các mốc trao đổi nằm dưới lần, mỗi mốc có ngày giờ riêng.',
+  b: 'Cả ticket là một dòng thời gian liền (mỗi mốc một chấm); giữa hai lần chỉ có vạch mảnh "Lần 4".',
   c: 'Khách bên trái (bong bóng xám), CSKH/KT bên phải (bong bóng đậm) — như đọc tin nhắn.',
 }
 
-// ponytail: giờ VN = UTC+7 cố định (như Timeline DS). vi-VN của Intl ra "13-11" nên tự ghép dd/MM.
+// ponytail: giờ VN = UTC+7 cố định (như Timeline DS). vi-VN của Intl ra "13-11" nên tự ghép dd/MM; khác năm nay → dd/MM/yy.
 const vn = (luc: string) => new Date(Date.parse(luc) + 7 * 3600e3).toISOString()
-const ngayNgan = (luc: string) => `${vn(luc).slice(8, 10)}/${vn(luc).slice(5, 7)}`
-const ngayGio = (luc: string) => `${ngayNgan(luc)} ${vn(luc).slice(11, 16)}`
+const ngayGio = (luc: string) => {
+  const s = vn(luc)
+  const nam = s.slice(0, 4) === String(new Date().getFullYear()) ? '' : `/${s.slice(2, 4)}`
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}${nam} ${s.slice(11, 16)}`
+}
 const thuNgay = (luc: string) =>
   new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(luc))
 const ngayVN = (luc: string) => vn(luc).slice(0, 10)
-const dsLan = (d: DuLieu) => Array.from({ length: d.soLan }, (_, i) => i + 1)
 const laGop = (d: DuLieu, lan: number) => d.moc.some((x) => x.lan === lan && x.kieu === 'gop')
+const lucMoc = (x: Moc) => x.xongLuc ?? x.luc
 
-/** Nhãn vai: Khách = info, nội bộ = xám. */
-const NhanVai = ({ x }: { x: Moc }) => (
-  <Badge size="sm" variant="soft" color={x.vai === 'khach' ? 'info' : 'secondary'}>
-    {VAI[x.vai]}
+const BadgeGop = () => (
+  <Badge size="sm" variant="soft" color="warning">
+    Dữ liệu cũ
   </Badge>
 )
 
-/** Mốc → mục Timeline DS. Khách: mốc icon màu info; nội bộ: Avatar xám chữ cái tên. */
-function sangMuc(x: Moc): MucTimeline {
-  const luc = x.xongLuc ?? x.luc
-  if (x.kieu === 'gop')
-    return x.vai === 'khach'
-      ? { id: x.id, ai: 'Khách báo (gộp)', loai: 'dữ liệu cũ, chưa tách mốc', luc, icon: <User aria-hidden="true" />, color: 'info', noiDung: x.noiDung }
-      : { id: x.id, ai: 'Xử lý (gộp)', loai: 'dữ liệu cũ, chưa tách mốc', luc, icon: <Archive aria-hidden="true" />, noiDung: x.noiDung }
-  if (x.vai === 'khach') return { id: x.id, ai: 'Khách', loai: 'báo', luc, icon: <User aria-hidden="true" />, color: 'info', noiDung: x.noiDung }
-  const loai = (
-    <>
-      <NhanVai x={x} /> {x.kieu === 'viec' ? 'xong việc tiếp' : 'xử lý'}
-    </>
-  )
-  return x.kieu === 'viec'
-    ? { id: x.id, ai: x.ten ?? '', loai, luc, icon: <CheckCircle aria-hidden="true" />, color: 'success', noiDung: x.noiDung }
-    : { id: x.id, ai: x.ten ?? '', loai, luc, noiDung: x.noiDung }
-}
+/** Việc vừa làm, sau tên người. */
+const viecLam = (x: Moc) =>
+  x.kieu === 'gop' ? (x.vai === 'khach' ? 'báo (gộp, chưa tách mốc)' : 'gộp, chưa tách mốc') : x.kieu === 'viec' ? 'xong việc tiếp' : x.vai === 'khach' ? 'báo' : 'xử lý'
 
-function TieuDeLan({ d, lan }: { d: DuLieu; lan: number }) {
-  const dau = mocCuaLan(d, lan)[0]
+/**
+ * Dòng đầu một mốc (A): khách = chip info "Khách"; nội bộ = tên đậm + chip xám CSKH/KT; rồi việc · ngày giờ. Kiểu chữ =
+ * `timelineHead` của Timeline DS.
+ */
+function DauMoc({ x }: { x: Moc }) {
   return (
-    <h3 className="m-0 mb-3 flex flex-wrap items-center gap-2 ds-heading-xs">
-      Lần {lan}
-      {dau && <span className="ds-text-sm font-normal text-muted-foreground">từ {ngayNgan(dau.luc)}</span>}
-      {laGop(d, lan) && (
-        <Badge size="sm" variant="soft" color="warning">
-          Dữ liệu cũ
+    <div className={timelineHead}>
+      {x.vai === 'khach' ? (
+        <Badge size="sm" variant="soft" color="info">
+          Khách
         </Badge>
+      ) : x.kieu === 'gop' ? (
+        <b>Xử lý</b>
+      ) : (
+        <>
+          <b>{x.ten}</b>
+          <Badge size="sm" variant="soft" color="secondary">
+            {VAI[x.vai]}
+          </Badge>
+        </>
       )}
-    </h3>
-  )
-}
-
-const ChuaCoMoc = () => <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào — thêm ở khung bên cạnh.</p>
-
-/** A — mỗi lần một mục có tiêu đề; lần mới nhất ở dưới, lần cũ gập. */
-function PaA({ d }: { d: DuLieu }) {
-  const [moCu, setMoCu] = useState(false)
-  const lans = dsLan(d)
-  const an = moCu ? 0 : lans.length - 1
-  return (
-    <div className="flex flex-col gap-6">
-      {an > 0 && (
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => setMoCu(true)}>
-          <CaretDown />
-          Hiện {an} lần cũ hơn
-        </Button>
-      )}
-      {lans.slice(an).map((lan) => {
-        const muc = mocCuaLan(d, lan).map(sangMuc)
-        return (
-          <section key={lan} data-lan={lan}>
-            <TieuDeLan d={d} lan={lan} />
-            {muc.length ? <Timeline muc={muc} aria-label={`Lần ${lan}`} /> : <ChuaCoMoc />}
-          </section>
-        )
-      })}
+      <span>{viecLam(x)} ·</span>
+      <time dateTime={lucMoc(x)}>{ngayGio(lucMoc(x))}</time>
     </div>
   )
 }
 
-/** B — một dòng liền cả ticket, vạch mảnh giữa các lần. Ghép từ TimelineDay/TimelineItem của DS. */
-function PaB({ d }: { d: DuLieu }) {
-  const lans = dsLan(d)
+/** A — trục = các lần (mới → cũ), mốc trao đổi là danh sách con dưới mỗi lần (cũ → mới), lần cũ gập ở đáy. */
+function PaA({ d, dau }: { d: DuLieu; dau: ReactNode }) {
+  const [moCu, setMoCu] = useState(false)
+  const lans = lanMoiTruoc(d)
+  const hien = moCu ? lans : lans.slice(0, 1)
+  const an = lans.length - hien.length
   return (
-    <ol className={timelineList} aria-label="Dòng thời gian ticket">
-      {lans.flatMap((lan) => {
+    <ol className={timelineList} aria-label="Các lần lỗi">
+      {hien.map((lan, i) => {
         const ds = mocCuaLan(d, lan)
-        return [
-          <TimelineDay key={`lan-${lan}`}>
-            <span data-lan={lan} className="flex w-full items-center gap-3 border-none border-current">
-              <span className="shrink-0">Lần {lan}</span>
-              <Separator className="flex-1" />
-              {laGop(d, lan) && (
-                <Badge size="sm" variant="soft" color="warning">
-                  Dữ liệu cũ
-                </Badge>
+        return (
+          <TimelineItem key={lan} nhom ai={`Lần ${lan}`} loai={laGop(d, lan) && <BadgeGop />} icon={<span>{lan}</span>}>
+            <div data-lan={lan} className="flex flex-col gap-3 border-none border-current">
+              {i === 0 && dau}
+              {ds.length ? (
+                <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={`Mốc trao đổi lần ${lan}`}>
+                  {ds.map((x) => (
+                    <li key={x.id} data-vai={x.vai} className="border-none border-current">
+                      <DauMoc x={x} />
+                      <div className={timelineBody}>{x.noiDung}</div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào.</p>
               )}
-            </span>
-          </TimelineDay>,
-          ...(ds.length ? [] : [<TimelineDay key={`rong-${lan}`}>Chưa có mốc nào</TimelineDay>]),
-          ...ds.flatMap((x, i) => {
-            const mu = sangMuc(x)
-            const ngay = ngayVN(mu.luc)
-            return [
-              (i === 0 || ngay !== ngayVN(sangMuc(ds[i - 1]).luc)) && <TimelineDay key={`ngay-${x.id}`}>{thuNgay(mu.luc)}</TimelineDay>,
-              <TimelineItem key={x.id} ai={mu.ai} loai={mu.loai} luc={mu.luc} icon={mu.icon} color={mu.color}>
-                {mu.noiDung}
-              </TimelineItem>,
-            ]
-          }),
-        ]
+            </div>
+          </TimelineItem>
+        )
       })}
+      {an > 0 && (
+        <li className={timelineMore}>
+          <Button variant="ghost" size="sm" onClick={() => setMoCu(true)}>
+            <CaretDown />
+            Hiện {an} lần cũ hơn
+          </Button>
+        </li>
+      )}
     </ol>
   )
 }
 
+/** B — một dòng liền (mỗi mốc một chấm), lần mới ở trên, vạch mảnh giữa các lần. Ghép từ TimelineDay/TimelineItem DS. */
+function PaB({ d, dau }: { d: DuLieu; dau: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {dau}
+      <ol className={timelineList} aria-label="Dòng thời gian ticket">
+        {lanMoiTruoc(d).flatMap((lan) => {
+          const ds = mocCuaLan(d, lan)
+          return [
+            <TimelineDay key={`lan-${lan}`}>
+              <span data-lan={lan} className="flex w-full items-center gap-3 border-none border-current">
+                <span className="shrink-0">Lần {lan}</span>
+                <Separator className="flex-1" />
+                {laGop(d, lan) && <BadgeGop />}
+              </span>
+            </TimelineDay>,
+            ...(ds.length ? [] : [<TimelineDay key={`rong-${lan}`}>Chưa có mốc nào</TimelineDay>]),
+            ...ds.flatMap((x, i) => {
+              const khach = x.vai === 'khach'
+              const ngay = ngayVN(lucMoc(x))
+              return [
+                (i === 0 || ngay !== ngayVN(lucMoc(ds[i - 1]))) && <TimelineDay key={`ngay-${x.id}`}>{thuNgay(lucMoc(x))}</TimelineDay>,
+                <TimelineItem
+                  key={x.id}
+                  ai={khach ? 'Khách' : x.kieu === 'gop' ? 'Xử lý' : (x.ten ?? '')}
+                  loai={
+                    khach || x.kieu === 'gop' ? (
+                      viecLam(x)
+                    ) : (
+                      <>
+                        <Badge size="sm" variant="soft" color="secondary">
+                          {VAI[x.vai]}
+                        </Badge>{' '}
+                        {viecLam(x)}
+                      </>
+                    )
+                  }
+                  luc={lucMoc(x)}
+                  icon={khach ? <User aria-hidden="true" /> : x.kieu === 'gop' ? <Archive aria-hidden="true" /> : x.kieu === 'viec' ? <CheckCircle aria-hidden="true" /> : undefined}
+                  color={khach ? 'info' : x.kieu === 'viec' ? 'success' : undefined}
+                >
+                  {x.noiDung}
+                </TimelineItem>,
+              ]
+            }),
+          ]
+        })}
+      </ol>
+    </div>
+  )
+}
+
 /** C — hai giọng: khách trái (muted), mình phải (default — tinted ra xám vì primary DS gần đen). Một cột ở mọi khổ. */
-function PaC({ d }: { d: DuLieu }) {
+function PaC({ d, dau }: { d: DuLieu; dau: ReactNode }) {
   return (
     <div className="flex flex-col gap-6">
-      {dsLan(d).map((lan) => {
+      {dau}
+      {lanMoiTruoc(d).map((lan) => {
         const ds = mocCuaLan(d, lan)
         return (
           <section key={lan} data-lan={lan}>
-            <TieuDeLan d={d} lan={lan} />
+            <h3 className="m-0 mb-3 flex flex-wrap items-center gap-2 ds-heading-xs">
+              Lần {lan}
+              {laGop(d, lan) && <BadgeGop />}
+            </h3>
             {ds.length ? (
               <MessageGroup className="gap-4">
                 {ds.map((x) => {
                   const khach = x.vai === 'khach'
-                  const mu = sangMuc(x)
                   return (
                     <Message key={x.id} align={khach ? 'start' : 'end'} data-vai={x.vai}>
                       <Avatar aria-hidden="true" className="self-start">
-                        <AvatarFallback>{khach ? <User /> : chuCaiDau(x.ten ?? mu.ai)}</AvatarFallback>
+                        <AvatarFallback>{khach ? <User /> : x.ten ? chuCaiDau(x.ten) : <Archive />}</AvatarFallback>
                       </Avatar>
                       <MessageContent className="gap-1">
                         <MessageHeader className="flex-wrap gap-1.5">
-                          <span className="text-foreground">{x.kieu === 'gop' ? mu.ai : tenNguoi(x)}</span>
-                          {x.kieu === 'viec' && <span>xong việc tiếp</span>}
-                          <time dateTime={mu.luc} className="tabular-nums">
-                            {ngayGio(mu.luc)}
+                          <span className="text-foreground">{x.kieu === 'gop' && !khach ? 'Xử lý' : tenNguoi(x)}</span>
+                          <span>{viecLam(x)}</span>
+                          <time dateTime={lucMoc(x)} className="tabular-nums">
+                            {ngayGio(lucMoc(x))}
                           </time>
                         </MessageHeader>
                         <Bubble variant={khach ? 'muted' : 'default'} align={khach ? 'start' : 'end'}>
@@ -184,7 +222,7 @@ function PaC({ d }: { d: DuLieu }) {
                 })}
               </MessageGroup>
             ) : (
-              <ChuaCoMoc />
+              <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào.</p>
             )}
           </section>
         )
@@ -193,60 +231,95 @@ function PaC({ d }: { d: DuLieu }) {
   )
 }
 
-function FormThem({ d, them, lanMoi }: { d: DuLieu; them(m: Omit<Moc, 'id'>): void; lanMoi(): void }) {
+/**
+ * Ô thêm mốc nằm TRONG dòng thời gian, gắn với lần hiện tại: gập = hàng "+ Thêm mốc" (nút `nutThem` như DongThem DS) cạnh
+ * "Bắt đầu Lần N"; mở = Ai · Ngày · Là Việc tiếp + Composer DS (Ctrl+Enter / nút Gửi). Esc (trong khối) / Huỷ = gập,
+ * focus về nút. Thêm xong vẫn mở để ghi tiếp.
+ */
+function ThemMoc({ d, them, lanMoi }: { d: DuLieu; them(m: Omit<Moc, 'id'>): void; lanMoi(): void }) {
+  const [mo, setMo] = useState(false)
   const [nguoi, setNguoi] = useState('khach')
   const [ngay, setNgay] = useState<string | null>(() => isoNgay(new Date()))
   const [laViec, setLaViec] = useState(false)
-  const [noiDung, setNoiDung] = useState('')
+  const khoi = useRef<HTMLDivElement>(null)
+  const nut = useRef<HTMLButtonElement>(null)
   const n = NGUOI.find((x) => x.ma === nguoi)!
   const viec = laViec && n.vai !== 'khach'
-  const gui = (e: FormEvent) => {
-    e.preventDefault()
-    if (!noiDung.trim()) return
-    const gio = new Date().toTimeString().slice(0, 5)
-    them({ lan: d.soLan, vai: n.vai, ten: n.ten, luc: `${ngay ?? isoNgay(new Date())}T${gio}:00+07:00`, noiDung: noiDung.trim(), kieu: viec ? 'viec' : 'moc' })
-    setNoiDung('')
+  const daMo = useRef(false)
+  const gap = () => {
+    setMo(false)
     setLaViec(false)
   }
+  // Mở → focus ô chữ; gập (sau khi đã mở) → focus về nút "+ Thêm mốc" (nút mount lại khi gập, nên làm sau commit).
+  useEffect(() => {
+    if (mo) khoi.current?.querySelector('textarea')?.focus()
+    else if (daMo.current) nut.current?.focus()
+    daMo.current ||= mo
+  }, [mo])
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="m-0 ds-heading-xs">Thêm mốc vào Lần {d.soLan}</h2>
-      <form onSubmit={gui} className="flex flex-col gap-4" aria-label="Thêm mốc">
-        <Field>
-          <FieldLabel htmlFor="moc-ai">Ai</FieldLabel>
-          <Select value={nguoi} onValueChange={setNguoi}>
-            <SelectTrigger id="moc-ai">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {NGUOI.map((x) => (
-                <SelectItem key={x.ma} value={x.ma}>
-                  {x.nhan}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="moc-ngay">Ngày</FieldLabel>
-          <DatePicker id="moc-ngay" value={ngay} onValueChange={setNgay} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="moc-nd">Nội dung</FieldLabel>
-          <Textarea id="moc-nd" value={noiDung} onChange={(e) => setNoiDung(e.target.value)} placeholder="Khách báo gì / mình đã làm gì" />
-        </Field>
-        <ChoiceLabel nhan='Là "Việc tiếp" (ghim lên đầu, tick khi xong)'>
-          <Checkbox checked={viec} disabled={n.vai === 'khach'} onCheckedChange={(v) => setLaViec(v === true)} />
-        </ChoiceLabel>
-        <Button type="submit" disabled={!noiDung.trim()} className="self-start">
-          {viec ? 'Thêm việc tiếp' : 'Thêm mốc'}
+    <div
+      ref={khoi}
+      data-slot="them-moc"
+      className="flex flex-col gap-2 border-none border-current"
+      onKeyDown={(e) => {
+        // Pop Select / lịch portal ra ngoài khối DOM nhưng sự kiện React vẫn nổi lên đây → chỉ gập khi Esc từ trong khối.
+        if (e.key === 'Escape' && mo && e.currentTarget.contains(e.target as Node)) {
+          e.preventDefault()
+          gap()
+        }
+      }}
+    >
+      {mo && (
+        <div role="group" aria-label={`Thêm mốc vào Lần ${d.soLan}`} className="flex flex-col gap-2 border-none border-current">
+          <div className="flex flex-wrap items-center gap-2 border-none border-current">
+            <Select value={nguoi} onValueChange={setNguoi}>
+              <SelectTrigger size="sm" aria-label="Ai" className="w-auto">
+                {/* children = chữ hiện sẵn từ lần vẽ đầu (Radix chỉ điền chữ mục chọn sau khi mount). */}
+                <SelectValue>{n.nhan}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {NGUOI.map((x) => (
+                  <SelectItem key={x.ma} value={x.ma}>
+                    {x.nhan}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="w-36 border-none border-current">
+              <DatePicker aria-label="Ngày" value={ngay} onValueChange={setNgay} />
+            </div>
+            <ChoiceLabel nhan="Là Việc tiếp">
+              <Checkbox checked={viec} disabled={n.vai === 'khach'} onCheckedChange={(v) => setLaViec(v === true)} />
+            </ChoiceLabel>
+          </div>
+          <Composer
+            tep={false}
+            aria-label="Nội dung mốc"
+            placeholder={viec ? 'Việc cần làm tiếp…' : n.vai === 'khach' ? 'Khách báo gì…' : 'Đã làm gì…'}
+            onGui={(noiDung) => {
+              const gio = new Date().toTimeString().slice(0, 5)
+              them({ lan: d.soLan, vai: n.vai, ten: n.ten, luc: `${ngay ?? isoNgay(new Date())}T${gio}:00+07:00`, noiDung, kieu: viec ? 'viec' : 'moc' })
+              setLaViec(false)
+            }}
+          />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-none border-current">
+        {mo ? (
+          <Button variant="ghost" size="xs" onClick={gap}>
+            Huỷ
+          </Button>
+        ) : (
+          <Button ref={nut} variant="ghost" size="xs" className={nutThem} onClick={() => setMo(true)}>
+            <Plus />
+            Thêm mốc vào Lần {d.soLan}
+          </Button>
+        )}
+        <Button variant="ghost" size="xs" className={cn(!mo && 'ml-auto')} onClick={lanMoi}>
+          Bắt đầu Lần {d.soLan + 1}
         </Button>
-      </form>
-      <Separator />
-      <Button variant="outline" className="self-start" onClick={lanMoi}>
-        Bắt đầu Lần {d.soLan + 1}
-      </Button>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -272,13 +345,13 @@ export function TrangDongThoiGian({ variant }: { variant: 'a' | 'b' | 'c' }) {
         </div>
         <h1 className="m-0 ds-heading-lg">Dòng thời gian lần lỗi</h1>
         <p className="m-0 max-w-[72ch] ds-text-sm text-muted-foreground">
-          {CACH[variant]} Cùng dữ liệu demo cho cả 3 phương án; đổi bằng thanh dưới đáy hoặc phím ← →. Tải lại trang = về dữ liệu đầu.
+          {CACH[variant]} Cùng dữ liệu demo cho cả 3 phương án; đổi bằng thanh góc phải dưới hoặc phím ← →. Tải lại trang = về dữ liệu đầu.
         </p>
       </header>
 
       <Card className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1 border-none border-current">
-          <span className="ds-text-xs text-muted-foreground tabular-nums">TK-DEMO-0142 · Máy lọc CTS10 · Khách demo</span>
+          <span className="ds-text-xs text-muted-foreground tabular-nums">TK-DEMO-0142 · Máy lọc CTS10</span>
           <h2 className="m-0 flex flex-wrap items-center gap-2 ds-heading-sm">
             Nước có mùi nhựa
             <Badge variant="soft" color="info" data-trang-thai>
@@ -301,8 +374,21 @@ export function TrangDongThoiGian({ variant }: { variant: 'a' | 'b' | 'c' }) {
         </div>
       </Card>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
-        <section aria-label="Lịch sử lần lỗi" className="flex min-w-0 flex-col gap-4">
+      {/* Khuôn 2 cột của HoSoKhach: thẻ Khách đứng đầu DOM (khổ hẹp lên đầu), ≥ 1200 sang cột 2 và dính khi cuộn. */}
+      <div className="grid items-start gap-4 border-none border-current min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+        <div className="border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1">
+          <TheGap tieuDe="Khách" data-module="khach">
+            <PropertyList layout="stack">
+              <PropertyRow nhan="Tên">{KHACH_DEMO.ten}</PropertyRow>
+              <PropertyRow nhan="SĐT">
+                <span className="tabular-nums">{KHACH_DEMO.sdt}</span>
+              </PropertyRow>
+              <PropertyRow nhan="Tỉnh/TP">{KHACH_DEMO.tinh}</PropertyRow>
+              <PropertyRow nhan="Phụ trách">{KHACH_DEMO.phuTrach}</PropertyRow>
+            </PropertyList>
+          </TheGap>
+        </div>
+        <section aria-label="Lịch sử lần lỗi" className="flex min-w-0 flex-col gap-4 min-[1200px]:col-start-1 min-[1200px]:row-start-1">
           {viec.length > 0 && (
             <Card className="flex flex-col gap-2 bg-(--sidebar)" aria-label="Việc tiếp">
               <h3 className="m-0 flex items-center gap-1.5 ds-heading-xs">
@@ -316,11 +402,8 @@ export function TrangDongThoiGian({ variant }: { variant: 'a' | 'b' | 'c' }) {
               ))}
             </Card>
           )}
-          <View key={variant} d={d} />
-        </section>
-        <aside className="flex min-w-0 flex-col gap-4">
-          <FormThem d={d} them={them} lanMoi={lanMoi} />
-          <Collapsible>
+          <View key={variant} d={d} dau={<ThemMoc d={d} them={them} lanMoi={lanMoi} />} />
+          <Collapsible className="mt-4">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="sm">
                 <CaretDown />
@@ -330,11 +413,11 @@ export function TrangDongThoiGian({ variant }: { variant: 'a' | 'b' | 'c' }) {
             <CollapsibleContent>
               <pre data-state-json className="m-0 mt-2 max-h-96 overflow-auto ds-text-xs font-mono whitespace-pre-wrap break-all text-muted-foreground">
                 {`trangThai: ${d.trangThai}\nsoLan: ${d.soLan}\n` +
-                  d.moc.map((x) => `L${x.lan} ${x.kieu} ${tenNguoi(x)} ${x.luc.slice(5, 16)}${x.xongLuc ? ' ✓' : ''} — ${x.noiDung.slice(0, 40)}`).join('\n')}
+                  d.moc.map((x) => `L${x.lan} ${x.kieu} ${tenNguoi(x)} ${x.luc.slice(0, 16)}${x.xongLuc ? ' ✓' : ''} — ${x.noiDung.slice(0, 40)}`).join('\n')}
               </pre>
             </CollapsibleContent>
           </Collapsible>
-        </aside>
+        </section>
       </div>
 
       <ThanhPhuongAn ds={PA} hienTai={variant} />

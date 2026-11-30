@@ -11,6 +11,7 @@ import {
   timelineBody,
   timelineDay,
   timelineFiles,
+  timelineGroup,
   timelineHead,
   timelineItem,
   timelineList,
@@ -62,6 +63,8 @@ export function TimelineDay({ children }: { children: ReactNode }) {
 /**
  * Một mục: mốc (icon hoặc Avatar) · dòng đầu "<b>ai</b> loai <time>" · khung bình luận (`children`) · chip tệp.
  * Giờ là `<time datetime>`, rê lên thấy ngày giờ đủ (`title`). `tabIndex −1`: nhận focus bằng code sau "Xem thêm".
+ * `nhom` (GWT 30/11 — dòng thời gian lần lỗi: mốc trên trục = MỘT LẦN, các mục con nằm dưới): `children` đặt thẳng vào
+ * cột nội dung, KHÔNG khung bình luận (bên gọi tự xếp danh sách mục con); bỏ `luc` → không hiện giờ (ngày nằm trong `loai`).
  */
 export function TimelineItem({
   ai,
@@ -70,9 +73,10 @@ export function TimelineItem({
   icon,
   color,
   tep,
+  nhom,
   children,
-}: Omit<MucTimeline, 'id' | 'noiDung'> & { children?: ReactNode }) {
-  const vn = tachVN(luc)
+}: Omit<MucTimeline, 'id' | 'noiDung' | 'luc'> & { luc?: string; nhom?: boolean; children?: ReactNode }) {
+  const vn = luc ? tachVN(luc) : ''
   const ngay = vn.slice(0, 10)
   const gio = vn.slice(11, 16)
   return (
@@ -89,7 +93,7 @@ export function TimelineItem({
       <div className={timelineHead}>
         <b>{ai}</b>
         <span>{loai}</span>
-        {vn ? (
+        {luc === undefined ? null : vn ? (
           <time dateTime={luc} title={`${thuNgay(ngay)}/${ngay.slice(0, 4)} · ${gio}`}>
             {gio}
           </time>
@@ -98,7 +102,7 @@ export function TimelineItem({
         )}
       </div>
       {children && (
-        <div data-slot="timeline-body" className={timelineBody}>
+        <div data-slot={nhom ? 'timeline-group' : 'timeline-body'} className={nhom ? timelineGroup : timelineBody}>
           {children}
         </div>
       )}
