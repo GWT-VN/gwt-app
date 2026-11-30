@@ -3367,13 +3367,19 @@ export async function ganKenh(customerId: string, channelId: number | null) {
   await requireStaff()
   await doQuyen('he_thong.kenh')
   if (!customerId) return { ok: false as const, error: 'Thiếu khách.' }
-  const { error } = await dataClient().from('cs_customers')
+  // CSKH_NGUON=md: hồ sơ khách đọc từ Masterdata (`customers`, getCustomer) → ghi đúng chỗ đó (CEO 30/11 "nối lưu MD");
+  // channel_id = id dim_channel của Sales (MD đọc qua sales_channel, cùng id). Trigger MD tự ghi phiên bản hồ sơ.
+  const md = cskhNguon() === 'md'
+  const { data, error } = await (md ? cskhDb().from('customers') : dataClient().from('cs_customers'))
     // `channel_tu_dong: false` — có người chọn tay thì gỡ luôn nhãn "máy điền", hồ sơ rơi
     // khỏi danh sách CEO phải soát. Không gỡ thì soát xong nó vẫn nằm đó, soát mãi không hết.
     .update({ channel_id: channelId ?? null, channel_tu_dong: false, updated_at: new Date().toISOString() })
     .eq('id', customerId)
+    .select('id')
   if (error) return { ok: false as const, error: error.message }
-  await ghiAudit('gan_kenh', `khach:${customerId}`, { channel_id: channelId })
+  // Không dòng nào đổi = sai nguồn / khách đã xoá — báo lỗi thay vì "Đã lưu" mà F5 lại mất.
+  if (!data?.length) return { ok: false as const, error: 'Không tìm thấy khách để lưu kênh.' }
+  await ghiAudit('gan_kenh', `khach:${customerId}`, { channel_id: channelId, nguon: md ? 'md' : 'st' })
   revalidatePath('/kenh')
   revalidatePath(`/khach/${customerId}`)
   return { ok: true as const }
