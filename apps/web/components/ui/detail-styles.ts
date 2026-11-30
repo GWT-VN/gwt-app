@@ -26,18 +26,24 @@ export const breadcrumbItem = [
   "[[data-slot=breadcrumb-item]+&]:before:content-['/'] [[data-slot=breadcrumb-item]+&]:before:border-none",
   '[[data-slot=breadcrumb-item]+&]:before:border-current [[data-slot=breadcrumb-item]+&]:before:text-(--color-text-tertiary)',
 ].join(' ')
+/**
+ * Icon đứng trước chữ của một mục (như Notion: mỗi cấp một icon — CEO 30/11): Phosphor 16, cách chữ 6, nằm INLINE để mục
+ * cuối vẫn cắt … được (flex thì chữ trần không cắt); hạ -3px cho tâm icon trùng tâm dòng 20.
+ */
+const BC_ICON = '[&>svg]:inline [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:me-1.5 [&>svg]:align-[-3px]'
 /** `a`: màu kế thừa, không gạch chân, bo radius-sm · hover foreground · focus-visible outline 2 ring cách 2. */
 export const breadcrumbLink = [
   kv,
   'rounded-sm text-inherit no-underline hover:text-foreground',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  BC_ICON,
 ].join(' ')
 /** `BreadcrumbSeparator` (phần tử, shadcn): cùng dấu "/" màu tertiary như ::before; icon con 14px. */
 export const breadcrumbSeparator = `${kv} flex items-center text-(--color-text-tertiary) [&>svg]:size-3.5`
 /** `BreadcrumbEllipsis` (shadcn): ô 32 (control-size-md), icon 16. */
 export const breadcrumbEllipsis = `${kv} flex size-(--control-size-md) items-center justify-center [&>svg]:size-4`
 /** Mục cuối (`aria-current="page"`): foreground, tabular-nums (mã bản ghi), cắt … khi hẹp. */
-export const breadcrumbPage = `${kv} overflow-hidden text-ellipsis text-foreground tabular-nums`
+export const breadcrumbPage = `${kv} overflow-hidden text-ellipsis text-foreground tabular-nums ${BC_ICON}`
 
 /* ---------- PageHeader ---------- */
 

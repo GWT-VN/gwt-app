@@ -3,12 +3,14 @@
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
+import type { Icon } from '@phosphor-icons/react'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage } from '@/components/ui/breadcrumb'
-import { mucCuaDuong, type KhuBanDo } from '@/lib/khung/ban-do-menu'
-import { buocDi, docDauVet, type Trang } from './duong-ve'
+import type { KhuBanDo } from '@/lib/khung/ban-do-menu'
+import { buocDi, capCua, docDauVet, type Trang } from './duong-ve'
+import { ICON_KHU, ICON_MUC } from './icon-menu'
 
-type TrangTruoc = { url: string; nhan: string } | null
-const Ctx = createContext<TrangTruoc>(null)
+type Ngu = { khu: KhuBanDo[]; truoc: Trang | null; path: string }
+const Ctx = createContext<Ngu>({ khu: [], truoc: null, path: '' })
 const KHOA = 'gwt:dau-vet'
 
 /** Ghi dấu vết mỗi lần đổi url (cả ?lọc). Tách riêng + Suspense fallback null: useSearchParams không kéo cả trang về client. */
@@ -29,13 +31,12 @@ function GhiDauVet({ onDoi }: { onDoi: (t: Trang | null) => void }) {
   return null
 }
 
-/** Theo dõi trang vừa đến (sessionStorage — riêng từng tab, F5 vẫn còn); đặt trong KhungGwt. Nhãn = tên mục menu của trang đó. */
+/** Theo dõi trang vừa đến (sessionStorage — riêng từng tab, F5 vẫn còn); đặt trong KhungGwt, giữ menu để dựng đường dẫn. */
 export function TheoDoiTrangTruoc({ khu, children }: { khu: KhuBanDo[]; children: ReactNode }) {
   const path = usePathname()
   const [truoc, setTruoc] = useState<Trang | null>(null)
-  const muc = truoc && truoc.path !== path ? khu.map((k) => mucCuaDuong(truoc.path, k.menu)).find(Boolean) : undefined
   return (
-    <Ctx.Provider value={muc && truoc ? { url: truoc.url, nhan: muc.ten } : null}>
+    <Ctx.Provider value={{ khu, truoc, path }}>
       <Suspense fallback={null}>
         <GhiDauVet onDoi={setTruoc} />
       </Suspense>
@@ -44,25 +45,46 @@ export function TheoDoiTrangTruoc({ khu, children }: { khu: KhuBanDo[]; children
   )
 }
 
+function Muc({ href, icon: I, slot, children }: { href: string; icon?: Icon; slot?: string; children: ReactNode }) {
+  return (
+    <BreadcrumbItem>
+      <BreadcrumbLink asChild>
+        <Link href={href} {...(slot ? { 'data-slot': slot } : {})}>
+          {I && <I aria-hidden="true" />}
+          {children}
+        </Link>
+      </BreadcrumbLink>
+    </BreadcrumbItem>
+  )
+}
+
 /**
- * Đường dẫn đầu trang chi tiết (DS `Breadcrumb`, đặt vào `PageHeader duongDan`): "Nơi vừa đến / Bản ghi" — bấm mục đầu
- * về đúng danh sách vừa rời, giữ lọc / sắp (url cũ). Mở thẳng link, chưa có trang trước → `macDinh` (chỗ cha mặc định).
+ * Đường dẫn đầu trang chi tiết kiểu Notion (DS `Breadcrumb`, đặt vào `PageHeader duongDan`): "Khu / Nơi vừa đến / Bản ghi",
+ * mỗi cấp một icon (icon khu + icon menu, cùng nguồn với sidebar). "Nơi vừa đến" = danh sách vừa rời, bấm về đúng url cũ
+ * (giữ lọc / sắp); mở thẳng link, chưa có trang trước → `macDinh`. Trang không thuộc menu → bỏ cấp khu.
  */
-export function DuongVe({ macDinh, hienTai }: { macDinh: { nhan: string; href: string }; hienTai: ReactNode }) {
-  const truoc = useContext(Ctx)
-  const ve = truoc ?? { url: macDinh.href, nhan: macDinh.nhan }
+export function DuongVe({ macDinh, hienTai, icon: I }: { macDinh: { nhan: string; href: string }; hienTai: ReactNode; icon?: Icon }) {
+  const { khu, truoc, path } = useContext(Ctx)
+  // Trang trước không thuộc menu nào → coi như chưa có trang trước (về macDinh).
+  const capTruoc = truoc && truoc.path !== path ? capCua(truoc.path, khu) : null
+  const goc = capTruoc ?? capCua(macDinh.href, khu)
+  const url = capTruoc && truoc ? truoc.url : macDinh.href
   return (
     <Breadcrumb>
       <BreadcrumbList>
+        {goc && (
+          <Muc href={goc.khu.href} icon={ICON_KHU[goc.khu.id]}>
+            {goc.khu.ten}
+          </Muc>
+        )}
+        <Muc href={url} icon={goc ? ICON_MUC[goc.muc.iconId] : undefined} slot="duong-ve">
+          {goc?.muc.ten ?? macDinh.nhan}
+        </Muc>
         <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link href={ve.url} data-slot="duong-ve">
-              {ve.nhan}
-            </Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbItem>
-          <BreadcrumbPage>{hienTai}</BreadcrumbPage>
+          <BreadcrumbPage>
+            {I && <I aria-hidden="true" />}
+            {hienTai}
+          </BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

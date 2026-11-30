@@ -1,5 +1,18 @@
 import { expect, test } from 'vitest'
-import { buocDi, docDauVet } from './duong-ve'
+import { lapKhu } from '@/lib/khung/ban-do-menu'
+import { buocDi, capCua, docDauVet } from './duong-ve'
+
+const KHU = lapKhu({ co: () => true, chiKyThuat: false, vaoCS: true, vaoSales: true, suaDs: false })
+
+test('capCua: danh sách trong nhóm → khu CSKH (trang đầu Tổng quan) + mục, icon lấy theo nhóm', () => {
+  expect(capCua('/khach-hang', KHU)).toEqual({
+    khu: { id: 'cskh', ten: 'CSKH', href: '/tong-quan', iconId: 'cskh' },
+    muc: { ten: 'Khách hàng', href: '/khach-hang', iconId: 'khach' },
+  })
+  expect(capCua('/ticket', KHU)?.muc).toEqual({ ten: 'Ticket', href: '/ticket', iconId: '/ticket' })
+  expect(capCua('/sales/khach', KHU)?.khu.ten).toBe('Sales')
+  expect(capCua('/khong-co', KHU)).toBeNull()
+})
 
 const t = (path: string, q = '') => ({ path, url: path + q })
 

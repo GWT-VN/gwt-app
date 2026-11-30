@@ -1,5 +1,6 @@
 // Dấu vết trang trước trong app — cho đường dẫn "Nơi vừa đến / Bản ghi" ở đầu trang chi tiết (học hành vi Notion: breadcrumb
 // về chỗ cha; app mình lấy chỗ VỪA ĐẾN thật, vì một khách mở được từ Khách hàng, Ticket, Máy…). Thuần, không đụng DOM.
+import { mucCuaDuong, type IdKhu, type KhuBanDo, type MucBanDo } from '@/lib/khung/ban-do-menu'
 
 export type Trang = { path: string; url: string }
 export type DauVet = { truoc: Trang | null; hien: Trang }
@@ -20,4 +21,23 @@ export function docDauVet(raw: string | null): DauVet | null {
   } catch {
     return null
   }
+}
+
+/** Một cấp của đường dẫn: khu → mục menu. `iconId` = id dùng tra ICON_KHU / ICON_MUC (mục con thì lấy icon nhóm). */
+export type Cap = { ten: string; href: string; iconId: string }
+
+/** Khu + mục menu chứa `path` (như Notion: gốc → trang cha). Không thuộc menu nào → null. Khu `href` = trang đầu của khu. */
+export function capCua(path: string, khu: KhuBanDo[]): { khu: Cap & { id: IdKhu }; muc: Cap } | null {
+  for (const k of khu) {
+    if (k.sapCo) continue
+    const m = mucCuaDuong(path, k.menu)
+    if (!m?.href) continue
+    const nhom = k.menu.find((x) => x.con?.some((c) => c.id === m.id))
+    const dau: MucBanDo | undefined = k.menu[0]?.con?.[0] ?? k.menu[0]
+    return {
+      khu: { id: k.id, ten: k.ten, href: dau?.href ?? m.href, iconId: k.id },
+      muc: { ten: m.ten, href: m.href, iconId: nhom ? nhom.id : m.id },
+    }
+  }
+  return null
 }

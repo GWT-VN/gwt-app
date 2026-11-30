@@ -15,7 +15,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { CaretDown, Cube } from '@phosphor-icons/react/ssr'
+import { CaretDown, Cube, User } from '@phosphor-icons/react/ssr'
 import type { Ticket } from '@/app/actions'
 import { TT } from '@/app/ticket/_danh-sach/ds-f'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
@@ -167,6 +167,7 @@ export function HoSoKhach({
         duongDan={
           <DuongVe
             macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+            icon={User}
             hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
           />
         }
