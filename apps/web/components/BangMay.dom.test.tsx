@@ -68,7 +68,7 @@ test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Máy (c
     const td = within(table).getByRole('link', { name: ten }).closest('td')!
     expect(td.getAttribute('data-vai')).toBe('phu')
     expect(td.className).toContain('[font:var(--text-cot-phu)]')
-    expect(td.className).toContain('text-muted-foreground')
+    expect(td.className).toContain('text-(--color-text-cot-phu)')
   }
   // Cột chính đứng đầu (ngay sau ô chọn).
   expect(within(table).getAllByRole('columnheader').map((x) => x.textContent?.trim()).slice(1, 3)).toEqual([expect.stringMatching(/^Máy/), expect.stringMatching(/^Serial/)])
