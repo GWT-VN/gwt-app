@@ -15,7 +15,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
  *
  * Phần GWT (lệch shadcn có chủ đích):
  * - `CommandInput`: `wrapperClassName` cho hàng bọc (shadcn không cho chỉnh hàng bọc) và `children` = phần đuôi hàng sau ô gõ
- *   (vd Kbd "Esc" của CommandPalette).
+ *   (vd Kbd "Esc" của CommandPalette); `dau` = phần ĐẦU hàng sau kính lúp (chip token của ô lọc multi-select).
+ *   Bấm chỗ trống của hàng bọc (kính lúp, khe giữa chip, chữ chip — trừ button/input/a) → focus ô gõ, không đổi style
+ *   (CEO 30/11 ô token "phải lộ rõ là gõ được"). Áp cho MỌI CommandInput (combobox, palette, record-picker…): hàng bọc
+ *   chỉ chứa ô gõ nên hành vi chỉ rộng thêm vùng bấm.
  * - `CommandDialog`: tiêu đề + mô tả sr-only nằm TRONG DialogContent (shadcn đặt ngoài → chữ sr-only nằm thường trực trên
  *   trang, kể cả lúc hộp đóng); chữ mặc định tiếng Việt.
  *

@@ -107,7 +107,7 @@ export type PropsTieuDeCot<C extends CotBang = CotBang> = {
   moLoc?: {
     dang: boolean
     onMo: (neo: HTMLElement, phu?: PhuMoLoc) => void
-    /** Giá trị đang lọc → chip CHỈ chữ giá trị (CEO 30/11 "trong chip chỉ cần có chữ trạng thái thôi"), vd "Đang mở". */
+    /** Đang lọc → chữ chip = CHỈ nhãn trường (CEO 30/11 "chip chỉ cần chữ label"), vd "Trạng thái" (`chipLoc().chu`). */
     giaTri?: string
     /** Câu đầy đủ của điều kiện ("Trạng thái là Đang mở") — tooltip + trình đọc màn hình (chữ chip đã bỏ tên cột). */
     moTa?: string

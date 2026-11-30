@@ -35,10 +35,9 @@ import { boDau } from '@/bang/timkiem'
 import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { chipKhung, chipX } from './bang-styles'
-import { Badge, BadgeDot, type badgeVariants } from './badge'
+import { Badge, BadgeDot, BadgeX, type badgeVariants } from './badge'
 import { Button } from './button'
 import { Checkbox } from './checkbox'
-import { chipX as chipXTrung } from './detail-styles'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -382,6 +381,7 @@ function ChonNhieu({
   const oTim = useRef<HTMLInputElement>(null)
   const ds2 = useRef<HTMLDivElement>(null)
   const [hang] = useState(() => new Map<string, HTMLElement>())
+  const idGoiY = useId()
   const chon = nhap.giaTri
   const ten = tenGiaTri(t)
   const mau = (g: string) => t.tuyChon?.find((m) => m.giaTri === g)?.mau
@@ -447,20 +447,15 @@ function ChonNhieu({
         }}
         dau={chon.map((g) => (
           <span key={g} data-slot="token-loc" className="inline-flex min-w-0 max-w-full">
-            <Badge variant="soft" color={mau(g) ?? 'default'} className="min-w-0 pr-0.5">
+            <Badge variant="soft" color={mau(g) ?? 'default'} className="min-w-0">
               <span className="min-w-0 truncate">{ten(g)}</span>
-              <button
-                type="button"
-                data-slot="chip-x"
+              <BadgeX
                 aria-label={`Bỏ ${ten(g)}`}
-                className={cn(chipXTrung, 'ml-0 size-4 text-current')}
                 onClick={() => {
                   doi(chon.filter((x) => x !== g))
                   oTim.current?.focus()
                 }}
-              >
-                <X aria-hidden="true" />
-              </button>
+              />
             </Badge>
           </span>
         ))}
@@ -483,6 +478,11 @@ function ChonNhieu({
       <div aria-live="polite" className={ghiChu ? cs.commandEmpty : kv}>
         {ghiChu}
       </div>
+      {nhom && (
+        <span id={idGoiY} className="sr-only">
+          Nhấn mũi tên phải để chọn từng loại trong nhóm
+        </span>
+      )}
       {/* Bấm chuột vào dòng không lấy focus khỏi ô gõ (phím →/←/Backspace vẫn ở ô token). */}
       <CommandList
         label={`Giá trị ${t.ten}`}
@@ -501,8 +501,8 @@ function ChonNhieu({
                   }}
                   value={n.giaTri}
                   aria-checked={ca ? 'true' : so ? 'mixed' : 'false'}
-                  aria-haspopup="dialog"
-                  aria-expanded={mo2?.nhom === n.giaTri}
+                  // role=option không nhận aria-haspopup/expanded (ARIA) → gợi ý phím → bằng mô tả (re-review task 1).
+                  aria-describedby={idGoiY}
                   onSelect={() => bam(n.giaTri)}
                   onPointerMove={() => {
                     if (mo2?.nhom !== n.giaTri) setMo2({ nhom: n.giaTri, phim: false })
@@ -533,7 +533,7 @@ function ChonNhieu({
                 {oTick(daChon(m.giaTri))}
                 {nhan(m.giaTri, m.mau)}
                 {tu && cha(m.giaTri) && (
-                  <span className="ml-auto shrink-0 text-[12px] leading-[18px] text-muted-foreground">{cha(m.giaTri)!.nhan}</span>
+                  <span className="ml-auto shrink-0 [font:var(--text-text-xs)] text-muted-foreground">{cha(m.giaTri)!.nhan}</span>
                 )}
               </CommandItem>
             ))}

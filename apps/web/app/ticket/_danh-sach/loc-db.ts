@@ -3,7 +3,7 @@
 // "không là"/"không chứa" vẫn giữ dòng trống). `loi` không ở đây — mảng loi_codes lọc bằng phép mảng (searchTickets).
 import { TOI, type DieuKienLoc } from '@/bang/locTruong'
 import { chon, chu, ds, homNayVN, nhay, ngay } from '@/bang/locDb'
-import { laNhomTT, type NhomTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { laNhomTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { BH_F, CHUA_GIAO, KHAN_CO, KHAN_KHONG } from './truong-f'
 
 export { homNayVN }
@@ -74,41 +74,25 @@ function baoHanh(d: DieuKienLoc): string[] {
 
 /**
  * Lọc Trạng thái kiểu Notion (CSKH_NGUON=md). `tt` mang cả nhóm (Open|Done|Cancel = chọn cả nhóm, tương thích URL cũ / tab)
- * lẫn id option. Option hiệu lực = Ruling 2 → option MẶC ĐỊNH của nhóm g khớp "state = g và không đang ở option khác của
- * g"; option khác khớp đúng tập mã `maCua[id]` (trang-thai-db `docMaTheoOption` — chỉ ticket người đã chọn, tập nhỏ).
+ * lẫn id option. Option HIỆU LỰC (Ruling 2) tính trong DB: cột `status_option_id` của view MD
+ * `customization.v_tickets_with_status` (searchTickets đọc view này khi có ngữ cảnh `tt`) → URL chỉ mang id option, không
+ * mang danh sách mã ticket (re-review task 1: tập mã lớn dần → URL 414). Id không có trong `ds` bị bỏ (chặn chuỗi lạ vào .or()).
  */
-export type NguCanhTT = { ds: readonly OptionTT[]; maCua: Record<string, string[]> }
+export type NguCanhTT = { ds: readonly OptionTT[] }
 const LUON_SAI = 'ticket_code.is.null'
 
 function trangThai(d: DieuKienLoc, tt: NguCanhTT): string[] {
-  const macDinh = (o: OptionTT) => o.macDinh && !o.an
-  // Mã đang ở option không-mặc-định của nhóm g (= không còn là mặc định của g).
-  const maKhac = (g: NhomTT) => tt.ds.filter((o) => o.nhom === g && !macDinh(o)).flatMap((o) => tt.maCua[o.id] ?? [])
   const nhom = d.giaTri.filter(laNhomTT)
-  const opt = d.giaTri.flatMap((g) => tt.ds.filter((o) => o.id === g))
-  const khop = (o: OptionTT): string | null => {
-    if (macDinh(o)) {
-      const k = maKhac(o.nhom)
-      return k.length ? `and(state.eq.${o.nhom},ticket_code.not.in.${ds(k)})` : `state.eq.${o.nhom}`
-    }
-    const m = tt.maCua[o.id] ?? []
-    return m.length ? `ticket_code.in.${ds(m)}` : null
-  }
+  const ids = d.giaTri.filter((g) => tt.ds.some((o) => o.id === g))
   if (d.phep === 'la') {
-    const or = [...nhom.map((g) => `state.eq.${g}`), ...opt.map(khop).filter((x): x is string => !!x)]
+    const or = [...nhom.map((g) => `state.eq.${g}`), ...(ids.length ? [`status_option_id.in.${ds(ids)}`] : [])]
     return [or.length ? or.join(',') : LUON_SAI]
   }
   if (d.phep === 'khong-la')
     return [
       ...nhom.map((g) => `state.neq.${g}`),
-      ...opt.flatMap((o) => {
-        if (!macDinh(o)) {
-          const m = tt.maCua[o.id] ?? []
-          return m.length ? [`ticket_code.not.in.${ds(m)}`] : []
-        }
-        const k = maKhac(o.nhom)
-        return [k.length ? `state.neq.${o.nhom},ticket_code.in.${ds(k)}` : `state.neq.${o.nhom}`]
-      }),
+      // Ticket không có option hiệu lực (nhóm không còn mặc định chưa ẩn) vẫn "không là" option nào.
+      ...(ids.length ? [`status_option_id.is.null,status_option_id.not.in.${ds(ids)}`] : []),
     ]
   // state luôn có giá trị: "trống" không bao giờ khớp, "có giá trị" luôn khớp.
   if (d.phep === 'trong') return [LUON_SAI]

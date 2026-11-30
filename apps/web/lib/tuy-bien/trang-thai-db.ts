@@ -9,8 +9,6 @@ import { NHOM_TT, trangThaiHieuLuc, type NhomTT, type OptionTT } from './trang-t
 const db = () => mdClient().schema('customization')
 /** Số mã mỗi lần `in(ticket_code, …)` — giữ URL PostgREST ngắn (như dongMayTheoTickets). */
 const LO_MA = 200
-/** max-rows mặc định của PostgREST. */
-const LO_DONG = 1000
 
 type DongOption = {
   id: string; label: string; color: MauOption; status_group: NhomTT; is_default: boolean
@@ -56,27 +54,4 @@ export async function kemTrangThai<T extends { ticket_code: string; state: NhomT
     console.error('[tuy-bien] kemTrangThai lỗi — hiện nhãn nhóm như cũ', e)
     return rows
   }
-}
-
-/**
- * Lọc theo option (loc-db `NguCanhTT.maCua`): mã ticket theo từng option KHÔNG phải mặc định đang dùng. Tập này chỉ gồm ticket
- * người đã chọn trạng thái chi tiết (mặc định thì suy từ `state`) nên nhỏ; lấy theo lô 1000 dòng.
- */
-export async function docMaTheoOption(ds: readonly OptionTT[]): Promise<Record<string, string[]>> {
-  const khac = ds.filter((o) => !o.macDinh || o.an).map((o) => o.id)
-  const ra: Record<string, string[]> = {}
-  if (!khac.length) return ra
-  for (let i = 0; ; i += LO_DONG) {
-    const { data, error } = await db()
-      .from('v_ticket_status')
-      .select('ticket_code, option_id')
-      .in('option_id', khac)
-      .order('ticket_code')
-      .range(i, i + LO_DONG - 1)
-    if (error) throw new Error(`docMaTheoOption: ${error.message}`)
-    const d = (data ?? []) as { ticket_code: string; option_id: string }[]
-    for (const r of d) (ra[r.option_id] ??= []).push(r.ticket_code)
-    if (d.length < LO_DONG) break
-  }
-  return ra
 }

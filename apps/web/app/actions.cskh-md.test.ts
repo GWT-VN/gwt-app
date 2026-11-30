@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Hai DB giả: ghi lại `nguồn:schema.bảng` mỗi lần đọc; dữ liệu theo khoá đó (không có → rỗng).
 const goi: string[] = []
+/** Đối số các lần `.or(...)` (kiểm câu lọc không mang danh sách mã ticket). */
+const orGoi: string[] = []
 let duLieu: Record<string, Record<string, unknown>[]> = {}
 function bang(nguon: 'st' | 'md', schema: string, ten: string) {
   const khoa = `${nguon}:${schema}.${ten}`
@@ -11,7 +13,8 @@ function bang(nguon: 'st' | 'md', schema: string, ten: string) {
     get: (_, p: string) =>
       p === 'then' ? (res: (v: unknown) => unknown) => Promise.resolve(kq()).then(res)
         : p === 'maybeSingle' ? async () => ({ data: (duLieu[khoa] ?? [])[0] ?? null, error: null })
-          : () => b,
+          : p === 'or' ? (x: string) => (orGoi.push(x), b)
+            : () => b,
   })
   return b
 }
@@ -36,6 +39,7 @@ import { LAN_LOI_O_MD } from '@/lib/loi/lanLoi'
 
 beforeEach(() => {
   goi.length = 0
+  orGoi.length = 0
   duLieu = {}
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -57,6 +61,22 @@ describe('searchTickets theo CSKH_NGUON', () => {
     expect(goi).not.toContain('st:public.v_tickets_loi')
     expect(goi).not.toContain('st:public.v_tickets')
     expect(goi).not.toContain('st:public.ticket_may')
+  })
+
+  it('md + lọc Trạng thái theo option → đọc customization.v_tickets_with_status, câu lọc chỉ mang id option (không mã ticket)', async () => {
+    vi.stubEnv('CSKH_NGUON', 'md')
+    const opt = (id: string, status_group: string, is_default: boolean, sort_order: number) =>
+      ({ id, label: id, color: 'gray', status_group, is_default, stale_days: null, hidden_at: null, sort_order })
+    duLieu = {
+      'md:customization.field_options': [opt('o-xong', 'Done', true, 1), opt('o-doi', 'Done', false, 2)],
+      'md:customization.v_tickets_with_status': [{ ticket_code: 'TK-1', state: 'Done', created_at: '2026-11-20T02:00:00Z', khan: false }],
+    }
+    const kq = await searchTickets('', undefined, false, undefined, { locTruong: [{ truong: 'tt', phep: 'la', giaTri: ['o-xong'] }] })
+    expect(kq.rows.map((r) => r.ticket_code)).toEqual(['TK-1'])
+    expect(goi).toContain('md:customization.v_tickets_with_status')
+    expect(goi).not.toContain('md:customer_care.v_tickets')
+    expect(orGoi).toContain('status_option_id.in.("o-xong")')
+    expect(orGoi.join()).not.toMatch(/ticket_code\.(not\.)?in/)
   })
 
   it('st: như cũ — lọc mã lỗi đi v_tickets_loi của ST, không gọi MD', async () => {

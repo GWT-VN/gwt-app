@@ -219,6 +219,7 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null, dsTT 
                 <OSuaNhap>
                   <OSuaTrangThai
                     haiTang
+                    nhanId={`${id}-trang-thai`}
                     ma="ticket mới"
                     value={{ tt: state }}
                     muc={mucTrangThai(dsTT)}

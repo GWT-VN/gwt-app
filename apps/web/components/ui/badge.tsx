@@ -2,13 +2,14 @@
 import type { ComponentProps } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
-import { CaretDown } from '@phosphor-icons/react/ssr'
+import { CaretDown, X } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 
 /**
  * Badge — khung shadcn (`Badge`, `badgeVariants`, `variant` default/secondary/destructive/outline/ghost/link, `asChild`),
  * giá trị từ khối `.ui-badge*` / `.ui-dot` trong ds/nguon/bundle.css.
- * - Phần GWT thêm (R19): `variant` `soft`/`solid`, `color` (6 màu token semantic + 10 màu nhãn kiểu Notion — CEO 30/11), `size` sm/md, `BadgeDot`, `BadgeCaret`. Màu
+ * - Phần GWT thêm (R19): `variant` `soft`/`solid`, `color` (6 màu token semantic + 10 màu nhãn kiểu Notion — CEO 30/11), `size` sm/md, `BadgeDot`, `BadgeCaret`,
+ *   `BadgeX` (nút × bỏ chip, vd ô token của bộ lọc multi-select). Màu
  *   theo `color` chỉ có nghĩa với `soft` (nền nhạt + chữ theo màu) và `solid` (chỉ success/danger có màu riêng).
  * - Mặc định `variant="default"` như shadcn (nền primary đặc). Nhãn trạng thái nền nhạt của artifact → `variant="soft"`.
  * - Giá trị biến thể shadcn gán token ChatGPT: default = primary; secondary = secondary (gray-100, như Button secondary);
@@ -29,6 +30,8 @@ import { cn } from '@/lib/utils'
 const badgeVariants = cva(
   [
     'inline-flex items-center gap-1 rounded-(--radius-full) border-none border-current',
+    // Có BadgeX ở cuối → lề phải 2 để ô × tròn 16 nằm gọn trong pill (chữ giữ lề trái như badge thường).
+    'has-[>[data-slot=badge-x]]:pr-0.5',
     'font-semibold whitespace-nowrap transition-[color,box-shadow]',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>svg]:pointer-events-none',
   ],
@@ -148,4 +151,26 @@ function BadgeCaret({ className }: { className?: string }) {
   )
 }
 
-export { Badge, badgeVariants, BadgeDot, BadgeCaret }
+/**
+ * Nút × bỏ chip — con CUỐI của `<Badge>` (ô token lọc multi-select kiểu Notion, CEO 30/11). Tròn 16, icon 10 cùng màu chữ
+ * badge (currentColor); rê → nền alpha-10; focus-visible → outline ring. Bắt buộc `aria-label` ("Bỏ <giá trị>").
+ */
+function BadgeX({ className, ...props }: Omit<ComponentProps<'button'>, 'children'> & { 'aria-label': string }) {
+  return (
+    <button
+      type="button"
+      data-slot="badge-x"
+      className={cn(
+        'grid size-4 shrink-0 cursor-pointer place-content-center rounded-(--radius-full) border-none bg-transparent p-0 text-current',
+        'hover:bg-(--alpha-10) [&_svg]:size-2.5 [outline:none]',
+        'focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-(--ring)',
+        className,
+      )}
+      {...props}
+    >
+      <X weight="bold" aria-hidden="true" />
+    </button>
+  )
+}
+
+export { Badge, badgeVariants, BadgeDot, BadgeCaret, BadgeX }

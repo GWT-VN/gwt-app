@@ -19,19 +19,24 @@ export type OptionTT = {
   an: boolean
 }
 
-/** 3 trạng thái cũ (CSKH_NGUON ≠ md): id = giá trị tickets.state, mỗi cái là mặc định của nhóm mình; màu như TT của F. */
-export const TT_CU: readonly OptionTT[] = [
-  { id: 'Open', nhan: TEN_NHOM.Open, mau: 'yellow', nhom: 'Open', macDinh: true, nguongNgay: null, an: false },
-  { id: 'Done', nhan: TEN_NHOM.Done, mau: 'green', nhom: 'Done', macDinh: true, nguongNgay: null, an: false },
-  { id: 'Cancel', nhan: TEN_NHOM.Cancel, mau: 'gray', nhom: 'Cancel', macDinh: true, nguongNgay: null, an: false },
-]
-/** Mục chọn 3 trạng thái cũ (st) — giữ Y màu semantic + menu 2 nhóm "Đang mở" / "Đã đóng" như trước (st không đổi;
- *  màu nhãn kiểu Notion chỉ cho option md). */
-const MAU_CU: Record<NhomTT, MucTrangThai['color']> = { Open: 'warning', Done: 'success', Cancel: 'secondary' }
+/**
+ * Màu 3 trạng thái cũ — MỘT chỗ khai (re-review task 1): `nhan` = màu nhãn kiểu Notion (OptionTT, dùng khi md rơi về trạng
+ * thái cũ vì nhóm không còn option mặc định chưa ẩn); `semantic` = màu Badge semantic của st (Y như trước, st không đổi).
+ */
+const MAU_CU: Record<NhomTT, { nhan: MauOption; semantic: MucTrangThai['color'] }> = {
+  Open: { nhan: 'yellow', semantic: 'warning' },
+  Done: { nhan: 'green', semantic: 'success' },
+  Cancel: { nhan: 'gray', semantic: 'secondary' },
+}
+/** 3 trạng thái cũ (CSKH_NGUON ≠ md): id = giá trị tickets.state, mỗi cái là mặc định của nhóm mình. */
+export const TT_CU: readonly OptionTT[] = NHOM_TT.map((g) => ({
+  id: g, nhan: TEN_NHOM[g], mau: MAU_CU[g].nhan, nhom: g, macDinh: true, nguongNgay: null, an: false,
+}))
+/** Mục chọn 3 trạng thái cũ (st) — màu semantic + menu 2 nhóm "Đang mở" / "Đã đóng" như trước. */
 export const MUC_TT_CU: MucTrangThai[] = TT_CU.map((o) => ({
   gt: o.id,
   nhan: o.nhan,
-  color: MAU_CU[o.nhom],
+  color: MAU_CU[o.nhom].semantic,
   nhom: o.nhom === 'Open' ? 'Đang mở' : 'Đã đóng',
 }))
 

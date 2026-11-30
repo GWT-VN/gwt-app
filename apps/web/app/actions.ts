@@ -36,7 +36,7 @@ import { dieuKienMay, TRUONG_MAY } from '@/app/may/truong-may'
 import { dieuKienLoi, TRUONG_LOI } from '@/app/loi/truong-loi'
 import { dieuKienBaoTri, TRUONG_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
 import { dieuKienOrTicket, type NguCanhTT } from '@/app/ticket/_danh-sach/loc-db'
-import { docMaTheoOption, docOptionTT, kemTrangThai } from '@/lib/tuy-bien/trang-thai-db'
+import { docOptionTT, kemTrangThai } from '@/lib/tuy-bien/trang-thai-db'
 import { laNhomTT, sapTheoTrangThai, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { KHOA_COT, locCua } from '@/bang/tabView'
 import { laBangTab, TAB_VIEW, type BangTab } from '@/lib/tab-view'
@@ -2461,9 +2461,14 @@ export type Ticket = {
 /**
  * Ticket ĐỌC theo nguồn: MD = `customer_care.v_tickets` (cột = type Ticket + ten_kd + loi_codes, nên thay luôn
  * v_tickets_loi); ST như cũ (`coLoi` → v_tickets_loi). Mốc hoạt động (tickets + ticket_note) vẫn đọc ST: ghi chú còn ghi ở ST.
+ * MD + lọc Trạng thái theo option (`theoOption`) → `customization.v_tickets_with_status` (= v_tickets + status_option_id).
  */
-const veTicket = (coLoi = false) =>
-  cskhNguon() === 'md' ? cskhDb().schema('customer_care').from('v_tickets') : cskhDb().from(coLoi ? 'v_tickets_loi' : 'v_tickets')
+const veTicket = (coLoi = false, theoOption = false) =>
+  cskhNguon() !== 'md'
+    ? cskhDb().from(coLoi ? 'v_tickets_loi' : 'v_tickets')
+    : theoOption
+      ? cskhDb().schema('customization').from('v_tickets_with_status')
+      : cskhDb().schema('customer_care').from('v_tickets')
 
 /** Tuỳ chọn thêm của searchTickets cho danh sách F (/ticket). Mọi trường tuỳ chọn — caller cũ không truyền thì như cũ. */
 export type TuyChonTicketF = {
@@ -2507,13 +2512,14 @@ export async function searchTickets(
   // F: điều kiện trường `loi` (mảng mã, mã sai mẫu bị bỏ) + các trường còn lại dịch sang .or() (loc-db.ts).
   const dkLoi = tuyChon.locTruong?.find((d) => d.truong === 'loi')
   const maLoiF = (dkLoi?.giaTri ?? []).map(chuanMaLoi).filter((m) => MA_LOI.test(m))
-  // md: trạng thái kiểu Notion — lọc theo option (tt mang id option) cần option + mã theo option; sắp theo trạng thái cần
+  // md: trạng thái kiểu Notion — lọc theo option (tt mang id option) cần danh sách option (lọc ở DB qua view
+  // v_tickets_with_status, không gửi mã ticket); sắp theo trạng thái cần
   // thứ tự option (nhóm rồi sort_order). Chỉ đọc khi thật cần.
   const md = cskhNguon() === 'md'
   const dkTT = tuyChon.locTruong?.find((d) => d.truong === 'tt')
   const sapTT = md && sx.cot === 'state'
   const dsTT = md && (sapTT || dkTT?.giaTri.some((g) => !laNhomTT(g))) ? await docOptionTT() : undefined
-  const ngTT: NguCanhTT | undefined = dsTT && dkTT ? { ds: dsTT, maCua: await docMaTheoOption(dsTT) } : undefined
+  const ngTT: NguCanhTT | undefined = dsTT && dkTT ? { ds: dsTT } : undefined
   const orTruong = dieuKienOrTicket(tuyChon.locTruong ?? [], { toiId: tuyChon.toiId, tt: ngTT })
   const dungViLoi = !!maLoi || !!dkLoi
   // View v_tickets_loi chưa có / lỗi (migration chưa áp) → không vỡ trang: log server, trả rỗng cho bộ lọc này.
@@ -2523,7 +2529,7 @@ export async function searchTickets(
   }
 
   const dungTruyVan = () => {
-    let truyVan = veTicket(dungViLoi)
+    let truyVan = veTicket(dungViLoi, !!ngTT)
       .select('*', { count: 'exact', head: !!tuyChon.chiDem })
     if (maLoi) truyVan = truyVan.contains('loi_codes', [maLoi])
     if (dkLoi) {

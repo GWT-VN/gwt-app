@@ -71,7 +71,7 @@ describe('dieuKienOrTicket — Trạng thái option (md)', () => {
   const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false, an = false) =>
     ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh, nguongNgay: null, an })
   const ds = [o('moi', 'Open', true), o('cho', 'Open'), o('kt', 'Open'), o('xong', 'Done', true), o('doi', 'Done')]
-  const tt = { ds, maCua: { cho: ['TK-1', 'TK-2'], kt: ['TK-3'], doi: ['TK-9'] } }
+  const tt = { ds }
   const orTT = (q: Record<string, string>) => dieuKienOrTicket(dk(q), { tt })
 
   it('URL cũ / tab tt=Open (chọn cả nhóm) vẫn chạy — có ngữ cảnh: state.eq; không có (st): như cũ', () => {
@@ -79,19 +79,23 @@ describe('dieuKienOrTicket — Trạng thái option (md)', () => {
     expect(orTT({ tt: 'Done,Cancel' })).toEqual(['state.eq.Done,state.eq.Cancel'])
     expect(or({ tt: 'Done' })).toEqual(['state.in.("Done")'])
   })
-  it('option không mặc định → đúng tập mã đang ở option đó; option mặc định → state của nhóm trừ mã đang ở option khác', () => {
-    expect(orTT({ tt: 'cho' })).toEqual(['ticket_code.in.("TK-1","TK-2")'])
-    expect(orTT({ tt: 'moi' })).toEqual(['and(state.eq.Open,ticket_code.not.in.("TK-1","TK-2","TK-3"))'])
-    expect(orTT({ tt: 'xong,cho' })).toEqual(['and(state.eq.Done,ticket_code.not.in.("TK-9")),ticket_code.in.("TK-1","TK-2")'])
-    expect(orTT({ tt: 'Cancel,kt' })).toEqual(['state.eq.Cancel,ticket_code.in.("TK-3")'])
+  it('option (mặc định hay không) → lọc cột status_option_id của view MD theo id option; trộn nhóm + option', () => {
+    expect(orTT({ tt: 'cho' })).toEqual(['status_option_id.in.("cho")'])
+    expect(orTT({ tt: 'moi' })).toEqual(['status_option_id.in.("moi")'])
+    expect(orTT({ tt: 'xong,cho' })).toEqual(['status_option_id.in.("xong","cho")'])
+    expect(orTT({ tt: 'Cancel,kt' })).toEqual(['state.eq.Cancel,status_option_id.in.("kt")'])
   })
-  it('option chưa ai dùng / id lạ → không ticket nào khớp (không lọc nhầm ra tất cả)', () => {
-    expect(dieuKienOrTicket(dk({ tt: 'kt' }), { tt: { ds, maCua: {} } })).toEqual(['ticket_code.is.null'])
+  it('re-review: option có rất nhiều ticket → câu lọc KHÔNG mang danh sách mã ticket, độ dài chỉ theo số id option', () => {
+    const q = orTT({ tt: 'xong,doi' })
+    expect(q).toEqual(['status_option_id.in.("xong","doi")'])
+    expect(q.join()).not.toContain('ticket_code')
+  })
+  it('id lạ → không ticket nào khớp (không lọc nhầm ra tất cả)', () => {
     expect(orTT({ tt: '11111111-1111-4111-8111-111111111111' })).toEqual(['ticket_code.is.null'])
   })
-  it('không là: nhóm → state.neq; option → loại đúng tập mã; option mặc định → khác nhóm HOẶC đang ở option khác', () => {
-    expect(orTT({ tt: 'khong-la~Cancel,cho' })).toEqual(['state.neq.Cancel', 'ticket_code.not.in.("TK-1","TK-2")'])
-    expect(orTT({ tt: 'khong-la~moi' })).toEqual(['state.neq.Open,ticket_code.in.("TK-1","TK-2","TK-3")'])
+  it('không là: nhóm → state.neq; option → khác các id đó (kể cả ticket không có option hiệu lực)', () => {
+    expect(orTT({ tt: 'khong-la~Cancel,cho' })).toEqual(['state.neq.Cancel', 'status_option_id.is.null,status_option_id.not.in.("cho")'])
+    expect(orTT({ tt: 'khong-la~moi' })).toEqual(['status_option_id.is.null,status_option_id.not.in.("moi")'])
     expect(orTT({ tt: 'trong~' })).toEqual(['ticket_code.is.null'])
     expect(orTT({ tt: 'co~' })).toEqual([])
   })

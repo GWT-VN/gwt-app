@@ -28,7 +28,7 @@ const mdClient = vi.fn(() => ({ schema: () => ({ from: builder }) }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/nen-tang/db', () => ({ mdClient: () => mdClient() }))
 
-import { docMaTheoOption, docOptionTT, kemTrangThai } from './trang-thai-db'
+import { docOptionTT, kemTrangThai } from './trang-thai-db'
 
 beforeEach(() => {
   goi = []
@@ -57,12 +57,5 @@ describe('kemTrangThai', () => {
     const rows = Array.from({ length: 450 }, (_, i) => ({ ticket_code: `TK-${i}`, state: 'Open' as const }))
     await kemTrangThai(rows, await docOptionTT())
     expect(goi.filter((x) => x.bang === 'v_ticket_status').map((x) => x.in![1].length)).toEqual([200, 200, 50])
-  })
-})
-
-describe('docMaTheoOption', () => {
-  test('chỉ hỏi option KHÔNG mặc định; gom mã theo option', async () => {
-    expect(await docMaTheoOption(await docOptionTT())).toEqual({ o2: ['TK-1'] })
-    expect(goi.at(-1)?.in).toEqual(['option_id', ['o2']])
   })
 })

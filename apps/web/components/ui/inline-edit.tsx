@@ -305,6 +305,7 @@ export function OSuaTrangThai({
   lyDo = LY_DO_CHO,
   truong = 'trạng thái',
   haiTang = false,
+  nhanId,
 }: {
   ma: string
   value: GiaTriTrangThai
@@ -313,6 +314,8 @@ export function OSuaTrangThai({
   lyDo?: readonly string[]
   truong?: string
   haiTang?: boolean
+  /** Ô trong form có nhãn (`FieldLabel id`) → tên nút = nhãn + giá trị (`aria-labelledby`), thay "Sửa <trường> <mã>". */
+  nhanId?: string
 }) {
   const tim = (v: string) => muc.find((m) => m.gt === v)
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma} → ${tim(v.tt)?.nhan ?? v.tt}${v.lyDo ? ` ${v.lyDo}` : ''}`)
@@ -347,8 +350,9 @@ export function OSuaTrangThai({
             type="button"
             data-an-mui=""
             className={deO ? cn(oSua, oSuaDeO, oSuaDeOChip) : oSuaNhan}
-            aria-label={`Sửa ${truong} ${ma}`}
-            aria-describedby={id}
+            aria-label={nhanId ? undefined : `Sửa ${truong} ${ma}`}
+            aria-labelledby={nhanId ? `${nhanId} ${id}` : undefined}
+            aria-describedby={nhanId ? undefined : id}
           >
             <span id={id} className="contents">
               <ChipTrangThai muc={tim(gt.tt)} value={gt} caret />

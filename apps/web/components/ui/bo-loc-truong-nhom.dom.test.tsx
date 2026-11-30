@@ -71,6 +71,8 @@ describe('đầu pop + ô token', () => {
     expect(token(pop).map((t) => [t.textContent, t.querySelector('[data-slot="badge"]')?.getAttribute('data-color')])).toEqual([
       ['Chờ khách', 'pink'], ['Chờ kỹ thuật', 'orange'],
     ])
+    // × = BadgeX của DS (re-review: không chỉnh tay chipX).
+    expect(within(pop).getByRole('button', { name: 'Bỏ Chờ khách' }).getAttribute('data-slot')).toBe('badge-x')
     await user.click(within(pop).getByRole('button', { name: 'Bỏ Chờ khách' }))
     expect(token(pop).map((t) => t.textContent)).toEqual(['Chờ kỹ thuật'])
     await user.click(within(pop).getByRole('option', { name: /Chờ khách/ }))
@@ -156,6 +158,9 @@ describe('trạng thái 2 tầng (nhóm → loại)', () => {
     expect(onDoi).toHaveBeenLastCalledWith('tt', { truong: 'tt', phep: 'la', giaTri: ['Open'] })
     const nhomMo = () => within(pop).getByRole('option', { name: /Đang mở/ })
     expect(nhomMo().querySelector('[data-slot="checkbox"]')?.getAttribute('data-state')).toBe('checked')
+    // role=option không mang aria-haspopup/expanded (ARIA không hỗ trợ) — gợi ý phím → qua aria-describedby.
+    expect(nhomMo().hasAttribute('aria-haspopup')).toBe(false)
+    expect(document.getElementById(nhomMo().getAttribute('aria-describedby')!)?.textContent).toBe('Nhấn mũi tên phải để chọn từng loại trong nhóm')
     // Tầng 2: → trên dòng nhóm đang sáng (dòng vừa bấm).
     await user.keyboard('{ArrowRight}')
     const pop2 = await screen.findByRole('dialog', { name: 'Đang mở' })
