@@ -65,3 +65,34 @@ describe('dieuKienOrTicket — TRUONG_F → .or() của v_tickets', () => {
     expect(homNayVN(Date.parse('2026-11-25T23:30:00Z'))).toBe('2026-11-26')
   })
 })
+
+// Trạng thái kiểu Notion (CSKH_NGUON=md): `tt` mang nhóm (Open|Done|Cancel) hoặc id option.
+describe('dieuKienOrTicket — Trạng thái option (md)', () => {
+  const o = (id: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false, an = false) =>
+    ({ id, nhan: id, mau: 'gray' as const, nhom, macDinh, nguongNgay: null, an })
+  const ds = [o('moi', 'Open', true), o('cho', 'Open'), o('kt', 'Open'), o('xong', 'Done', true), o('doi', 'Done')]
+  const tt = { ds, maCua: { cho: ['TK-1', 'TK-2'], kt: ['TK-3'], doi: ['TK-9'] } }
+  const orTT = (q: Record<string, string>) => dieuKienOrTicket(dk(q), { tt })
+
+  it('URL cũ / tab tt=Open (chọn cả nhóm) vẫn chạy — có ngữ cảnh: state.eq; không có (st): như cũ', () => {
+    expect(orTT({ tt: 'Open' })).toEqual(['state.eq.Open'])
+    expect(orTT({ tt: 'Done,Cancel' })).toEqual(['state.eq.Done,state.eq.Cancel'])
+    expect(or({ tt: 'Done' })).toEqual(['state.in.("Done")'])
+  })
+  it('option không mặc định → đúng tập mã đang ở option đó; option mặc định → state của nhóm trừ mã đang ở option khác', () => {
+    expect(orTT({ tt: 'cho' })).toEqual(['ticket_code.in.("TK-1","TK-2")'])
+    expect(orTT({ tt: 'moi' })).toEqual(['and(state.eq.Open,ticket_code.not.in.("TK-1","TK-2","TK-3"))'])
+    expect(orTT({ tt: 'xong,cho' })).toEqual(['and(state.eq.Done,ticket_code.not.in.("TK-9")),ticket_code.in.("TK-1","TK-2")'])
+    expect(orTT({ tt: 'Cancel,kt' })).toEqual(['state.eq.Cancel,ticket_code.in.("TK-3")'])
+  })
+  it('option chưa ai dùng / id lạ → không ticket nào khớp (không lọc nhầm ra tất cả)', () => {
+    expect(dieuKienOrTicket(dk({ tt: 'kt' }), { tt: { ds, maCua: {} } })).toEqual(['ticket_code.is.null'])
+    expect(orTT({ tt: '11111111-1111-4111-8111-111111111111' })).toEqual(['ticket_code.is.null'])
+  })
+  it('không là: nhóm → state.neq; option → loại đúng tập mã; option mặc định → khác nhóm HOẶC đang ở option khác', () => {
+    expect(orTT({ tt: 'khong-la~Cancel,cho' })).toEqual(['state.neq.Cancel', 'ticket_code.not.in.("TK-1","TK-2")'])
+    expect(orTT({ tt: 'khong-la~moi' })).toEqual(['state.neq.Open,ticket_code.in.("TK-1","TK-2","TK-3")'])
+    expect(orTT({ tt: 'trong~' })).toEqual(['ticket_code.is.null'])
+    expect(orTT({ tt: 'co~' })).toEqual([])
+  })
+})

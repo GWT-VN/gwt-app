@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { updateTicket } from '@/app/actions'
+import { updateTicket, type Ticket } from '@/app/actions'
+import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
+import { laNhomTT, NHOM_TT, TEN_NHOM, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { datCsTheoDoi } from '@/app/ticket/dau-ticket-actions'
 import type { Staff } from '@/lib/nen-tang/nhan-su-luat'
 import { ganCsTheoDoi, ganKyThuat } from '@/app/ticket/nguoi-actions'
@@ -16,12 +18,8 @@ import { Combobox } from '@/components/ui/combobox'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { PageHeader } from '@/components/ui/page-header'
 
-const TRANG_THAI = [
-  { key: 'Open', label: 'Đang mở' },
-  { key: 'Done', label: 'Đã xong' },
-  { key: 'Cancel', label: 'Đã huỷ' },
-]
-const nhanTT = (k: string) => TRANG_THAI.find((s) => s.key === k)?.label ?? k
+// st: 3 trạng thái cũ — nhãn từ nguồn chung (lib/tuy-bien/trang-thai). md: option kiểu Notion (`ttDs`).
+const nhanTT = (k: string) => (laNhomTT(k) ? TEN_NHOM[k] : k)
 
 type KQ = { ok: true } | { ok: false; error: string }
 
@@ -34,7 +32,7 @@ type KQ = { ok: true } | { ok: false; error: string }
 export function DauTicket({
   code, loai, model, tinh, state, khan, csTheoDoi, ktId, staff,
   ngayDau, soLan, ngayCuoi, homNay, choSua, choCs, coCotMoi = true, dsCs = null, dsKt = null, ktHoSo = null, quanTri = false,
-  duongDan, meta,
+  duongDan, meta, ttDs = null, ttHienTai = null,
 }: {
   code: string; loai: string | null; model: string | null; tinh: string | null
   state: string; khan: boolean; csTheoDoi: string | null; ktId: string | null; staff: Staff[]
@@ -53,6 +51,9 @@ export function DauTicket({
   quanTri?: boolean
   duongDan?: ReactNode
   meta?: ReactNode[]
+  /** CSKH_NGUON=md: option trạng thái kiểu Notion + option hiệu lực của ticket (getTicket gắn). null → 3 trạng thái cũ. */
+  ttDs?: OptionTT[] | null
+  ttHienTai?: OptionTT | null
 }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -75,11 +76,16 @@ export function DauTicket({
     <div className="space-y-3">
       {duongDan}
       <div role="group" aria-label="Trạng thái ticket" className="flex flex-wrap items-center gap-2">
-        {choSua ? (
+        {ttDs && choSua ? (
+          // md: menu option chia 3 nhóm như ô bảng (TrangThaiTicket.tsx), lưu doiTrangThai → trang tự làm mới.
+          <OTrangThai t={{ ticket_code: code, state: state as Ticket['state'], trang_thai: ttHienTai }} ds={ttDs} />
+        ) : ttDs || ttHienTai ? (
+          <ChipTT t={{ state: state as Ticket['state'], trang_thai: ttHienTai }} ds={ttDs} />
+        ) : choSua ? (
           <div className="w-fit">
             <NativeSelect aria-label="Trạng thái" size="sm" value={state} disabled={busy}
               onChange={(e) => luu(() => updateTicket(code, { state: e.target.value }))}>
-              {TRANG_THAI.map((s) => <NativeSelectOption key={s.key} value={s.key}>{s.label}</NativeSelectOption>)}
+              {NHOM_TT.map((g) => <NativeSelectOption key={g} value={g}>{TEN_NHOM[g]}</NativeSelectOption>)}
             </NativeSelect>
           </div>
         ) : <Badge variant="soft" color={dangMo ? 'warning' : state === 'Done' ? 'success' : 'secondary'}>{nhanTT(state)}</Badge>}
@@ -138,7 +144,7 @@ export function DauTicket({
       <p className="text-sm text-muted-foreground">
         {dangMo && ngayDau
           ? <span className="font-medium text-foreground">Mở {soNgayMo(ngayDau, homNay)} ngày</span>
-          : <span className="font-medium text-foreground">{nhanTT(state)}</span>}
+          : <span className="font-medium text-foreground">{ttHienTai?.nhan ?? nhanTT(state)}</span>}
         {' · '}{soLan} lần lỗi
         {ngayCuoi && <> · lần cuối {ngayVNHienThi(ngayCuoi)}</>}
       </p>

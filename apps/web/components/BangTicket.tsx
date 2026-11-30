@@ -46,7 +46,7 @@ const COT: CotDef<Ticket>[] = [
       : <span className="text-slate-300">—</span>
   ) },
   { key: 'state', nhan: 'Trạng thái', sapXep: 'state',
-    render: (t) => <div className="flex items-center gap-1.5"><KhanBadge khan={t.khan} /><StateBadge state={t.state} /></div> },
+    render: (t) => <div className="flex items-center gap-1.5"><KhanBadge khan={t.khan} /><StateBadge state={t.state} tt={t.trang_thai} /></div> },
 ]
 const MAC_DINH = ['ticket_code', 'hoat_dong', 'created_at', 'ticket_type', 'customer', 'may', 'phu_trach', 'state']
 

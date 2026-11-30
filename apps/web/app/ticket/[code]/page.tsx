@@ -22,6 +22,7 @@ import { cskhNguon } from '@/lib/cskh/nguon'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
 import { listTepNhatKy } from '@/app/ticket/tep-actions'
 import { docThemTicket } from '@/app/ticket/dau-ticket-actions'
+import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
 import { docNguoiTicket } from '@/app/ticket/nguoi-actions'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { DauTicket } from '@/components/ticket/DauTicket'
@@ -99,10 +100,12 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     )
   }
 
-  const [lichMay, lichKhach, nguoiXem] = await Promise.all([
+  const [lichMay, lichKhach, nguoiXem, { data: ttDs }] = await Promise.all([
     docAnToan('ticketsOfSerial', () => t.serial ? ticketsOfSerial(t.serial) : Promise.resolve([]), []),
     docAnToan('ticketsOfCustomer', () => t.customer_id && quyen.xemKhach ? ticketsOfCustomer(t.customer_id) : Promise.resolve([]), []),
     quyen.xemTatCa ? Promise.resolve(null) : layNhanVien(),
+    // md: option trạng thái kiểu Notion cho ô Trạng thái đầu trang; đọc lỗi → 3 trạng thái cũ.
+    md ? docAnToan('dsTrangThai', () => dsTrangThai(), null) : Promise.resolve({ data: null }),
   ])
   const maNguoiXem = nguoiXem?.id
   const lichSu = [...new Map([...lichMay.data, ...lichKhach.data]
@@ -145,6 +148,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             ktHoSo={nguoi?.kt_ho_so ?? null} quanTri={suaDs}
             duongDan={<NutQuayLai macDinh="/ticket" />}
             meta={[may, t.source_serial, baoHanh, khach, t.province].filter(Boolean)}
+            ttDs={ttDs} ttHienTai={t.trang_thai ?? null}
           />
 
           {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}

@@ -31,8 +31,9 @@ export type DuLieuTicket = {
   nhanVien?: { gt: string; nhan: string; anMa?: boolean }[]
   /** F: máy đã lắp theo khách (customer_id) — pop chọn ô Máy. */
   mayKhach?: Record<string, MayKhach[]>
-  /** F, chỉ khi CSKH_NGUON=md: option trạng thái kiểu Notion + option hiệu lực theo mã ticket. Không có → 3 trạng thái cũ. */
-  trangThai?: { ds: OptionTT[]; cua: Record<string, string> }
+  /** F, chỉ khi CSKH_NGUON=md: option trạng thái kiểu Notion (ô, lọc, kanban, Xem nhanh). Option hiệu lực của từng ticket
+   *  nằm ở `Ticket.trang_thai` (searchTickets gắn). Không có → 3 trạng thái cũ. */
+  trangThai?: { ds: OptionTT[] }
 }
 
 /** Hành động chưa nối (bước 4 của docs/rework/2026-11-26-ticket-f-dung-that.md). */

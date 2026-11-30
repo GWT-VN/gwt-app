@@ -17,10 +17,10 @@ import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { CaretDown, Cube } from '@phosphor-icons/react/ssr'
 import type { Ticket } from '@/app/actions'
-import { TT } from '@/app/ticket/_danh-sach/ds-f'
+import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
-import { Badge, BadgeDot } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -316,7 +316,6 @@ function TheMay({
 /** Một ticket gập/mở tới các lần lỗi. `anMay` = đang nằm trong thẻ máy → không lặp tên máy. */
 function DongTicket({ t, moSan, cuoi, anMay, serial, demo }: { t: Ticket; moSan: boolean; cuoi: boolean; anMay: boolean; serial?: string; demo: boolean }) {
   const [mo, setMo] = useState(moSan)
-  const tt = TT.find((m) => m.gt === t.state)
   return (
     <Collapsible open={mo} onOpenChange={setMo} data-ticket={t.ticket_code}>
       <div className={cn('border-none border-current', !cuoi && 'border-0 border-b border-solid border-(--border)')}>
@@ -333,12 +332,8 @@ function DongTicket({ t, moSan, cuoi, anMay, serial, demo }: { t: Ticket; moSan:
               · {t.ticket_type ?? 'Ticket'}
               {!anMay && ` · ${t.product_name ?? 'chưa có máy'}`}
             </span>
-            {tt && (
-              <Badge variant="soft" color={tt.color} className="shrink-0">
-                <BadgeDot />
-                {tt.nhan}
-              </Badge>
-            )}
+            {/* md: option kiểu Notion (ticketsOfCustomer gắn trang_thai); st: 3 trạng thái cũ. */}
+            <ChipTT t={t} className="shrink-0" />
             <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
             <CaretDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform', mo && 'rotate-180')} />
           </button>

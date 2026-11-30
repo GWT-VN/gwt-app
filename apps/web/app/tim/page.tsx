@@ -124,7 +124,7 @@ export default async function TimGopPage({
                         </div>
                         <div className="flex items-center gap-1.5 flex-none">
                           <KhanBadge khan={t.khan} />
-                          <StateBadge state={t.state} />
+                          <StateBadge state={t.state} tt={t.trang_thai} />
                         </div>
                       </li>
                     ))}

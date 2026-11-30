@@ -25,13 +25,12 @@ import {
   LinkSimple,
 } from '@phosphor-icons/react/ssr'
 import type { ReactNode } from 'react'
-import type { Ticket } from '@/app/actions'
 import { TRUOC } from '@/app/ticket/[code]/_prototype/ct-gon'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { Badge, BadgeDot } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { OSuaChon, OSuaNguoi, OSuaTrangThai } from '@/components/ui/inline-edit'
+import { OSuaChon, OSuaNguoi } from '@/components/ui/inline-edit'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
@@ -40,7 +39,9 @@ import { chuaLuu, cheSdt, laDemo, mayLoi, ngayNgan, tenKhach } from './chung'
 import { LanLoiThat, NhatKyThat, TicketKhacThat, VatTuThat, ViecDaGan } from './the-tab'
 import { DsTheLan } from './the-lan'
 import { duongHoSoKhach } from '@/components/khach/HoSoKhach'
-import { ChuBaoHanh, laKhan, TT, type DongF } from './ds-f'
+import { ChuBaoHanh, laKhan, type DongF } from './ds-f'
+import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
+import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
 import type { SuaTruong } from './sua-ticket'
 
 type Luu = ((patch: SuaTruong) => Promise<void>) | null
@@ -72,20 +73,14 @@ function Truong({ icon, nhan, children }: { icon: ReactNode; nhan: string; child
 }
 
 /** Thuộc tính chính của ticket — dưới tiêu đề, TRÊN hàng tab (học Notion, CEO 27/11): Trạng thái · Phụ trách · Kỹ thuật · Loại. */
-function ThuocTinh({ t, nhanVien, loai, luu }: { t: DongF; nhanVien: NhanVien; loai: NhanVien; luu: Luu }) {
+function ThuocTinh({ t, nhanVien, loai, luu, ttDs }: { t: DongF; nhanVien: NhanVien; loai: NhanVien; luu: Luu; ttDs?: OptionTT[] }) {
   const ic = (I: typeof User) => <I aria-hidden="true" />
   return (
           <PropertyList>
             <Truong icon={ic(CircleHalf)} nhan="Trạng thái">
-              {/* Lưu DB thật (updateTicket) — lạc quan + Hoàn tác của InlineEdit; không quyền sửa → chỉ đọc. */}
-              {luu ? (
-                <OSuaTrangThai ma={t.ticket_code} value={{ tt: t.state }} muc={TT} onLuu={(v) => luu({ state: v.tt as Ticket['state'] })} />
-              ) : (
-                <Badge variant="soft" color={TT.find((m) => m.gt === t.state)?.color}>
-                  <BadgeDot />
-                  {TT.find((m) => m.gt === t.state)?.nhan}
-                </Badge>
-              )}
+              {/* Như ô bảng (TrangThaiTicket.tsx): md = option kiểu Notion, lưu doiTrangThai; st = 3 trạng thái cũ, lưu
+                  updateTicket. Lạc quan + Hoàn tác của InlineEdit; không quyền sửa → chỉ đọc. */}
+              {luu ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />}
             </Truong>
             <Truong icon={ic(User)} nhan="Phụ trách">
               {luu ? (
@@ -302,10 +297,7 @@ function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc
               </ItemDescription>
             </ItemContent>
             <ItemActions>
-              <Badge variant="soft" color={TT.find((m) => m.gt === x.state)?.color}>
-                <BadgeDot />
-                {TT.find((m) => m.gt === x.state)?.nhan}
-              </Badge>
+              <ChipTT t={x} />
             </ItemActions>
           </>
         )
@@ -350,6 +342,7 @@ export function theXemNhanhF({
   onMo,
   lanViec,
   moGanViec,
+  ttDs,
 }: {
   t: DongF
   rows: DongF[]
@@ -365,6 +358,8 @@ export function theXemNhanhF({
   /** Tăng sau mỗi lần Gắn việc → khối "Việc đã gắn" đọc lại. */
   lanViec: number
   moGanViec: () => void
+  /** md: option trạng thái kiểu Notion (ô Trạng thái); không có → 3 trạng thái cũ. */
+  ttDs?: OptionTT[]
 }): The {
   const demo = laDemo(t.ticket_code)
   const chiTiet = `/ticket/${encodeURIComponent(t.ticket_code)}${demo ? '?variant=G' : ''}`
@@ -375,7 +370,7 @@ export function theXemNhanhF({
     phu: tenKhach(t),
     // Tên khách làm tiêu đề lớn trên hàng tab (CEO 27/11, học Notion); đầu thẻ chỉ còn mã.
     tieuDe: tenKhach(t),
-    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} loai={loai} luu={luu} />,
+    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} loai={loai} luu={luu} ttDs={ttDs} />,
     tab: {
       value: tab,
       onDoi: (v) => onTab(v as TabXem),

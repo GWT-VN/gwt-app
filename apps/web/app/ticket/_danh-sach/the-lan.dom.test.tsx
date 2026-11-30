@@ -14,6 +14,7 @@ const { docLanLoi, suaLanLoiMd, themLanLoiMd } = vi.hoisted(() => ({
 vi.mock('@/app/ticket/lan-loi-md-actions', () => ({ docLanLoi, suaLanLoiMd, themLanLoiMd }))
 vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn() }))
 vi.mock('@/app/actions', () => ({}))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({ dsTrangThai: async () => [], doiTrangThai: vi.fn() }))
 vi.mock('@/app/work/actions', () => ({}))
 vi.mock('./ds-f', () => ({ TT: [] }))
 vi.mock('@/components/ui/sonner', () => ({ thongBao: { xong: vi.fn(), loi: vi.fn(), dangChay: vi.fn(), dong: vi.fn() } }))

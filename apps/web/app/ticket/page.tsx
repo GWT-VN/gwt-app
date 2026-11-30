@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { danhMucLoi, mayCuaCacKhach } from '@/app/ticket/loi-actions'
-import { dsTrangThai, trangThaiCuaTicket } from '@/app/ticket/trang-thai-actions'
+import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
+import { NHOM_TT, TEN_NHOM, trangThaiHieuLuc } from '@/lib/tuy-bien/trang-thai'
 import { cskhNguon } from '@/lib/cskh/nguon'
 import { docAnToan, THIEU_DANH_MUC } from '@/lib/loi/anToan'
 import { searchTickets, ticketTypes, khoaTatCaTicket, listBangView, listTabView, type Ticket } from '@/app/actions'
@@ -39,13 +40,17 @@ const mot = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  */
 async function duLieuF(sp: SP): Promise<DuLieuTicket> {
   const trang = Math.max(1, Number(mot(sp.trang)) || 1)
-  const [me, tabRieng, { viewChung, sua }, nhanVien] = await Promise.all([
+  const [me, tabRieng, { viewChung, sua }, nhanVien, trangThai] = await Promise.all([
     currentStaff(),
     // Tab tự tạo (bang_view 'ticket_tab'). Đọc lỗi → chỉ 4 tab cố định, không vỡ trang.
     docAnToan('listTabView', () => listTabView('ticket_tab'), []).then((r) => r.data),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], sua: ['cs.ticket.tao_sua', 'NHANVIEN'] }),
     // Người phụ trách chọn được ở ô bảng / Xem nhanh (như form Tạo ticket).
     listStaff(),
+    // CSKH_NGUON=md: option trạng thái kiểu Notion (ô, lọc, kanban). Đọc lỗi → 3 trạng thái cũ, không vỡ trang.
+    cskhNguon() === 'md'
+      ? docAnToan('dsTrangThai', () => dsTrangThai().then((ds) => ({ ds })), undefined).then((r) => r.data)
+      : Promise.resolve(undefined),
   ])
   const dev = process.env.NODE_ENV !== 'production'
   // Một bộ lọc (query) → điều kiện DB. Cột "Ngày tạo" (`cot=tao`) = created_at; chọn cột sắp → Khẩn không chen lên đầu.
@@ -70,20 +75,11 @@ async function duLieuF(sp: SP): Promise<DuLieuTicket> {
     () => mayCuaCacKhach(ketQua.rows.flatMap((r) => (r.customer_id ? [r.customer_id] : []))),
     {},
   )
-  // CSKH_NGUON=md: trạng thái kiểu Notion (option + option hiệu lực của các ticket trên trang). Đọc lỗi → 3 trạng thái cũ.
-  const { data: trangThai } =
-    cskhNguon() === 'md'
-      ? await docAnToan(
-          'trangThai',
-          async () => {
-            const [ds, cua] = await Promise.all([dsTrangThai(), trangThaiCuaTicket(ketQua.rows.map((r) => r.ticket_code))])
-            return { ds, cua }
-          },
-          undefined,
-        )
-      : { data: undefined }
-  // Demo: cùng tìm kiếm (locDemo) + bộ lọc trường (apLoc, "Tôi" = TOI_DEMO).
-  const locDemoTheo = (d: ReturnType<typeof dieuKien>) => (demo ? apLoc(locDemo({ q: d.q }), d.dk, TRUONG_F, { toi: TOI_DEMO }) : [])
+  // Demo: cùng tìm kiếm (locDemo) + bộ lọc trường (apLoc, "Tôi" = TOI_DEMO). md: ticket Demo không có ở MD → trạng thái
+  // = mặc định của nhóm (Ruling 2), gắn trước khi lọc để lọc theo option khớp như ticket thật.
+  const ganTT = (t: Ticket): Ticket => (trangThai ? { ...t, trang_thai: trangThaiHieuLuc(t.state, null, trangThai.ds) } : t)
+  const locDemoTheo = (d: ReturnType<typeof dieuKien>) =>
+    demo ? apLoc(locDemo({ q: d.q }).map(ganTT), d.dk, TRUONG_F, { toi: TOI_DEMO }) : []
   const demoHien = locDemoTheo(hien)
   let rows = [...ketQua.rows, ...demoHien]
   if (demo && hien.cot) {
@@ -188,9 +184,8 @@ export default async function TicketsPage({
 
   const tabs = [
     { key: '', label: 'Tất cả' },
-    { key: 'Open', label: 'Đang mở' },
-    { key: 'Done', label: 'Đã xong' },
-    { key: 'Cancel', label: 'Đã huỷ' },
+    // Tab màn cũ = lọc NHÓM (state); nhãn nhóm lấy từ nguồn chung.
+    ...NHOM_TT.map((g) => ({ key: g, label: TEN_NHOM[g] })),
   ]
 
   // Link bỏ RIÊNG một điều kiện, giữ nguyên điều kiện khác (kể cả cột/chiều đang sắp).

@@ -35,7 +35,9 @@ import { TRUONG_KHACH } from '@/app/khach-hang/truong-khach'
 import { dieuKienMay, TRUONG_MAY } from '@/app/may/truong-may'
 import { dieuKienLoi, TRUONG_LOI } from '@/app/loi/truong-loi'
 import { dieuKienBaoTri, TRUONG_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
-import { dieuKienOrTicket } from '@/app/ticket/_danh-sach/loc-db'
+import { dieuKienOrTicket, type NguCanhTT } from '@/app/ticket/_danh-sach/loc-db'
+import { docMaTheoOption, docOptionTT, kemTrangThai } from '@/lib/tuy-bien/trang-thai-db'
+import { laNhomTT, sapTheoTrangThai, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { KHOA_COT, locCua } from '@/bang/tabView'
 import { laBangTab, TAB_VIEW, type BangTab } from '@/lib/tab-view'
 import { homNayVN, ngay as locNgay } from '@/bang/locDb'
@@ -2447,6 +2449,8 @@ export type Ticket = {
   hoat_dong_cuoi?: string | null
   /** Chỉ có ở kết quả searchTickets: hoạt động trong 24 giờ qua -> badge "Mới". */
   moi?: boolean
+  /** CSKH_NGUON=md: trạng thái kiểu Notion hiệu lực (lib/tuy-bien/trang-thai-db `kemTrangThai`); st → không có. */
+  trang_thai?: OptionTT | null
   /** Chỉ có ở kết quả searchTickets: các dòng máy (ticket_may) — `nhan` "MÃ · lỗi" + trường tách (lib/loi/dongMay tomTatMayTicket). */
   dong_may?: {
     nhan: string; serial: string | null; chuaPhanLoai: boolean
@@ -2503,7 +2507,14 @@ export async function searchTickets(
   // F: điều kiện trường `loi` (mảng mã, mã sai mẫu bị bỏ) + các trường còn lại dịch sang .or() (loc-db.ts).
   const dkLoi = tuyChon.locTruong?.find((d) => d.truong === 'loi')
   const maLoiF = (dkLoi?.giaTri ?? []).map(chuanMaLoi).filter((m) => MA_LOI.test(m))
-  const orTruong = dieuKienOrTicket(tuyChon.locTruong ?? [], { toiId: tuyChon.toiId })
+  // md: trạng thái kiểu Notion — lọc theo option (tt mang id option) cần option + mã theo option; sắp theo trạng thái cần
+  // thứ tự option (nhóm rồi sort_order). Chỉ đọc khi thật cần.
+  const md = cskhNguon() === 'md'
+  const dkTT = tuyChon.locTruong?.find((d) => d.truong === 'tt')
+  const sapTT = md && sx.cot === 'state'
+  const dsTT = md && (sapTT || dkTT?.giaTri.some((g) => !laNhomTT(g))) ? await docOptionTT() : undefined
+  const ngTT: NguCanhTT | undefined = dsTT && dkTT ? { ds: dsTT, maCua: await docMaTheoOption(dsTT) } : undefined
+  const orTruong = dieuKienOrTicket(tuyChon.locTruong ?? [], { toiId: tuyChon.toiId, tt: ngTT })
   const dungViLoi = !!maLoi || !!dkLoi
   // View v_tickets_loi chưa có / lỗi (migration chưa áp) → không vỡ trang: log server, trả rỗng cho bộ lọc này.
   const rongVi = (e: { message: string }) => {
@@ -2603,9 +2614,10 @@ export async function searchTickets(
 
   let rows: Ticket[]
   let tong: number
-  if (sx.cot === 'hoat_dong') {
+  if (sx.cot === 'hoat_dong' || sapTT) {
     // Cột ảo: lấy HẾT dòng khớp bộ lọc (bảng vài trăm dòng), gắn mốc hoạt động, sắp,
     // rồi mới cắt trang. Khẩn vẫn lên đầu, khoá phụ ticket_code -> trang không nhảy dòng.
+    // md + sắp theo Trạng thái: thứ tự option (nhóm rồi sort_order) không có trong view → cũng lấy hết rồi sắp ở đây.
     const map = await hoatDong
     const tatCa: Ticket[] = []
     const lo = 1000
@@ -2619,7 +2631,9 @@ export async function searchTickets(
     }
     const daGan = tatCa.map(ganHoatDong(map))
     tong = daGan.length
-    rows = sapTheoHoatDong(daGan, sx.tang).slice(tu, tu + moi)
+    rows = sapTT
+      ? sapTheoTrangThai(await kemTrangThai(daGan, dsTT), dsTT!, sx.tang, tuyChon.khanTruoc !== false).slice(tu, tu + moi)
+      : sapTheoHoatDong(daGan, sx.tang).slice(tu, tu + moi)
   } else {
     // Khẩn lên đầu, rồi theo cột sắp xếp đã kiểm tra, rồi ticket_code (khoá chính,
     // duy nhất) làm khoá phụ -> .range() không nhảy/lặp dòng giữa các trang.
@@ -2644,6 +2658,7 @@ export async function searchTickets(
   if (tuyChon.kemDongMay !== false && rows.length && (await coQuyenHienNut('cs.ticket.xem', 'NHANVIEN'))) {
     rows = await kemDongMayAnToan(rows, dongMayTheoTickets)
   }
+  if (md && !sapTT) rows = await kemTrangThai(rows, dsTT)
 
   return {
     rows,
@@ -2662,7 +2677,7 @@ export async function ticketsOfSerial(serial: string): Promise<Ticket[]> {
     .select('*').eq('serial', serial)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Ticket[]
+  return kemTrangThai((data ?? []) as Ticket[])
 }
 
 /** Ticket của 1 khách — dùng ở trang khách. */
@@ -2673,7 +2688,7 @@ export async function ticketsOfCustomer(customerId: string): Promise<Ticket[]> {
     .select('*').eq('customer_id', customerId)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Ticket[]
+  return kemTrangThai((data ?? []) as Ticket[])
 }
 
 export async function getTicket(code: string): Promise<Ticket | null> {
@@ -2682,7 +2697,7 @@ export async function getTicket(code: string): Promise<Ticket | null> {
   const { data, error } = await veTicket()
     .select('*').eq('ticket_code', code).maybeSingle()
   if (error) throw new Error(error.message)
-  return (data as Ticket) ?? null
+  return data ? ((await kemTrangThai([data as Ticket]))[0] ?? null) : null
 }
 
 /**
@@ -4250,7 +4265,8 @@ export async function ticketsCsv(
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const lines = rows.map((t) => [
-    t.ticket_code, (t.created_at ?? '').slice(0, 10), t.state, t.khan ? 'Khẩn' : '',
+    // md: cột Trạng thái = nhãn option (kiểu Notion); st giữ giá trị state như cũ.
+    t.ticket_code, (t.created_at ?? '').slice(0, 10), t.trang_thai?.nhan ?? t.state, t.khan ? 'Khẩn' : '',
     t.ticket_type, t.customer_name, t.primary_phone, t.serial ?? t.source_serial,
     t.product_name, t.cs_ten, t.ky_thuat_ten, t.description,
   ].map(esc).join(','))
@@ -4273,6 +4289,8 @@ export async function xuatTicket(
   const gt = (t: Record<string, unknown>, key: string): string => {
     if (key === 'created_at') return String(t.created_at ?? '').slice(0, 10)
     if (key === 'khan') return t.khan ? 'Khẩn' : ''
+    // md: Trạng thái = nhãn option (searchTickets gắn trang_thai); st giữ state như cũ.
+    if (key === 'state') return String((t.trang_thai as OptionTT | undefined)?.nhan ?? t.state ?? '')
     if (key === 'serial') return String(t.serial ?? t.source_serial ?? '')
     const v = t[key]
     return v == null ? '' : String(v)

@@ -52,6 +52,7 @@ vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: async () => (goiSt.
   },
 ]) }))
 vi.mock('@/app/ticket/tep-actions', () => ({ listTepNhatKy: async () => [] }))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({ dsTrangThai: async () => [], doiTrangThai: vi.fn() }))
 vi.mock('@/app/ticket/dau-ticket-actions', () => ({ docThemTicket: async () => ({ ngay_bao: '2026-11-23', cs_theo_doi: null }) }))
 vi.mock('@/app/ticket/nguoi-actions', () => ({ docNguoiTicket: async () => null }))
 

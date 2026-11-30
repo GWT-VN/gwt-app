@@ -1,11 +1,13 @@
 // Trạng thái ticket kiểu Notion: option (id) nằm trong 3 nhóm cố định = tickets.state (Open / Done / Cancel).
 // Nguồn MD: customization.field_options + view v_ticket_status (Ruling 2). Dùng được cả client lẫn server.
+// MỘT chỗ cho nhãn / màu / thứ tự trạng thái — nơi khác không tự khai lại {Open: 'Đang mở'…}.
 import type { MucTrangThai } from '@/components/ui/inline-edit'
 import { mauBadge, type MauOption } from './mau'
 
 export type NhomTT = 'Open' | 'Done' | 'Cancel'
 export const NHOM_TT: readonly NhomTT[] = ['Open', 'Done', 'Cancel']
 export const TEN_NHOM: Record<NhomTT, string> = { Open: 'Đang mở', Done: 'Đã xong', Cancel: 'Đã huỷ' }
+export const laNhomTT = (v: unknown): v is NhomTT => NHOM_TT.includes(v as NhomTT)
 
 export type OptionTT = {
   id: string
@@ -19,10 +21,17 @@ export type OptionTT = {
 
 /** 3 trạng thái cũ (CSKH_NGUON ≠ md): id = giá trị tickets.state, mỗi cái là mặc định của nhóm mình; màu như TT của F. */
 export const TT_CU: readonly OptionTT[] = [
-  { id: 'Open', nhan: 'Đang mở', mau: 'yellow', nhom: 'Open', macDinh: true, nguongNgay: null, an: false },
-  { id: 'Done', nhan: 'Đã xong', mau: 'green', nhom: 'Done', macDinh: true, nguongNgay: null, an: false },
-  { id: 'Cancel', nhan: 'Đã huỷ', mau: 'gray', nhom: 'Cancel', macDinh: true, nguongNgay: null, an: false },
+  { id: 'Open', nhan: TEN_NHOM.Open, mau: 'yellow', nhom: 'Open', macDinh: true, nguongNgay: null, an: false },
+  { id: 'Done', nhan: TEN_NHOM.Done, mau: 'green', nhom: 'Done', macDinh: true, nguongNgay: null, an: false },
+  { id: 'Cancel', nhan: TEN_NHOM.Cancel, mau: 'gray', nhom: 'Cancel', macDinh: true, nguongNgay: null, an: false },
 ]
+/** Mục chọn 3 trạng thái cũ (st) — menu giữ 2 nhóm "Đang mở" / "Đã đóng" như trước. */
+export const MUC_TT_CU: MucTrangThai[] = TT_CU.map((o) => ({
+  gt: o.id,
+  nhan: o.nhan,
+  color: mauBadge(o.mau),
+  nhom: o.nhom === 'Open' ? 'Đang mở' : 'Đã đóng',
+}))
 
 /**
  * Bản JS của Ruling 2 (= view customization.v_ticket_status): option đã lưu nếu nhóm của nó = `state`, không thì mặc định
@@ -39,3 +48,52 @@ export function trangThaiHieuLuc(state: NhomTT, optionId: string | null, ds: rea
 /** Mục chọn của ô Trạng thái (OSuaTrangThai): option chưa ẩn, chia 3 nhóm theo thứ tự `ds`. */
 export const mucTrangThai = (ds: readonly OptionTT[]): MucTrangThai[] =>
   ds.filter((o) => !o.an).map((o) => ({ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom] }))
+
+/**
+ * Giá trị lọc trường Trạng thái (kiểu Notion): mỗi nhóm một TIÊU ĐỀ chọn được (giá trị = Open|Done|Cancel = chọn cả nhóm,
+ * như tab "Đã xong" `tt=Done`), dưới là option chưa ẩn của nhóm (giá trị = id option). Option ẩn chỉ hiện khi đang được lọc
+ * (chip vẫn ra tên). URL dùng chung khoá `tt`: `tt=Open,<uuid>` = nhóm Open HOẶC option đó.
+ */
+export function tuyChonLocTT(ds: readonly OptionTT[], dangChon: readonly string[] = []) {
+  return NHOM_TT.flatMap((g) => [
+    { giaTri: g as string, nhan: TEN_NHOM[g], nhom: true, mau: undefined as ReturnType<typeof mauBadge> | undefined },
+    ...ds
+      .filter((o) => o.nhom === g && (!o.an || dangChon.includes(o.id)))
+      .map((o) => ({ giaTri: o.id, nhan: o.an ? `${o.nhan} (đã ẩn)` : o.nhan, nhom: false, mau: mauBadge(o.mau) })),
+  ])
+}
+
+/** Khoá sắp theo trạng thái: nhóm (Open → Done → Cancel) rồi thứ tự option (`ds` đã xếp sẵn). */
+export function khoaSapTT(t: { state: NhomTT; trang_thai?: OptionTT | null }, ds: readonly OptionTT[]): [number, number] {
+  const o = t.trang_thai ?? trangThaiHieuLuc(t.state, null, ds)
+  const i = ds.findIndex((x) => x.id === o.id)
+  return [NHOM_TT.indexOf(o.nhom), i < 0 ? ds.length : i]
+}
+
+/** Sắp dòng theo trạng thái (tăng = Open → Done → Cancel, trong nhóm theo thứ tự option); khẩn lên đầu khi `khanTruoc`;
+ *  khoá phụ ticket_code → trang không nhảy dòng. */
+export function sapTheoTrangThai<T extends { ticket_code: string; state: NhomTT; khan?: boolean | null; trang_thai?: OptionTT | null }>(
+  rows: T[],
+  ds: readonly OptionTT[],
+  tang: boolean,
+  khanTruoc = true,
+): T[] {
+  const k = new Map(rows.map((r) => [r.ticket_code, khoaSapTT(r, ds)]))
+  return [...rows].sort((a, b) => {
+    if (khanTruoc && !!a.khan !== !!b.khan) return a.khan ? -1 : 1
+    const [ga, ia] = k.get(a.ticket_code)!
+    const [gb, ib] = k.get(b.ticket_code)!
+    const d = ga - gb || ia - ib
+    return (tang ? d : -d) || a.ticket_code.localeCompare(b.ticket_code)
+  })
+}
+
+/** Option mặc định khi tạo ticket = mặc định (chưa ẩn) của nhóm Open ("Mới tiếp nhận"). */
+export const macDinhTao = (ds: readonly OptionTT[]): OptionTT => trangThaiHieuLuc('Open', null, ds)
+
+/** Tạo ticket với option `id`: `state` = nhóm của option; `ghiThem` = option KHÔNG phải mặc định của nhóm → phải ghi
+ *  ticket_extras sau khi tạo (doiTrangThai); mặc định thì view tự suy ra, không cần ghi. */
+export function trangThaiKhiTao(id: string, ds: readonly OptionTT[]): { state: NhomTT; ghiThem: OptionTT | null } {
+  const o = ds.find((x) => x.id === id) ?? macDinhTao(ds)
+  return { state: o.nhom, ghiThem: trangThaiHieuLuc(o.nhom, null, ds).id === o.id ? null : o }
+}

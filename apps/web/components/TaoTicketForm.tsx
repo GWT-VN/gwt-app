@@ -10,7 +10,9 @@ import { CaretDown } from '@phosphor-icons/react/ssr'
 import { Field, FieldDescription, FieldLabel, FieldSet, FieldLegend } from '@/components/ui/field'
 import { FormFooter, FormGrid, FormLayout, FormRequiredNote, FormSection } from '@/components/ui/form-layout'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { doiTrangThai } from '@/app/ticket/trang-thai-actions'
+import { macDinhTao, NHOM_TT, TEN_NHOM, trangThaiKhiTao, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { Textarea } from '@/components/ui/textarea'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -27,7 +29,6 @@ import { chuanHoaSerial } from '@/lib/loi/serial'
 import type { DongMayInput, KetQuaTraSerial, LoiDanhMuc } from '@/lib/loi/kieu'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
-const STATES = [{ k: 'Open', l: 'Đang mở' }, { k: 'Done', l: 'Đã xong' }, { k: 'Cancel', l: 'Đã huỷ' }]
 
 function ChonNguoiPhuTrach({ id, moTa, value, options, onChange }: {
   id: string
@@ -52,8 +53,10 @@ function ChonNguoiPhuTrach({ id, moTa, value, options, onChange }: {
 }
 
 /** Form tạo ticket đầy đủ: khách -> máy của khách + ngày/trạng thái/khẩn/ghi chú/người xử lý. */
-export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null }: {
+export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null, dsTT = null }: {
   loaiList: string[]; staff: Staff[]; meId?: string; dsLoi: LoiDanhMuc[]
+  // CSKH_NGUON=md: option trạng thái kiểu Notion; null → 3 trạng thái cũ (nhóm).
+  dsTT?: OptionTT[] | null
   // Hồ sơ thợ (18/11): có → Kỹ thuật chọn theo thợ (gồm CTV); null → theo tài khoản nhân viên như cũ.
   dsKt?: NguoiDs[] | null
 }) {
@@ -67,7 +70,8 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null }: {
   const [loai, setLoai] = useState('')
   const [moTa, setMoTa] = useState('')
   const [ngay, setNgay] = useState(HOM_NAY())
-  const [state, setState] = useState('Open')
+  // md: id option (mặc định "Mới tiếp nhận" = mặc định nhóm Open); st: nhóm Open|Done|Cancel.
+  const [state, setState] = useState(() => (dsTT ? macDinhTao(dsTT).id : 'Open'))
   const [khan, setKhan] = useState(false)
   const [note, setNote] = useState('')
   const [cs, setCs] = useState(meId ?? '')   // mặc định người tạo; bỏ trống server vẫn auto gán mình
@@ -116,7 +120,7 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null }: {
       ticket_type: loai.trim(),
       description: moTa.trim(),
       created_at: ngay,
-      state, khan,
+      state: dsTT ? trangThaiKhiTao(state, dsTT).state : state, khan,
       last_note: note.trim() || undefined,
       cs_phu_trach: cs || null,
       ky_thuat: dsKt ? null : kt || null,
@@ -125,8 +129,12 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null }: {
     // Kỹ thuật theo hồ sơ thợ: gán sau khi tạo (ghi kt_ho_so + tài khoản của thợ nếu có). Lỗi thì vẫn sang trang
     // ticket — ô Kỹ thuật ở đó hiện "chưa gán", chọn lại được; không để form gửi lại sinh ticket trùng.
     if (dsKt && kt) await ganKyThuat(r.code, kt)
+    // md: option không phải mặc định của nhóm → ghi ticket_extras (doiTrangThai). Lỗi thì vẫn sang trang ticket kèm cảnh
+    // báo (ticket ở mặc định của nhóm, chọn lại được) — không để form gửi lại sinh ticket trùng.
+    const ghiThem = dsTT ? trangThaiKhiTao(state, dsTT).ghiThem : null
+    const ttLoi = ghiThem ? !(await doiTrangThai(r.code, ghiThem.id).catch(() => ({ ok: false }))).ok : false
     // Ticket đã tồn tại: luôn sang trang ticket (không để form gửi lại → trùng ticket); busy giữ nguyên.
-    router.push(duongDanSauTao(r.code, 'canhBao' in r ? r.canhBao : undefined))
+    router.push(duongDanSauTao(r.code, 'canhBao' in r ? r.canhBao : ttLoi ? 'trang_thai_chua_luu' : undefined))
   }
 
   const nhanVien = staff.map(({ id, ten }) => ({ gt: id, nhan: ten, anMa: true as const }))
@@ -203,7 +211,15 @@ export function TaoTicketForm({ loaiList, staff, meId, dsLoi, dsKt = null }: {
           <Field>
             <FieldLabel htmlFor={`${id}-trang-thai`}>Trạng thái</FieldLabel>
             <NativeSelect id={`${id}-trang-thai`} value={state} onChange={(e) => setState(e.target.value)}>
-              {STATES.map((s) => <NativeSelectOption key={s.k} value={s.k}>{s.l}</NativeSelectOption>)}
+              {dsTT
+                ? NHOM_TT.map((g) => (
+                    <NativeSelectOptGroup key={g} label={TEN_NHOM[g]}>
+                      {dsTT.filter((o) => o.nhom === g && !o.an).map((o) => (
+                        <NativeSelectOption key={o.id} value={o.id}>{o.nhan}</NativeSelectOption>
+                      ))}
+                    </NativeSelectOptGroup>
+                  ))
+                : NHOM_TT.map((g) => <NativeSelectOption key={g} value={g}>{TEN_NHOM[g]}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
           <ChoiceLabel nhan="Khẩn" className="self-end pb-1.5">

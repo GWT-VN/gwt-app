@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app/actions', () => ({ updateTicket: vi.fn() }))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({ dsTrangThai: async () => [], doiTrangThai: vi.fn() }))
 vi.mock('@/app/ticket/dau-ticket-actions', () => ({ datCsTheoDoi: vi.fn() }))
 vi.mock('@/app/ticket/nguoi-actions', () => ({
   ganCsTheoDoi: vi.fn(), ganKyThuat: vi.fn(),
@@ -89,5 +90,22 @@ describe('DauTicket', () => {
       expect(h).not.toContain('<select')
       expect(h).toContain('Trần Văn Sơn')
     })
+  })
+})
+
+describe('DauTicket — trạng thái kiểu Notion (CSKH_NGUON=md)', () => {
+  const o = (id: string, nhan: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false) =>
+    ({ id, nhan, mau: 'pink' as const, nhom, macDinh, nguongNgay: null, an: false })
+  const ds = [o('m', 'Mới tiếp nhận', 'Open', true), o('k', 'Chờ khách', 'Open'), o('d', 'Đã đổi máy', 'Done')]
+  it('ô Trạng thái hiện tên option (menu option, không phải ô chọn 3 trạng thái)', () => {
+    const h = renderToStaticMarkup(<DauTicket {...co} ttDs={ds} ttHienTai={ds[1]} />)
+    expect(h).toContain('Chờ khách')
+    expect(h).toContain('aria-label="Sửa trạng thái GWT-260024"')
+    expect(h).not.toContain('aria-label="Trạng thái"')
+  })
+  it('đã đóng → tóm tắt ghi tên option; không quyền sửa → chip option', () => {
+    const h = renderToStaticMarkup(<DauTicket {...co} state="Done" choSua={false} choCs={false} ttDs={ds} ttHienTai={ds[2]} />)
+    expect(h.match(/Đã đổi máy/g)?.length).toBe(2)
+    expect(h).not.toContain('Sửa trạng thái')
   })
 })

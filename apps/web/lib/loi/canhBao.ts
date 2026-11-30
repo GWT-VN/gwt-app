@@ -2,6 +2,7 @@
 export const CANH_BAO = {
   dong_may_chua_luu: 'Đã tạo ticket nhưng chưa lưu đủ dòng máy — kiểm tra mục "Máy & lỗi" bên dưới và thêm lại nếu thiếu.',
   dong_may_tam_tat: 'Đã tạo ticket với serial chính; chức năng dòng máy / danh mục lỗi chưa bật nên các dòng máy chưa được lưu.',
+  trang_thai_chua_luu: 'Đã tạo ticket nhưng chưa lưu được trạng thái chi tiết đã chọn — ticket đang ở trạng thái mặc định của nhóm, chọn lại ở ô Trạng thái.',
 } as const
 export type MaCanhBao = keyof typeof CANH_BAO
 

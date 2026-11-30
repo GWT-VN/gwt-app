@@ -23,18 +23,18 @@ import {
 import type { Ticket } from '@/app/actions'
 import { KhungChon, OChonDong, OChonTatCa, OTimKiem, PhanTrang, ThanhDaChon, useDaChon } from '@/bang'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge, BadgeDot } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
 import { CaiDatHienThi, DataViewToolbar, TrangDuLieu, type CaiDatRef, type DangXem } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ChipTrangThai, OSuaChon, OSuaNguoi, OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
+import { OSuaChon, OSuaNguoi, type MucTrangThai } from '@/components/ui/inline-edit'
+import { ChipTT, mucCuaTicket, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
-import { mauBadge } from '@/lib/tuy-bien/mau'
-import { mucTrangThai, trangThaiHieuLuc, type OptionTT } from '@/lib/tuy-bien/trang-thai'
-import { luuLoi, luuMay, luuTicket, luuTrangThai, taoLoiMoi } from './sua-ticket'
+import { MUC_TT_CU, mucTrangThai, tuyChonLocTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { keoTrangThai, luuLoi, luuMay, luuTicket, taoLoiMoi } from './sua-ticket'
 import type { MayKhach } from '@/app/ticket/loi-actions'
 import { KanbanBoard, NoiDungTheTruong, type CotKanban, type TruongThe } from '@/components/ui/kanban-board'
 import { ListView, NutMoMa, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
@@ -64,12 +64,8 @@ export type DongF = Ticket
 type Dong = DongF
 
 // ── Nhãn ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export const TT: MucTrangThai[] = [
-  // CEO 26/11: "trạng thái đang mở là màu vàng vì là ticket support KH" (đang hỗ trợ khách, chờ xử lý).
-  { gt: 'Open', nhan: 'Đang mở', color: 'warning', nhom: 'Đang mở' },
-  { gt: 'Done', nhan: 'Đã xong', color: 'success', nhom: 'Đã đóng' },
-  { gt: 'Cancel', nhan: 'Đã huỷ', color: 'secondary', nhom: 'Đã đóng' },
-]
+// CEO 26/11: "trạng thái đang mở là màu vàng vì là ticket support KH" — 3 trạng thái cũ (st) lấy từ nguồn chung.
+export const TT: MucTrangThai[] = MUC_TT_CU
 
 // Bảng/danh sách: MỘT nhãn màu mỗi hàng (Trạng thái) — CEO 26/11 "quá nhiều dạng label rối mắt". Bảo hành = chữ;
 // màu chữ chỉ cho ngoại lệ (hết BH, khẩn). Xem nhanh cũng vậy (xem-nhanh-f.tsx).
@@ -146,15 +142,6 @@ function NutGanViecHangLoat({ rows, onMo }: { rows: Ticket[]; onMo: (ds: Ticket[
   )
 }
 
-function TrangThaiO({ t }: { t: Ticket }) {
-  return (
-    <Badge variant="soft" color={TT.find((m) => m.gt === t.state)?.color}>
-      <BadgeDot />
-      {TT.find((m) => m.gt === t.state)?.nhan}
-    </Badge>
-  )
-}
-
 /** Dạng xem cho người dùng chọn ở F (CEO 26/11 "giữ 2 dạng"). */
 // 4 dạng xem như Work (CEO 27/11 "chưa cho hiển thị 4 icon để chỉnh loại view"): Danh sách = bảng khuôn F · Gọn = ListView ·
 // Bảng = kẻ viền đủ · Kanban.
@@ -199,8 +186,8 @@ type NgCanhO = {
     /** Đổi máy: lạc quan cả cặp Máy + Bảo hành (+ Loại lỗi về Chưa phân loại), lỗi thì trả cả cặp. */
     doiMay: (t: Ticket, serial: string) => Promise<void>
   } | null
-  /** CSKH_NGUON=md: trạng thái kiểu Notion (option + option hiệu lực theo mã + mục chọn). Không có → 3 trạng thái cũ (TT). */
-  tt?: { ds: OptionTT[]; cua: Record<string, string>; muc: MucTrangThai[] }
+  /** CSKH_NGUON=md: option trạng thái kiểu Notion (ô hiện option của `Ticket.trang_thai`). Không có → 3 trạng thái cũ (TT). */
+  ttDs?: OptionTT[]
 }
 
 const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
@@ -297,21 +284,8 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
   },
   // Bảo hành dạng CHỮ (một nhãn màu mỗi hàng là Trạng thái); hết BH chữ đỏ, chưa kích hoạt mờ, không serial "—".
   bh: (t) => (t.serial ? <span className="whitespace-nowrap"><ChuBaoHanh t={t} ngan /></span> : <span className="text-muted-foreground">—</span>),
-  tt: (t, { sua, tt }) => {
-    if (!tt)
-      return sua ? (
-        <OSuaTrangThai ma={t.ticket_code} value={{ tt: t.state }} muc={TT} onLuu={(v) => luuTicket(t.ticket_code, { state: v.tt as Ticket['state'] })} />
-      ) : (
-        <TrangThaiO t={t} />
-      )
-    // CSKH_NGUON=md: option kiểu Notion (3 nhóm), option hiệu lực theo Ruling 2 (view MD; Demo / chưa nạp → mặc định nhóm).
-    const o = trangThaiHieuLuc(t.state, tt.cua[t.ticket_code] ?? null, tt.ds)
-    return sua ? (
-      <OSuaTrangThai ma={t.ticket_code} value={{ tt: o.id }} muc={tt.muc} onLuu={(v) => luuTrangThai(t.ticket_code, v.tt)} />
-    ) : (
-      <ChipTrangThai muc={{ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau) }} value={{ tt: o.id }} />
-    )
-  },
+  // md: option kiểu Notion (Ruling 2; Demo → mặc định nhóm); st: 3 trạng thái cũ — TrangThaiTicket.tsx.
+  tt: (t, { sua, ttDs }) => (sua ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />),
   cs: (t, { sua }) =>
     sua ? (
       <OSuaNguoi
@@ -479,7 +453,10 @@ export function TicketF({
     kieu: x.kieu,
     tuyChon:
       x.id === 'tt'
-        ? ttCo.map((m) => ({ giaTri: m.gt, nhan: m.nhan }))
+        ? // md: option kiểu Notion chia 3 nhóm (tiêu đề nhóm = chọn cả nhóm); st: 3 trạng thái có trong dữ liệu như cũ.
+          trangThai
+          ? tuyChonLocTT(trangThai.ds, dk.find((d) => d.truong === 'tt')?.giaTri)
+          : ttCo.map((m) => ({ giaTri: m.gt, nhan: m.nhan }))
         : x.id === 'loi'
           ? // Loại lỗi = mã danh mục lỗi (DB lọc theo mã), nhãn = tên lỗi.
             dsLoi.map((d) => ({ giaTri: d.code, nhan: d.ten }))
@@ -515,7 +492,8 @@ export function TicketF({
     nhomTheo === 'khau'
       ? KHAU
       : nhomTheo === 'tt'
-        ? TT.map((m) => ({ id: m.gt, nhan: m.nhan, color: m.color }))
+        ? // md: cột = option chưa ẩn (nhóm rồi thứ tự option); st: 3 trạng thái cũ.
+          (trangThai ? mucTrangThai(trangThai.ds) : TT).map((m) => ({ id: m.gt, nhan: m.nhan, color: m.color }))
         : nhomTheo === 'loai'
           ? [
               ...loaiCo.map((g) => ({ id: g, nhan: g })),
@@ -540,7 +518,7 @@ export function TicketF({
     nhomTheo === 'khau'
       ? khauCua(d)
       : nhomTheo === 'tt'
-        ? d.state
+        ? (mucCuaTicket(d, trangThai?.ds)?.gt ?? d.state)
         : nhomTheo === 'loai'
           ? (d.ticket_type ?? KHONG_GT)
           : (nguoiCua(d).id ?? KHONG_GT)
@@ -562,8 +540,12 @@ export function TicketF({
     const gt = cot === KHONG_GT ? null : cot
     if (nhomTheo === 'loai' && !gt) throw new Error('Loại không được để trống')
     const ten = cotNhom.find((x) => x.id === cot && gt)?.nhan ?? null
+    // md: cột Trạng thái = option → nhóm của option thành state (lạc quan), lưu doiTrangThai.
+    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds) : null
     const moi: Sua =
-      nhomTheo === 'tt'
+      keo
+        ? keo.moi
+        : nhomTheo === 'tt'
         ? { state: cot as Ticket['state'] }
         : nhomTheo === 'loai'
           ? { ticket_type: gt! }
@@ -578,7 +560,8 @@ export function TicketF({
       })
     setSua((m) => ({ ...m, [id]: moi }))
     try {
-      await luuTicket(
+      if (keo) await keo.luu()
+      else await luuTicket(
         id,
         nhomTheo === 'tt'
           ? { state: moi.state }
@@ -684,7 +667,7 @@ export function TicketF({
     sua: quyenSua
       ? { nhanVien, loai: mucLoai(tuyChonLoc.loai ?? []), dsLoi, mayKhach, doiMay }
       : null,
-    tt: trangThai && { ...trangThai, muc: mucTrangThai(trangThai.ds) },
+    ttDs: trangThai?.ds,
   }
   const duongDan = (ma: string) => `/ticket/${encodeURIComponent(ma)}`
   const menuDong = (d: Dong) => (
@@ -794,6 +777,7 @@ export function TicketF({
           onTab: doiTab,
           moDuoc: (ma) => nguon.some((x) => x.ticket_code === ma),
           onMo: mo,
+          ttDs: trangThai?.ds,
         })
       }
       onDong={() => mo(null)}

@@ -6,6 +6,7 @@ import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { TruongDuLieu } from '@/bang/locTruong'
 import { locCua as locCuaChung, queryTab as queryTabChung } from '@/bang/tabView'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
+import { TEN_NHOM } from '@/lib/tuy-bien/trang-thai'
 
 /** Giá trị của trường Khẩn. */
 export const KHAN_CO = 'co'
@@ -79,7 +80,8 @@ export const bhCua = (t: Pick<Ticket, 'serial' | 'warranty_activated' | 'con_han
 /** Thứ tự = thứ tự trong danh sách "Tìm trường". `id` = tên tham số URL (CHUAN-FILTER: `tt`, `cs`, `loai`, `tinh` dùng lại).
  *  `loi` ở DB = mã loại lỗi (v_tickets_loi.loi_codes); `lay` của nó (nhãn dòng máy) chỉ còn cho ticket Demo. */
 export const TRUONG_F: (TruongDuLieu<Ticket> & { ten: string })[] = [
-  { id: 'tt', ten: 'Trạng thái', kieu: 'chon', lay: (t) => t.state },
+  // Trạng thái: giá trị lọc là NHÓM (Open|Done|Cancel — tab, URL cũ) hoặc id option (md, kiểu Notion) → dòng mang cả hai.
+  { id: 'tt', ten: 'Trạng thái', kieu: 'chon', lay: (t) => (t.trang_thai ? [t.state, t.trang_thai.id] : t.state) },
   // Khẩn: chọn Có / Không (DB: cột boolean `khan`, loc-db.ts). Tab "Khẩn" = tt=Open & khan=co.
   { id: 'khan', ten: 'Khẩn', kieu: 'chon', lay: (t) => (t.khan ? KHAN_CO : KHAN_KHONG) },
   { id: 'cs', ten: 'Phụ trách', kieu: 'nguoi', lay: (t) => t.cs_ten ?? CHUA_GIAO },
@@ -104,8 +106,9 @@ export const TRUONG_F: (TruongDuLieu<Ticket> & { ten: string })[] = [
 export const VIEW_F = [
   { v: 'tat-ca', ten: 'Tất cả', loc: '' },
   { v: 'khan', ten: 'Khẩn', loc: `tt=Open&khan=${KHAN_CO}` },
-  { v: 'xong', ten: 'Đã xong', loc: 'tt=Done' },
-  { v: 'huy', ten: 'Đã huỷ', loc: 'tt=Cancel' },
+  // Tab giữ nghĩa NHÓM (kể cả md có option): tt=Done = mọi option nhóm Done.
+  { v: 'xong', ten: TEN_NHOM.Done, loc: 'tt=Done' },
+  { v: 'huy', ten: TEN_NHOM.Cancel, loc: 'tt=Cancel' },
 ] as const
 export type ViewF = (typeof VIEW_F)[number]['v']
 export const docViewF = (v: string | null | undefined): ViewF => VIEW_F.find((x) => x.v === v)?.v ?? 'tat-ca'
@@ -118,7 +121,7 @@ export function tuyChonF(
     TRUONG_F.filter((x) => (x.kieu === 'chon' || x.kieu === 'nguoi') && !['loi', 'khan', 'bh'].includes(x.id)).map((x) => [
       x.id,
       // "Chưa giao" cuối danh sách (sau tên người).
-      [...new Set(rows.map((r) => x.lay(r as Ticket)).filter((v): v is string => !!v && v !== '—'))].sort(
+      [...new Set(rows.flatMap((r) => [x.lay(r as Ticket)].flat()).filter((v): v is string => !!v && v !== '—'))].sort(
         (a, b) => Number(a === CHUA_GIAO) - Number(b === CHUA_GIAO) || a.localeCompare(b, 'vi'),
       ),
     ]),

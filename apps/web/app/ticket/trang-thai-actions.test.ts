@@ -47,7 +47,7 @@ import { revalidatePath } from 'next/cache'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import { updateTicket } from '@/app/actions'
-import { doiTrangThai, dsTrangThai, trangThaiCuaTicket } from './trang-thai-actions'
+import { doiTrangThai, dsTrangThai } from './trang-thai-actions'
 
 const UUID = '33333333-3333-4333-8333-333333333333'
 beforeEach(() => {
@@ -76,19 +76,6 @@ describe('dsTrangThai', () => {
     expect(ds.map((x) => x.id)).toEqual(['o1', 'o2', 'd1', 'c1'])
     expect(ds[0]).toEqual({ id: 'o1', nhan: 'Mới tiếp nhận', mau: 'gray', nhom: 'Open', macDinh: true, nguongNgay: 14, an: true })
     expect(ds[1].an).toBe(false)
-  })
-})
-
-describe('trangThaiCuaTicket', () => {
-  test('md → map mã ticket → option hiệu lực từ v_ticket_status', async () => {
-    expect(await trangThaiCuaTicket(['TK-1', 'TK-2'])).toEqual({ 'TK-1': 'o2', 'TK-2': 'd1' })
-    expect(bangGoi).toEqual(['v_ticket_status'])
-  })
-  test('st / danh sách rỗng → {} không gọi MD', async () => {
-    expect(await trangThaiCuaTicket([])).toEqual({})
-    vi.stubEnv('CSKH_NGUON', 'xyz')
-    expect(await trangThaiCuaTicket(['TK-1'])).toEqual({})
-    expect(mdClient).not.toHaveBeenCalled()
   })
 })
 

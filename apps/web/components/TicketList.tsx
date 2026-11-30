@@ -18,7 +18,7 @@ export function TicketList({ tickets, empty }: { tickets: Ticket[]; empty: strin
             </ItemContent>
             <ItemActions>
               {t.khan && <Badge variant="soft" color="danger">Khẩn</Badge>}
-              <StateBadge state={t.state} />
+              <StateBadge state={t.state} tt={t.trang_thai} />
             </ItemActions>
           </Link>
         </Item>

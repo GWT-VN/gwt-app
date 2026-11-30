@@ -15,8 +15,10 @@ import {
   type PhepLoc,
 } from '@/bang/locTruong'
 import { boDau } from '@/bang/timkiem'
+import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { chipKhung, chipX } from './bang-styles'
+import { Badge, BadgeDot, type badgeVariants } from './badge'
 import { Button } from './button'
 import { Command, CommandInput, CommandItem, CommandList, CommandSeparator, useGanMucSang } from './command'
 import * as cs from './command-styles'
@@ -51,12 +53,15 @@ import { TooltipNhanh } from './tooltip'
  *   vẫn neo ở chip). Đóng → focus về `neo` (kể cả khi chip bị gỡ vì rỗng).
  */
 
+type MauBadge = NonNullable<VariantProps<typeof badgeVariants>['color']>
 export type TruongLoc = {
   id: string
   ten: string
   kieu: KieuTruong
-  /** Chọn/người: các giá trị (mã + nhãn). Người tự có "Tôi" ghim đầu (giá trị `TOI`). */
-  tuyChon?: { giaTri: string; nhan: string }[]
+  /** Chọn/người: các giá trị (mã + nhãn). Người tự có "Tôi" ghim đầu (giá trị `TOI`). `nhom` = mục TIÊU ĐỀ nhóm (vạch
+   *  ngăn phía trên, chữ nhãn nhóm; vẫn tick được = chọn cả nhóm — trạng thái kiểu Notion); `mau` = hiện nhãn thành Badge soft
+   *  màu đó (option có màu). */
+  tuyChon?: { giaTri: string; nhan: string; nhom?: boolean; mau?: MauBadge }[]
 }
 type OnDoi = (truong: string, d: DieuKienLoc | null) => void
 /** Mở pop lọc của một trường từ ngoài; `neo` = nơi neo pop + nhận lại focus khi đóng (vd nút tiêu đề cột). */
@@ -214,7 +219,7 @@ function DsTim({
   tenTim: string
   tenDs: string
   goiY: string
-  muc: { gt: string; nhan: string; dau?: ReactNode; chon?: boolean }[]
+  muc: { gt: string; nhan: string; dau?: ReactNode; chon?: boolean; nhom?: boolean; mau?: MauBadge }[]
   /** `giu`: bấm kèm Ctrl/⌘/Shift (hoặc Space/Enter kèm phím đó) — bên gọi giữ pop mở để chọn tiếp. */
   onChon: (gt: string, giu: boolean) => void
   /** Vạch sau mục thứ i (mục ghim) — chỉ khi không gõ tìm. */
@@ -263,9 +268,17 @@ function DsTim({
       <CommandList label={tenDs} className={cs.trongPopDs} onPointerDownCapture={ghiPhu}>
         {ds.map((m, i) => (
           <Fragment key={m.gt}>
+            {m.nhom && i > 0 && <CommandSeparator alwaysRender />}
             <CommandItem value={m.gt} aria-checked={nhieu ? !!m.chon : undefined} onSelect={() => onChon(m.gt, phu.current)}>
               {m.dau}
-              <span className="min-w-0 truncate">{m.nhan}</span>
+              {m.mau ? (
+                <Badge variant="soft" color={m.mau} className="min-w-0">
+                  <BadgeDot />
+                  <span className="min-w-0 truncate">{m.nhan}</span>
+                </Badge>
+              ) : (
+                <span className={cn('min-w-0 truncate', m.nhom && 'text-[12px] font-semibold text-muted-foreground')}>{m.nhan}</span>
+              )}
               {m.chon && <Check aria-hidden="true" className={menuCheck} />}
             </CommandItem>
             {!tu && i === tachSau && <CommandSeparator alwaysRender />}
@@ -309,7 +322,7 @@ function SuaDieuKien({
         goiY="Tìm…"
         rong="Chưa có giá trị nào"
         tachSau={t.kieu === 'nguoi' ? 0 : undefined}
-        muc={muc.map((m) => ({ gt: m.giaTri, nhan: m.nhan, chon: nhap.giaTri.includes(m.giaTri) }))}
+        muc={muc.map((m) => ({ gt: m.giaTri, nhan: m.nhan, chon: nhap.giaTri.includes(m.giaTri), nhom: m.nhom, mau: m.mau }))}
         // Chọn một giá trị → áp lọc và ĐÓNG pop (CEO 27/11 "bấm filter xong thì phải ẩn menu chọn đi"); giữ Ctrl/⌘/Shift
         // khi bấm để chọn tiếp nhiều giá trị.
         onChon={(g, giu) => {

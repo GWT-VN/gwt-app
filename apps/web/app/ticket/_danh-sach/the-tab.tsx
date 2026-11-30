@@ -26,7 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { mayLoi, ngayNgan, tenKhach } from './chung'
-import { TT } from './ds-f'
+import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan, type LanThe, type LuuLan } from './the-lan'
 
 /** Đọc một lần theo `khoa` (đổi ticket / bấm tải lại → đọc lại). Lỗi → `loi` (chữ), không vỡ thẻ. */
@@ -196,7 +196,6 @@ export function TicketKhacThat({ t, moDuoc, onMo }: { t: Ticket; moDuoc: (ma: st
   return (
     <ItemGroup className="gap-2">
       {ds.map((x) => {
-        const m = TT.find((y) => y.gt === x.state)
         const nd = (
           <>
             <ItemContent>
@@ -208,10 +207,8 @@ export function TicketKhacThat({ t, moDuoc, onMo }: { t: Ticket; moDuoc: (ma: st
               </ItemDescription>
             </ItemContent>
             <ItemActions>
-              <Badge variant="soft" color={m?.color}>
-                <BadgeDot />
-                {m?.nhan}
-              </Badge>
+              {/* md: option kiểu Notion (ticketsOf* gắn trang_thai); st: 3 trạng thái cũ. */}
+              <ChipTT t={x} />
             </ItemActions>
           </>
         )

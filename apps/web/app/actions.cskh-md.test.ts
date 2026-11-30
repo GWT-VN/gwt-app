@@ -75,7 +75,9 @@ describe('getTicket / ticketsOfSerial theo CSKH_NGUON', () => {
     duLieu = { 'md:customer_care.v_tickets': [{ ticket_code: 'SEED-TK-001', serial: 'S1' }] }
     expect((await getTicket('SEED-TK-001'))?.ticket_code).toBe('SEED-TK-001')
     expect((await ticketsOfSerial('S1')).map((t) => t.ticket_code)).toEqual(['SEED-TK-001'])
-    expect(goi).toEqual(['md:customer_care.v_tickets', 'md:customer_care.v_tickets'])
+    // + đọc trạng thái kiểu Notion (customization, kemTrangThai) — vẫn MD, không ST.
+    expect(goi.filter((g) => !g.startsWith('md:customization.'))).toEqual(['md:customer_care.v_tickets', 'md:customer_care.v_tickets'])
+    expect(goi.every((g) => g.startsWith('md:'))).toBe(true)
   })
   it('st: v_tickets của ST như cũ', async () => {
     vi.stubEnv('CSKH_NGUON', '')
