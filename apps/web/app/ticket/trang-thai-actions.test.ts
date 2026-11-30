@@ -12,6 +12,8 @@ const LAN_MAU = [
   { id: 'r3', report_no: 3, customer_said: 'rỉ', handling: '  ', status: 'dang_xu_ly' },
   { id: 'r4', report_no: 4, customer_said: null, handling: null, status: 'khong_loi' },
 ]
+// customer_care.report_entries (luật MD 20261130115846): mốc xu_ly / Việc tiếp đã xong = lần đã xử lý.
+let MOC: unknown[] = []
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 let rpcKq: { data: unknown; error: { code?: string; message?: string } | null } = { data: null, error: null }
 const OPT = [
@@ -29,6 +31,8 @@ function builder(bang: string) {
   const kq = () =>
     bang === 'issue_reports'
       ? { data: LAN, error: null }
+      : bang === 'report_entries'
+      ? { data: MOC, error: null }
       : bang === 'field_options'
       ? { data: OPT, error: null }
       : { data: [{ ticket_code: 'TK-1', option_id: 'o2' }, { ticket_code: 'TK-2', option_id: 'd1' }], error: null }
@@ -68,6 +72,7 @@ beforeEach(() => {
   bangGoi = []
   locGoi = []
   LAN = LAN_MAU
+  MOC = []
   rpcGoi = []
   rpcKq = { data: { changed: true, group_changed: false, state: 'Open', old_state: 'Open' }, error: null }
   vi.unstubAllEnvs()
@@ -157,8 +162,17 @@ describe('lanKhiDong', () => {
       ],
       conMo: 2,
     })
-    expect(bangGoi).toEqual(['issue_reports'])
+    expect(bangGoi).toEqual(['issue_reports', 'report_entries'])
     expect(locGoi).toContainEqual(['eq', 'ticket_code', 'TK-1'])
+  })
+  test('md → lần có mốc xu_ly (handling trống) không thiếu; Việc tiếp CHƯA xong vẫn thiếu, đã xong thì không', async () => {
+    MOC = [
+      { report_id: 'r2', kind: 'xu_ly', done_at: null },
+      { report_id: 'r3', kind: 'viec', done_at: null },
+    ]
+    expect((await lanKhiDong('TK-1')).thieu.map((x) => x.id)).toEqual(['r3'])
+    MOC = [...MOC, { report_id: 'r3', kind: 'viec', done_at: '2026-11-30T03:00:00Z' }]
+    expect((await lanKhiDong('TK-1')).thieu).toEqual([])
   })
   test('md, ticket chưa có lần lỗi → một mục lần 1 sẽ tạo (khách báo = mô tả, ngày tạo theo giờ VN, máy của ticket)', async () => {
     LAN = []

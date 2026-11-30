@@ -233,12 +233,15 @@ export function DongThoiGianLoi({
   moc: mocDau,
   nguoi,
   taoLan,
+  onDoi,
 }: {
   ma: string
   lan: LanMoc[]
   moc: MocLoi[]
   nguoi: { ds: MucChon[]; toi: string | null }
   taoLan(ao: boolean): Promise<KQ<{ id: string; report_no: number }>>
+  /** Sau mỗi lần ghi được (thêm mốc / tick xong / lần mới) — bên gọi làm mới phần server (số lần, dải gợi ý đóng). */
+  onDoi?(): void
 }) {
   const [lan, setLan] = useState(lanDau)
   const [moc, setMoc] = useState(mocDau)
@@ -269,17 +272,20 @@ export function DongThoiGianLoi({
     const r = await themMoc({ ma, reportId: l.id!, kieu: x.kieu, vai: x.vai, nguoi: x.nguoi, noiDung: x.noiDung, luc: x.luc })
     if (!r.ok) throw new Error(r.error)
     setMoc((ds) => [...ds, { id: r.id, lan: l.so, reportId: l.id!, kieu: x.kieu, vai: x.vai, nguoi: x.tenNguoi, noiDung: x.noiDung, luc: x.luc, xongLuc: null }])
+    onDoi?.()
   }
   const xong = async (x: MocLoi) => {
     const r = await xongViec(x.id, ma)
     if (!r.ok) return thongBao.loi(`Lần ${x.lan}: chưa đánh dấu xong — ${r.error}`)
     const luc = new Date().toISOString()
     setMoc((ds) => ds.map((m) => (m.id === x.id ? { ...m, xongLuc: luc } : m)))
+    onDoi?.()
   }
   const lanMoi = async () => {
     const r = await taoLan(false)
     if (!r.ok) return void thongBao.loi(`${ma}: chưa bắt đầu được lần mới — ${r.error}`)
     setLan((ds) => [...ds, { id: r.id, so: r.report_no }])
+    onDoi?.()
   }
 
   return (

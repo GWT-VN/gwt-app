@@ -163,7 +163,7 @@ export async function docMoc(ma: string): Promise<KQ<{ lan: LanMoc[]; moc: MocLo
   if (cskhNguon() !== 'md') return { ok: false, error: 'Lần lỗi đang ở nguồn cũ.' }
   if (!maTicketHopLe(ma)) return { ok: false, error: LOI_MA }
   const [r, e] = await Promise.all([
-    db().from('issue_reports').select('id, report_no, reported_on, created_at, customer_said, handling').eq('ticket_code', ma).order('report_no'),
+    db().from('issue_reports').select('id, report_no, reported_on, created_at, customer_said, handling, status').eq('ticket_code', ma).order('report_no'),
     db()
       .from('report_entries')
       .select('id, report_id, kind, actor_role, actor_staff_email, content, happened_at, done_at')
@@ -172,7 +172,7 @@ export async function docMoc(ma: string): Promise<KQ<{ lan: LanMoc[]; moc: MocLo
   ])
   if (r.error) return { ok: false, error: thongBaoLoiDb(r.error, 'docMoc.lan') }
   if (e.error) return { ok: false, error: thongBaoLoiDb(e.error, 'docMoc.moc') }
-  const lan = (r.data ?? []) as Parameters<typeof mocGop>[0][]
+  const lan = (r.data ?? []) as (Parameters<typeof mocGop>[0] & { status: TrangThaiLanMd })[]
   const dong = (e.data ?? []) as DongMoc[]
   // Tên người làm ở public.staff (PostgREST không nhúng chéo schema) — một truy vấn cho mọi email.
   const email = [...new Set(dong.map((x) => x.actor_staff_email).filter((x): x is string => !!x))]
@@ -199,7 +199,7 @@ export async function docMoc(ma: string): Promise<KQ<{ lan: LanMoc[]; moc: MocLo
         xongLuc: x.done_at,
       })),
   ]
-  return { ok: true, lan: lan.map((l) => ({ id: l.id, so: l.report_no })), moc }
+  return { ok: true, lan: lan.map((l) => ({ id: l.id, so: l.report_no, status: l.status })), moc }
 }
 
 /** Người chọn được cho mốc (staff MD đang làm) + `toi` = email người đang đăng nhập nếu có trong danh sách. */
@@ -214,13 +214,31 @@ export async function nguoiMoc(): Promise<{ ds: { gt: string; nhan: string; anMa
   return { ds, toi: ds.some((x) => x.gt === em) ? em : null }
 }
 
-/** Thêm mốc vào lần `reportId` của ticket `ma`. Khách báo ⇔ vai khách; khách không gắn người. */
+/** Email người đang đăng nhập nếu là staff MD đang làm (FK actor_staff_email), không thì null. */
+async function toiTrongStaff(email: string | null | undefined): Promise<string | null> {
+  const em = email?.trim().toLowerCase()
+  if (!em) return null
+  const { data } = await mdClient().from('staff').select('email').eq('email', em).eq('active', true).maybeSingle()
+  return (data as { email: string } | null)?.email ?? null
+}
+
+/** Mốc phải thuộc đúng ticket `ma` (nhật ký ghi theo `ma` client gửi). */
+async function mocCuaTicket(id: string, ma: string): Promise<KQ | null> {
+  const { data, error } = await db().from('report_entries').select('id').eq('id', id).eq('ticket_code', ma).maybeSingle()
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'mocCuaTicket') }
+  return data ? null : { ok: false, error: 'Không thấy mốc này ở ticket (có thể đã bị xoá).' }
+}
+
+/**
+ * Thêm mốc vào lần `reportId` của ticket `ma`. Khách báo ⇔ vai khách; khách không gắn người. `nguoi` bỏ trống (undefined,
+ * vd hộp đóng ticket) = người đang đăng nhập nếu có trong staff MD; null = chưa rõ người.
+ */
 export async function themMoc(input: {
   ma: string
   reportId: string
   kieu: MocGhi
   vai: VaiMoc
-  nguoi: string | null
+  nguoi?: string | null
   noiDung: string
   luc: string
 }): Promise<KQ<{ id: string }>> {
@@ -235,7 +253,14 @@ export async function themMoc(input: {
   if (!nd.ok) return nd
   if (!nd.v) return { ok: false, error: 'Nhập nội dung mốc.' }
   if (!lucHopLe(i.luc)) return { ok: false, error: 'Ngày giờ không hợp lệ.' }
-  const nguoi = i.vai !== 'khach' && typeof i.nguoi === 'string' && i.nguoi.trim() ? i.nguoi.trim().toLowerCase() : null
+  const nguoi =
+    i.vai === 'khach'
+      ? null
+      : i.nguoi === undefined
+        ? await toiTrongStaff(user.email)
+        : typeof i.nguoi === 'string' && i.nguoi.trim()
+          ? i.nguoi.trim().toLowerCase()
+          : null
   // Lần phải thuộc đúng ticket (RPC lấy ticket_code từ lần — client gửi id lần khác thì nhật ký sai ticket).
   const { data: l, error: e0 } = await db().from('issue_reports').select('id').eq('id', i.reportId).eq('ticket_code', i.ma).maybeSingle()
   if (e0) return { ok: false, error: thongBaoLoiDb(e0, 'themMoc.lan') }
@@ -260,6 +285,8 @@ export async function xongViec(id: string, ma: string): Promise<KQ> {
   await doQuyen('cs.ticket.tao_sua')
   if (!laUuid(id)) return { ok: false, error: 'Mã mốc không hợp lệ.' }
   if (!maTicketHopLe(ma)) return { ok: false, error: LOI_MA }
+  const sai = await mocCuaTicket(id, ma)
+  if (sai) return sai
   const { error } = await db().rpc('complete_report_task', { p_entry: id, p_by: nguoiGhi(user) })
   if (error) return { ok: false, error: thongBaoLoiDb(error, 'xongViec') }
   await ghiAudit('xong_viec_lan_loi', `ticket:${ma}`, { moc: id })
@@ -281,6 +308,8 @@ export async function suaMoc(id: string, ma: string, p: { noiDung?: string; luc?
   }
   if (p?.luc !== undefined && !lucHopLe(p.luc)) return { ok: false, error: 'Ngày giờ không hợp lệ.' }
   if (noiDung === null && p?.luc === undefined) return { ok: false, error: 'Không có gì để lưu.' }
+  const sai = await mocCuaTicket(id, ma)
+  if (sai) return sai
   const { error } = await db().rpc('update_report_entry', {
     p_entry: id,
     p_content: noiDung,

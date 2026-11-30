@@ -117,7 +117,8 @@ export function trangThaiKhiTao(id: string, ds: readonly OptionTT[]): { state: N
   return { state: o.nhom, ghiThem: trangThaiHieuLuc(o.nhom, null, ds).id === o.id ? null : o }
 }
 
-/** Dải gợi ý "Mọi lần lỗi đã xử lý — đóng ticket?" (spec quyết định 9 — ticket KHÔNG tự đóng): ticket đang mở, có ≥ 1 lần
- *  "đã xử lý" và mọi lần đã xử lý / không lỗi (toàn "không lỗi" → không gợi ý: câu "đã xử lý" sai nghĩa). */
-export const goiYDong = (lan: readonly { status: TrangThaiLanMd }[], state: NhomTT): boolean =>
-  state === 'Open' && lan.some((l) => l.status === 'da_xu_ly') && lan.every((l) => l.status === 'da_xu_ly' || l.status === 'khong_loi')
+/** Dải gợi ý "Mọi lần lỗi đã xử lý — đóng ticket?" (spec quyết định 9 — ticket KHÔNG tự đóng): ticket đang mở và luật mốc
+ *  cho đóng (`lyDo` = `lyDoChuaDong` của lib/loi/moc.ts — khớp RPC MD; trạng thái chờ / đang xử lý từng lần không còn quyết
+ *  định, Task 12) + có ≥ 1 lần cần xử lý (toàn "không lỗi" → không gợi ý: câu "đã xử lý" sai nghĩa). */
+export const goiYDong = (lan: readonly { status?: TrangThaiLanMd }[], lyDo: string | null, state: NhomTT): boolean =>
+  state === 'Open' && lyDo === null && lan.some((l) => l.status !== 'khong_loi')

@@ -8,7 +8,7 @@ vi.mock('@/app/ticket/trang-thai-actions', () => ({
 }))
 
 import { updateTicket } from '@/app/actions'
-import { doiTrangThai, type LanDong } from '@/app/ticket/trang-thai-actions'
+import { doiTrangThai, lanKhiDong, type LanDong } from '@/app/ticket/trang-thai-actions'
 import { keoTrangThai } from './sua-ticket'
 import { ghiTrangThaiSauTao, luuTrangThai, moLaiTrongPhien } from './luu-ticket'
 
@@ -44,6 +44,17 @@ describe('keoTrangThai — kéo thẻ Kanban (nhóm theo Trạng thái, md)', ()
     await keoTrangThai('TK-1', 'cho-khach', ds, dong)!.luu()
     expect(doiTrangThai).toHaveBeenCalledWith('TK-1', 'cho-khach', { traLan: LD })
     expect(dong.daDong.has('TK-1')).toBe(false)
+  })
+  test('đủ xử lý nhưng còn lần mở → KHÔNG mở hộp (UI không còn trạng thái từng lần): đóng thẳng kèm dongLan, nhớ để Hoàn tác', async () => {
+    vi.mocked(doiTrangThai).mockClear()
+    vi.mocked(lanKhiDong).mockResolvedValueOnce({ thieu: [], conMo: 2 })
+    const LD: LanDong[] = [{ id: '33333333-3333-4333-8333-333333333333', status: 'cho_xu_ly' }]
+    vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: true, lanDong: LD })
+    const dong = { mo: vi.fn(async (): Promise<LanDong[] | false> => false), daDong: new Map<string, LanDong[]>() }
+    await luuTrangThai('TK-4', ds[1], dong, 'Open')
+    expect(dong.mo).not.toHaveBeenCalled()
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-4', 'doi-may', { dongLan: true })
+    expect(dong.daDong.get('TK-4')).toEqual(LD)
   })
   test('mở lại (đổi nhóm sang Open) → nhớ trong phiên để dải gợi ý đóng không hiện ngay', async () => {
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: true, lanDong: [], doiNhom: true })

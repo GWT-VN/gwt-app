@@ -44,6 +44,7 @@ vi.mock('@/app/ticket/lan-loi-md-actions', () => ({
     { id: 'r2', report_no: 2, serial: 'TEST-001', issue_code: 'E3', issue_name: 'Lỗi E3', reported_on: '2026-11-25', customer_said: 'Khách báo lại (MD)', handling: null, status: 'cho_xu_ly', created_by: null },
   ],
   docLanLoi: async () => ({ md: true, ds: [] }), themLanLoiMd: async () => ({ ok: true }), suaLanLoiMd: async () => ({ ok: true }),
+  docMoc: async () => ({ ok: true, lan: [], moc: [] }), nguoiMoc: async () => ({ ds: [], toi: null }),
 }))
 vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: async () => (goiSt.listLanLoi++, [
   {

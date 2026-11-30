@@ -50,4 +50,10 @@ describe('dòng thời gian lần lỗi', () => {
     expect(lyDoChuaDong(lan, [m('a', 1, 'xu_ly', '2026-01-01'), m('c', 2, 'viec', '2026-01-02')])).toBe('Lần 2 chưa có mốc xử lý của CSKH/KT.')
     expect(lyDoChuaDong(lan, [m('a', 1, 'xu_ly', '2026-01-01'), m('c', 2, 'viec', '2026-01-02', '2026-01-03')])).toBeNull()
   })
+
+  test('luật đóng khớp MD: lần "không lỗi" không cần xử lý; ticket 0 lần → chưa đóng được', () => {
+    const lan = [{ id: 'r1', so: 1, status: 'da_xu_ly' as const }, { id: 'r2', so: 2, status: 'khong_loi' as const }]
+    expect(lyDoChuaDong(lan, [m('a', 1, 'xu_ly', '2026-01-01'), m('b', 2, 'khach_bao', '2026-01-02')])).toBeNull()
+    expect(lyDoChuaDong([], [])).toBe('Chưa có lần lỗi nào ghi xử lý.')
+  })
 })

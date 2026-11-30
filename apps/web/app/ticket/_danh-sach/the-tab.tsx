@@ -5,6 +5,7 @@
 // gắn + Gắn việc (CEO 26/11 "thay quá hạn bằng việc gắn task → để hạn sang tab Work"). Chỉ gọi action có sẵn (+ viecGanErp
 // đọc). Ticket Demo dùng khối Demo ở xem-nhanh-f.tsx.
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowSquareOut, ChatText, LinkSimple, Plus } from '@phosphor-icons/react/ssr'
 import { addTicketNote, listTicketItems, listTicketNotes, ticketsOfCustomer, ticketsOfSerial, type Ticket } from '@/app/actions'
@@ -68,6 +69,7 @@ const Loi = ({ chu }: { chu: string }) => <EmptyState size="sm" tieuDe="Chưa đ
 /** `serial` = đang nằm trong thẻ MỘT máy (hồ sơ khách) → lần thêm mới gắn máy đó; không có (Xem nhanh) → server lấy máy lần gần nhất. */
 export function LanLoiThat({ t, serial }: { t: Ticket; serial?: string }) {
   const ma = t.ticket_code
+  const router = useRouter()
   // Khoá kèm `state`: đóng ticket (hộp đóng ghi xử lý + đóng luôn lần còn mở) / mở lại → đọc lại lần lỗi theo DB.
   // docMoc / nguoiMoc tự trả rỗng khi nguồn ST (không gọi MD) — chạy song song để MD không thêm một vòng chờ.
   const kq = useDoc(`${ma}#${t.state}`, () => Promise.all([docLanLoi(ma), docMoc(ma), nguoiMoc().catch(() => ({ ds: [], toi: null }))]))
@@ -98,6 +100,8 @@ export function LanLoiThat({ t, serial }: { t: Ticket; serial?: string }) {
         moc={ao ? mocGop({ id: '', report_no: 1, reported_on: ngay1, created_at: t.created_at, customer_said: t.description, handling: t.last_note }) : m.moc}
         nguoi={nguoi ?? { ds: [], toi: null }}
         taoLan={taoLan}
+        // Làm mới phần server (tiêu đề "Các lần lỗi · N", dải gợi ý đóng); khoá useDoc không đổi → giữ state dòng thời gian.
+        onDoi={() => router.refresh()}
       />
     )
   }

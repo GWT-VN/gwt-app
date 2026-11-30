@@ -28,10 +28,11 @@ export async function dsTrangThai(): Promise<OptionTT[]> {
 
 /**
  * Hộp đóng ticket hỏi gì (spec quyết định 8–9; RPC set_ticket_status cùng luật — đây chỉ để hỏi trước):
- * - `thieu`: lần chưa ghi "Cách xử lý" (trống / chỉ khoảng trắng, bỏ lần "không lỗi"). Ticket CHƯA có lần lỗi nào → một mục
+ * - `thieu`: lần CHƯA XỬ LÝ — handling trống / chỉ khoảng trắng VÀ không có mốc `xu_ly` / Việc tiếp đã xong (bỏ lần "không
+ *   lỗi"). Ticket CHƯA có lần lỗi nào → một mục
  *   `id: null` = lần 1 sẽ tạo (khách báo = mô tả ticket, ngày = ngày tạo ticket như lần 1 ảo của thẻ lần lỗi, máy = máy
  *   của ticket).
- * - `conMo`: số lần còn chờ / đang xử lý → hỏi "Đóng luôn N lần lỗi còn mở".
+ * - `conMo`: số lần còn chờ / đang xử lý → đóng ticket gửi kèm `dongLan` (lần chuyển "đã xử lý", Hoàn tác trả lại).
  * st → không hỏi gì (không có lần lỗi MD).
  */
 export type LanThieu = { id: string | null; lan: number; khachBao: string | null; ngay?: string | null; serial?: string | null }
@@ -55,9 +56,15 @@ export async function lanKhiDong(ma: string): Promise<KhiDong> {
     const ngay = tk ? ngayVNHomNay(new Date(tk.created_at)) : null
     return { thieu: [{ id: null, lan: 1, khachBao: tk?.description ?? null, ngay, serial: tk?.serial ?? null }], conMo: 0 }
   }
+  // Luật MD 20261130115846: lần có mốc xu_ly / Việc tiếp đã xong (report_entries) cũng là đã xử lý.
+  const { data: moc, error: e3 } = await cc.from('report_entries').select('report_id, kind, done_at').eq('ticket_code', ma).in('kind', ['xu_ly', 'viec'])
+  if (e3) throw new Error(thongBaoLoiDb(e3, 'lanKhiDong.moc'))
+  const coMoc = new Set(
+    ((moc ?? []) as { report_id: string; kind: string; done_at: string | null }[]).filter((x) => x.kind === 'xu_ly' || x.done_at).map((x) => x.report_id),
+  )
   return {
     thieu: ds
-      .filter((r) => r.status !== 'khong_loi' && !r.handling?.trim())
+      .filter((r) => r.status !== 'khong_loi' && !r.handling?.trim() && !coMoc.has(r.id))
       .map((r) => ({ id: r.id, lan: r.report_no, khachBao: r.customer_said })),
     conMo: ds.filter((r) => r.status === 'cho_xu_ly' || r.status === 'dang_xu_ly').length,
   }

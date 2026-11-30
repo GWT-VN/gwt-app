@@ -32,7 +32,8 @@ const hetLuc = new WeakMap<LanDong[], number>()
 /**
  * Trạng thái kiểu Notion (CSKH_NGUON=md): option → doiTrangThai (RPC MD; đổi nhóm = đóng / mở ticket). MỌI đường đổi trạng
  * thái (ô bảng, Xem nhanh, đầu trang chi tiết, kéo thẻ, dải gợi ý đóng) qua đây. ĐÓNG ticket (vào nhóm Done từ nhóm `tu`
- * khác Done) + có `dong` (spec quyết định 8–9, §8): chưa có lần lỗi / còn lần chưa ghi xử lý / còn lần đang mở → mở hộp;
+ * khác Done) + có `dong` (spec quyết định 8–9, §8): chưa có lần lỗi / còn lần chưa xử lý → mở hộp; chỉ còn lần đang mở →
+ * đóng thẳng kèm `dongLan`;
  * huỷ → ném AbortError (ô / thẻ về giá trị cũ, không báo lỗi); không có gì phải hỏi → đóng thẳng. Đổi option trong Done
  * → không hỏi (RPC cũng không kiểm). Không `dong` → RPC tự chặn (P0001) thành câu lỗi.
  * `hoanTac` = cú lưu này là nút Hoàn tác của toast (InlineEdit, KanbanBoard) → trả trạng thái lần lỗi dù option cũ thuộc
@@ -43,7 +44,15 @@ export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, t
   if (dong && o.nhom === 'Done' && tu !== 'Done') {
     const kd = await lanKhiDong(ma)
     if (kd.thieu.length || kd.conMo) {
-      const kq = await dong.mo(ma, o, kd)
+      // Chỉ thiếu xử lý mới cần hỏi. Còn lần chờ / đang xử lý (UI dòng thời gian không còn trạng thái từng lần, Task 12) →
+      // đóng thẳng, kèm đóng các lần đó; Hoàn tác vẫn trả lại.
+      let kq: LanDong[] | false
+      if (kd.thieu.length) kq = await dong.mo(ma, o, kd)
+      else {
+        const r = await doiTrangThai(ma, o.id, { dongLan: true })
+        if (!r.ok) throw new Error(r.error)
+        kq = r.lanDong ?? []
+      }
       if (kq === false) throw new DOMException('Đã huỷ đóng ticket', 'AbortError')
       if (kq.length) {
         dong.daDong.set(ma, kq)

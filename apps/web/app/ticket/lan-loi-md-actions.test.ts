@@ -8,6 +8,7 @@ let soLanGoi = 0
 let schemaGoi: string[] = []
 let nguon: 'md' | 'st' = 'md'
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
+let mocRows: Record<string, unknown>[] = []
 
 function builder(bang: string) {
   soLanGoi++
@@ -35,6 +36,8 @@ function builder(bang: string) {
     return b
   }
   const ket = () => {
+    if (bang === 'report_entries') return { data: mocRows.filter((r) => loc.every(([k, v]) => r[k] === v)), error: null }
+    if (bang === 'staff') return { data: [{ email: 'cs@gwt.vn', full_name: 'CS Một' }], error: null }
     if (bang !== 'issue_reports') return { data: null, error: { code: 'X', message: `sai bảng ${bang}` } }
     if (op === 'insert') {
       const e = loiInsert.shift() ?? null
@@ -66,6 +69,7 @@ vi.mock('@/lib/nen-tang/db', () => ({
         rpc: async (ten: string, arg: Record<string, unknown>) => (rpcGoi.push({ ten, arg }), { data: 'moc-1', error: null }),
       }
     },
+    from: builder,
   }),
   dataClient: () => {
     throw new Error('không được gọi ST')
@@ -79,7 +83,7 @@ vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn(async () => [
 
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, themLanLoiMd, themMoc } from './lan-loi-md-actions'
+import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, suaMoc, themLanLoiMd, themMoc, xongViec } from './lan-loi-md-actions'
 
 const MA = 'TK-DEMO-901'
 const ID = '22222222-2222-4222-8222-222222222222'
@@ -89,6 +93,7 @@ beforeEach(() => {
   soLanGoi = 0
   schemaGoi = []
   rpcGoi = []
+  mocRows = [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', ticket_code: MA }]
   nguon = 'md'
   vi.mocked(requireStaff).mockClear()
   vi.mocked(doQuyen).mockClear()
@@ -250,5 +255,17 @@ describe('mốc dòng thời gian (themMoc / docMoc)', () => {
     nguon = 'st'
     expect((await docMoc(MA)).ok).toBe(false)
     expect(soLanGoi).toBe(0)
+  })
+  it('không truyền người (hộp đóng ticket) → người đang đăng nhập nếu có trong staff MD', async () => {
+    await themMoc({ ma: moc.ma, reportId: moc.reportId, kieu: moc.kieu, vai: moc.vai, noiDung: moc.noiDung, luc: moc.luc })
+    expect(rpcGoi[0].arg.p_staff).toBe('cs@gwt.vn')
+  })
+  it('xongViec / suaMoc: mốc phải thuộc đúng ticket, không thì lỗi và không gọi RPC', async () => {
+    const MOC = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    expect(await xongViec(MOC, 'TK-KHAC')).toEqual({ ok: false, error: 'Không thấy mốc này ở ticket (có thể đã bị xoá).' })
+    expect((await suaMoc(MOC, 'TK-KHAC', { noiDung: 'x' })).ok).toBe(false)
+    expect(rpcGoi).toEqual([])
+    expect(await xongViec(MOC, MA)).toEqual({ ok: true })
+    expect(rpcGoi.map((x) => x.ten)).toEqual(['complete_report_task'])
   })
 })

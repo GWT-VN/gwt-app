@@ -1,5 +1,6 @@
 // Dòng thời gian lần lỗi (MD `customer_care.report_entries`, phương án A CEO duyệt 30/11): mỗi sự kiện của một lần lỗi là
 // MỘT mốc "ai · làm gì · lúc nào". Luật thuần dùng chung server / client — chuyển từ prototype dong-thoi-gian-loi.
+import type { TrangThaiLanMd } from '@/lib/loi/lanLoi'
 
 export type VaiMoc = 'khach' | 'cskh' | 'kt'
 /** `gop_*` = dữ liệu cũ (ô customer_said / handling của lần lỗi, chưa tách mốc) — không ghi vào report_entries. */
@@ -19,8 +20,9 @@ export type MocLoi = {
   /** Việc tiếp: lúc tick xong. */
   xongLuc: string | null
 }
-/** Một lần lỗi trên trục. `id` null = lần 1 của ticket chưa có dòng ở MD (tạo khi ghi mốc đầu). */
-export type LanMoc = { id: string | null; so: number }
+/** Một lần lỗi trên trục. `id` null = lần 1 của ticket chưa có dòng ở MD (tạo khi ghi mốc đầu). `status` (MD) chỉ dùng cho
+ *  luật đóng — 'khong_loi' không cần xử lý; UI không hiện trạng thái từng lần. */
+export type LanMoc = { id: string | null; so: number; status?: TrangThaiLanMd }
 
 export const VAI_MOC: Record<VaiMoc, string> = { khach: 'Khách', cskh: 'CSKH', kt: 'KT' }
 export const laGop = (x: Pick<MocLoi, 'kieu'>) => x.kieu === 'gop_khach' || x.kieu === 'gop_xu_ly'
@@ -36,9 +38,14 @@ export const mocCuaLan = (moc: readonly MocLoi[], so: number) =>
 
 export const viecMo = (moc: readonly MocLoi[]) => moc.filter((x) => x.kieu === 'viec' && !x.xongLuc)
 
-/** Luật đóng (khớp set_ticket_status MD): mỗi lần có ≥ 1 mốc của CSKH/KT (gộp cũ tính; Việc tiếp chưa xong không tính). null = đóng được. */
+/**
+ * Luật đóng — khớp set_ticket_status MD (20261130115846): ticket phải có ≥ 1 lần; mỗi lần (trừ 'khong_loi') có ≥ 1 mốc của
+ * CSKH/KT — handling cũ (mốc gộp), mốc xu_ly, hoặc Việc tiếp đã xong. null = đóng được.
+ */
 export function lyDoChuaDong(lan: readonly LanMoc[], moc: readonly MocLoi[]): string | null {
+  if (!lan.length) return 'Chưa có lần lỗi nào ghi xử lý.'
   for (const l of [...lan].sort((a, b) => a.so - b.so)) {
+    if (l.status === 'khong_loi') continue
     if (!mocCuaLan(moc, l.so).some((x) => x.vai !== 'khach')) return `Lần ${l.so} chưa có mốc xử lý của CSKH/KT.`
   }
   return null

@@ -41,11 +41,12 @@ const MOC = [
 ]
 const NGUOI = { ds: [{ gt: 'lan@gwt.test', nhan: 'Lan', anMa: true as const }], toi: 'lan@gwt.test' }
 const taoLan = vi.fn(async () => ({ ok: true as const, id: rid(4), report_no: 4 }))
+const onDoi = vi.fn()
 
 const ve = (lan = LAN, moc = MOC) =>
   render(
     <DsRoot theme="light">
-      <DongThoiGianLoi ma={MA} lan={lan} moc={moc} nguoi={NGUOI} taoLan={taoLan} />
+      <DongThoiGianLoi ma={MA} lan={lan} moc={moc} nguoi={NGUOI} taoLan={taoLan} onDoi={onDoi} />
     </DsRoot>,
   )
 const soLan = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-lan]')].map((e) => Number(e.dataset.lan))
@@ -54,6 +55,7 @@ beforeEach(() => {
   themMoc.mockClear()
   xongViec.mockClear()
   taoLan.mockClear()
+  onDoi.mockClear()
 })
 
 test('lần mới nhất mở, lần cũ gập + "Hiện 2 lần cũ hơn"; nhãn "Lần N" không ngày; mốc cũ → mới; không badge trạng thái lần', () => {
@@ -108,6 +110,8 @@ test('Bắt đầu Lần 4 → taoLan(false); Lần 4 lên đầu, chưa có m�
   fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu Lần 4' }))
   await waitFor(() => expect(taoLan).toHaveBeenCalledWith(false))
   await waitFor(() => expect(soLan(container)[0]).toBe(4))
+  // Làm mới phần server (tiêu đề "Các lần lỗi · N") — không F5.
+  expect(onDoi).toHaveBeenCalledTimes(1)
   expect(screen.getByText('Chưa có mốc nào.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Thêm mốc vào Lần 4' })).toBeTruthy()
 })

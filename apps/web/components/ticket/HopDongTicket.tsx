@@ -1,18 +1,17 @@
 'use client'
 
-// Đóng ticket (spec quyết định 8–9, CSKH_NGUON=md). Vào nhóm Done mà:
-// - còn lần lỗi chưa ghi "Cách xử lý" (hoặc ticket CHƯA có lần lỗi nào → tạo lần 1) → hộp hỏi xử lý từng lần (ghi vào ô xử
-//   lý của lần lỗi — một chỗ sự thật);
-// - còn lần chờ / đang xử lý → hỏi "Đóng luôn N lần lỗi còn mở" (chỉ xác nhận khi không thiếu xử lý).
-// Không có gì phải hỏi → đóng thẳng. Ticket KHÔNG tự đóng: mọi lần đã xử lý → dải gợi ý đóng (GoiYDongTicket).
+// Đóng ticket (spec quyết định 8–9, CSKH_NGUON=md). Vào nhóm Done mà còn lần lỗi CHƯA XỬ LÝ (không handling, không mốc
+// xu_ly / Việc tiếp đã xong — luật MD 20261130115846; hoặc ticket CHƯA có lần lỗi nào → tạo lần 1) → hộp hỏi xử lý từng lần;
+// chữ gõ ghi thành MỐC xu_ly của lần đó (dòng thời gian lần lỗi, Task 12) — không ghi đè ô handling cũ.
+// Lần chờ / đang xử lý: UI không còn trạng thái từng lần → đóng ticket luôn gửi `dongLan` (RPC chuyển "đã xử lý", Hoàn tác
+// trả lại); không hỏi riêng. Không thiếu gì → đóng thẳng (luuTrangThai). Ticket KHÔNG tự đóng: dải gợi ý (GoiYDongTicket).
 // Mọi đường đổi trạng thái gọi luuTrangThai(…, dong) với `dong` của useHopDong.
 import { useRef, useState } from 'react'
-import { suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
+import { themLanLoiMd, themMoc } from '@/app/ticket/lan-loi-md-actions'
 import { doiTrangThai, lanKhiDong, type KhiDong, type LanDong, type LanThieu } from '@/app/ticket/trang-thai-actions'
 import { luuTrangThai, moLaiTrongPhien, type DongTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { Alert, AlertActions, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Checkbox, ChoiceLabel } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { thongBao } from '@/components/ui/sonner'
@@ -28,10 +27,10 @@ const khoa = (l: LanThieu) => l.id ?? `moi-${l.lan}`
 
 /**
  * Hộp đóng ticket — ConfirmDialog DS (việc không lùi: ghi xử lý + đóng). Ô "Cách xử lý" bắt buộc cho mỗi lần thiếu
- * ("Đóng ticket" khoá tới khi đủ); ô tick "Đóng luôn N lần lỗi còn mở" chỉ khi còn lần chờ / đang xử lý. Bấm → ghi xử lý
- * (lần chưa có dòng → tạo lần 1 trạng thái "đã xử lý") rồi doiTrangThai(…, { dongLan }); RPC báo thiếu (lần mới chen vào)
- * → đọc lại danh sách ô, hộp ở lại; lỗi khác → câu lỗi trong hộp. Huỷ / Esc → onHuy, không gọi gì. Bọc span chặn click /
- * phím nổi bọt theo cây React (hộp portal nhưng nằm trong dòng bảng / thẻ kanban).
+ * ("Đóng ticket" khoá tới khi đủ). Bấm → mỗi lần: (lần chưa có dòng → tạo lần 1) + mốc xu_ly · CSKH · người đang đăng nhập ·
+ * lúc bấm; rồi doiTrangThai(…, { dongLan: true }). Bấm lại sau lỗi không tạo trùng lần / mốc. RPC báo thiếu (lần mới chen
+ * vào) → đọc lại danh sách ô, hộp ở lại; lỗi khác → câu lỗi trong hộp. Huỷ / Esc → onHuy, không gọi gì. Bọc span chặn
+ * click / phím nổi bọt theo cây React (hộp portal nhưng nằm trong dòng bảng / thẻ kanban).
  */
 export function HopDongTicket({
   ma,
@@ -47,26 +46,27 @@ export function HopDongTicket({
   onHuy(): void
 }) {
   const [lan, setLan] = useState(kd.thieu)
-  const [conMo, setConMo] = useState(kd.conMo)
   const [xuLy, setXuLy] = useState<Record<string, string>>({})
-  const [dongLan, setDongLan] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const xong = useRef<LanDong[] | null>(null)
-  // Lần 1 đã tạo ở lượt bấm trước (lỗi ở bước sau) → bấm lại chỉ sửa, không tạo trùng.
+  // Lượt bấm trước đã tạo lần 1 / đã ghi mốc (lỗi ở bước sau) → bấm lại không tạo trùng; sửa chữ thì ghi mốc mới.
   const daTao = useRef<Record<number, string>>({})
+  const daGhi = useRef<Record<string, string>>({})
   const du = lan.every((l) => xuLy[khoa(l)]?.trim())
   const chuaCoLan = lan.some((l) => !l.id)
 
   const ghiXuLy = async (l: LanThieu) => {
-    const handling = xuLy[khoa(l)].trim()
-    if (l.id) return suaLanLoiMd(l.id, ma, { handling })
-    let id = daTao.current[l.lan]
+    const noiDung = xuLy[khoa(l)].trim()
+    if (daGhi.current[khoa(l)] === noiDung) return { ok: true as const }
+    let id = l.id ?? daTao.current[l.lan]
     if (!id) {
       const t = await themLanLoiMd(ma, { customer_said: l.khachBao ?? '', reported_on: l.ngay ?? null, serial: l.serial ?? null })
       if (!t.ok) return t
       id = daTao.current[l.lan] = t.id
     }
-    return suaLanLoiMd(id, ma, { handling, status: 'da_xu_ly' })
+    const r = await themMoc({ ma, reportId: id, kieu: 'xu_ly', vai: 'cskh', noiDung, luc: new Date().toISOString() })
+    if (r.ok) daGhi.current[khoa(l)] = noiDung
+    return r
   }
   const dong = async () => {
     setLoi(null)
@@ -75,12 +75,10 @@ export function HopDongTicket({
         const r = await ghiXuLy(l)
         if (!r.ok) throw new Error(`Lần ${l.lan}: ${r.error}`)
       }
-      const r = await doiTrangThai(ma, option.id, { dongLan: conMo > 0 && dongLan })
+      const r = await doiTrangThai(ma, option.id, { dongLan: true })
       if (!r.ok) {
         if (!laThieuXuLy(r.error)) throw new Error(r.error)
-        const moi = await lanKhiDong(ma)
-        setLan(moi.thieu)
-        setConMo(moi.conMo)
+        setLan((await lanKhiDong(ma)).thieu)
         throw new Error('Vừa có lần lỗi mới chưa ghi xử lý — ghi tiếp rồi bấm Đóng ticket.')
       }
       xong.current = r.lanDong ?? []
@@ -102,9 +100,7 @@ export function HopDongTicket({
         moTa={
           chuaCoLan
             ? 'Ticket chưa có lần lỗi nào — ghi cách xử lý lần 1 trước khi đóng.'
-            : lan.length
-              ? 'Ghi cách xử lý cho các lần lỗi còn trống trước khi đóng.'
-              : `Còn ${conMo} lần lỗi chưa chuyển "Đã xử lý".`
+            : 'Ghi cách xử lý cho các lần lỗi chưa có mốc xử lý trước khi đóng.'
         }
         nutXacNhan="Đóng ticket"
         khoaXacNhan={!du}
@@ -130,12 +126,6 @@ export function HopDongTicket({
               />
             </Field>
           ))}
-          {conMo > 0 && (
-            <ChoiceLabel>
-              <Checkbox checked={dongLan} onCheckedChange={(v) => setDongLan(v === true)} />
-              Đóng luôn {conMo} lần lỗi còn mở
-            </ChoiceLabel>
-          )}
         </FieldGroup>
       </ConfirmDialog>
     </span>

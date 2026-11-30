@@ -16,7 +16,8 @@ import { dongMayCuaTicket, danhMucLoi } from '@/app/ticket/loi-actions'
 import { canhBaoTuQuery } from '@/lib/loi/canhBao'
 import { docAnToan, THIEU_DANH_MUC, THIEU_DONG_MAY } from '@/lib/loi/anToan'
 import { listLanLoi } from '@/app/ticket/lan-loi-actions'
-import { listLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
+import { docMoc, listLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
+import { lyDoChuaDong } from '@/lib/loi/moc'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
 import { cskhNguon } from '@/lib/cskh/nguon'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
@@ -50,12 +51,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   // CSKH_NGUON=md: lần lỗi + máy & lỗi đọc / ghi ở MD (như Xem nhanh). Không màn nào ghi ST thứ nó hiển thị từ MD:
   // khối lần lỗi ST (TicketEditor: ticket_lan_loi + sửa lần 1/loại vào tickets ST) thay bằng thẻ lần lỗi MD; máy & lỗi chỉ xem.
   const md = cskhNguon() === 'md'
-  const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
+  const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: mocMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
     getTicket(ma), groupsOfTicket(ma), listTicketNotes(ma), listStaff(), listTicketItems(ma),
     listCatalogItems(), ticketTypes(),
     docAnToan('dongMayCuaTicket', () => dongMayCuaTicket(ma), []), docAnToan('danhMucLoi', () => danhMucLoi(), []),
     docAnToan('listLanLoi', () => (md ? Promise.resolve([]) : listLanLoi(ma)), []),
     docAnToan('listLanLoiMd', () => (md ? listLanLoiMd(ma) : Promise.resolve([])), []),
+    docAnToan('docMoc', () => (md ? docMoc(ma) : Promise.resolve(null)), null),
     docAnToan('listTepNhatKy', () => listTepNhatKy(ma), []),
     // Cột ngay_bao / cs_theo_doi (17/11) — chưa áp migration thì ẩn phần mới, trang chạy như cũ.
     docAnToan('docThemTicket', () => docThemTicket(ma), { ngay_bao: null, cs_theo_doi: null }),
@@ -154,7 +156,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           />
 
           {/* Ticket không tự đóng (spec quyết định 9): mọi lần lỗi đã xử lý → gợi ý đóng, đóng vẫn qua kiểm xử lý. */}
-          {md && ttDs && quyen.sua && goiYDong(lanMd, t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
+          {md && ttDs && quyen.sua && mocMd?.ok && goiYDong(mocMd.lan, lyDoChuaDong(mocMd.lan, mocMd.moc), t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
           {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}
           {t.may_khong_trong_he_thong && (
             <Alert color="danger">

@@ -13,10 +13,11 @@ vi.mock('@/app/ticket/trang-thai-actions', () => ({
 vi.mock('@/app/ticket/lan-loi-md-actions', () => ({
   suaLanLoiMd: vi.fn(async () => ({ ok: true })),
   themLanLoiMd: vi.fn(async () => ({ ok: true, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', report_no: 1 })),
+  themMoc: vi.fn(async () => ({ ok: true, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' })),
 }))
 
 import { doiTrangThai, lanKhiDong, type KhiDong } from '@/app/ticket/trang-thai-actions'
-import { suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
+import { suaLanLoiMd, themLanLoiMd, themMoc } from '@/app/ticket/lan-loi-md-actions'
 import { moLaiTrongPhien } from '@/app/ticket/_danh-sach/luu-ticket'
 import { DsRoot } from '@/components/ui/ds-root'
 import { goiYDong, type OptionTT } from '@/lib/tuy-bien/trang-thai'
@@ -42,6 +43,7 @@ beforeEach(() => {
   vi.mocked(doiTrangThai).mockReset().mockResolvedValue({ ok: true, lanDong: [] })
   vi.mocked(suaLanLoiMd).mockClear()
   vi.mocked(themLanLoiMd).mockClear()
+  vi.mocked(themMoc).mockClear()
   vi.mocked(lanKhiDong).mockReset().mockResolvedValue({ thieu: [], conMo: 0 })
 })
 
@@ -53,7 +55,7 @@ function hop(kd: KhiDong) {
 }
 
 describe('HopDongTicket', () => {
-  test('2 lần thiếu + 2 lần mở → "Đóng ticket" khoá tới khi cả 2 ô có chữ; bấm → ghi xử lý từng lần rồi đóng luôn lần mở', async () => {
+  test('2 lần thiếu + 2 lần mở → "Đóng ticket" khoá tới khi cả 2 ô có chữ; bấm → ghi MỐC xử lý từng lần (không ghi handling) rồi đóng kèm lần mở', async () => {
     const user = userEvent.setup()
     vi.mocked(doiTrangThai).mockResolvedValue({ ok: true, lanDong: DONG })
     const { onXong, onHuy } = hop({ thieu: LAN, conMo: 2 })
@@ -66,57 +68,48 @@ describe('HopDongTicket', () => {
     expect(tat(nut)).toBe(true)
     await user.type(screen.getByRole('textbox', { name: /Cách xử lý lần 2/ }), 'Hướng dẫn khách')
     expect(tat(nut)).toBe(false)
-    expect(screen.getByRole('checkbox', { name: 'Đóng luôn 2 lần lỗi còn mở' }).getAttribute('aria-checked')).toBe('true')
+    // Không còn ô tick "Đóng luôn N lần lỗi còn mở" — UI không hiện trạng thái từng lần.
+    expect(screen.queryByRole('checkbox')).toBeNull()
     await user.click(nut)
     await waitFor(() => expect(onXong).toHaveBeenCalledWith(DONG))
-    expect(suaLanLoiMd).toHaveBeenCalledWith(LAN[0].id, 'TK-1', { handling: 'Thay lõi' })
-    expect(suaLanLoiMd).toHaveBeenCalledWith(LAN[1].id, 'TK-1', { handling: 'Hướng dẫn khách' })
+    // Mốc xu_ly · cskh · người đang đăng nhập (không gửi `nguoi`) · lúc bấm — hiện ở CUỐI lần, không thành "Dữ liệu cũ".
+    expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ ma: 'TK-1', reportId: LAN[0].id, kieu: 'xu_ly', vai: 'cskh', noiDung: 'Thay lõi' }))
+    expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ reportId: LAN[1].id, noiDung: 'Hướng dẫn khách' }))
+    expect(vi.mocked(themMoc).mock.calls[0][0]).not.toHaveProperty('nguoi')
+    expect(Math.abs(Date.parse(vi.mocked(themMoc).mock.calls[0][0].luc) - Date.now())).toBeLessThan(60_000)
+    expect(suaLanLoiMd).not.toHaveBeenCalled()
     expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: true })
     expect(onHuy).not.toHaveBeenCalled()
   })
 
-  test('bỏ tick → dongLan false; RPC báo thiếu (lần mới chen vào) → đọc lại, ô lần 3, hộp ở lại; ghi tiếp → đóng', async () => {
+  test('RPC báo thiếu (lần mới chen vào) → đọc lại, ô lần 3, hộp ở lại; ghi tiếp → đóng, mốc lần 1 không ghi lại', async () => {
     const user = userEvent.setup()
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'Còn lần lỗi chưa ghi xử lý: 3' })
     vi.mocked(lanKhiDong).mockResolvedValueOnce({ thieu: [{ id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', lan: 3, khachBao: null }], conMo: 1 })
     const { onXong } = hop({ thieu: LAN.slice(0, 1), conMo: 1 })
     await user.type(await screen.findByRole('textbox', { name: /Cách xử lý lần 1/ }), 'Thay lõi')
-    await user.click(screen.getByRole('checkbox', { name: 'Đóng luôn 1 lần lỗi còn mở' }))
     await user.click(screen.getByRole('button', { name: 'Đóng ticket' }))
     expect(await screen.findByText(/Vừa có lần lỗi mới chưa ghi xử lý/)).toBeTruthy()
-    expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: false })
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: true })
     expect(lanKhiDong).toHaveBeenCalledWith('TK-1')
     expect(screen.queryByRole('textbox', { name: /Cách xử lý lần 1/ })).toBeNull()
     await user.type(screen.getByRole('textbox', { name: /Cách xử lý lần 3/ }), 'Vệ sinh')
     await user.click(screen.getByRole('button', { name: 'Đóng ticket' }))
     await waitFor(() => expect(onXong).toHaveBeenCalledTimes(1))
-    expect(suaLanLoiMd).toHaveBeenLastCalledWith('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'TK-1', { handling: 'Vệ sinh' })
+    expect(themMoc).toHaveBeenLastCalledWith(expect.objectContaining({ reportId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', noiDung: 'Vệ sinh' }))
+    expect(themMoc).toHaveBeenCalledTimes(2)
   })
 
-  test('không còn lần mở → KHÔNG có ô tick, dongLan false', async () => {
+  test('không còn lần mở → vẫn gửi dongLan (RPC chỉ đóng lần chờ / đang xử lý — kể cả lần vừa tạo)', async () => {
     const user = userEvent.setup()
     const { onXong } = hop({ thieu: LAN.slice(0, 1), conMo: 0 })
     await user.type(await screen.findByRole('textbox', { name: /Cách xử lý lần 1/ }), 'Thay lõi')
-    expect(screen.queryByRole('checkbox')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Đóng ticket' }))
     await waitFor(() => expect(onXong).toHaveBeenCalled())
-    expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: false })
-  })
-
-  test('đủ xử lý nhưng còn 2 lần mở → chỉ xác nhận: không ô xử lý, tick "Đóng luôn 2 lần", đóng gửi dongLan', async () => {
-    const user = userEvent.setup()
-    const { onXong } = hop({ thieu: [], conMo: 2 })
-    const nut = await screen.findByRole('button', { name: 'Đóng ticket' })
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.getByText('Còn 2 lần lỗi chưa chuyển "Đã xử lý".')).toBeTruthy()
-    expect(tat(nut)).toBe(false)
-    await user.click(nut)
-    await waitFor(() => expect(onXong).toHaveBeenCalled())
-    expect(suaLanLoiMd).not.toHaveBeenCalled()
     expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: true })
   })
 
-  test('ticket chưa có lần lỗi → ô "Cách xử lý lần 1"; bấm → tạo lần 1 (khách báo, ngày, máy) + xử lý "đã xử lý"; lỗi rồi bấm lại không tạo trùng', async () => {
+  test('ticket chưa có lần lỗi → ô "Cách xử lý lần 1"; bấm → tạo lần 1 (khách báo, ngày, máy) + mốc xử lý; lỗi rồi bấm lại không tạo trùng lần lẫn mốc', async () => {
     const user = userEvent.setup()
     vi.mocked(doiTrangThai).mockResolvedValueOnce({ ok: false, error: 'mất mạng' })
     const { onXong } = hop({ thieu: [{ id: null, lan: 1, khachBao: 'Máy rò', ngay: '2026-11-20', serial: 'SN-1' }], conMo: 0 })
@@ -128,7 +121,9 @@ describe('HopDongTicket', () => {
     await waitFor(() => expect(onXong).toHaveBeenCalled())
     expect(themLanLoiMd).toHaveBeenCalledTimes(1)
     expect(themLanLoiMd).toHaveBeenCalledWith('TK-1', { customer_said: 'Máy rò', reported_on: '2026-11-20', serial: 'SN-1' })
-    expect(suaLanLoiMd).toHaveBeenCalledWith('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'TK-1', { handling: 'Siết khớp', status: 'da_xu_ly' })
+    expect(themMoc).toHaveBeenCalledTimes(1)
+    expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ reportId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', kieu: 'xu_ly', noiDung: 'Siết khớp' }))
+    expect(suaLanLoiMd).not.toHaveBeenCalled()
   })
 
   test('bấm Huỷ → onHuy, không gọi action nào', async () => {
@@ -163,12 +158,12 @@ describe('OTrangThai — chọn option nhóm Done đi qua kiểm đóng', () => 
     expect(doiTrangThai).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Sửa trạng thái TK-1' }).textContent).toContain('Mới tiếp nhận')
   })
-  test('đủ xử lý nhưng còn lần mở → hộp chỉ xác nhận', async () => {
+  test('đủ xử lý nhưng còn lần mở → không mở hộp, đóng thẳng kèm dongLan', async () => {
     const user = userEvent.setup()
     vi.mocked(lanKhiDong).mockResolvedValue({ thieu: [], conMo: 1 })
     await chonDaSuaXong(user)
-    expect(await screen.findByRole('checkbox', { name: 'Đóng luôn 1 lần lỗi còn mở' })).toBeTruthy()
-    expect(doiTrangThai).not.toHaveBeenCalled()
+    await waitFor(() => expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id, { dongLan: true }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
   test('đủ xử lý, không còn lần mở → đóng thẳng, không mở hộp', async () => {
     const user = userEvent.setup()
@@ -203,12 +198,13 @@ describe('OTrangThai — chọn option nhóm Done đi qua kiểm đóng', () => 
 })
 
 describe('goiYDong + dải gợi ý', () => {
-  test('Open + ≥1 lần đã xử lý, còn lại không lỗi → true; không lần / toàn không lỗi / còn lần mở / đã đóng → false', () => {
-    expect(goiYDong([{ status: 'da_xu_ly' }, { status: 'khong_loi' }], 'Open')).toBe(true)
-    expect(goiYDong([], 'Open')).toBe(false)
-    expect(goiYDong([{ status: 'khong_loi' }, { status: 'khong_loi' }], 'Open')).toBe(false)
-    expect(goiYDong([{ status: 'da_xu_ly' }, { status: 'dang_xu_ly' }], 'Open')).toBe(false)
-    expect(goiYDong([{ status: 'da_xu_ly' }], 'Done')).toBe(false)
+  test('theo luật mốc (lyDoChuaDong): Open + mọi lần đã có mốc xử lý (≥1 lần cần xử lý) → true; còn lý do / toàn không lỗi / đã đóng → false', () => {
+    // Trạng thái từng lần (chờ / đang xử lý) KHÔNG còn quyết định — chỉ còn 'khong_loi'.
+    expect(goiYDong([{ status: 'cho_xu_ly' }, { status: 'khong_loi' }], null, 'Open')).toBe(true)
+    expect(goiYDong([{ status: 'cho_xu_ly' }], 'Lần 1 chưa có mốc xử lý của CSKH/KT.', 'Open')).toBe(false)
+    expect(goiYDong([], 'Chưa có lần lỗi nào ghi xử lý.', 'Open')).toBe(false)
+    expect(goiYDong([{ status: 'khong_loi' }, { status: 'khong_loi' }], null, 'Open')).toBe(false)
+    expect(goiYDong([{ status: 'da_xu_ly' }], null, 'Done')).toBe(false)
   })
   test('dải gợi ý ẩn với ticket người dùng vừa mở lại trong phiên (tới khi tải lại trang)', () => {
     const { unmount } = render(<DsRoot><GoiYDongTicket ma="TK-7" ds={DS} /></DsRoot>)
