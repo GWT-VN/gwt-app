@@ -21,6 +21,7 @@ import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
+import { NguonKhach } from './NguonKhach'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -456,10 +457,11 @@ function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[]
       ten: 'Kênh',
       moSan: true,
       truong: [
-        { nhan: 'Nguồn khách', gt: khach.nguon },
-        { nhan: 'Đại lý / đối tác', gt: kenh },
+        // CEO 30/11: nguồn khách là MỘT giá trị kèm logo (không liệt kê Facebook/Zalo/Shopee… thành trường riêng). Ưu tiên kênh
+        // đã gán (dim_channel: Ecom · Shopee, Đại lý · …, KOL · …) — nó cũng là "Đại lý / đối tác" cũ nên gộp làm một dòng;
+        // chưa gán kênh → nguồn ghi trên hồ sơ (customers.source).
+        { nhan: 'Nguồn khách', gt: (kenh || khach.nguon) && <NguonKhach ten={(kenh || khach.nguon)!} /> },
         { nhan: 'Kênh gần nhất' },
-        ...['Facebook', 'Zalo', 'Shopee', 'TikTok Shop', 'Website', 'Hotline'].map((nhan) => ({ nhan })),
       ],
     },
     {
@@ -473,12 +475,7 @@ function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[]
         { nhan: 'Nghề nghiệp' },
       ],
     },
-    {
-      ma: 'doanh-nghiep',
-      ten: 'Doanh nghiệp',
-      moSan: false,
-      truong: ['Tên công ty', 'Mã số thuế', 'Địa chỉ công ty', 'SĐT công ty', 'Email công ty', 'Người đại diện', 'Chức vụ'].map((nhan) => ({ nhan })),
-    },
+    // Nhóm "Doanh nghiệp" (tên công ty, MST…) ẩn — CEO 30/11; bật lại khi có khách công ty cần.
   ]
 }
 

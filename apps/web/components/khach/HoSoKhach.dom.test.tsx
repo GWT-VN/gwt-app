@@ -135,7 +135,10 @@ test('cột phải = nhóm thuộc tính (mọi tab): chỉ trường có dữ l
   const cot = container.querySelector('[data-module="khach"]')!
   expect(cot.className).toContain('min-[1200px]:col-start-2')
   const nhom = [...cot.querySelectorAll('[data-slot="the-gap"]')].map((x) => x.getAttribute('data-module'))
-  expect(nhom).toEqual(['tt-lien-he', 'tt-ban-hang', 'tt-kenh', 'tt-ca-nhan', 'tt-doanh-nghiep'])
+  expect(nhom).toEqual(['tt-lien-he', 'tt-ban-hang', 'tt-kenh', 'tt-ca-nhan'])
+  // Kênh: một nguồn, không liệt kê từng nền tảng (CEO 30/11).
+  fireEvent.click(within(cot.querySelector('[data-module="tt-kenh"]') as HTMLElement).getByRole('button', { name: /Hiện \d+ trường trống/ }))
+  expect(cot.querySelector('[data-module="tt-kenh"]')!.textContent).not.toMatch(/Facebook|Zalo|Shopee/)
   const lienHe = cot.querySelector('[data-module="tt-lien-he"]')!
   expect(lienHe.textContent).toContain('Hà Nội')
   expect(lienHe.textContent).not.toContain('Email')
