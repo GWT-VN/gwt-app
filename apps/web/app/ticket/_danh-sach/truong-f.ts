@@ -7,6 +7,7 @@ import type { TruongDuLieu } from '@/bang/locTruong'
 import { locCua as locCuaChung, queryTab as queryTabChung } from '@/bang/tabView'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import { TEN_NHOM } from '@/lib/tuy-bien/trang-thai'
+import { maMayNgan } from '@/lib/may/ten-ngan'
 
 /** Giá trị của trường Khẩn. */
 export const KHAN_CO = 'co'
@@ -22,11 +23,8 @@ export const ngayGioNgan = (iso: string | null | undefined) => (iso ? hienNgay(i
 
 /** "Máy · lỗi": dòng máy đầu tiên (ticket_may), không có thì tên máy. */
 export const mayLoi = (t: Ticket) => t.dong_may?.[0]?.nhan ?? t.product_name ?? '—'
-/** Mã máy ngắn cho bảng (CEO 26/11: "chỉ cần mã máy ngắn gọn" — CTS20, GN610…). DB không có cột này (đo prod 26/11:
- *  internal_code = GPUN-4000XEN-G, serial_registry.model = mã kho) — mã thương mại nằm ngay sau "GE " trong tên.
- *  ponytail: suy từ tên; catalog có cột mã ngắn thì đọc cột đó. */
-export const maMayNgan = (t: Pick<Ticket, 'product_name' | 'internal_code'>) =>
-  t.product_name?.match(/\bGE\s+([A-Z0-9][\w-]*)/)?.[1] ?? t.internal_code ?? t.product_name ?? '—'
+/** Mã máy ngắn — helper chung ở lib/may/ten-ngan (component dùng thẳng từ lib, không import route này). */
+export { maMayNgan } from '@/lib/may/ten-ngan'
 
 /**
  * Máy · Loại lỗi là MỘT CẶP của cùng dòng máy đầu (CEO 26/11 "tách loại lỗi ra khỏi mã máy" · "cột mã máy sẽ liên kết

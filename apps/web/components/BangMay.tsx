@@ -20,10 +20,11 @@ import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
 import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
-import { maMayNgan } from '@/app/ticket/_danh-sach/truong-f'
+import { maMayNgan } from '@/lib/may/ten-ngan'
 import { laMaBo } from '@/lib/danhSach'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 /** Bảo hành — cùng nhánh WarrantyBadge (components/Badge.tsx), kiểu Badge DS soft. */
 function BaoHanhMay({ m }: { m: Machine }) {
@@ -39,8 +40,8 @@ function BaoHanhMay({ m }: { m: Machine }) {
 
 /** `id` = khoá sắp xếp của searchMachines (COT_MAY) cho cột `sap`. */
 const COT: CotBang[] = [
-  // CEO 30/11: cột chính (đầu, ghim, 14 thường) = Mã máy — chỉ mã ngắn "CTS20" ("CTS20 là đủ hiểu"), tên đủ ở title;
-  // Serial thành cột phụ (12 mờ).
+  // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Mã máy — chỉ mã ngắn "CTS20" ("CTS20 là đủ hiểu"), tên đủ ở title;
+  // Serial thành cột phụ (chữ phụ).
   { id: 'product_name', ten: 'Máy', kieu: 'sap', khoa: true, chinh: true, toiThieu: 96, rongToiDa: 280, nghia: { tang: 'Tên máy từ A đến Z', giam: 'Tên máy từ Z đến A' } },
   { id: 'serial', ten: 'Serial', kieu: 'sap', toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
   { id: 'customer_name', ten: 'Khách', kieu: 'sap', toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
@@ -116,18 +117,20 @@ const O: Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; titl
 
 /** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F. */
 const COT_DS: CotDanhSach<Machine>[] = [
+  // Dòng tên = cột chính (CEO 30/11): mã máy ngắn "CTS10", tên đủ ở title; serial + khách là chữ phụ.
   {
     id: 'ten',
-    ten: 'Serial',
-    rong: 'minmax(0,2fr)',
+    ten: 'Máy',
+    rong: 'minmax(0,1fr)',
     dienThoai: 'tren',
     o: (m) => (
-      <Link href={duongDanMay(m)} prefetch={false} className="min-w-0 truncate font-medium hover:underline">
-        {m.serial}
+      <Link href={duongDanMay(m)} prefetch={false} className="min-w-0 truncate hover:underline" title={m.product_name ?? undefined}>
+        {maMayNgan(m)}
       </Link>
     ),
   },
-  { id: 'khach', ten: 'Khách', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (m) => m.customer_name ?? '—' },
+  { id: 'serial', ten: 'Serial', rong: 'minmax(0,1.4fr)', anKhiHep: true, o: (m) => <span className="min-w-0 truncate tabular-nums">{m.serial}</span> },
+  { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (m) => m.customer_name ?? '—' },
   { id: 'bh', ten: 'Bảo hành', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (m) => <BaoHanhMay m={m} /> },
 ]
 
@@ -214,7 +217,7 @@ export function BangMay({
         dangXem="bang"
         loc={
           <>
-            {xuatExcel}
+            <Khe>{xuatExcel}</Khe>
             {/* "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, tab, sắp, cột). */}
             <NutLoc
               ref={refNutLoc}
@@ -319,7 +322,7 @@ export function BangMay({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng máy khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="máy" />
-      {thanhDaChon}
+      <Khe>{thanhDaChon}</Khe>
     </>
   )
 }

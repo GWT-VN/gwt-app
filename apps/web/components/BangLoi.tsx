@@ -23,6 +23,8 @@ import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
+import { maMayNgan } from '@/lib/may/ten-ngan'
 
 function HanBadge({ tt, ngay }: { tt: string; ngay: number | null }) {
   if (tt === 'QUÁ HẠN') return <Badge variant="soft" color="danger">Quá {Math.abs(ngay ?? 0)} ngày</Badge>
@@ -100,7 +102,8 @@ const O: Record<string, (r: CoreDue, kieuNgay: KieuNgay) => { o: ReactNode; titl
     ),
     title: r.serial,
   }),
-  product_name: (r) => ({ o: r.product_name ?? '—', title: r.product_name ?? undefined }),
+  // Mã máy ngắn "CTS20" (CEO 30/11 — mọi cột máy), tên đủ ở title của chữ (title ô bị gỡ khi chữ vừa cột có trần).
+  product_name: (r) => ({ o: <span title={r.product_name ?? undefined}>{maMayNgan(r)}</span> }),
   filter_code: (r) => ({
     o: (
       <>
@@ -218,7 +221,7 @@ export function BangLoi({
         dangXem="bang"
         loc={
           <>
-            {xuatExcel}
+            <Khe>{xuatExcel}</Khe>
             {/* "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, sắp, cột). */}
             <NutLoc
               ref={refNutLoc}
@@ -330,7 +333,7 @@ export function BangLoi({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng dòng (máy × lõi) khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="dòng lõi" />
-      {thanhDaChon}
+      <Khe>{thanhDaChon}</Khe>
     </>
   )
 }

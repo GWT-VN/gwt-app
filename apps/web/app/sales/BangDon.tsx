@@ -16,8 +16,8 @@ import type { DonRow } from './actions'
 import { TAB_DON } from './truong-sales'
 
 const COT: CotBang[] = [
-  // CEO 30/11 "cột chính phải ở cột đầu" (như Ticket → Khách): Khách = cột chính (đầu, ghim, 14 thường, bấm mở đơn);
-  // Mã đơn thành cột phụ (12 mờ).
+  // CEO 30/11 "cột chính phải ở cột đầu" (như Ticket → Khách): Khách = cột chính (đầu, ghim, chữ chính, bấm mở đơn);
+  // Mã đơn thành cột phụ (chữ phụ).
   { id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
   { id: 'ma', ten: 'Mã đơn', kieu: 'sap', toiThieu: 140, nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' } },
   { id: 'ngay', ten: 'Ngày', kieu: 'sap', ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
@@ -41,9 +41,13 @@ function MaDon({ d }: { d: DonRow }) {
 }
 
 const COT_DS: CotDanhSach<DonRow>[] = [
-  { id: 'ten', ten: 'Mã đơn', rong: 'minmax(0,1.6fr)', dienThoai: 'tren', o: (d) => <MaDon d={d} /> },
+  // Dòng tên = cột chính Khách (CEO 30/11, như bảng); Mã đơn là chữ phụ.
+  {
+    id: 'ten', ten: 'Khách', rong: 'minmax(0,1.6fr)', dienThoai: 'tren',
+    o: (d) => <Link href={href(d)} prefetch={false} className="min-w-0 truncate hover:underline">{d.customer_name || '—'}</Link>,
+  },
   { id: 'tong', ten: 'Tổng', rong: 'minmax(0,1fr)', phai: true, dienThoai: 'trenPhai', o: (d) => fmtVnd(d.total_vat || null) },
-  { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (d) => d.customer_name || '—' },
+  { id: 'ma', ten: 'Mã đơn', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (d) => <MaDon d={d} /> },
   { id: 'ngay', ten: 'Ngày', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (d) => hienNgay(d.order_date) },
 ]
 

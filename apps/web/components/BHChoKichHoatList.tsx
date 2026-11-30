@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { maMayNgan } from '@/lib/may/ten-ngan'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 
@@ -42,10 +43,11 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
     },
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt_khach ?? '—'}</span> },
     {
-      id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 260, title: (r) => r.ten_noi_bo,
+      id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 260,
+      // Mã máy ngắn "CTS20" (CEO 30/11 — mọi cột máy), tên đủ ở title.
       o: (r) => (
-        <span className="inline-flex items-center gap-1.5">
-          {r.ten_noi_bo ?? '—'}
+        <span className="inline-flex items-center gap-1.5" title={r.ten_noi_bo ?? undefined}>
+          {maMayNgan({ product_name: r.ten_noi_bo, internal_code: r.ma_noi_bo })}
           {!r.serial && (r.so_luong ?? 1) > 1 && <Badge variant="soft" color="warning">còn {r.so_luong} máy</Badge>}
         </span>
       ),

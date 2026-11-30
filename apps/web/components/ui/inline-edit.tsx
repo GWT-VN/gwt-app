@@ -645,6 +645,7 @@ export function OSuaNguoi({
   chuaGiao = 'Chưa giao',
   avatar: coAvatar = true,
   onTaoMoi,
+  hienNhan,
 }: {
   ma: string
   truong: string
@@ -660,6 +661,8 @@ export function OSuaNguoi({
   avatar?: boolean
   /** Có → chân pop "＋ Thêm <truong> "…"": bên gọi tạo mục mới, trả mục đó → ô chọn luôn (lạc quan + Hoàn tác như chọn thường). */
   onTaoMoi?: (q: string) => Promise<MucChon>
+  /** Chữ HIỆN trong ô (vd bỏ tiền tố máy của tên lỗi — `tenLoiNgan`); danh sách chọn + title giữ tên đủ. */
+  hienNhan?: (nhan: string) => string
 }) {
   // Mọi mục đã chọn trong phiên (chế độ `tim`: không có danh sách ở client) — Hoàn tác / Thử lại về mục CŨ vẫn hiện tên.
   const [nho, setNho] = useState<ReadonlyMap<string, MucChon>>(() => new Map())
@@ -710,7 +713,9 @@ export function OSuaNguoi({
               <>
                 <span id={id} className={nguoi}>
                   {avatar}
-                  <span className={cn(cat, gt === null && 'text-muted-foreground')}>{ten}</span>
+                  <span className={cn(cat, gt === null && 'text-muted-foreground')} title={hienNhan && gt !== null ? ten : undefined}>
+                    {hienNhan && gt !== null ? hienNhan(ten) : ten}
+                  </span>
                 </span>
                 <CaretDown aria-hidden="true" className={oSuaMui} />
               </>
