@@ -130,7 +130,7 @@ test('ticket báo 2 máy có ở cả hai thẻ; ticket không máy → thẻ "C
   expect(chuaRo.querySelector('[data-ticket="T9"]')).toBeTruthy()
 })
 
-test('thẻ Khách: cột phải khi ≥ 1200; gọn ở tab Ticket, đầy đủ ở tab Thông tin', () => {
+test('thẻ Khách: cột phải khi ≥ 1200, luôn gọn; tab Thông tin = tổng quan đủ khối (CEO 30/11)', () => {
   const { container, unmount } = mo()
   const khach = container.querySelector('[data-module="khach"]')!
   expect(khach.closest('[class*="min-[1200px]:col-start-2"]')).toBeTruthy()
@@ -139,7 +139,12 @@ test('thẻ Khách: cột phải khi ≥ 1200; gọn ở tab Ticket, đầy đ�
   unmount()
   sp.v = 'tab=thong-tin'
   const r = mo()
-  expect(r.container.querySelector('[data-module="khach"]')!.textContent).toContain('Mã Sales')
+  expect(r.container.querySelector('[data-module="khach"]')!.textContent).not.toContain('Mã Sales')
+  const khoi = [...r.container.querySelectorAll('[role="tabpanel"] [data-slot="the-gap"]')].map((x) => x.getAttribute('data-module'))
+  expect(khoi).toEqual(['cham-soc', 'ca-nhan', 'kenh', 'ban-hang', 'may', 'don-hang', 'doanh-nghiep', 'ghi-chu'])
+  expect(r.container.querySelector('[data-module="ban-hang"]')!.textContent).toContain('Mã Sales')
+  // Trường chưa có dữ liệu vẫn hiện (nhãn + "Chưa có") để thấy đủ bố cục trước khi import.
+  expect(r.container.querySelector('[data-module="ban-hang"]')!.textContent).toContain('Độ nóng')
   expect(r.container.querySelector('[data-module="may"]')).toBeTruthy()
   expect(r.container.querySelector('[data-module="ticket"]')).toBeNull()
   sp.v = 'tab=ticket&ticket=T1'
