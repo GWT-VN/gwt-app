@@ -148,7 +148,7 @@ export function BangDungSan({
 
   const cotDs: CotDanhSach<DongDungSan>[] = (['tren', 'duoi', 'duoiPhai'] as const).flatMap((vung) => {
     const c = dienThoai[vung] ? theoId.get(dienThoai[vung]!) : undefined
-    return c ? [{ id: c.id, ten: c.ten, rong: vung === 'tren' ? 'minmax(0,2fr)' : 'minmax(0,1fr)', dienThoai: vung, o: (d) => d.o[c.id] }] : []
+    return c ? [{ id: c.id, ten: c.ten, rong: vung === 'tren' ? 'minmax(0,2fr)' : 'minmax(0,1fr)', dienThoai: vung, chinh: c.chinh, o: (d) => d.o[c.id] }] : []
   })
 
   return (

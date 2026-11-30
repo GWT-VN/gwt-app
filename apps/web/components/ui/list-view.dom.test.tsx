@@ -300,3 +300,29 @@ describe('moKhi="ten" + dongNhap (CEO 25/11: chỉ bấm tên mới mở; tạo 
     expect(within(o[1]).getByRole('textbox', { name: 'Việc mới' })).toBeTruthy()
   })
 })
+
+// Cột chính của ListView lấy từ cờ `chinh` (cùng cờ của useCotBang), KHÔNG theo vị trí — vd TuSinh: cột 0 là Switch.
+describe('ListView — cột chính theo cờ, không theo vị trí', () => {
+  type Luat = { key: string; ten: string }
+  const DONG: Luat[] = [{ key: 'l1', ten: 'Luật demo' }]
+  const vai = (cot: CotDanhSach<Luat>[]) => {
+    render(<ListView aria-label="Luật" cot={cot} dong={DONG} khoa={(d) => d.key} onMo={() => {}} />)
+    const o = screen.getAllByRole('cell')
+    return Object.fromEntries(o.map((x) => [x.getAttribute('data-cot'), x.getAttribute('data-vai')]))
+  }
+  const BAT: CotDanhSach<Luat> = { id: 'bat', ten: 'Bật', rong: '40px', dienThoai: 'trenPhai', o: () => 'switch' }
+  const LUAT: CotDanhSach<Luat> = { id: 'luat', ten: 'Luật', rong: '1fr', dienThoai: 'tren', o: (d) => d.ten }
+  const NGUON: CotDanhSach<Luat> = { id: 'nguon', ten: 'Nguồn', rong: '1fr', dienThoai: 'duoi', o: () => 'db' }
+
+  test('dạng TuSinh (Switch đầu, tên ở cột 1 dienThoai tren, không khai chinh) → tên là chính, Switch là phụ', () => {
+    const v = vai([BAT, LUAT, NGUON])
+    expect(v).toEqual({ bat: 'phu', luat: 'chinh', nguon: 'phu' })
+    expect(screen.getByText('Luật demo').closest('[role=cell]')!.className).toContain('[font:var(--text-cot-chinh)]')
+  })
+  test('cờ `chinh` thắng dienThoai tren', () => {
+    expect(vai([BAT, LUAT, { ...NGUON, chinh: true }])).toEqual({ bat: 'phu', luat: 'phu', nguon: 'chinh' })
+  })
+  test('không cờ, không cột tren → cột đầu', () => {
+    expect(vai([{ ...BAT, dienThoai: undefined }, { ...NGUON }])).toEqual({ bat: 'chinh', nguon: 'phu' })
+  })
+})

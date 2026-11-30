@@ -47,10 +47,19 @@ export type CotDanhSach<T> = {
   tieuDe?: ReactNode
   /** ≤ 860 ẩn cột (Việc tiếp theo, Chủ — xem trong thẻ). */
   anKhiHep?: boolean
-  /** ≤ 480 (2 dòng): chỗ của ô — trên / trên phải / dưới (chữ nhỏ muted) / dưới phải. Bỏ trống = ẩn trên điện thoại. */
+  /** ≤ 480 (2 dòng): chỗ của ô — trên / trên phải / dưới (chữ phụ) / dưới phải. Bỏ trống = ẩn trên điện thoại. */
   dienThoai?: VungDienThoai
+  /**
+   * Cột chính (cùng cờ `chinh` của `useCotBang`): chữ chính 550 14/20, cột khác chữ phụ. Không cột nào khai → cột
+   * `dienThoai: 'tren'` (dòng tên), rồi cột đầu — vd TuSinh: cột 0 là Switch "Bật", tên luật ở cột 1.
+   */
+  chinh?: boolean
   o: (d: T) => ReactNode
 }
+
+/** Id cột chính của ListView: cờ `chinh` → cột dòng tên (`dienThoai: 'tren'`) → cột đầu. */
+export const cotChinhDs = <T,>(cot: CotDanhSach<T>[]) =>
+  (cot.find((c) => c.chinh) ?? cot.find((c) => c.dienThoai === 'tren') ?? cot[0])?.id
 
 export type NhomDanhSach<T> = {
   theo: (d: T) => string
@@ -103,6 +112,7 @@ export function ListView<T>({
     ? nhom.muc.map((m) => ({ ...m, dong: dong.filter((d) => nhom.theo(d) === m.gt) })).filter((g) => g.dong.length)
     : [{ gt: '', nhan: null, dong }]
 
+  const chinh = cotChinhDs(cot)
   const veDong = (d: T) => {
     const k = khoa(d)
     const hang = (
@@ -125,8 +135,8 @@ export function ListView<T>({
           }
         }}
       >
-        {cot.map((c, i) => (
-          <div key={c.id} role="cell" data-cot={c.id} data-vai={i === 0 ? 'chinh' : 'phu'} className={cn(l.o, i === 0 ? s.chuChinh : s.chuPhu, ...lopO(c))}>
+        {cot.map((c) => (
+          <div key={c.id} role="cell" data-cot={c.id} data-vai={c.id === chinh ? 'chinh' : 'phu'} className={cn(l.o, c.id === chinh ? s.chuChinh : s.chuPhu, ...lopO(c))}>
             {c.o(d)}
           </div>
         ))}
