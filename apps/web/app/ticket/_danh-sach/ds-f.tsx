@@ -159,9 +159,13 @@ const XEM_F = ['danh-sach', 'gon', 'bang', 'kanban'] as const satisfies readonly
 // trị cực dài không kéo cột rộng vô lý — quá trần mới cắt (ô có title). Tổng vượt khung → bảng cuộn ngang.
 // Cột = sổ trường (truong-f.tsx `SO_TRUONG_F`): CEO 30/11 cột đầu (khoá, ghim, CHÍNH) = Khách, Mã ticket cột phụ ngay sau.
 export const COT: CotBang[] = COT_F
-const COT_SAP = ['tao']
-const TEN_COT = { tao: 'Ngày tạo' }
-const NGHIA = { tao: { asc: 'cũ nhất trước', desc: 'mới tạo trước' } }
+// Cột sắp (kieu 'sap') + tên + nghĩa sắp của thanh sắp xếp: sinh từ sổ (không khai lại).
+const COT_SAP_SO = COT.flatMap((c) => (c.kieu === 'sap' ? [c] : []))
+const COT_SAP = COT_SAP_SO.map((c) => c.id)
+const TEN_COT = Object.fromEntries(COT_SAP_SO.map((c) => [c.id, c.ten]))
+const NGHIA = Object.fromEntries(
+  COT_SAP_SO.map((c) => [c.id, { asc: c.nghia.tang.toLocaleLowerCase('vi'), desc: c.nghia.giam.toLocaleLowerCase('vi') }]),
+)
 type Sap = { cot: string; tang: boolean }
 
 /** Ngữ cảnh ô: mở Xem nhanh + dữ liệu chọn của ô sửa được (null = chỉ đọc: không quyền cs.ticket.tao_sua). */
@@ -356,11 +360,11 @@ const khauCua = (t: Dong) => (t.state === 'Done' ? 'xong' : !t.cs_phu_trach ? 'm
  * một — ở đây Trạng thái (kéo = đổi trạng thái), Phụ trách (kéo = giao lại), Khâu (suy ra, chỉ xem). Nhóm đang ẩn: URL `nhom_an` (id cột, phẩy), đổi nhóm theo thì bỏ.
  */
 const NHOM_KB = [
-  { giaTri: 'tt', nhan: 'Trạng thái' },
-  { giaTri: 'cs', nhan: 'Phụ trách' },
+  { giaTri: 'tt', nhan: F('tt').ten },
+  { giaTri: 'cs', nhan: F('cs').ten },
   // CEO 27/11 "Kanban có setup được phân loại theo nhóm cột nào ko" — thêm Kỹ thuật + Loại; mỗi nhóm có cột "Chưa có".
   { giaTri: 'kt', nhan: 'Kỹ thuật' },
-  { giaTri: 'loai', nhan: 'Loại' },
+  { giaTri: 'loai', nhan: F('loai').ten },
   { giaTri: 'khau', nhan: 'Khâu (chỉ xem)' },
 ] as const
 type NhomKb = (typeof NHOM_KB)[number]['giaTri']

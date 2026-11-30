@@ -15,7 +15,7 @@ import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-m
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
-import { cotBangTu, cotDanhSachTu, giaTri, type TruongMan, type VeO } from '@/components/ui/truong-man'
+import { cotBangTu, cotDanhSachTu, giaTri, truong, type TruongMan, type VeO } from '@/components/ui/truong-man'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -135,7 +135,7 @@ const O: Partial<Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNo
   }),
   install_date: (m, k) => ({ o: <span className="tabular-nums">{hienNgay(m.install_date, k)}</span> }),
 }
-const MAY = SO_MAY[0]
+const MAY = truong(SO_MAY, 'product_name')
 /** Mã máy ngắn = link mở máy; tên đủ ở title của LINK (title của ô bị doVuaNoiDung gỡ khi chữ vừa cột có trần). */
 function LinkMay({ m, className }: { m: Machine; className?: string }) {
   return (
@@ -314,7 +314,7 @@ export function BangMay({
                 <TableRow key={m.serial} chon={khoaDaChon.has(m.serial)} menu={<MenuMay m={m} mo={moMay} />} tenMenu={`Thao tác ${m.serial}`}>
                   <OChonDong khoa={m.serial} moTa={`máy ${m.serial}`} />
                   {cotBang.hien.map((cot, i) => {
-                    const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(SO_MAY.find((f) => f.id === cot.id)!, m) ?? '—' }
+                    const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(truong(SO_MAY, cot.id), m) ?? '—' }
                     return (
                       <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
                         {o}
