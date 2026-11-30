@@ -20,7 +20,7 @@ import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
-import { Skeleton } from '@/components/ui/skeleton'
+import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -86,7 +86,6 @@ export function HoSoKhach({
   kenh = null,
   demo,
   tab: tabDau,
-  chiTiet = null,
 }: {
   khach: KhachHoSo
   may: MayHoSo[]
@@ -99,8 +98,6 @@ export function HoSoKhach({
   kenh?: string | null
   demo: boolean
   tab?: TabHoSo
-  /** Chi tiết ĐỦ của ticket đang mở (server dựng — ChiTietTicket `trongKhach`); ticket khác mở ra → URL đổi → server dựng lại. */
-  chiTiet?: { ma: string; node: ReactNode } | null
 }) {
   const sp = useSearchParams()
   const router = useRouter()
@@ -118,9 +115,8 @@ export function HoSoKhach({
     router.replace(`${duong}?${q}`, { scroll: false })
   }
 
-  // Ticket đang xem: `?ticket=` nếu là của khách này → thẻ máy chứa nó mở; không thì ticket mặc định (dưới).
+  // Ticket đang xem: `?ticket=` nếu là của khách này → thẻ máy chứa nó mở; không thì thẻ đầu + ticket mới nhất của thẻ đó.
   // Giữ ở state: bấm ticket ở Tổng quan → tab Ticket mở ngay đúng ticket (URL cập nhật sau).
-  // '' = người dùng gập hết (không mở ticket mặc định).
   const [q, setQ] = useState(() => sp.get('ticket'))
   const moTicket = (ma?: string) => {
     setQ(ma ?? null)
@@ -134,9 +130,8 @@ export function HoSoKhach({
   }
   const xem = q && tickets.some((t) => t.ticket_code === q) ? q : null
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
-  // Mặc định = ticket mới nhất của thẻ máy ĐẦU TIÊN CÓ ticket (thẻ đầu có thể là máy chưa có ticket nào).
-  const ticketMo = q === '' ? null : (xem ?? nhom.find((n) => n.tickets.length)?.tickets[0]?.ticket_code ?? null)
-  const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
+  const theMo = xem ? nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === xem)) : 0
+  const ticketMo = xem ?? nhom[0]?.tickets[0]?.ticket_code ?? null
   const theoSerial = new Map(may.map((m) => [m.serial, m]))
 
   const noiDung: Record<TabHoSo, ReactNode> = {
@@ -149,8 +144,6 @@ export function HoSoKhach({
             may={n.serial ? theoSerial.get(n.serial) : undefined}
             moSan={i === theMo}
             ticketMo={ticketMo}
-            chiTiet={i === theMo ? chiTiet : null}
-            moTicket={moTicket}
             demo={demo}
           />
         ))}
@@ -229,16 +222,12 @@ function TheMay({
   may,
   moSan,
   ticketMo,
-  chiTiet,
-  moTicket,
   demo,
 }: {
   n: NhomMay<Ticket>
   may: MayHoSo | undefined
   moSan: boolean
   ticketMo: string | null
-  chiTiet: { ma: string; node: ReactNode } | null
-  moTicket: (ma?: string) => void
   demo: boolean
 }) {
   // Mã máy NGẮN "CTS20" như bảng / thẻ ticket (CEO 30/11 "Tên ngắn") — tên đủ ở title.
@@ -317,11 +306,10 @@ function TheMay({
           <DongTicket
             key={t.ticket_code}
             t={t}
-            mo={t.ticket_code === ticketMo}
-            doiMo={(v) => moTicket(v ? t.ticket_code : '')}
-            chiTiet={chiTiet?.ma === t.ticket_code ? chiTiet.node : null}
+            moSan={t.ticket_code === ticketMo}
             cuoi={i === n.tickets.length - 1}
             anMay={n.serial !== null}
+            serial={n.serial ?? undefined}
             demo={demo}
           />
         ))
@@ -330,15 +318,11 @@ function TheMay({
   )
 }
 
-/**
- * Một ticket gập/mở. Mở = ticket đang xem (một ticket một lúc, theo URL `?ticket=`) → chi tiết ĐỦ (`chiTiet`, server dựng);
- * đang chờ server (vừa bấm) → khung chờ; Demo → thẻ lần lỗi mẫu. `anMay` = đang nằm trong thẻ máy → không lặp tên máy.
- */
-function DongTicket({ t, mo, doiMo, chiTiet, cuoi, anMay, demo }: {
-  t: Ticket; mo: boolean; doiMo: (mo: boolean) => void; chiTiet: ReactNode; cuoi: boolean; anMay: boolean; demo: boolean
-}) {
+/** Một ticket gập/mở tới các lần lỗi. `anMay` = đang nằm trong thẻ máy → không lặp tên máy. */
+function DongTicket({ t, moSan, cuoi, anMay, serial, demo }: { t: Ticket; moSan: boolean; cuoi: boolean; anMay: boolean; serial?: string; demo: boolean }) {
+  const [mo, setMo] = useState(moSan)
   return (
-    <Collapsible open={mo} onOpenChange={doiMo} data-ticket={t.ticket_code}>
+    <Collapsible open={mo} onOpenChange={setMo} data-ticket={t.ticket_code}>
       <div className={cn('border-none border-current', !cuoi && 'border-0 border-b border-solid border-(--border)')}>
         <CollapsibleTrigger asChild>
           <button
@@ -367,19 +351,14 @@ function DongTicket({ t, mo, doiMo, chiTiet, cuoi, anMay, demo }: {
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="border-none border-current px-4 pb-4">
-            {chiTiet ?? (demo ? (
+            {demo ? (
               <DsTheLan
                 ds={[{ so: 1, ngay: t.created_at.slice(0, 10), khach: t.description, xuLy: t.last_note, vatTu: [] }]}
                 nguoi={t.ky_thuat_ten ?? t.cs_ten ?? 'CSKH'}
               />
             ) : (
-              // Chờ server dựng chi tiết (URL vừa đổi). KHÔNG dựng phần tạm gọi server action (LanLoiThat): action đang bay làm Next
-              // bỏ lượt chuyển trang (router.replace) → tab Ticket treo, chi tiết không bao giờ tới.
-              <div className="flex flex-col gap-3 border-none border-current" aria-busy="true" aria-label={`Đang tải ${t.ticket_code}`}>
-                <Skeleton className="h-8 w-2/3" />
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ))}
+              <LanLoiThat t={t} serial={serial} />
+            )}
           </div>
         </CollapsibleContent>
       </div>
@@ -799,4 +778,6 @@ const Dem = ({ n, chu }: { n: number; chu?: string }) => (
   <span className="font-normal tabular-nums text-muted-foreground">· {chu ?? n}</span>
 )
 
-export { duongHoSoKhach } from '@/lib/khach/duong'
+/** Link "Xem hồ sơ khách" dùng ở chỗ khác (vd ⤢ Xem nhanh ticket): tab Ticket, ticket đang xem mở sẵn. */
+export const duongHoSoKhach = (id: string, ticket?: string) =>
+  `/khach/${encodeURIComponent(id)}?tab=ticket${ticket ? `&ticket=${encodeURIComponent(ticket)}` : ''}`

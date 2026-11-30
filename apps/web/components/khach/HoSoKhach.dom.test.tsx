@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
@@ -33,7 +32,7 @@ const MAY = [
   { serial: 'S2', product_name: 'GN610', internal_code: 'GN610', warranty_activated: false, warranty_full_end: null },
 ]
 
-function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[]; maKh?: string; chiTiet?: { ma: string; node: ReactNode } } = {}) {
+function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[]; maKh?: string } = {}) {
   return render(
     <HoSoKhach
       demo={false}
@@ -42,7 +41,6 @@ function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[]; ma
       tickets={p.tickets ?? [ticket('T1', '2026-11-01T02:00:00Z'), ticket('T2', '2026-11-20T02:00:00Z')]}
       dongLoi={p.dongLoi ?? [dong('T1', '2026-11-01'), dong('T2', '2026-11-20')]}
       baoTri={[]}
-      chiTiet={p.chiTiet}
     />,
   )
 }
@@ -209,19 +207,19 @@ test('ticket có cả dòng lỗi có máy lẫn không máy → có ở thẻ m
   expect(theMay(container, 'S1').querySelector('[data-ticket="T1"]')).toBeTruthy()
 })
 
-test('ticket đang mở → chi tiết ĐỦ do server dựng (chiTiet đúng mã); chưa tới → khung chờ, KHÔNG gọi LanLoiThat (action làm treo chuyển trang)', () => {
+test('lần lỗi trong thẻ máy S2 → LanLoiThat nhận serial S2 (thêm lần gắn đúng máy); thẻ "Chưa rõ máy" không truyền serial', () => {
   sp.v = 'tab=ticket&ticket=T3'
   lanProps.length = 0
-  const tk = [ticket('T1', '2026-11-20T02:00:00Z'), ticket('T3', '2026-11-01T02:00:00Z')]
-  const dl = [dong('T1', '2026-11-20'), dong('T3', '2026-11-01', 'S2')]
-  const { container, unmount } = mo({ tickets: tk, dongLoi: dl, chiTiet: { ma: 'T3', node: <p>CHI TIẾT T3</p> } })
-  expect(container.querySelector('[data-ticket="T3"]')!.textContent).toContain('CHI TIẾT T3')
-  unmount()
+  mo({
+    tickets: [ticket('T1', '2026-11-20T02:00:00Z'), ticket('T3', '2026-11-01T02:00:00Z')],
+    dongLoi: [dong('T1', '2026-11-20'), dong('T3', '2026-11-01', 'S2')],
+  })
+  expect(lanProps.filter((p) => p.t.ticket_code === 'T3').map((p) => p.serial)).toContain('S2')
+  lanProps.length = 0
+  sp.v = 'tab=ticket&ticket=T9'
+  mo({ tickets: [ticket('T9', '2026-11-20T02:00:00Z')], dongLoi: [dong('T9', '2026-11-20', null)], may: [] })
+  expect(lanProps.filter((p) => p.t.ticket_code === 'T9').map((p) => p.serial)).toEqual([undefined])
   sp.v = 'tab=ticket&ticket=T1'
-  const c2 = mo({ tickets: tk, dongLoi: dl, chiTiet: { ma: 'T3', node: <p>CHI TIẾT T3</p> } }).container
-  expect(c2.querySelector('[data-ticket="T1"] [aria-busy="true"]')).toBeTruthy()
-  expect(c2.textContent).not.toContain('CHI TIẾT T3')
-  expect(lanProps).toEqual([])
 })
 
 test('máy chờ serial: đầu thẻ tên + nhãn "Chờ serial" (không hiện mã tạm); thân có Serial "Chưa có · mã tạm"; máy thường không nhãn', () => {

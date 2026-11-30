@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
 import { ngayVNHienThi } from '@/lib/loi/ngayTicket'
 import TicketPage from './page'
-import { ChiTietTicket } from '@/components/ticket/ChiTietTicket'
 
 const quyen = vi.hoisted(() => ({ sua: true, lichKT: true, chiPhi: true, xemKhach: true, xemTatCa: true }))
 const nguon = vi.hoisted(() => ({ v: 'st' as 'st' | 'md' }))
@@ -11,7 +10,7 @@ const goiSt = vi.hoisted(() => ({ listLanLoi: 0 }))
 // Lần lỗi MD trả về (null = mặc định 2 lần có ngày bên dưới); test ngày trống đặt riêng rồi trả null.
 const lanMdThay = vi.hoisted(() => ({ v: null as null | { report_no: number; reported_on: string | null }[] }))
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({}), notFound: () => { throw new Error('Not found') }, redirect: (u: string) => { throw new Error(`REDIRECT ${u}`) } }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({}), notFound: () => { throw new Error('Not found') } }))
 vi.mock('@/app/actions', () => ({
   getTicket: async () => ticket,
   groupsOfTicket: async () => [],
@@ -69,9 +68,11 @@ const ticket: Ticket = {
   cs_ten: 'Nhân viên mẫu', ky_thuat_ten: null,
 }
 
-// Thân chi tiết (ChiTietTicket) — /ticket/[mã] có khách thì chuyển sang trang KH (test riêng cuối file).
 async function moTicket() {
-  return renderToStaticMarkup(await ChiTietTicket({ ma: ticket.ticket_code }))
+  return renderToStaticMarkup(await TicketPage({
+    params: Promise.resolve({ code: ticket.ticket_code }),
+    searchParams: Promise.resolve({}),
+  }))
 }
 
 describe('Chi tiết ticket ở đường dẫn mặc định', () => {
@@ -184,20 +185,5 @@ describe('Chi tiết ticket khi CSKH_NGUON=md', () => {
     expect(html).not.toContain('data-nguon="md"')
     expect(html).toContain('Sửa loại / lần 1')
     expect(html).toContain('＋ Thêm máy')
-  })
-})
-
-describe('/ticket/[mã] → trang KH (CEO 30/11 "quy về 1 trang KH")', () => {
-  const vao = (sp: Record<string, string> = {}) => TicketPage({ params: Promise.resolve({ code: ticket.ticket_code }), searchParams: Promise.resolve(sp) })
-  it('ticket có khách + quyền xem khách → chuyển /khach/<id>?tab=ticket&ticket=<mã>', async () => {
-    await expect(vao()).rejects.toThrow(`REDIRECT /khach/khach-mau?tab=ticket&ticket=${ticket.ticket_code}`)
-  })
-  it('không có quyền xem khách → chi tiết đứng riêng như trước', async () => {
-    quyen.xemKhach = false
-    try {
-      await expect(vao()).resolves.toBeTruthy() // không ném REDIRECT; thân = ChiTietTicket (test trên)
-    } finally {
-      quyen.xemKhach = true
-    }
   })
 })
