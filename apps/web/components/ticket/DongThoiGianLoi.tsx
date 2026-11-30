@@ -360,11 +360,20 @@ export function DongThoiGianLoi({
             <TimelineItem key={l.so} nhom ai={`Lần ${l.so}`} loai={ds.some(laGop) && <BadgeGop />} icon={<span>{l.so}</span>}>
               <div data-lan={l.so} className="flex flex-col gap-3 border-none border-current">
                 {ds.length ? (
-                  <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={`Mốc trao đổi lần ${l.so}`}>
+                  // CEO 30/11 "mỗi lần chỉ cần 1 thẻ": MỘT khung (timelineBody DS) cho cả lần; mỗi mốc = dòng đầu + chữ thường
+                  // (không khung riêng), kẻ mảnh alpha-08 giữa các mốc.
+                  <ul
+                    className={cn(
+                      timelineBody,
+                      'm-0 flex list-none flex-col gap-3 whitespace-normal',
+                      '[&>li+li]:border-0 [&>li+li]:border-t [&>li+li]:border-solid [&>li+li]:border-(--alpha-08) [&>li+li]:pt-3',
+                    )}
+                    aria-label={`Mốc trao đổi lần ${l.so}`}
+                  >
                     {ds.map((x) => (
                       <li key={x.id} data-vai={x.vai} className="border-none border-current">
                         <DauMoc x={x} />
-                        <div className={cn(timelineBody, 'whitespace-pre-line')}>{x.noiDung}</div>
+                        <div className="mt-1 whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{x.noiDung}</div>
                       </li>
                     ))}
                   </ul>
