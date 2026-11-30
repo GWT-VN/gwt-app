@@ -15,6 +15,7 @@ import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-m
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { cotBangTu, cotDanhSachTu, giaTri, type TruongMan, type VeO } from '@/components/ui/truong-man'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -24,6 +25,7 @@ import { maMayNgan } from '@/lib/may/ten-ngan'
 import { laMaBo } from '@/lib/danhSach'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
+import { cn } from '@/lib/utils'
 import { Khe } from '@/components/ui/khe'
 
 /** Bảo hành — cùng nhánh WarrantyBadge (components/Badge.tsx), kiểu Badge DS soft. */
@@ -38,17 +40,42 @@ function BaoHanhMay({ m }: { m: Machine }) {
   return <Badge variant="soft" color="danger">Hết bảo hành</Badge>
 }
 
-/** `id` = khoá sắp xếp của searchMachines (COT_MAY) cho cột `sap`. */
-const COT: CotBang[] = [
+/**
+ * SỔ TRƯỜNG máy đã lắp (CEO 30/11 "phải gom" — khuôn sổ ticket, components/ui/truong-man): mỗi trường khai MỘT lần, cột
+ * Bảng + cột ListView sinh từ đây. `id` = khoá sắp xếp của searchMachines (COT_MAY) cho cột `sap`. Lọc giữ TRUONG_MAY
+ * (truong-may.ts, id URL cũ `sp`/`bh`/`lap` — server dùng), nối cột qua LOC_COT.
+ */
+export const SO_MAY: TruongMan<Machine>[] = [
   // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Mã máy — chỉ mã ngắn "CTS20" ("CTS20 là đủ hiểu"), tên đủ ở title;
-  // Serial thành cột phụ (chữ phụ).
-  { id: 'product_name', ten: 'Máy', kieu: 'sap', khoa: true, chinh: true, toiThieu: 96, rongToiDa: 280, nghia: { tang: 'Tên máy từ A đến Z', giam: 'Tên máy từ Z đến A' } },
-  { id: 'serial', ten: 'Serial', kieu: 'sap', toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
-  { id: 'customer_name', ten: 'Khách', kieu: 'sap', toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
-  { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', toiThieu: 112 },
-  { id: 'install_date', ten: 'Ngày lắp', kieu: 'sap', ngay: true, nghia: { tang: 'Lắp lâu nhất trước', giam: 'Lắp gần nhất trước' } },
-  { id: 'warranty_full_end', ten: 'Bảo hành', kieu: 'sap', nghia: { tang: 'Hết hạn BH sớm nhất trước', giam: 'Hết hạn BH muộn nhất trước' } },
+  // Serial thành cột phụ (chữ phụ). ListView: dòng tên = cột chính.
+  {
+    id: 'product_name', ten: 'Máy', vai: 'chinh', hien: (m) => maMayNgan(m), du: (m) => m.product_name ?? undefined,
+    bang: { kieu: 'sap', khoa: true, toiThieu: 96, rongToiDa: 280, nghia: { tang: 'Tên máy từ A đến Z', giam: 'Tên máy từ Z đến A' } },
+    ds: { rong: 'minmax(0,1fr)', dienThoai: 'tren' },
+  },
+  {
+    id: 'serial', ten: 'Serial', hien: (m) => m.serial,
+    bang: { kieu: 'sap', toiThieu: 112, nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' } },
+    ds: { rong: 'minmax(0,1.4fr)', anKhiHep: true },
+  },
+  {
+    id: 'customer_name', ten: 'Khách', hien: (m) => m.customer_name,
+    bang: { kieu: 'sap', toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+    ds: { rong: 'minmax(0,1.4fr)', dienThoai: 'duoi' },
+  },
+  { id: 'primary_phone', ten: 'SĐT', hien: (m) => m.primary_phone, bang: { kieu: 'thuong', toiThieu: 112 } },
+  {
+    id: 'install_date', ten: 'Ngày lắp', hien: (m) => hienNgay(m.install_date),
+    bang: { kieu: 'sap', ngay: true, nghia: { tang: 'Lắp lâu nhất trước', giam: 'Lắp gần nhất trước' } },
+  },
+  {
+    id: 'warranty_full_end', ten: 'Bảo hành', hien: (m) => <BaoHanhMay m={m} />,
+    bang: { kieu: 'sap', nghia: { tang: 'Hết hạn BH sớm nhất trước', giam: 'Hết hạn BH muộn nhất trước' } },
+    ds: { rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai' },
+  },
 ]
+export const COT_MAY: CotBang[] = cotBangTu(SO_MAY)
+const COT = COT_MAY
 const THEO_ID = new Map(COT.map((cot) => [cot.id, cot]))
 /** Cột bảng → trường lọc (TRUONG_MAY): bấm tiêu đề mở thẳng pop lọc (khuôn F; pop có chân "Định dạng ngày" cho cột ngày). */
 const LOC_COT: Record<string, string> = { product_name: 'sp', install_date: 'lap', warranty_full_end: 'bh' }
@@ -76,7 +103,8 @@ function MenuMay({ m, mo }: { m: Machine; mo: (m: Machine) => void }) {
   )
 }
 
-const O: Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; title?: string }> = {
+/** Ô Bảng vẽ riêng (link mở máy / khách, SĐT thiếu, định dạng ngày) theo id; chữ hiện lấy `hien` / `du` của sổ. */
+const O: Partial<Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; title?: string }>> = {
   serial: (m) => ({
     o: (
       <Link href={duongDanMay(m)} prefetch={false} className="tabular-nums hover:underline">
@@ -87,13 +115,7 @@ const O: Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; titl
   }),
   // Cột chính: mã máy ngắn (maMayNgan — "Máy lọc nước GE CTS20" → "CTS20"), bấm mở máy như serial. Tên đủ ở title của
   // LINK (title của ô bị doVuaNoiDung gỡ khi chữ vừa cột có trần).
-  product_name: (m) => ({
-    o: (
-      <Link href={duongDanMay(m)} prefetch={false} className="hover:underline" title={m.product_name ?? undefined}>
-        {maMayNgan(m)}
-      </Link>
-    ),
-  }),
+  product_name: (m) => ({ o: <LinkMay m={m} /> }),
   customer_name: (m) => ({
     o: m.customer_id ? (
       <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">
@@ -112,27 +134,24 @@ const O: Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; titl
     ),
   }),
   install_date: (m, k) => ({ o: <span className="tabular-nums">{hienNgay(m.install_date, k)}</span> }),
-  warranty_full_end: (m) => ({ o: <BaoHanhMay m={m} /> }),
+}
+const MAY = SO_MAY[0]
+/** Mã máy ngắn = link mở máy; tên đủ ở title của LINK (title của ô bị doVuaNoiDung gỡ khi chữ vừa cột có trần). */
+function LinkMay({ m, className }: { m: Machine; className?: string }) {
+  return (
+    <Link href={duongDanMay(m)} prefetch={false} className={cn('hover:underline', className)} title={MAY.du?.(m)}>
+      {MAY.hien(m)}
+    </Link>
+  )
 }
 
-/** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F. */
-const COT_DS: CotDanhSach<Machine>[] = [
-  // Dòng tên = cột chính (CEO 30/11): mã máy ngắn "CTS10", tên đủ ở title; serial + khách là chữ phụ.
-  {
-    id: 'ten',
-    ten: 'Máy',
-    rong: 'minmax(0,1fr)',
-    dienThoai: 'tren',
-    o: (m) => (
-      <Link href={duongDanMay(m)} prefetch={false} className="min-w-0 truncate hover:underline" title={m.product_name ?? undefined}>
-        {maMayNgan(m)}
-      </Link>
-    ),
-  },
-  { id: 'serial', ten: 'Serial', rong: 'minmax(0,1.4fr)', anKhiHep: true, o: (m) => <span className="min-w-0 truncate tabular-nums">{m.serial}</span> },
-  { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (m) => m.customer_name ?? '—' },
-  { id: 'bh', ten: 'Bảo hành', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (m) => <BaoHanhMay m={m} /> },
-]
+/** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F — cột sinh từ sổ; dòng tên = cột chính (mã máy ngắn, link). */
+const O_DS: Partial<Record<string, VeO<Machine>>> = {
+  product_name: (m) => <LinkMay m={m} className="min-w-0 truncate" />,
+  serial: (m) => <span className="min-w-0 truncate tabular-nums">{m.serial}</span>,
+}
+export const COT_DS_MAY: CotDanhSach<Machine>[] = cotDanhSachTu(SO_MAY, O_DS)
+const COT_DS = COT_DS_MAY
 
 /** Máy đã lắp `/` — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangMay({
@@ -295,7 +314,7 @@ export function BangMay({
                 <TableRow key={m.serial} chon={khoaDaChon.has(m.serial)} menu={<MenuMay m={m} mo={moMay} />} tenMenu={`Thao tác ${m.serial}`}>
                   <OChonDong khoa={m.serial} moTa={`máy ${m.serial}`} />
                   {cotBang.hien.map((cot, i) => {
-                    const { o, title } = O[cot.id](m, cotBang.kieuNgay(cot.id))
+                    const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(SO_MAY.find((f) => f.id === cot.id)!, m) ?? '—' }
                     return (
                       <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
                         {o}

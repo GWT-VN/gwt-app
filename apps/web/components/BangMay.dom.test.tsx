@@ -6,7 +6,8 @@ import type { Machine } from '@/app/actions'
 import { KhungChon } from '@/bang'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
-import { BangMay } from './BangMay'
+import { ListView } from '@/components/ui/list-view'
+import { BangMay, COT_DS_MAY, COT_MAY, SO_MAY } from './BangMay'
 
 const { push, replace, sp } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), sp: { v: 'q=an&bh=chua_kich_hoat&trang=2' } }))
 vi.mock('next/navigation', () => ({
@@ -133,4 +134,19 @@ test('cột ngày "Ngày lắp" lọc ở nhãn cột: đang lọc → chip; b�
   } finally {
     sp.v = 'q=an&bh=chua_kich_hoat&trang=2'
   }
+})
+
+test('sổ trường máy: một chỗ khai — Bảng + ListView cùng id/tên/vai, cùng hiện mã ngắn "GN610" (tên đủ ở title)', () => {
+  const ten = new Map(SO_MAY.map((f) => [f.id, f]))
+  for (const c of [...COT_MAY, ...COT_DS_MAY]) {
+    expect(c.ten).toBe(ten.get(c.id)!.ten)
+    expect(!!c.chinh).toBe(ten.get(c.id)!.vai === 'chinh')
+  }
+  expect(COT_DS_MAY[0]).toMatchObject({ id: COT_MAY[0].id, chinh: true, dienThoai: 'tren' })
+  render(<ListView aria-label="Máy" cot={COT_DS_MAY} dong={[may]} khoa={(m) => m.serial} onMo={() => {}} moKhi="ten" />)
+  const oDs = screen.getByRole('link', { name: 'GN610' })
+  expect(oDs.getAttribute('title')).toBe('Máy lọc GE GN610')
+  expect(oDs.closest('[role=cell]')!.getAttribute('data-vai')).toBe('chinh')
+  mo()
+  expect(within(screen.getByRole('table', { name: 'Máy đã lắp' })).getByRole('link', { name: 'GN610' }).getAttribute('title')).toBe('Máy lọc GE GN610')
 })
