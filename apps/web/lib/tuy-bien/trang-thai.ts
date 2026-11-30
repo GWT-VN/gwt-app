@@ -57,12 +57,13 @@ export function trangThaiHieuLuc(state: NhomTT, optionId: string | null, ds: rea
   )
 }
 
-/** Mục chọn của ô Trạng thái (OSuaTrangThai): option chưa ẩn, chia 3 nhóm theo thứ tự `ds`; có tên khách thấy → dòng phụ. */
+/**
+ * Mục chọn của ô Trạng thái (OSuaTrangThai): option chưa ẩn, chia 3 nhóm theo thứ tự `ds`.
+ * CEO 30/11: CHƯA hiện "Khách thấy: …" — chăm sóc khách đang làm tay (CSKH tự nhắn), khách chưa xem gì từ app. Tên khách
+ * thấy vẫn lưu ở MD (`customer_label`); bật lại dòng phụ (`phu`) khi có kênh báo khách tự động.
+ */
 export const mucTrangThai = (ds: readonly OptionTT[]): MucTrangThai[] =>
-  ds.filter((o) => !o.an).map((o) => ({
-    gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom],
-    ...(o.khachThay ? { phu: `Khách thấy: ${o.khachThay}` } : {}),
-  }))
+  ds.filter((o) => !o.an).map((o) => ({ gt: o.id, nhan: o.nhan, color: mauBadge(o.mau), nhom: TEN_NHOM[o.nhom] }))
 
 /**
  * Giá trị lọc trường Trạng thái kiểu Notion, chọn 2 tầng (CEO 30/11 "gộp lại (đang mở) → sang menu thứ 2 chọn loại"):

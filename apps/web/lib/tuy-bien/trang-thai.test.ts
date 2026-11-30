@@ -32,9 +32,9 @@ describe('mucTrangThai', () => {
       { gt: 'd', nhan: 'Xong', color: 'gray', nhom: 'Đã xong' },
     ])
   })
-  test('option có tên khách thấy → dòng phụ "Khách thấy: …"; không có → không dòng phụ', () => {
+  test('CHƯA hiện dòng phụ "Khách thấy" dù option có tên khách thấy (CEO 30/11: CSKH làm tay)', () => {
     const ds = [{ ...o('l', 'Chờ linh kiện / hãng', 'Open'), khachThay: 'Đang chờ linh kiện' }, o('k', 'Chờ khách', 'Open')]
-    expect(mucTrangThai(ds).map((m) => m.phu)).toEqual(['Khách thấy: Đang chờ linh kiện', undefined])
+    expect(mucTrangThai(ds).map((m) => m.phu)).toEqual([undefined, undefined])
   })
 })
 

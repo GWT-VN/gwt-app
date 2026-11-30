@@ -43,7 +43,7 @@ describe('OTrangThai (md) — chọn 2 tầng', () => {
     await waitFor(() => expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[1].id))
   })
 
-  test('md: option có tên khách thấy → dòng phụ "Khách thấy: …" dưới tên trong menu; option không có → không dòng phụ', async () => {
+  test('md: CHƯA hiện "Khách thấy: …" trong menu dù option có tên khách thấy (CEO 30/11: CSKH làm tay)', async () => {
     const user = userEvent.setup()
     const ds = [DS[0], { ...o('55555555-5555-4555-8555-555555555555', 'Chờ linh kiện / hãng', 'Open'), khachThay: 'Đang chờ linh kiện' }]
     render(
@@ -55,9 +55,7 @@ describe('OTrangThai (md) — chọn 2 tầng', () => {
     screen.getAllByRole('menuitem')[0].focus()
     await user.keyboard('{ArrowRight}')
     const muc = await screen.findByRole('menuitemradio', { name: /Chờ linh kiện \/ hãng/ })
-    const phu = within(muc).getByText('Khách thấy: Đang chờ linh kiện')
-    expect(phu.textContent).toBe('Khách thấy: Đang chờ linh kiện')
-    expect(within(screen.getByRole('menuitemradio', { name: /Mới tiếp nhận/ })).queryByText(/Khách thấy/)).toBeNull()
+    expect(within(muc).queryByText(/Khách thấy/)).toBeNull()
   })
   test('st: 3 trạng thái cũ → menu không có dòng "Khách thấy"', async () => {
     const user = userEvent.setup()
