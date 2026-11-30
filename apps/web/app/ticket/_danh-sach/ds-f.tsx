@@ -348,25 +348,26 @@ function DongBang({ t, hien, ng, menu }: { t: Dong; hien: CotBang[]; ng: NgCanhO
 
 
 // ── Danh sách (điện thoại + dạng xem Danh sách) ────────────────────────────────────────────────────────────────────
-const COT_DS: CotDanhSach<Dong>[] = [
+// Mã ticket trong dòng tên = chữ phụ (520 13/18 --color-text-cot-phu) thay chữ mã 12 tertiary của `NutMoMa`.
+const MA_CHU_PHU = '[&_[data-slot=list-view-ma]>span]:[font:var(--text-cot-phu)]'
+const MA_MAU_PHU = '[&_[data-slot=list-view-ma]>span]:text-(--color-text-cot-phu)'
+
+export const COT_DS: CotDanhSach<Dong>[] = [
   {
     id: 'ticket',
-    ten: 'Khách · ticket',
+    ten: 'Ticket · khách',
     rong: 'minmax(0,2fr)',
     dienThoai: 'tren',
-    // "Tên khách · MÃ" (cột chính Khách đầu — CEO 30/11, thay "mã trước" 26/11); khẩn → MÃ đỏ (chữ mã của DS là màu phụ → đè màu trong khung này).
+    chinh: true,
+    // NGOẠI LỆ thứ tự của riêng ListView ticket: "MÃ · Tên khách" (CEO 26/11, xác nhận lại 30/11 "Mã trước như 26/11").
+    // Bảng desktop vẫn Khách là cột đầu; vai chữ giữ luật: mã chữ phụ, tên khách chữ chính. Khẩn → MÃ đỏ.
     o: (t) => (
       <>
-        {/* Dòng tên = cột chính Khách đứng ĐẦU (CEO 30/11 "cột chính ở đầu"), mã ticket sau là chữ phụ. */}
-        <NutMoTen ten={tenKhach(t)} />
-        {laKhan(t) ? (
-          <span className="contents [&_span]:text-(--color-text-danger)">
-            <SrKhan />
-            <NutMoMa ma={t.ticket_code} luonHien />
-          </span>
-        ) : (
+        <span className={cn('contents', MA_CHU_PHU, laKhan(t) ? '[&_span]:text-(--color-text-danger)' : MA_MAU_PHU)}>
+          {laKhan(t) && <SrKhan />}
           <NutMoMa ma={t.ticket_code} luonHien />
-        )}
+        </span>
+        <NutMoTen ten={tenKhach(t)} />
       </>
     ),
   },
