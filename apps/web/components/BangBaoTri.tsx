@@ -24,6 +24,7 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { coDoNuoc } from '@/lib/nuoc'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 function TinhTrangBadge({ tt }: { tt: string }) {
   if (tt === 'QUÁ HẠN') return <Badge variant="soft" color="danger">Quá hạn</Badge>
@@ -191,7 +192,7 @@ export function BangBaoTri({
       loc={
         lich ? undefined : (
           <>
-            {xuatExcel}
+            <Khe>{xuatExcel}</Khe>
             {/* "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, sắp, cột). */}
             <NutLoc
               ref={refNutLoc}
@@ -321,7 +322,7 @@ export function BangBaoTri({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng lượt khớp lọc. Tab Lịch tháng không có bảng → không đếm. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="lượt" />
-      {thanhDaChon}
+      <Khe>{thanhDaChon}</Khe>
     </>
   )
 }

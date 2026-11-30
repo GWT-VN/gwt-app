@@ -29,6 +29,7 @@ import {
   apDungLoaiTruCapBac, apDungLoaiTruKhiTick, type BoPhan, type VaiTro,
 } from '@/lib/nen-tang/vai-tro'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 export type DongNhanVien = {
   id: string
@@ -402,8 +403,7 @@ export function BangNhanVien({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): số người khớp lọc; không phân trang → 1 trang. */}
       <PhanTrang trang={1} soTrang={1} tong={ds.length} nhan="nhân viên" />
-      {ghiChu}
-
+      <Khe>{ghiChu}</Khe>
       <p className="text-xs text-muted-foreground">
         Kéo ngang để thấy hết bộ phận — cột người luôn dính bên trái. Di chuột vào tên cột để xem
         tên vai trò đầy đủ. Trong cùng một bộ phận, ô bạn <b>vừa bấm</b> là ô thắng: đang Trưởng CSKH

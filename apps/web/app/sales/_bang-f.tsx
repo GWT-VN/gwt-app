@@ -25,6 +25,7 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import type { KieuNgay } from '@/lib/dinh-dang-ngay'
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 /** Cờ lọc bật/tắt (`?<id>=1`, tab cố định đặt) — tab đang chọn đã nói (khuôn F: không chip); vẫn vào tóm tắt khi lưu tab. */
 export type CoLoc = { id: string; nhan: string; giaTri: string }
@@ -175,7 +176,7 @@ export function BangF<T>({
             />
           }
         />
-        {ghiChu}
+        <Khe>{ghiChu}</Khe>
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
             rows.length > 0 && (
@@ -244,7 +245,7 @@ export function BangF<T>({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F — CEO 27/11). */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan={nhan} />
-      {chanTrang}
+      <Khe>{chanTrang}</Khe>
     </>
   )
 }

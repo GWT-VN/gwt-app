@@ -20,6 +20,7 @@ import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
 import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 type Khach = {
   id: string; full_name: string; primary_phone: string | null; address: string | null
@@ -180,7 +181,7 @@ export function BangKhach({
         dangXem="bang"
         loc={
           <>
-            {xuatExcel}
+            <Khe>{xuatExcel}</Khe>
             {/* "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, tab, sắp, cột). */}
             <NutLoc
               ref={refNutLoc}
@@ -295,7 +296,7 @@ export function BangKhach({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng khách khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="khách" />
-      {thanhDaChon}
+      <Khe>{thanhDaChon}</Khe>
     </>
   )
 }

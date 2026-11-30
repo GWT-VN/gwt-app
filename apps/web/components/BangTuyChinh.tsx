@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { luuBangView, xoaBangView, type BangView } from '@/app/actions'
 import { OChonTatCa, OChonDong, TieuDeCotSapXep } from '@/bang'
+import { Khe } from '@/components/ui/khe'
 
 export type CotDef<T> = {
   key: string
@@ -112,7 +113,7 @@ export function BangTuyChinh<T>({
         </div>
         <Button onClick={() => setMoCot((v) => !v)}
           className="rounded-lg border bg-card px-3 py-1.5 text-sm text-foreground">Cột ▾</Button>
-        {congCu}
+        <Khe>{congCu}</Khe>
       </div>
 
       {moCot && (

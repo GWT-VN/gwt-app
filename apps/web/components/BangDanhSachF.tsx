@@ -27,6 +27,7 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import type { KieuNgay } from '@/lib/dinh-dang-ngay'
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 /** Cột: khai báo `CotBang` + cách vẽ ô (`kieuNgay` của cột `ngay` để gọi `hienNgay(v, kieu)`) + `title` khi ô bị cắt. */
 export type CotF<T> = CotBang & {
@@ -188,7 +189,7 @@ export function BangDanhSachF<T>({
           dangXem="bang"
           loc={
             <>
-              {congCu}
+              <Khe>{congCu}</Khe>
               {truong.length > 0 && (
                 <NutLoc
                   ref={refNutLoc}
@@ -302,7 +303,7 @@ export function BangDanhSachF<T>({
       {!rows.length && <EmptyState size="sm" kieu={dangLoc ? 'loc' : 'that'} tieuDe={rongHien.tieuDe} moTa={rongHien.moTa} />}
       {ghiChuLoc && <p role="note" className="mt-3 text-sm text-muted-foreground">{ghiChuLoc}</p>}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan={nhan} />
-      {thanhDaChon}
+      <Khe>{thanhDaChon}</Khe>
     </>
   )
 }

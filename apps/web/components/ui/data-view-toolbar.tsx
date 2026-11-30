@@ -66,6 +66,7 @@ import { Toggle } from './toggle'
 import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 import { TooltipNhanh } from './tooltip'
 import type { BenTha, CotBang } from './use-cot-bang'
+import { Khe } from './khe'
 
 export { DANG_XEM, type DangXem }
 
@@ -177,7 +178,7 @@ export function DataViewToolbar({
             {timKiem}
           </div>
         )}
-        {nutChinh}
+        <Khe>{nutChinh}</Khe>
       </header>
       <div className={dvThanh}>
         <div className={dvTabs}>{tabs}</div>

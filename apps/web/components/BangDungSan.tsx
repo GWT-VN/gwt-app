@@ -19,6 +19,7 @@ import { laGhim, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
 
 /**
  * Một dòng: ô ĐÃ DỰNG ở server theo id cột (Server Component không truyền được hàm vẽ ô sang client). `href` = trang chi
@@ -247,7 +248,7 @@ export function BangDungSan({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F 27/11 — không số trên tab / tiêu đề). */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} moiTrang={moiTrang} nhan={nhan} />
-      {ghiChu}
+      <Khe>{ghiChu}</Khe>
     </KhungChon>
   )
 }
