@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import Drawer from "./Drawer";
-import { NameButton } from "./ads/shared";
+import { TenMo } from "./ads/shared";
 import { Chips, Field } from "./DetailBits";
 import { fmt, platformLabel } from "@/lib/marketing/format";
 import type { IdeaRow } from "@/lib/marketing/supabase-mkt";
@@ -32,12 +32,12 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
   const current = rows.find((r) => r.id === openId) ?? null;
 
   const cot: CotMkt<IdeaRow>[] = [
-    // Ý tưởng dài: NameButton tự xuống dòng, cắt 90 ký tự như cũ (đủ câu ở ngăn chi tiết).
+    // Ý tưởng dài: TenMo tự xuống dòng, cắt 90 ký tự như cũ (đủ câu ở ngăn chi tiết).
     { id: "y_tuong", ten: "Ý tưởng GWT", kieu: "sap", khoa: true, chinh: true, toiThieu: 240, rongToiDa: 420, sap: yTuong, chu: yTuong,
       nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => {
         const idea = yTuong(r);
-        return <NameButton onOpen={() => setOpenId(r.id)}>{idea.length > 90 ? `${idea.slice(0, 90)}…` : idea}</NameButton>;
+        return <TenMo onOpen={() => setOpenId(r.id)}>{idea.length > 90 ? `${idea.slice(0, 90)}…` : idea}</TenMo>;
       } },
     { id: "so", ten: "#", kieu: "sap", phai: true, sap: (r) => r.idea_no, nghia: { tang: "Số nhỏ trước", giam: "Số lớn trước" },
       o: (r) => `#${r.idea_no ?? "—"}` },

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { nutMoTen } from "@/components/ui/list-view-styles";
+import { cn } from "@/lib/utils";
 import type { Camp, Decision } from "@/lib/marketing/ads-analysis";
 
 /** Tiền (đồng) → "689k" / "12,6tr". */
@@ -26,6 +28,26 @@ export function campLabel(c: Pick<Camp, "creative" | "name" | "startDate">): str
  * Tên truy cập = chữ đang hiện (WCAG 2.5.3, kể cả badge "Mới"/"Tắt" trong nút); `ngu` = ngữ cảnh chỉ đọc cho trình đọc
  * màn hình, đặt TRƯỚC chữ hiện (vd tên creative cho dòng con "↳ lên 01/11").
  */
+/**
+ * Tên mở bản ghi ở CỘT CHÍNH của bảng Marketing (CEO 30/11): chữ theo token cột chính của ô (kế thừa font + màu của ô —
+ * 550 14/20, `--color-text-cot-chinh`), rê gạch chân như tên khách ở Ticket — không phải Button link xanh. Câu dài xuống
+ * dòng (không cắt câu mẫu — a11y 27/11).
+ */
+export function TenMo({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={cn(nutMoTen, "whitespace-normal [overflow-wrap:anywhere]")}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function NameButton({ onOpen, children, ngu }: { onOpen: () => void; children: ReactNode; ngu?: string }) {
   return (
     <Button

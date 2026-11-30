@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import Drawer from "./Drawer";
-import { NameButton } from "./ads/shared";
+import { TenMo } from "./ads/shared";
 import { CatBadge, Chips, Field, MetricGrid } from "./DetailBits";
 import { cat5a, fmt, headlineMetric, platformLabel } from "@/lib/marketing/format";
 import type { AnalysisRow } from "@/lib/marketing/supabase-mkt";
@@ -34,7 +34,7 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
   const cot: CotMkt<AnalysisRow>[] = [
     { id: "video", ten: "Video", kieu: "sap", khoa: true, chinh: true, toiThieu: 200, rongToiDa: 360, sap: ten, chu: ten,
       nghia: { tang: "Tên từ A đến Z", giam: "Tên từ Z đến A" },
-      o: (r) => <NameButton onOpen={() => setOpenId(r.id)}>{ten(r)}</NameButton> },
+      o: (r) => <TenMo onOpen={() => setOpenId(r.id)}>{ten(r)}</TenMo> },
     { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,
       nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || "—" },
     { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformLabel(r.platform),

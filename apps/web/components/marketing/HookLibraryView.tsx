@@ -9,7 +9,7 @@ import { SheetTitle } from "@/components/ui/sheet";
 import { useState } from "react";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import Drawer from "./Drawer";
-import { NameButton } from "./ads/shared";
+import { TenMo } from "./ads/shared";
 import { Chips, Field } from "./DetailBits";
 import type { HookItem } from "@/lib/marketing/supabase-mkt";
 import { Icon } from "@/lib/marketing/icons";
@@ -26,10 +26,10 @@ export default function HookLibraryView({ rows, tabRieng = [], coTab = false, qu
   const current = rows.find((r) => r.id === openId) ?? null;
 
   const cot: CotMkt<HookItem>[] = [
-    // Câu dài: NameButton tự xuống dòng (a11y 27/11 — không cắt câu mẫu).
+    // Câu dài: TenMo tự xuống dòng (a11y 27/11 — không cắt câu mẫu).
     { id: "cau", ten: "Câu", kieu: "sap", khoa: true, chinh: true, toiThieu: 240, rongToiDa: 440, sap: (r) => r.text,
       nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
-      o: (r) => <NameButton onOpen={() => setOpenId(r.id)}>{r.text}</NameButton> },
+      o: (r) => <TenMo onOpen={() => setOpenId(r.id)}>{r.text}</TenMo> },
     { id: "loai", ten: "Loại", kieu: "sap", sap: (r) => kindLabel(r.kind), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => <Badge variant="soft" color="secondary">{kindLabel(r.kind)}</Badge> },
     { id: "phong_cach", ten: "Phong cách", kieu: "sap", rongToiDa: 200, sap: (r) => r.hook_style, chu: (r) => r.hook_style,
