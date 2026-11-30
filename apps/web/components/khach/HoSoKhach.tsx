@@ -16,6 +16,7 @@
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { CaretDown, Cube } from '@phosphor-icons/react/ssr'
+import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
@@ -231,6 +232,12 @@ function TheMay({
   ticketMo: string | null
   demo: boolean
 }) {
+  // Mã máy NGẮN "CTS20" như bảng / thẻ ticket (CEO 30/11 "Tên ngắn") — tên đủ ở title.
+  const ten = n.ten && (
+    <span className="truncate" title={n.ten}>
+      {maMayNgan({ product_name: n.ten, internal_code: may?.internal_code ?? null })}
+    </span>
+  )
   return (
     <TheGap
       data-module="may-ticket"
@@ -241,12 +248,12 @@ function TheMay({
         may?.cho_serial ? (
           // Máy chờ serial: nhãn thay mã tạm (mã tạm ở thân, dòng Serial). Tên cắt "…", nhãn giữ nguyên.
           <span className="flex min-w-0 items-center gap-2 border-none border-current">
-            <span className="truncate">{n.ten ?? 'Chưa rõ tên máy'}</span>
+            {ten || <span className="truncate">Chưa rõ tên máy</span>}
             <ChoSerial />
           </span>
         ) : (
           <span>
-            {n.serial === null ? 'Chưa rõ máy' : (n.ten ?? 'Chưa rõ tên máy')}
+            {n.serial === null ? 'Chưa rõ máy' : (ten || 'Chưa rõ tên máy')}
             {n.serial && <span className="font-normal tabular-nums text-muted-foreground"> {n.serial}</span>}
           </span>
         )

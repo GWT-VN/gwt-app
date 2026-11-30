@@ -229,3 +229,15 @@ test('Sản phẩm đã mua: ô serial cắt "…" (truncate) + title = serial �
   for (const x of o) expect(x.className).toContain('truncate')
   sp.v = 'tab=ticket&ticket=T1'
 })
+
+test('đầu thẻ máy: mã máy NGẮN "CTS20" (maMayNgan, như bảng ticket), tên đủ ở title — cả máy chờ serial', () => {
+  const ten = 'Máy lọc nước GE CTS20'
+  const may = [{ ...MAY[0], product_name: ten, internal_code: 'GPUN-CTS20' }, { ...MAY[1], serial: 'TAM1', product_name: ten, cho_serial: true }]
+  const { container } = mo({ may })
+  for (const serial of ['S1', 'TAM1']) {
+    const dau = theMay(container, serial).querySelector('button')!
+    expect(dau.textContent).toMatch(/^CTS20/)
+    expect(dau.textContent).not.toContain(ten)
+    expect(dau.querySelector(`[title="${ten}"]`)!.textContent).toBe('CTS20')
+  }
+})
