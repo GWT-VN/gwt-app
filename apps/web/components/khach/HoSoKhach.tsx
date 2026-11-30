@@ -26,6 +26,7 @@ import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ListView } from '@/components/ui/list-view'
 import { PageHeader } from '@/components/ui/page-header'
+import { DuongVe } from '@/components/khung/DuongVe'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
@@ -162,8 +163,14 @@ export function HoSoKhach({
   return (
     <TrangDuLieu>
       <PageHeader
+        // Tỉnh, SĐT… đã có ở thẻ Khách bên phải → không lặp dòng meta; mã KH lên đường dẫn (CEO 30/11).
+        duongDan={
+          <DuongVe
+            macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+            hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
+          />
+        }
         tieuDe={khach.ten}
-        meta={[khach.tinh, khach.maKh && <span key="ma" className="tabular-nums">{khach.maKh}</span>].filter(Boolean)}
       />
       <Tabs value={tab} onValueChange={doiTab} className="mt-4">
         <TabsList variant="line" aria-label="Phần hồ sơ khách">

@@ -29,11 +29,11 @@ const MAY = [
   { serial: 'S2', product_name: 'GN610', internal_code: 'GN610', warranty_activated: false, warranty_full_end: null },
 ]
 
-function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[] } = {}) {
+function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[]; maKh?: string } = {}) {
   return render(
     <HoSoKhach
       demo={false}
-      khach={{ id: 'K1', ten: 'Khách thử', sdt: null, tinh: 'Hà Nội', diaChi: null, nguon: null, maKh: null, maSales: null, phuTrach: null }}
+      khach={{ id: 'K1', ten: 'Khách thử', sdt: null, tinh: 'Hà Nội', diaChi: null, nguon: null, maKh: p.maKh ?? null, maSales: null, phuTrach: null }}
       may={p.may ?? MAY}
       tickets={p.tickets ?? [ticket('T1', '2026-11-01T02:00:00Z'), ticket('T2', '2026-11-20T02:00:00Z')]}
       dongLoi={p.dongLoi ?? [dong('T1', '2026-11-01'), dong('T2', '2026-11-20')]}
@@ -42,6 +42,16 @@ function mo(p: { tickets?: Ticket[]; dongLoi?: DongLoiMay[]; may?: MayHoSo[] } =
   )
 }
 const theMay = (c: HTMLElement, serial: string) => c.querySelector(`[data-module="may-ticket"][data-may="${serial}"]`)!
+
+test('đầu trang: đường dẫn "Khách hàng / <mã KH>" (chưa có trang trước → /khach-hang), không lặp dòng meta tỉnh · mã', () => {
+  const { container } = mo({ maKh: 'KH-2603-0053' })
+  const nav = screen.getByRole('navigation', { name: 'Đường dẫn' })
+  expect(within(nav).getByRole('link', { name: 'Khách hàng' }).getAttribute('href')).toBe('/khach-hang')
+  expect(within(nav).getByText('KH-2603-0053').closest('[aria-current="page"]')).not.toBeNull()
+  expect(container.querySelector('[data-slot="page-header"]')!.textContent).not.toContain('Hà Nội')
+  mo()
+  expect(screen.getAllByRole('navigation', { name: 'Đường dẫn' })[1].textContent).toContain('Khách thử')
+})
 
 test('ba tab cố định; tab Ticket = một thẻ cho mỗi máy, không còn module Máy & lỗi / Ticket riêng', () => {
   const { container } = mo()

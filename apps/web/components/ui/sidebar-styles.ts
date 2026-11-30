@@ -347,7 +347,7 @@ export const scMenuSkeleton = 'flex h-(--control-size-md) items-center gap-2 rou
 
 /** `SidebarMenuSub`: danh sách con thụt 14, vạch trái `--sidebar-border`, đệm 2/10. */
 export const scMenuSub = [
-  'mx-3.5 my-0 flex min-w-0 translate-x-px list-none flex-col gap-px px-2.5 py-0.5',
+  'mx-4 my-0 flex min-w-0 translate-x-px list-none flex-col gap-px px-1.5 py-0.5', // mx-4 + px-1.5: vạch dọc dưới tâm icon nhóm, chữ con thẳng mép chữ nhóm (CEO 30/11 thêm icon menu cấp 1)
   '[border-style:none_none_none_solid] border-l border-l-(--sidebar-border) group-data-[collapsible=icon]:hidden',
 ].join(' ')
 export const scMenuSubItem = 'group/menu-sub-item relative border-none border-current'

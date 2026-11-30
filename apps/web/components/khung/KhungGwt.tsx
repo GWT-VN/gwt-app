@@ -2,13 +2,19 @@
 
 import { useState, useTransition, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { BookOpen, GearSix, Headset, ListChecks, Package, Receipt, ShoppingCart, Users, type Icon } from '@phosphor-icons/react'
+import {
+  AddressBook, ArrowsClockwise, ArrowsDownUp, BookOpen, Bug, CalendarCheck, ChartBar, ChartLineUp, CheckCircle,
+  CheckSquare, ClipboardText, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, HardHat, Headset,
+  HourglassMedium, House, IdentificationCard, Invoice, Repeat, Stack, ListChecks, Megaphone, Package, Receipt, ShieldCheck, ShoppingCart,
+  SquaresFour, Tag, Ticket, UserList, Users, UsersThree, Wrench, type Icon,
+} from '@phosphor-icons/react'
 import { dangXuat } from '@/app/auth/actions'
 import { DsRoot } from '@/components/ui/ds-root'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { KhungApp, type Khu } from '@/components/ui/sidebar'
 import { danhDauDangO, khuCuaDuong, type IdKhu, type KhuBanDo } from '@/lib/khung/ban-do-menu'
 import { useThemeMay } from './ManV2'
+import { TheoDoiTrangTruoc } from './DuongVe'
 
 const ICON: Record<IdKhu, Icon> = {
   viec: ListChecks,
@@ -19,6 +25,24 @@ const ICON: Record<IdKhu, Icon> = {
   'quan-tri': GearSix,
   'nhan-su': Users,
   'ke-toan': Receipt,
+}
+
+/**
+ * Icon mục menu CẤP 1 theo id (= href, hoặc id nhóm). Mục con trong nhóm không có icon (CEO 30/11 "chỉ menu lớn").
+ * Đồng bộ: cùng khái niệm = cùng icon ở mọi khu (Khách hàng = UserList, Báo cáo = ChartBar, Lịch sử / nhật ký =
+ * ClockCounterClockwise); khác khái niệm không dùng chung icon, kể cả icon khu ở thanh trái (Receipt = Kế toán, Package = Kho, Users = Nhân sự).
+ */
+const ICON_MUC: Record<string, Icon> = {
+  '/work': CheckSquare, '/work/team': UsersThree, '/work/tu-sinh': Repeat,
+  '/ky-thuat/cua-toi': CalendarCheck,
+  '/tong-quan': SquaresFour, '/ticket': Ticket, khach: UserList, may: ShieldCheck, 'bao-tri': Wrench, 'ky-thuat': HardHat,
+  '/bao-cao-loi': ChartBar, '/danh-muc-loi': Bug, '/danh-sach-nguoi': AddressBook,
+  '/sales': Invoice, '/sales/khach': UserList, '/sales/ctkm': Tag, '/sales/gia': CurrencyCircleDollar,
+  '/kho': Stack, '/kho/nhat-ky': ArrowsDownUp, '/kho/cho-duyet': HourglassMedium, '/kho/bao-cao': ChartBar,
+  '/kho/kiem-ke': ClipboardText, '/kho/lich-su-sua': ClockCounterClockwise,
+  '/wiki': House, '/wiki/san-pham': Cube, '/wiki/marketing': Megaphone,
+  '/duyet': CheckCircle, '/doanh-so': ChartLineUp, '/dong-bo-catalog': ArrowsClockwise, '/audit': ClockCounterClockwise,
+  '/nhan-vien': IdentificationCard,
 }
 
 /**
@@ -48,14 +72,16 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         khu={dsKhu}
         khuDangChon={chon}
         onChonKhu={(id) => setChon(id as IdKhu)}
-        menu={k ? danhDauDangO(k.menu, pathname) : []}
+        menu={k ? danhDauDangO(k.menu, pathname).map((m) => ({ ...m, icon: ICON_MUC[m.id] })) : []}
         nguoiDung={{
           ten,
           phu: email ?? undefined,
           menu: <DropdownMenuItem onSelect={() => chuyen(() => dangXuat())}>Đăng xuất</DropdownMenuItem>,
         }}
       >
-        <div data-man-cu="">{children}</div>
+        <TheoDoiTrangTruoc khu={khu}>
+          <div data-man-cu="">{children}</div>
+        </TheoDoiTrangTruoc>
       </KhungApp>
     </DsRoot>
   )
