@@ -130,23 +130,38 @@ test('ticket báo 2 máy có ở cả hai thẻ; ticket không máy → thẻ "C
   expect(chuaRo.querySelector('[data-ticket="T9"]')).toBeTruthy()
 })
 
-test('thẻ Khách: cột phải khi ≥ 1200, luôn gọn; tab Thông tin = tổng quan đủ khối (CEO 30/11)', () => {
+test('cột phải = nhóm thuộc tính (mọi tab): chỉ trường có dữ liệu, trường trống gập sau nút (học CRM, CEO 30/11)', () => {
   const { container, unmount } = mo()
-  const khach = container.querySelector('[data-module="khach"]')!
-  expect(khach.closest('[class*="min-[1200px]:col-start-2"]')).toBeTruthy()
-  expect(khach.textContent).toContain('Phụ trách')
-  expect(khach.textContent).not.toContain('Mã Sales')
+  const cot = container.querySelector('[data-module="khach"]')!
+  expect(cot.className).toContain('min-[1200px]:col-start-2')
+  const nhom = [...cot.querySelectorAll('[data-slot="the-gap"]')].map((x) => x.getAttribute('data-module'))
+  expect(nhom).toEqual(['tt-lien-he', 'tt-ban-hang', 'tt-kenh', 'tt-ca-nhan', 'tt-doanh-nghiep'])
+  const lienHe = cot.querySelector('[data-module="tt-lien-he"]')!
+  expect(lienHe.textContent).toContain('Hà Nội')
+  expect(lienHe.textContent).not.toContain('Email')
+  fireEvent.click(within(lienHe as HTMLElement).getByRole('button', { name: 'Hiện 4 trường trống' }))
+  expect(lienHe.textContent).toContain('Email')
+  expect(within(lienHe as HTMLElement).getByRole('button', { name: 'Ẩn trường trống' }).getAttribute('aria-expanded')).toBe('true')
   unmount()
   sp.v = 'tab=thong-tin'
   const r = mo()
-  expect(r.container.querySelector('[data-module="khach"]')!.textContent).not.toContain('Mã Sales')
   const khoi = [...r.container.querySelectorAll('[role="tabpanel"] [data-slot="the-gap"]')].map((x) => x.getAttribute('data-module'))
-  expect(khoi).toEqual(['cham-soc', 'ca-nhan', 'kenh', 'ban-hang', 'may', 'don-hang', 'doanh-nghiep', 'ghi-chu'])
-  expect(r.container.querySelector('[data-module="ban-hang"]')!.textContent).toContain('Mã Sales')
-  // Trường chưa có dữ liệu vẫn hiện (nhãn + "Chưa có") để thấy đủ bố cục trước khi import.
-  expect(r.container.querySelector('[data-module="ban-hang"]')!.textContent).toContain('Độ nóng')
-  expect(r.container.querySelector('[data-module="may"]')).toBeTruthy()
-  expect(r.container.querySelector('[data-module="ticket"]')).toBeNull()
+  expect(khoi).toEqual(['sap-toi', 'ticket-gan-day', 'may', 'don-hang', 'hoat-dong'])
+  expect(r.container.querySelector('[data-module="diem-nhanh"]')!.textContent).toContain('Ticket đang mở')
+  // Hoạt động gộp mới → cũ: T2 (20/11) trước T1 (01/11).
+  const hd = r.container.querySelector('[data-module="hoat-dong"]')!.textContent!
+  expect(hd.indexOf('T2')).toBeLessThan(hd.indexOf('T1'))
+  sp.v = 'tab=ticket&ticket=T1'
+})
+
+test('Tổng quan: bấm ticket gần đây → sang tab Ticket, đúng ticket đó', () => {
+  sp.v = 'tab=thong-tin'
+  replace.mockClear()
+  const { container } = mo()
+  fireEvent.click(within(container.querySelector('[data-module="ticket-gan-day"]') as HTMLElement).getByText('T1'))
+  expect(replace).toHaveBeenLastCalledWith('/khach/K1?tab=ticket&ticket=T1', { scroll: false })
+  expect(screen.getByRole('tab', { name: 'Ticket' }).getAttribute('aria-selected')).toBe('true')
+  expect(container.querySelector('[data-ticket="T1"]')!.getAttribute('data-state')).toBe('open')
   sp.v = 'tab=ticket&ticket=T1'
 })
 

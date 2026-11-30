@@ -15,13 +15,14 @@
  */
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { CaretDown, Cube } from '@phosphor-icons/react/ssr'
+import { CaretDown, Cube, Drop, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -29,8 +30,11 @@ import { ListView } from '@/components/ui/list-view'
 import { PageHeader } from '@/components/ui/page-header'
 import { DuongVe } from '@/components/khung/DuongVe'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
+import { timelineList } from '@/components/ui/detail-styles'
+import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { gomTicketTheoMay, type DongLoiMay, type NhomMay } from '@/lib/khach/thong-ke-loi'
 import { cn } from '@/lib/utils'
@@ -112,7 +116,18 @@ export function HoSoKhach({
   }
 
   // Ticket đang xem: `?ticket=` nếu là của khách này → thẻ máy chứa nó mở; không thì thẻ đầu + ticket mới nhất của thẻ đó.
-  const q = sp.get('ticket')
+  // Giữ ở state: bấm ticket ở Tổng quan → tab Ticket mở ngay đúng ticket (URL cập nhật sau).
+  const [q, setQ] = useState(() => sp.get('ticket'))
+  const moTicket = (ma?: string) => {
+    setQ(ma ?? null)
+    setTab('ticket')
+    const u = new URLSearchParams(sp.toString())
+    u.set('tab', 'ticket')
+    if (ma) u.set('ticket', ma)
+    else u.delete('ticket')
+    u.delete('view')
+    router.replace(`${duong}?${u}`, { scroll: false })
+  }
   const xem = q && tickets.some((t) => t.ticket_code === q) ? q : null
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
   const theMo = xem ? nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === xem)) : 0
@@ -139,24 +154,8 @@ export function HoSoKhach({
         )}
       </>
     ),
-    // CEO 30/11 "màn thông tin tổng quan này thì nên cung cấp đầy đủ" (nhiều kênh — dữ liệu thật import sau): đủ trường,
-    // trường chưa có dữ liệu hiện "Chưa có". Thẻ Khách bên phải chỉ giữ nhận diện gọn.
-    'thong-tin': (
-      <>
-        <KhoiChamSoc tickets={tickets} may={may} baoTri={baoTri} />
-        <KhoiCaNhan khach={khach} lienHe={lienHe} phu={diaChiPhu} />
-        <KhoiKenh nguon={khach.nguon} kenh={kenh} />
-        <KhoiBanHang khach={khach} daMua={may.length > 0} />
-        <KhoiMay may={may} demo={demo} />
-        <TheGap tieuDe="Đơn hàng" data-module="don-hang">
-          <EmptyState size="sm" tieuDe="Chưa có đơn hàng" />
-        </TheGap>
-        <KhoiDoanhNghiep />
-        <TheGap tieuDe="Ghi chú" data-module="ghi-chu">
-          <EmptyState size="sm" tieuDe="Chưa có ghi chú" />
-        </TheGap>
-      </>
-    ),
+    // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
+    'thong-tin': <TongQuan tickets={tickets} may={may} baoTri={baoTri} demo={demo} moTicket={moTicket} />,
     'bao-tri': (
       <>
         <KhoiBaoTri baoTri={baoTri} />
@@ -187,16 +186,17 @@ export function HoSoKhach({
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="mt-4 grid items-start gap-4 border-none border-current min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
-          <div className="border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1">
-            <TheGap tieuDe="Khách" data-module="khach">
-              <PropertyList layout="stack">
-                <PropertyRow nhan="Tên">{khach.ten}</PropertyRow>
-                <PropertyRow nhan="SĐT">{khach.sdt && <span className="tabular-nums">{khach.sdt}</span>}</PropertyRow>
-                <PropertyRow nhan="Tỉnh/TP">{khach.tinh}</PropertyRow>
-                <PropertyRow nhan="Phụ trách">{khach.phuTrach}</PropertyRow>
-              </PropertyList>
-            </TheGap>
+        {/* THỬ (CEO 30/11 "subtle shadow rất mỏng" cho khối nổi có chiều sâu): bóng token --shadow-100 cho thẻ + ô số liệu,
+            chỉ ở màn này — duyệt xong thì đưa vào Card của DS (hiện DS: Card tách bằng viền, không bóng), bỏ dòng này. */}
+        <div className="mt-4 grid items-start gap-4 border-none border-current min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]">
+          {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
+          <div
+            data-module="khach"
+            className="flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1"
+          >
+            {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh, may.length > 0).map((n) => (
+              <NhomThuocTinh key={n.ma} n={n} />
+            ))}
           </div>
           {TAB.map((t) => (
             <TabsContent
@@ -371,54 +371,28 @@ const DsTrongO = ({ children }: { children: ReactNode }) => (
   <ul className="m-0 flex list-none flex-col gap-1 border-none border-current p-0">{children}</ul>
 )
 
-/** Tình hình chăm sóc — thứ cần biết đầu tiên khi khách gọi: ticket đang mở, bảo hành, bảo trì / lõi tới hạn. */
-function KhoiChamSoc({ tickets, may, baoTri }: { tickets: Ticket[]; may: MayHoSo[]; baoTri: BaoTriHoSo[] }) {
-  const mo = tickets.filter((t) => t.state === 'Open')
-  const ganNhat = [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
-  const conBh = may.filter((m) => loaiBh(m) === 'con').length
-  const ke = baoTri.find((v) => !v.xong)
-  return (
-    <TheGap tieuDe="Chăm sóc" data-module="cham-soc">
-      <PropertyList>
-        <PropertyRow nhan="Ticket đang mở">{mo.length > 0 && <span className="tabular-nums">{mo.length} ticket</span>}</PropertyRow>
-        <PropertyRow nhan="Ticket gần nhất">
-          {ganNhat && (
-            <span className="tabular-nums">
-              {ganNhat.ticket_code} · {hienNgay(ganNhat.created_at)}
-            </span>
-          )}
-        </PropertyRow>
-        <PropertyRow nhan="Bảo hành">
-          {may.length > 0 && (
-            <span className="tabular-nums">
-              {conBh}/{may.length} máy còn BH
-            </span>
-          )}
-        </PropertyRow>
-        <PropertyRow nhan="Bảo trì kế tiếp">
-          {ke && (
-            <span className="tabular-nums">
-              Lần {ke.lan ?? '?'}
-              {ke.ngay ? ` · ${hienNgay(ke.ngay)}` : ''}
-            </span>
-          )}
-        </PropertyRow>
-        <PropertyRow nhan="Lõi lọc đến hạn" />
-      </PropertyList>
-    </TheGap>
-  )
-}
+type TruongTT = { nhan: string; gt?: ReactNode }
+type NhomTT = { ma: string; ten: string; moSan: boolean; truong: TruongTT[] }
+const coGiaTri = (v: ReactNode) => !(v === null || v === undefined || v === false || v === '')
 
-/** Thông tin cá nhân + mọi SĐT / địa chỉ (SĐT chính trước, địa chỉ chính trước). */
-function KhoiCaNhan({ khach, lienHe, phu }: { khach: KhachHoSo; lienHe: LienHeHoSo[]; phu: DiaChiHoSo[] }) {
-  const diaChi = [...(khach.diaChi ? [{ id: 'chinh', diaChi: khach.diaChi, loai: 'Chính' }] : []), ...phu]
-  // Khách chưa có dòng liên hệ riêng → SĐT chính của hồ sơ (như thẻ Khách bên phải).
+/**
+ * Nhóm thuộc tính khách cho cột phải (học HÀNH VI HubSpot "About this contact" / Attio "Record details", CEO 30/11
+ * "nghiên cứu CRM khác"): mọi trường của khách gom MỘT chỗ, theo nhóm; chỉ trường CÓ dữ liệu hiện sẵn, trường trống gập
+ * sau nút "Hiện N trường trống" (bấm → hiện đủ theo đúng thứ tự, trống ghi "Chưa có"). Dữ liệu nhiều kênh import sau.
+ */
+function nhomThuocTinh(khach: KhachHoSo, lienHe: LienHeHoSo[], phu: DiaChiHoSo[], kenh: string | null, daMua: boolean): NhomTT[] {
+  // Khách chưa có dòng liên hệ riêng → SĐT chính của hồ sơ.
   const sdt: LienHeHoSo[] = lienHe.length > 0 ? lienHe : khach.sdt ? [{ id: 'chinh', sdt: khach.sdt, ten: null, vaiTro: null, chinh: true }] : []
-  return (
-    <TheGap tieuDe="Thông tin cá nhân" data-module="ca-nhan">
-      <PropertyList>
-        <PropertyRow nhan="Số điện thoại">
-          {sdt.length > 0 && (
+  const diaChi = [...(khach.diaChi ? [{ id: 'chinh', diaChi: khach.diaChi, loai: 'Chính' }] : []), ...phu]
+  return [
+    {
+      ma: 'lien-he',
+      ten: 'Liên hệ',
+      moSan: true,
+      truong: [
+        {
+          nhan: 'Số điện thoại',
+          gt: sdt.length > 0 && (
             <DsTrongO>
               {sdt.map((c) => (
                 <li key={c.id} className="flex min-w-0 items-center gap-2 border-none border-current">
@@ -426,7 +400,7 @@ function KhoiCaNhan({ khach, lienHe, phu }: { khach: KhachHoSo; lienHe: LienHeHo
                   {(c.ten || c.vaiTro) && (
                     <span className="min-w-0 truncate text-muted-foreground">· {[c.ten, c.vaiTro].filter(Boolean).join(' · ')}</span>
                   )}
-                  {c.chinh && (
+                  {c.chinh && sdt.length > 1 && (
                     <Badge variant="soft" color="secondary" className="shrink-0">
                       Chính
                     </Badge>
@@ -434,83 +408,242 @@ function KhoiCaNhan({ khach, lienHe, phu }: { khach: KhachHoSo; lienHe: LienHeHo
                 </li>
               ))}
             </DsTrongO>
-          )}
-        </PropertyRow>
-        <PropertyRow nhan="Email" />
-        <PropertyRow nhan="Địa chỉ">
-          {diaChi.length > 0 && (
+          ),
+        },
+        {
+          nhan: 'Địa chỉ',
+          gt: diaChi.length > 0 && (
             <DsTrongO>
               {diaChi.map((d) => (
                 <li key={d.id} className="min-w-0">
                   {d.diaChi}
-                  <span className="text-muted-foreground"> · {d.loai}</span>
+                  {diaChi.length > 1 && <span className="text-muted-foreground"> · {d.loai}</span>}
                 </li>
               ))}
             </DsTrongO>
-          )}
-        </PropertyRow>
-        <PropertyRow nhan="Phường/Xã" />
-        <PropertyRow nhan="Tỉnh/TP">{khach.tinh}</PropertyRow>
-        <PropertyRow nhan="Ngày sinh" />
-        <PropertyRow nhan="Giới tính" />
-        <PropertyRow nhan="Nghề nghiệp" />
-        <PropertyRow nhan="Mã khách">{khach.maKh && <span className="tabular-nums">{khach.maKh}</span>}</PropertyRow>
-      </PropertyList>
+          ),
+        },
+        { nhan: 'Tỉnh/TP', gt: khach.tinh },
+        { nhan: 'Phường/Xã' },
+        { nhan: 'Email' },
+      ],
+    },
+    {
+      ma: 'ban-hang',
+      ten: 'Bán hàng',
+      moSan: true,
+      truong: [
+        {
+          nhan: 'Phân loại',
+          gt: (
+            <Badge variant="soft" color={daMua ? 'success' : 'secondary'}>
+              {daMua ? 'Đã mua' : 'Chưa mua'}
+            </Badge>
+          ),
+        },
+        { nhan: 'Phụ trách', gt: khach.phuTrach },
+        { nhan: 'Trạng thái quan tâm' },
+        { nhan: 'Độ nóng' },
+        { nhan: 'Thẻ' },
+        { nhan: 'Hành động đã làm' },
+        { nhan: 'Chưa gọi được' },
+        { nhan: 'Hẹn liên hệ lần sau' },
+        { nhan: 'Mã Sales', gt: khach.maSales && <span className="tabular-nums">{khach.maSales}</span> },
+      ],
+    },
+    {
+      ma: 'kenh',
+      ten: 'Kênh',
+      moSan: true,
+      truong: [
+        { nhan: 'Nguồn khách', gt: khach.nguon },
+        { nhan: 'Đại lý / đối tác', gt: kenh },
+        { nhan: 'Kênh gần nhất' },
+        ...['Facebook', 'Zalo', 'Shopee', 'TikTok Shop', 'Website', 'Hotline'].map((nhan) => ({ nhan })),
+      ],
+    },
+    {
+      ma: 'ca-nhan',
+      ten: 'Cá nhân',
+      moSan: false,
+      truong: [
+        { nhan: 'Mã khách', gt: khach.maKh && <span className="tabular-nums">{khach.maKh}</span> },
+        { nhan: 'Ngày sinh' },
+        { nhan: 'Giới tính' },
+        { nhan: 'Nghề nghiệp' },
+      ],
+    },
+    {
+      ma: 'doanh-nghiep',
+      ten: 'Doanh nghiệp',
+      moSan: false,
+      truong: ['Tên công ty', 'Mã số thuế', 'Địa chỉ công ty', 'SĐT công ty', 'Email công ty', 'Người đại diện', 'Chức vụ'].map((nhan) => ({ nhan })),
+    },
+  ]
+}
+
+function NhomThuocTinh({ n }: { n: NhomTT }) {
+  const [hienTrong, setHienTrong] = useState(false)
+  const co = n.truong.filter((t) => coGiaTri(t.gt))
+  const soTrong = n.truong.length - co.length
+  const hien = hienTrong ? n.truong : co
+  return (
+    <TheGap tieuDe={<>{n.ten} <Dem n={co.length} chu={`${co.length}/${n.truong.length}`} /></>} moSan={n.moSan} data-module={`tt-${n.ma}`}>
+      {hien.length > 0 && (
+        <PropertyList layout="stack">
+          {hien.map((t) => (
+            <PropertyRow key={t.nhan} nhan={t.nhan}>
+              {t.gt}
+            </PropertyRow>
+          ))}
+        </PropertyList>
+      )}
+      {soTrong > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={hienTrong}
+          className={cn('-ml-[calc(var(--control-gutter-sm)*1.33)]', hien.length > 0 && 'mt-2')}
+          onClick={() => setHienTrong((v) => !v)}
+        >
+          {hienTrong ? 'Ẩn trường trống' : `Hiện ${soTrong} trường trống`}
+        </Button>
+      )}
     </TheGap>
   )
 }
 
-/** Kênh: nguồn đầu tiên + định danh trên từng kênh (nhiều kênh — dữ liệu thật import sau). */
-const KENH = ['Facebook', 'Zalo', 'Shopee', 'TikTok Shop', 'Website', 'Hotline'] as const
-function KhoiKenh({ nguon, kenh }: { nguon: string | null; kenh: string | null }) {
+/**
+ * Tab Thông tin = TỔNG QUAN (học hành vi CRM, CEO 30/11): điểm nhanh → sắp tới → ticket gần đây → máy → đơn hàng → hoạt
+ * động. Chỉ bày thứ đọc nhanh; thuộc tính khách ở cột phải (`NhomThuocTinh`).
+ */
+function TongQuan({
+  tickets,
+  may,
+  baoTri,
+  demo,
+  moTicket,
+}: {
+  tickets: Ticket[]
+  may: MayHoSo[]
+  baoTri: BaoTriHoSo[]
+  demo: boolean
+  moTicket: (ma?: string) => void
+}) {
+  const dangMo = tickets.filter((t) => t.state === 'Open').length
+  const conBh = may.filter((m) => loaiBh(m) === 'con').length
+  const daLam = baoTri.filter((v) => v.xong).length
+  const ke = baoTri.find((v) => !v.xong)
+  const moiTruoc = [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return (
-    <TheGap tieuDe="Kênh" data-module="kenh">
-      <PropertyList>
-        <PropertyRow nhan="Nguồn khách">{nguon}</PropertyRow>
-        <PropertyRow nhan="Đại lý / đối tác">{kenh}</PropertyRow>
-        <PropertyRow nhan="Kênh gần nhất" />
-        {KENH.map((k) => (
-          <PropertyRow key={k} nhan={k} />
-        ))}
-      </PropertyList>
-    </TheGap>
+    <>
+      <StatGrid data-module="diem-nhanh">
+        <StatCard nhan="Ticket đang mở" giaTri={dangMo} />
+        <StatCard nhan="Máy còn bảo hành" giaTri={may.length ? conBh : null} donVi={`/ ${may.length} máy`} trong="Chưa có máy" />
+        <StatCard nhan="Bảo trì đã làm" giaTri={baoTri.length ? daLam : null} donVi={`/ ${baoTri.length} lần`} trong="Chưa có lịch" />
+        <StatCard nhan="Liên hệ gần nhất" giaTri={null} trong="Chờ dữ liệu kênh" />
+      </StatGrid>
+      <TheGap tieuDe="Sắp tới" data-module="sap-toi">
+        {ke ? (
+          <p className="m-0">
+            Bảo trì lần {ke.lan ?? '?'}
+            <span className="tabular-nums text-muted-foreground">
+              {ke.ngay ? ` · ${hienNgay(ke.ngay)}` : ''}
+              {ke.boMay ? ` · ${ke.boMay}` : ''}
+            </span>
+          </p>
+        ) : (
+          <p className="m-0 text-muted-foreground">Không có việc sắp tới</p>
+        )}
+      </TheGap>
+      <TheGap tieuDe={<>Ticket gần đây <Dem n={tickets.length} /></>} data-module="ticket-gan-day" khit={tickets.length > 0}>
+        {tickets.length === 0 ? (
+          <p className="m-0 text-muted-foreground">Chưa có ticket</p>
+        ) : (
+          <>
+            <ListView<Ticket>
+              aria-label="Ticket gần đây"
+              cot={[
+                { id: 'ma', ten: 'Mã', rong: '120px', dienThoai: 'tren', o: (t) => <span className="font-medium tabular-nums">{t.ticket_code}</span> },
+                {
+                  id: 'loai',
+                  ten: 'Loại',
+                  rong: 'minmax(0,1fr)',
+                  dienThoai: 'duoi',
+                  o: (t) => <span className="min-w-0 truncate text-muted-foreground">{t.ticket_type ?? 'Ticket'}</span>,
+                },
+                { id: 'tt', ten: 'Trạng thái', rong: '140px', dienThoai: 'trenPhai', o: (t) => <ChipTT t={t} /> },
+                {
+                  id: 'ngay',
+                  ten: 'Ngày tạo',
+                  rong: '96px',
+                  anKhiHep: true,
+                  o: (t) => <span className="tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>,
+                },
+              ]}
+              dong={moiTruoc.slice(0, 3)}
+              khoa={(t) => t.ticket_code}
+              onMo={(t) => moTicket(t.ticket_code)}
+            />
+            {tickets.length > 3 && (
+              <div className="border-none border-current px-4 pb-2">
+                <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-gutter-sm)*1.33)]" onClick={() => moTicket()}>
+                  Xem tất cả {tickets.length} ticket
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </TheGap>
+      <KhoiMay may={may} demo={demo} />
+      <TheGap tieuDe={<>Đơn hàng <Dem n={0} /></>} data-module="don-hang">
+        <p className="m-0 text-muted-foreground">Chưa có đơn hàng</p>
+      </TheGap>
+      <TheGap tieuDe="Hoạt động" data-module="hoat-dong">
+        <HoatDong tickets={moiTruoc} may={may} baoTri={baoTri} />
+      </TheGap>
+    </>
   )
 }
 
-/** Bán hàng (lead → khách). Phân loại suy từ máy đã mua; còn lại chờ import (Pancake…). */
-function KhoiBanHang({ khach, daMua }: { khach: KhachHoSo; daMua: boolean }) {
-  return (
-    <TheGap tieuDe="Bán hàng" data-module="ban-hang">
-      <PropertyList>
-        <PropertyRow nhan="Phân loại">
-          <Badge variant="soft" color={daMua ? 'success' : 'secondary'}>
-            {daMua ? 'Đã mua' : 'Chưa mua'}
-          </Badge>
-        </PropertyRow>
-        <PropertyRow nhan="Trạng thái quan tâm" />
-        <PropertyRow nhan="Độ nóng" />
-        <PropertyRow nhan="Thẻ" />
-        <PropertyRow nhan="Phụ trách">{khach.phuTrach}</PropertyRow>
-        <PropertyRow nhan="Mã Sales">{khach.maSales && <span className="tabular-nums">{khach.maSales}</span>}</PropertyRow>
-        <PropertyRow nhan="Hành động đã làm" />
-        <PropertyRow nhan="Chưa gọi được" />
-        <PropertyRow nhan="Hẹn liên hệ lần sau" />
-      </PropertyList>
-    </TheGap>
-  )
-}
+type SuKien = { id: string; ngay: string; luc?: string; ai: string; loai: string; icon: ReactNode }
 
-/** Doanh nghiệp (khách công ty / xuất hoá đơn) — cột có sẵn ở customers, chưa nạp lên màn. */
-const TRUONG_DN = ['Tên công ty', 'Mã số thuế', 'Địa chỉ công ty', 'SĐT công ty', 'Email công ty', 'Người đại diện', 'Chức vụ']
-function KhoiDoanhNghiep() {
+/** Dòng hoạt động gộp (mới → cũ): ticket tạo · máy lắp · bảo trì xong. Ghi chú / tin nhắn kênh vào sau khi import. */
+function HoatDong({ tickets, may, baoTri }: { tickets: Ticket[]; may: MayHoSo[]; baoTri: BaoTriHoSo[] }) {
+  const [het, setHet] = useState(false)
+  const ds = ([
+    ...tickets.map((t) => ({
+      id: `t-${t.ticket_code}`,
+      ngay: new Date(Date.parse(t.created_at) + 7 * 3600e3).toISOString().slice(0, 10),
+      luc: t.created_at,
+      ai: t.cs_ten ?? 'CSKH',
+      loai: `tạo ticket ${t.ticket_code}${t.ticket_type ? ` · ${t.ticket_type}` : ''}`,
+      icon: <TicketIcon />,
+    })),
+    ...may.flatMap((m) =>
+      m.install_date ? [{ id: `m-${m.serial}`, ngay: m.install_date.slice(0, 10), ai: 'Lắp máy', loai: `${maMayNgan(m)} · ${m.serial}`, icon: <Wrench /> }] : [],
+    ),
+    ...baoTri.flatMap((v) =>
+      v.xong ? [{ id: `b-${v.id}`, ngay: v.xong.slice(0, 10), ai: 'Bảo trì', loai: `lần ${v.lan ?? '?'}${v.boMay ? ` · ${v.boMay}` : ''}`, icon: <Drop /> }] : [],
+    ),
+  ] as SuKien[]).sort((a, b) => b.ngay.localeCompare(a.ngay) || (b.luc ?? '').localeCompare(a.luc ?? ''))
+  if (ds.length === 0) return <p className="m-0 text-muted-foreground">Chưa có hoạt động</p>
+  const HIEN = 6
+  const xem = het ? ds : ds.slice(0, HIEN)
   return (
-    <TheGap tieuDe="Doanh nghiệp" data-module="doanh-nghiep">
-      <PropertyList>
-        {TRUONG_DN.map((n) => (
-          <PropertyRow key={n} nhan={n} />
-        ))}
-      </PropertyList>
-    </TheGap>
+    <>
+      <ol aria-label="Hoạt động" className={timelineList}>
+        {xem.flatMap((s, i) => [
+          s.ngay !== xem[i - 1]?.ngay && <TimelineDay key={`ngay-${s.ngay}-${i}`}>{hienNgay(s.ngay)}</TimelineDay>,
+          <TimelineItem key={s.id} ai={s.ai} loai={s.loai} luc={s.luc} icon={s.icon} />,
+        ])}
+      </ol>
+      {ds.length > HIEN && !het && (
+        <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-gutter-sm)*1.33)] mt-2" onClick={() => setHet(true)}>
+          Hiện {ds.length - HIEN} hoạt động cũ hơn
+        </Button>
+      )}
+    </>
   )
 }
 
