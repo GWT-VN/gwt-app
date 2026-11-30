@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 /**
  * Badge — khung shadcn (`Badge`, `badgeVariants`, `variant` default/secondary/destructive/outline/ghost/link, `asChild`),
  * giá trị từ khối `.ui-badge*` / `.ui-dot` trong ds/nguon/bundle.css.
- * - Phần GWT thêm (R19): `variant` `soft`/`solid`, `color` (6 màu token), `size` sm/md, `BadgeDot`, `BadgeCaret`. Màu
+ * - Phần GWT thêm (R19): `variant` `soft`/`solid`, `color` (6 màu token semantic + 10 màu nhãn kiểu Notion — CEO 30/11), `size` sm/md, `BadgeDot`, `BadgeCaret`. Màu
  *   theo `color` chỉ có nghĩa với `soft` (nền nhạt + chữ theo màu) và `solid` (chỉ success/danger có màu riêng).
  * - Mặc định `variant="default"` như shadcn (nền primary đặc). Nhãn trạng thái nền nhạt của artifact → `variant="soft"`.
  * - Giá trị biến thể shadcn gán token ChatGPT: default = primary; secondary = secondary (gray-100, như Button secondary);
@@ -47,6 +47,17 @@ const badgeVariants = cva(
         warning: 'bg-(--color-background-warning-soft-alpha) text-(--color-text-warning-soft)',
         danger: 'bg-(--color-background-danger-soft-alpha) text-(--color-text-danger-soft)',
         discovery: 'bg-(--color-background-discovery-soft-alpha) text-(--color-text-discovery-soft)',
+        // 10 màu nhãn kiểu Notion (option trạng thái / select) — token ds/mau-nhan.css, nền nhạt hơn semantic soft.
+        default: 'bg-(--color-background-tag-default) text-(--color-text-tag-default)',
+        gray: 'bg-(--color-background-tag-gray) text-(--color-text-tag-gray)',
+        brown: 'bg-(--color-background-tag-brown) text-(--color-text-tag-brown)',
+        orange: 'bg-(--color-background-tag-orange) text-(--color-text-tag-orange)',
+        yellow: 'bg-(--color-background-tag-yellow) text-(--color-text-tag-yellow)',
+        green: 'bg-(--color-background-tag-green) text-(--color-text-tag-green)',
+        blue: 'bg-(--color-background-tag-blue) text-(--color-text-tag-blue)',
+        purple: 'bg-(--color-background-tag-purple) text-(--color-text-tag-purple)',
+        pink: 'bg-(--color-background-tag-pink) text-(--color-text-tag-pink)',
+        red: 'bg-(--color-background-tag-red) text-(--color-text-tag-red)',
       },
       variant: {
         default: 'bg-primary text-primary-foreground [a&]:hover:bg-(--color-background-primary-solid-hover)',
