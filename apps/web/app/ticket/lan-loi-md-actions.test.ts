@@ -12,7 +12,7 @@ let mocRows: Record<string, unknown>[] = []
 
 function builder(bang: string) {
   soLanGoi++
-  let op: 'select' | 'insert' | 'update' = 'select'
+  let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
   let arg: Record<string, unknown> = {}
   const loc: [string, unknown][] = []
   const b: Record<string, unknown> = {}
@@ -35,6 +35,10 @@ function builder(bang: string) {
     ghi.push({ op, arg: a, loc })
     return b
   }
+  b.delete = () => {
+    op = 'delete'
+    return b
+  }
   const ket = () => {
     if (bang === 'report_entries') return { data: mocRows.filter((r) => loc.every(([k, v]) => r[k] === v)), error: null }
     if (bang === 'staff') return { data: [{ email: 'cs@gwt.vn', full_name: 'CS Một' }], error: null }
@@ -47,6 +51,11 @@ function builder(bang: string) {
       return { data: { id: moi.id, report_no: moi.report_no }, error: null }
     }
     if (op === 'update') return { data: khop().map((r) => ({ id: r.id })), error: null }
+    if (op === 'delete') {
+      const xoa = khop()
+      rows = rows.filter((r) => !xoa.includes(r))
+      return { data: xoa.map((r) => ({ id: r.id })), error: null }
+    }
     return { data: khop(), error: null }
   }
   b.single = async () => ket()
@@ -83,7 +92,7 @@ vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn(async () => [
 
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, suaMoc, themLanLoiMd, themMoc, xongViec } from './lan-loi-md-actions'
+import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, suaMoc, themLanLoiMd, themMoc, xoaLanLoiMd, xongViec } from './lan-loi-md-actions'
 
 const MA = 'TK-DEMO-901'
 const ID = '22222222-2222-4222-8222-222222222222'
@@ -210,6 +219,36 @@ describe('suaLanLoiMd', () => {
   it('không thấy dòng → báo đã bị xoá', async () => {
     const r = await suaLanLoiMd('33333333-3333-4333-8333-333333333333', MA, { handling: 'x' })
     expect(r).toEqual({ ok: false, error: 'Không thấy lần lỗi này (có thể đã bị xoá).' })
+  })
+})
+
+describe('xoaLanLoiMd (xoá lần tạo nhầm)', () => {
+  const L2 = '44444444-4444-4444-8444-444444444444'
+  const L3 = '55555555-5555-4555-8555-555555555555'
+  const them = (id: string, report_no: number, p: Record<string, unknown> = {}) =>
+    rows.push({ id, ticket_code: MA, report_no, customer_said: null, handling: null, status: 'cho_xu_ly', ...p })
+  it('lần mới nhất, trống, từ Lần 2 → xoá đúng dòng (lọc id + ticket)', async () => {
+    them(L2, 2)
+    expect(await xoaLanLoiMd(L2, MA)).toEqual({ ok: true })
+    expect(rows.some((r) => r.id === L2)).toBe(false)
+    expect(doQuyen).toHaveBeenCalledWith('cs.ticket.tao_sua')
+  })
+  it('không phải lần mới nhất / Lần 1 / có mốc / có nội dung cũ → không xoá', async () => {
+    them(L2, 2)
+    them(L3, 3)
+    expect(await xoaLanLoiMd(L2, MA)).toEqual({ ok: false, error: 'Chỉ xoá được lần mới nhất (từ Lần 2).' })
+    expect((await xoaLanLoiMd(ID, MA)).ok).toBe(false)
+    mocRows.push({ id: 'm1', report_id: L3 })
+    expect(await xoaLanLoiMd(L3, MA)).toEqual({ ok: false, error: 'Lần 3 đã có mốc — không xoá.' })
+    mocRows = []
+    rows.find((r) => r.id === L3)!.customer_said = 'Khách báo lại'
+    expect(await xoaLanLoiMd(L3, MA)).toEqual({ ok: false, error: 'Lần 3 đã có nội dung — không xoá.' })
+    expect(rows.filter((r) => r.ticket_code === MA)).toHaveLength(3)
+  })
+  it('id / mã sai → không gọi DB', async () => {
+    expect((await xoaLanLoiMd('abc', MA)).ok).toBe(false)
+    expect((await xoaLanLoiMd(ID, '')).ok).toBe(false)
+    expect(soLanGoi).toBe(0)
   })
 })
 

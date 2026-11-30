@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { CaretUp, Plus, PushPin } from '@phosphor-icons/react/ssr'
-import { themMoc, xongViec } from '@/app/ticket/lan-loi-md-actions'
+import { themMoc, xoaLanLoiMd, xongViec } from '@/app/ticket/lan-loi-md-actions'
 import { isoNgay } from '@/bang/ngay'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { Badge } from '@/components/ui/badge'
@@ -100,11 +100,20 @@ function ThemMoc({
   nguoi,
   them,
   lanMoi,
+  trong,
+  xoaLan,
+  tuFocus,
 }: {
   so: number
   nguoi: { ds: MucChon[]; toi: string | null }
   them(m: MocMoi): Promise<void>
   lanMoi(): Promise<void>
+  /** Lần chưa có mốc nào → không cho "Bắt đầu lần mới" (CEO 30/11: bấm nhầm đẻ 4 lần trống). */
+  trong: boolean
+  /** Có = lần trống, mới nhất, từ Lần 2 → nút "Xoá Lần N" (xoá lần tạo nhầm). */
+  xoaLan?(): Promise<void>
+  /** Vừa xoá lần sau nó → focus nút "Thêm mốc" (không để focus rơi về đầu trang). */
+  tuFocus?: boolean
 }) {
   const [mo, setMo] = useState(false)
   const [vai, setVai] = useState<VaiMoc>('khach')
@@ -113,6 +122,7 @@ function ThemMoc({
   const [laViec, setLaViec] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [dangLanMoi, setDangLanMoi] = useState(false)
+  const [dangXoa, setDangXoa] = useState(false)
   const khoi = useRef<HTMLDivElement>(null)
   const nut = useRef<HTMLButtonElement>(null)
   const daMo = useRef(false)
@@ -123,6 +133,9 @@ function ThemMoc({
     setLoi(null)
   }
   // Mở → focus ô chữ; gập (sau khi đã mở) → focus về nút "+ Thêm mốc" (nút mount lại khi gập, nên làm sau commit).
+  useEffect(() => {
+    if (tuFocus) nut.current?.focus()
+  }, [tuFocus])
   useEffect(() => {
     if (mo) khoi.current?.querySelector('textarea')?.focus()
     else if (daMo.current) nut.current?.focus()
@@ -206,18 +219,35 @@ function ThemMoc({
             Thêm mốc vào Lần {so}
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="xs"
-          className={cn(!mo && 'ml-auto')}
-          loading={dangLanMoi}
-          onClick={async () => {
-            setDangLanMoi(true)
-            await lanMoi().finally(() => setDangLanMoi(false))
-          }}
-        >
-          Bắt đầu Lần {so + 1}
-        </Button>
+        {xoaLan ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            className={cn(!mo && 'ml-auto')}
+            loading={dangXoa}
+            onClick={async () => {
+              setDangXoa(true)
+              await xoaLan().finally(() => setDangXoa(false))
+            }}
+          >
+            Xoá Lần {so}
+          </Button>
+        ) : (
+          !trong && (
+            <Button
+              variant="ghost"
+              size="xs"
+              className={cn(!mo && 'ml-auto')}
+              loading={dangLanMoi}
+              onClick={async () => {
+                setDangLanMoi(true)
+                await lanMoi().finally(() => setDangLanMoi(false))
+              }}
+            >
+              Bắt đầu Lần {so + 1}
+            </Button>
+          )
+        )}
       </div>
     </div>
   )
@@ -283,7 +313,17 @@ export function DongThoiGianLoi({
     setMoc((ds) => ds.map((m) => (m.id === x.id ? { ...m, xongLuc: luc } : m)))
     onDoi?.()
   }
+  const [vuaXoa, setVuaXoa] = useState(false)
+  const xoaLan = async (l: LanMoc) => {
+    const r = await xoaLanLoiMd(l.id!, ma)
+    if (!r.ok) return void thongBao.loi(`${ma}: chưa xoá được Lần ${l.so} — ${r.error}`)
+    setVuaXoa(true)
+    setLan((ds) => ds.filter((x) => x.id !== l.id))
+    thongBao.xong(`${ma}: đã xoá Lần ${l.so}`)
+    onDoi?.()
+  }
   const lanMoi = async () => {
+    setVuaXoa(false)
     const r = await taoLan(false)
     if (!r.ok) return void thongBao.loi(`${ma}: chưa bắt đầu được lần mới — ${r.error}`)
     setLan((ds) => [...ds, { id: r.id, so: r.report_no }])
@@ -332,7 +372,18 @@ export function DongThoiGianLoi({
                   <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào.</p>
                 )}
                 {/* CEO 30/11 "đọc từ trên xuống": ô thêm mốc ở CUỐI lần mới nhất, sau mốc mới nhất (như ô trả lời hội thoại). */}
-                {i === hien.length - 1 && <ThemMoc key={l.so} so={l.so} nguoi={nguoi} them={them} lanMoi={lanMoi} />}
+                {i === hien.length - 1 && (
+                  <ThemMoc
+                    key={l.so}
+                    so={l.so}
+                    nguoi={nguoi}
+                    them={them}
+                    lanMoi={lanMoi}
+                    trong={ds.length === 0}
+                    xoaLan={ds.length === 0 && l.so > 1 && l.id ? () => xoaLan(l) : undefined}
+                    tuFocus={vuaXoa}
+                  />
+                )}
               </div>
             </TimelineItem>
           )

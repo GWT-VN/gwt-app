@@ -53,6 +53,8 @@ beforeEach(() => {
   themMoc.mockClear()
 })
 
+// Lần 1 có một mốc — "Bắt đầu lần mới" chỉ hiện khi lần mới nhất đã có mốc (lần trống → nút "Xoá Lần N" / không có).
+const MOC_1 = [{ id: 'k1', lan: 1, reportId: ID, kieu: 'khach_bao', vai: 'khach', nguoi: null, noiDung: 'Rò nước', luc: '2026-11-20', xongLuc: null }]
 const mdCo = (lan = [{ id: ID, so: 1 }], moc: unknown[] = []) => {
   docLanLoi.mockResolvedValue({ md: true, ds: [lanMd] })
   docMoc.mockResolvedValue({ ok: true, lan, moc })
@@ -92,14 +94,14 @@ test('MD trống cho ticket: lần 1 ảo (mô tả ticket = mốc gộp); mốc
 })
 
 test('MD + serial (thẻ máy ở hồ sơ khách): Bắt đầu lần mới → themLanLoiMd gửi đúng serial máy đó', async () => {
-  mdCo()
+  mdCo(undefined, MOC_1)
   render(<DsRoot><LanLoiThat t={t} serial="S2" /></DsRoot>)
   fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu Lần 2' }))
   await waitFor(() => expect(themLanLoiMd).toHaveBeenCalledWith(MA, { customer_said: '', serial: 'S2' }))
 })
 
 test('MD không serial (Xem nhanh): Bắt đầu lần mới → themLanLoiMd không gửi serial — server lấy máy của lần gần nhất', async () => {
-  mdCo()
+  mdCo(undefined, MOC_1)
   mo()
   fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu Lần 2' }))
   await waitFor(() => expect(themLanLoiMd).toHaveBeenCalled())

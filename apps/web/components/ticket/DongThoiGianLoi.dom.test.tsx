@@ -6,11 +6,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { LanMoc, MocLoi } from '@/lib/loi/moc'
 
-const { themMoc, xongViec } = vi.hoisted(() => ({
+const { themMoc, xongViec, xoaLanLoiMd } = vi.hoisted(() => ({
   themMoc: vi.fn(async () => ({ ok: true, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' })),
   xongViec: vi.fn(async () => ({ ok: true })),
+  xoaLanLoiMd: vi.fn(async () => ({ ok: true })),
 }))
-vi.mock('@/app/ticket/lan-loi-md-actions', () => ({ themMoc, xongViec }))
+vi.mock('@/app/ticket/lan-loi-md-actions', () => ({ themMoc, xongViec, xoaLanLoiMd }))
 vi.mock('@/components/ui/sonner', () => ({ thongBao: { xong: vi.fn(), loi: vi.fn() } }))
 
 import { DsRoot } from '@/components/ui/ds-root'
@@ -131,4 +132,19 @@ test('ticket chưa có lần ở MD (lần 1 ảo): mốc đầu → taoLan(true
   fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
   await waitFor(() => expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ reportId: rid(1) })))
   expect(taoLan).toHaveBeenCalledWith(true)
+})
+
+test('lần trống: không cho "Bắt đầu lần mới", có "Xoá Lần N" (từ Lần 2) → xoaLanLoiMd, lần trước thành mới nhất, focus về "Thêm mốc"', async () => {
+  const { container } = ve()
+  fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu Lần 4' }))
+  await screen.findByRole('button', { name: 'Xoá Lần 4' })
+  expect(screen.queryByRole('button', { name: 'Bắt đầu Lần 5' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Xoá Lần 4' }))
+  await waitFor(() => expect(xoaLanLoiMd).toHaveBeenCalledWith(rid(4), MA))
+  await waitFor(() => expect(soLan(container).at(-1)).toBe(3))
+  expect(screen.getByRole('button', { name: 'Bắt đầu Lần 4' })).toBeTruthy()
+  await waitFor(() => expect(document.activeElement?.textContent).toContain('Thêm mốc vào Lần 3'))
+  // Lần 1 trống (ticket chỉ một lần) → không có nút xoá.
+  ve([{ id: rid(1), so: 1 }], [])
+  expect(screen.queryByRole('button', { name: /Xoá Lần/ })).toBeNull()
 })

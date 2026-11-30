@@ -131,6 +131,34 @@ export async function suaLanLoiMd(id: string, code: string, patch: SuaLan): Prom
   return { ok: true }
 }
 
+/**
+ * Xoá lần tạo nhầm (CEO 30/11 "không có chỗ xoá lần nếu tạo nhầm à"). Chỉ khi: là lần MỚI NHẤT (không để hở số Lần 3 → Lần 5),
+ * từ Lần 2 (ticket luôn còn ít nhất 1 lần), chưa có mốc nào và chưa có nội dung cũ (customer_said / handling) — tức đúng
+ * lần vừa bấm "Bắt đầu Lần N" mà chưa ghi gì. Lần đã có trao đổi không xoá được (mất lịch sử).
+ */
+export async function xoaLanLoiMd(id: string, code: string): Promise<KQ> {
+  await requireStaff()
+  await doQuyen('cs.ticket.tao_sua')
+  if (!laUuid(id)) return { ok: false, error: 'Mã lần lỗi không hợp lệ.' }
+  if (!maTicketHopLe(code)) return { ok: false, error: LOI_MA }
+  const { data: ds, error: e0 } = await db().from('issue_reports').select('id, report_no, customer_said, handling').eq('ticket_code', code)
+  if (e0) return { ok: false, error: thongBaoLoiDb(e0, 'xoaLanLoiMd.doc') }
+  const tat = (ds ?? []) as { id: string; report_no: number; customer_said: string | null; handling: string | null }[]
+  const lan = tat.find((x) => x.id === id)
+  if (!lan) return { ok: false, error: 'Không thấy lần lỗi này (có thể đã bị xoá).' }
+  if (lan.report_no === 1 || lan.report_no !== Math.max(...tat.map((x) => x.report_no)))
+    return { ok: false, error: 'Chỉ xoá được lần mới nhất (từ Lần 2).' }
+  if (lan.customer_said || lan.handling) return { ok: false, error: `Lần ${lan.report_no} đã có nội dung — không xoá.` }
+  const { data: moc, error: e1 } = await db().from('report_entries').select('id').eq('report_id', id)
+  if (e1) return { ok: false, error: thongBaoLoiDb(e1, 'xoaLanLoiMd.moc') }
+  if (moc?.length) return { ok: false, error: `Lần ${lan.report_no} đã có mốc — không xoá.` }
+  const { data, error } = await db().from('issue_reports').delete().eq('id', id).eq('ticket_code', code).select('id')
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'xoaLanLoiMd') }
+  if (!data?.length) return { ok: false, error: 'Không thấy lần lỗi này (có thể đã bị xoá).' }
+  await ghiAudit('xoa_lan_loi', `ticket:${code}`, { lan: lan.report_no, nguon: 'md' })
+  return { ok: true }
+}
+
 /** Tab Lần lỗi: đọc theo nguồn đang bật — client không đọc được env nên hỏi server. */
 export async function docLanLoi(code: string): Promise<{ md: true; ds: LanLoi[] } | { md: false; ds: LanLoiSt[] }> {
   await requireStaff()
