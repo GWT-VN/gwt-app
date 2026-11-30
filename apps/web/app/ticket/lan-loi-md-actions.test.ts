@@ -7,6 +7,7 @@ let loiInsert: ({ code: string; message?: string } | null)[] = []
 let soLanGoi = 0
 let schemaGoi: string[] = []
 let nguon: 'md' | 'st' = 'md'
+let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 
 function builder(bang: string) {
   soLanGoi++
@@ -46,6 +47,10 @@ function builder(bang: string) {
     return { data: khop(), error: null }
   }
   b.single = async () => ket()
+  b.maybeSingle = async () => {
+    const k = ket()
+    return { data: Array.isArray(k.data) ? (k.data[0] ?? null) : k.data, error: k.error }
+  }
   b.then = (res: (v: unknown) => unknown) => Promise.resolve(ket()).then(res)
   return b
 }
@@ -56,7 +61,10 @@ vi.mock('@/lib/nen-tang/db', () => ({
   mdClient: () => ({
     schema: (s: string) => {
       schemaGoi.push(s)
-      return { from: builder }
+      return {
+        from: builder,
+        rpc: async (ten: string, arg: Record<string, unknown>) => (rpcGoi.push({ ten, arg }), { data: 'moc-1', error: null }),
+      }
     },
   }),
   dataClient: () => {
@@ -71,7 +79,7 @@ vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn(async () => [
 
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { docLanLoi, listLanLoiMd, suaLanLoiMd, themLanLoiMd } from './lan-loi-md-actions'
+import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, themLanLoiMd, themMoc } from './lan-loi-md-actions'
 
 const MA = 'TK-DEMO-901'
 const ID = '22222222-2222-4222-8222-222222222222'
@@ -80,6 +88,7 @@ beforeEach(() => {
   loiInsert = []
   soLanGoi = 0
   schemaGoi = []
+  rpcGoi = []
   nguon = 'md'
   vi.mocked(requireStaff).mockClear()
   vi.mocked(doQuyen).mockClear()
@@ -209,6 +218,37 @@ describe('docLanLoi (chọn nguồn)', () => {
     nguon = 'st'
     const r = await docLanLoi(MA)
     expect(r).toEqual({ md: false, ds: [{ id: 'st1', lan: 2 }] })
+    expect(soLanGoi).toBe(0)
+  })
+})
+
+describe('mốc dòng thời gian (themMoc / docMoc)', () => {
+  const moc = { ma: MA, reportId: ID, kieu: 'xu_ly' as const, vai: 'cskh' as const, nguoi: ' Dev@GWT.test ', noiDung: '  Thay lõi  ', luc: '2026-11-30T09:15:00+07:00' }
+  it('ghi qua RPC add_report_entry: nội dung trim, email người viết thường, giờ ISO UTC, p_by = người đăng nhập', async () => {
+    expect(await themMoc(moc)).toEqual({ ok: true, id: 'moc-1' })
+    expect(rpcGoi).toEqual([
+      {
+        ten: 'add_report_entry',
+        arg: { p_report: ID, p_kind: 'xu_ly', p_role: 'cskh', p_staff: 'dev@gwt.test', p_content: 'Thay lõi', p_at: '2026-11-30T02:15:00.000Z', p_by: 'cs@gwt.vn' },
+      },
+    ])
+  })
+  it('khách báo ⇔ vai khách; khách không gắn người', async () => {
+    expect((await themMoc({ ...moc, kieu: 'khach_bao' })).ok).toBe(false)
+    expect((await themMoc({ ...moc, vai: 'khach' })).ok).toBe(false)
+    await themMoc({ ...moc, kieu: 'khach_bao', vai: 'khach' })
+    expect(rpcGoi).toHaveLength(1)
+    expect(rpcGoi[0].arg.p_staff).toBeNull()
+  })
+  it('lần không thuộc ticket / nội dung trống / giờ hỏng → lỗi, không gọi RPC', async () => {
+    expect(await themMoc({ ...moc, ma: 'TK-KHAC' })).toEqual({ ok: false, error: 'Không thấy lần lỗi này (có thể đã bị xoá).' })
+    expect((await themMoc({ ...moc, noiDung: '   ' })).ok).toBe(false)
+    expect((await themMoc({ ...moc, luc: 'hôm qua' })).ok).toBe(false)
+    expect(rpcGoi).toEqual([])
+  })
+  it('nguồn st → docMoc không gọi MD', async () => {
+    nguon = 'st'
+    expect((await docMoc(MA)).ok).toBe(false)
     expect(soLanGoi).toBe(0)
   })
 })
