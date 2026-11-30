@@ -471,3 +471,41 @@ chỉ để tra cứu; bundle trung gian (chứa body có tên tài khoản) **�
 | 9 | Dấu vết sự kiện trên hội thoại demo | Email demo: 1 lần Close + Re-open; Phone demo: 1 lần Snooze + Unsnooze; các part `41/55` | các hội thoại demo đều Open | — |
 
 Ghi chú dọn: type/attribute/state trong Settings thường chỉ archive được; ticket #1 chính là hội thoại demo (không xoá riêng, chỉ đổi type/đóng).
+
+---
+
+## 14. Áp dụng cho GWT — nên làm / chưa nên làm (đề xuất 30/11, CHƯA CHỐT)
+
+Nguyên tắc: học HÀNH VI, không chép giao diện. Bối cảnh GWT: chat ở Pancake (FB/Zalo/Shopee), đội CSKH nhỏ, nghiệp vụ là bảo
+hành/bảo trì máy (lần lỗi, KTV, linh kiện), trạng thái ticket kiểu Notion 3 nhóm Open/Done/Cancel đã chốt, kế hoạch "trường tuỳ
+biến" (field_defs) + mốc dòng thời gian lần lỗi đang làm.
+
+### 14.1 Nên áp dụng (xếp theo lợi/chi phí)
+
+| # | Điểm hay (đã kiểm ở §13) | Áp vào GWT thế nào | Chi phí |
+|---|---|---|---|
+| 1 | Trạng thái có **tên nội bộ + tên khách thấy + bật báo khách** | Thêm 2 trường cho mỗi option trạng thái (bảng option đã có) | Thấp |
+| 2 | Cờ theo **từng trường**: hiện khi tạo / bắt buộc khi tạo / **bắt buộc khi đóng** / khách thấy / điều kiện hiện | Gộp vào field_defs của plan trường tuỳ biến; luật "đóng phải ghi xử lý" (Task 2) thành một cờ chung thay vì viết cứng | Thấp–vừa (cùng plan) |
+| 3 | Dòng thời gian = **mốc có kiểu**; sự kiện hệ thống ẩn mặc định, lọc theo nhóm | Đúng mô hình bảng "mốc" cho timeline lần lỗi: kiểu mốc khách báo / xử lý / đổi trạng thái / gán KTV / liên kết | Vừa (đã định làm) |
+| 4 | **Tracker = sự cố gom nhiều ticket**, trạng thái tracker KHÔNG ép trạng thái ticket con, chỉ ghi mốc nội bộ vào từng ticket | "Sự cố hàng loạt" theo mã máy + mã lỗi: gom ticket, ghi chú một chỗ hiện ở mọi ticket, làm báo cáo chất lượng / đòi hãng | Vừa |
+| 5 | **Back-office = việc nội bộ gắn ticket** (một ticket nhiều việc) | Liên kết ticket ↔ việc ở khu Việc / lịch KTV / đặt linh kiện — KHÔNG đẻ loại ticket mới | Thấp–vừa |
+| 6 | Khách báo lại trong **N ngày** sau đóng → mở lại cái cũ, quá N ngày → tạo mới | Khớp "lần lỗi": báo lại trong N ngày = lần mới trên ticket cũ; tránh trùng ticket | Thấp (luật) |
+| 7 | Ghi chú + tag **gắn với khách** (tách khỏi tag/ghi chú ticket) | Hồ sơ khách có ghi chú khách riêng (bảng mới, chỉ bổ sung) | Thấp–vừa |
+| 8 | **Macro** = câu trả lời mẫu kèm hành động | Câu mẫu CSKH (hướng dẫn xả nước, hẹn KTV…) + hành động đổi trạng thái | Vừa |
+| 9 | ⌘K có đủ thao tác ticket | Thêm lệnh ticket vào CommandPalette DS sẵn có | Thấp |
+
+### 14.2 Chưa nên áp dụng (để sau / không làm)
+
+| # | Điểm của Intercom | Vì sao chưa | Khi nào xét lại |
+|---|---|---|---|
+| 1 | **Ticket = hội thoại**, hộp thư đa kênh trong app | Chat đang sống ở Pancake; tự dựng inbox đa kênh là cả một sản phẩm. Chỉ lưu id hội thoại Pancake trên ticket | Khi có tích hợp API Pancake |
+| 2 | **Hai lớp trạng thái** (ticket vs hội thoại) | GWT không sở hữu hội thoại → lớp thứ hai vô nghĩa, gây rối | Cùng mục 1 |
+| 3 | **4 nhóm cố định** Submitted/In progress/Waiting/Resolved, "Won't fix" nằm trong Resolved | Đã chốt 3 nhóm Open/Done/Cancel; "Chờ khách", "Chờ linh kiện" là option trong Open; giữ Cancel riêng để báo cáo không lẫn ca huỷ vào ca xong | Không đổi |
+| 4 | **Cổng khách tự xem ticket** | Khách VN dùng Zalo, không vào portal; báo trạng thái qua Zalo (ZNS) dùng "tên khách thấy" ở 14.1#1 | Khi có ZNS |
+| 5 | **Reply all từ tracker** (nhắn hàng loạt) | Rủi ro nhắn nhầm nhiều khách; cần kênh gửi + duyệt | Sau ZNS + quy trình duyệt |
+| 6 | **AI tự điền ticket từ chat** | Cần dữ liệu chat trong app + chi phí model | Cùng mục 1 |
+| 7 | **Workflow builder tổng quát** | Quá nặng cho đội nhỏ; viết cứng 2–3 luật (giao việc, hỏi hài lòng sau khi đóng) rẻ hơn | Khi luật > 5–6 cái |
+| 8 | **SLA FRT/NRT/TTC/TTR** đầy đủ | Chưa có dữ liệu chat để đo phản hồi; trước mắt chỉ cần tuổi ticket / quá hạn đóng | Khi có chat trong app |
+| 9 | **Lead → User, segments, events** | Lead/bán hàng đang ở Pancake + khu Sales; CSKH lo hậu mãi | Khi gom CRM |
+| 10 | Ca làm (Workforce), giới hạn tải, chế độ vắng mặt, AI là người nhận việc | Đội nhỏ, chưa cần | Khi đội > ~8 người |
+| 11 | Snooze theo mã preset + múi giờ | Chưa có nhu cầu "hoãn" ticket; dùng "hẹn liên hệ lần sau" | — |
