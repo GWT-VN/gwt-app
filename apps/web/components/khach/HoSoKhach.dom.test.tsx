@@ -241,3 +241,26 @@ test('đầu thẻ máy: mã máy NGẮN "CTS20" (maMayNgan, như bảng ticket)
     expect(dau.querySelector(`[title="${ten}"]`)!.textContent).toBe('CTS20')
   }
 })
+
+test('Ruling T1.5-b: dòng ticket ở thẻ "Chưa rõ máy" + "Sản phẩm đã mua" cũng hiện mã ngắn "CTS20", tên đủ ở title', () => {
+  const ten = 'Máy lọc nước GE CTS20'
+  const t9 = { ...ticket('T9', '2026-11-25T02:00:00Z'), product_name: ten, internal_code: 'GPUN-CTS20' } as Ticket
+  const { container, unmount } = mo({ tickets: [ticket('T1', '2026-11-01T02:00:00Z'), t9], dongLoi: [dong('T1', '2026-11-01')] })
+  const chuaRo = container.querySelector('[data-module="may-ticket"][data-may=""]')!
+  if (chuaRo.getAttribute('data-state') === 'closed') fireEvent.click(chuaRo.querySelector('button')!)
+  const dongT9 = chuaRo.querySelector('[data-ticket="T9"] button')!
+  expect(dongT9.textContent).toContain('CTS20')
+  expect(dongT9.textContent).not.toContain(ten)
+  expect(dongT9.querySelector(`[title="${ten}"]`)!.textContent).toBe('CTS20')
+  unmount()
+  sp.v = 'tab=thong-tin'
+  try {
+    const bang = mo({ may: [{ ...MAY[0], product_name: ten, internal_code: 'GPUN-CTS20' }] }).container.querySelector('[data-module="may"]')!
+    expect(bang.textContent).not.toContain(ten)
+    expect(bang.querySelector(`[title="${ten}"]`)!.textContent).toBe('CTS20')
+    // Mã nội bộ vẫn ở dòng dưới.
+    expect(bang.textContent).toContain('GPUN-CTS20')
+  } finally {
+    sp.v = 'tab=ticket&ticket=T1'
+  }
+})

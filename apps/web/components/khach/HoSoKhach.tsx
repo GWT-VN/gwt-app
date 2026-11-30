@@ -337,7 +337,13 @@ function DongTicket({ t, moSan, cuoi, anMay, serial, demo }: { t: Ticket; moSan:
             <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{t.ticket_code}</span>
             <span className="min-w-0 truncate text-muted-foreground">
               · {t.ticket_type ?? 'Ticket'}
-              {!anMay && ` · ${t.product_name ?? 'chưa có máy'}`}
+              {/* Mã máy NGẮN (CTS20) như mọi bảng / thẻ — tên đủ ở title (Ruling T1.5-b). */}
+              {!anMay && (
+                <>
+                  {' · '}
+                  {t.product_name ? <span title={t.product_name}>{maMayNgan(t)}</span> : 'chưa có máy'}
+                </>
+              )}
             </span>
             {/* md: option kiểu Notion (ticketsOfCustomer gắn trang_thai); st: 3 trạng thái cũ. */}
             <ChipTT t={t} className="shrink-0" />
@@ -445,8 +451,14 @@ function KhoiMay({ may, demo }: { may: MayHoSo[]; demo: boolean }) {
                     </span>
                   )}
                   <span className="flex min-w-0 flex-col border-none border-current">
-                    <span className="truncate">{m.product_name ?? 'Chưa rõ tên máy'}</span>
-                    {m.internal_code && <span className="truncate text-[12px] leading-[18px] tabular-nums text-muted-foreground">{m.internal_code}</span>}
+                    {m.product_name ? (
+                      <span className="truncate" title={m.product_name}>
+                        {maMayNgan(m)}
+                      </span>
+                    ) : (
+                      <span className="truncate">Chưa rõ tên máy</span>
+                    )}
+                    {m.internal_code && m.internal_code !== maMayNgan(m) && <span className="truncate text-[12px] leading-[18px] tabular-nums text-muted-foreground">{m.internal_code}</span>}
                   </span>
                 </span>
               ),
