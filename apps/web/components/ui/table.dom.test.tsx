@@ -247,6 +247,31 @@ describe('đổi chỗ cột bằng bàn phím (dnd-kit KeyboardSensor)', () => 
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  test('con trỏ (CEO 30/11): tiêu đề = tay trỏ, không grab; đang kéo → body bàn tay nắm cả trang, thả / huỷ thì gỡ', async () => {
+    const user = userEvent.setup()
+    render(<Bang />)
+    const nut = screen.getByRole('button', { name: /^Mã/ })
+    expect(nut.className).toContain('cursor-pointer')
+    expect(nut.closest('th')!.className).not.toMatch(/cursor-grab/)
+    expect(document.body.hasAttribute('data-keo-cot')).toBe(false)
+    nut.focus()
+    await nhan(user, ' ')
+    expect(await screen.findByText(/Đã nhấc cột Mã/)).toBeTruthy()
+    expect(document.body.hasAttribute('data-keo-cot')).toBe(true)
+    expect(document.body.classList.contains('cursor-grabbing!')).toBe(true)
+    expect(document.body.classList.contains('[&_*]:cursor-grabbing!')).toBe(true)
+    // Esc huỷ → gỡ.
+    await nhan(user, '{Escape}')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(false))
+    expect(document.body.className).not.toMatch(/cursor-grabbing/)
+    // Nhấc lại rồi thả (Space) → cũng gỡ.
+    screen.getByRole('button', { name: /^Mã/ }).focus()
+    await nhan(user, ' ')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(true))
+    await nhan(user, ' ')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(false))
+  })
+
   test('visibilitychange giữa chừng (khung bị che/hiện) KHÔNG huỷ kéo: ← rồi Space vẫn đổi chỗ', async () => {
     const user = userEvent.setup()
     render(<Bang />)

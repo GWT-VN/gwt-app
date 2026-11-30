@@ -125,8 +125,8 @@ export function ListView<T>({
           }
         }}
       >
-        {cot.map((c) => (
-          <div key={c.id} role="cell" data-cot={c.id} className={cn(l.o, ...lopO(c))}>
+        {cot.map((c, i) => (
+          <div key={c.id} role="cell" data-cot={c.id} data-vai={i === 0 ? 'chinh' : 'phu'} className={cn(l.o, i === 0 ? s.chuChinh : s.chuPhu, ...lopO(c))}>
             {c.o(d)}
           </div>
         ))}

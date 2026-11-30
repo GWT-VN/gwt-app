@@ -627,6 +627,17 @@ export function KeoCot({
   const trenRef = useRef(tren)
   const ketThuc = useRef(0)
   useEscKhiKeo(!!keo)
+  // Đang kéo cột: bàn tay nắm trên cả trang (`data-keo-cot` + lớp `keoCotToanTrang`), gỡ khi thả / huỷ / gỡ bảng.
+  useEffect(() => {
+    if (!keo) return
+    const b = document.body
+    b.setAttribute('data-keo-cot', '')
+    b.classList.add(...s.keoCotToanTrang)
+    return () => {
+      b.removeAttribute('data-keo-cot')
+      b.classList.remove(...s.keoCotToanTrang)
+    }
+  }, [keo])
   const sensors = useSensors(
     // 8px như Twenty: bấm gần mép mà lệch khỏi tay co dãn không thành kéo đổi chỗ cột (nền xám + vạch 2px) quá dễ.
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),

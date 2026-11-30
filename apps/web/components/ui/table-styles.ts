@@ -87,22 +87,32 @@ export const td = cn(
   'in-data-[layout=fixed]:max-w-none in-data-[layout=fixed]:overflow-hidden',
   // `.b-bang-c tbody .ui-badge`: badge trong ô cao 22 (= avatar) → mọi phần tử trong dòng thẳng hàng.
   'in-data-[layout=fixed]:[&_[data-slot=badge]]:h-(--control-size-3xs)',
+  // Badge / chip / avatar trong ô: MÉP NGOÀI viên thẳng chữ tiêu đề (CEO 30/11 "Mép nhãn thẳng tiêu đề"), chữ trong viên
+  // lùi vào bằng đệm + chấm của chính nó — KHÔNG lề âm toả ra ngoài. Chỉ phần trang trí vô hình (nền rê của ô sửa, vòng
+  // focus) được toả ra ngoài.
   oTick,
 )
+/**
+ * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w550,
+ * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w520, màu
+ * `--color-text-cot-phu` (muted nhạt 5%; ô phụ gán lại `--muted-foreground` = biến này để chữ mờ con ăn theo). Phần tử con
+ * tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.
+ * `pt-px` ở ô chính: Inter 14px có vùng chữ 17px trong dòng 20 → nửa khoảng dư 1,5 làm tròn 1 trên / 2 dưới, chữ cao hơn
+ * tâm dòng 0,5px (đo 30/11: −1,0 so với tâm hàng, chữ 13/18 −0,5). Đệm trên 1px hạ nội dung ô 0,5px (ô `align-middle`) →
+ * mọi phần tử trong hàng −0,5 (= tâm vùng nội dung, kẻ dưới 1px) — luật A tâm dọc ≤ 0,5px.
+ */
+export const chuChinh = '[font:var(--text-cot-chinh)] text-(--color-text-cot-chinh) [&_.font-medium]:[font-weight:inherit]'
+export const chuPhu =
+  '[font:var(--text-cot-phu)] [--muted-foreground:var(--color-text-cot-phu)] text-(--color-text-cot-phu) [&_.font-medium]:[font-weight:inherit]'
+export const oChinh = cn(chuChinh, 'pt-px')
+export const oPhu = chuPhu
+
 /**
  * `.b-bang tbody tr:hover td` alpha-02 · `tr[data-chon] td` info-soft-alpha (dự phòng alpha-05).
  * Dòng đang trỏ (`data-con-tro`, chưa có trong artifact — prototype menu thuộc tính duyệt 20/11): nền alpha-04, thắng hover
  * (một lớp nền), thua "đã chọn". Focus phím: vòng 2px ring lùi vào −2 (khung cuộn cắt vòng ngoài). Không reset outline
  * bằng utility tắt-outline của Tailwind (NGUON: mất vòng focus) — dùng thuộc tính outline:none thô + kiểu solid khi focus.
  */
-/**
- * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w550,
- * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w550, muted. Phần tử
- * con tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.
- */
-export const oChinh = '[font:var(--text-cot-chinh)] text-(--color-text-cot-chinh) [&_.font-medium]:[font-weight:inherit]'
-export const oPhu = '[font:var(--text-cot-phu)] [--muted-foreground:var(--color-text-cot-phu)] text-(--color-text-cot-phu) [&_.font-medium]:[font-weight:inherit]'
-
 export const tr = cn(
   'not-data-[state=selected]:hover:[&>td]:bg-(--alpha-02)',
   'data-[state=selected]:[&>td]:bg-(--color-background-info-soft-alpha,var(--alpha-05))',
@@ -128,15 +138,21 @@ export const cotDem = 'p-0!'
 
 /**
  * Ô tiêu đề kéo được (`.b-th-keo` + `.b-th-keo .ui-th-sort` + `:has([aria-expanded=true])`): MỘT lớp hover — cả ô sáng
- * alpha-04 trên nền background, chữ foreground; nút menu phủ kín ô, không nền riêng. Con trỏ grab (đang kéo: grabbing).
+ * alpha-04 trên nền background, chữ foreground; nút menu phủ kín ô, không nền riêng. Con trỏ: rê = TAY TRỎ (bấm mở lọc —
+ * CEO 30/11), đang kéo = bàn tay nắm trên CẢ TRANG (`keoCotToanTrang`, KeoCot gắn lên body tới khi thả / huỷ).
  * Đang kéo (`data-keo`): nền alpha-05, nội dung mờ 40%. Vạch thả (`data-tren`): 2px ring trong ô, trái/phải.
  */
 export const thKeo = cn(
-  'cursor-grab active:cursor-grabbing [transition:background-color_120ms_ease]',
+  '[transition:background-color_120ms_ease]',
   'hover:[background:linear-gradient(var(--alpha-04),var(--alpha-04)),var(--background)] hover:text-foreground',
   'has-[[aria-expanded=true]]:[background:linear-gradient(var(--alpha-04),var(--alpha-04)),var(--background)]',
   'has-[[aria-expanded=true]]:text-foreground',
 )
+/**
+ * Đang kéo đổi chỗ cột: body + mọi phần tử con con trỏ bàn tay nắm (`!` thắng cursor-pointer của nút, col-resize của tay co
+ * dãn) — gắn lên CẢ TRANG để trỏ ra ngoài tiêu đề không nháy về mũi tên (CEO 30/11). KeoCot gắn lúc nhấc, gỡ lúc thả / huỷ.
+ */
+export const keoCotToanTrang = ['cursor-grabbing!', '[&_*]:cursor-grabbing!']
 /** Ô (th + td) của cột đang kéo + vạch thả — áp chung cho thead và tbody (vạch chạy suốt chiều cao bảng). */
 export const oKeo = cn(
   'data-keo:[background:linear-gradient(var(--alpha-05),var(--alpha-05)),var(--background)] data-keo:[&>*]:opacity-40',
@@ -154,7 +170,8 @@ export const thSort = cn(
   // Lùi −8 hai bên vào đệm 20 của ô (đệm trong 8 bù lại → chữ vẫn ở 20): vùng rê/kéo rộng hơn, chừa chỗ chip lọc (CEO 27/11
   // ảnh Figma 12 + 8). w-[100%+16]: <button> không tự giãn như div.
   'flex w-[calc(100%+--spacing(4))] min-w-0 items-center gap-1 h-(--control-size-lg) -mx-2 my-0 px-2 py-0 rounded-none bg-transparent',
-  'font-[inherit] text-inherit whitespace-nowrap cursor-[inherit] [outline:none]',
+  // Tay trỏ mọi tiêu đề bấm được (kể cả cột khoá / chính — không kéo được thì KHÔNG bao giờ bàn tay nắm).
+  'font-[inherit] text-inherit whitespace-nowrap cursor-pointer [outline:none]',
   // Đang sắp/lọc: chữ foreground, GIỮ 600 của khuôn F (không hạ 500 — lệch kiểu với cột khác).
   'hover:text-foreground aria-expanded:text-foreground data-on:text-foreground',
   'focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--ring)',

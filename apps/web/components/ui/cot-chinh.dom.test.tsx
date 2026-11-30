@@ -2,12 +2,14 @@
 // Cột chính / phụ (CEO 30/11): cột chính đứng ĐẦU bất kể thứ tự đã lưu, không ẩn / dời; ô chính 14/20 gray-900, ô phụ
 // 13/18 muted (token ds/chu-cot-bang.css). jsdom không chạy CSS Tailwind → kiểm vai ô (`data-vai`) + lớp token; số px
 // thật đo trên trình duyệt (report task 1, vòng 3c).
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { DsRoot } from './ds-root'
-import { Table, TableBody, TableCell, TableRow } from './table'
+import { Table, TableBody, TableCell, TableHeader, TableRow } from './table'
+import { KeoCot, TieuDeCot } from './tieu-de-cot'
 import { anDuoc, coDinh, docUrlCot, giuCotKhoa, type CotBang } from './use-cot-bang'
 
 const COT: CotBang[] = [
@@ -72,3 +74,32 @@ describe('ô chính / phụ', () => {
     expect(readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf-8')).toContain('@import "../ds/chu-cot-bang.css"')
   })
 })
+
+describe('con trỏ tiêu đề cột chính / khoá', () => {
+  test('cột chính (không kéo được): tay trỏ, không lớp grab; Space không nhấc (body không bàn tay nắm)', async () => {
+    const user = userEvent.setup()
+    render(
+      <DsRoot>
+        <KeoCot cot={COT} doiCho={() => {}}>
+          <Table layout="fixed" cotChinh="khach">
+            <TableHeader>
+              <TableRow>
+                {COT.map((c, i) => (
+                  <TieuDeCot key={c.id} cot={c} viTri={i} coDan={{ rong: 100, onDoi: () => {} }} moLoc={{ dang: false, onMo: () => {} }} />
+                ))}
+              </TableRow>
+            </TableHeader>
+          </Table>
+        </KeoCot>
+      </DsRoot>,
+    )
+    const nut = screen.getByRole('button', { name: /^Khách/ })
+    expect(nut.className).toContain('cursor-pointer')
+    expect(nut.closest('th')!.className).not.toMatch(/cursor-grab/)
+    nut.focus()
+    await user.keyboard(' ')
+    await act(() => new Promise((r) => setTimeout(r, 30)))
+    expect(document.body.hasAttribute('data-keo-cot')).toBe(false)
+  })
+})
+

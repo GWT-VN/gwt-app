@@ -20,9 +20,10 @@ import { KIEU_NGAY_MAC_DINH, laKieuNgay, type KieuNgay } from '@/lib/dinh-dang-n
  * mặc định riêng của cột (vd Cập nhật = 'tuong-doi', CEO 26/11 "Để Tương đối"); không khai = dd/MM của toàn app.
  * `chinh` = CỘT CHÍNH của bảng = thực thể của menu (Ticket → Khách, Khách hàng → tên KH, Máy đã lắp → Mã máy — CEO 30/11
  * "menu nào thì phần quan trọng phải hiện lên trước… nội dung phụ phía sau cho mờ và nhỏ hơn" · "cột chính của nội dung
- * phải ở cột đầu"). Khai ở vị trí ĐẦU mảng; luôn đứng đầu (bỏ qua thứ tự đã lưu / kéo), không ẩn, không kéo. Ô cột chính
- * 14/20 chữ thường (`--text-text-sm`, foreground), mọi cột khác 12/18 mờ (`--text-text-xs`, muted) — bảng bật bằng
- * `<Table cotChinh={useCotBang().chinh}>`. Bảng có cột ghim thì cột chính kiêm luôn `khoa` (ghim trái).
+ * phải ở cột đầu"). Khai ở vị trí ĐẦU mảng; luôn đứng đầu (bỏ qua thứ tự đã lưu / kéo), không ẩn, không kéo. Chữ ô (token
+ * app ds/chu-cot-bang.css): cột chính 550 14/20 màu `--color-text-cot-chinh` (gray-900); mọi cột khác 520 13/18 màu
+ * `--color-text-cot-phu` — bảng bật bằng `<Table cotChinh={useCotBang().chinh}>`. Bảng có cột ghim thì cột chính kiêm
+ * luôn `khoa` (ghim trái). ListView: cột ĐẦU (dòng tên) = chữ chính, cột sau = chữ phụ.
  */
 export type NghiaSap = {
   /** Câu nói nghĩa chiều tăng dần của giá trị, vd "Gần hạn nhất trước" — không ghi "Tăng dần". */
@@ -326,7 +327,7 @@ export function useCotBang(cot: CotBang[], { url = false }: { url?: boolean } = 
   }
 
   return {
-    /** Id cột chính (`chinh`) — đưa cho `<Table cotChinh>`: ô cột chính 14 thường, ô cột khác 12 mờ. */
+    /** Id cột chính (`chinh`) — đưa cho `<Table cotChinh>`: ô cột chính chữ chính (550 14/20), ô khác chữ phụ (520 13/18). */
     chinh: cot.find((c) => c.chinh)?.id,
     thuTu: s.thuTu,
     /** Độ rộng đang dùng của MỌI cột: kéo tay → `rong` khai → vừa nội dung (đã đo) → `RONG_CHO_DO`. */

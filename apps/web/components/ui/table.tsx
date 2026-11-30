@@ -64,9 +64,10 @@ const VeCtx = createContext<VeBang>('du-lieu')
 const ChinhCtx = createContext<string | undefined>(undefined)
 
 /**
- * `cotChinh` = id cột chính (`useCotBang().chinh`, cột khai `chinh`): ô `TableCell cot` của cột đó 14/20 foreground, ô
- * cột khác 12/18 muted (CEO 30/11 "phần quan trọng phải hiện lên trước… nội dung phụ cho mờ và nhỏ hơn"). Tiêu đề không
- * đổi; Badge / chip / chữ màu ngữ nghĩa trong ô giữ cỡ + màu riêng (tự khai màu).
+ * `cotChinh` = id cột chính (`useCotBang().chinh`, cột khai `chinh`): ô `TableCell cot` của cột đó = chữ chính (550 14/20,
+ * `--color-text-cot-chinh`), ô cột khác = chữ phụ (520 13/18, `--color-text-cot-phu`) — token app ds/chu-cot-bang.css
+ * (CEO 30/11 "phần quan trọng phải hiện lên trước… nội dung phụ cho mờ và nhỏ hơn"). Tiêu đề không đổi; Badge / chip / chữ
+ * màu ngữ nghĩa trong ô giữ cỡ + màu riêng (tự khai màu).
  */
 export function Table({
   layout = 'auto',

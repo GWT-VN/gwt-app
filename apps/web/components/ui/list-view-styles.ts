@@ -89,13 +89,14 @@ export const anHepTruDienThoai = '@min-[480px]:@max-[860px]:hidden'
 /** Điện thoại ẩn (cột không có `dienThoai`). */
 export const anDienThoai = '@max-[480px]:hidden'
 /**
- * Vị trí ô trên điện thoại (`.b-ds-hang > .b-ticket { grid-area: ten }`…). Dòng dưới trái (`.b-viec-o`) chữ 12/18 muted;
+ * Vị trí ô trên điện thoại (`.b-ds-hang > .b-ticket { grid-area: ten }`…). Dòng dưới trái (`.b-viec-o`) = chữ phụ;
  * hai ô phải dồn về cuối.
  */
 export const VUNG_DIEN_THOAI = {
   tren: '@max-[480px]:[grid-area:tren]',
   trenPhai: '@max-[480px]:[grid-area:trenPhai] @max-[480px]:justify-self-end',
-  duoi: '@max-[480px]:[grid-area:duoi] @max-[480px]:text-[12px] @max-[480px]:leading-[18px] @max-[480px]:text-muted-foreground',
+  // Chữ dòng dưới = chữ phụ của ListView (cột sau cột đầu — table-styles `chuPhu` 520 13/18 `--color-text-cot-phu`, CEO 30/11).
+  duoi: '@max-[480px]:[grid-area:duoi]',
   duoiPhai: '@max-[480px]:[grid-area:duoiPhai] @max-[480px]:justify-self-end',
 } as const
 
