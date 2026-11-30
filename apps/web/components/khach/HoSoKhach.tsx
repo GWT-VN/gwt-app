@@ -3,8 +3,8 @@
 /**
  * HỒ SƠ KHÁCH — màn "view full" của một khách (CEO 27/11: "view full ở đây là coi như view full một KH luôn… chuyển các tab
  * thành các dạng module"; chốt 2 cột). Khách là trục: ticket, máy, bảo trì đều nối qua khách.
- * - Ba tab CỐ ĐỊNH (`?tab=`, Tabs line dưới PageHeader): Ticket (một thẻ mỗi máy) · Thông tin (Liên hệ · Địa chỉ · Kênh
- *   + Sản phẩm đã mua) · Bảo trì & lõi (Bảo trì + Lõi lọc). Không có `?tab=` → Ticket.
+ * - Ba tab CỐ ĐỊNH (`?tab=`, Tabs line dưới PageHeader; CEO 30/11 tổng quan đầu, ticket cuối): Thông tin (Liên hệ · Địa
+ *   chỉ · Kênh + Sản phẩm đã mua) · Bảo trì & lõi (Bảo trì + Lõi lọc) · Ticket (một thẻ mỗi máy). Không có `?tab=` → Thông tin.
  * - ≥ 1200: 2 cột — TRÁI các module (`TheGap`) của tab, PHẢI thẻ Khách (dính khi cuộn). < 1200: 1 cột, thẻ Khách lên đầu
  *   (đứng đầu DOM, ≥ 1200 đặt sang cột 2 bằng lưới). Thẻ Khách GỌN ở Ticket / Bảo trì, ĐẦY ĐỦ ở Thông tin.
  * - Tab Ticket (CEO 27/11 "tên máy KH mua → mở detail ra có ticket riêng cho máy đó, trạng thái bảo hành luôn"): mỗi máy
@@ -63,9 +63,10 @@ export type LienHeHoSo = { id: string; sdt: string | null; ten: string | null; v
 export type DiaChiHoSo = { id: string; diaChi: string; loai: string; tinh: string | null }
 
 const TAB = [
-  { gt: 'ticket', nhan: 'Ticket' },
+  // CEO 30/11: Thông tin (tổng quan) đầu, Ticket cuối.
   { gt: 'thong-tin', nhan: 'Thông tin' },
   { gt: 'bao-tri', nhan: 'Bảo trì & lõi' },
+  { gt: 'ticket', nhan: 'Ticket' },
 ] as const
 export type TabHoSo = (typeof TAB)[number]['gt']
 const laTab = (v: string | null): v is TabHoSo => TAB.some((t) => t.gt === v)
@@ -99,7 +100,7 @@ export function HoSoKhach({
   const duong = usePathname()
   const [tab, setTab] = useState<TabHoSo>(() => {
     const q = sp.get('tab')
-    return tabDau ?? (laTab(q) ? q : 'ticket')
+    return tabDau ?? (laTab(q) ? q : 'thong-tin')
   })
   const doiTab = (v: string) => {
     if (!laTab(v)) return

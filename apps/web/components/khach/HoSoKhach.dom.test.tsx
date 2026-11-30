@@ -56,10 +56,18 @@ test('đầu trang: đường dẫn "Khách hàng / <mã KH>" (chưa có trang t
   expect(screen.getAllByRole('navigation', { name: 'Đường dẫn' })[1].textContent).toContain('Khách thử')
 })
 
+test('không ?tab → mở tab Thông tin (tab đầu, CEO 30/11)', () => {
+  sp.v = ''
+  mo()
+  const tabs = screen.getByRole('tablist', { name: 'Phần hồ sơ khách' })
+  expect(within(tabs).getByRole('tab', { name: 'Thông tin' }).getAttribute('aria-selected')).toBe('true')
+  sp.v = 'tab=ticket&ticket=T1'
+})
+
 test('ba tab cố định; tab Ticket = một thẻ cho mỗi máy, không còn module Máy & lỗi / Ticket riêng', () => {
   const { container } = mo()
   const tabs = screen.getByRole('tablist', { name: 'Phần hồ sơ khách' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Ticket', 'Thông tin', 'Bảo trì & lõi'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Thông tin', 'Bảo trì & lõi', 'Ticket'])
   expect(within(tabs).getByRole('tab', { name: 'Ticket' }).getAttribute('aria-selected')).toBe('true')
   const the = container.querySelectorAll('[data-module="may-ticket"]')
   expect(the).toHaveLength(2)
