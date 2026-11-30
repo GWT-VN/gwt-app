@@ -13,7 +13,7 @@ import {
   type PeriodStat,
 } from "@/lib/marketing/ads-analysis";
 import type { AdResult, AdsWeek } from "@/lib/marketing/data/ads-results";
-import { NameButton, CprPill, dec1, money, pct } from "./shared";
+import { TenMo, CprPill, dec1, money, pct } from "./shared";
 
 const isRunning = (a: AdResult) => a.status === "active" || a.status === "new";
 const statOf = (a: AdResult): PeriodStat | null =>
@@ -76,7 +76,7 @@ export default function PeriodDetail({
     return (
       <TableRow key={key} className={`ads-row${sub ? " ads-sub" : ""}`} onClick={() => onOpen(key)}>
         <TableCell className={`ad-name-col${sub ? "" : " td-title"}`}>
-          <NameButton onOpen={() => onOpen(key)} ngu={ngu}>{name}</NameButton>
+          <TenMo onOpen={() => onOpen(key)} ngu={ngu}>{name}</TenMo>
           {note && <small className="ads-note">{note}</small>}
         </TableCell>
         <TableCell className="num-cell">

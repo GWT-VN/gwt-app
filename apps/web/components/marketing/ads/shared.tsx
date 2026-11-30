@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { nutMoTen } from "@/components/ui/list-view-styles";
+import { chuChinh } from "@/components/ui/table-styles";
 import { cn } from "@/lib/utils";
 import type { Camp, Decision } from "@/lib/marketing/ads-analysis";
 
@@ -24,46 +24,25 @@ export function campLabel(c: Pick<Camp, "creative" | "name" | "startDate">): str
 }
 
 /**
- * Tên mở chi tiết: `Button variant="link"` (Enter/Space tự nhiên); hàng vẫn nhận chuột ở các ô khác.
+ * Tên mở bản ghi ở CỘT CHÍNH của mọi bảng Marketing / Ads (CEO 30/11): chữ chính (550 14/20, `--color-text-cot-chinh`)
+ * dù bảng có bật `cotChinh` hay không, rê gạch chân như tên khách ở Ticket — không phải Button link xanh. `<button>`
+ * (Enter/Space tự nhiên); hàng vẫn nhận chuột ở các ô khác. Câu dài xuống dòng (không cắt câu mẫu — a11y 27/11).
  * Tên truy cập = chữ đang hiện (WCAG 2.5.3, kể cả badge "Mới"/"Tắt" trong nút); `ngu` = ngữ cảnh chỉ đọc cho trình đọc
  * màn hình, đặt TRƯỚC chữ hiện (vd tên creative cho dòng con "↳ lên 01/11").
  */
-/**
- * Tên mở bản ghi ở CỘT CHÍNH của bảng Marketing (CEO 30/11): chữ theo token cột chính của ô (kế thừa font + màu của ô —
- * 550 14/20, `--color-text-cot-chinh`), rê gạch chân như tên khách ở Ticket — không phải Button link xanh. Câu dài xuống
- * dòng (không cắt câu mẫu — a11y 27/11).
- */
-export function TenMo({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+export function TenMo({ onOpen, children, ngu }: { onOpen: () => void; children: ReactNode; ngu?: string }) {
   return (
     <button
       type="button"
-      className={cn(nutMoTen, "whitespace-normal [overflow-wrap:anywhere]")}
+      className={cn(nutMoTen, chuChinh, "whitespace-normal [overflow-wrap:anywhere]")}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
       }}
     >
+      {ngu && <span className="sr-only">{ngu} </span>}
       {children}
     </button>
-  );
-}
-
-export function NameButton({ onOpen, children, ngu }: { onOpen: () => void; children: ReactNode; ngu?: string }) {
-  return (
-    <Button
-      type="button"
-      variant="link"
-      className="max-w-full whitespace-normal text-left leading-normal"
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-    >
-      <span>
-        {ngu && <span className="sr-only">{ngu} </span>}
-        {children}
-      </span>
-    </Button>
   );
 }
 

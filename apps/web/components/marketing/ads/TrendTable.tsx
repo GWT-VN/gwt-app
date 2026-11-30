@@ -7,7 +7,7 @@ import {
   type Verdict,
 } from "@/lib/marketing/ads-analysis";
 import type { AdsWeek } from "@/lib/marketing/data/ads-results";
-import { NameButton, CprPill, DecisionBadge, OffBadge } from "./shared";
+import { TenMo, CprPill, DecisionBadge, OffBadge } from "./shared";
 
 function sdtTotal(periods: (PeriodStat | null)[]) {
   const t = periods.reduce((s, p) => s + (p?.sdt ?? 0), 0);
@@ -44,7 +44,7 @@ export default function TrendTable({
       return (
         <TableRow key={c.key} className="cursor-pointer" onClick={() => onOpen(c.key)}>
           <TableCell>
-            <NameButton onOpen={() => onOpen(c.key)}>{g.name}</NameButton>{" "}
+            <TenMo onOpen={() => onOpen(c.key)}>{g.name}</TenMo>{" "}
             {badge(c)} <span className="ads-muted">lên {c.startDate}</span>
           </TableCell>
           {cells(c.periods, b)}
@@ -55,7 +55,7 @@ export default function TrendTable({
     return [
       <TableRow key={g.key} className="cursor-pointer" onClick={() => onOpen(g.key)}>
         <TableCell>
-          <NameButton onOpen={() => onOpen(g.key)}>{g.name}</NameButton>{" "}
+          <TenMo onOpen={() => onOpen(g.key)}>{g.name}</TenMo>{" "}
           <span className="ads-muted">{g.camps.length} camp</span>
         </TableCell>
         {cells(g.periods, b)}
@@ -66,9 +66,9 @@ export default function TrendTable({
           <TableCell>
             {/* Dòng con thụt vào trong NỘI DUNG ô (không đè đệm ô DS). */}
             <span className="inline-block ps-4">
-              <NameButton onOpen={() => onOpen(c.key)} ngu={g.name}>
+              <TenMo onOpen={() => onOpen(c.key)} ngu={g.name}>
                 <span aria-hidden="true">↳</span> lên {c.startDate}{c.name !== g.name && ` · ${c.name}`}
-              </NameButton>
+              </TenMo>
             </span>{" "}
             {badge(c)}
           </TableCell>

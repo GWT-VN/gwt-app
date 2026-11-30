@@ -1,7 +1,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from "@/components/ui/table";
 import { costPerNewMessage, costPerOrder, costPerSdt } from "@/lib/marketing/ads-analysis";
 import type { Judged } from "./DecisionPanel";
-import { NameButton, campLabel, CprPill, DecisionBadge, dec1, Delta, money, pct } from "./shared";
+import { TenMo, campLabel, CprPill, DecisionBadge, dec1, Delta, money, pct } from "./shared";
 
 /** Camp đang chạy, xếp theo CPR so với chuẩn nhóm của nó — để WH và CTS/CTD so được với nhau. */
 export default function RankingTable({
@@ -48,7 +48,7 @@ export default function RankingTable({
                 <TableRow key={camp.key} className="cursor-pointer" onClick={() => onOpen(camp.key)}>
                   <TableCell phai>{i + 1}</TableCell>
                   <TableCell>
-                    <NameButton onOpen={() => onOpen(camp.key)}>{campLabel(camp)}</NameButton>
+                    <TenMo onOpen={() => onOpen(camp.key)}>{campLabel(camp)}</TenMo>
                     {v.flags.length > 0 && <small className="ads-flag">{v.flags.join(" · ")}</small>}
                   </TableCell>
                   <TableCell phai><CprPill cpr={v.cpr!} benchmark={v.benchmark} /></TableCell>
