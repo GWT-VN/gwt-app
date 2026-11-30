@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { HoSoKhach } from '@/components/khach/HoSoKhach'
+import { ChiTietTicket } from '@/components/ticket/ChiTietTicket'
+import { canhBaoTuQuery } from '@/lib/loi/canhBao'
 import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/app/ticket/_prototype/demo'
 import { notFound } from 'next/navigation'
 import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
-import { dongLoiCuaTicket } from '@/lib/khach/thong-ke-loi'
+import { dongLoiCuaTicket, gomTicketTheoMay } from '@/lib/khach/thong-ke-loi'
 import { GIOI_HAN } from '@/lib/loi/kiemDauVao'
 import { getCustomer, ticketsOfCustomer, machinesOfCustomer, kenhChon, baoTriCuaKhach, diaChiCuaKhach } from '@/app/actions'
 import { DiaChiKhachList } from '@/components/DiaChiKhachList'
@@ -70,6 +72,12 @@ export default async function CustomerPage({
     : {}
   const tenMay = (s: string) => machines.find((m) => m.serial === s)?.product_name ?? null
   const k = customer.channel_id == null ? null : kenh.find((x) => x.id === customer.channel_id)
+  const dongLoi = tickets.flatMap((t) => dongLoiCuaTicket(t, dongTheoMa[t.ticket_code] ?? [], tenMay))
+  // Ticket đang mở ở tab Ticket (CEO 30/11: chi tiết ticket nằm TRONG trang KH): `?ticket=` của khách này; tab Ticket mà chưa
+  // chọn → ticket mặc định như HoSoKhach (thẻ máy đầu có ticket, ticket mới nhất). Chỉ dựng khi cần — tab khác không tốn truy vấn.
+  const maXem = sp.ticket && tickets.some((t) => t.ticket_code === sp.ticket)
+    ? sp.ticket
+    : sp.tab === 'ticket' && sp.ticket === undefined ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
   return (
     <ManV2>
       <Suspense>
@@ -89,7 +97,8 @@ export default async function CustomerPage({
           }}
           may={machines}
           tickets={tickets}
-          dongLoi={tickets.flatMap((t) => dongLoiCuaTicket(t, dongTheoMa[t.ticket_code] ?? [], tenMay))}
+          dongLoi={dongLoi}
+          chiTiet={maXem ? { ma: maXem, node: <ChiTietTicket ma={maXem} canhBao={canhBaoTuQuery(sp.canhBao)} trongKhach /> } : null}
           lienHe={contacts.map((c) => ({ id: c.id, sdt: c.phone, ten: c.contact_name, vaiTro: c.role, chinh: c.is_primary }))}
           diaChiPhu={diaChi.map((d) => ({ id: d.id, diaChi: d.dia_chi, loai: d.loai, tinh: d.tinh }))}
           kenh={k ? [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ') : null}
