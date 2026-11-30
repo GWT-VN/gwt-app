@@ -40,7 +40,7 @@ function Bang({
   onMo = () => {},
   batDau = THE,
 }: {
-  onChuyen?: (id: string, cot: string, lyDo?: string) => unknown
+  onChuyen?: (id: string, cot: string, lyDo?: string, hoanTac?: boolean) => unknown
   onMo?: (id: string) => void
   batDau?: TheKanban[]
 }) {
@@ -52,8 +52,8 @@ function Bang({
         the={the}
         onMo={onMo}
         menuThe={(t) => <ContextMenuItem onSelect={() => onMo(t.id)}>Mở ticket</ContextMenuItem>}
-        onChuyen={(id, cot, lyDo) => {
-          onChuyen?.(id, cot, lyDo)
+        onChuyen={(id, cot, lyDo, ...hoanTac) => {
+          onChuyen?.(id, cot, lyDo, ...hoanTac)
           setThe((ds) => ds.map((t) => (t.id === id ? { ...t, cot, lyDo } : t)))
         }}
       />
@@ -324,7 +324,8 @@ describe('Hoàn tác + lỗi', () => {
     await waitFor(() => expect(cotCua('TK-D3')).toBe('dong'))
     const { hoanTac } = xong.mock.calls[0][1] as { hoanTac: () => void }
     await act(async () => hoanTac())
-    expect(onChuyen).toHaveBeenLastCalledWith('TK-D3', 'cho', 'vật tư')
+    // Cờ thứ tư = Hoàn tác (bên gọi phân biệt với kéo thường — vd trả trạng thái lần lỗi khi hoàn tác đóng ticket).
+    expect(onChuyen).toHaveBeenLastCalledWith('TK-D3', 'cho', 'vật tư', true)
     await waitFor(() => expect(cotCua('TK-D3')).toBe('cho'))
     expect(xong).toHaveBeenCalledTimes(1) // hoàn tác không đẻ thêm toast
   })

@@ -501,13 +501,13 @@ export function TicketF({
    * Kéo thẻ / "Chuyển sang…" → lưu DB thật (updateTicket): Trạng thái = đổi trạng thái, Phụ trách = giao lại. Lạc quan:
    * thẻ sang cột mới ngay; lỗi → về cột cũ + KanbanBoard báo (Thử lại). Khâu suy ra → không kéo được.
    */
-  const chuyenThe = async (id: string, cot: string) => {
+  const chuyenThe = async (id: string, cot: string, _lyDo?: string, hoanTac?: boolean) => {
     if (nhomTheo === 'khau') throw new Error('Khâu chỉ xem — kéo thẻ ở nhóm Trạng thái, Phụ trách, Kỹ thuật hoặc Loại')
     const gt = cot === KHONG_GT ? null : cot
     if (nhomTheo === 'loai' && !gt) throw new Error('Loại không được để trống')
     const ten = cotNhom.find((x) => x.id === cot && gt)?.nhan ?? null
     // md: cột Trạng thái = option → nhóm của option thành state (lạc quan), lưu doiTrangThai (vào Done qua kiểm xử lý).
-    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds, dongTk, rows.find((x) => x.ticket_code === id)?.state) : null
+    const keo = nhomTheo === 'tt' && trangThai ? keoTrangThai(id, cot, trangThai.ds, dongTk, rows.find((x) => x.ticket_code === id)?.state, hoanTac) : null
     const moi: Sua =
       keo
         ? keo.moi

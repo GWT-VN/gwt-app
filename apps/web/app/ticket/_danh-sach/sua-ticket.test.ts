@@ -80,17 +80,34 @@ describe('traLan — trả trạng thái lần lỗi hộp đóng vừa đóng',
     await luuTrangThai('TK-2', ds[2], dong, 'Done', true)
     expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'khach-huy', { traLan: LD })
   })
-  test('toast Hoàn tác hết hạn → xoá dấu: mở lại sau đó không trả', async () => {
+  test('quá hạn toast (5 s) → mở lại tay (sang Open) không trả', async () => {
     vi.useFakeTimers()
     try {
       const dong = await dongQuaHop()
       vi.advanceTimersByTime(5001)
-      expect(dong.daDong.has('TK-2')).toBe(false)
       await luuTrangThai('TK-2', ds[0], dong, 'Done')
       expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'cho-khach')
     } finally {
       vi.useRealTimers()
     }
+  })
+  test('Hoàn tác sau 6 s (toast bị giữ bởi rê chuột / focus) → VẪN trả — Hoàn tác không xét hạn', async () => {
+    vi.useFakeTimers()
+    try {
+      const dong = await dongQuaHop()
+      vi.advanceTimersByTime(6000)
+      await luuTrangThai('TK-2', ds[0], dong, 'Done', true)
+      expect(doiTrangThai).toHaveBeenCalledWith('TK-2', 'cho-khach', { traLan: LD })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  test('Kanban: kéo Cancel → Done (qua hộp) rồi Hoàn tác về Cancel → trả', async () => {
+    vi.mocked(doiTrangThai).mockClear()
+    const dong = { mo: vi.fn(async (): Promise<LanDong[] | false> => LD), daDong: new Map<string, LanDong[]>() }
+    await keoTrangThai('TK-3', 'doi-may', ds, dong, 'Cancel')!.luu()
+    await keoTrangThai('TK-3', 'khach-huy', ds, dong, 'Done', true)!.luu()
+    expect(doiTrangThai).toHaveBeenCalledWith('TK-3', 'khach-huy', { traLan: LD })
   })
 })
 

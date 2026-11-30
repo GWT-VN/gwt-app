@@ -18,12 +18,16 @@ export async function luuTicket(ma: string, patch: SuaTruong): Promise<void> {
 /** Hộp đóng ticket (useHopDong, HopDongTicket.tsx) tự ghi xử lý + đóng: trả các lần vừa đóng (trạng thái cũ) = đã đóng,
  *  false = người dùng huỷ. */
 export type MoHopDong = (ma: string, o: OptionTT, kd: KhiDong) => Promise<LanDong[] | false>
-/** Bên gọi có hộp: `mo` mở hộp; `daDong` nhớ lần lỗi hộp vừa đóng theo ticket TỚI KHI toast Hoàn tác hết hạn → trong lúc
- *  đó bấm Hoàn tác hoặc mở lại (sang nhóm Open) thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
+/** Bên gọi có hộp: `mo` mở hộp; `daDong` nhớ lần lỗi hộp vừa đóng theo ticket → bấm Hoàn tác (không xét hạn), hoặc mở lại
+ *  tay (sang nhóm Open) trong hạn toast, thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
 export type DongTicket = { mo: MoHopDong; daDong: Map<string, LanDong[]> }
 
 /** Ticket người dùng vừa MỞ LẠI trong phiên này (tới khi tải lại trang) — dải gợi ý đóng không hiện ngay sau khi mở lại. */
 export const moLaiTrongPhien = new Set<string>()
+
+/** Hạn của luật "mở lại tay sang Open" theo từng dấu `daDong` (= lúc đóng + thời gian toast). Hoàn tác KHÔNG xét hạn: toast
+ *  dừng hẹn giờ khi rê chuột / focus (sonner.tsx `giu`) nên còn nút là còn trả. */
+const hetLuc = new WeakMap<LanDong[], number>()
 
 /**
  * Trạng thái kiểu Notion (CSKH_NGUON=md): option → doiTrangThai (RPC MD; đổi nhóm = đóng / mở ticket). MỌI đường đổi trạng
@@ -31,10 +35,8 @@ export const moLaiTrongPhien = new Set<string>()
  * khác Done) + có `dong` (spec quyết định 8–9, §8): chưa có lần lỗi / còn lần chưa ghi xử lý / còn lần đang mở → mở hộp;
  * huỷ → ném AbortError (ô / thẻ về giá trị cũ, không báo lỗi); không có gì phải hỏi → đóng thẳng. Đổi option trong Done
  * → không hỏi (RPC cũng không kiểm). Không `dong` → RPC tự chặn (P0001) thành câu lỗi.
- * `hoanTac` = cú lưu này là nút Hoàn tác của toast (InlineEdit) → trả trạng thái lần lỗi dù option cũ thuộc nhóm nào; đổi
- * tay sang Cancel thì KHÔNG trả (lần lỗi giữ "đã xử lý").
- * ponytail: dấu hết hạn theo hẹn giờ THOI_GIAN_XONG từ lúc đóng, không theo toast thật (giữ focus trong toast kéo dài toast
- * mà dấu vẫn hết) — nối sự kiện tắt toast nếu gặp.
+ * `hoanTac` = cú lưu này là nút Hoàn tác của toast (InlineEdit, KanbanBoard) → trả trạng thái lần lỗi dù option cũ thuộc
+ * nhóm nào, không xét hạn; đổi tay sang Open → chỉ trả trong hạn toast (`hetLuc`); đổi tay sang Cancel → KHÔNG trả.
  */
 export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, tu?: NhomTT, hoanTac?: boolean): Promise<void> {
   if (laDemo(ma)) throw new Error(DEMO_KHONG_LUU)
@@ -45,12 +47,14 @@ export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, t
       if (kq === false) throw new DOMException('Đã huỷ đóng ticket', 'AbortError')
       if (kq.length) {
         dong.daDong.set(ma, kq)
-        setTimeout(() => dong.daDong.get(ma) === kq && dong.daDong.delete(ma), THOI_GIAN_XONG)
+        hetLuc.set(kq, Date.now() + THOI_GIAN_XONG)
       } else dong.daDong.delete(ma)
       return
     }
   }
-  const tra = o.nhom === 'Open' || (hoanTac && o.nhom !== 'Done') ? dong?.daDong.get(ma) : undefined
+  const dau = dong?.daDong.get(ma)
+  const tra =
+    dau && o.nhom !== 'Done' && (hoanTac || (o.nhom === 'Open' && Date.now() < (hetLuc.get(dau) ?? Infinity))) ? dau : undefined
   const r = await (tra ? doiTrangThai(ma, o.id, { traLan: tra }) : doiTrangThai(ma, o.id))
   if (!r.ok) throw new Error(r.error)
   if (o.nhom !== 'Done') dong?.daDong.delete(ma)
@@ -59,9 +63,9 @@ export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, t
 
 /** Kéo thẻ Kanban sang cột option (md, nhóm theo Trạng thái): bản lạc quan (state = nhóm của option) + lưu doiTrangThai.
  *  Cột không phải option → null (bên gọi đi đường cũ). */
-export function keoTrangThai(ma: string, cot: string, ds: readonly OptionTT[], dong?: DongTicket, tu?: NhomTT) {
+export function keoTrangThai(ma: string, cot: string, ds: readonly OptionTT[], dong?: DongTicket, tu?: NhomTT, hoanTac?: boolean) {
   const o = ds.find((x) => x.id === cot)
-  return o ? { moi: { state: o.nhom, trang_thai: o } satisfies Partial<Ticket>, luu: () => luuTrangThai(ma, o, dong, tu) } : null
+  return o ? { moi: { state: o.nhom, trang_thai: o } satisfies Partial<Ticket>, luu: () => luuTrangThai(ma, o, dong, tu, hoanTac) } : null
 }
 
 /**

@@ -76,7 +76,8 @@ export type PropsKanbanBoard = {
    * ném `DOMException` AbortError (người dùng huỷ hộp hỏi thêm) → không báo.
    * Bảng KHÔNG tự dời thẻ: bên gọi cập nhật `the`.
    */
-  onChuyen: (id: string, cotMoi: string, lyDo?: string) => unknown
+  /** `hoanTac` = cú chuyển từ nút Hoàn tác của toast (về cột cũ). */
+  onChuyen: (id: string, cotMoi: string, lyDo?: string, hoanTac?: boolean) => unknown
   /** Bấm thẻ / Enter → mở bản ghi. */
   onMo: (id: string) => void
   /** Mục riêng của thẻ trong menu chuột phải (vd Mở ticket, Sao chép mã) — đứng trên phần "Chuyển sang…". */
@@ -189,7 +190,7 @@ export function KanbanBoard({ cot, the, onChuyen, onMo, menuThe, lyDo = LY_DO_CH
     thongBao.xong(`${t.ten} → ${c.nhan}${ly ? ` ${ly}` : ''}`, {
       hoanTac: async () => {
         try {
-          await onChuyen(t.id, cu.cot, cu.lyDo)
+          await onChuyen(t.id, cu.cot, cu.lyDo, true)
         } catch (e) {
           thongBao.loi(`${t.ten}: chưa hoàn tác được — ${chuLoi(e)}`)
         }
