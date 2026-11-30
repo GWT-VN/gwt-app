@@ -44,10 +44,11 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt_khach ?? '—'}</span> },
     {
       id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 260,
-      // Mã máy ngắn "CTS20" (CEO 30/11 — mọi cột máy), tên đủ ở title.
+      // Mã máy ngắn "CTS20" (CEO 30/11 — mọi cột máy), tên đủ ở title. Tên không có "GE <mẫu>" → hiện tên đủ, không rơi
+      // về ma_noi_bo (trùng cột Mã máy kế bên).
       o: (r) => (
         <span className="inline-flex items-center gap-1.5" title={r.ten_noi_bo ?? undefined}>
-          {maMayNgan({ product_name: r.ten_noi_bo, internal_code: r.ma_noi_bo })}
+          {maMayNgan({ product_name: r.ten_noi_bo, internal_code: null })}
           {!r.serial && (r.so_luong ?? 1) > 1 && <Badge variant="soft" color="warning">còn {r.so_luong} máy</Badge>}
         </span>
       ),

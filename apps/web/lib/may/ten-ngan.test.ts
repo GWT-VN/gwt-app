@@ -30,6 +30,14 @@ describe('tenLoiNgan — bỏ tiền tố máy trong ô bảng', () => {
     // Dấu hai chấm trong câu, không phải mã / nhóm máy → giữ nguyên.
     ['Chất lượng nước: chỉ tiêu vượt chuẩn', 'Chất lượng nước: chỉ tiêu vượt chuẩn'],
     ['Rò rỉ nước (máy khác, chưa rõ vị trí): xem tại chỗ', 'Rò rỉ nước (máy khác, chưa rõ vị trí): xem tại chỗ'],
+    // Mã lỗi / chỉ tiêu / linh kiện — không phải mẫu máy → giữ nguyên.
+    ['E4: không nhận bình', 'E4: không nhận bình'],
+    ['TDS: vượt 50 ppm', 'TDS: vượt 50 ppm'],
+    ['Bộ nguồn: chết hẳn', 'Bộ nguồn: chết hẳn'],
+    ['Thiết bị tiền lọc: nghẹt', 'Thiết bị tiền lọc: nghẹt'],
+    // Mẫu máy khác cùng khuôn → bỏ.
+    ['CTS10: rò nước khay', 'Rò nước khay'],
+    ['USH10: kêu to', 'Kêu to'],
   ])('%s → %s', (vao, ra) => {
     expect(tenLoiNgan(vao)).toBe(ra)
   })
