@@ -307,3 +307,80 @@ Demo: file `data/goi-y-trang-thai-<ngày>.csv` (ticket · trạng thái gợi ý
 - [ ] **Step 1: Test (FAIL trước)** với chuỗi giả (không PII): `"Hẹn kỹ thuật qua kiểm tra lại"` → Chờ kỹ thuật; `"Chưa thay main"` → Chờ linh kiện / hãng; `"Đã gọi nhưng đang báo bận"` → Chờ khách; `""` → None.
 - [ ] **Step 2: Viết; chạy trên MD local (dữ liệu đã che) ra CSV; commit script** `feat(scripts): gợi ý trạng thái cho ticket đang mở (CSKH duyệt)`. File CSV ở `data/` — gitignore, không commit.
 - [ ] **Step 3:** Chạy trên dữ liệu thật chỉ khi CEO cho áp live; gửi file cho CSKH duyệt.
+
+---
+
+## Bổ sung 30/11 — học hành vi Intercom (CEO "Ok build thử đi xem sao", đề xuất §14 `docs/rework/2026-11-30-rea-intercom-luong-cskh.md`)
+
+Thứ tự chạy: **Task 11 → Task 12**; điểm 2 (cờ theo từng trường) gộp vào **Task 5** (sửa Interfaces bên dưới), chạy khi tới Task 5.
+
+**Sửa Task 5 (cờ theo trường, học Intercom):** `customization.field_defs` thêm 4 cột `show_on_create bool default false`,
+`required_on_create bool default false`, `required_on_close bool default false`, `customer_visible bool default false`.
+`set_ticket_status` vào nhóm `Done` → ngoài luật lần lỗi (Task 2) còn chặn khi một cột `required_on_close` chưa có giá trị:
+`P0001 'Còn trường bắt buộc khi đóng: <tên cột,…>'`; hộp đóng (`HopDongTicket`) hiện thêm các ô đó. Vào `Cancel` không kiểm.
+APP `TruongTuy` thêm `{ hienKhiTao, batBuocKhiTao, batBuocKhiDong, khachThay }`; form tạo ticket hiện cột `hienKhiTao`.
+
+### Task 11: Trạng thái có "tên khách thấy" + cờ báo khách (MD → APP)
+
+Demo: mở ô Trạng thái của một ticket → mỗi lựa chọn có dòng phụ mờ "Khách thấy: Đang chờ linh kiện"; F5 vẫn đúng.
+
+**Files:**
+- MD Create: `supabase/migrations/<UTC>_customization_status_customer_label.sql` (file MỚI; `alter table customization.field_options add column …` — bảng của plan này, chưa áp live)
+- MD Modify: `scripts/smoke_local.py`
+- APP Modify: `apps/web/lib/tuy-bien/trang-thai.ts` (`OptionTT`), `apps/web/app/ticket/trang-thai-actions.ts` (`dsTrangThai` đọc 2 cột), ô chọn trạng thái (`components/ticket/TrangThaiTicket.tsx` / `OSuaTrangThai`)
+- Test: `apps/web/lib/tuy-bien/trang-thai.test.ts`, `apps/web/components/ticket/TrangThaiTicket.dom.test.tsx`
+
+**Interfaces:**
+- Produces (MD): `customization.field_options` thêm `customer_label text null check (length(customer_label) between 1 and 80)`, `notify_customer bool not null default false`. Seed (update theo `label`, chỉ `table_name='tickets' and field_key='trang_thai'`):
+
+  | label | customer_label |
+  |---|---|
+  | Mới tiếp nhận | Đã tiếp nhận yêu cầu |
+  | CSKH đang xử lý | Đang xử lý |
+  | Chờ kỹ thuật | Đang sắp xếp kỹ thuật viên |
+  | Máy tại trung tâm BH | Máy đang bảo hành tại trung tâm |
+  | Chờ linh kiện / hãng | Đang chờ linh kiện |
+  | Chờ khách | Chờ anh/chị phản hồi |
+  | Theo dõi sau sửa | Đang theo dõi sau sửa |
+  | Đã sửa xong | Đã sửa xong |
+  | Đã đổi máy | Đã đổi máy mới |
+  | Đã hướng dẫn (không phải lỗi) | Đã hướng dẫn sử dụng |
+  | Đã huỷ | Đã huỷ yêu cầu |
+  | Trùng ticket | Đã gộp với yêu cầu khác |
+  | Khách không phản hồi | Đã đóng do chưa nhận được phản hồi |
+
+  `notify_customer` để `false` hết (chưa có kênh gửi — ZNS sau). `v_ticket_status` KHÔNG đổi.
+- Produces (APP): `OptionTT` thêm `khachThay: string | null`, `baoKhach: boolean`; ST (CSKH_NGUON ≠ md) → `null` / `false`.
+  Ô chọn trạng thái: dưới tên mỗi lựa chọn một dòng phụ 12px màu muted "Khách thấy: <customer_label>" (không có → không dòng phụ). Task 3 (`SuaTrangThai`) sau này thêm ô sửa 2 trường này.
+
+- [ ] **Step 1: Smoke MD (FAIL trước):** 13 option đều có `customer_label`; `notify_customer` = false; nhãn > 80 ký tự → lỗi check.
+- [ ] **Step 2: Migration + `npx supabase db reset` + smoke ALL OK; commit MD** `feat(db): customization — tên trạng thái khách thấy + cờ báo khách`.
+- [ ] **Step 3: Test APP (FAIL trước):** `dsTrangThai` (md mock) trả `khachThay`; DOM: mở ô trạng thái → thấy "Khách thấy: Đang chờ linh kiện" dưới "Chờ linh kiện / hãng"; ST → không có dòng phụ.
+- [ ] **Step 4: Viết; kiểm vitest + tsc; 3401 (md) mở ô trạng thái ở bảng ticket + Xem nhanh; ảnh sáng 1440 + 390; đo dòng phụ căn mép chữ tên ≤ 0,5px.**
+- [ ] **Step 5: Commit APP** `feat(ticket): trạng thái hiện tên khách thấy`.
+
+### Task 12: Dòng thời gian lần lỗi thật — mỗi sự kiện một mốc (MD → APP)
+
+Demo: Xem nhanh / chi tiết ticket / hồ sơ khách tab Ticket: các lần lỗi hiện theo phương án A đã duyệt (prototype `/prototype/dong-thoi-gian-loi?variant=a`, commit 15e6dea): trục = TỪNG LẦN, mới nhất trên cùng (5→1), nhãn "Lần N" không ngày; dưới mỗi lần các mốc "người · việc · ngày giờ" (khách khác nội bộ), cũ→mới trong lần; ô thêm mốc ở đầu lần mới nhất; "Bắt đầu lần mới"; lần cũ gập. KHÔNG còn trạng thái nhỏ từng lần (CEO 30/11 "chỉ trạng thái chung của ticket").
+
+**Files:**
+- MD Create: `supabase/migrations/<UTC>_customer_care_report_entries.sql` (BẢNG MỚI trong `customer_care` — schema ngoại lệ GWT-App, chỉ bổ sung; không ALTER `issue_reports`)
+- MD Modify: `scripts/smoke_local.py`; `create or replace customization.set_ticket_status` (file mới) để luật đóng tính cả mốc xử lý
+- APP Create: `apps/web/components/ticket/DongThoiGianLoi.tsx` (+ `.dom.test.tsx`), `apps/web/lib/loi/moc.ts` (luật thuần + test)
+- APP Modify: `apps/web/app/ticket/lan-loi-md-actions.ts` (đọc/ghi mốc), `apps/web/app/ticket/_danh-sach/the-tab.tsx` (`LanLoiThat` dùng DongThoiGianLoi khi md; ST giữ DsTheLan), chỗ đang gọi `DsTheLan` ở trang chi tiết ticket
+- Prototype `app/prototype/dong-thoi-gian-loi/` giữ nguyên (vứt sau khi CEO duyệt bản thật)
+
+**Interfaces:**
+- Produces (MD):
+  - `customer_care.report_entries(id uuid pk default gen_random_uuid(), report_id uuid not null → customer_care.issue_reports(id) on delete cascade, ticket_code text not null, kind text not null check in ('khach_bao','xu_ly','viec'), actor_role text not null check in ('khach','cskh','kt'), actor_staff_id uuid null → public.staff(id), content text not null check (length 1..4000), happened_at timestamptz not null, done_at timestamptz null, created_by text not null, created_at timestamptz default now(), updated_at timestamptz default now())`; 5 lớp (RLS bật 0 policy, grant `service_role`, không anon/authenticated); index (`report_id`, `happened_at`).
+  - RPC `customer_care.add_report_entry(p_report uuid, p_kind text, p_role text, p_staff uuid, p_content text, p_at timestamptz, p_by text) returns uuid`; `customer_care.complete_report_task(p_entry uuid, p_by text)` (đặt `done_at = now()`, chỉ `kind='viec'`); `customer_care.update_report_entry(p_entry uuid, p_content text, p_at timestamptz, p_by text)`.
+  - Dữ liệu cũ KHÔNG chuyển: lần lỗi có `customer_said` / `handling` mà chưa có mốc → app hiện 2 mốc "gộp" (khách báo · xử lý) như prototype, nhãn "Dữ liệu cũ".
+  - `set_ticket_status` vào `Done`: một lần lỗi coi là đã xử lý khi `handling` không trống HOẶC có ≥ 1 mốc `xu_ly` (hoặc `viec` đã xong); giữ ngoại lệ `khong_loi` của Ruling T2-d.
+- Produces (APP): `type MocLoi = { id: string; lan: number; reportId: string; kieu: 'khach_bao'|'xu_ly'|'viec'|'gop_khach'|'gop_xu_ly'; vai: 'khach'|'cskh'|'kt'; nguoi: string | null; noiDung: string; luc: string; xongLuc: string | null }`; `docMoc(ma): Promise<KQ<{ lan: {id: string; so: number}[]; moc: MocLoi[] }>>`; `themMoc(input)`, `xongViec(id)`, `suaMoc(id, p)`; luật thuần `mocCuaLan`, `viecMo`, `lyDoChuaDong` chuyển từ prototype sang `lib/loi/moc.ts` (có test). Dựng bằng DS `TimelineItem` (`nhom`, `color: 'info'` cho mốc khách) như prototype — không vẽ tay.
+
+- [ ] **Step 1: Smoke MD (FAIL trước):** thêm mốc vào lần → đọc ra đúng thứ tự; `complete_report_task` trên mốc không phải `viec` → `P0001`; lần không có `handling` nhưng có mốc `xu_ly` → `set_ticket_status` sang Done được; lần không có gì → vẫn `P0001`; anon/authenticated → `42501`.
+- [ ] **Step 2: Migration + reset + smoke ALL OK; commit MD** `feat(db): customer_care — mốc dòng thời gian lần lỗi (report_entries)`.
+- [ ] **Step 3: Test APP (FAIL trước):** `lib/loi/moc.test.ts` (thứ tự lần 5→1, mốc cũ→mới trong lần, Việc tiếp chưa xong không vào dòng, dữ liệu cũ → 2 mốc gộp); DOM `DongThoiGianLoi`: lần mới nhất mở, lần cũ gập + "Hiện N lần cũ hơn"; nhãn "Lần N" không ngày; thêm mốc gọi `themMoc`; KHÔNG có badge trạng thái từng lần.
+- [ ] **Step 4: Viết; gắn vào Xem nhanh tab lần lỗi, trang chi tiết ticket, hồ sơ khách (LanLoiThat).**
+- [ ] **Step 5: Kiểm** vitest + tsc; 3401 (md) trên KH-2607-0216 và một ticket nhiều lần: thêm mốc, tick Việc tiếp, Bắt đầu lần mới, F5; đóng ticket khi lần chỉ có mốc xử lý → đóng được; ảnh sáng + tối 1440 + 390; tâm chấm trục ↔ dòng chữ ≤ 0,5px.
+- [ ] **Step 6: Commit APP** `feat(ticket): dòng thời gian lần lỗi — mỗi sự kiện một mốc`.
