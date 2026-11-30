@@ -174,6 +174,41 @@ describe('trạng thái 2 tầng (nhóm → loại)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Đang mở' })).toBeNull())
   })
 
+  // CEO 30/11 "hover không hiện ra cái gì à": cmdk nuốt onPointerMove của dòng → rê không mở tầng 2. Nay pointerenter + hẹn giờ.
+  test('rê chuột: vào dòng nhóm → mở tầng 2; đi sang tầng 2 không đóng; sang nhóm khác → đổi; rời ra ô tìm → đóng', async () => {
+    const user = userEvent.setup()
+    render(<Man />)
+    const pop = await moTruong(user, 'Trạng thái')
+    const dong = (ten: RegExp) => within(pop).getByRole('option', { name: ten })
+    await user.hover(dong(/Đang mở/))
+    const pop2 = await screen.findByRole('dialog', { name: 'Đang mở' })
+    // Rời dòng → vào tầng 2: quá hạn đóng (300ms) vẫn mở.
+    await user.hover(within(pop2).getByRole('option', { name: 'Chờ khách' }))
+    await new Promise((r) => setTimeout(r, 450))
+    expect(screen.getByRole('dialog', { name: 'Đang mở' })).toBeTruthy()
+    // Sang dòng nhóm khác → đổi tầng 2.
+    await user.hover(dong(/Đã xong/))
+    expect(await screen.findByRole('dialog', { name: 'Đã xong' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Đang mở' })).toBeNull()
+    // Rời sang ô tìm (không phải nhóm) → đóng sau hạn.
+    await user.hover(within(pop).getByRole('combobox', { name: 'Tìm Trạng thái' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Đã xong' })).toBeNull())
+  })
+
+  test('phím ↑/↓ chỉ đổi dòng sáng, KHÔNG tự mở tầng 2; bấm vùng tick của dòng nhóm vẫn tick cả nhóm, pop giữ mở', async () => {
+    const user = userEvent.setup()
+    const onDoi = vi.fn()
+    render(<Man onDoi={onDoi} />)
+    const pop = await moTruong(user, 'Trạng thái')
+    await user.keyboard('{ArrowDown}')
+    await new Promise((r) => setTimeout(r, 250))
+    expect(screen.queryByRole('dialog', { name: 'Đã xong' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Đang mở' })).toBeNull()
+    await user.click(within(pop).getByRole('option', { name: /Đã huỷ/ }).querySelector('[data-slot="checkbox"]')!.parentElement!)
+    expect(onDoi).toHaveBeenLastCalledWith('tt', { truong: 'tt', phep: 'la', giaTri: ['Cancel'] })
+    expect(screen.getByRole('dialog', { name: 'Lọc' })).toBeTruthy()
+  })
+
   test('gõ "khách" → bỏ tầng, hiện thẳng "Chờ khách" kèm tên nhóm "Đang mở"', async () => {
     const user = userEvent.setup()
     render(<Man />)

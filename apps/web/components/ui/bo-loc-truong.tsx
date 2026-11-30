@@ -354,6 +354,10 @@ const oTick = (checked: boolean | 'indeterminate') => (
   <Checkbox size="sm" checked={checked} tabIndex={-1} aria-hidden="true" className="pointer-events-none" />
 )
 
+/** Trễ rê chuột của tầng 2 (ms): mở như submenu chuẩn · đóng khi rời cả dòng nhóm lẫn tầng 2. */
+const RE_MO = 100
+const RE_DONG = 300
+
 /**
  * Giá trị trường chọn / người — multi-select kiểu Notion (CEO 30/11): ô TOKEN (giá trị đã chọn = Badge màu option, mỗi cái
  * có ×; gõ trong cùng ô để tìm không dấu; Backspace khi ô trống bỏ chip cuối — trống mà chưa có chip thì về danh sách
@@ -377,6 +381,18 @@ function ChonNhieu({
   const [go, setGo] = useState('')
   const [sang, setSang] = useState('')
   const [mo2, setMo2] = useState<{ nhom: string; phim: boolean } | null>(null)
+  // Rê chuột mở tầng 2 như submenu chuẩn: vào dòng nhóm → mở sau RE_MO; rời dòng / tầng 2 → đóng sau RE_DONG trừ khi
+  // chuột vào lại dòng đó hoặc vào tầng 2 (đường đi chéo từ dòng sang tầng 2 không đóng). `onPointerMove` KHÔNG dùng được:
+  // cmdk 1.1 Item tự gán onPointerMove (đặt mục sáng) SAU props → nuốt handler của mình.
+  // ponytail: hẹn giờ thay vùng tam giác (Radix "pointer grace"); đi chéo qua dòng nhóm khác > RE_MO thì đổi nhóm.
+  const hen = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const henRe = (lam: () => void, ms: number) => {
+    clearTimeout(hen.current)
+    hen.current = setTimeout(lam, ms)
+  }
+  const reVao = (g: string) => henRe(() => setMo2((m) => (m?.nhom === g ? m : { nhom: g, phim: false })), RE_MO)
+  const reRa = () => henRe(() => setMo2(null), RE_DONG)
+  useEffect(() => () => clearTimeout(hen.current), [])
   const goc = useRef<HTMLDivElement>(null)
   const oTim = useRef<HTMLInputElement>(null)
   const ds2 = useRef<HTMLDivElement>(null)
@@ -504,9 +520,8 @@ function ChonNhieu({
                   // role=option không nhận aria-haspopup/expanded (ARIA) → gợi ý phím → bằng mô tả (re-review task 1).
                   aria-describedby={idGoiY}
                   onSelect={() => bam(n.giaTri)}
-                  onPointerMove={() => {
-                    if (mo2?.nhom !== n.giaTri) setMo2({ nhom: n.giaTri, phim: false })
-                  }}
+                  onPointerEnter={() => reVao(n.giaTri)}
+                  onPointerLeave={reRa}
                 >
                   {oTick(ca ? true : so ? 'indeterminate' : false)}
                   <span data-slot="nhom-ten" className="min-w-0 truncate">
@@ -522,6 +537,7 @@ function ChonNhieu({
                     className={cn(menuCheck, 'text-muted-foreground')}
                     onClick={(e) => {
                       e.stopPropagation()
+                      clearTimeout(hen.current)
                       setMo2({ nhom: n.giaTri, phim: false })
                     }}
                   />
@@ -549,6 +565,8 @@ function ChonNhieu({
             alignOffset={MENU_SUB.alignOffset}
             collisionPadding={16}
             className={khungPop}
+            onPointerEnter={() => clearTimeout(hen.current)}
+            onPointerLeave={reRa}
             onOpenAutoFocus={(e) => {
               e.preventDefault()
               if (mo2?.phim) ds2.current?.focus()
