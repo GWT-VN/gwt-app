@@ -26,6 +26,6 @@
     { "userId": "1263167420152021140", "name": "Phạm Đức", "type": "official", "tab": "Phạm Đức", "imageFolderId": "1cXXayv-PpAfAtymANBMSmlI6vz3VfGah", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "598530482224889856", "name": "Hồ Tùng Hiệp", "type": "official", "tab": "Hồ Tùng Hiệp", "imageFolderId": "12o6-Z9nLjMF69vAo0xa59IA1cQObHZwL", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "852895572725727283", "name": "Vũ Ngân Hà", "type": "official", "tab": "Vũ Ngân Hà", "imageFolderId": "1irOPg0YtODBxMaekq9Etwupxw6UhTdJl", "email": "", "hop_dong": "", "trang_thai": "" },
-    { "userId": "1396490716288516207", "name": "Trà My", "type": "official", "tab": "Trà My", "imageFolderId": "1sW4klafToL0o9wz0AQ3W8ryMhYWZZ2ki", "email": "", "hop_dong": "", "trang_thai": "" }
+    { "userId": "1396490716288516207", "name": "Trà My", "type": "intern", "tab": "Trà My", "imageFolderId": "1tcbkw02iRWgL6CRvVqouAQkJQjWzPMKO", "email": "", "hop_dong": "", "trang_thai": "" }
   ]
 }
