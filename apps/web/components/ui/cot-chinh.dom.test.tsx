@@ -63,12 +63,12 @@ describe('ô chính / phụ', () => {
     expect(cu.hasAttribute('data-vai')).toBe(false)
     expect(cu.className).not.toMatch(/text-cot-|muted-foreground/)
   })
-  test('token: chính 550 14px/20px màu gray-900, phụ 550 13px/18px, trong vùng [data-ds="v2"]; globals.css nạp file', () => {
+  test('token: chính 550 14px/20px màu gray-900, phụ 520 13px/18px, trong vùng [data-ds="v2"]; globals.css nạp file', () => {
     const css = readFileSync(resolve(process.cwd(), 'ds/chu-cot-bang.css'), 'utf-8')
     expect(css).toContain('[data-ds="v2"]')
     expect(css).toContain('--text-cot-chinh: 550 14px/20px var(--font-sans);')
     expect(css).toContain('--color-text-cot-chinh: var(--gray-900);')
-    expect(css).toContain('--text-cot-phu: 550 13px/18px var(--font-sans);')
+    expect(css).toContain('--text-cot-phu: 520 13px/18px var(--font-sans);')
     expect(readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf-8')).toContain('@import "../ds/chu-cot-bang.css"')
   })
 })
