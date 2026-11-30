@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // ListView ticket (khổ hẹp): dòng tên "MÃ · Tên khách" — ngoại lệ thứ tự của riêng ticket (CEO 26/11, xác nhận 30/11);
-// vai chữ giữ luật: ô là cột chính (chữ chính cho tên khách), mã đè chữ phụ 520 13/18 --color-text-cot-phu.
+// vai chữ giữ luật: ô là cột chính (chữ chính cho tên khách), mã đè chữ phụ 480 13/18 --color-text-cot-phu.
 import { render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'

@@ -95,7 +95,7 @@ export const anDienThoai = '@max-[480px]:hidden'
 export const VUNG_DIEN_THOAI = {
   tren: '@max-[480px]:[grid-area:tren]',
   trenPhai: '@max-[480px]:[grid-area:trenPhai] @max-[480px]:justify-self-end',
-  // Chữ dòng dưới = chữ phụ của ListView (cột sau cột đầu — table-styles `chuPhu` 520 13/18 `--color-text-cot-phu`, CEO 30/11).
+  // Chữ dòng dưới = chữ phụ của ListView (cột sau cột đầu — table-styles `chuPhu` 480 13/18 `--color-text-cot-phu`, CEO 30/11).
   duoi: '@max-[480px]:[grid-area:duoi]',
   duoiPhai: '@max-[480px]:[grid-area:duoiPhai] @max-[480px]:justify-self-end',
 } as const

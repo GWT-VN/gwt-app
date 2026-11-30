@@ -94,7 +94,7 @@ export const td = cn(
 )
 /**
  * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w550,
- * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w520, màu
+ * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w480, màu
  * `--color-text-cot-phu` (muted nhạt 5%; ô phụ gán lại `--muted-foreground` = biến này để chữ mờ con ăn theo). Phần tử con
  * tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.
  * `pt-px` ở ô chính: Inter 14px có vùng chữ 17px trong dòng 20 → nửa khoảng dư 1,5 làm tròn 1 trên / 2 dưới, chữ cao hơn
