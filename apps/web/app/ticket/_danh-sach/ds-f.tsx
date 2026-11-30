@@ -14,11 +14,7 @@ import {
   Copy,
   SidebarSimple,
   LinkSimple,
-  Cube,
-  ShieldCheck,
-  User,
   UserPlus,
-  Wrench,
 } from '@phosphor-icons/react/ssr'
 import type { Ticket } from '@/app/actions'
 import { KhungChon, OChonDong, OChonTatCa, OTimKiem, PhanTrang, ThanhDaChon, useDaChon } from '@/bang'
@@ -39,7 +35,7 @@ import { keoTrangThai, luuLoi, luuMay, luuTicket, taoLoiMoi } from './sua-ticket
 import type { MayKhach } from '@/app/ticket/loi-actions'
 import { KanbanBoard, NoiDungTheTruong, type CotKanban, type TruongThe } from '@/components/ui/kanban-board'
 import { ListView, NutMoMa, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
-import { nutMoTen } from '@/components/ui/list-view-styles'
+import { cotDanhSachTu, giaTri, truong, truongTheTu, type VeO } from '@/components/ui/truong-man'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { CHON_BANG_GHIM, phanTrangLuoi } from '@/components/ui/table-styles'
@@ -52,9 +48,27 @@ import { tenLoiNgan } from '@/lib/may/ten-ngan'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
 import { moLocCot, NutLoc, tenGiaTriLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
-import { chuaLuu, laDemo, mayLoi, mucLoai, NutTaoTicket, tenKhach, useDatUrl, type DuLieuTicket } from './chung'
+import { chuaLuu, laDemo, mucLoai, NutTaoTicket, tenKhach, useDatUrl, type DuLieuTicket } from './chung'
 import { HopGanViec } from './the-tab'
-import { BH_F, CHUA_GIAO, docViewF, dongDau, KHAN_CO, KHAN_KHONG, loiHopVoiMay, maCuaMay, maMayDong, maMayNgan, soDongThem, TRUONG_F } from './truong-f'
+import {
+  BH_F,
+  CHU_DO,
+  CHUA_GIAO,
+  ChuBaoHanh,
+  COT_F,
+  docViewF,
+  dongDau,
+  dsDong,
+  KHAN_CO,
+  KHAN_KHONG,
+  loiHopVoiMay,
+  maCuaMay,
+  maMayDong,
+  maMayNgan,
+  SO_TRUONG_F,
+  soDongThem,
+  TRUONG_F,
+} from './truong-f'
 import { useTabTicket } from './tab-ticket'
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import { TAB_XEM, theXemNhanhF, type TabXem } from './xem-nhanh-f'
@@ -69,26 +83,14 @@ type Dong = DongF
 // CEO 26/11: "trạng thái đang mở là màu vàng vì là ticket support KH" — 3 trạng thái cũ (st) lấy từ nguồn chung.
 export const TT: MucTrangThai[] = MUC_TT_CU
 
-// Bảng/danh sách: MỘT nhãn màu mỗi hàng (Trạng thái) — CEO 26/11 "quá nhiều dạng label rối mắt". Bảo hành = chữ;
-// màu chữ chỉ cho ngoại lệ (hết BH, khẩn). Xem nhanh cũng vậy (xem-nhanh-f.tsx).
-export const CHU_DO = 'text-(--color-text-danger)'
+// Chữ đỏ ngoại lệ + Bảo hành dạng chữ sống cạnh sổ trường (truong-f.tsx) — re-export cho bên gọi cũ.
+export { CHU_DO, ChuBaoHanh }
 
 /** Khẩn (đang mở) = CHỮ tên/tiêu đề màu đỏ — CEO 26/11: "bỏ dấu chấm than đỏ ở đầu tên, cho hiện chữ tiêu đề màu đỏ là
  *  được". Không truyền nghĩa chỉ bằng màu: kèm `<SrKhan />` trước tên cho trình đọc màn hình. */
 export const laKhan = (t: Ticket) => t.khan && t.state === 'Open'
 export function SrKhan() {
   return <span className="sr-only">Khẩn: </span>
-}
-
-/** Bảo hành dạng chữ cho bảng/danh sách; `ngan` (ô bảng hẹp): "Còn BH" / "Hết BH". */
-export function ChuBaoHanh({ t, ngan }: { t: Ticket; ngan?: boolean }) {
-  if (!t.serial) return ngan ? null : <span className="text-muted-foreground">—</span>
-  if (!t.warranty_activated) return <span className="text-muted-foreground">Chưa kích hoạt</span>
-  return t.con_han_may ? (
-    <span className="text-muted-foreground">{ngan ? 'Còn BH' : 'Còn bảo hành'}</span>
-  ) : (
-    <span className={CHU_DO}>{ngan ? 'Hết BH' : 'Hết bảo hành'}</span>
-  )
 }
 
 const chuDau = (ten: string) =>
@@ -130,14 +132,6 @@ function ThemDong({ t }: { t: Ticket }) {
   const khac = soDongThem(t) ? t.dong_may!.slice(1).map((d) => d.nhan) : []
   return khac.length ? <span className="sr-only">, thêm {khac.join(' · ')}</span> : null
 }
-/** "Máy · lỗi" ngắn cho ListView: mã máy ngắn · tên lỗi bỏ tiền tố máy (CEO 30/11); tên đủ ở title (`mayLoi`). */
-const mayLoiNgan = (t: Ticket) => {
-  const d = dongDau(t)
-  return d ? `${maMayDong(t)} · ${tenLoiNgan(d.loi_ten)}` : mayLoi(t)
-}
-/** Title của ô Máy / Loại lỗi khi ticket có > 1 dòng máy: mọi dòng "MÃ · lỗi". */
-const dsDong = (t: Ticket) => (soDongThem(t) ? t.dong_may!.map((d) => d.nhan).join(' · ') : undefined)
-
 /** Thanh hàng loạt: Gắn việc cho các ticket đang chọn (trên trang này; ticket Demo bỏ qua). */
 function NutGanViecHangLoat({ rows, onMo }: { rows: Ticket[]; onMo: (ds: Ticket[]) => void }) {
   const { daChon } = useDaChon()
@@ -164,20 +158,8 @@ const XEM_F = ['danh-sach', 'gon', 'bang', 'kanban'] as const satisfies readonly
 // Độ rộng KHÔNG gõ tay (CEO 26/11 "chiều rộng cột = chiều dài content dài nhất để tránh bị cắt thông tin"): mọi cột tự
 // vừa tiêu đề + ô dài nhất của trang đang xem (`useCotBang` đo, `refBang`); cột chữ tự do có trần `rongToiDa` để một giá
 // trị cực dài không kéo cột rộng vô lý — quá trần mới cắt (ô có title). Tổng vượt khung → bảng cuộn ngang.
-const COT: CotBang[] = [
-  // CEO 30/11 "cột chính của nội dung phải ở cột đầu": cột đầu (khoá, ghim, CHÍNH) = Khách; Mã ticket là
-  // cột phụ (chữ phụ) ngay sau (thay luật 26/11 "ticket ở đầu bảng").
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 400 },
-  { id: 'ma', ten: 'Mã ticket', kieu: 'thuong' },
-  { id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 240 },
-  { id: 'loi', ten: 'Loại lỗi', kieu: 'thuong', rongToiDa: 240 },
-  { id: 'bh', ten: 'Bảo hành', kieu: 'thuong' },
-  { id: 'tt', ten: 'Trạng thái', kieu: 'loc' },
-  { id: 'cs', ten: 'Phụ trách', kieu: 'loc' },
-  { id: 'loai', ten: 'Loại', kieu: 'thuong', anMacDinh: true, rongToiDa: 240 },
-  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', anMacDinh: true, rongToiDa: 240 },
-  { id: 'tao', ten: 'Ngày tạo', kieu: 'sap', anMacDinh: true, ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới tạo trước' } },
-]
+// Cột = sổ trường (truong-f.tsx `SO_TRUONG_F`): CEO 30/11 cột đầu (khoá, ghim, CHÍNH) = Khách, Mã ticket cột phụ ngay sau.
+export const COT: CotBang[] = COT_F
 const COT_SAP = ['tao']
 const TEN_COT = { tao: 'Ngày tạo' }
 const NGHIA = { tao: { asc: 'cũ nhất trước', desc: 'mới tạo trước' } }
@@ -199,28 +181,29 @@ type NgCanhO = {
   ttDs?: OptionTT[]
 }
 
-const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
+const F = (id: string) => truong(SO_TRUONG_F, id)
+
+/** Ô Bảng vẽ riêng (nút mở, ô sửa tại chỗ, avatar) theo id trường; trường không có ở đây → `giaTri` của sổ (trống "—").
+ *  Chữ hiện (mã máy ngắn, tên lỗi bỏ tiền tố…) vẫn đọc `hien` / `du` của sổ. */
+const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
   // CEO 26/11 "Tách cột mã ticket ra riêng cho dễ xem": ô Khách chỉ tên (nút mở Xem nhanh; khẩn = chữ đỏ, kể cả lúc
   // rê/focus) — mã ở cột "Mã ticket" riêng.
   // Mã = nút mở Xem nhanh, chữ MỜ (CEO 27/11 "cho mờ mã ticket xuống" — như mã việc ở Work); khẩn đang mở → MÃ chữ đỏ
   // (kể cả lúc rê/focus) + sr-only.
   ma: (t, { mo }) => (
-    <button
-      type="button"
-      className={cn(nutMoTen, 'block max-w-full tabular-nums', laKhan(t) ? CHU_DO : 'text-muted-foreground')}
+    <NutMoTen
+      ngu={laKhan(t) ? 'Khẩn:' : undefined}
+      className={cn('block max-w-full tabular-nums', laKhan(t) ? CHU_DO : 'text-muted-foreground')}
       onClick={() => mo(t.ticket_code)}
     >
-      {laKhan(t) && <SrKhan />}
-      {t.ticket_code}
-    </button>
+      {F('ma').hien(t)}
+    </NutMoTen>
   ),
   // Bấm tên khách = mở ticket như bấm mã (CEO 27/11 "Cho phép ấn vào ticket hoặc tên khách để vào ticket").
   // Ticket khẩn (đang mở): badge "Khẩn" (Badge DS soft danger) ngay sau tên khách (CEO 27/11).
   khach: (t, { mo }) => (
     <span className="flex min-w-0 items-center gap-2 border-none border-current">
-      <button type="button" className={cn(nutMoTen, 'block min-w-0 truncate text-left')} title={tenKhach(t)} onClick={() => mo(t.ticket_code)}>
-        {tenKhach(t)}
-      </button>
+      <NutMoTen ten={tenKhach(t)} title={tenKhach(t)} className="block text-left" onClick={() => mo(t.ticket_code)} />
       {laKhan(t) && (
         <Badge variant="soft" color="danger" className="shrink-0">
           Khẩn
@@ -250,9 +233,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
             />
           </span>
         ) : (
-          <span className={cn('min-w-0 truncate', CHU_CAP)} title={dsDong(t) ?? ([t.product_name, t.source_serial].filter(Boolean).join(' · ') || undefined)}>
-            {maMayDong(t)}
-          </span>
+          (giaTri(F('may'), t, cn('min-w-0 truncate', CHU_CAP)) ?? <span className={CHU_CAP}>—</span>)
         )}
         <ThemDong t={t} />
       </span>
@@ -264,7 +245,7 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
     if (sua)
       // Bấm ô → chọn lỗi CỦA MÁY cùng hàng (danh mục ma_may, như DB) + "Chưa phân loại"; lưu vào dòng máy đầu.
       return (
-        <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t) ?? d?.loi_ten}>
+        <span className="flex min-w-0 items-center gap-2 border-none border-current" title={F('loi').du?.(t)}>
           <span className={cn('contents', d && !d.chuaPhanLoai && CHU_CAP)}>
           <OSuaChon
             ma={t.ticket_code}
@@ -287,8 +268,8 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
         </span>
       )
     return (
-      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={dsDong(t) ?? d?.loi_ten}>
-        <span className={cn('min-w-0 truncate', !d || d.chuaPhanLoai ? 'text-muted-foreground' : CHU_CAP)}>{d ? tenLoiNgan(d.loi_ten) : '—'}</span>
+      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={F('loi').du?.(t)}>
+        <span className={cn('min-w-0 truncate', !d || d.chuaPhanLoai ? 'text-muted-foreground' : CHU_CAP)}>{F('loi').hien(t) ?? '—'}</span>
         <ThemDong t={t} />
       </span>
     )
@@ -324,7 +305,6 @@ const O: Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode> = {
     ) : (
       <span className="block truncate">{t.ticket_type ?? '—'}</span>
     ),
-  tinh: (t) => <span className="block truncate">{t.province ?? '—'}</span>,
   // Định dạng chọn ở menu tiêu đề cột ("Định dạng ngày", CEO 26/11), mặc định dd/MM.
   tao: (t, ng) => <span className="tabular-nums text-muted-foreground">{hienNgay(t.created_at, ng.kieuNgay('tao'))}</span>,
 }
@@ -338,7 +318,7 @@ function DongBang({ t, hien, ng, menu }: { t: Dong; hien: CotBang[]; ng: NgCanhO
       <OChonDong khoa={t.ticket_code} moTa={`ticket ${t.ticket_code}`} />
       {hien.map((c, i) => (
         <TableCell key={c.id} cot={c.id} phai={c.phai} ghim={laGhim(c, i)}>
-          {O[c.id](t, ng)}
+          {O[c.id]?.(t, ng) ?? giaTri(F(c.id), t, 'block truncate') ?? '—'}
         </TableCell>
       ))}
       {/* Ô dưới cột "+" (ThemCot). */}
@@ -349,40 +329,19 @@ function DongBang({ t, hien, ng, menu }: { t: Dong; hien: CotBang[]; ng: NgCanhO
 
 
 // ── Danh sách (điện thoại + dạng xem Danh sách) ────────────────────────────────────────────────────────────────────
-// Mã ticket trong dòng tên = chữ phụ (520 13/18 --color-text-cot-phu) thay chữ mã 12 tertiary của `NutMoMa`.
-const MA_CHU_PHU = '[&_[data-slot=list-view-ma]>span]:[font:var(--text-cot-phu)]'
-const MA_MAU_PHU = '[&_[data-slot=list-view-ma]>span]:text-(--color-text-cot-phu)'
-
-export const COT_DS: CotDanhSach<Dong>[] = [
-  {
-    id: 'ticket',
-    ten: 'Ticket · khách',
-    rong: 'minmax(0,2fr)',
-    dienThoai: 'tren',
-    chinh: true,
-    // NGOẠI LỆ thứ tự của riêng ListView ticket: "MÃ · Tên khách" (CEO 26/11, xác nhận lại 30/11 "Mã trước như 26/11").
-    // Bảng desktop vẫn Khách là cột đầu; vai chữ giữ luật: mã chữ phụ, tên khách chữ chính. Khẩn → MÃ đỏ.
-    o: (t) => (
-      <>
-        <span className={cn('contents', MA_CHU_PHU, laKhan(t) ? '[&_span]:text-(--color-text-danger)' : MA_MAU_PHU)}>
-          {laKhan(t) && <SrKhan />}
-          <NutMoMa ma={t.ticket_code} luonHien />
-        </span>
-        <NutMoTen ten={tenKhach(t)} />
-      </>
-    ),
-  },
-  {
-    id: 'may', ten: 'Máy · lỗi', rong: 'minmax(0,1.2fr)', anKhiHep: true, dienThoai: 'duoi',
-    o: (t) => (
-      <span className={cn('min-w-0 truncate', CHU_CAP)} title={mayLoi(t)}>
-        {mayLoiNgan(t)}
-      </span>
-    ),
-  },
-  { id: 'bh', ten: 'Bảo hành', rong: '132px', dienThoai: 'trenPhai', o: (t) => <ChuBaoHanh t={t} /> },
-  { id: 'cs', ten: 'Phụ trách', rong: '72px', anKhiHep: true, o: (t) => <NguoiPhuTrach ten={t.cs_ten} /> },
-]
+// Cột = sổ trường (`ds` của từng trường): dòng tên "MÃ · Tên khách" (gop khai trong sổ), "Máy · lỗi" ngắn một dòng (noi),
+// Bảo hành chữ, Phụ trách avatar. Vai chữ theo sổ: mã là trường phụ → chữ phụ (`NutMoMa phu`); khẩn → MÃ đỏ.
+const O_DS: Partial<Record<string, VeO<Dong>>> = {
+  ma: (t, f) => (
+    <span className={cn('contents', laKhan(t) && '[&_span]:text-(--color-text-danger)')}>
+      {laKhan(t) && <SrKhan />}
+      <NutMoMa ma={String(f.hien(t))} luonHien phu={f.vai !== 'chinh'} />
+    </span>
+  ),
+  khach: (t) => <NutMoTen ten={tenKhach(t)} />,
+  cs: (t) => <NguoiPhuTrach ten={t.cs_ten} />,
+}
+export const COT_DS: CotDanhSach<Dong>[] = cotDanhSachTu(SO_TRUONG_F, O_DS)
 
 // ── Kanban theo khâu (L2) ───────────────────────────────────────────────────────────────────────────────────────────
 const KHAU: CotKanban[] = [
@@ -409,23 +368,9 @@ type NhomKb = (typeof NHOM_KB)[number]['giaTri']
 /** Cột "Chưa có" (Twenty "No Value") khi nhóm theo trường để trống được (Phụ trách, Kỹ thuật, Loại). */
 const KHONG_GT = '__trong'
 
-/** Thẻ Kanban dạng trường (Twenty): rỗng hiện tên trường mờ; một nhãn màu tối đa — ở đây 0 badge, ngoại lệ tô màu chữ. */
-const truongThe = (d: Dong): TruongThe[] => [
-  {
-    id: 'may',
-    icon: <Cube />,
-    ten: 'Máy',
-    giaTri: d.product_name && (
-      <>
-        {d.product_name}
-        {d.source_serial && <span className="tabular-nums text-muted-foreground"> · {d.source_serial}</span>}
-      </>
-    ),
-  },
-  { id: 'loi', icon: <Wrench />, ten: 'Loại lỗi', giaTri: dongDau(d) && <span title={dongDau(d)!.loi_ten}>{tenLoiNgan(dongDau(d)!.loi_ten)}</span> },
-  { id: 'bh', icon: <ShieldCheck />, ten: 'Bảo hành', giaTri: d.serial ? <ChuBaoHanh t={d} /> : null },
-  { id: 'cs', icon: <User />, ten: 'Phụ trách', giaTri: d.cs_ten },
-]
+/** Thẻ Kanban dạng trường (Twenty): trường `the` của sổ (mã máy ngắn, lỗi bỏ tiền tố, tên đủ ở title); rỗng hiện tên
+ *  trường mờ; một nhãn màu tối đa — ở đây 0 badge, ngoại lệ tô màu chữ. */
+const truongThe = (d: Dong): TruongThe[] => truongTheTu(SO_TRUONG_F, d)
 
 export function TicketF({
   rows: goc,
@@ -891,10 +836,10 @@ export function TicketF({
                         <>
                           <span className={cn('shrink-0', laKhan(d) && CHU_DO)}>
                             {laKhan(d) && <SrKhan />}
-                            {d.ticket_code}
+                            {F('ma').hien(d)}
                           </span>
                           <span title={tenKhach(d)} className="min-w-0 truncate font-normal text-muted-foreground">
-                            {tenKhach(d)}
+                            {F('khach').hien(d)}
                           </span>
                         </>
                       }

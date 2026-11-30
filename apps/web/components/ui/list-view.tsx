@@ -358,10 +358,6 @@ export function NhanDau({ children, gon }: { children: ReactNode; gon?: boolean 
 }
 
 /**
- * `.b-mo-ticket`: nút mã mở bản ghi — bấm nổi lên dòng (`onMo` của ListView), không tự xử lý. ListView ẩn mã khi khung
- * ≤ 860 (bấm dòng vẫn mở); `luonHien` = cột Mã của Bảng (luôn hiện, bên gọi bắt cú bấm).
- */
-/**
  * Tên mở bản ghi — MỘT nút dùng chung (ListView `moKhi="ten"`, ô Bảng, bảng Ads `TenMo`). Không `onClick` → bấm nổi lên
  * dòng (`onMo` của ListView) như `NutMoMa`; có `onClick` (ô Bảng) → tự xử lý, chặn nổi bọt. Tên truy cập = chữ đang hiện
  * (WCAG 2.5.3); `ngu` = ngữ cảnh chỉ cho trình đọc màn hình, đặt TRƯỚC chữ hiện (vd "Khẩn:"). `children` thay `ten` khi
@@ -416,7 +412,13 @@ export function MaCho({ chu = 'Mới' }: { chu?: string }) {
   )
 }
 
-export function NutMoMa({ ma, luonHien }: { ma: string; luonHien?: boolean }) {
+/**
+ * `.b-mo-ticket`: nút mã mở bản ghi — bấm nổi lên dòng (`onMo` của ListView), không tự xử lý. ListView ẩn mã khi khung
+ * ≤ 860 (bấm dòng vẫn mở); `luonHien` = cột Mã của Bảng (luôn hiện, bên gọi bắt cú bấm).
+ * `phu` = mã là TRƯỜNG PHỤ đứng chung ô với trường chính (vai trong sổ trường — vd dòng tên ticket "MÃ · Tên khách"): chữ
+ * phụ của bảng (480 13/18 `--color-text-cot-phu`) thay chữ mã 12 tertiary.
+ */
+export function NutMoMa({ ma, luonHien, phu }: { ma: string; luonHien?: boolean; phu?: boolean }) {
   return (
     <button
       type="button"
@@ -424,7 +426,7 @@ export function NutMoMa({ ma, luonHien }: { ma: string; luonHien?: boolean }) {
       aria-label={`Mở ${ma}`}
       className={cn(l.nutMoMa, luonHien && '@max-[860px]:inline-flex')}
     >
-      <span className={s.ma}>{ma}</span>
+      <span className={phu ? s.maPhu : s.ma}>{ma}</span>
     </button>
   )
 }

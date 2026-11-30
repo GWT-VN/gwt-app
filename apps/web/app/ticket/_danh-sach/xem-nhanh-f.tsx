@@ -7,18 +7,12 @@
 // (docs/rework/2026-11-26-ticket-f-dung-that.md). Lần lỗi mượn khối của prototype chi tiết (ct-gon) tới khi chi tiết dựng thật.
 import Link from 'next/link'
 import {
-  AddressBook,
   Barcode,
   ChatText,
-  CircleHalf,
-  Cube,
   House,
-  MapPin,
   Package,
   Phone,
   Plus,
-  ShieldCheck,
-  Tag,
   Ticket as IconTicket,
   User,
   Wrench,
@@ -39,7 +33,9 @@ import { chuaLuu, cheSdt, laDemo, mayLoi, ngayNgan, tenKhach } from './chung'
 import { LanLoiThat, NhatKyThat, TicketKhacThat, VatTuThat, ViecDaGan } from './the-tab'
 import { DsTheLan } from './the-lan'
 import { duongHoSoKhach } from '@/components/khach/HoSoKhach'
-import { ChuBaoHanh, laKhan, type DongF } from './ds-f'
+import { laKhan, type DongF } from './ds-f'
+import { SO_TRUONG_F } from './truong-f'
+import { giaTri, truong } from '@/components/ui/truong-man'
 import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
 import type { SuaTruong } from './sua-ticket'
@@ -72,17 +68,33 @@ function Truong({ icon, nhan, children }: { icon: ReactNode; nhan: string; child
   )
 }
 
+const F = (id: string) => truong(SO_TRUONG_F, id)
+
+/**
+ * Dòng của một trường trong SỔ (truong-f.tsx): icon + tên từ sổ; giá trị = `children` (ô sửa tại chỗ) hoặc dạng NGẮN của sổ
+ * kèm tên đủ ở title (máy "CTS20" — CEO 30/11 "Tên ngắn", như Bảng / Kanban).
+ */
+function TruongSo({ id, t, children }: { id: string; t: DongF; children?: ReactNode }) {
+  const f = F(id)
+  const I = f.icon
+  return (
+    <Truong icon={I && <I aria-hidden="true" />} nhan={f.ten}>
+      {children === undefined ? giaTri(f, t) : children}
+    </Truong>
+  )
+}
+
 /** Thuộc tính chính của ticket — dưới tiêu đề, TRÊN hàng tab (học Notion, CEO 27/11): Trạng thái · Phụ trách · Kỹ thuật · Loại. */
 function ThuocTinh({ t, nhanVien, loai, luu, ttDs }: { t: DongF; nhanVien: NhanVien; loai: NhanVien; luu: Luu; ttDs?: OptionTT[] }) {
   const ic = (I: typeof User) => <I aria-hidden="true" />
   return (
           <PropertyList>
-            <Truong icon={ic(CircleHalf)} nhan="Trạng thái">
+            <TruongSo id="tt" t={t}>
               {/* Như ô bảng (TrangThaiTicket.tsx): md = option kiểu Notion, lưu doiTrangThai; st = 3 trạng thái cũ, lưu
                   updateTicket. Lạc quan + Hoàn tác của InlineEdit; không quyền sửa → chỉ đọc. */}
               {luu ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />}
-            </Truong>
-            <Truong icon={ic(User)} nhan="Phụ trách">
+            </TruongSo>
+            <TruongSo id="cs" t={t}>
               {luu ? (
                 <OSuaNguoi
                   ma={t.ticket_code}
@@ -95,7 +107,7 @@ function ThuocTinh({ t, nhanVien, loai, luu, ttDs }: { t: DongF; nhanVien: NhanV
               ) : (
                 t.cs_ten
               )}
-            </Truong>
+            </TruongSo>
             {/* Thứ tự Phụ trách → Kỹ thuật → Loại (CEO 27/11): hai ô người liền nhau, Loại xuống cuối. */}
             <Truong icon={ic(Wrench)} nhan="Kỹ thuật">
               {luu ? (
@@ -114,7 +126,7 @@ function ThuocTinh({ t, nhanVien, loai, luu, ttDs }: { t: DongF; nhanVien: NhanV
             </Truong>
             {/* Loại + Kỹ thuật sửa tại chỗ như ô bảng (CEO 27/11 "không chỉnh được loại" · "phải có chỗ gán user kỹ thuật");
                 thay CTA "Hẹn KTV" ở chân thẻ. */}
-            <Truong icon={ic(Tag)} nhan="Loại">
+            <TruongSo id="loai" t={t}>
               {luu && loai.length > 0 ? (
                 <OSuaChon
                   ma={t.ticket_code}
@@ -127,7 +139,7 @@ function ThuocTinh({ t, nhanVien, loai, luu, ttDs }: { t: DongF; nhanVien: NhanV
               ) : (
                 t.ticket_type
               )}
-            </Truong>
+            </TruongSo>
           </PropertyList>
   )
 }
@@ -140,21 +152,19 @@ function TongQuan({ t, lanViec }: { t: DongF; lanViec: number }) {
         <AccordionTrigger>Máy</AccordionTrigger>
         <AccordionContent>
           <PropertyList>
-            <Truong icon={ic(Cube)} nhan="Tên máy">
-              {t.product_name}
-            </Truong>
+            <TruongSo id="may" t={t} />
             <Truong icon={ic(Barcode)} nhan="Serial">
               {t.source_serial && <span className="tabular-nums">{t.source_serial}</span>}
             </Truong>
             {/* Bảo hành là CHỮ (một nhãn màu mỗi khối — nhãn đó là Trạng thái); màu chữ chỉ khi hết BH. */}
-            <Truong icon={ic(ShieldCheck)} nhan="Bảo hành">
+            <TruongSo id="bh" t={t}>
               {t.serial && (
                 <span className="border-none border-current">
-                  <ChuBaoHanh t={t} />
+                  {F('bh').hien(t)}
                   {t.warranty_full_end && <span className="tabular-nums text-muted-foreground"> · đến {ngayNgan(t.warranty_full_end)}</span>}
                 </span>
               )}
-            </Truong>
+            </TruongSo>
           </PropertyList>
         </AccordionContent>
       </AccordionItem>
@@ -162,15 +172,11 @@ function TongQuan({ t, lanViec }: { t: DongF; lanViec: number }) {
         <AccordionTrigger>Khách</AccordionTrigger>
         <AccordionContent>
           <PropertyList>
-            <Truong icon={ic(AddressBook)} nhan="Tên khách">
-              {t.customer_name}
-            </Truong>
+            <TruongSo id="khach" t={t} />
             <Truong icon={ic(Phone)} nhan="SĐT">
               {cheSdt(t.primary_phone) && <span className="tabular-nums">{cheSdt(t.primary_phone)}</span>}
             </Truong>
-            <Truong icon={ic(MapPin)} nhan="Tỉnh/TP">
-              {t.province}
-            </Truong>
+            <TruongSo id="tinh" t={t} />
           </PropertyList>
         </AccordionContent>
       </AccordionItem>

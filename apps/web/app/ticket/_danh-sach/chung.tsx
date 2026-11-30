@@ -20,7 +20,7 @@ export type DuLieuTicket = {
   dsLoi: { code: string; ten: string; ma_may?: string[]; ngung?: boolean; choDuyet?: boolean }[]
   /** DB local gần như trống → có thêm ticket Demo trong bộ nhớ (chỉ dev). */
   demo?: boolean
-  /** F: giá trị có trong dữ liệu CHƯA lọc của từng trường chọn/người (đọc DB, truong-f.ts `tuyChonF`). */
+  /** F: giá trị có trong dữ liệu CHƯA lọc của từng trường chọn/người (đọc DB, truong-f.tsx `tuyChonF`). */
   tuyChonLoc?: Record<string, string[]>
   /** F: tab tự tạo (sau 4 tab cố định) + quyền tạo tab dùng chung. */
   tabRieng?: TicketTab[]
@@ -47,9 +47,7 @@ export const chuaLuu = () => thongBao.xong('Chưa lưu — hành động này ch
 export const cheSdt = (s: string | null) => (s ? `•••${s.replace(/\D/g, '').slice(-4)}` : null)
 
 
-export const tenKhach = (t: Ticket) => t.customer_name ?? 'Chưa gắn khách'
-
-export { mayLoi, ngayGioNgan, ngayNgan } from './truong-f'
+export { mayLoi, ngayGioNgan, ngayNgan, tenKhach } from './truong-f'
 
 /** Ghi tham số URL (giữ mọi tham số khác, đổi lọc → bỏ `trang`). */
 export function useDatUrl() {

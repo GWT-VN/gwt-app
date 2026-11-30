@@ -130,6 +130,8 @@ export const caption = cn(kv, 'mt-4 text-[14px] leading-5 text-muted-foreground'
 export const phai = 'text-right'
 /** `.b-ma`: mã 12/18 tabular, color-text-tertiary (font-sans, không mono). */
 export const ma = cn(kv, 'text-[12px] leading-[18px] tabular-nums text-(--color-text-tertiary) whitespace-nowrap')
+/** Mã là trường PHỤ chung ô với trường chính (`NutMoMa phu`): chữ phụ của bảng thay chữ mã 12 tertiary. */
+export const maPhu = cn(kv, chuPhu, 'tabular-nums whitespace-nowrap')
 
 /** `.b-cot-chon`: ô chọn rộng 36, đệm trái 16 (từ md 8 — xem `CHON_BANG`). */
 export const cotChon = 'w-9 min-w-9 pl-4! md:pl-2! md:pr-0'

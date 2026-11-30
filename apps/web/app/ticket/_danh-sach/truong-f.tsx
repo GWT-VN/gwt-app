@@ -1,13 +1,26 @@
-// Trường lọc + tab của danh sách ticket F (bộ lọc theo trường, docs/rework/2026-11-26-f-hoc-hanh-vi-twenty.md mục D).
-// File THƯỜNG (không 'use client'): page.tsx (server) dùng cùng định nghĩa — DB lọc qua loc-db.ts, ticket Demo (dev)
-// lọc trong bộ nhớ bằng `lay`; ds-f.tsx dựng bộ lọc + tab.
+// SỔ TRƯỜNG + tab của danh sách ticket F (bộ lọc theo trường, docs/rework/2026-11-26-f-hoc-hanh-vi-twenty.md mục D).
+// File THƯỜNG (không 'use client', chỉ JSX thuần): page.tsx (server) dùng cùng định nghĩa — DB lọc qua loc-db.ts, ticket
+// Demo (dev) lọc trong bộ nhớ bằng `lay`; ds-f.tsx dựng Bảng · ListView · Kanban, xem-nhanh-f.tsx dựng Xem nhanh.
+import {
+  AddressBook,
+  CalendarBlank,
+  CircleHalf,
+  Cube,
+  Hash,
+  MapPin,
+  ShieldCheck,
+  Tag,
+  User,
+  Warning,
+  Wrench,
+} from '@phosphor-icons/react/ssr'
 import type { Ticket } from '@/app/actions'
+import { cotBangTu, truongLocTu, type TruongMan } from '@/components/ui/truong-man'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
-import type { TruongDuLieu } from '@/bang/locTruong'
 import { locCua as locCuaChung, queryTab as queryTabChung } from '@/bang/tabView'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import { TEN_NHOM } from '@/lib/tuy-bien/trang-thai'
-import { maMayNgan } from '@/lib/may/ten-ngan'
+import { maMayNgan, tenLoiNgan } from '@/lib/may/ten-ngan'
 
 /** Giá trị của trường Khẩn. */
 export const KHAN_CO = 'co'
@@ -75,25 +88,103 @@ export const BH_F = [
 export const bhCua = (t: Pick<Ticket, 'serial' | 'warranty_activated' | 'con_han_may'>) =>
   !t.serial ? 'khong' : !t.warranty_activated ? 'chua' : t.con_han_may ? 'con' : 'het'
 
-/** Thứ tự = thứ tự trong danh sách "Tìm trường". `id` = tên tham số URL (CHUAN-FILTER: `tt`, `cs`, `loai`, `tinh` dùng lại).
- *  `loi` ở DB = mã loại lỗi (v_tickets_loi.loi_codes); `lay` của nó (nhãn dòng máy) chỉ còn cho ticket Demo. */
-export const TRUONG_F: (TruongDuLieu<Ticket> & { ten: string })[] = [
+export const tenKhach = (t: Ticket) => t.customer_name ?? 'Chưa gắn khách'
+
+// Bảng/danh sách: MỘT nhãn màu mỗi hàng (Trạng thái) — CEO 26/11 "quá nhiều dạng label rối mắt". Bảo hành = chữ;
+// màu chữ chỉ cho ngoại lệ (hết BH, khẩn). Xem nhanh cũng vậy (xem-nhanh-f.tsx).
+export const CHU_DO = 'text-(--color-text-danger)'
+
+/** Bảo hành dạng chữ cho bảng/danh sách; `ngan` (ô bảng hẹp): "Còn BH" / "Hết BH". */
+export function ChuBaoHanh({ t, ngan }: { t: Ticket; ngan?: boolean }) {
+  if (!t.serial) return ngan ? null : <span className="text-muted-foreground">—</span>
+  if (!t.warranty_activated) return <span className="text-muted-foreground">Chưa kích hoạt</span>
+  return t.con_han_may ? (
+    <span className="text-muted-foreground">{ngan ? 'Còn BH' : 'Còn bảo hành'}</span>
+  ) : (
+    <span className={CHU_DO}>{ngan ? 'Hết BH' : 'Hết bảo hành'}</span>
+  )
+}
+
+/** Title khi ticket có > 1 dòng máy: mọi dòng "MÃ · lỗi" (ô chỉ hiện dòng đầu — CEO 30/11). */
+export const dsDong = (t: Ticket) => (soDongThem(t) ? t.dong_may!.map((d) => d.nhan).join(' · ') : undefined)
+const khongGach = (s: string) => (s === '—' ? null : s)
+
+/**
+ * SỔ TRƯỜNG ticket (CEO 30/11 "phải gom"): mỗi trường khai MỘT lần; Bảng (`COT_F`), ListView (`COT_DS`), thẻ Kanban, lọc
+ * (`TRUONG_F`), Xem nhanh đều sinh từ đây (components/ui/truong-man). Thứ tự = thứ tự cột Bảng. Ô sửa tại chỗ / nút mở của
+ * từng dạng xem vẽ ở ds-f.tsx (theo id), chữ hiện vẫn lấy `hien` / `du` ở đây.
+ */
+export const SO_TRUONG_F: TruongMan<Ticket>[] = [
+  // CEO 30/11 "cột chính của nội dung phải ở cột đầu": cột đầu (khoá, ghim, CHÍNH) = Khách; Mã ticket là cột phụ ngay sau.
+  // ListView: dòng tên "MÃ · Tên khách" — NGOẠI LỆ thứ tự của riêng ticket (CEO 26/11, xác nhận 30/11 "Mã trước như 26/11").
+  {
+    id: 'khach', ten: 'Khách', icon: AddressBook, vai: 'chinh', hien: tenKhach,
+    bang: { kieu: 'thuong', khoa: true, rongToiDa: 400 },
+    ds: { rong: 'minmax(0,2fr)', dienThoai: 'tren', gop: ['ma', 'khach'] },
+    loc: { kieu: 'chu', lay: (t) => t.customer_name },
+  },
+  { id: 'ma', ten: 'Mã ticket', icon: Hash, hien: (t) => t.ticket_code, bang: { kieu: 'thuong' }, loc: { kieu: 'chu', lay: (t) => t.ticket_code } },
+  // Máy · Loại lỗi = MỘT CẶP của dòng máy đầu (CEO 26/11). Máy = mã NGẮN "CTS20" ở MỌI dạng xem (CEO 30/11 "Tên ngắn");
+  // tên đủ + serial (hoặc mọi dòng máy) ở title. Lọc: chọn NHIỀU mã máy có sẵn trong dữ liệu (CEO 27/11).
+  {
+    id: 'may', ten: 'Máy', icon: Cube, the: true,
+    hien: (t) => khongGach(maMayDong(t)),
+    du: (t) => dsDong(t) ?? ([t.product_name, t.source_serial].filter(Boolean).join(' · ') || undefined),
+    bang: { kieu: 'thuong', rongToiDa: 240 },
+    ds: { rong: 'minmax(0,1.2fr)', anKhiHep: true, dienThoai: 'duoi', gop: ['may', 'loi'], noi: ' · ' },
+    loc: { kieu: 'chon', lay: (t) => maMayNgan(t) },
+  },
+  // Chỉ TÊN lỗi, bỏ tiền tố máy (cột Máy đã có — CEO 30/11); lọc theo MÃ lỗi (DB: v_tickets_loi.loi_codes), `lay` chỉ cho Demo.
+  {
+    id: 'loi', ten: 'Loại lỗi', icon: Wrench, the: true,
+    hien: (t) => (dongDau(t) ? tenLoiNgan(dongDau(t)!.loi_ten) : null),
+    du: (t) => dsDong(t) ?? dongDau(t)?.loi_ten,
+    bang: { kieu: 'thuong', rongToiDa: 240 },
+    loc: { kieu: 'chon', lay: (t) => t.dong_may?.[0]?.loi_code },
+  },
+  {
+    id: 'bh', ten: 'Bảo hành', icon: ShieldCheck, the: true,
+    hien: (t) => (t.serial ? <ChuBaoHanh t={t} /> : null),
+    bang: { kieu: 'thuong' },
+    ds: { rong: '132px', dienThoai: 'trenPhai' },
+    loc: { kieu: 'chon', lay: bhCua },
+  },
   // Trạng thái: giá trị lọc là NHÓM (Open|Done|Cancel — tab, URL cũ) hoặc id option (md, kiểu Notion) → dòng mang cả hai.
-  { id: 'tt', ten: 'Trạng thái', kieu: 'chon', lay: (t) => (t.trang_thai ? [t.state, t.trang_thai.id] : t.state) },
-  // Khẩn: chọn Có / Không (DB: cột boolean `khan`, loc-db.ts). Tab "Khẩn" = tt=Open & khan=co.
-  { id: 'khan', ten: 'Khẩn', kieu: 'chon', lay: (t) => (t.khan ? KHAN_CO : KHAN_KHONG) },
-  { id: 'cs', ten: 'Phụ trách', kieu: 'nguoi', lay: (t) => t.cs_ten ?? CHUA_GIAO },
-  // Lọc theo MÃ lỗi (DB: v_tickets_loi.loi_codes), nhãn = tên lỗi; `lay` chỉ cho ticket Demo.
-  { id: 'loi', ten: 'Loại lỗi', kieu: 'chon', lay: (t) => t.dong_may?.[0]?.loi_code },
-  { id: 'bh', ten: 'Bảo hành', kieu: 'chon', lay: bhCua },
-  { id: 'loai', ten: 'Loại', kieu: 'chon', lay: (t) => t.ticket_type },
-  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon', lay: (t) => t.province },
-  { id: 'tao', ten: 'Ngày tạo', kieu: 'ngay', lay: (t) => t.created_at },
-  { id: 'khach', ten: 'Khách', kieu: 'chu', lay: (t) => t.customer_name },
-  { id: 'ma', ten: 'Mã ticket', kieu: 'chu', lay: (t) => t.ticket_code },
-  // Chọn NHIỀU mã máy có sẵn trong dữ liệu (CEO 27/11 "select nhiều mã máy… ko bắt nhập tay"); tìm serial = ô tìm.
-  { id: 'may', ten: 'Máy', kieu: 'chon', lay: (t) => maMayNgan(t) },
+  {
+    id: 'tt', ten: 'Trạng thái', icon: CircleHalf, hien: (t) => t.trang_thai?.nhan ?? t.state,
+    bang: { kieu: 'loc' },
+    loc: { kieu: 'chon', lay: (t) => (t.trang_thai ? [t.state, t.trang_thai.id] : t.state) },
+  },
+  {
+    id: 'cs', ten: 'Phụ trách', icon: User, the: true, hien: (t) => t.cs_ten,
+    bang: { kieu: 'loc' },
+    ds: { rong: '72px', anKhiHep: true },
+    loc: { kieu: 'nguoi', lay: (t) => t.cs_ten ?? CHUA_GIAO },
+  },
+  {
+    id: 'loai', ten: 'Loại', icon: Tag, hien: (t) => t.ticket_type,
+    bang: { kieu: 'thuong', anMacDinh: true, rongToiDa: 240 },
+    loc: { kieu: 'chon', lay: (t) => t.ticket_type },
+  },
+  {
+    id: 'tinh', ten: 'Tỉnh/TP', icon: MapPin, hien: (t) => t.province,
+    bang: { kieu: 'thuong', anMacDinh: true, rongToiDa: 240 },
+    loc: { kieu: 'chon', lay: (t) => t.province },
+  },
+  {
+    id: 'tao', ten: 'Ngày tạo', icon: CalendarBlank, hien: (t) => ngayNgan(t.created_at),
+    bang: { kieu: 'sap', anMacDinh: true, ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới tạo trước' } },
+    loc: { kieu: 'ngay', lay: (t) => t.created_at },
+  },
+  // Khẩn: chỉ lọc (Có / Không — DB cột boolean `khan`, loc-db.ts); tab "Khẩn" = tt=Open & khan=co.
+  { id: 'khan', ten: 'Khẩn', icon: Warning, hien: (t) => (t.khan ? 'Khẩn' : null), loc: { kieu: 'chon', lay: (t) => (t.khan ? KHAN_CO : KHAN_KHONG) } },
 ]
+
+/** Cột Bảng ticket (useCotBang) — sinh từ sổ. */
+export const COT_F = cotBangTu(SO_TRUONG_F)
+
+/** Trường lọc. Thứ tự = danh sách "Tìm trường"; `id` = tham số URL (CHUAN-FILTER: `tt`, `cs`, `loai`, `tinh` dùng lại). */
+export const TRUONG_F = truongLocTu(SO_TRUONG_F, ['tt', 'khan', 'cs', 'loi', 'bh', 'loai', 'tinh', 'tao', 'khach', 'ma', 'may'])
 
 /**
  * Tab = BỘ LỌC CHỌN SẴN (CEO 26/11: "Các tab ở đây là tab được chọn sẵn filter ấy. mặc định sẽ là 4 cái kia cố định. view
