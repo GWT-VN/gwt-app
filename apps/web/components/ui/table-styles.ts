@@ -101,7 +101,7 @@ export const td = cn(
  * con tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.
  */
 export const oChinh = '[font:var(--text-cot-chinh)] text-(--color-text-cot-chinh) [&_.font-medium]:[font-weight:inherit]'
-export const oPhu = '[font:var(--text-cot-phu)] text-muted-foreground [&_.font-medium]:[font-weight:inherit]'
+export const oPhu = '[font:var(--text-cot-phu)] [--muted-foreground:var(--color-text-cot-phu)] text-(--color-text-cot-phu) [&_.font-medium]:[font-weight:inherit]'
 
 export const tr = cn(
   'not-data-[state=selected]:hover:[&>td]:bg-(--alpha-02)',

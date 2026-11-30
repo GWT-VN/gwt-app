@@ -58,7 +58,7 @@ describe('ô chính / phụ', () => {
     expect(chinh.className).toContain('text-(--color-text-cot-chinh)')
     expect(phu.getAttribute('data-vai')).toBe('phu')
     expect(phu.className).toContain('[font:var(--text-cot-phu)]')
-    expect(phu.className).toContain('text-muted-foreground')
+    expect(phu.className).toContain('text-(--color-text-cot-phu)')
     const cu = screen.getByText('TK-2')
     expect(cu.hasAttribute('data-vai')).toBe(false)
     expect(cu.className).not.toMatch(/text-cot-|muted-foreground/)

@@ -13,4 +13,6 @@
   --text-cot-chinh: 550 14px/20px var(--font-sans);
   --text-cot-phu: 520 13px/18px var(--font-sans);
   --color-text-cot-chinh: var(--gray-900);
+  /* CEO 30/11 "hạ thêm màu 5% ở cột phụ": màu muted (= --color-text-secondary) nhạt 5% (trộn trong suốt → ăn theo nền dòng hover/chọn). Ô phụ gán lại --muted-foreground = biến này để chữ mờ con (text-muted-foreground) ăn theo. */
+  --color-text-cot-phu: color-mix(in oklab, var(--color-text-secondary) 95%, transparent);
 }
