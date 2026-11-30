@@ -2,14 +2,14 @@
 
 /**
  * Dòng thời gian lần lỗi (phương án A CEO duyệt 30/11, prototype /prototype/dong-thoi-gian-loi?variant=a — commit 15e6dea):
- * trục = TỪNG LẦN, mới nhất trên cùng ("Lần N", không ngày), lần cũ gập ("Hiện N lần cũ hơn"); dưới mỗi lần các mốc
+ * trục = TỪNG LẦN, cũ → mới từ trên xuống (CEO 30/11; "Lần N", không ngày), lần cũ gập sau "Hiện N lần cũ hơn" ở đầu; dưới mỗi lần các mốc
  * "người · việc · ngày giờ" cũ → mới (khách = chip info "Khách", nội bộ = tên + chip CSKH/KT). Ô thêm mốc ở CUỐI lần mới
  * nhất, sau mốc mới nhất (CEO 30/11 "đọc từ trên xuống") + "Bắt đầu Lần N+1". Việc tiếp chưa xong ghim trên cùng, tick xong → vào dòng. KHÔNG có trạng thái nhỏ từng lần
  * (CEO 30/11 "chỉ trạng thái chung của ticket"). Dữ liệu cũ (customer_said / handling) = 2 mốc gộp, nhãn "Dữ liệu cũ".
  * Chỉ nguồn MD (customer_care.report_entries); ST vẫn dùng DsTheLan.
  */
 import { useEffect, useRef, useState } from 'react'
-import { CaretDown, Plus, PushPin } from '@phosphor-icons/react/ssr'
+import { CaretUp, Plus, PushPin } from '@phosphor-icons/react/ssr'
 import { themMoc, xongViec } from '@/app/ticket/lan-loi-md-actions'
 import { isoNgay } from '@/bang/ngay'
 import type { MucChon } from '@/bang/OChonGoiY'
@@ -249,7 +249,9 @@ export function DongThoiGianLoi({
   // Lần 1 ảo: mọi lần ghi đầu dùng chung MỘT lần tạo (gửi 2 mốc liền không đẻ 2 dòng).
   const dangTao = useRef<Promise<LanMoc> | null>(null)
   const lans = lanMoiTruoc(lan)
-  const hien = moCu ? lans : lans.slice(0, 1)
+  // CEO 30/11 "các lần cũng cho từ trên xuống dưới": hiện CŨ → MỚI (Lần 1 trên, lần mới nhất dưới cùng, sát ô thêm mốc);
+  // mặc định chỉ lần mới nhất, lần cũ gập sau nút "Hiện N lần cũ hơn" ở ĐẦU dòng.
+  const hien = (moCu ? lans : lans.slice(0, 1)).toReversed()
   const an = lans.length - hien.length
   const viec = viecMo(moc)
 
@@ -304,6 +306,14 @@ export function DongThoiGianLoi({
         </Card>
       )}
       <ol className={timelineList} aria-label="Các lần lỗi">
+        {an > 0 && (
+          <li className={timelineMore}>
+            <Button variant="ghost" size="sm" onClick={() => setMoCu(true)}>
+              <CaretUp />
+              Hiện {an} lần cũ hơn
+            </Button>
+          </li>
+        )}
         {hien.map((l, i) => {
           const ds = mocCuaLan(moc, l.so)
           return (
@@ -322,19 +332,11 @@ export function DongThoiGianLoi({
                   <p className="m-0 ds-text-sm text-muted-foreground">Chưa có mốc nào.</p>
                 )}
                 {/* CEO 30/11 "đọc từ trên xuống": ô thêm mốc ở CUỐI lần mới nhất, sau mốc mới nhất (như ô trả lời hội thoại). */}
-                {i === 0 && <ThemMoc key={l.so} so={l.so} nguoi={nguoi} them={them} lanMoi={lanMoi} />}
+                {i === hien.length - 1 && <ThemMoc key={l.so} so={l.so} nguoi={nguoi} them={them} lanMoi={lanMoi} />}
               </div>
             </TimelineItem>
           )
         })}
-        {an > 0 && (
-          <li className={timelineMore}>
-            <Button variant="ghost" size="sm" onClick={() => setMoCu(true)}>
-              <CaretDown />
-              Hiện {an} lần cũ hơn
-            </Button>
-          </li>
-        )}
       </ol>
     </div>
   )

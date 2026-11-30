@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Dòng thời gian lần lỗi thật (phương án A, CEO 30/11): trục = từng lần (mới → cũ), lần cũ gập; nhãn "Lần N" không ngày;
+// Dòng thời gian lần lỗi thật (phương án A, CEO 30/11): trục = từng lần (cũ → mới từ trên xuống), lần cũ gập phía trên; nhãn "Lần N" không ngày;
 // mốc "người · việc · ngày giờ" cũ → mới; ô thêm mốc ở lần mới nhất (gọi themMoc); Việc tiếp ghim → tick (xongViec);
 // "Bắt đầu Lần N+1" (taoLan); KHÔNG còn trạng thái nhỏ từng lần.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -72,7 +72,7 @@ test('lần mới nhất mở, lần cũ gập + "Hiện 2 lần cũ hơn"; nhã
   expect(ds.some((x) => x.textContent?.includes('Gửi khách lưu ý sử dụng'))).toBe(false)
   expect(screen.getByRole('checkbox', { name: 'Gửi khách lưu ý sử dụng' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Hiện 2 lần cũ hơn/ }))
-  expect(soLan(container)).toEqual([3, 2, 1])
+  expect(soLan(container)).toEqual([1, 2, 3])
   // Lần 1 = dữ liệu cũ → nhãn "Dữ liệu cũ", 2 mốc gộp.
   expect(screen.getByText('Dữ liệu cũ')).toBeTruthy()
   expect(screen.getByText('nd g1')).toBeTruthy()
@@ -112,11 +112,11 @@ test('Việc tiếp: tick → xongViec(id, mã), rời ghim, vào dòng thời g
   expect(within(screen.getByRole('list', { name: 'Mốc trao đổi lần 3' })).getByText('Gửi khách lưu ý sử dụng')).toBeTruthy()
 })
 
-test('Bắt đầu Lần 4 → taoLan(false); Lần 4 lên đầu, chưa có mốc, ô thêm mốc gắn Lần 4', async () => {
+test('Bắt đầu Lần 4 → taoLan(false); Lần 4 xuống cuối, chưa có mốc, ô thêm mốc gắn Lần 4', async () => {
   const { container } = ve()
   fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu Lần 4' }))
   await waitFor(() => expect(taoLan).toHaveBeenCalledWith(false))
-  await waitFor(() => expect(soLan(container)[0]).toBe(4))
+  await waitFor(() => expect(soLan(container).at(-1)).toBe(4))
   // Làm mới phần server (tiêu đề "Các lần lỗi · N") — không F5.
   expect(onDoi).toHaveBeenCalledTimes(1)
   expect(screen.getByText('Chưa có mốc nào.')).toBeTruthy()
