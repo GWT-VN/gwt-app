@@ -39,5 +39,6 @@ export function chanSauSoan(k: KetQuaTra): string | null {
   if (!k.traLoi.trim()) return "rong";
   if (tachDoan(k.traLoi).length > 6) return "qua_6_doan";
   if (TRA_LOI_TRA_GOP.test(k.traLoi.normalize("NFC"))) return "tra_loi_nhac_tra_gop";
+  if (KHACH_NHAC_SHOPEE.test(boDau(k.traLoi))) return "tra_loi_nhac_shopee"; // lưới sau lời dặn: khách không nhắc Shopee (nhắc thì đã chuyển NV) → bot không được nói
   return null;
 }

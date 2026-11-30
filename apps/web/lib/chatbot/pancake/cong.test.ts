@@ -69,9 +69,11 @@ describe("chanSauSoan", () => {
     expect(sau({ traLoi: "  " })).toBe("rong");
     expect(sau({ traLoi: Array.from({ length: 7 }, (_, i) => `Đoạn ${i} ạ.`).join("\n\n") })).toBe("qua_6_doan");
   });
-  it("khuyến mãi + quà đúng Masterdata không chặn; nhắc trả góp thì chặn", () => {
+  it("khuyến mãi + quà đúng Masterdata không chặn; nhắc trả góp hay Shopee thì chặn", () => {
     expect(sau({ traLoi: "Dạ em báo giá: tháng này CTS20 khuyến mãi còn 33.957.500 đ ạ." })).toBeNull();
     expect(sau({ traLoi: "Dạ anh/chị mua sẽ được tặng 02 bình gas, lõi tặng dưới dạng voucher đổi lõi ạ." })).toBeNull();
     expect(sau({ traLoi: "Dạ bên em hỗ trợ trả góp 0% ạ." })).toBe("tra_loi_nhac_tra_gop");
+    expect(sau({ traLoi: "Anh mua qua Facebook hoặc trên Shopee ạ." })).toBe("tra_loi_nhac_shopee");
+    expect(sau({ traLoi: "Dạ CTS20 bên em còn hàng ạ." })).toBeNull();
   });
 });
