@@ -47,7 +47,8 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
     <DsRoot
       theme={theme}
       className={[
-        'h-dvh [--nen-trang:color-mix(in_srgb,var(--alpha-02)_50%,transparent)]',
+        // CEO 01/12 sau đó "đậm hơn 5%": phủ xám 5% = token --alpha-05 (≈#F3F3F3, trùng nền thanh icon `bg-muted`).
+        'h-dvh [--nen-trang:var(--alpha-05)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:bg-[image:linear-gradient(var(--nen-trang),var(--nen-trang))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:border-transparent',
         // + "thêm border subtle": kẻ trong 1px --alpha-06 (nhạt hơn viền thẻ DS 0.1) vẽ bằng bóng inset — không đổi kích thước thẻ.
