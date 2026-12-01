@@ -39,13 +39,16 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   // CEO 01/12 lượt sau "bỏ border, chỉ có màu nền trắng ở thẻ; các loại bảng thì bỏ nền": thẻ (Card / TheGap) viền trong suốt
   // (giữ 1px, không xô bố cục); ô bảng nền đục `bg-background` (tiêu đề dính, cột ghim, ô chọn) phủ thêm lớp alpha-02 dưới
   // màu dòng (`--nen-dong`) → cùng tông nền trang mà vẫn đục khi cuộn ngang. Chưa sửa DS — chốt thì đưa vào DS.
+  // CEO 01/12 "cho màu nền xám sáng hơn": lớp phủ `--nen-trang` = nửa alpha-02 (1%, DS chưa có token nhạt hơn alpha-02) cho
+  // CẢ panel menu lẫn nội dung — hai bên vẫn liền một mặt.
   return (
     <DsRoot
       theme={theme}
       className={[
-        'h-dvh [&_[data-slot=khung-main]]:bg-[image:linear-gradient(var(--alpha-02),var(--alpha-02))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
+        'h-dvh [--nen-trang:color-mix(in_srgb,var(--alpha-02)_50%,transparent)]',
+        '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:bg-[image:linear-gradient(var(--nen-trang),var(--nen-trang))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:border-transparent',
-        '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--alpha-02),var(--alpha-02))]!',
+        '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--nen-trang),var(--nen-trang))]!',
       ].join(' ')}
     >
       <KhungApp

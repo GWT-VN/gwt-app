@@ -22,6 +22,7 @@ import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { NguonKhach, OKenhBan, type KenhKhach } from './NguonKhach'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -303,6 +304,9 @@ export function HoSoKhach({
             </TabsTrigger>
           ))}
         </TabsList>
+        {/* CEO 01/12 "add 1 đường line mờ" dưới dải tab: kẻ DS (--border) chạy hết bề ngang, đáy trùng đáy vạch tab đang chọn
+            (vạch nằm −5px dưới nút tab, cao 2; hàng tab đệm dưới 2) → mt-0.5; vạch tab là phần tử định vị nên vẽ đè lên kẻ. */}
+        <Separator className="mt-0.5" />
         {/* THỬ (CEO 30/11 "subtle shadow rất mỏng" cho khối nổi có chiều sâu): bóng token --shadow-100 cho thẻ + ô số liệu,
             chỉ ở màn này — duyệt xong thì đưa vào Card của DS (hiện DS: Card tách bằng viền, không bóng), bỏ dòng này. */}
         {/* PROTOTYPE D (01/12): panel Xem nhanh bọc CẢ lưới — trang nhường chỗ cho panel; panel mở thì ẩn cột khách. */}
