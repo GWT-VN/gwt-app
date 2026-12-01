@@ -15,7 +15,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { CaretDown, Cube, Drop, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
+import { CaretDown, CaretLeft, Cube, Drop, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
@@ -34,6 +34,16 @@ import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
+import { XemNhanh } from '@/components/ui/xem-nhanh'
+import { ThanhPhuongAn } from '@/app/prototype/_chung/ThanhPhuongAn'
+
+// PROTOTYPE vứt đi (01/12) — các bản chi tiết ticket trong tab Ticket (`?variant=`).
+const PA_CHI_TIET = [
+  { ma: 'hien-tai', ten: 'Hiện tại · mở tại chỗ, khối gập' },
+  { ma: 'tab', ten: 'Mở tại chỗ · tab con' },
+  { ma: 'vao', ten: 'Vào hẳn ticket' },
+  { ma: 'ben', ten: 'Panel bên phải' },
+]
 import { timelineList } from '@/components/ui/detail-styles'
 import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
@@ -136,33 +146,70 @@ export function HoSoKhach({
   }
   const xem = q && tickets.some((t) => t.ticket_code === q) ? q : null
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
+  // PROTOTYPE vứt đi (01/12): `?variant=` vao = vào hẳn ticket (thay danh sách máy) · ben = panel Xem nhanh bên phải.
+  // Hai bản này không tự mở ticket mặc định — hiện danh sách trước, bấm mới vào.
+  const pa = sp.get('variant')
+  const tuMo = pa !== 'vao' && pa !== 'ben'
   // Mặc định = ticket mới nhất của thẻ máy ĐẦU TIÊN CÓ ticket (thẻ đầu có thể là máy chưa có ticket nào).
-  const ticketMo = q === '' ? null : (xem ?? nhom.find((n) => n.tickets.length)?.tickets[0]?.ticket_code ?? null)
+  const ticketMo = q === '' ? null : (xem ?? (tuMo ? nhom.find((n) => n.tickets.length)?.tickets[0]?.ticket_code ?? null : null))
   const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
   const theoSerial = new Map(may.map((m) => [m.serial, m]))
+  const thuTu = nhom.flatMap((n) => n.tickets)
+  const iMo = thuTu.findIndex((t) => t.ticket_code === ticketMo)
+  const tMo = iMo >= 0 ? thuTu[iMo] : null
+  const choChiTiet = (ma: string) => (chiTiet?.ma === ma ? chiTiet.node : (
+    <div className="flex flex-col gap-3 border-none border-current" aria-busy="true" aria-label={`Đang tải ${ma}`}>
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  ))
+
+  const dsMay = (
+    <>
+      {nhom.map((n, i) => (
+        <TheMay
+          key={n.serial ?? ''}
+          n={n}
+          may={n.serial ? theoSerial.get(n.serial) : undefined}
+          moSan={pa === 'ben' || i === theMo}
+          ticketMo={pa === 'ben' ? null : ticketMo}
+          chiTiet={pa !== 'ben' && i === theMo ? chiTiet : null}
+          moTicket={moTicket}
+          demo={demo}
+        />
+      ))}
+      {nhom.length === 0 && (
+        <TheGap tieuDe="Máy" data-module="may-ticket">
+          <EmptyState size="sm" tieuDe="Chưa có máy nào" />
+        </TheGap>
+      )}
+    </>
+  )
 
   const noiDung: Record<TabHoSo, ReactNode> = {
-    ticket: (
-      <>
-        {nhom.map((n, i) => (
-          <TheMay
-            key={n.serial ?? ''}
-            n={n}
-            may={n.serial ? theoSerial.get(n.serial) : undefined}
-            moSan={i === theMo}
-            ticketMo={ticketMo}
-            chiTiet={i === theMo ? chiTiet : null}
-            moTicket={moTicket}
-            demo={demo}
-          />
-        ))}
-        {nhom.length === 0 && (
-          <TheGap tieuDe="Máy" data-module="may-ticket">
-            <EmptyState size="sm" tieuDe="Chưa có máy nào" />
+    ticket:
+      pa === 'vao' && tMo ? (
+        // C · Vào hẳn ticket: thay cả danh sách máy, nút ← về danh sách.
+        <div className="flex min-w-0 flex-col gap-3 border-none border-current" data-pa="vao">
+          <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-gutter-sm)*1.33)] self-start" onClick={() => moTicket('')}>
+            <CaretLeft aria-hidden="true" />
+            Tất cả máy &amp; ticket
+          </Button>
+          <TheGap
+            tieuDe={
+              <span>
+                {tMo.ticket_code}
+                <span className="font-normal text-muted-foreground"> · {tMo.ticket_type ?? 'Ticket'}{tMo.product_name ? ` · ${maMayNgan(tMo)}` : ''}</span>
+              </span>
+            }
+            khit
+          >
+            <div className="border-none border-current px-4 pt-3 pb-4">{choChiTiet(tMo.ticket_code)}</div>
           </TheGap>
-        )}
-      </>
-    ),
+        </div>
+      ) : (
+        dsMay
+      ),
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
     'thong-tin': <TongQuan tickets={tickets} may={may} baoTri={baoTri} demo={demo} moTicket={moTicket} />,
     'bao-tri': (
@@ -197,11 +244,19 @@ export function HoSoKhach({
         </TabsList>
         {/* THỬ (CEO 30/11 "subtle shadow rất mỏng" cho khối nổi có chiều sâu): bóng token --shadow-100 cho thẻ + ô số liệu,
             chỉ ở màn này — duyệt xong thì đưa vào Card của DS (hiện DS: Card tách bằng viền, không bóng), bỏ dòng này. */}
-        <div className="mt-4 grid items-start gap-4 border-none border-current min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]">
+        {/* PROTOTYPE D (01/12): panel Xem nhanh bọc CẢ lưới — trang nhường chỗ cho panel; panel mở thì ẩn cột khách. */}
+        <XemNhanh
+          coDinh
+          the={tab === 'ticket' && pa === 'ben' && tMo ? { ma: tMo.ticket_code, phu: tMo.ticket_type ?? 'Ticket', noiDung: choChiTiet(tMo.ticket_code) } : null}
+          onDong={() => moTicket('')}
+          onTruoc={iMo > 0 ? () => moTicket(thuTu[iMo - 1].ticket_code) : undefined}
+          onSau={iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicket(thuTu[iMo + 1].ticket_code) : undefined}
+        >
+        <div className={cn('mt-4 grid items-start gap-4 border-none border-current [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]', !(tab === 'ticket' && pa === 'ben' && tMo) && 'min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]')}>
           {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
           <div
             data-module="khach"
-            className="flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1"
+            className={cn('flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', tab === 'ticket' && pa === 'ben' && tMo && 'hidden')}
           >
             {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0).map((n) => (
               <NhomThuocTinh key={n.ma} n={n} />
@@ -217,7 +272,9 @@ export function HoSoKhach({
             </TabsContent>
           ))}
         </div>
+        </XemNhanh>
       </Tabs>
+      {process.env.NODE_ENV === 'development' && tab === 'ticket' && <ThanhPhuongAn ds={PA_CHI_TIET} hienTai={pa ?? 'hien-tai'} />}
     </TrangDuLieu>
   )
 }

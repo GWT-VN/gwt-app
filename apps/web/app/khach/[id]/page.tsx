@@ -76,7 +76,9 @@ export default async function CustomerPage({
   // chọn → ticket mặc định như HoSoKhach (thẻ máy đầu có ticket, ticket mới nhất). Chỉ dựng khi cần — tab khác không tốn truy vấn.
   const maXem = sp.ticket && tickets.some((t) => t.ticket_code === sp.ticket)
     ? sp.ticket
-    : sp.tab === 'ticket' && sp.ticket === undefined ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
+    : sp.tab === 'ticket' && sp.ticket === undefined && sp.variant !== 'vao' && sp.variant !== 'ben' ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
+  // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `?variant=` đổi cách hiện chi tiết ticket.
+  const bo = sp.variant === 'tab' || sp.variant === 'ben' ? 'tab' : undefined
   return (
     <ManV2>
       <Suspense>
@@ -97,7 +99,7 @@ export default async function CustomerPage({
           may={machines}
           tickets={tickets}
           dongLoi={dongLoi}
-          chiTiet={maXem ? { ma: maXem, node: <ChiTietTicket ma={maXem} canhBao={canhBaoTuQuery(sp.canhBao)} trongKhach /> } : null}
+          chiTiet={maXem ? { ma: maXem, node: <ChiTietTicket ma={maXem} canhBao={canhBaoTuQuery(sp.canhBao)} trongKhach bo={bo} /> } : null}
           lienHe={contacts.map((c) => ({ id: c.id, sdt: c.phone, ten: c.contact_name, vaiTro: c.role, chinh: c.is_primary }))}
           diaChiPhu={diaChi.map((d) => ({ id: d.id, diaChi: d.dia_chi, loai: d.loai, tinh: d.tinh }))}
           kenh={{ ds: kenh, id: customer.channel_id ?? null, tuDong: !!customer.channel_tu_dong }}

@@ -39,6 +39,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DetailHeading } from '@/components/ui/detail-layout'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 /**
  * Thân chi tiết một ticket — dùng ở 2 chỗ: trang KH (tab Ticket, ticket đang mở; `trongKhach`) và /ticket/[mã] (chỉ còn cho
@@ -46,7 +47,7 @@ import { PropertyList, PropertyRow } from '@/components/ui/property-list'
  * 1 trang KH có đầy đủ các tab liên quan"). `trongKhach`: bỏ nút quay lại, khách/SĐT/tỉnh (cột phải trang KH đã có) và
  * "Máy & khách đã lỗi gì trước" (tab Ticket đã liệt kê mọi ticket theo máy).
  */
-export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean }) {
+export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' }) {
   const md = cskhNguon() === 'md'
   const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: mocMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
     getTicket(ma), groupsOfTicket(ma), listTicketNotes(ma), listStaff(), listTicketItems(ma),
@@ -134,137 +135,171 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
     ) : <Badge variant="soft" color="warning">Chưa kích hoạt bảo hành</Badge>
   )
 
+  const dau = (
+    <>
+      <DauTicket
+        code={t.ticket_code} loai={t.ticket_type} model={t.product_name} tinh={t.province}
+        state={t.state} khan={t.khan} csTheoDoi={them.cs_theo_doi} ktId={t.ky_thuat} staff={staff}
+        ngayDau={ngayDau} soLan={soLan} ngayCuoi={ngayCuoi} homNay={homNay}
+        choSua={quyen.sua} choCs={quyen.sua && !thieuCotMoi} coCotMoi={!thieuCotMoi}
+        dsCs={thieuNguoi ? null : nguoi?.cs ?? null} dsKt={thieuNguoi ? null : nguoi?.kt ?? null}
+        ktHoSo={nguoi?.kt_ho_so ?? null} quanTri={suaDs}
+        duongDan={trongKhach ? undefined : <NutQuayLai macDinh="/ticket" />}
+        meta={(trongKhach ? [may, t.source_serial, baoHanh] : [may, t.source_serial, baoHanh, khach, t.province]).filter(Boolean)}
+        ttDs={ttDs} ttHienTai={t.trang_thai ?? null} anTieuDe={trongKhach}
+      />
+
+      {/* Ticket không tự đóng (spec quyết định 9): mọi lần lỗi đã xử lý → gợi ý đóng, đóng vẫn qua kiểm xử lý. */}
+      {md && ttDs && quyen.sua && mocMd?.ok && goiYDong(mocMd.lan, lyDoChuaDong(mocMd.lan, mocMd.moc), t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
+      {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}
+      {t.may_khong_trong_he_thong && (
+        <Alert color="danger">
+          <AlertDescription>
+            Ticket này gắn serial <code className="break-all">{t.source_serial}</code> nhưng máy không có trong hệ thống
+            — Odoo đang ghi máy là tồn kho dù nó có ticket (tức đang ở nhà khách). Cần gán khách cho serial này trong
+            Odoo rồi export lại.
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
+  )
+
+  const lanLoiNoiDung = md ? <LanLoiThat t={t} /> : (
+    <TicketEditor
+      code={t.ticket_code} lastNote={t.last_note} ticketType={t.ticket_type} description={t.description}
+      loaiList={loaiList} ngayBao={them.ngay_bao} ngayTao={t.created_at}
+      choSua={quyen.sua} coNgayBao={!thieuCotMoi} lanLoi={lanLoi} thieuLanLoi={thieuLanLoi}
+    />
+  )
+  const nhatKy = (
+    <>
+      {thieuTep && (
+        <Alert color="warning" className="mb-3"><AlertDescription>Chưa tải được tệp đính kèm.</AlertDescription></Alert>
+      )}
+      <TicketNotes code={t.ticket_code} notes={notes} teps={tepNK} choTep={!thieuTep && quyen.sua} />
+    </>
+  )
+  const chiPhi = <TicketItems code={t.ticket_code} items={items} catalog={catalog} choPhepSua={quyen.chiPhi} />
+  const thongTin = (
+    <div className="flex flex-col gap-4 border-none border-current">
+      <PropertyList>
+        {!trongKhach && (
+          <>
+            <PropertyRow nhan="Khách">{khach}</PropertyRow>
+            <PropertyRow nhan="SĐT"><span className="tabular-nums">{t.primary_phone ?? '—'}</span></PropertyRow>
+            <PropertyRow nhan="Tỉnh/TP">{t.province}</PropertyRow>
+          </>
+        )}
+        <PropertyRow nhan="Tài khoản nhận việc">
+          <span className="flex flex-wrap items-center gap-2">
+            {t.cs_ten ?? 'Chưa có'}{!t.cs_phu_trach && <NhanViecButton code={t.ticket_code} />}
+          </span>
+        </PropertyRow>
+        <PropertyRow nhan="Máy">{may}</PropertyRow>
+        <PropertyRow nhan="Serial">{t.source_serial}</PropertyRow>
+        <PropertyRow nhan="Ngày tạo">{vnDate(t.created_at)}</PropertyRow>
+        {baoHanh && <PropertyRow nhan="Bảo hành">{baoHanh}</PropertyRow>}
+      </PropertyList>
+
+      <DetailHeading cap={3}>Máy &amp; lỗi</DetailHeading>
+      <ChuaCoSerial coSerial={Boolean(t.serial || t.source_serial)} />
+      {thieuDongMay
+        ? <Alert color="warning"><AlertDescription>{THIEU_DONG_MAY}</AlertDescription></Alert>
+        : <>
+            {thieuDanhMuc && <Alert color="warning"><AlertDescription>{THIEU_DANH_MUC}</AlertDescription></Alert>}
+            {md && <p className="text-sm text-muted-foreground">{DONG_MAY_CHI_XEM_MD}</p>}
+            <DongMayTicket code={t.ticket_code} dong={dongMay} dsLoi={dsLoi} choSua={quyen.sua && !md} />
+          </>}
+      {nhom.length > 0 && (
+        <PropertyList>
+          <PropertyRow nhan="Nhóm lỗi">
+            <span className="flex flex-wrap items-center gap-2">
+              {nhom.map((n) => (
+                <Button key={n.group_code} asChild size="sm" variant="outline">
+                  <Link href={`/nhom-loi/${encodeURIComponent(n.group_code)}`}>
+                    {n.nhom_ten}<MucDoBadge muc_do={n.muc_do} />
+                  </Link>
+                </Button>
+              ))}
+            </span>
+          </PropertyRow>
+        </PropertyList>
+      )}
+    </div>
+  )
+  const lichKT = quyen.lichKT && t.customer_id && (
+    <Button asChild variant="outline" className="self-start">
+      <Link href={`/ky-thuat?kh=${encodeURIComponent(t.customer_id)}&loai=ticket&ref=${encodeURIComponent(t.ticket_code)}&mota=${encodeURIComponent(t.description ?? '')}`}>
+        Tạo lịch kỹ thuật cho ticket này
+      </Link>
+    </Button>
+  )
+
+  // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `bo="tab"` = 4 khối thành tab con.
+  if (bo === 'tab')
+    return (
+      <div className="flex min-w-0 flex-col gap-5" data-ticket-chi-tiet={t.ticket_code}>
+        {dau}
+        <Tabs defaultValue="lan-loi">
+          <TabsList variant="line">
+            <TabsTrigger value="lan-loi">Lần lỗi · {soLan}</TabsTrigger>
+            <TabsTrigger value="nhat-ky">Nhật ký · {notes.length}</TabsTrigger>
+            <TabsTrigger value="chi-phi">Chi phí · {items.length}</TabsTrigger>
+            <TabsTrigger value="thong-tin">Thông tin &amp; máy</TabsTrigger>
+          </TabsList>
+          <TabsContent value="lan-loi" className="pt-4">{lanLoiNoiDung}</TabsContent>
+          <TabsContent value="nhat-ky" className="pt-4">{nhatKy}</TabsContent>
+          <TabsContent value="chi-phi" className="pt-4">{chiPhi}</TabsContent>
+          <TabsContent value="thong-tin" className="flex flex-col gap-4 pt-4">{thongTin}{lichKT}</TabsContent>
+        </Tabs>
+      </div>
+    )
+
   return (
-        <div className="flex min-w-0 flex-col gap-5" data-ticket-chi-tiet={t.ticket_code}>
-          <DauTicket
-            code={t.ticket_code} loai={t.ticket_type} model={t.product_name} tinh={t.province}
-            state={t.state} khan={t.khan} csTheoDoi={them.cs_theo_doi} ktId={t.ky_thuat} staff={staff}
-            ngayDau={ngayDau} soLan={soLan} ngayCuoi={ngayCuoi} homNay={homNay}
-            choSua={quyen.sua} choCs={quyen.sua && !thieuCotMoi} coCotMoi={!thieuCotMoi}
-            dsCs={thieuNguoi ? null : nguoi?.cs ?? null} dsKt={thieuNguoi ? null : nguoi?.kt ?? null}
-            ktHoSo={nguoi?.kt_ho_so ?? null} quanTri={suaDs}
-            duongDan={trongKhach ? undefined : <NutQuayLai macDinh="/ticket" />}
-            meta={(trongKhach ? [may, t.source_serial, baoHanh] : [may, t.source_serial, baoHanh, khach, t.province]).filter(Boolean)}
-            ttDs={ttDs} ttHienTai={t.trang_thai ?? null} anTieuDe={trongKhach}
-          />
+    <div className="flex min-w-0 flex-col gap-5" data-ticket-chi-tiet={t.ticket_code}>
+      {dau}
 
-          {/* Ticket không tự đóng (spec quyết định 9): mọi lần lỗi đã xử lý → gợi ý đóng, đóng vẫn qua kiểm xử lý. */}
-          {md && ttDs && quyen.sua && mocMd?.ok && goiYDong(mocMd.lan, lyDoChuaDong(mocMd.lan, mocMd.moc), t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
-          {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}
-          {t.may_khong_trong_he_thong && (
-            <Alert color="danger">
-              <AlertDescription>
-                Ticket này gắn serial <code className="break-all">{t.source_serial}</code> nhưng máy không có trong hệ thống
-                — Odoo đang ghi máy là tồn kho dù nó có ticket (tức đang ở nhà khách). Cần gán khách cho serial này trong
-                Odoo rồi export lại.
-              </AlertDescription>
-            </Alert>
-          )}
+      {md ? (
+        <section className="space-y-2" aria-labelledby="cac-lan-loi" data-nguon="md">
+          <DetailHeading id="cac-lan-loi">Các lần lỗi · {soLan}</DetailHeading>
+          {lanLoiNoiDung}
+        </section>
+      ) : lanLoiNoiDung}
 
-          {md ? (
-            <section className="space-y-2" aria-labelledby="cac-lan-loi" data-nguon="md">
-              <DetailHeading id="cac-lan-loi">Các lần lỗi · {soLan}</DetailHeading>
-              <LanLoiThat t={t} />
-            </section>
-          ) : (
-            <TicketEditor
-              code={t.ticket_code} lastNote={t.last_note} ticketType={t.ticket_type} description={t.description}
-              loaiList={loaiList} ngayBao={them.ngay_bao} ngayTao={t.created_at}
-              choSua={quyen.sua} coNgayBao={!thieuCotMoi} lanLoi={lanLoi} thieuLanLoi={thieuLanLoi}
-            />
-          )}
+      {!trongKhach && (t.serial || (t.customer_id && quyen.xemKhach)) && (
+        <section aria-labelledby="ticket-lien-quan" className="space-y-2">
+          <DetailHeading id="ticket-lien-quan">Máy &amp; khách đã lỗi gì trước</DetailHeading>
+          {lichMay.loi || lichKhach.loi
+            ? <Alert color="warning"><AlertDescription>Chưa tải được đầy đủ lịch sử ticket.</AlertDescription></Alert>
+            : null}
+          {(lichSu.length > 0 || (!lichMay.loi && !lichKhach.loi)) &&
+            <TicketList tickets={lichSu} empty="Chưa có ticket trước đó." />}
+        </section>
+      )}
 
-          {!trongKhach && (t.serial || (t.customer_id && quyen.xemKhach)) && (
-            <section aria-labelledby="ticket-lien-quan" className="space-y-2">
-              <DetailHeading id="ticket-lien-quan">Máy &amp; khách đã lỗi gì trước</DetailHeading>
-              {lichMay.loi || lichKhach.loi
-                ? <Alert color="warning"><AlertDescription>Chưa tải được đầy đủ lịch sử ticket.</AlertDescription></Alert>
-                : null}
-              {(lichSu.length > 0 || (!lichMay.loi && !lichKhach.loi)) &&
-                <TicketList tickets={lichSu} empty="Chưa có ticket trước đó." />}
-            </section>
-          )}
+      {/* Chi phí + khối khách/máy (nút Nhận việc, sửa máy & lỗi) mở sẵn: mở ticket là thấy việc phải làm ngay.
+          Nhật ký gập lại — trigger đã có dòng tóm tắt. */}
+      <Accordion type="multiple" defaultValue={['chi-phi', 'thong-tin']}>
+        <AccordionItem value="nhat-ky">
+          <AccordionTrigger>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span>Nhật ký trao đổi · {notes.length}</span>
+              <span className="truncate font-normal text-muted-foreground">{tomTatNhatKy(notes)}</span>
+            </span>
+          </AccordionTrigger>
+          <AccordionContent>{nhatKy}</AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="chi-phi">
+          <AccordionTrigger>Chi phí &amp; vật tư · {items.length}</AccordionTrigger>
+          <AccordionContent>{chiPhi}</AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="thong-tin">
+          <AccordionTrigger>Thông tin khác</AccordionTrigger>
+          <AccordionContent>{thongTin}</AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
-          {/* Chi phí + khối khách/máy (nút Nhận việc, sửa máy & lỗi) mở sẵn: mở ticket là thấy việc phải làm ngay.
-              Nhật ký gập lại — trigger đã có dòng tóm tắt. */}
-          <Accordion type="multiple" defaultValue={['chi-phi', 'thong-tin']}>
-            <AccordionItem value="nhat-ky">
-              <AccordionTrigger>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span>Nhật ký trao đổi · {notes.length}</span>
-                  <span className="truncate font-normal text-muted-foreground">{tomTatNhatKy(notes)}</span>
-                </span>
-              </AccordionTrigger>
-              <AccordionContent>
-                {thieuTep && (
-                  <Alert color="warning" className="mb-3"><AlertDescription>Chưa tải được tệp đính kèm.</AlertDescription></Alert>
-                )}
-                <TicketNotes code={t.ticket_code} notes={notes} teps={tepNK} choTep={!thieuTep && quyen.sua} />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="chi-phi">
-              <AccordionTrigger>Chi phí &amp; vật tư · {items.length}</AccordionTrigger>
-              <AccordionContent>
-                <TicketItems code={t.ticket_code} items={items} catalog={catalog} choPhepSua={quyen.chiPhi} />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="thong-tin">
-              <AccordionTrigger>Thông tin khác</AccordionTrigger>
-              <AccordionContent className="space-y-4">
-                <PropertyList>
-                  {!trongKhach && (
-                    <>
-                      <PropertyRow nhan="Khách">{khach}</PropertyRow>
-                      <PropertyRow nhan="SĐT"><span className="tabular-nums">{t.primary_phone ?? '—'}</span></PropertyRow>
-                      <PropertyRow nhan="Tỉnh/TP">{t.province}</PropertyRow>
-                    </>
-                  )}
-                  <PropertyRow nhan="Tài khoản nhận việc">
-                    <span className="flex flex-wrap items-center gap-2">
-                      {t.cs_ten ?? 'Chưa có'}{!t.cs_phu_trach && <NhanViecButton code={t.ticket_code} />}
-                    </span>
-                  </PropertyRow>
-                  <PropertyRow nhan="Máy">{may}</PropertyRow>
-                  <PropertyRow nhan="Serial">{t.source_serial}</PropertyRow>
-                  <PropertyRow nhan="Ngày tạo">{vnDate(t.created_at)}</PropertyRow>
-                  {baoHanh && <PropertyRow nhan="Bảo hành">{baoHanh}</PropertyRow>}
-                </PropertyList>
-
-                <DetailHeading cap={3}>Máy &amp; lỗi</DetailHeading>
-                <ChuaCoSerial coSerial={Boolean(t.serial || t.source_serial)} />
-                {thieuDongMay
-                  ? <Alert color="warning"><AlertDescription>{THIEU_DONG_MAY}</AlertDescription></Alert>
-                  : <>
-                      {thieuDanhMuc && <Alert color="warning"><AlertDescription>{THIEU_DANH_MUC}</AlertDescription></Alert>}
-                      {md && <p className="text-sm text-muted-foreground">{DONG_MAY_CHI_XEM_MD}</p>}
-                      <DongMayTicket code={t.ticket_code} dong={dongMay} dsLoi={dsLoi} choSua={quyen.sua && !md} />
-                    </>}
-                {nhom.length > 0 && (
-                  <PropertyList>
-                    <PropertyRow nhan="Nhóm lỗi">
-                      <span className="flex flex-wrap items-center gap-2">
-                        {nhom.map((n) => (
-                          <Button key={n.group_code} asChild size="sm" variant="outline">
-                            <Link href={`/nhom-loi/${encodeURIComponent(n.group_code)}`}>
-                              {n.nhom_ten}<MucDoBadge muc_do={n.muc_do} />
-                            </Link>
-                          </Button>
-                        ))}
-                      </span>
-                    </PropertyRow>
-                  </PropertyList>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
-          {quyen.lichKT && t.customer_id && (
-            <Button asChild variant="outline" className="self-start">
-              <Link href={`/ky-thuat?kh=${encodeURIComponent(t.customer_id)}&loai=ticket&ref=${encodeURIComponent(t.ticket_code)}&mota=${encodeURIComponent(t.description ?? '')}`}>
-                Tạo lịch kỹ thuật cho ticket này
-              </Link>
-            </Button>
-          )}
-        </div>
+      {lichKT}
+    </div>
   )
 }
