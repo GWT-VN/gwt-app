@@ -51,8 +51,10 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         // đúng lớp phủ gốc của panel menu DS).
         'h-dvh [--nen-trang:var(--alpha-02)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:bg-[image:linear-gradient(var(--nen-trang),var(--nen-trang))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
-        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:border-transparent',
-        // + "thêm border subtle": kẻ trong 1px --alpha-06 (nhạt hơn viền thẻ DS 0.1) vẽ bằng bóng inset — không đổi kích thước thẻ.
+        // + "thêm border subtle": tô màu mờ (--alpha-06 × 90%, nhạt hơn viền thẻ DS 0.1) lên CHÍNH viền 1px của thẻ. KHÔNG vẽ bằng
+        // bóng inset: viền trong suốt để nền trắng tràn dưới nó → vệt trắng 1px ngoài kẻ + góc bo kẻ (11) lệch góc thẻ (12) —
+        // CEO 01/12 "border đang hơi kì lạ".
+        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:[border-color:color-mix(in_srgb,var(--alpha-06)_90%,transparent)]',
         // + "các đường line gray cho mờ đi 10%": kẻ --border (vạch ngăn, kẻ trong thẻ, dưới tab) và kẻ viền thẻ còn 90% độ đậm.
         // Đặt lại ở khung nội dung VÀ ở DsRoot lồng của màn (ManV2 khai lại token --border).
         '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2])]:[--border:color-mix(in_srgb,var(--color-border)_90%,transparent)]',
@@ -60,7 +62,9 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         '[&_[data-slot=khung-main]_:is(table_th,li[class*=border-current])]:[border-color:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
         '[&_[data-slot=khung-main]_table_td]:[border-color:color-mix(in_srgb,var(--alpha-05)_90%,transparent)]',
         // + "thử bỏ luôn shadow": thẻ chỉ còn kẻ viền mờ (bỏ --shadow-100/200, kể cả bóng thử riêng ở HoSoKhach — `!` đè).
-        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap],[data-slot=stat-card])]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--alpha-06)_90%,transparent)]!',
+        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:shadow-none!',
+        // Ô số liệu (stat-card) không có viền thật — HoSoKhach vẽ viền bằng bóng inset → giữ cách đó, chỉ đổi màu cho cùng mức.
+        '[&_[data-slot=khung-main]_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--alpha-06)_90%,transparent)]!',
         '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--nen-trang),var(--nen-trang))]!',
       ].join(' ')}
     >
