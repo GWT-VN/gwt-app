@@ -41,6 +41,8 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   // màu dòng (`--nen-dong`) → cùng tông nền trang mà vẫn đục khi cuộn ngang. Chưa sửa DS — chốt thì đưa vào DS.
   // CEO 01/12 "cho màu nền xám sáng hơn": lớp phủ `--nen-trang` = nửa alpha-02 (1%, DS chưa có token nhạt hơn alpha-02) cho
   // CẢ panel menu lẫn nội dung — hai bên vẫn liền một mặt.
+  // CEO 01/12 "cho thêm shadow để nổi khối subtle": thẻ (Card / TheGap / ô số liệu) bóng token --shadow-100 + --shadow-200
+  // (bóng mép sát + bóng rơi nhẹ, không viền) — thay bóng thử riêng ở HoSoKhach (chỉ --shadow-100, gần như không thấy).
   return (
     <DsRoot
       theme={theme}
@@ -48,6 +50,15 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         'h-dvh [--nen-trang:color-mix(in_srgb,var(--alpha-02)_50%,transparent)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:bg-[image:linear-gradient(var(--nen-trang),var(--nen-trang))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:border-transparent',
+        // + "thêm border subtle": kẻ trong 1px --alpha-06 (nhạt hơn viền thẻ DS 0.1) vẽ bằng bóng inset — không đổi kích thước thẻ.
+        // + "các đường line gray cho mờ đi 10%": kẻ --border (vạch ngăn, kẻ trong thẻ, dưới tab) và kẻ viền thẻ còn 90% độ đậm.
+        // Đặt lại ở khung nội dung VÀ ở DsRoot lồng của màn (ManV2 khai lại token --border).
+        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2])]:[--border:color-mix(in_srgb,var(--color-border)_90%,transparent)]',
+        // Kẻ bảng (tiêu đề alpha-08, dòng alpha-05) và kẻ giữa các mốc lần lỗi (li alpha-08) viết thẳng token alpha → hạ riêng.
+        '[&_[data-slot=khung-main]_:is(table_th,li[class*=border-current])]:[border-color:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
+        '[&_[data-slot=khung-main]_table_td]:[border-color:color-mix(in_srgb,var(--alpha-05)_90%,transparent)]',
+        // + "thử bỏ luôn shadow": thẻ chỉ còn kẻ viền mờ (bỏ --shadow-100/200, kể cả bóng thử riêng ở HoSoKhach — `!` đè).
+        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap],[data-slot=stat-card])]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--alpha-06)_90%,transparent)]!',
         '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--nen-trang),var(--nen-trang))]!',
       ].join(' ')}
     >
