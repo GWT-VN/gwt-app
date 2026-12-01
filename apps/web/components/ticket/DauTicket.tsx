@@ -32,7 +32,7 @@ type KQ = { ok: true } | { ok: false; error: string }
 export function DauTicket({
   code, loai, model, tinh, state, khan, csTheoDoi, ktId, staff,
   ngayDau, soLan, ngayCuoi, homNay, choSua, choCs, coCotMoi = true, dsCs = null, dsKt = null, ktHoSo = null, quanTri = false,
-  duongDan, meta, ttDs = null, ttHienTai = null,
+  duongDan, meta, ttDs = null, ttHienTai = null, anTieuDe = false,
 }: {
   code: string; loai: string | null; model: string | null; tinh: string | null
   state: string; khan: boolean; csTheoDoi: string | null; ktId: string | null; staff: Staff[]
@@ -54,6 +54,8 @@ export function DauTicket({
   /** CSKH_NGUON=md: option trạng thái kiểu Notion + option hiệu lực của ticket (getTicket gắn). null → 3 trạng thái cũ. */
   ttDs?: OptionTT[] | null
   ttHienTai?: OptionTT | null
+  /** Trong trang KH: dòng ticket gập/mở đã có mã · loại · máy → bỏ tiêu đề trang. */
+  anTieuDe?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -98,7 +100,7 @@ export function DauTicket({
         ) : khan && <Badge variant="soft" color="danger">Khẩn</Badge>}
       </div>
 
-      <PageHeader tieuDe={`${code} · ${loai ?? 'Ticket'}`} meta={meta ?? [model, tinh].filter(Boolean)} />
+      {!anTieuDe && <PageHeader tieuDe={`${code} · ${loai ?? 'Ticket'}`} meta={meta ?? [model, tinh].filter(Boolean)} />}
 
       <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
         {coCotMoi && (
