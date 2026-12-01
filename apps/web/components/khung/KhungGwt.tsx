@@ -32,10 +32,13 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   const dsKhu: Khu[] = khu.map((k) => ({ id: k.id, ten: k.ten, icon: ICON_KHU[k.id], mau: k.mau, sapCo: k.sapCo, day: k.day }))
   const k = khu.find((x) => x.id === chon)
 
-  // THỬ (CEO 01/12 "cho màu nền bằng tông với màu ở sidebar để mọi thẻ đều được nổi lên"): vùng nội dung `.pD-main` nền
-  // muted như thanh trái (bỏ kẻ trên + bóng) → thẻ nền card nổi lên. Ghi đè ở khung app, chưa sửa DS — chốt thì đưa vào DS.
+  // THỬ (CEO 01/12 "cho màu nền bằng tông với màu ở sidebar để mọi thẻ đều được nổi lên"): vùng nội dung `.pD-main` phủ
+  // đúng lớp alpha-02 của panel menu (`.pD-panel`) → panel + nội dung liền một mặt, thẻ nền card trắng nổi lên — như bản cũ
+  // (trang bg-slate-50, thẻ bg-white rounded-xl border). Hai lớp bọc trang — `[data-man-cu]` (globals.css, nền trắng, không
+  // nằm trong @layer nên ghi đè bằng style) và DsRoot của ManV2 (bg-background) — để trong suốt, không thì phủ trắng lại.
+  // Chưa sửa DS — chốt thì đưa vào DS.
   return (
-    <DsRoot theme={theme} className="h-dvh [&_[data-slot=khung-main]]:bg-muted [&_[data-slot=khung-main]]:[border-top-width:0] [&_[data-slot=khung-main]]:[box-shadow:none]">
+    <DsRoot theme={theme} className="h-dvh [&_[data-slot=khung-main]]:bg-[image:linear-gradient(var(--alpha-02),var(--alpha-02))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent">
       <KhungApp
         khu={dsKhu}
         khuDangChon={chon}
@@ -48,7 +51,7 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         }}
       >
         <TheoDoiTrangTruoc khu={khu}>
-          <div data-man-cu="">{children}</div>
+          <div data-man-cu="" style={{ background: 'transparent' }}>{children}</div>
         </TheoDoiTrangTruoc>
       </KhungApp>
     </DsRoot>
