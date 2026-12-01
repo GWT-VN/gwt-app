@@ -228,7 +228,7 @@ export function HoSoKhach({
         </div>
       ) : pa === 'hop-thu' ? (
         // E · Hộp thư (Plain / Zendesk / Gorgias): danh sách ticket | ticket đang chọn (nội dung | thuộc tính). Cột khách ẩn.
-        <div className="grid min-w-0 items-start gap-4 border-none border-current md:grid-cols-[260px_minmax(0,1fr)]" data-pa="hop-thu">
+        <div className="grid min-w-0 items-start gap-3 border-none border-current md:grid-cols-[260px_minmax(0,1fr)]" data-pa="hop-thu">
           <TheGap tieuDe={`Ticket · ${thuTu.length}`} khit>
             <nav aria-label="Ticket của khách" className="flex flex-col border-none border-current pb-2">
               {nhom.filter((n) => n.tickets.length).map((n) => (
@@ -309,6 +309,7 @@ export function HoSoKhach({
         <Separator className="mt-0.5 bg-[var(--vien-the,var(--border))]" />
         {/* THỬ (CEO 30/11 "subtle shadow rất mỏng" cho khối nổi có chiều sâu): bóng token --shadow-100 cho thẻ + ô số liệu,
             chỉ ở màn này — duyệt xong thì đưa vào Card của DS (hiện DS: Card tách bằng viền, không bóng), bỏ dòng này. */}
+        {/* CEO 01/12 "spacing giữa các thẻ… 12px": mọi khoảng giữa thẻ (lưới 2 cột, cột khách, cột tab) = 12, bằng hàng ô số liệu. */}
         {/* PROTOTYPE D (01/12): panel Xem nhanh bọc CẢ lưới — trang nhường chỗ cho panel; panel mở thì ẩn cột khách. */}
         <XemNhanh
           coDinh
@@ -317,11 +318,11 @@ export function HoSoKhach({
           onTruoc={iMo > 0 ? () => moTicket(thuTu[iMo - 1].ticket_code) : undefined}
           onSau={iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicket(thuTu[iMo + 1].ticket_code) : undefined}
         >
-        <div className={cn('mt-4 grid items-start gap-4 border-none border-current [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]', !anCotKhach && 'min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]')}>
+        <div className={cn('mt-4 grid items-start gap-3 border-none border-current [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]', !anCotKhach && 'min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]')}>
           {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
           <div
             data-module="khach"
-            className={cn('flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden')}
+            className={cn('flex flex-col gap-3 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden')}
           >
             {tab === 'ticket' && pa === 'cot-phai' && tMo && (
               // F · Cột phải theo ticket (Intercom "Details"): mở ticket → thuộc tính ticket lên đầu cột phải, thông tin khách dưới.
@@ -337,7 +338,7 @@ export function HoSoKhach({
             <TabsContent
               key={t.gt}
               value={t.gt}
-              className="flex min-w-0 flex-col gap-4 pt-0 min-[1200px]:col-start-1 min-[1200px]:row-start-1"
+              className="flex min-w-0 flex-col gap-3 pt-0 min-[1200px]:col-start-1 min-[1200px]:row-start-1"
             >
               {noiDung[t.gt]}
             </TabsContent>
