@@ -16,7 +16,9 @@ import { dongMayCuaTicket, danhMucLoi } from '@/app/ticket/loi-actions'
 import { docAnToan, THIEU_DANH_MUC, THIEU_DONG_MAY } from '@/lib/loi/anToan'
 import { listLanLoi } from '@/app/ticket/lan-loi-actions'
 import { docMoc, listLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
-import { lyDoChuaDong } from '@/lib/loi/moc'
+import { lucMoc, lyDoChuaDong, VAI_MOC } from '@/lib/loi/moc'
+import { ChatCircleDots, NotePencil, Receipt, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
+import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
 import { cskhNguon } from '@/lib/cskh/nguon'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
@@ -47,7 +49,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
  * 1 trang KH có đầy đủ các tab liên quan"). `trongKhach`: bỏ nút quay lại, khách/SĐT/tỉnh (cột phải trang KH đã có) và
  * "Máy & khách đã lỗi gì trước" (tab Ticket đã liệt kê mọi ticket theo máy).
  */
-export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' }) {
+export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' | 'chinh' | 'phu' | 'thuoc-tinh' | 'dong' }) {
   const md = cskhNguon() === 'md'
   const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: mocMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
     getTicket(ma), groupsOfTicket(ma), listTicketNotes(ma), listStaff(), listTicketItems(ma),
@@ -180,9 +182,11 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
     </>
   )
   const chiPhi = <TicketItems code={t.ticket_code} items={items} catalog={catalog} choPhepSua={quyen.chiPhi} />
+  // PROTOTYPE: cột thuộc tính hẹp (bản E, F) → nhãn trên giá trị.
+  const hep = bo === 'phu' || bo === 'thuoc-tinh'
   const thongTin = (
     <div className="flex flex-col gap-4 border-none border-current">
-      <PropertyList>
+      <PropertyList layout={hep ? 'stack' : undefined}>
         {!trongKhach && (
           <>
             <PropertyRow nhan="Khách">{khach}</PropertyRow>
@@ -211,7 +215,7 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
             <DongMayTicket code={t.ticket_code} dong={dongMay} dsLoi={dsLoi} choSua={quyen.sua && !md} />
           </>}
       {nhom.length > 0 && (
-        <PropertyList>
+        <PropertyList layout={hep ? 'stack' : undefined}>
           <PropertyRow nhan="Nhóm lỗi">
             <span className="flex flex-wrap items-center gap-2">
               {nhom.map((n) => (
@@ -234,6 +238,104 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
       </Link>
     </Button>
   )
+
+  // PROTOTYPE vứt đi (CEO 01/12 lần 2 "thêm option khác, check Mobbin") — bố cục học từ Plain / Zendesk / Intercom / Attio / HubSpot.
+  // `chinh` = phần hoạt động (lần lỗi · nhật ký · chi phí, mở phẳng) · `phu` = thuộc tính ticket (đầu + thông tin) ·
+  // `thuoc-tinh` = hai cột trong ticket (chinh | phu) · `dong` = một dòng hoạt động gộp có tab lọc.
+  const chinh = (
+    <div className="flex min-w-0 flex-col gap-6 border-none border-current">
+      <section className="flex flex-col gap-2 border-none border-current" aria-label="Các lần lỗi">
+        <DetailHeading cap={3}>Các lần lỗi · {soLan}</DetailHeading>
+        {lanLoiNoiDung}
+      </section>
+      <section className="flex flex-col gap-2 border-none border-current" aria-label="Nhật ký trao đổi">
+        <DetailHeading cap={3}>Nhật ký trao đổi · {notes.length}</DetailHeading>
+        {nhatKy}
+      </section>
+      <section className="flex flex-col gap-2 border-none border-current" aria-label="Chi phí & vật tư">
+        <DetailHeading cap={3}>Chi phí &amp; vật tư · {items.length}</DetailHeading>
+        {chiPhi}
+      </section>
+    </div>
+  )
+  const phu = (
+    <div className="flex min-w-0 flex-col gap-4 border-none border-current">
+      {dau}
+      {thongTin}
+      {lichKT}
+    </div>
+  )
+  if (bo === 'chinh') return <div data-ticket-chi-tiet={t.ticket_code}>{chinh}</div>
+  if (bo === 'phu') return <div data-ticket-chi-tiet-phu={t.ticket_code}>{phu}</div>
+  if (bo === 'thuoc-tinh')
+    return (
+      <div className="grid min-w-0 items-start gap-6 border-none border-current md:grid-cols-[minmax(0,1fr)_280px]" data-ticket-chi-tiet={t.ticket_code}>
+        <div className="min-w-0 border-none border-current">{chinh}</div>
+        <aside className="min-w-0 border-0 border-solid border-(--border) md:border-l md:pl-6" aria-label="Thuộc tính ticket">{phu}</aside>
+      </div>
+    )
+  if (bo === 'dong') {
+    const tenVt = (c: string | null) => (c && catalog.find((x) => x.code === c)?.ten) || c || 'vật tư'
+    const KIEU: Record<string, string> = { khach_bao: 'báo lỗi', xu_ly: 'xử lý', viec: 'xong việc', gop_khach: 'báo lỗi (ghi gộp)', gop_xu_ly: 'xử lý (ghi gộp)' }
+    const mucLan: (MucTimeline & { nhom: 'lan' })[] = md && mocMd?.ok
+      ? mocMd.moc.filter((x) => x.kieu !== 'viec' || x.xongLuc).map((x) => ({
+          id: `m-${x.id}`, nhom: 'lan', ai: x.nguoi ?? VAI_MOC[x.vai], loai: `${KIEU[x.kieu] ?? x.kieu} · Lần ${x.lan}`, luc: lucMoc(x).length === 10 ? `${lucMoc(x)}T00:00:00+07:00` : lucMoc(x),
+          color: x.vai === 'khach' ? 'info' : undefined,
+          icon: x.vai === 'khach' ? <ChatCircleDots aria-hidden="true" /> : <Wrench aria-hidden="true" />, noiDung: x.noiDung,
+        }))
+      : lanLoi.flatMap((l) => [
+          { id: `l-${l.id}`, nhom: 'lan' as const, ai: 'Khách', loai: `báo lỗi · Lần ${l.lan}`, luc: l.created_at, color: 'info' as const, icon: <ChatCircleDots aria-hidden="true" />, noiDung: l.mo_ta },
+          ...(l.xu_ly ? [{ id: `x-${l.id}`, nhom: 'lan' as const, ai: l.tao_boi ?? 'CSKH', loai: `xử lý · Lần ${l.lan}`, luc: l.created_at, icon: <Wrench aria-hidden="true" />, noiDung: l.xu_ly }] : []),
+        ])
+    const mucNk = notes.map((n) => ({ id: `n-${n.id}`, nhom: 'nk' as const, ai: n.tac_gia ?? 'CSKH', loai: 'ghi chú', luc: n.created_at, icon: <NotePencil aria-hidden="true" />, noiDung: n.noi_dung }))
+    const mucCp = items.map((i) => ({
+      id: `c-${i.id}`, nhom: 'cp' as const, ai: i.tac_gia ?? 'CSKH', luc: i.created_at, icon: <Receipt aria-hidden="true" />,
+      loai: i.loai === 'doi_may' ? `đổi máy ${i.serial_cu ?? ''} → ${i.serial_moi ?? ''}` : `thêm ${tenVt(i.catalog_code)}${i.so_luong ? ` ×${i.so_luong}` : ''}`,
+      noiDung: [i.mo_ta, i.so_tien != null ? `${i.so_tien.toLocaleString('vi-VN')} đ${i.tinh_phi ? '' : ' · không tính phí'}` : null].filter(Boolean).join(' · ') || undefined,
+    }))
+    const tao = { id: 'tao', nhom: 'tao' as const, ai: 'Hệ thống', loai: 'tạo ticket', luc: t.created_at, icon: <TicketIcon aria-hidden="true" /> }
+    const tat = [tao, ...mucLan, ...mucNk, ...mucCp].sort((a, b) => Date.parse(a.luc) - Date.parse(b.luc))
+    const loc = (g: string) => tat.filter((m) => m.nhom === g)
+    const dong = (ds: MucTimeline[], rong: string) =>
+      ds.length ? <Timeline muc={ds} hien={10} /> : <p className="text-sm text-muted-foreground">{rong}</p>
+    return (
+      <div className="flex min-w-0 flex-col gap-5" data-ticket-chi-tiet={t.ticket_code}>
+        {dau}
+        <Tabs defaultValue="tat">
+          <TabsList variant="pill">
+            <TabsTrigger value="tat">Tất cả · {tat.length}</TabsTrigger>
+            <TabsTrigger value="lan">Lần lỗi · {mucLan.length}</TabsTrigger>
+            <TabsTrigger value="nk">Ghi chú · {mucNk.length}</TabsTrigger>
+            <TabsTrigger value="cp">Chi phí · {mucCp.length}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="tat" className="pt-4">{dong(tat, 'Chưa có hoạt động.')}</TabsContent>
+          <TabsContent value="lan" className="pt-4">{dong(loc('lan'), 'Chưa có lần lỗi.')}</TabsContent>
+          <TabsContent value="nk" className="pt-4">{dong(loc('nk'), 'Chưa có ghi chú.')}</TabsContent>
+          <TabsContent value="cp" className="pt-4">{dong(loc('cp'), 'Chưa có chi phí.')}</TabsContent>
+        </Tabs>
+        {/* Dòng gộp chỉ để ĐỌC; ghi / sửa vẫn ở các khối cũ, gập dưới. */}
+        <Accordion type="multiple">
+          <AccordionItem value="lan-loi">
+            <AccordionTrigger>Ghi / sửa lần lỗi</AccordionTrigger>
+            <AccordionContent>{lanLoiNoiDung}</AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="nhat-ky">
+            <AccordionTrigger>Thêm ghi chú</AccordionTrigger>
+            <AccordionContent>{nhatKy}</AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="chi-phi">
+            <AccordionTrigger>Thêm chi phí &amp; vật tư</AccordionTrigger>
+            <AccordionContent>{chiPhi}</AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="thong-tin">
+            <AccordionTrigger>Thông tin &amp; máy</AccordionTrigger>
+            <AccordionContent>{thongTin}</AccordionContent>
+          </AccordionItem>
+        </Accordion>
+        {lichKT}
+      </div>
+    )
+  }
 
   // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `bo="tab"` = 4 khối thành tab con.
   if (bo === 'tab')

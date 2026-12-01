@@ -35,6 +35,7 @@ import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
 import { XemNhanh } from '@/components/ui/xem-nhanh'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ThanhPhuongAn } from '@/app/prototype/_chung/ThanhPhuongAn'
 
 // PROTOTYPE vứt đi (01/12) — các bản chi tiết ticket trong tab Ticket (`?variant=`).
@@ -43,6 +44,11 @@ const PA_CHI_TIET = [
   { ma: 'tab', ten: 'Mở tại chỗ · tab con' },
   { ma: 'vao', ten: 'Vào hẳn ticket' },
   { ma: 'ben', ten: 'Panel bên phải' },
+  // Lần 2 (CEO 01/12 "thêm option khác, check Mobbin"):
+  { ma: 'hop-thu', ten: 'Hộp thư 3 khung (Plain/Zendesk)' },
+  { ma: 'cot-phai', ten: 'Cột phải theo ticket (Intercom)' },
+  { ma: 'dong', ten: 'Một dòng hoạt động (Attio/HubSpot)' },
+  { ma: 'tom-tat', ten: 'Thẻ tóm tắt + hộp thoại (Salesforce)' },
 ]
 import { timelineList } from '@/components/ui/detail-styles'
 import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
@@ -98,7 +104,10 @@ export function HoSoKhach({
   demo,
   tab: tabDau,
   chiTiet = null,
+  chiTietPhu = null,
 }: {
+  /** PROTOTYPE F (cot-phai): thuộc tính ticket đang mở — đặt đầu cột phải. */
+  chiTietPhu?: ReactNode
   khach: KhachHoSo
   may: MayHoSo[]
   tickets: Ticket[]
@@ -149,7 +158,8 @@ export function HoSoKhach({
   // PROTOTYPE vứt đi (01/12): `?variant=` vao = vào hẳn ticket (thay danh sách máy) · ben = panel Xem nhanh bên phải.
   // Hai bản này không tự mở ticket mặc định — hiện danh sách trước, bấm mới vào.
   const pa = sp.get('variant')
-  const tuMo = pa !== 'vao' && pa !== 'ben'
+  const tuMo = pa !== 'vao' && pa !== 'ben' && pa !== 'tom-tat'
+  const goi = pa === 'ben' || pa === 'tom-tat' // ticket KHÔNG mở tại chỗ trong thẻ máy
   // Mặc định = ticket mới nhất của thẻ máy ĐẦU TIÊN CÓ ticket (thẻ đầu có thể là máy chưa có ticket nào).
   const ticketMo = q === '' ? null : (xem ?? (tuMo ? nhom.find((n) => n.tickets.length)?.tickets[0]?.ticket_code ?? null : null))
   const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
@@ -171,11 +181,12 @@ export function HoSoKhach({
           key={n.serial ?? ''}
           n={n}
           may={n.serial ? theoSerial.get(n.serial) : undefined}
-          moSan={pa === 'ben' || i === theMo}
-          ticketMo={pa === 'ben' ? null : ticketMo}
-          chiTiet={pa !== 'ben' && i === theMo ? chiTiet : null}
+          moSan={goi || i === theMo}
+          ticketMo={goi ? null : ticketMo}
+          chiTiet={!goi && i === theMo ? chiTiet : null}
           moTicket={moTicket}
           demo={demo}
+          tomTat={pa === 'tom-tat'}
         />
       ))}
       {nhom.length === 0 && (
@@ -185,6 +196,8 @@ export function HoSoKhach({
       )}
     </>
   )
+
+  const anCotKhach = tab === 'ticket' && ((pa === 'ben' && !!tMo) || pa === 'hop-thu')
 
   const noiDung: Record<TabHoSo, ReactNode> = {
     ticket:
@@ -206,6 +219,49 @@ export function HoSoKhach({
           >
             <div className="border-none border-current px-4 pt-3 pb-4">{choChiTiet(tMo.ticket_code)}</div>
           </TheGap>
+        </div>
+      ) : pa === 'hop-thu' ? (
+        // E · Hộp thư (Plain / Zendesk / Gorgias): danh sách ticket | ticket đang chọn (nội dung | thuộc tính). Cột khách ẩn.
+        <div className="grid min-w-0 items-start gap-4 border-none border-current md:grid-cols-[260px_minmax(0,1fr)]" data-pa="hop-thu">
+          <TheGap tieuDe={`Ticket · ${thuTu.length}`} khit>
+            <nav aria-label="Ticket của khách" className="flex flex-col border-none border-current pb-2">
+              {nhom.filter((n) => n.tickets.length).map((n) => (
+                <div key={n.serial ?? ''} className="flex flex-col border-none border-current">
+                  <span className="truncate px-4 pt-3 pb-1 ds-text-sm text-muted-foreground" title={n.ten ?? undefined}>
+                    {n.serial === null ? 'Chưa rõ máy' : `${n.ten ? maMayNgan({ product_name: n.ten, internal_code: theoSerial.get(n.serial)?.internal_code ?? null }) : 'Máy'} · ${n.serial}`}
+                  </span>
+                  {n.tickets.map((t) => (
+                    <button
+                      key={t.ticket_code}
+                      type="button"
+                      aria-current={t.ticket_code === ticketMo || undefined}
+                      onClick={() => moTicket(t.ticket_code)}
+                      className={cn(
+                        'mx-2 flex cursor-pointer flex-col gap-1 rounded-(--radius-md) border-none bg-transparent px-2 py-2 text-left [font:inherit] text-inherit',
+                        'hover:bg-(--alpha-04) aria-[current]:bg-(--alpha-06) [outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring)',
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2 border-none border-current">
+                        <span className="font-semibold tabular-nums">{t.ticket_code}</span>
+                        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
+                      </span>
+                      <span className="flex min-w-0 items-center gap-2 border-none border-current">
+                        <span className="min-w-0 truncate text-muted-foreground">{t.ticket_type ?? 'Ticket'}</span>
+                        <ChipTT t={t} className="ml-auto shrink-0" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </TheGap>
+          {tMo ? (
+            <TheGap tieuDe={<span>{tMo.ticket_code}<span className="font-normal text-muted-foreground"> · {tMo.ticket_type ?? 'Ticket'}</span></span>} khit>
+              <div className="border-none border-current px-4 pt-3 pb-4">{choChiTiet(tMo.ticket_code)}</div>
+            </TheGap>
+          ) : (
+            <TheGap tieuDe="Ticket"><EmptyState size="sm" tieuDe="Chọn một ticket bên trái" /></TheGap>
+          )}
         </div>
       ) : (
         dsMay
@@ -252,12 +308,18 @@ export function HoSoKhach({
           onTruoc={iMo > 0 ? () => moTicket(thuTu[iMo - 1].ticket_code) : undefined}
           onSau={iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicket(thuTu[iMo + 1].ticket_code) : undefined}
         >
-        <div className={cn('mt-4 grid items-start gap-4 border-none border-current [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]', !(tab === 'ticket' && pa === 'ben' && tMo) && 'min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]')}>
+        <div className={cn('mt-4 grid items-start gap-4 border-none border-current [&_[data-slot=the-gap]]:shadow-(--shadow-100) [&_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--border),var(--shadow-100)]', !anCotKhach && 'min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]')}>
           {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
           <div
             data-module="khach"
-            className={cn('flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', tab === 'ticket' && pa === 'ben' && tMo && 'hidden')}
+            className={cn('flex flex-col gap-4 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden')}
           >
+            {tab === 'ticket' && pa === 'cot-phai' && tMo && (
+              // F · Cột phải theo ticket (Intercom "Details"): mở ticket → thuộc tính ticket lên đầu cột phải, thông tin khách dưới.
+              <TheGap tieuDe={`Ticket ${tMo.ticket_code}`} khit data-pa="cot-phai">
+                <div className="border-none border-current px-4 pt-3 pb-4">{chiTietPhu ?? <Skeleton className="h-24 w-full" />}</div>
+              </TheGap>
+            )}
             {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0).map((n) => (
               <NhomThuocTinh key={n.ma} n={n} />
             ))}
@@ -274,6 +336,17 @@ export function HoSoKhach({
         </div>
         </XemNhanh>
       </Tabs>
+      {pa === 'tom-tat' && (
+        // H · Thẻ tóm tắt + hộp thoại (Salesforce related list): bấm "Mở" ở thẻ → chi tiết trong hộp thoại lớn.
+        <Dialog open={tab === 'ticket' && !!tMo} onOpenChange={(v) => { if (!v) moTicket('') }}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[880px]">
+            <DialogHeader>
+              <DialogTitle>{tMo ? `${tMo.ticket_code} · ${tMo.ticket_type ?? 'Ticket'}` : 'Ticket'}</DialogTitle>
+            </DialogHeader>
+            <DialogBody>{tMo && choChiTiet(tMo.ticket_code)}</DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
       {process.env.NODE_ENV === 'development' && tab === 'ticket' && <ThanhPhuongAn ds={PA_CHI_TIET} hienTai={pa ?? 'hien-tai'} />}
     </TrangDuLieu>
   )
@@ -291,6 +364,7 @@ function TheMay({
   chiTiet,
   moTicket,
   demo,
+  tomTat = false,
 }: {
   n: NhomMay<Ticket>
   may: MayHoSo | undefined
@@ -299,6 +373,8 @@ function TheMay({
   chiTiet: { ma: string; node: ReactNode } | null
   moTicket: (ma?: string) => void
   demo: boolean
+  /** PROTOTYPE H: mỗi ticket = thẻ tóm tắt + nút Mở (hộp thoại), không gập/mở tại chỗ. */
+  tomTat?: boolean
 }) {
   // Mã máy NGẮN "CTS20" như bảng / thẻ ticket (CEO 30/11 "Tên ngắn") — tên đủ ở title.
   const ten = n.ten && (
@@ -372,7 +448,9 @@ function TheMay({
           <EmptyState size="sm" tieuDe="Chưa có ticket" />
         </div>
       ) : (
-        n.tickets.map((t, i) => (
+        tomTat ? (
+          n.tickets.map((t, i) => <TheTomTat key={t.ticket_code} t={t} cuoi={i === n.tickets.length - 1} mo={() => moTicket(t.ticket_code)} />)
+        ) : n.tickets.map((t, i) => (
           <DongTicket
             key={t.ticket_code}
             t={t}
@@ -443,6 +521,28 @@ function DongTicket({ t, mo, doiMo, chiTiet, cuoi, anMay, demo }: {
         </CollapsibleContent>
       </div>
     </Collapsible>
+  )
+}
+
+/** PROTOTYPE H (Salesforce related list): thẻ tóm tắt một ticket — đọc được việc chính không cần mở. */
+function TheTomTat({ t, cuoi, mo }: { t: Ticket; cuoi: boolean; mo: () => void }) {
+  return (
+    <div data-ticket={t.ticket_code} className={cn('flex flex-col gap-2 border-none border-current px-4 py-3', !cuoi && 'border-0 border-b border-solid border-(--border)')}>
+      <div className="flex min-w-0 items-center gap-2 border-none border-current">
+        <span className="font-semibold tabular-nums">{t.ticket_code}</span>
+        <span className="min-w-0 truncate text-muted-foreground">· {t.ticket_type ?? 'Ticket'}</span>
+        <ChipTT t={t} className="shrink-0" />
+        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
+      </div>
+      <PropertyList>
+        <PropertyRow nhan="Khách báo">{t.description && <span className="line-clamp-2">{t.description}</span>}</PropertyRow>
+        <PropertyRow nhan="Xử lý gần nhất">{t.last_note && <span className="line-clamp-2">{t.last_note}</span>}</PropertyRow>
+        <PropertyRow nhan="Người làm">{[t.cs_ten, t.ky_thuat_ten].filter(Boolean).join(' · ') || null}</PropertyRow>
+      </PropertyList>
+      <Button variant="outline" size="sm" className="self-start" onClick={mo}>
+        Mở chi tiết
+      </Button>
+    </div>
   )
 }
 
