@@ -27,7 +27,7 @@ export function Card({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="card"
       className={cn(
-        'rounded-(--radius-xl) border border-solid border-(--border) bg-(--card) p-4 text-(--card-foreground)',
+        'rounded-(--radius-xl) border border-solid border-(--border) bg-(--card) [--nen-mat:var(--card)] p-4 text-(--card-foreground)',
         className,
       )}
       {...props}

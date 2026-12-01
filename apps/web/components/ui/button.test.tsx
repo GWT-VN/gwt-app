@@ -26,7 +26,7 @@ test('outline: viền inset 1px --input; hover viền + nền theo bundle.css', 
   expect(c).toEqual(
     expect.arrayContaining([
       '[box-shadow:inset_0_0_0_1px_var(--input)]',
-      'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1px_var(--color-border-primary-outline-hover)]',
+      'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
       'focus-visible:-outline-offset-1',
       'disabled:not-data-loading:[box-shadow:inset_0_0_0_1px_var(--color-border-disabled)]',
       'disabled:not-data-loading:bg-transparent',

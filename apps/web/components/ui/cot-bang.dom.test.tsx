@@ -331,7 +331,7 @@ describe('cột ghim — cột khoá đứng đầu dính trái khi cuộn ngang
     for (const lop of oGhim.split(' ')) expect(td.classList.contains(lop)).toBe(true)
     // Lệch 36 chỉ khi bảng có cột ô chọn; nền = --background + màu trạng thái dòng (một lớp, đục).
     expect(oGhim).toContain('_&]:left-9')
-    expect(oGhim).toContain('bg-background!')
+    expect(oGhim).toContain('bg-(--nen-mat,var(--background))!')
     expect(oGhim).toContain('var(--nen-dong')
     // Không kẻ vạch dọc (CEO 26/11: bảng DS chỉ kẻ ngang).
     for (const l of [thGhim, oGhim]) expect(l).not.toContain('border-r')
@@ -347,12 +347,12 @@ describe('cột ghim — cột khoá đứng đầu dính trái khi cuộn ngang
     expect(CHON_BANG_GHIM.chon_oTh).toContain('z-30')
     expect(CHON_BANG_GHIM.chon_oTd).toContain('sticky')
     // Nền đục + màu trạng thái dòng ở MỌI khổ (không còn bỏ màu dòng từ md).
-    expect(CHON_BANG_GHIM.chon_oTd).toContain('bg-background!')
+    expect(CHON_BANG_GHIM.chon_oTd).toContain('bg-(--nen-mat,var(--background))!')
     expect(CHON_BANG_GHIM.chon_oTd).toContain('var(--nen-dong')
     expect(CHON_BANG_GHIM.chon_oTd).not.toContain('bg-none')
     expect(CHON_BANG_GHIM.chon_oTd).not.toContain('md:bg-transparent')
     // Kẻ ngang chạy tới ô chọn (không trong suốt ở lề).
-    expect(CHON_BANG_GHIM.chon_oTd).toContain('border-b-(--alpha-05)')
+    expect(CHON_BANG_GHIM.chon_oTd).toContain('border-b-(--border)')
     expect(CHON_BANG_GHIM.chon_oTd).not.toContain('border-b-transparent')
     // Ô chọn luôn hiện — không ẩn chờ rê.
     expect(CHON_BANG_GHIM.chon_oTd).not.toContain('*:opacity-0')

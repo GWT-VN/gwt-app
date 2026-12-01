@@ -650,3 +650,21 @@ Giữ y màu nguồn ChatGPT; 4 cặp dưới WCAG (danger chữ tối 3.52, vi�
    `node ds/sinh-token.mjs` → ghi đè `ds/tokens.css`.
 3. Chạy so khớp: `npm run test -- ds/sinh-token` (mỗi màu trong `tokens.json` có mặt đúng giá trị; `tokens.css` = đầu ra
    script).
+
+**Chờ đồng bộ lên artifact** (01/12, CEO: "Đưa bộ nền, thẻ, viền này vào DS" — duyệt trên hồ sơ khách qua ~20 vòng chỉnh):
+token bổ sung ở `ds/be-mat.css` (ngoài tokens.css sinh từ artifact) + style component. Khi đẩy lên artifact:
+- `tokens.css` (cả sáng + tối, cùng công thức): `--border: color-mix(in srgb, var(--alpha-06) 90%, transparent)` (trước
+  `--color-border` alpha-10 / tối alpha-12); `--input: color-mix(in srgb, var(--alpha-08) 90%, transparent)` (trước
+  `--color-border-primary-outline` alpha-16 / tối alpha-25); `--sidebar-border: var(--border)`.
+- `bundle.css`: `.pD-main` nền `var(--sidebar)` (trước background) + kẻ trên `--border`; `.pD-panel` nền `var(--sidebar)`
+  (trước background + lớp alpha-02), viền `--border`; `.ui-card` không bóng (giữ). Ô bảng dính (`.b-bang th`, cột ghim,
+  ô chọn) nền `var(--nen-mat, var(--background))` — `--nen-mat` = mặt đang chứa: `.pD-main` đặt `--sidebar`, `.ui-card`
+  đặt `--card`; kẻ bảng (th trên/dưới alpha-08, td dưới + vạch cột alpha-05) → `--border`.
+- Ô nhập / ô chọn / nút outline (học Airbnb DLS, đo CSS 01/12: thường 1px #DDDDDD, rê 1,5px #222222, focus 2px #222222):
+  `.ui-input`, `.ui-select-trigger`, `.ui-input-affix`, `.ui-btn[data-variant="outline"]` — rê `inset 0 0 0 1.5px
+  var(--foreground)`, focus (ô nhập / khung affix) `inset 0 0 0 2px var(--foreground)`; lỗi / tắt giữ như cũ.
+- README dự án: mục "Nền · thẻ · viền" ghi các số trên; preview Card / Input / Table chụp lại (so khớp sẽ báo lệch màu kẻ
+  + nền ô dính tới khi preview đổi).
+Phía app (không thuộc artifact): lớp bọc màn cũ `[data-man-cu]` và DsRoot của `ManV2` trong suốt để thấy nền `--sidebar`;
+khoảng giữa thẻ hồ sơ khách 12; kẻ mờ dưới dải tab hồ sơ khách (`Separator`). Đệm trong thẻ GIỮ gốc (16 / đầu thẻ 48 —
+CEO thử 24/20/18 rồi chốt bội số 4).

@@ -477,7 +477,7 @@ describe('vẻ bảng thường (.ui-table)', () => {
     expect(t.querySelector('tbody tr')!.className).toContain('--color-background-primary-outline-hover')
     // Mặc định: vẻ dữ liệu như cũ.
     expect(d.getAttribute('data-variant')).toBe('du-lieu')
-    expect(d.querySelector('th')!.className).toContain('bg-background')
+    expect(d.querySelector('th')!.className).toContain('bg-(--nen-mat,var(--background))')
     expect(d.querySelector('td')!.className).toContain('h-(--control-size-2xl)')
   })
 })

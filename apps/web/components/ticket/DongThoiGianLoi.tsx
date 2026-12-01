@@ -366,7 +366,7 @@ export function DongThoiGianLoi({
                     className={cn(
                       timelineBody,
                       'm-0 flex list-none flex-col gap-3 whitespace-normal',
-                      '[&>li+li]:border-0 [&>li+li]:border-t [&>li+li]:border-solid [&>li+li]:border-(--alpha-08) [&>li+li]:pt-3',
+                      '[&>li+li]:border-0 [&>li+li]:border-t [&>li+li]:border-solid [&>li+li]:border-(--border) [&>li+li]:pt-3',
                     )}
                     aria-label={`Mốc trao đổi lần ${l.so}`}
                   >

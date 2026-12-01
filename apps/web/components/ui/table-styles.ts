@@ -32,8 +32,8 @@ export const tableWrapLuoi = cn(
   tableWrapVien,
   // Vạch cột alpha-05 = kẻ ngang dòng (CEO 27/11 "border cột mờ thêm"; trước 08). Không vạch giữa cột ô chọn và cột
   // đầu (CEO 27/11, học Twenty) — ô chứa ô tick bỏ qua.
-  '[&_th:not(:last-child):not(:has(>input[type=checkbox],>[role=checkbox]))]:[border-right:1px_solid_var(--alpha-05)]!',
-  '[&_td:not(:last-child):not(:has(>input[type=checkbox],>[role=checkbox]))]:[border-right:1px_solid_var(--alpha-05)]!',
+  '[&_th:not(:last-child):not(:has(>input[type=checkbox],>[role=checkbox]))]:[border-right:1px_solid_var(--border)]!',
+  '[&_td:not(:last-child):not(:has(>input[type=checkbox],>[role=checkbox]))]:[border-right:1px_solid_var(--border)]!',
   '[&_th]:[border-top-style:none]! [&_tbody>tr:last-child>td]:[border-bottom-style:none]!',
   // Ô tick cách viền trái = khoảng trên/dưới: (44 − 18) / 2 = 13 (CEO 27/11 "padding đều trên dưới bên trái"; bảng dòng giữ 8).
   'md:[&_:is(th,td):has(>input[type=checkbox],>[role=checkbox])]:pl-[13px]!',
@@ -67,8 +67,8 @@ export const oTick =
  * (`**:`): nút tiêu đề bị preflight đặt `text-transform: none`.
  */
 export const th = cn(
-  'sticky top-0 z-2 h-(--control-size-2xl) bg-background',
-  'border-0 border-y [border-style:solid_none] border-current border-y-(--alpha-08)',
+  'sticky top-0 z-2 h-(--control-size-2xl) bg-(--nen-mat,var(--background))',
+  'border-0 border-y [border-style:solid_none] border-current border-y-(--border)',
   'text-left align-middle text-[12px] leading-[18px] font-semibold text-(--color-text-tertiary) whitespace-nowrap',
   'uppercase **:uppercase tracking-wide',
   '[&:not(:has(input[type=checkbox],[role=checkbox]))]:px-5',
@@ -83,7 +83,7 @@ export const td = cn(
   'h-(--control-size-2xl) max-w-[280px] align-middle whitespace-nowrap',
   // Đệm ngang 20 (khuôn F — thẳng chữ tiêu đề, xem `th`). Trừ cột ô chọn.
   '[&:not(:has(input[type=checkbox],[role=checkbox]))]:px-5',
-  'border-0 border-b [border-style:none_none_solid] border-current border-b-(--alpha-05)',
+  'border-0 border-b [border-style:none_none_solid] border-current border-b-(--border)',
   'in-data-[layout=fixed]:max-w-none in-data-[layout=fixed]:overflow-hidden',
   // `.b-bang-c tbody .ui-badge`: badge trong ô cao 22 (= avatar) → mọi phần tử trong dòng thẳng hàng.
   'in-data-[layout=fixed]:[&_[data-slot=badge]]:h-(--control-size-3xs)',
@@ -251,7 +251,7 @@ export const anChoReO =
  * Mép phải: KHÔNG kẻ vạch dọc — CEO 26/11 "bỏ mấy cái line lẫn từ Twenty, giữ UI như cũ" (bảng DS chỉ kẻ ngang).
  */
 const ghimTrai = 'sticky left-0 [table:has(>thead>tr>th:first-child>input[type=checkbox])_&]:left-9'
-const nenDuc = 'bg-background! bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent))]!'
+const nenDuc = 'bg-(--nen-mat,var(--background))! bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent))]!'
 export const thGhim = ghimTrai
 export const oGhim = cn(ghimTrai, 'z-1', nenDuc)
 

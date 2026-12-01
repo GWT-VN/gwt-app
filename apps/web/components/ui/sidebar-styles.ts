@@ -62,12 +62,13 @@ export const nutTaiKhoan = [
 export const taiKhoanPhu = 'truncate text-[12px] leading-[18px] font-normal text-muted-foreground'
 
 /**
- * `.pD-panel`: 288, cách đỉnh 8, nền background + lớp alpha-02, viền trên/trái alpha-06 · phải alpha-08 · dưới không,
+ * `.pD-panel`: 288, cách đỉnh 8, nền `--sidebar` (CEO 01/12: panel + nội dung liền một mặt; trước background + lớp alpha-02),
+ * viền `--border` trên/trái/phải · dưới không,
  * bo trên-trái xl, bóng 0 0 8 alpha-05. ≤767: rộng min(288, 100vw − 52 − 24), sát đỉnh, chỉ viền trái, không bo.
  */
 export const panel = [
-  'flex min-h-0 w-72 shrink-0 flex-col mt-2 bg-background bg-[image:linear-gradient(var(--alpha-02),var(--alpha-02))]',
-  'border-solid [border-width:1px_1px_0_1px] [border-color:var(--alpha-06)_var(--alpha-08)_transparent_var(--alpha-06)]',
+  'flex min-h-0 w-72 shrink-0 flex-col mt-2 bg-(--sidebar)',
+  'border-solid [border-width:1px_1px_0_1px] [border-color:var(--border)_var(--border)_transparent_var(--border)]',
   'rounded-tl-xl [box-shadow:0_0_8px_var(--alpha-05)]',
   'max-[767px]:w-[min(288px,calc(100vw-52px-24px))] max-[767px]:mt-0 max-[767px]:[border-width:0_0_0_1px] max-[767px]:rounded-none',
 ].join(' ')
@@ -122,12 +123,13 @@ export const xemThem = [
 ].join(' ')
 
 /**
- * `.pD-main`: vùng nội dung nền background, cách đỉnh 8, kẻ trên alpha-08 + bóng mờ lên trên. ≤767: sát đỉnh, không kẻ,
+ * `.pD-main`: vùng nội dung nền `--sidebar` (CEO 01/12 "nền bằng tông sidebar để thẻ nổi lên"; `--nen-mat` theo), cách
+ * đỉnh 8, kẻ trên `--border` + bóng mờ lên trên. ≤767: sát đỉnh, không kẻ,
  * không bóng. Viền một cạnh: tắt viền chung rồi khai riêng cạnh trên (luật NGUON).
  */
 export const main = [
-  'relative mt-2 flex min-h-0 min-w-0 flex-col overflow-hidden bg-background border-none border-current',
-  '[border-top-style:solid] [border-top-width:1px] [border-top-color:var(--alpha-08)] [box-shadow:0_-4px_8px_-4px_var(--alpha-05)]',
+  'relative mt-2 flex min-h-0 min-w-0 flex-col overflow-hidden bg-(--sidebar) [--nen-mat:var(--sidebar)] border-none border-current',
+  '[border-top-style:solid] [border-top-width:1px] [border-top-color:var(--border)] [box-shadow:0_-4px_8px_-4px_var(--alpha-05)]',
   'max-[767px]:mt-0 max-[767px]:[border-top-width:0] max-[767px]:[box-shadow:none]',
 ].join(' ')
 

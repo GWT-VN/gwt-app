@@ -32,55 +32,11 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   const dsKhu: Khu[] = khu.map((k) => ({ id: k.id, ten: k.ten, icon: ICON_KHU[k.id], mau: k.mau, sapCo: k.sapCo, day: k.day }))
   const k = khu.find((x) => x.id === chon)
 
-  // THỬ (CEO 01/12 "cho màu nền bằng tông với màu ở sidebar để mọi thẻ đều được nổi lên"): vùng nội dung `.pD-main` phủ
-  // đúng lớp alpha-02 của panel menu (`.pD-panel`) → panel + nội dung liền một mặt, thẻ nền card trắng nổi lên — như bản cũ
-  // (trang bg-slate-50, thẻ bg-white rounded-xl border). Hai lớp bọc trang — `[data-man-cu]` (globals.css, nền trắng, không
-  // nằm trong @layer nên ghi đè bằng style) và DsRoot của ManV2 (bg-background) — để trong suốt, không thì phủ trắng lại.
-  // CEO 01/12 lượt sau "bỏ border, chỉ có màu nền trắng ở thẻ; các loại bảng thì bỏ nền": thẻ (Card / TheGap) viền trong suốt
-  // (giữ 1px, không xô bố cục); ô bảng nền đục `bg-background` (tiêu đề dính, cột ghim, ô chọn) phủ thêm lớp alpha-02 dưới
-  // màu dòng (`--nen-dong`) → cùng tông nền trang mà vẫn đục khi cuộn ngang. Chưa sửa DS — chốt thì đưa vào DS.
-  // CEO 01/12 "cho màu nền xám sáng hơn": lớp phủ `--nen-trang` = nửa alpha-02 (1%, DS chưa có token nhạt hơn alpha-02) cho
-  // CẢ panel menu lẫn nội dung — hai bên vẫn liền một mặt.
-  // CEO 01/12 "cho thêm shadow để nổi khối subtle": thẻ (Card / TheGap / ô số liệu) bóng token --shadow-100 + --shadow-200
-  // (bóng mép sát + bóng rơi nhẹ, không viền) — thay bóng thử riêng ở HoSoKhach (chỉ --shadow-100, gần như không thấy).
+  // Bộ nền · thẻ · viền CEO 01/12 đã vào DS (ds/be-mat.css + sidebar/card/table/control styles). Ở khung chỉ còn: lớp bọc
+  // màn cũ `[data-man-cu]` để trong suốt (globals.css tô nền trắng, không nằm trong @layer nên ghi đè bằng style) — không thì
+  // nó phủ trắng lên nền `--sidebar` của vùng nội dung.
   return (
-    <DsRoot
-      theme={theme}
-      className={[
-        // CEO 01/12 sau đó "đậm hơn 5%" (--alpha-05) → "nhiều quá, nhạt hơn 3%": phủ xám 2% = token --alpha-02 (≈#FAFAFA,
-        // đúng lớp phủ gốc của panel menu DS).
-        'h-dvh [--nen-trang:var(--alpha-02)] [--vien-the:color-mix(in_srgb,var(--alpha-06)_90%,transparent)]',
-        '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:bg-[image:linear-gradient(var(--nen-trang),var(--nen-trang))] [&_[data-slot=khung-main]_[data-ds=v2]]:bg-transparent',
-        // + "thêm border subtle": tô màu mờ (--alpha-06 × 90%, nhạt hơn viền thẻ DS 0.1) lên CHÍNH viền 1px của thẻ. KHÔNG vẽ bằng
-        // bóng inset: viền trong suốt để nền trắng tràn dưới nó → vệt trắng 1px ngoài kẻ + góc bo kẻ (11) lệch góc thẻ (12) —
-        // CEO 01/12 "border đang hơi kì lạ". Màu để ở biến `--vien-the` — kẻ dưới dải tab hồ sơ khách dùng chung (CEO 01/12).
-        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:[border-color:var(--vien-the)]',
-        // + "các đường line gray cho mờ đi 10%" → CEO 01/12 "lấy màu border thẻ … dùng cho các thứ liên quan đến border và đường
-        // line luôn": MỌI kẻ trang trí = `--vien-the` — token --border (vạch ngăn, kẻ trong thẻ, dưới tab, khung mốc lần lỗi; đặt ở
-        // khung nội dung VÀ DsRoot lồng của màn vì ManV2 khai lại token), kẻ bảng + kẻ giữa mốc lần lỗi (viết thẳng token alpha),
-        // kẻ khung app (đỉnh vùng nội dung, viền panel menu); CEO 01/12 "đổi theo luôn": cả viền ô nhập / ô chọn / nút outline
-        // (token --input). Rê / focus / lỗi giữ màu riêng (--ctl-hover, ring, --ctl-invalid) — vẫn thấy rõ khi tương tác.
-        // + "cho đậm thêm 2% đối với các loại button viền nút": --input = alpha-08 × 90% (7,2%) — đậm hơn kẻ trang trí (5,4%) ~2 điểm.
-        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--border:var(--vien-the)] [&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--input:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
-        // + "làm trạng thái hover rõ ràng hơn, stroke 1,5 hoặc 2px" → "border dày nhưng màu vẫn phải đậm… check airbnb": rê ô
-        // nhập / ô chọn / nút outline → kẻ inset 1,5px MÀU CHỮ CHÍNH (--foreground). Đo CSS Airbnb DLS 01/12: thường inset 1px
-        // #DDDDDD, rê inset 1,5px --palette-border-secondary-hover = #222222 (= màu chữ chính), focus inset 2px #222222.
-        // Không đè focus / lỗi / tắt (thứ tự ưu tiên DS).
-        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger],[data-slot=button][data-variant=outline]):hover:not(:disabled,[aria-disabled=true],:focus-visible,[aria-invalid=true])]:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
-        // + CEO 01/12 "làm luôn" (focus như Airbnb): ô nhập / ô chọn đang focus → kẻ inset 2px màu chữ chính. Nút giữ vòng focus
-        // (outline ring) của DS. Lỗi vẫn thắng (ô aria-invalid giữ kẻ đỏ).
-        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger]):focus-visible:not([aria-invalid=true])]:[box-shadow:inset_0_0_0_2px_var(--foreground)]',
-        '[&_[data-slot=khung-main]_:is(table_th,table_td,li[class*=border-current])]:[border-color:var(--vien-the)]',
-        '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:[border-color:var(--vien-the)]',
-        '[&_[data-slot=khung-trai]]:[--sidebar-border:var(--vien-the)]', // vạch dọc mục con của menu
-        // + "thử bỏ luôn shadow": thẻ chỉ còn kẻ viền mờ (bỏ --shadow-100/200, kể cả bóng thử riêng ở HoSoKhach — `!` đè).
-        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:shadow-none!',
-        // Ô số liệu (stat-card) không có viền thật — HoSoKhach vẽ viền bằng bóng inset → giữ cách đó, chỉ đổi màu cho cùng mức.
-        '[&_[data-slot=khung-main]_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--vien-the)]!',
-        // Đệm trong thẻ: CEO 01/12 thử 24 → 20 → 18 rồi chốt "về bội số của 4" = giữ đệm gốc DS (16 / đầu thẻ 48) — không ghi đè.
-        '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--nen-trang),var(--nen-trang))]!',
-      ].join(' ')}
-    >
+    <DsRoot theme={theme} className="h-dvh">
       <KhungApp
         khu={dsKhu}
         khuDangChon={chon}

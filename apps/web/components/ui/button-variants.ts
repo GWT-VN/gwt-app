@@ -62,7 +62,7 @@ export const buttonVariants = cva(
         outline: [
           'bg-transparent text-foreground [box-shadow:inset_0_0_0_1px_var(--input)]',
           'not-disabled:not-aria-disabled:hover:bg-(--color-background-primary-outline-hover) not-disabled:not-aria-disabled:hover:text-accent-foreground',
-          'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1px_var(--color-border-primary-outline-hover)]',
+          'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]', // CEO 01/12: rê 1,5px màu chữ chính (Airbnb)
           'not-disabled:not-aria-disabled:active:bg-(--color-background-primary-outline-active)',
           'focus-visible:-outline-offset-1',
           'disabled:not-data-loading:bg-transparent',

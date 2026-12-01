@@ -23,7 +23,7 @@ export function useThemeMay(): 'light' | 'dark' {
  */
 export function ManV2({ children }: { children: ReactNode }) {
   return (
-    <DsRoot theme={useThemeMay()} className="flex-1">
+    <DsRoot theme={useThemeMay()} className="flex-1 bg-transparent"> {/* trong suốt: nền là `--sidebar` của vùng nội dung khung (CEO 01/12) */}
       {children}
       <Toaster />
     </DsRoot>
