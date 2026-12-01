@@ -55,12 +55,14 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         // bóng inset: viền trong suốt để nền trắng tràn dưới nó → vệt trắng 1px ngoài kẻ + góc bo kẻ (11) lệch góc thẻ (12) —
         // CEO 01/12 "border đang hơi kì lạ". Màu để ở biến `--vien-the` — kẻ dưới dải tab hồ sơ khách dùng chung (CEO 01/12).
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:[border-color:var(--vien-the)]',
-        // + "các đường line gray cho mờ đi 10%": kẻ --border (vạch ngăn, kẻ trong thẻ, dưới tab) và kẻ viền thẻ còn 90% độ đậm.
-        // Đặt lại ở khung nội dung VÀ ở DsRoot lồng của màn (ManV2 khai lại token --border).
-        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2])]:[--border:color-mix(in_srgb,var(--color-border)_90%,transparent)]',
-        // Kẻ bảng (tiêu đề alpha-08, dòng alpha-05) và kẻ giữa các mốc lần lỗi (li alpha-08) viết thẳng token alpha → hạ riêng.
-        '[&_[data-slot=khung-main]_:is(table_th,li[class*=border-current])]:[border-color:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
-        '[&_[data-slot=khung-main]_table_td]:[border-color:color-mix(in_srgb,var(--alpha-05)_90%,transparent)]',
+        // + "các đường line gray cho mờ đi 10%" → CEO 01/12 "lấy màu border thẻ … dùng cho các thứ liên quan đến border và đường
+        // line luôn": MỌI kẻ trang trí = `--vien-the` — token --border (vạch ngăn, kẻ trong thẻ, dưới tab, khung mốc lần lỗi; đặt ở
+        // khung nội dung VÀ DsRoot lồng của màn vì ManV2 khai lại token), kẻ bảng + kẻ giữa mốc lần lỗi (viết thẳng token alpha),
+        // kẻ khung app (đỉnh vùng nội dung, viền panel menu). KHÔNG đổi viền ô nhập / nút (ring alpha-16): đó là ranh giới bấm được.
+        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--border:var(--vien-the)]',
+        '[&_[data-slot=khung-main]_:is(table_th,table_td,li[class*=border-current])]:[border-color:var(--vien-the)]',
+        '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:[border-color:var(--vien-the)]',
+        '[&_[data-slot=khung-trai]]:[--sidebar-border:var(--vien-the)]', // vạch dọc mục con của menu
         // + "thử bỏ luôn shadow": thẻ chỉ còn kẻ viền mờ (bỏ --shadow-100/200, kể cả bóng thử riêng ở HoSoKhach — `!` đè).
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:shadow-none!',
         // Ô số liệu (stat-card) không có viền thật — HoSoKhach vẽ viền bằng bóng inset → giữ cách đó, chỉ đổi màu cho cùng mức.
