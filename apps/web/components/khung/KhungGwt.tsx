@@ -77,6 +77,12 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=the-gap])]:shadow-none!',
         // Ô số liệu (stat-card) không có viền thật — HoSoKhach vẽ viền bằng bóng inset → giữ cách đó, chỉ đổi màu cho cùng mức.
         '[&_[data-slot=khung-main]_[data-slot=stat-card]]:[box-shadow:inset_0_0_0_1px_var(--vien-the)]!',
+        // + CEO 01/12 "chỉnh padding tổng thể của các thẻ thành tầm 24px": thẻ (Card, ô số liệu) đệm 24; TheGap + khối trong thẻ
+        // ở hồ sơ khách (viết px-4 / mx-4 thẳng) → 24 hai bên, thân thẻ đệm dưới 24, đầu thẻ cao 64 (chữ cách đỉnh ~22).
+        '[&_[data-slot=khung-main]_:is([data-slot=card],[data-slot=stat-card])]:p-6',
+        '[&_[data-slot=khung-main]_[data-slot=the-gap]_[class~=px-4]]:px-6 [&_[data-slot=khung-main]_[data-slot=the-gap]_[class~=mx-4]]:mx-6',
+        '[&_[data-slot=khung-main]_[data-slot=the-gap]>div:first-child]:min-h-16',
+        '[&_[data-slot=khung-main]_[data-slot=the-gap]_[class~=px-4][class~=pb-4]]:pb-6 [&_[data-slot=khung-main]_[data-slot=the-gap]_[class~=px-4][class~=pt-3]]:pt-4',
         '[&_[data-slot=khung-main]_table_[class*=bg-background]]:bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent)),linear-gradient(var(--nen-trang),var(--nen-trang))]!',
       ].join(' ')}
     >
