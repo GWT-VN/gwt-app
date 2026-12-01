@@ -67,6 +67,9 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         // #DDDDDD, rê inset 1,5px --palette-border-secondary-hover = #222222 (= màu chữ chính), focus inset 2px #222222.
         // Không đè focus / lỗi / tắt (thứ tự ưu tiên DS).
         '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger],[data-slot=button][data-variant=outline]):hover:not(:disabled,[aria-disabled=true],:focus-visible,[aria-invalid=true])]:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
+        // + CEO 01/12 "làm luôn" (focus như Airbnb): ô nhập / ô chọn đang focus → kẻ inset 2px màu chữ chính. Nút giữ vòng focus
+        // (outline ring) của DS. Lỗi vẫn thắng (ô aria-invalid giữ kẻ đỏ).
+        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger]):focus-visible:not([aria-invalid=true])]:[box-shadow:inset_0_0_0_2px_var(--foreground)]',
         '[&_[data-slot=khung-main]_:is(table_th,table_td,li[class*=border-current])]:[border-color:var(--vien-the)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:[border-color:var(--vien-the)]',
         '[&_[data-slot=khung-trai]]:[--sidebar-border:var(--vien-the)]', // vạch dọc mục con của menu
