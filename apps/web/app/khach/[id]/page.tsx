@@ -78,7 +78,7 @@ export default async function CustomerPage({
     ? sp.ticket
     : sp.tab === 'ticket' && sp.ticket === undefined && sp.variant !== 'vao' && sp.variant !== 'ben' && sp.variant !== 'tom-tat' ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
   // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `?variant=` đổi cách hiện chi tiết ticket.
-  const BO = { tab: 'tab', ben: 'tab', 'tom-tat': 'tab', 'hop-thu': 'thuoc-tinh', 'cot-phai': 'chinh', dong: 'dong', 'toi-gian': 'toi-gian' } as const
+  const BO = { tab: 'tab', ben: 'tab', 'tom-tat': 'tab', 'hop-thu': 'thuoc-tinh', 'cot-phai': 'chinh', dong: 'dong', 'toi-gian': 'toi-gian', 'moi-nhat': 'moi-nhat', 'viec-tiep': 'viec-tiep', 'van-ban': 'van-ban' } as const
   const bo = sp.variant && sp.variant in BO ? BO[sp.variant as keyof typeof BO] : undefined
   return (
     <ManV2>

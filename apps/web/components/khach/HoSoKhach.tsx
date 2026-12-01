@@ -50,6 +50,10 @@ const PA_CHI_TIET = [
   { ma: 'cot-phai', ten: 'Cột phải theo ticket (Intercom)' },
   { ma: 'dong', ten: 'Một dòng hoạt động (Attio/HubSpot)' },
   { ma: 'tom-tat', ten: 'Thẻ tóm tắt + hộp thoại (Salesforce)' },
+  // Lần 4 (CEO 01/12 "thêm vài option tối giản"):
+  { ma: 'moi-nhat', ten: 'Tối giản · chỉ lần mới nhất' },
+  { ma: 'viec-tiep', ten: 'Tối giản · chỉ việc phải làm tiếp' },
+  { ma: 'van-ban', ten: 'Tối giản · các lần viết thành chữ' },
 ]
 import { timelineList } from '@/components/ui/detail-styles'
 import { TimelineDay, TimelineItem } from '@/components/ui/timeline'

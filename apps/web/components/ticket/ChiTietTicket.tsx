@@ -16,7 +16,8 @@ import { dongMayCuaTicket, danhMucLoi } from '@/app/ticket/loi-actions'
 import { docAnToan, THIEU_DANH_MUC, THIEU_DONG_MAY } from '@/lib/loi/anToan'
 import { listLanLoi } from '@/app/ticket/lan-loi-actions'
 import { docMoc, listLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
-import { lucMoc, lyDoChuaDong, VAI_MOC } from '@/lib/loi/moc'
+import { lanMoiTruoc, lucMoc, lyDoChuaDong, mocCuaLan, VAI_MOC, viecMo } from '@/lib/loi/moc'
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { ChatCircleDots, NotePencil, Receipt, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import { LanLoiThat } from '@/app/ticket/_danh-sach/the-tab'
@@ -49,7 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
  * 1 trang KH có đầy đủ các tab liên quan"). `trongKhach`: bỏ nút quay lại, khách/SĐT/tỉnh (cột phải trang KH đã có) và
  * "Máy & khách đã lỗi gì trước" (tab Ticket đã liệt kê mọi ticket theo máy).
  */
-export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' | 'chinh' | 'phu' | 'thuoc-tinh' | 'dong' | 'toi-gian' }) {
+export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' | 'chinh' | 'phu' | 'thuoc-tinh' | 'dong' | 'toi-gian' | 'moi-nhat' | 'viec-tiep' | 'van-ban' }) {
   const md = cskhNguon() === 'md'
   const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: mocMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
     getTicket(ma), groupsOfTicket(ma), listTicketNotes(ma), listStaff(), listTicketItems(ma),
@@ -265,6 +266,90 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
       {lichKT}
     </div>
   )
+  // PROTOTYPE J–L (CEO 01/12 lần 4 "thêm vài option tối giản"): lần lỗi rút về CHỮ, ô sửa / ghi thêm gập dưới.
+  // Mỗi lần gom: khách báo (mốc khách mới nhất) · xử lý (mốc CSKH/KT mới nhất) · việc tiếp còn mở. Mới → cũ.
+  const coMoc = md && mocMd?.ok && mocMd.lan.length ? mocMd : null
+  const tomLan = coMoc
+    ? lanMoiTruoc(coMoc.lan).map((l) => {
+        const m = mocCuaLan(coMoc.moc, l.so)
+        return {
+          so: l.so,
+          ngay: lanMd.find((x) => x.report_no === l.so)?.reported_on ?? m[0]?.luc ?? null,
+          khach: m.filter((x) => x.vai === 'khach').at(-1)?.noiDung ?? null,
+          xuLy: m.filter((x) => x.vai !== 'khach').at(-1)?.noiDung ?? null,
+          viec: viecMo(coMoc.moc).filter((x) => x.lan === l.so).map((x) => x.noiDung).join(' · ') || null,
+        }
+      })
+    : [
+        ...lanLoi.map((l) => ({ so: l.lan, ngay: l.ngay ?? l.created_at, khach: l.mo_ta, xuLy: l.xu_ly, viec: null })).reverse(),
+        { so: 1, ngay: them.ngay_bao ?? t.created_at, khach: t.description, xuLy: t.last_note, viec: null },
+      ]
+  const suaLan = (nhan: string) => (
+    <Accordion type="multiple">
+      <AccordionItem value="lan-loi">
+        <AccordionTrigger>{nhan}</AccordionTrigger>
+        <AccordionContent>{lanLoiNoiDung}</AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  )
+  const nhanLan = (l: (typeof tomLan)[number]) => `Lần ${l.so}${l.ngay ? ` · ${vnDate(l.ngay)}` : ''}`
+  // J: chỉ lần mới nhất, 3 dòng chữ.
+  if (bo === 'moi-nhat') {
+    const l = tomLan[0]
+    return (
+      <div className="flex min-w-0 flex-col gap-3 border-none border-current" data-ticket-chi-tiet={t.ticket_code}>
+        <p className="m-0 ds-text-xs text-muted-foreground tabular-nums">{nhanLan(l)}</p>
+        <PropertyList>
+          <PropertyRow nhan="Khách báo">{l.khach}</PropertyRow>
+          <PropertyRow nhan="Đã xử lý">{l.xuLy}</PropertyRow>
+          {l.viec && <PropertyRow nhan="Việc tiếp">{l.viec}</PropertyRow>}
+        </PropertyList>
+        {suaLan(tomLan.length > 1 ? `Xem cả ${tomLan.length} lần · ghi thêm` : 'Ghi thêm / sửa')}
+      </div>
+    )
+  }
+  // K: chỉ việc phải làm tiếp — hết việc thì nói đóng được.
+  if (bo === 'viec-tiep') {
+    const mo = coMoc ? viecMo(coMoc.moc) : []
+    const lyDo = coMoc ? lyDoChuaDong(coMoc.lan, coMoc.moc) : null
+    return (
+      <div className="flex min-w-0 flex-col gap-3 border-none border-current" data-ticket-chi-tiet={t.ticket_code}>
+        {mo.length ? (
+          <ItemGroup className="gap-2">
+            {mo.map((x) => (
+              <Item key={x.id} size="sm" variant="outline">
+                <ItemContent>
+                  <ItemTitle>{x.noiDung}</ItemTitle>
+                  <ItemDescription>Việc tiếp · Lần {x.lan}{x.nguoi ? ` · ${x.nguoi}` : ''}</ItemDescription>
+                </ItemContent>
+              </Item>
+            ))}
+          </ItemGroup>
+        ) : (
+          <p className="m-0 ds-text-sm text-muted-foreground">
+            {!coMoc ? `Xử lý gần nhất: ${tomLan[0].xuLy ?? 'chưa ghi'}` : lyDo ? `Không có việc tiếp. ${lyDo}` : 'Không còn việc tiếp — các lần lỗi đã xử lý.'}
+          </p>
+        )}
+        {coMoc && ttDs && quyen.sua && goiYDong(coMoc.lan, lyDo, t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
+        {suaLan(`Các lần lỗi · ${soLan}`)}
+      </div>
+    )
+  }
+  // L: mọi lần viết thành chữ thường, không thẻ.
+  if (bo === 'van-ban')
+    return (
+      <div className="flex min-w-0 flex-col gap-4 border-none border-current" data-ticket-chi-tiet={t.ticket_code}>
+        {tomLan.map((l) => (
+          <section key={l.so} className="flex flex-col gap-1 border-none border-current" aria-label={`Lần ${l.so}`}>
+            <p className="m-0 ds-text-xs text-muted-foreground tabular-nums">{nhanLan(l)}</p>
+            <p className="m-0 ds-text-sm whitespace-pre-line"><span className="font-medium">Khách:</span> {l.khach ?? '—'}</p>
+            <p className="m-0 ds-text-sm whitespace-pre-line"><span className="font-medium">Xử lý:</span> {l.xuLy ?? 'chưa ghi'}</p>
+            {l.viec && <p className="m-0 ds-text-sm text-muted-foreground">Việc tiếp: {l.viec}</p>}
+          </section>
+        ))}
+        {suaLan('Ghi thêm / sửa')}
+      </div>
+    )
   // PROTOTYPE I (CEO 01/12 lần 3 "quá nhiều thông tin"): mở ticket CHỈ thấy các lần lỗi — thêm phần nào theo comment.
   if (bo === 'toi-gian') return <div data-ticket-chi-tiet={t.ticket_code}>{lanLoiNoiDung}</div>
   if (bo === 'chinh') return <div data-ticket-chi-tiet={t.ticket_code}>{chinh}</div>
