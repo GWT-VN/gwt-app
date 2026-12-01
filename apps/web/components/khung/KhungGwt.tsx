@@ -32,8 +32,10 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   const dsKhu: Khu[] = khu.map((k) => ({ id: k.id, ten: k.ten, icon: ICON_KHU[k.id], mau: k.mau, sapCo: k.sapCo, day: k.day }))
   const k = khu.find((x) => x.id === chon)
 
+  // THỬ (CEO 01/12 "cho màu nền bằng tông với màu ở sidebar để mọi thẻ đều được nổi lên"): vùng nội dung `.pD-main` nền
+  // muted như thanh trái (bỏ kẻ trên + bóng) → thẻ nền card nổi lên. Ghi đè ở khung app, chưa sửa DS — chốt thì đưa vào DS.
   return (
-    <DsRoot theme={theme} className="h-dvh">
+    <DsRoot theme={theme} className="h-dvh [&_[data-slot=khung-main]]:bg-muted [&_[data-slot=khung-main]]:[border-top-width:0] [&_[data-slot=khung-main]]:[box-shadow:none]">
       <KhungApp
         khu={dsKhu}
         khuDangChon={chon}
