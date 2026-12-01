@@ -62,9 +62,11 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         // (token --input). Rê / focus / lỗi giữ màu riêng (--ctl-hover, ring, --ctl-invalid) — vẫn thấy rõ khi tương tác.
         // + "cho đậm thêm 2% đối với các loại button viền nút": --input = alpha-08 × 90% (7,2%) — đậm hơn kẻ trang trí (5,4%) ~2 điểm.
         '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--border:var(--vien-the)] [&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--input:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
-        // + "làm trạng thái hover rõ ràng hơn, stroke 1,5 hoặc 2px": rê ô nhập / ô chọn / nút outline → kẻ 1,5px màu rê sẵn có
-        // (--ctl-hover alpha-25; nút outline --color-border-primary-outline-hover). Không đè focus / lỗi / tắt (thứ tự ưu tiên DS).
-        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger],[data-slot=button][data-variant=outline]):hover:not(:disabled,[aria-disabled=true],:focus-visible,[aria-invalid=true])]:[box-shadow:inset_0_0_0_1.5px_var(--ctl-hover,var(--color-border-primary-outline-hover))]',
+        // + "làm trạng thái hover rõ ràng hơn, stroke 1,5 hoặc 2px" → "border dày nhưng màu vẫn phải đậm… check airbnb": rê ô
+        // nhập / ô chọn / nút outline → kẻ inset 1,5px MÀU CHỮ CHÍNH (--foreground). Đo CSS Airbnb DLS 01/12: thường inset 1px
+        // #DDDDDD, rê inset 1,5px --palette-border-secondary-hover = #222222 (= màu chữ chính), focus inset 2px #222222.
+        // Không đè focus / lỗi / tắt (thứ tự ưu tiên DS).
+        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger],[data-slot=button][data-variant=outline]):hover:not(:disabled,[aria-disabled=true],:focus-visible,[aria-invalid=true])]:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
         '[&_[data-slot=khung-main]_:is(table_th,table_td,li[class*=border-current])]:[border-color:var(--vien-the)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:[border-color:var(--vien-the)]',
         '[&_[data-slot=khung-trai]]:[--sidebar-border:var(--vien-the)]', // vạch dọc mục con của menu
