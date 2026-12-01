@@ -44,6 +44,7 @@ const PA_CHI_TIET = [
   { ma: 'tab', ten: 'Mở tại chỗ · tab con' },
   { ma: 'vao', ten: 'Vào hẳn ticket' },
   { ma: 'ben', ten: 'Panel bên phải' },
+  { ma: 'toi-gian', ten: 'Tối giản · chỉ các lần lỗi' },
   // Lần 2 (CEO 01/12 "thêm option khác, check Mobbin"):
   { ma: 'hop-thu', ten: 'Hộp thư 3 khung (Plain/Zendesk)' },
   { ma: 'cot-phai', ten: 'Cột phải theo ticket (Intercom)' },

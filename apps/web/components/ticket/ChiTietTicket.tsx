@@ -49,7 +49,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
  * 1 trang KH có đầy đủ các tab liên quan"). `trongKhach`: bỏ nút quay lại, khách/SĐT/tỉnh (cột phải trang KH đã có) và
  * "Máy & khách đã lỗi gì trước" (tab Ticket đã liệt kê mọi ticket theo máy).
  */
-export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' | 'chinh' | 'phu' | 'thuoc-tinh' | 'dong' }) {
+export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = false, bo }: { ma: string; canhBao?: string | null; variant?: string; trongKhach?: boolean; bo?: 'tab' | 'chinh' | 'phu' | 'thuoc-tinh' | 'dong' | 'toi-gian' }) {
   const md = cskhNguon() === 'md'
   const [t, nhom, notes, staff, items, catalog, loaiList, { data: dongMay, loi: thieuDongMay }, { data: dsLoi, loi: thieuDanhMuc }, { data: lanLoi, loi: thieuLanLoi }, { data: lanMd }, { data: mocMd }, { data: tepNK, loi: thieuTep }, { data: them, loi: thieuCotMoi }, { data: nguoi, loi: thieuNguoi }, quyen, suaDs] = await Promise.all([
     getTicket(ma), groupsOfTicket(ma), listTicketNotes(ma), listStaff(), listTicketItems(ma),
@@ -265,6 +265,8 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
       {lichKT}
     </div>
   )
+  // PROTOTYPE I (CEO 01/12 lần 3 "quá nhiều thông tin"): mở ticket CHỈ thấy các lần lỗi — thêm phần nào theo comment.
+  if (bo === 'toi-gian') return <div data-ticket-chi-tiet={t.ticket_code}>{lanLoiNoiDung}</div>
   if (bo === 'chinh') return <div data-ticket-chi-tiet={t.ticket_code}>{chinh}</div>
   if (bo === 'phu') return <div data-ticket-chi-tiet-phu={t.ticket_code}>{phu}</div>
   if (bo === 'thuoc-tinh')
