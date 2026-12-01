@@ -58,8 +58,13 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         // + "các đường line gray cho mờ đi 10%" → CEO 01/12 "lấy màu border thẻ … dùng cho các thứ liên quan đến border và đường
         // line luôn": MỌI kẻ trang trí = `--vien-the` — token --border (vạch ngăn, kẻ trong thẻ, dưới tab, khung mốc lần lỗi; đặt ở
         // khung nội dung VÀ DsRoot lồng của màn vì ManV2 khai lại token), kẻ bảng + kẻ giữa mốc lần lỗi (viết thẳng token alpha),
-        // kẻ khung app (đỉnh vùng nội dung, viền panel menu). KHÔNG đổi viền ô nhập / nút (ring alpha-16): đó là ranh giới bấm được.
-        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--border:var(--vien-the)]',
+        // kẻ khung app (đỉnh vùng nội dung, viền panel menu); CEO 01/12 "đổi theo luôn": cả viền ô nhập / ô chọn / nút outline
+        // (token --input). Rê / focus / lỗi giữ màu riêng (--ctl-hover, ring, --ctl-invalid) — vẫn thấy rõ khi tương tác.
+        // + "cho đậm thêm 2% đối với các loại button viền nút": --input = alpha-08 × 90% (7,2%) — đậm hơn kẻ trang trí (5,4%) ~2 điểm.
+        '[&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--border:var(--vien-the)] [&_:is([data-slot=khung-main],[data-slot=khung-main]_[data-ds=v2],[data-slot=khung-trai])]:[--input:color-mix(in_srgb,var(--alpha-08)_90%,transparent)]',
+        // + "làm trạng thái hover rõ ràng hơn, stroke 1,5 hoặc 2px": rê ô nhập / ô chọn / nút outline → kẻ 1,5px màu rê sẵn có
+        // (--ctl-hover alpha-25; nút outline --color-border-primary-outline-hover). Không đè focus / lỗi / tắt (thứ tự ưu tiên DS).
+        '[&_[data-slot=khung-main]_:is([data-slot=input],[data-slot=textarea],[data-slot=native-select],[data-slot=combobox-trigger],[data-slot=select-trigger],[data-slot=button][data-variant=outline]):hover:not(:disabled,[aria-disabled=true],:focus-visible,[aria-invalid=true])]:[box-shadow:inset_0_0_0_1.5px_var(--ctl-hover,var(--color-border-primary-outline-hover))]',
         '[&_[data-slot=khung-main]_:is(table_th,table_td,li[class*=border-current])]:[border-color:var(--vien-the)]',
         '[&_:is([data-slot=khung-main],[data-slot=khung-panel])]:[border-color:var(--vien-the)]',
         '[&_[data-slot=khung-trai]]:[--sidebar-border:var(--vien-the)]', // vạch dọc mục con của menu
