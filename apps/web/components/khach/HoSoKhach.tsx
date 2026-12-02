@@ -275,7 +275,7 @@ export function HoSoKhach({
         dsMay
       ),
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
-    'thong-tin': <TongQuan tickets={tickets} may={may} baoTri={baoTri} demo={demo} moTicket={moTicket} gon={sp.get('bo-cuc') === 'hubspot'} />,
+    'thong-tin': <TongQuan tickets={tickets} may={may} baoTri={baoTri} demo={demo} moTicket={moTicket} />,
     'bao-tri': (
       <>
         <KhoiBaoTri baoTri={baoTri} />
@@ -288,68 +288,26 @@ export function HoSoKhach({
 
   const thuocTinh = nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0)
 
-  // PROTOTYPE vứt đi (02/12, CEO "áp dụng thử… thông tin trước tab"): bố cục 3 cột học HubSpot contact record —
-  // TRÁI cố định (danh tính + nút ghi nhanh + thuộc tính) · GIỮA tab · PHẢI thẻ liên kết (Máy · Ticket · Bảo trì) có số đếm.
-  // Đổi tab chỉ đổi cột giữa. < 900: một cột đầu khách → tab → liên kết → thuộc tính; 900–1599: 2 cột, cột trái đầu khách
-  // → thẻ liên kết → thuộc tính (1440: 3 cột thì cột giữa còn ~500, ô số liệu dồn 1 cột — đo 02/12); ≥ 1600: 3 cột.
-  if (sp.get('bo-cuc') === 'hubspot') {
-    return (
-      <TrangDuLieu>
-        <div
-          className={cn(
-            'grid items-start gap-3 border-none border-current',
-            "[grid-template-areas:'dau'_'giua'_'phai'_'tt']",
-            "min-[900px]:grid-cols-[300px_minmax(0,1fr)] min-[900px]:[grid-template-areas:'dau_giua'_'phai_giua'_'tt_giua']",
-            "min-[1600px]:grid-cols-[300px_minmax(0,1fr)_300px] min-[1600px]:[grid-template-areas:'dau_giua_phai'_'tt_giua_phai']",
-            // Hàng cuối giãn hết phần còn lại → hàng trên ôm sát nội dung (không bị cột giữa kéo cao).
-            'min-[900px]:grid-rows-[auto_auto_1fr] min-[1600px]:grid-rows-[auto_1fr]',
-          )}
-        >
-          <div className="min-w-0 [grid-area:dau]" data-module="dau-khach">
-            <DauKhach khach={khach} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3 border-none border-current [grid-area:tt]" data-module="khach">
-            {thuocTinh.map((n) => (
-              <NhomThuocTinh key={n.ma} n={n} />
-            ))}
-          </div>
-          <Tabs value={tab} onValueChange={doiTab} className="min-w-0 [grid-area:giua]">
-            <TabsList variant="line" aria-label="Phần hồ sơ khách">
-              {TAB.map((t) => (
-                <TabsTrigger key={t.gt} value={t.gt}>
-                  {t.nhan}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <Separator className="mt-0.5" />
-            {TAB.map((t) => (
-              <TabsContent key={t.gt} value={t.gt} className="mt-4 flex min-w-0 flex-col gap-3 pt-0">
-                {noiDung[t.gt]}
-              </TabsContent>
-            ))}
-          </Tabs>
-          <div className="flex min-w-0 flex-col gap-3 border-none border-current [grid-area:phai]" data-module="lien-ket">
-            <LienKetMay may={may} demo={demo} />
-            <LienKetTicket tickets={tickets} moTicket={moTicket} />
-            <KhoiBaoTri baoTri={baoTri} gon />
-          </div>
-        </div>
-      </TrangDuLieu>
-    )
-  }
+  // PROTOTYPE vứt đi (02/12, CEO "thử phương án B"; bản A 3 cột HubSpot "không ổn lắm" — còn ở commit 8d4e2d7): khối
+  // thông tin khách chạy HẾT bề ngang TRÊN dải tab (học HubSpot header ≤ 5 thuộc tính) — đổi tab không đổi khối này.
+  const laB = sp.get('bo-cuc') === 'b'
 
   return (
     <TrangDuLieu>
-      <PageHeader
-        // Tỉnh, SĐT… đã có ở thẻ Khách bên phải → không lặp dòng meta; mã KH lên đường dẫn (CEO 30/11).
-        duongDan={
-          <DuongVe
-            macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
-            hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
-          />
-        }
-        tieuDe={khach.ten}
-      />
+      {laB ? (
+        <DauKhach khach={khach} daMua={may.length > 0} />
+      ) : (
+        <PageHeader
+          // Tỉnh, SĐT… đã có ở thẻ Khách bên phải → không lặp dòng meta; mã KH lên đường dẫn (CEO 30/11).
+          duongDan={
+            <DuongVe
+              macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+              hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
+            />
+          }
+          tieuDe={khach.ten}
+        />
+      )}
       <Tabs value={tab} onValueChange={doiTab} className="mt-4">
         <TabsList variant="line" aria-label="Phần hồ sơ khách">
           {TAB.map((t) => (
@@ -374,7 +332,9 @@ export function HoSoKhach({
           {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
           <div
             data-module="khach"
-            className={cn('flex flex-col gap-3 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden')}
+            className={cn('flex flex-col gap-3 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden',
+              // B: khối khách trên tab đã có thuộc tính chính → < 1200 đẩy nhóm thuộc tính xuống SAU nội dung tab (khỏi lặp ngay dưới).
+              laB && 'max-[1199px]:order-last')}
           >
             {tab === 'ticket' && pa === 'cot-phai' && tMo && (
               // F · Cột phải theo ticket (Intercom "Details"): mở ticket → thuộc tính ticket lên đầu cột phải, thông tin khách dưới.
@@ -761,15 +721,12 @@ function TongQuan({
   baoTri,
   demo,
   moTicket,
-  gon,
 }: {
   tickets: Ticket[]
   may: MayHoSo[]
   baoTri: BaoTriHoSo[]
   demo: boolean
   moTicket: (ma?: string) => void
-  /** PROTOTYPE bố cục HubSpot: máy + ticket đã ở cột liên kết bên phải → không lặp ở tổng quan. */
-  gon?: boolean
 }) {
   const dangMo = tickets.filter((t) => t.state === 'Open').length
   const conBh = may.filter((m) => loaiBh(m) === 'con').length
@@ -797,7 +754,7 @@ function TongQuan({
           <p className="m-0 text-muted-foreground">Không có việc sắp tới</p>
         )}
       </TheGap>
-      {!gon && <TheGap tieuDe={<>Ticket gần đây <Dem n={tickets.length} /></>} data-module="ticket-gan-day" khit={tickets.length > 0}>
+      <TheGap tieuDe={<>Ticket gần đây <Dem n={tickets.length} /></>} data-module="ticket-gan-day" khit={tickets.length > 0}>
         {tickets.length === 0 ? (
           <p className="m-0 text-muted-foreground">Chưa có ticket</p>
         ) : (
@@ -835,8 +792,8 @@ function TongQuan({
             )}
           </>
         )}
-      </TheGap>}
-      {!gon && <KhoiMay may={may} demo={demo} />}
+      </TheGap>
+      <KhoiMay may={may} demo={demo} />
       <TheGap tieuDe={<>Đơn hàng <Dem n={0} /></>} data-module="don-hang">
         <p className="m-0 text-muted-foreground">Chưa có đơn hàng</p>
       </TheGap>
@@ -991,13 +948,12 @@ function ChuBh({ m }: { m: MayHoSo }) {
   return <span className={k === 'het' ? 'text-(--color-text-danger)' : 'text-muted-foreground'}>{BH[k].nhan}</span>
 }
 
-function KhoiBaoTri({ baoTri, gon }: { baoTri: BaoTriHoSo[]; gon?: boolean }) {
+function KhoiBaoTri({ baoTri }: { baoTri: BaoTriHoSo[] }) {
   const xong = baoTri.filter((v) => v.xong).length
   return (
     <TheGap tieuDe={<>Bảo trì <Dem n={baoTri.length} chu={baoTri.length ? `${xong}/${baoTri.length} đã làm` : undefined} /></>} data-module="baotri">
       {baoTri.length === 0 ? (
-        // gon: thẻ liên kết cột phải (PROTOTYPE bố cục HubSpot) — rỗng = một dòng như thẻ Máy/Ticket.
-        gon ? <p className="m-0 text-muted-foreground">Chưa có lịch bảo trì</p> : <EmptyState size="sm" tieuDe="Chưa có lịch bảo trì" />
+        <EmptyState size="sm" tieuDe="Chưa có lịch bảo trì" />
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 border-none border-current p-0">
           {baoTri.map((v) => (
@@ -1016,143 +972,74 @@ function KhoiBaoTri({ baoTri, gon }: { baoTri: BaoTriHoSo[]; gon?: boolean }) {
   )
 }
 
-/** PROTOTYPE bố cục HubSpot — thẻ đầu cột trái: đường về · avatar + tên · mã KH · SĐT · nút ghi nhanh (học HubSpot 5 nút tròn). */
-function DauKhach({ khach }: { khach: KhachHoSo }) {
+/**
+ * PROTOTYPE phương án B — khối khách hết bề ngang trên dải tab: đường về · avatar + tên · nút ghi nhanh (phải) · hàng thuộc
+ * tính chính (học HubSpot header ≤ 5 thuộc tính, trường trống KHÔNG hiện nhãn).
+ */
+function DauKhach({ khach, daMua }: { khach: KhachHoSo; daMua: boolean }) {
   const nut = [
     { nhan: 'Ghi chú', icon: <NotePencil /> },
     { nhan: 'Gọi', icon: <Phone />, href: khach.sdt ? `tel:${khach.sdt}` : undefined },
-    { nhan: 'Ticket', icon: <TicketIcon /> },
-    { nhan: 'Việc', icon: <CheckSquare /> },
+    { nhan: 'Tạo ticket', icon: <TicketIcon /> },
+    { nhan: 'Giao việc', icon: <CheckSquare /> },
   ]
+  const chinh: { nhan: string; gt: ReactNode }[] = [
+    { nhan: 'Số điện thoại', gt: khach.sdt && <span className="tabular-nums">{khach.sdt}</span> },
+    { nhan: 'Tỉnh/TP', gt: khach.tinh },
+    { nhan: 'Nguồn khách', gt: khach.nguon && <NguonKhach ten={khach.nguon} /> },
+    {
+      nhan: 'Phân loại',
+      gt: (
+        <Badge variant="soft" color={daMua ? 'success' : 'secondary'}>
+          {daMua ? 'Đã mua' : 'Chưa mua'}
+        </Badge>
+      ),
+    },
+    { nhan: 'Phụ trách', gt: khach.phuTrach },
+  ].filter((t) => coGiaTri(t.gt))
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-4" data-module="dau-khach">
       <DuongVe
         macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
         hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
       />
-      <div className="flex min-w-0 items-center gap-3 border-none border-current">
-        <Avatar size="lg" className="shrink-0">
-          <AvatarFallback>{chuCaiDau(khach.ten)}</AvatarFallback>
-        </Avatar>
-        <h1 className="m-0 min-w-0 ds-heading-md [overflow-wrap:anywhere]">{khach.ten}</h1>
-      </div>
-      {(khach.sdt || khach.tinh || khach.nguon) && (
-        <div className="flex min-w-0 flex-col gap-1 border-none border-current text-muted-foreground">
-          {khach.sdt && <span className="tabular-nums text-foreground">{khach.sdt}</span>}
-          {(khach.tinh || khach.nguon) && (
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 border-none border-current">
-              {khach.tinh}
-              {khach.tinh && khach.nguon && <span aria-hidden="true">·</span>}
-              {khach.nguon && <NguonKhach ten={khach.nguon} />}
-            </span>
-          )}
+      {/* Nút ghi nhanh cùng hàng tên khách, thẳng tâm dọc với tên. */}
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-none border-current">
+        <div className="flex min-w-0 items-center gap-3 border-none border-current">
+          <Avatar size="lg" className="shrink-0">
+            <AvatarFallback>{chuCaiDau(khach.ten)}</AvatarFallback>
+          </Avatar>
+          <h1 className="m-0 min-w-0 ds-heading-lg [overflow-wrap:anywhere]">{khach.ten}</h1>
         </div>
-      )}
-      <ul className="m-0 grid list-none grid-cols-4 gap-1 border-none border-current p-0">
-        {nut.map((n) => (
-          <li key={n.nhan} className="flex flex-col items-center gap-1 border-none border-current">
-            {n.href ? (
-              <Button asChild variant="outline" size="icon-lg" aria-label={n.nhan}>
-                <a href={n.href}>{n.icon}</a>
+        <div className="flex flex-wrap gap-2 border-none border-current">
+          {nut.map((n) =>
+            n.href ? (
+              <Button key={n.nhan} asChild variant="outline" size="sm">
+                <a href={n.href}>
+                  {n.icon}
+                  {n.nhan}
+                </a>
               </Button>
             ) : (
               // Demo: chưa nối luồng tạo ghi chú / ticket / việc từ hồ sơ khách.
-              <Button variant="outline" size="icon-lg" aria-label={`${n.nhan} (demo, chưa nối)`} disabled>
+              <Button key={n.nhan} variant="outline" size="sm" disabled title="Demo — chưa nối">
                 {n.icon}
+                {n.nhan}
               </Button>
-            )}
-            <span aria-hidden="true" className="ds-text-xs text-muted-foreground">{n.nhan}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-const soNgayMo = (t: Ticket) => Math.max(0, Math.floor((Date.now() - Date.parse(t.created_at)) / 864e5))
-
-/** PROTOTYPE bố cục HubSpot — thẻ liên kết Ticket (cột phải): mới → cũ, mỗi ticket mã · loại · chip trạng thái · tuổi. */
-function LienKetTicket({ tickets, moTicket }: { tickets: Ticket[]; moTicket: (ma?: string) => void }) {
-  const ds = [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const HIEN = 5
-  return (
-    <TheGap tieuDe={<>Ticket <Dem n={tickets.length} /></>} data-module="lk-ticket" khit={ds.length > 0}>
-      {ds.length === 0 ? (
-        <p className="m-0 text-muted-foreground">Chưa có ticket</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col border-none border-current px-2 py-2">
-          {ds.slice(0, HIEN).map((t) => (
-            <li key={t.ticket_code} className="border-none border-current">
-              <button
-                type="button"
-                onClick={() => moTicket(t.ticket_code)}
-                className={cn(
-                  'flex w-full cursor-pointer flex-col gap-1 rounded-(--radius-md) border-none bg-transparent px-2 py-2 text-left [font:inherit] text-inherit',
-                  'hover:bg-(--alpha-04) [outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring)',
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2 border-none border-current">
-                  <span className="font-semibold tabular-nums">{t.ticket_code}</span>
-                  <ChipTT t={t} className="ml-auto shrink-0" />
-                </span>
-                <span className="flex min-w-0 items-center gap-2 border-none border-current text-muted-foreground">
-                  <span className="min-w-0 truncate">{t.ticket_type ?? 'Ticket'}</span>
-                  <span className="ml-auto shrink-0 tabular-nums">
-                    {t.state === 'Open' ? `Mở ${soNgayMo(t)} ngày` : hienNgay(t.created_at)}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-          {ds.length > HIEN && (
-            <li className="border-none border-current px-2 pt-1">
-              <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-gutter-sm)*1.33)]" onClick={() => moTicket()}>
-                Xem tất cả {ds.length} ticket
-              </Button>
-            </li>
+            ),
           )}
-        </ul>
-      )}
-    </TheGap>
-  )
-}
-
-/** PROTOTYPE bố cục HubSpot — thẻ liên kết Máy (cột phải): tên ngắn · serial · bảo hành; bấm mở trang máy. */
-function LienKetMay({ may, demo }: { may: MayHoSo[]; demo: boolean }) {
-  const router = useRouter()
-  return (
-    <TheGap tieuDe={<>Máy <Dem n={may.length} /></>} data-module="lk-may" khit={may.length > 0}>
-      {may.length === 0 ? (
-        <p className="m-0 text-muted-foreground">Chưa có máy</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col border-none border-current px-2 py-2">
-          {may.map((m) => (
-            <li key={m.serial} className="border-none border-current">
-              <button
-                type="button"
-                disabled={demo}
-                onClick={() => router.push(`/may/${encodeURIComponent(m.serial)}`)}
-                className={cn(
-                  'flex w-full cursor-pointer flex-col gap-1 rounded-(--radius-md) border-none bg-transparent px-2 py-2 text-left [font:inherit] text-inherit disabled:cursor-default',
-                  'hover:bg-(--alpha-04) [outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring)',
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2 border-none border-current">
-                  <span className="min-w-0 truncate font-semibold" title={m.product_name ?? undefined}>
-                    {m.product_name ? maMayNgan(m) : 'Chưa rõ tên máy'}
-                  </span>
-                  <span className="ml-auto shrink-0"><ChuBh m={m} /></span>
-                </span>
-                <span className="flex min-w-0 items-center gap-2 border-none border-current text-muted-foreground">
-                  {m.cho_serial ? <ChoSerial /> : <span className="min-w-0 truncate tabular-nums" title={m.serial}>{m.serial}</span>}
-                  {m.install_date && <span className="ml-auto shrink-0 tabular-nums">Lắp {hienNgay(m.install_date)}</span>}
-                </span>
-              </button>
-            </li>
+        </div>
+      </div>
+      {chinh.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-6 gap-y-3 border-none border-current">
+          {chinh.map((t) => (
+            <PropertyList key={t.nhan} layout="stack">
+              <PropertyRow nhan={t.nhan}>{t.gt}</PropertyRow>
+            </PropertyList>
           ))}
-        </ul>
+        </div>
       )}
-    </TheGap>
+    </Card>
   )
 }
 
