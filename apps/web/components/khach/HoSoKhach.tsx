@@ -15,9 +15,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { CaretDown, CaretLeft, CheckSquare, Cube, Drop, NotePencil, Phone, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
-import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
-import { Card } from '@/components/ui/card'
+import { CaretDown, CaretLeft, Cube, Drop, Ticket as TicketIcon, Wrench } from '@phosphor-icons/react/ssr'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
@@ -286,68 +284,18 @@ export function HoSoKhach({
     ),
   }
 
-  const thuocTinh = nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0)
-
-  // PROTOTYPE vứt đi (02/12, CEO "thử phương án B"; bản A 3 cột HubSpot "không ổn lắm" — còn ở commit 8d4e2d7): khối
-  // thông tin khách chạy HẾT bề ngang TRÊN dải tab (học HubSpot header ≤ 5 thuộc tính) — đổi tab không đổi khối này.
-  const laB = sp.get('bo-cuc') === 'b'
-
-  // PROTOTYPE vứt đi (02/12, CEO "option C"): 2 cột — cột KHÁCH bên TRÁI nằm NGOÀI tab (thẻ đầu khách + nhóm thuộc tính),
-  // dải tab chỉ phủ cột nội dung bên phải. < 1200: một cột đầu khách → tab → nhóm thuộc tính (khỏi lặp ngay dưới đầu khách).
-  if (sp.get('bo-cuc') === 'c') {
-    return (
-      <TrangDuLieu>
-        <div
-          className={cn(
-            'grid items-start gap-3 border-none border-current',
-            "[grid-template-areas:'dau'_'giua'_'tt']",
-            "min-[1200px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] min-[1200px]:grid-rows-[auto_1fr] min-[1200px]:[grid-template-areas:'dau_giua'_'tt_giua']",
-          )}
-        >
-          <div className="min-w-0 [grid-area:dau]">
-            <DauKhach khach={khach} daMua={may.length > 0} hienChinh={false} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3 border-none border-current [grid-area:tt]" data-module="khach">
-            {thuocTinh.map((n) => (
-              <NhomThuocTinh key={n.ma} n={n} />
-            ))}
-          </div>
-          <Tabs value={tab} onValueChange={doiTab} className="min-w-0 [grid-area:giua]">
-            <TabsList variant="line" aria-label="Phần hồ sơ khách">
-              {TAB.map((t) => (
-                <TabsTrigger key={t.gt} value={t.gt}>
-                  {t.nhan}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <Separator className="mt-0.5" />
-            {TAB.map((t) => (
-              <TabsContent key={t.gt} value={t.gt} className="mt-4 flex min-w-0 flex-col gap-3 pt-0">
-                {noiDung[t.gt]}
-              </TabsContent>
-            ))}
-          </Tabs>
-        </div>
-      </TrangDuLieu>
-    )
-  }
-
   return (
     <TrangDuLieu>
-      {laB ? (
-        <DauKhach khach={khach} daMua={may.length > 0} />
-      ) : (
-        <PageHeader
-          // Tỉnh, SĐT… đã có ở thẻ Khách bên phải → không lặp dòng meta; mã KH lên đường dẫn (CEO 30/11).
-          duongDan={
-            <DuongVe
-              macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
-              hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
-            />
-          }
-          tieuDe={khach.ten}
-        />
-      )}
+      <PageHeader
+        // Tỉnh, SĐT… đã có ở thẻ Khách bên phải → không lặp dòng meta; mã KH lên đường dẫn (CEO 30/11).
+        duongDan={
+          <DuongVe
+            macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+            hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
+          />
+        }
+        tieuDe={khach.ten}
+      />
       <Tabs value={tab} onValueChange={doiTab} className="mt-4">
         <TabsList variant="line" aria-label="Phần hồ sơ khách">
           {TAB.map((t) => (
@@ -372,9 +320,7 @@ export function HoSoKhach({
           {/* Thuộc tính khách (mọi tab): nhóm gập, chỉ trường có dữ liệu; ≥ 1200 dính khi cuộn, dài quá thì tự cuộn. */}
           <div
             data-module="khach"
-            className={cn('flex flex-col gap-3 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden',
-              // B: khối khách trên tab đã có thuộc tính chính → < 1200 đẩy nhóm thuộc tính xuống SAU nội dung tab (khỏi lặp ngay dưới).
-              laB && 'max-[1199px]:order-last')}
+            className={cn('flex flex-col gap-3 border-none border-current min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:max-h-[calc(100dvh-2rem)] min-[1200px]:overflow-y-auto min-[1200px]:pb-1', anCotKhach && 'hidden')}
           >
             {tab === 'ticket' && pa === 'cot-phai' && tMo && (
               // F · Cột phải theo ticket (Intercom "Details"): mở ticket → thuộc tính ticket lên đầu cột phải, thông tin khách dưới.
@@ -382,7 +328,7 @@ export function HoSoKhach({
                 <div className="border-none border-current px-4 pt-3 pb-4">{chiTietPhu ?? <Skeleton className="h-24 w-full" />}</div>
               </TheGap>
             )}
-            {thuocTinh.map((n) => (
+            {nhomThuocTinh(khach, lienHe, diaChiPhu, kenh && <OKenhBan khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />, kenh?.id != null, may.length > 0).map((n) => (
               <NhomThuocTinh key={n.ma} n={n} />
             ))}
           </div>
@@ -1009,77 +955,6 @@ function KhoiBaoTri({ baoTri }: { baoTri: BaoTriHoSo[] }) {
         </ul>
       )}
     </TheGap>
-  )
-}
-
-/**
- * PROTOTYPE phương án B — khối khách hết bề ngang trên dải tab: đường về · avatar + tên · nút ghi nhanh (phải) · hàng thuộc
- * tính chính (học HubSpot header ≤ 5 thuộc tính, trường trống KHÔNG hiện nhãn).
- */
-function DauKhach({ khach, daMua, hienChinh = true }: { khach: KhachHoSo; daMua: boolean; /** C: cột trái đã có nhóm thuộc tính ngay dưới → không lặp. */ hienChinh?: boolean }) {
-  const nut = [
-    { nhan: 'Ghi chú', icon: <NotePencil /> },
-    { nhan: 'Gọi', icon: <Phone />, href: khach.sdt ? `tel:${khach.sdt}` : undefined },
-    { nhan: 'Tạo ticket', icon: <TicketIcon /> },
-    { nhan: 'Giao việc', icon: <CheckSquare /> },
-  ]
-  const chinh: { nhan: string; gt: ReactNode }[] = [
-    { nhan: 'Số điện thoại', gt: khach.sdt && <span className="tabular-nums">{khach.sdt}</span> },
-    { nhan: 'Tỉnh/TP', gt: khach.tinh },
-    { nhan: 'Nguồn khách', gt: khach.nguon && <NguonKhach ten={khach.nguon} /> },
-    {
-      nhan: 'Phân loại',
-      gt: (
-        <Badge variant="soft" color={daMua ? 'success' : 'secondary'}>
-          {daMua ? 'Đã mua' : 'Chưa mua'}
-        </Badge>
-      ),
-    },
-    { nhan: 'Phụ trách', gt: khach.phuTrach },
-  ].filter((t) => coGiaTri(t.gt))
-  return (
-    <Card className="flex flex-col gap-4" data-module="dau-khach">
-      <DuongVe
-        macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }}
-        hienTai={khach.maKh ? <span className="tabular-nums">{khach.maKh}</span> : khach.ten}
-      />
-      {/* Nút ghi nhanh cùng hàng tên khách, thẳng tâm dọc với tên. */}
-      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-none border-current">
-        <div className="flex min-w-0 items-center gap-3 border-none border-current">
-          <Avatar size="lg" className="shrink-0">
-            <AvatarFallback>{chuCaiDau(khach.ten)}</AvatarFallback>
-          </Avatar>
-          <h1 className="m-0 min-w-0 ds-heading-lg [overflow-wrap:anywhere]">{khach.ten}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2 border-none border-current">
-          {nut.map((n) =>
-            n.href ? (
-              <Button key={n.nhan} asChild variant="outline" size="sm">
-                <a href={n.href}>
-                  {n.icon}
-                  {n.nhan}
-                </a>
-              </Button>
-            ) : (
-              // Demo: chưa nối luồng tạo ghi chú / ticket / việc từ hồ sơ khách.
-              <Button key={n.nhan} variant="outline" size="sm" disabled title="Demo — chưa nối">
-                {n.icon}
-                {n.nhan}
-              </Button>
-            ),
-          )}
-        </div>
-      </div>
-      {hienChinh && chinh.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-6 gap-y-3 border-none border-current">
-          {chinh.map((t) => (
-            <PropertyList key={t.nhan} layout="stack">
-              <PropertyRow nhan={t.nhan}>{t.gt}</PropertyRow>
-            </PropertyList>
-          ))}
-        </div>
-      )}
-    </Card>
   )
 }
 
