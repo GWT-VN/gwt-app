@@ -17,15 +17,14 @@
   },
   "members": [
     { "userId": "1484052850106695774", "name": "Minh Ánh",   "type": "intern",   "tab": "Minh Ánh",   "imageFolderId": "1x_7qw2yuAlnVV-qinPgmdDbZbpLN9DiG", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1ENCtX__oxu_FyQtEmL5Eu4spLAjjnRAeRq2wD_gL7LM", "imageFolderId": "14sbxtRKCS0KTFZCokJcqZR_cvJuMxsGq" } },
-    { "userId": "601197794828615702", "name": "Minh Hiếu",  "type": "intern",   "tab": "Minh Hiếu",  "imageFolderId": "1eF79bEvNjNo7EG5l1wplzqz-oEwUEwbK", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "1479862507488149617", "name": "Anh Như",    "type": "official", "tab": "Anh Như",    "imageFolderId": "1w7d6PENghUxi1vnt6BHgVeJVEndUuepj", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1KRCoPsIb2LrhGf1ph8tOWRx2st9IWr94ONKzGvxHxmI", "imageFolderId": "1thjiBmRsheWPW5D1H_GESRUBu3GhWRE7" } },
     { "userId": "1481522492966305882", "name": "Chị Hiền",   "type": "official", "tab": "Chị Hiền",   "imageFolderId": "1ZaEiErPrJFqOrfu5qCjTE-JQY7Oh3Viy", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1Fr3D10jREBFmf7FbxfTefRG0ZHMnOHmoyFpa3Biq5KU", "imageFolderId": "137Z7ZkE6417gbYGFh9h8Ti0LwDf3Oga6" } },
     { "userId": "592039352138203139",  "name": "Anh Bình",   "type": "official", "tab": "Anh Bình",   "imageFolderId": "1RuclEUmjatHtUg0KNb0y0jRyj7weUfmg", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1wWCrXt_acobRTcsMwLFt6SflxZH2jOrjQND4LjozImI", "imageFolderId": "1hHNxkKLqJAtRTQnORJYBL4T7ZmyRbmJw" } },
     { "userId": "1199368921485164674", "name": "Anh Dũng",   "type": "official", "tab": "Anh Dũng",   "imageFolderId": "1flHF8M7fTXOEScw4kZtVpvf2vPemJ5_9", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1y2Re6fv2MVTCKWXPjNREwBkFpLIgvSEzRDNN_6pQLRo", "imageFolderId": "138KA6tNB_iLZxDM-rPwru-L7X-xL66eT" } },
     { "userId": "1484044185479811234", "name": "Anh Linh",   "type": "official", "tab": "Anh Linh",   "imageFolderId": "1dTXt-ohc8tjxe4zrb0g-GqkO9nFYXa6y", "email": "", "hop_dong": "", "trang_thai": "", "legacy": { "sheetId": "1K7qt813iRy9w_AotfcPZfWRZlB1ZQQWWdn-HVu4VKdM", "imageFolderId": "1ThxlWqk_xcpcBom-ZUOxErpzqFc8LvS4" } },
-    { "userId": "1263167420152021140", "name": "Phạm Đức", "type": "official", "tab": "Phạm Đức", "imageFolderId": "1cXXayv-PpAfAtymANBMSmlI6vz3VfGah", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "598530482224889856", "name": "Hồ Tùng Hiệp", "type": "official", "tab": "Hồ Tùng Hiệp", "imageFolderId": "12o6-Z9nLjMF69vAo0xa59IA1cQObHZwL", "email": "", "hop_dong": "", "trang_thai": "" },
     { "userId": "852895572725727283", "name": "Vũ Ngân Hà", "type": "official", "tab": "Vũ Ngân Hà", "imageFolderId": "1irOPg0YtODBxMaekq9Etwupxw6UhTdJl", "email": "", "hop_dong": "", "trang_thai": "" },
-    { "userId": "1396490716288516207", "name": "Trà My", "type": "intern", "tab": "Trà My", "imageFolderId": "1tcbkw02iRWgL6CRvVqouAQkJQjWzPMKO", "email": "", "hop_dong": "", "trang_thai": "" }
+    { "userId": "1396490716288516207", "name": "Trà My", "type": "intern", "tab": "Trà My", "imageFolderId": "1tcbkw02iRWgL6CRvVqouAQkJQjWzPMKO", "email": "", "hop_dong": "", "trang_thai": "" },
+    { "userId": "601197794828615702", "name": "Minh Hiếu", "type": "official", "tab": "Minh Hiếu", "imageFolderId": "19boRgW0vfpA78prhwq0d3oRvNyNGUFsj", "email": "", "hop_dong": "", "trang_thai": "" }
   ]
 }
