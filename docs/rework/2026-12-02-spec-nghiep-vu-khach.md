@@ -14,7 +14,7 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 │   │   ⇢ Sales: sửa hồ sơ CS không sửa ngược khách Sales                 ❌
 │   ├─ Liên hệ / SĐT phụ (tên · vai trò · Zalo · ghi chú) — dùng chung với Sales ✅
 │   ├─ Địa chỉ phụ (nhà · công ty · nơi lắp)
-│   │   ⇢ Máy: đổi địa chỉ lắp cho mọi máy của khách                     ✅
+│   │   ⇢ Máy: KHÔNG tự đổi địa chỉ lắp; chỉ đổi khi tạo chuyến KTV + tick "khách chuyển địa chỉ" ❌
 │   ├─ Thông tin công ty (tên cty · MST · người đại diện) — có dữ liệu, hồ sơ v2 chưa hiện
 │   ├─ Nguồn khách (dấu vết hệ thống, không gõ tay)
 │   ├─ Kênh bán (danh mục kênh dùng chung Sales; tự nhận theo đơn đầu)  ✅
@@ -33,7 +33,8 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 │   ├─ 1.2 Bảo hành (1–1 serial: ngày bắt đầu · hết BH máy · hết BH lõi)
 │   │   ngày bắt đầu = ngày lắp người dùng nhập (trống → hôm nay); đổi máy kế thừa mốc cũ
 │   │   trạng thái (tính ra): chưa kích hoạt / còn BH / hết BH
-│   │   hàng chờ kích hoạt: máy đã lắp chưa kích hoạt + đơn Sales loại Máy chưa lắp đủ  ✅
+│   │   hàng chờ kích hoạt: máy đã lắp chưa kích hoạt + đơn chép từ Google Sheet loại Máy chưa lắp đủ ✅
+│   │   (đơn tạo trên app `sales_orders` KHÔNG vào hàng chờ)                ❌
 │   │   ⇢ Việc: tự sinh việc "BH chờ kích hoạt"                           ✅
 │   ├─ 1.3 Thu hồi / đổi máy / xoá máy
 │   │   ⇢ Serial + bảo hành: máy mới nhận mốc BH máy cũ                   ✅
@@ -66,7 +67,7 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 ├─ 3. Đơn hàng / doanh số (khu Sales — hồ sơ khách Sales riêng, nối qua mã Sales)
 │   trạng thái hàng: Mới → … → Đã lắp → Hoàn thành / Hoàn hàng / Huỷ (chọn tay)
 │   trạng thái tiền: Chờ cọc → Đã cọc → … → Đã thu đủ (chọn tay)
-│   ⇢ Bảo hành: đơn loại Máy vào hàng chờ kích hoạt                       ✅
+│   ⇢ Bảo hành: đơn loại Máy (chép từ Sheet) vào hàng chờ kích hoạt       ✅ · đơn tạo trên app ❌
 │   ⇢ Kho: phiếu xuất kho                                                  ❌
 │   ⇢ Kỹ thuật: lịch lắp / chuyến KTV                                      ❌
 │   ⇢ Bảo trì: gói bảo trì từ dòng dịch vụ bảo trì                         ❌
@@ -98,6 +99,8 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 - HANDOFF ghi Sales có "khách 360" (máy/BH/ticket) nhưng code cố ý ẩn (lệnh CEO 22/08).
 - Thẻ lưu ý khách có đặc tả 17/11, chưa có code.
 - Đối tác/đại lý: thiết kế duyệt 22/08, chưa dựng (chỉ có tên đại lý trên máy).
+- Hàm thu hồi máy `thuHoiMay` (actions.ts:3614) có nhưng không màn nào gọi.
+- Sơ đồ tương tác chi tiết từng luồng (ai bấm, màn, bảng, DB): https://claude.ai/artifact/E8FR4oHgEN31SshvgeU56D
 - Đang chạy 2 nguồn: hồ sơ v2 ĐỌC Masterdata, mọi thao tác GHI vẫn vào DB cũ → sửa xong chưa thấy ngay cho tới lần chép sau.
 
 ## Dẫn chứng chính (file:dòng, `apps/web/`)
