@@ -69,7 +69,7 @@ November 2026                 ← nhóm theo THÁNG, tiêu đề 18/400
 - Cách lưu sau khi gõ (Enter/blur/thanh Save) **chưa kiểm** (không gõ để khỏi sửa dữ liệu).
 
 ### 1.5 "View all properties" [thấy] (ảnh 11)
-- Panel phải 600px: tiêu đề "<tên> - All Properties", ô **Search property**, "Manage properties ↗", checkbox **Hide blank properties**; nhóm gập được kèm số ("Contact information 75 properties", "Email information 27"…, 13 nhóm); mỗi trường nhãn trên – giá trị dưới, trống `--`.
+- Panel phải 600px: tiêu đề "<tên> - All Properties", ô **Search property**, "Manage properties ↗", checkbox **Hide blank properties**; nhóm gập được kèm số — đủ 13 nhóm (đọc lại 02/12): Contact information 75 · Email information 27 · Web analytics history 22 · Contact activity 19 · Conversion information 17 · Contact Lifecycle Stage Properties 16 · Facebook Ads properties 14 · Deal information 8 · Sales properties 5 · Order Information 3 · Prospecting Agent Information 3 · Calculated Contact Information 2 · Social media information 1; mỗi trường nhãn trên – giá trị dưới, trống `--`.
 - Tên bản ghi bên trái hiện bút ✎ khi panel mở (sửa tên tại chỗ) [thấy].
 
 ### 1.6 Menu Actions [thấy]
