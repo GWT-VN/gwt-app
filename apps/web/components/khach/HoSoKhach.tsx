@@ -292,6 +292,46 @@ export function HoSoKhach({
   // thông tin khách chạy HẾT bề ngang TRÊN dải tab (học HubSpot header ≤ 5 thuộc tính) — đổi tab không đổi khối này.
   const laB = sp.get('bo-cuc') === 'b'
 
+  // PROTOTYPE vứt đi (02/12, CEO "option C"): 2 cột — cột KHÁCH bên TRÁI nằm NGOÀI tab (thẻ đầu khách + nhóm thuộc tính),
+  // dải tab chỉ phủ cột nội dung bên phải. < 1200: một cột đầu khách → tab → nhóm thuộc tính (khỏi lặp ngay dưới đầu khách).
+  if (sp.get('bo-cuc') === 'c') {
+    return (
+      <TrangDuLieu>
+        <div
+          className={cn(
+            'grid items-start gap-3 border-none border-current',
+            "[grid-template-areas:'dau'_'giua'_'tt']",
+            "min-[1200px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] min-[1200px]:grid-rows-[auto_1fr] min-[1200px]:[grid-template-areas:'dau_giua'_'tt_giua']",
+          )}
+        >
+          <div className="min-w-0 [grid-area:dau]">
+            <DauKhach khach={khach} daMua={may.length > 0} hienChinh={false} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 border-none border-current [grid-area:tt]" data-module="khach">
+            {thuocTinh.map((n) => (
+              <NhomThuocTinh key={n.ma} n={n} />
+            ))}
+          </div>
+          <Tabs value={tab} onValueChange={doiTab} className="min-w-0 [grid-area:giua]">
+            <TabsList variant="line" aria-label="Phần hồ sơ khách">
+              {TAB.map((t) => (
+                <TabsTrigger key={t.gt} value={t.gt}>
+                  {t.nhan}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <Separator className="mt-0.5" />
+            {TAB.map((t) => (
+              <TabsContent key={t.gt} value={t.gt} className="mt-4 flex min-w-0 flex-col gap-3 pt-0">
+                {noiDung[t.gt]}
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+      </TrangDuLieu>
+    )
+  }
+
   return (
     <TrangDuLieu>
       {laB ? (
@@ -976,7 +1016,7 @@ function KhoiBaoTri({ baoTri }: { baoTri: BaoTriHoSo[] }) {
  * PROTOTYPE phương án B — khối khách hết bề ngang trên dải tab: đường về · avatar + tên · nút ghi nhanh (phải) · hàng thuộc
  * tính chính (học HubSpot header ≤ 5 thuộc tính, trường trống KHÔNG hiện nhãn).
  */
-function DauKhach({ khach, daMua }: { khach: KhachHoSo; daMua: boolean }) {
+function DauKhach({ khach, daMua, hienChinh = true }: { khach: KhachHoSo; daMua: boolean; /** C: cột trái đã có nhóm thuộc tính ngay dưới → không lặp. */ hienChinh?: boolean }) {
   const nut = [
     { nhan: 'Ghi chú', icon: <NotePencil /> },
     { nhan: 'Gọi', icon: <Phone />, href: khach.sdt ? `tel:${khach.sdt}` : undefined },
@@ -1030,7 +1070,7 @@ function DauKhach({ khach, daMua }: { khach: KhachHoSo; daMua: boolean }) {
           )}
         </div>
       </div>
-      {chinh.length > 0 && (
+      {hienChinh && chinh.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-6 gap-y-3 border-none border-current">
           {chinh.map((t) => (
             <PropertyList key={t.nhan} layout="stack">
