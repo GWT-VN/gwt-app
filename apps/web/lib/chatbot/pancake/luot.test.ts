@@ -86,8 +86,9 @@ describe("chayMotLuot", () => {
     const t = dung({ tra, guiAnh });
     await t.chay();
     const chuDaGui = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
-    expect(chuDaGui[0]).toMatch(/Em gửi (anh\/chị|anh|chị) thông tin ạ\./); // có xưng hô (2026-12-03)
-    expect(chuDaGui[1]).toContain("GN610");
+    expect(chuDaGui[0]).toMatch(/trợ lý ảo/); // câu giới thiệu là tin riêng (2026-12-03)
+    expect(chuDaGui[1]).toMatch(/Em gửi (anh\/chị|anh|chị) thông tin ạ\./); // có xưng hô (2026-12-03)
+    expect(chuDaGui[2]).toContain("GN610");
     expect(guiAnh.taiLenAnh).toHaveBeenCalledTimes(6);
     expect(guiAnh.guiAnh).toHaveBeenCalledWith("c1", ["c1", "c1", "c1", "c1", "c1", "c1"]);
     expect(JSON.stringify(t.bao.daGui.mock.calls[0])).toContain("🖼 6 ảnh — thẻ GN610product tin 1");

@@ -232,13 +232,14 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const kXh = k.xungHo?.goi === "anh/chị" ? null : k.xungHo; // GPT "anh/chị" không mang thông tin: không học, không đè đoán
       const xh = kXh ?? soXh ?? doanGoi;
       const laDoan = Boolean(xh && doanGoi && xh.goi === doanGoi.goi && xh.xung === doanGoi.xung); // chỉ là đoán từ tên → không ghi vào sổ
-      // Thẻ: câu mở (chào / "Dạ …,") + câu dẫn ngắn → MỘT tin của thẻ (chữ + ảnh) → phần bot viết thêm → câu hỗ trợ.
+      // Thẻ: [câu giới thiệu] + câu mở (chào / "Dạ …,") + câu dẫn ngắn → MỘT tin của thẻ (chữ + ảnh) → phần bot viết thêm → câu hỗ trợ.
       const the = k.the && k.theTin ? { ten: k.the, tin: k.theTin } : null;
       const tinGui = dungTinGui(the ? [CAU_DAN_THE, k.traLoi].filter((x) => x.trim()).join("\n\n") : k.traLoi,
         { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && !(ls.daCoSdt || d.coSdt) });
       if (!tinGui.length) return chuyen("rong");
       const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
-      const muc: MucGui[] = the ? [chu(tinGui[0]), ...dungMucGuiThe(the.ten, the.tin), ...tinGui.slice(1).map(chu)] : tinGui.map(chu);
+      const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là tin riêng (2026-12-03) → thẻ đứng sau tin câu dẫn
+      const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...dungMucGuiThe(the.ten, the.tin), ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
       if (muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 

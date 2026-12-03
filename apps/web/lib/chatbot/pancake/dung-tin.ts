@@ -64,6 +64,26 @@ function ketA(s: string): string {
   return m[2] ? `${m[1]} ạ${m[2]}` : `${s.trimEnd()} ạ.`;
 }
 
+// anh Dũng 2026-12-03: "tách tin nhắn ra để xem trên điện thoại không bị dài" → ~300 ký tự một tin (đo 7 ngày: tin NV trung vị 277,
+// Pancake AI 365). "Vẫn cho phép viết quá nếu câu cần thêm để đủ nghĩa": không cắt giữa câu; câu / dòng ngắn đi tiếp thì gộp dù quá trần;
+// dòng kết ":" (câu dẫn, tiêu đề) không đứng cuối một tin.
+const DAI_TOI_DA = 300, NGAN = 80;
+/** Tin dài quá DAI_TOI_DA → nhiều tin: gói lần lượt từng dòng (dòng văn dài thì từng câu). */
+function chiaDai(s: string): string[] {
+  if (s.length <= DAI_TOI_DA) return [s];
+  const phan = s.split("\n").filter((d) => d.trim()).flatMap((d) => (d.length > DAI_TOI_DA && !d.startsWith("• ")
+    ? d.split(/(?<=[.!?…])\s+(?=\p{Lu})/u).map((c, i) => ({ c, noi: i ? " " : "\n" }))
+    : [{ c: d, noi: "\n" }]));
+  const ra: string[] = [];
+  let cur = "";
+  for (const { c, noi } of phan) {
+    const quaTran = cur.length + 1 + c.length > DAI_TOI_DA;
+    const giuLien = /:\**$/.test(cur) || c.length <= NGAN; // câu dẫn chưa có phần sau, hoặc phần sau ngắn → đi liền cho đủ nghĩa
+    if (cur && quaTran && !giuLien) { ra.push(cur); cur = c; } else cur = cur ? `${cur}${noi}${c}` : c;
+  }
+  return cur ? [...ra, cur] : ra;
+}
+
 export function dungTinGui(
   traLoi: string,
   o: { kieu: KieuMo; xungHo: XungHo | null; ten: string | null; hotline: string; hoiSo: boolean },
@@ -90,12 +110,13 @@ export function dungTinGui(
   const them = ten ? ` ${ten}` : "";
   const mo = o.kieu === "da" ? `Dạ ${goi}${them}, `
     : `Chào ${goi}${them}! ${o.kieu === "gioi_thieu" ? `${o.xungHo?.xung === "chau" ? "Cháu" : "Em"}${CAU_GIOI_THIEU.slice(2)} ạ. ` : ""}`;
-  const tin = [mo + ketA(dau), ...sau.map(ketA)];
+  // Câu giới thiệu là một tin riêng (anh Dũng 2026-12-03); chào / "Dạ …," vẫn đi liền nội dung.
+  const tin = o.kieu === "gioi_thieu" ? [mo.trim(), ketA(dau), ...sau.map(ketA)] : [mo + ketA(dau), ...sau.map(ketA)];
   if (themHoTro) tin.push(CAU_HO_TRO(o.hotline, o.hoiSo, goi));
   if (goi !== "anh/chị") { // xưng hô đã rõ: "anh/chị" GPT lỡ viết sót đổi theo
     const hoa = goi[0].toUpperCase() + goi.slice(1);
     tin.forEach((t, i) => { tin[i] = t.replaceAll("Anh/chị", hoa).replaceAll("anh/chị", goi); });
   }
   // Câu dẫn đứng ngay trên dòng "• " đầu tiên: chèn một dòng trống (không chèn giữa các bullet, không nhân đôi).
-  return tin.map((s) => `${inDamUnicode(s).replace(/^(?!• )([^\n]+)\n(?=• )/gm, "$1\n\n")}${DAU_BOT}`);
+  return tin.flatMap(chiaDai).map((s) => `${inDamUnicode(s).replace(/^(?!• )([^\n]+)\n(?=• )/gm, "$1\n\n")}${DAU_BOT}`);
 }

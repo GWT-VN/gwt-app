@@ -34,19 +34,20 @@ describe("dungTinGui", () => {
   const GPT = "Dạ, máy CTS20 bên em giá 12.990.000đ ạ.";
   it("gioi_thieu: chào + giới thiệu + câu GPT giữ 'Dạ' + hotline cuối", () => {
     expect(dungTinGui(GPT, o("gioi_thieu"))).toEqual([
-      b("Chào anh Hùng! Em là trợ lý ảo của máy lọc nước GE ạ. Dạ, máy CTS20 bên em giá 12.990.000đ ạ."),
+      b("Chào anh Hùng! Em là trợ lý ảo của máy lọc nước GE ạ."),
+      b("Dạ, máy CTS20 bên em giá 12.990.000đ ạ."),
       b("Nếu cần hỗ trợ nhanh hơn anh có thể gọi hotline 1900 1234 ạ."),
     ]);
   });
   it("xưng cháu / gọi cô; hoiSo → xin SĐT; đã có hotline trong câu trả lời → không thêm", () => {
     const r = dungTinGui("Giá ạ.", o("gioi_thieu", { xungHo: { goi: "cô", xung: "chau" }, ten: "Lan", hoiSo: true }));
-    expect(r[0]).toBe(b("Chào cô Lan! Cháu là trợ lý ảo của máy lọc nước GE ạ. Giá ạ."));
-    expect(r[1]).toContain("để lại SĐT");
-    expect(dungTinGui("Hotline 1900 1234 ạ.", o("gioi_thieu"))).toHaveLength(1);
+    expect(r.slice(0, 2)).toEqual([b("Chào cô Lan! Cháu là trợ lý ảo của máy lọc nước GE ạ."), b("Giá ạ.")]);
+    expect(r[2]).toContain("để lại SĐT");
+    expect(dungTinGui("Hotline 1900 1234 ạ.", o("gioi_thieu"))).toHaveLength(2);
   });
   it("tên có số/emoji hoặc xungHo null → chào không tên, anh/chị, xưng em", () => {
     expect(dungTinGui("Giá ạ.", o("gioi_thieu", { xungHo: null, ten: null }))[0])
-      .toBe(b("Chào anh/chị! Em là trợ lý ảo của máy lọc nước GE ạ. Giá ạ."));
+      .toBe(b("Chào anh/chị! Em là trợ lý ảo của máy lọc nước GE ạ."));
     expect(dungTinGui("Giá ạ.", o("da", { xungHo: null, ten: null }))[0]).toBe(b("Dạ anh/chị, giá ạ."));
   });
   it("chao: không giới thiệu, không hotline", () => {
@@ -103,16 +104,17 @@ describe("kieuMo", () => {
 
 describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
   it("câu mẫu: Chào anh Hùng! + giới thiệu + Dạ, …", () => {
-    expect(dungTinGui("Dạ, em gửi giá ạ.", o("gioi_thieu", { hoiSo: false }))[0]).toBe(b("Chào anh Hùng! Em là trợ lý ảo của máy lọc nước GE ạ. Dạ, em gửi giá ạ."));
+    // anh Dũng 2026-12-03 (xem trên điện thoại): câu giới thiệu là một tin riêng.
+    expect(dungTinGui("Dạ, em gửi giá ạ.", o("gioi_thieu", { hoiSo: false })).slice(0, 2)).toEqual([b("Chào anh Hùng! Em là trợ lý ảo của máy lọc nước GE ạ."), b("Dạ, em gửi giá ạ.")]);
   });
   it("không rõ giới + có tên gọi → 'Chào anh/chị Hùng!'; không tên → 'Chào anh/chị!'", () => {
     expect(dungTinGui("Giá ạ.", o("chao", { xungHo: null, ten: null }))[0]).toBe(b("Chào anh/chị! Giá ạ."));
   });
   it("GPT đã mời SĐT + có CAU_HO_TRO → chỉ còn một lời mời", () => {
     const r = dungTinGui("Dạ, em gửi giá ạ.\n\nAnh/chị cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.", o("gioi_thieu", { hoiSo: true }));
-    expect(r).toHaveLength(2);
+    expect(r).toHaveLength(3);
     expect(r.join(" ").match(/để lại SĐT/g)).toHaveLength(1);
-    expect(r[1]).toContain("hotline");
+    expect(r[2]).toContain("hotline");
     const r2 = dungTinGui("Giá 1đ ạ. Anh cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.", o("gioi_thieu", { hoiSo: true }));
     expect(r2.join(" ").match(/để lại SĐT/g)).toHaveLength(1);
   });
@@ -131,5 +133,37 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
     const r = dungTinGui("Em gửi anh/chị giá ạ.\n\nAnh/chị cho em xin tên ạ.", o("da"));
     expect(r).toEqual([b("Dạ anh Hùng, em gửi anh giá ạ."), b("Anh cho em xin tên ạ.")]);
     expect(dungTinGui("Em gửi anh/chị giá ạ.", o("da", { xungHo: null, ten: null }))[0]).toBe(b("Dạ anh/chị, em gửi anh/chị giá ạ."));
+  });
+});
+
+describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh Dũng 2026-12-03: ~300, quá được nếu cần đủ nghĩa)", () => {
+  const bul = (i: number) => `• Bộ ${i}: 179.950.000 đ + quà tặng trị giá 27.850.000 đ, phù hợp căn hộ chung cư hoặc gia đình ít người.`;
+  it("dưới ~300 ký tự: câu dẫn + bullet chung một tin", () => {
+    const r = dungTinGui(`Dạ, hiện bên em có 2 bộ lọc tổng ạ:\n${bul(1)}\n${bul(2)}`, o("gioi_thieu"));
+    expect(r).toHaveLength(3); // giới thiệu · câu dẫn + 2 bullet · hotline
+    expect(r[1]).toMatch(/^Dạ, hiện bên em[\s\S]*• Bộ 1[\s\S]*• Bộ 2/);
+  });
+  it("quá ~300: tách theo dòng; câu dẫn kết ':' không đứng một mình", () => {
+    const r = dungTinGui(`Dạ, bên em có 4 bộ ạ:\n${[1, 2, 3, 4].map(bul).join("\n")}`, o("da"));
+    expect(r.length).toBeGreaterThan(1);
+    expect(r[0]).toContain("• Bộ 1");
+    expect(r.every((t) => t.length <= 320)).toBe(true);
+    expect(r.join("\n").match(/• Bộ/g)).toHaveLength(4);
+  });
+  it("bullet ngắn vẫn chung một tin", () => {
+    expect(dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("da"))).toHaveLength(1);
+  });
+  it("đoạn văn dài tách theo câu, không cắt giữa câu", () => {
+    const cau = "Máy dùng màng RO lọc sạch vi khuẩn, kim loại nặng và tạp chất trong nước máy, nước giếng khoan ạ.";
+    const r = dungTinGui([cau, cau, cau, cau].join(" "), o("da"));
+    expect(r.length).toBeGreaterThan(1);
+    expect(r.every((t) => /ạ\.\u2063$/.test(t))).toBe(true);
+    expect(r.join(" ").match(/màng RO/g)).toHaveLength(4);
+  });
+  it("câu ngắn cuối đi liền câu trước dù quá trần (đủ nghĩa)", () => {
+    const dai = "Máy lọc tổng xử lý toàn bộ nước sinh hoạt cho cả nhà: tắm, giặt, nấu ăn đều dùng nước đã lọc, bảo vệ da tóc và thiết bị điện như máy giặt, bình nóng lạnh khỏi cặn vôi ạ.";
+    const r = dungTinGui(`${dai} ${dai} Anh cần thêm gì cứ nhắn em ạ.`, o("da"));
+    expect(r.at(-1)).toMatch(/cứ nhắn em ạ\.\u2063$/);
+    expect(r.at(-1)!.length).toBeGreaterThan(100);
   });
 });
