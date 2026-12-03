@@ -319,3 +319,49 @@ describe('I2: xem trước đếm mã sẽ đổi trạng thái', () => {
     expect(r.ok && r.soDoiTrangThai).toBe(1)
   })
 })
+
+describe('nhóm lỗi lớn (issue_group) — trưởng CS tự quản (03/12/2026)', () => {
+  it('thiếu cs.nhom_loi.cau_hinh: thêm / sửa / ngừng / xoá không đụng DB', async () => {
+    coQuyenTra = false
+    expect((await A.luuNhomLoi({ ten: 'Dien' }, true)).ok).toBe(false)
+    expect((await A.luuNhomLoi({ code: 'MAIN', ten: 'Main' }, false)).ok).toBe(false)
+    expect((await A.datDangDungNhomLoi('MAIN', false)).ok).toBe(false)
+    expect((await A.xoaNhomLoiDanhMuc('MAIN')).ok).toBe(false)
+    khongChamDb()
+  })
+  it('thêm nhóm: mã sinh từ tên, đủ cột bắt buộc của cách cũ, mẫu regex không khớp gì', async () => {
+    const r = await A.luuNhomLoi({ ten: 'Dien bom', mo_ta: 'nguon, bom' }, true)
+    expect(r).toEqual({ ok: true, code: 'DIEN-BOM' })
+    const w = ghi.find((g) => g.op === 'insert' && g.bang === 'issue_group')!
+    expect(w.arg).toMatchObject({ code: 'DIEN-BOM', ten: 'Dien bom', mo_ta: 'nguon, bom', dang_dung: true, muc_do: 'thuong', bao_hang: false, mau_mo_ta: '$^' })
+  })
+  it('sửa nhóm: chỉ đổi tên / mô tả / thứ tự, KHÔNG đụng mẫu regex của nhóm cũ', async () => {
+    phan['update:issue_group'] = { data: [{ code: 'MAIN' }] }
+    expect((await A.luuNhomLoi({ code: 'MAIN', ten: 'Main', thu_tu: 1 }, false)).ok).toBe(true)
+    const w = ghi.find((g) => g.op === 'update' && g.bang === 'issue_group')!
+    expect(Object.keys(w.arg as object).sort()).toEqual(['mo_ta', 'ten', 'thu_tu', 'updated_at'])
+    expect(w.loc.code).toBe('MAIN')
+  })
+  it('xoá / ngừng: còn mã lỗi thuộc nhóm → chặn, không ghi', async () => {
+    phan['loi_danh_muc'] = { count: 3 }
+    const x = await A.xoaNhomLoiDanhMuc('MAIN')
+    expect(x.ok).toBe(false)
+    expect(!x.ok && x.error).toMatch(/3 mã lỗi/)
+    expect((await A.datDangDungNhomLoi('MAIN', false)).ok).toBe(false)
+    expect(ghi).toEqual([])
+  })
+  it('xoá: nhóm hệ thống "Không phải lỗi" luôn bị chặn', async () => {
+    expect((await A.xoaNhomLoiDanhMuc('KHONG-PHAI-LOI')).ok).toBe(false)
+    expect(ghi).toEqual([])
+  })
+  it('xoá: không còn gì trỏ tới → xoá đúng mã', async () => {
+    phan['delete:issue_group'] = { data: [{ code: 'DIEN-BOM' }] }
+    expect((await A.xoaNhomLoiDanhMuc('DIEN-BOM')).ok).toBe(true)
+    expect(ghi).toEqual([expect.objectContaining({ op: 'delete', bang: 'issue_group', loc: { code: 'DIEN-BOM' } })])
+  })
+  it('dùng lại nhóm đang ngừng: không cần đếm chỗ dùng', async () => {
+    phan['loi_danh_muc'] = { count: 5 }
+    phan['update:issue_group'] = { data: [{ code: 'MAIN' }] }
+    expect((await A.datDangDungNhomLoi('MAIN', true)).ok).toBe(true)
+  })
+})

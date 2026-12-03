@@ -1,13 +1,14 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { duLieuTanSuat, soMayDangChay } from '@/app/ticket/loi-actions'
+import { nhomLoiChon } from '@/app/actions'
 import { DauTrang } from '@/components/DauTrang'
 import { BoLocGoiY } from '@/bang'
 import { BangTanSuat } from '@/components/loi/BangTanSuat'
 import { TheoMay, TheoNhom } from '@/components/loi/BaoCaoNhom'
 import { tinhTanSuat } from '@/lib/loi/tanSuat'
 import { chuanThang, danhSachThang, khoangMacDinh, locCa } from '@/lib/loi/tanSuatTrang'
-import { locBaoCao, NHOM_CHINH, type CaBaoCao } from '@/lib/loi/baoCaoNhom'
+import { KHONG_PHAI_LOI, locBaoCao, soTicketLoi, type CaBaoCao, type NhomBaoCao } from '@/lib/loi/baoCaoNhom'
 import { docAnToan } from '@/lib/loi/anToan'
 
 type SP = { tab?: string; tu?: string; den?: string; huy?: string; nhom?: string; may?: string; loi?: string; n?: string; s?: string; m?: string; mn?: string }
@@ -21,11 +22,13 @@ const TABS = [
 export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams
   const tab = (TABS.find((t) => t.key === mot(sp.tab))?.key ?? 'nhom') as (typeof TABS)[number]['key']
-  const [{ ca, ban, nhap }, { data: dangChay }] = await Promise.all([
+  const [{ ca, ban, nhap }, { data: dangChay }, dsNhom] = await Promise.all([
     duLieuTanSuat(), // gate cs.ticket.xem nằm trong action
     docAnToan('soMayDangChay', () => soMayDangChay(), {} as Record<string, number>),
+    nhomLoiChon(),   // nhóm đang dùng, theo thứ tự — trưởng CS tự thêm / sửa ở Danh mục lỗi
   ])
   const caBC = ca as CaBaoCao[]
+  const nhomChinh: NhomBaoCao[] = dsNhom.filter((g) => g.code !== KHONG_PHAI_LOI).map((g) => ({ code: g.code, ten: g.ten, mo: g.mo_ta ?? '' }))
 
   // Theo nhóm / theo máy: mặc định toàn bộ dữ liệu; Theo tháng: 6 tháng gần nhất như trước.
   const mac = khoangMacDinh(new Date())
@@ -51,7 +54,7 @@ export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Pr
   const thang = danhSachThang(tu, den)
   const nhom = mot(sp.nhom), may = mot(sp.may), loi = mot(sp.loi)
   const rows = tab === 'thang' && thang.length ? tinhTanSuat(locCa(ca, { nhom, may, loi }), ban, nhap, { tu: thang[0], den: thang[thang.length - 1] }) : []
-  const soLoi = new Set(loc.filter((c) => NHOM_CHINH.some((g) => g.code === c.nhom)).map((c) => c.ticket_code)).size
+  const soLoi = soTicketLoi(loc, nhomChinh)
   const n = mot(sp.n) || null
 
   return (
@@ -90,8 +93,8 @@ export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Pr
           <button type="submit" className="rounded-lg bg-slate-800 text-white text-sm px-3 py-1.5">Xem</button>
         </form>
 
-        {tab === 'nhom' && <TheoNhom ca={loc} n={n} s={mot(sp.s) || null} href={href} />}
-        {tab === 'may' && <TheoMay ca={loc} dangChay={dangChay} m={mot(sp.m) || null} mn={mot(sp.mn) || null} href={href} />}
+        {tab === 'nhom' && <TheoNhom ca={loc} nhom={nhomChinh} n={n} s={mot(sp.s) || null} href={href} />}
+        {tab === 'may' && <TheoMay ca={loc} nhom={nhomChinh} dangChay={dangChay} m={mot(sp.m) || null} mn={mot(sp.mn) || null} href={href} />}
         {tab === 'thang' && (
           <>
             <div className="flex flex-wrap gap-3">

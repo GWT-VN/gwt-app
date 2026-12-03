@@ -12,6 +12,7 @@ import { kiemDangSerial } from '@/lib/loi/serial'
 import { serialBoSungChoTicket } from '@/lib/loi/ticketKhongSerial'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import { demDoiTrangThai, docDanhMuc, docGanTicket } from '@/lib/loi/danhMucNhap'
+import { lamSachNhom, lyDoChanBo, MAU_KHONG_KHOP, type NhomInput } from '@/lib/loi/nhomLoi'
 import type { DongCa, MauSo } from '@/lib/loi/tanSuat'
 import type { DongMay, DongMayInput, KetQuaTraSerial, KhachVaMay, LoiDanhMuc, TrangThaiLoi } from '@/lib/loi/kieu'
 
@@ -92,6 +93,111 @@ export async function datTrangThaiLoi(code: string, trang_thai: TrangThaiLoi): P
   if (!nDong(data)) return { ok: false, error: 'Không thấy mã lỗi.' }
   await ghiAudit('dat_trang_thai_loi', `loi:${ma}`, { trang_thai })
   lamMoi(undefined, true)
+  return { ok: true }
+}
+
+// ───────────────────────── Nhóm lỗi lớn (issue_group) ─────────────────────────
+// Yêu cầu CSKH 03/12/2026: trưởng CS (vai cs_manager, quyền cs.nhom_loi.cau_hinh) tự thêm / sửa / ngừng / xoá nhóm,
+// không phải nhờ IT. Báo cáo lỗi đọc nhóm đang dùng từ bảng này (trước là 4 nhóm ghi cứng trong code).
+
+export type NhomLoiQuanLy = {
+  code: string; ten: string; mo_ta: string | null; thu_tu: number; dang_dung: boolean
+  so_ma_loi: number; so_gan_tay: number
+}
+
+/** Mọi nhóm (cả đang ngừng) + số mã lỗi / ticket gán tay đang trỏ tới — cho khối quản lý ở Danh mục lỗi. */
+export async function danhSachNhomLoi(): Promise<NhomLoiQuanLy[]> {
+  await requireStaff()
+  await doQuyen('cs.ticket.xem')
+  const db = dataClient()
+  const [nhom, loi, gan] = await Promise.all([
+    db.from('issue_group').select('code, ten, mo_ta, thu_tu, dang_dung').order('thu_tu').order('code'),
+    db.from('loi_danh_muc').select('nhom').not('nhom', 'is', null),
+    db.from('issue_override').select('group_code').eq('gan', true),
+  ])
+  for (const r of [nhom, loi, gan]) if (r.error) throw new Error(thongBaoLoiDb(r.error, 'danhSachNhomLoi'))
+  const dem = (ds: string[]) => ds.reduce<Record<string, number>>((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {})
+  const soLoi = dem(((loi.data ?? []) as { nhom: string }[]).map((x) => x.nhom))
+  const soGan = dem(((gan.data ?? []) as { group_code: string }[]).map((x) => x.group_code))
+  return ((nhom.data ?? []) as Omit<NhomLoiQuanLy, 'so_ma_loi' | 'so_gan_tay'>[])
+    .map((n) => ({ ...n, so_ma_loi: soLoi[n.code] ?? 0, so_gan_tay: soGan[n.code] ?? 0 }))
+}
+
+function lamMoiNhom() {
+  lamMoi(undefined, true)
+  revalidatePath('/bao-cao-loi')
+}
+
+/** Thêm (moi=true, mã sinh từ tên) hoặc sửa tên / mô tả / thứ tự (giữ mã). */
+export async function luuNhomLoi(input: NhomInput, moi: boolean): Promise<KQ<{ code: string }>> {
+  await requireStaff()
+  if (!(await quanLyDanhMuc())) return { ok: false, error: KHONG_DU_QUYEN }
+  const sach = lamSachNhom({ ...(input ?? { ten: '' }), code: moi ? null : input?.code })
+  if (!sach.ok) return sach
+  const { code, ten, mo_ta, thu_tu } = sach.row
+  const db = dataClient()
+  if (moi) {
+    // Cột của cách nhận diện cũ (regex) bắt buộc: mức độ thường, không báo hãng, mẫu không khớp gì (xem MAU_KHONG_KHOP).
+    const { error } = await db.from('issue_group').insert({
+      code, ten, mo_ta, thu_tu, dang_dung: true, muc_do: 'thuong', bao_hang: false, mau_mo_ta: MAU_KHONG_KHOP,
+    })
+    if (error?.code === '23505') return { ok: false, error: `Đã có nhóm mã ${code} (có thể đang ngừng dùng) — đặt tên khác, hoặc bật lại nhóm đó.` }
+    if (error) return { ok: false, error: thongBaoLoiDb(error, 'luuNhomLoi') }
+    await ghiAudit('tao_nhom_loi', `nhom:${code}`, { ten })
+  } else {
+    const { data, error } = await db.from('issue_group')
+      .update({ ten, mo_ta, thu_tu, updated_at: new Date().toISOString() }).eq('code', code).select('code')
+    if (error) return { ok: false, error: thongBaoLoiDb(error, 'luuNhomLoi') }
+    if (!nDong(data)) return { ok: false, error: 'Không thấy nhóm để sửa.' }
+    await ghiAudit('sua_nhom_loi', `nhom:${code}`, { ten })
+  }
+  lamMoiNhom()
+  return { ok: true, code }
+}
+
+/** Đếm thứ còn trỏ tới nhóm rồi trả lý do chặn (null = được). Gọi SAU khi đã qua rào quyền. */
+async function lyDoChanNhom(db: ReturnType<typeof dataClient>, code: string): Promise<string | null> {
+  const [loi, gan] = await Promise.all([
+    db.from('loi_danh_muc').select('code', { count: 'exact', head: true }).eq('nhom', code),
+    db.from('issue_override').select('ticket_code', { count: 'exact', head: true }).eq('group_code', code).eq('gan', true),
+  ])
+  if (loi.error || gan.error) return thongBaoLoiDb((loi.error ?? gan.error)!, 'lyDoChanNhom')
+  // ponytail: đếm rồi mới ghi, không khoá — hai người cùng thao tác trong tích tắc thì FK (SET NULL) vẫn giữ dữ liệu khỏi gãy.
+  return lyDoChanBo(code, loi.count ?? 0, gan.count ?? 0)
+}
+
+/** Ngừng dùng (ẩn khỏi ô chọn + báo cáo, giữ lịch sử) / dùng lại. Ngừng bị chặn khi còn mã lỗi thuộc nhóm. */
+export async function datDangDungNhomLoi(code: string, dangDung: boolean): Promise<KQ> {
+  await requireStaff()
+  if (!(await quanLyDanhMuc())) return { ok: false, error: KHONG_DU_QUYEN }
+  const ma = String(code ?? '')
+  const db = dataClient()
+  if (!dangDung) {
+    const chan = await lyDoChanNhom(db, ma)
+    if (chan) return { ok: false, error: chan }
+  }
+  const { data, error } = await db.from('issue_group')
+    .update({ dang_dung: dangDung, updated_at: new Date().toISOString() }).eq('code', ma).select('code')
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'datDangDungNhomLoi') }
+  if (!nDong(data)) return { ok: false, error: 'Không thấy nhóm.' }
+  await ghiAudit(dangDung ? 'dung_lai_nhom_loi' : 'ngung_nhom_loi', `nhom:${ma}`)
+  lamMoiNhom()
+  return { ok: true }
+}
+
+/** Xoá hẳn — chỉ khi không còn mã lỗi / ticket gán tay nào trỏ tới (CSKH chốt 03/12: bắt chuyển trước). */
+export async function xoaNhomLoiDanhMuc(code: string): Promise<KQ> {
+  await requireStaff()
+  if (!(await quanLyDanhMuc())) return { ok: false, error: KHONG_DU_QUYEN }
+  const ma = String(code ?? '')
+  const db = dataClient()
+  const chan = await lyDoChanNhom(db, ma)
+  if (chan) return { ok: false, error: chan }
+  const { data, error } = await db.from('issue_group').delete().eq('code', ma).select('code')
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'xoaNhomLoiDanhMuc') }
+  if (!nDong(data)) return { ok: false, error: 'Không thấy nhóm.' }
+  await ghiAudit('xoa_nhom_loi', `nhom:${ma}`)
+  lamMoiNhom()
   return { ok: true }
 }
 

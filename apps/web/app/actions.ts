@@ -4775,7 +4775,7 @@ export type NhomLoiInput = {
   code: string; ten: string; mo_ta?: string; muc_do: MucDo; bao_hang: boolean
   mau_mo_ta: string; mau_may?: string; thu_tu?: number
 }
-export type NhomChon = { code: string; ten: string; muc_do: MucDo }
+export type NhomChon = { code: string; ten: string; muc_do: MucDo; mo_ta: string | null }
 
 const MUC_DO_HOP_LE: readonly MucDo[] = ['an_toan', 'nghiem_trong', 'thuong', 'nhe', 'khong_loi']
 
@@ -4795,9 +4795,9 @@ export async function nhomLoiChiTiet(code: string): Promise<NhomLoiChiTiet | nul
 export async function nhomLoiChon(): Promise<NhomChon[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  // Chỉ nhóm đang dùng (4 nhóm + "Không phải lỗi" từ 18/11); chưa có cột dang_dung (chưa áp migration) → như cũ.
+  // Chỉ nhóm đang dùng (trưởng CS tự thêm / ngừng ở Danh mục lỗi từ 03/12); chưa có cột dang_dung (chưa áp migration) → như cũ.
   const doc = (chiDangDung: boolean) => {
-    const q = dataClient().from('issue_group').select('code, ten, muc_do').order('thu_tu')
+    const q = dataClient().from('issue_group').select('code, ten, muc_do, mo_ta').order('thu_tu')
     return chiDangDung ? q.eq('dang_dung', true) : q
   }
   let { data, error } = await doc(true)

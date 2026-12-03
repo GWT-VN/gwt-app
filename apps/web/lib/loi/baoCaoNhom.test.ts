@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NHOM_CHINH, locBaoCao, theoMay, theoSerial, theoSku, tomTatNhom, type CaBaoCao } from './baoCaoNhom'
+import { locBaoCao, soTicketLoi, theoMay, theoSerial, theoSku, tomTatNhom, type CaBaoCao, type NhomBaoCao } from './baoCaoNhom'
 
 const ca = (p: Partial<CaBaoCao>): CaBaoCao => ({
   ticket_code: 'T1', loi_code: 'CTS20-RO-DAY', loi_ten: 'CTS20 rò đáy', nhom: 'RO-RI-NUOC', nhom_ten: 'Rò rỉ nước',
@@ -23,15 +23,27 @@ describe('locBaoCao', () => {
   })
 })
 
+const NHOM: NhomBaoCao[] = [
+  { code: 'MAIN', ten: 'Main', mo: '' }, { code: 'RO-RI-NUOC', ten: 'Rò rỉ nước', mo: '' },
+  { code: 'CHAT-LUONG-NUOC', ten: 'Chất lượng nước', mo: '' }, { code: 'APP', ten: 'App', mo: '' },
+]
+
 describe('tomTatNhom', () => {
-  it('đủ 4 nhóm chính theo thứ tự; đếm ticket, máy, đang mở, lỗi con', () => {
-    const t = tomTatNhom(locBaoCao(DS, { tu: '2026-01', den: '2026-12' }))
-    expect(t.nhom.map((n) => n.code)).toEqual(NHOM_CHINH.map((n) => n.code))
+  it('đủ các nhóm chính theo thứ tự truyền vào; đếm ticket, máy, đang mở, lỗi con', () => {
+    const t = tomTatNhom(locBaoCao(DS, { tu: '2026-01', den: '2026-12' }), NHOM)
+    expect(t.nhom.map((n) => n.code)).toEqual(NHOM.map((n) => n.code))
     const rr = t.nhom.find((n) => n.code === 'RO-RI-NUOC')!
     expect(rr).toMatchObject({ ticket: 3, may: 2, dangMo: 2 })
     expect(rr.con[0]).toEqual({ ten: 'CTS20 rò đáy', so: 2 })
     expect(t.nhom.find((n) => n.code === 'APP')!.ticket).toBe(0)
     expect(t).toMatchObject({ khongPhaiLoi: 1, chuaPhanLoai: 1 })
+  })
+  it('nhóm mới thêm ở Danh mục lỗi hiện thành ô riêng; nhóm bị bỏ khỏi danh sách thì ticket của nó thành chưa phân loại', () => {
+    const ds = locBaoCao(DS, { tu: '2026-01', den: '2026-12' })
+    const t = tomTatNhom(ds, [...NHOM, { code: 'DIEN', ten: 'Điện', mo: '' }])
+    expect(t.nhom.map((n) => n.code)).toContain('DIEN')
+    expect(tomTatNhom(ds, NHOM.filter((n) => n.code !== 'MAIN')).chuaPhanLoai).toBe(2)   // T7 + T4 (MAIN)
+    expect(soTicketLoi(ds, NHOM)).toBe(4)                                                   // T1–T4
   })
 })
 
@@ -44,7 +56,7 @@ describe('theoSku', () => {
 
 describe('theoMay', () => {
   it('tỷ lệ = máy từng lỗi ÷ máy đang chạy; không tính "không phải lỗi" / chưa phân loại', () => {
-    const r = theoMay(locBaoCao(DS, { tu: '2026-01', den: '2026-12' }), { CTS20NG: 47, CTD50NG: 71 })
+    const r = theoMay(locBaoCao(DS, { tu: '2026-01', den: '2026-12' }), { CTS20NG: 47, CTD50NG: 71 }, NHOM)
     const cts20 = r.find((x) => x.sku === 'CTS20NG')!
     expect(cts20).toMatchObject({ dangChay: 47, mayLoi: 2, ticket: 3 })
     expect(cts20.tyLe).toBeCloseTo(2 / 47)
