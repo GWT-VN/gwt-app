@@ -36,9 +36,9 @@ const LOI_DAN = [
   "- khieu_nai: khách KHÔNG HÀI LÒNG với sản phẩm, dịch vụ hay nhân viên (chê, trách, phàn nàn), hoặc đòi / hỏi về đổi trả, thu hồi, hoàn tiền (kể cả hỏi lịch sự). Tin cụt, từ chối, \"chưa cần\", xin hẹn lại hay đừng gọi lúc này mà KHÔNG chê gì thì không phải khieu_nai — chọn theo mạch (thường là nhóm của việc đang dở, hoặc khac).",
   "- su_co: máy ĐANG có vấn đề thật (hỏng, báo lỗi, rò nước, nước bất thường, không chạy), cần kỹ thuật sửa; hỏi khi nào kỹ thuật qua sửa / thay máy / đổi máy đã mua cũng là su_co, không phải don_hang. Hỏi cách dùng, cách kích hoạt hay chính sách bảo hành khi máy không hỏng thì KHÔNG phải su_co.",
   "- hoi_gia: hỏi giá, khuyến mãi, trả góp.",
-  "- tu_van: chọn máy, so sánh, thông số, cách dùng, máy nào hợp nhà mình; khách gửi cấu hình, danh sách thiết bị dự án để hỏi.",
+  "- tu_van: chọn máy, so sánh, thông số, cách dùng, máy nào hợp nhà mình; khách gửi cấu hình, danh sách thiết bị dự án để hỏi; hỏi lắp đặt TRƯỚC KHI MUA (máy có cần lắp không, lắp thế nào, lắp mất bao lâu, có lắp tận nơi / miễn phí lắp không, cần chuẩn bị gì, đặt ở đâu, có cần khoan / đấu nước không).",
   "- loi_loc: thay lõi, chu kỳ thay, mua lõi, bảo trì định kỳ.",
-  "- don_hang: giao hàng, vận chuyển, lắp đặt (kể cả hỏi trước khi mua: có giao/lắp tận nơi không, cần chuẩn bị gì để lắp, hẹn lịch lắp), tình trạng đơn, thủ tục sau mua (hoá đơn, kích hoạt bảo hành).",
+  "- don_hang: ĐƠN ĐÃ ĐẶT / máy ĐÃ MUA: hẹn lịch giao, hẹn lịch lắp, giao tới đâu rồi, tình trạng đơn, thủ tục sau mua (hoá đơn, kích hoạt bảo hành). Hỏi chung về lắp đặt khi CHƯA mua là tu_van (anh Dũng chốt 2026-11-30: kho có đủ tài liệu lắp đặt cho bot trả lời).",
   "- khac: chào hỏi, cảm ơn, tin rỗng/ảnh không rõ ý, spam, quảng cáo, chào mời hợp tác hay bán dịch vụ.",
   "gap: true nếu nhom là lead, khieu_nai hoặc su_co; ngược lại false.",
   "tom_tat: một dòng tiếng Việt ≤ 80 ký tự nói khách cần gì; KHÔNG chép số điện thoại, địa chỉ.",
@@ -48,9 +48,11 @@ const LOI_DAN = [
   "ten_goi: tên gọi tiếng Việt (từ cuối của họ tên Việt) để xưng hô, chép đúng chữ trong tên; không có thì null.",
 ].join("\n");
 
-export function luatCungGap(tin: string, coSdt: boolean): boolean {
+// anh Dũng chốt 2026-11-30: chỉ TIN VỪA CÓ số mới gấp. Trước đó cờ has_phone của hội thoại (khách từng để số, không bao giờ tắt) làm
+// MỌI tin sau gấp → bot chuyển NV mãi, kể cả "giá GN610". Khách đã có số vẫn được nhớ (daCoSdt: bot không xin số lại).
+export function luatCungGap(tin: string): boolean {
   // chiCumRo: bỏ chữ "kỹ thuật" trần — đo 102 câu thật 2026-10-15: khách chỉ nhắc tới kỹ thuật (hẹn lịch lắp) cũng thành gấp oan; khách cần kỹ thuật sửa máy vẫn gấp qua nhóm su_co.
-  return coSdt || timSdt(tin) !== null || coYDinhGapNguoi(tin, true);
+  return timSdt(tin) !== null || coYDinhGapNguoi(tin, true);
 }
 
 /** ten_goi chỉ nhận khi là nguyên một từ của tên Facebook đã làm sạch, toàn chữ cái, ≤ 15 ký tự (fail-closed → null). Trả đúng chữ như trong tên. */
@@ -86,7 +88,8 @@ export type GoiPhanLoai = (system: string, user: string) => Promise<{ text: stri
 /** `lichSu` = vài dòng "Khách:/GWT:" trước khối tin đang chờ (chay.ts) — để nhận ca sau bán khi tin mới chỉ là "ok em" (đo tag Ticket 2026-10-28). */
 export async function phanLoai(tin: string, coSdt: boolean, lichSu: string[], goi: GoiPhanLoai, tenKhach?: string | null): Promise<PhanLoai> {
   const t = (tin ?? "").trim();
-  const cung = luatCungGap(t, coSdt);
+  void coSdt; // giữ tham số cho nơi gọi; hội thoại đã có số không còn làm tin mới gấp
+  const cung = luatCungGap(t);
   if (!t) return { nhom: "khac", gap: cung, tomTat: null, maMay: null };
   const system = cung ? `${LOI_DAN}\n${GOI_Y_LEAD}` : LOI_DAN;
   const tenSach = lamSachTen(tenKhach);

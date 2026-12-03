@@ -138,15 +138,18 @@ describe("khoiThongSo", () => {
     expect(khoiThongSo([])).toBe("");
   });
 
-  it("chỉ lấy mục thông số, kích thước, điều kiện lắp đặt — theo thứ tự đó, bỏ Mô tả / Danh mục", () => {
+  it("lấy mô tả, danh mục, thông số, kích thước, điều kiện lắp đặt — theo thứ tự đó, bỏ mục khác", () => {
     const r = khoiThongSo([
       WH("Điều kiện lắp đặt", "Áp lực nước từ bơm cấp: 0,15–0,4 MPa.", 12),
       WH("Mô tả", "Giải pháp lọc tổng GE 15A…", 4),
       WH("Kích thước & khối lượng", "Kích thước máy (Sâu×Rộng×Cao): 550×650×950 mm.", 8),
       WH("Danh mục", "Ngành hàng: Machines.", 6),
+      WH("Lõi lọc dùng cho máy", "Bộ lọc …", 9),
     ]);
     expect(r).toBe([
       "THÔNG SỐ MASTERDATA (chính xác, ưu tiên hơn đoạn tài liệu):",
+      "- Mô tả: Giải pháp lọc tổng GE 15A…",
+      "- Danh mục: Ngành hàng: Machines.",
       "- Kích thước & khối lượng: Kích thước máy (Sâu×Rộng×Cao): 550×650×950 mm.",
       "- Điều kiện lắp đặt: Áp lực nước từ bơm cấp: 0,15–0,4 MPa.",
     ].join("\n"));

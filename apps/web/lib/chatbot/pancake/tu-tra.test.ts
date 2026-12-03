@@ -32,6 +32,33 @@ const chot = (v: Partial<typeof CHOT> | Record<string, unknown>) => goiCu([["c",
 const chay = (goi: Goi, l: LuongTra = L, c: CongCuTra = congCu(), hotline = "") => soanTuTra(l, { congCu: c, goi, hotline });
 const msgs = (goi: ReturnType<typeof vi.fn<Goi>>, lan: number) => goi.mock.calls[lan][0] as Msg[];
 
+describe("soanTuTra — thẻ trả lời nhanh (2026-11-30)", () => {
+  it("chọn thẻ một tin, tra_loi rỗng → the + theTin [1], không chặn", async () => {
+    const goi = vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "GN610product", the_tin: 1, tra_loi: "" }));
+    const k = await chay(goi);
+    expect(k).toMatchObject({ the: "GN610product", theTin: [1], traLoi: "", chanTuGui: [] });
+  });
+  it("tên thẻ bịa → bỏ thẻ; tra_loi rỗng thì TU_TRA_RONG", async () => {
+    await expect(chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "the-bia", the_tin: 1, tra_loi: "" })))).rejects.toThrow("TU_TRA_RONG");
+  });
+  it("tin của NV (CTS20KM tin 1 — quà cũ) / thẻ nhiều tin không chọn được tin → chặn tự gửi", async () => {
+    const k1 = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })));
+    expect(k1.chanTuGui.join(" ")).toContain("tin dành cho nhân viên");
+    const k2 = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "whproductinfo", the_tin: 0, tra_loi: "" })));
+    expect(k2.chanTuGui).toEqual(["chưa chọn được một tin trong thẻ whproductinfo"]);
+  });
+  it("tin thẻ có số tiền: giá khớp tập Masterdata → qua; lệch / đọc hỏng → chặn", async () => {
+    const c = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000, 33957500])) };
+    const ok = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })), L, c);
+    expect(ok.chanTuGui).toEqual([]);
+    const c2 = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000])) };
+    const lech = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })), L, c2);
+    expect(lech.chanTuGui.join(" ")).toContain("giá lệch Masterdata");
+    const hong = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })));
+    expect(hong.chanTuGui.join(" ")).toContain("không đọc được giá Masterdata");
+  });
+});
+
 describe("soanTuTra — 5 ca của plan", () => {
   it("(a) tra_may rồi chot_tra_loi có căn cứ đúng → chanTuGui rỗng; tin công cụ đúng tool_call_id", async () => {
     const c = congCu();
@@ -236,15 +263,17 @@ describe("CONG_CU (OpenAI strict)", () => {
     }
     expect(CONG_CU.map((t) => t.function.name)).toEqual(["tim_tai_lieu", "tra_may", "bang_gia", "ton_kho", "chot_tra_loi"]);
   });
-  it("chot_tra_loi: so_cuoc đầu, can_cu ngay sau tra_loi, có xung_ho (enum), không còn thẻ / ảnh", () => {
+  it("chot_tra_loi: so_cuoc đầu, the + the_tin TRƯỚC tra_loi, can_cu ngay sau tra_loi, có xung_ho (enum), không đọc ảnh khách", () => {
     const p = CONG_CU.find((t) => t.function.name === "chot_tra_loi")!.function.parameters as { properties: Record<string, { properties?: Record<string, { enum?: string[] }> }> };
     const khoa = Object.keys(p.properties);
     expect(khoa[0]).toBe("so_cuoc");
     expect(khoa.indexOf("can_cu")).toBe(khoa.indexOf("tra_loi") + 1);
-    expect([...khoa].sort()).toEqual(["can_cu", "can_nv", "khong_tra_loi", "ly_do", "so_cuoc", "tra_loi", "xung_ho"]);
+    expect([...khoa].sort()).toEqual(["can_cu", "can_nv", "khong_tra_loi", "ly_do", "so_cuoc", "the", "the_tin", "tra_loi", "xung_ho"]);
+    expect(khoa.indexOf("the_tin")).toBe(khoa.indexOf("the") + 1);
+    expect(khoa.indexOf("tra_loi")).toBe(khoa.indexOf("the_tin") + 1);
     expect(p.properties.xung_ho.properties!.goi.enum).toEqual(["anh", "chị", "anh/chị", "cô", "chú", "bác", "ông", "bà", "em"]);
     expect(p.properties.xung_ho.properties!.xung.enum).toEqual(["em", "chau"]);
-    expect(JSON.stringify(CONG_CU)).not.toMatch(/ảnh khách|may_trong_anh|the_tin/);
+    expect(JSON.stringify(CONG_CU)).not.toMatch(/ảnh khách|may_trong_anh/);
   });
 });
 
@@ -268,7 +297,7 @@ describe("lời dặn", () => {
   it("giữ luật cứng ERP: giọng, thái độ, số liệu, chuyển NV, hẹn lịch, căn cứ, danh mục", () => {
     expect(he).toContain(`GIỌNG (luật cứng): ${LUAT_GIONG} ${LUAT_XUNG_HO}`);
     expect(he).toContain(`THÁI ĐỘ (luật cứng): ${LUAT_THAI_DO}`);
-    for (const s of ["2–4 câu", "KHÔNG gửi lại", "Hỏi TỐI ĐA MỘT câu", "Khách hỏi giá, hỏi tư vấn, để lại số KHÔNG phải can_nv", "KHÔNG dùng # hay markdown khác",
+    for (const s of ["mỗi đoạn văn tối đa 2 câu", "Trình bày theo CỤM", "KHÔNG gửi lại", "Hỏi TỐI ĐA MỘT câu", "Khách hỏi giá, hỏi tư vấn, để lại số KHÔNG phải can_nv", "KHÔNG dùng # hay markdown khác",
       "CHỈ được lấy từ kết quả công cụ", "điểm bán, showroom, đại lý", "khong_tra_loi = true", "KHÔNG tự hướng dẫn sửa", "KHÔNG tư vấn cách xử lý",
       "KHÔNG tự hẹn ngày giờ, KHÔNG báo chi phí lắp / khảo sát / thi công", "ghi can_cu cho MỖI con số", "Ý không chép được nguyên văn nghĩa là không có dữ liệu: BỎ ý đó khỏi tra_loi",
       "Máy để bàn: CTS10, CTS20, CTD50;", "Đã ngừng bán MÁY nhưng vẫn bán LÕI và vẫn bảo hành: B04", "Dòng «— cách N ngày —» trong hội thoại",
@@ -301,6 +330,10 @@ describe("kiemCanCu", () => {
   });
   it("trích không có trong dữ liệu → trả ý đó", () => {
     expect(kiemCanCu("Dạ bản ECO xử lý cặn canxi, magie ạ.", [{ y: "mô tả ECO", trich: "xử lý cặn canxi, magie" }], NGUON)).toEqual(["mô tả ECO"]);
+  });
+  it("chữ số trong mã máy (GN610, DN810) không phải số cần trích; số tiền vẫn bắt (2026-11-30)", () => {
+    expect(kiemCanCu("Dạ GN610 là máy âm tủ bếp, khác DN810 ạ.", [], NGUON)).toEqual([]);
+    expect(kiemCanCu("Dạ GN610 còn 11.865.000 đ ạ.", [], NGUON)).toEqual(["số 11.865.000 không có câu trích"]);
   });
   it("số đáng kể không nằm trong câu trích nào → trả số; số nhỏ không bắt", () => {
     expect(kiemCanCu("Dạ giá 99.000.000 đ, lắp 2 giờ, máy CTS20 ạ.", [], NGUON)).toEqual(["số 99.000.000 không có câu trích"]);

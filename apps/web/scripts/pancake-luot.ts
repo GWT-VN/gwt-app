@@ -25,6 +25,7 @@ async function main(): Promise<number> {
     import("../lib/chatbot/pancake/luot.ts"), import("../lib/chatbot/pancake/openai.ts"), import("../lib/chatbot/pancake/phan-loai.ts"),
     import("../lib/chatbot/pancake/tu-tra.ts"),
   ]);
+  const { taoTaiAnh } = await import("../lib/chatbot/pancake/tai-anh.ts");
   const sb = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { db: { schema: "chatbot" }, auth: { persistSession: false } }) as unknown as SupabaseClient; // kho/công cụ gõ kiểu schema "public"; schema thật đặt ở db.schema
   const khoPancake = taoKhoPancake(sb);
   const congCu = taoCongCuTra(sb);
@@ -43,6 +44,8 @@ async function main(): Promise<number> {
       pancake: taoPancake(t.id, t.token),
       // cửa gửi chỉ dựng khi chế độ hiệu lực là bat (--kho đã ép thu)
       gui: chonGui(ch.cheDo, t.id, t.token, taoGuiKhach),
+      // Gửi thẻ kèm ảnh (2026-11-30): cùng cửa gui-khach.ts, chỉ dựng khi chế độ hiệu lực là bat.
+      ...(ch.cheDo === "bat" ? (() => { const c = taoGuiKhach(t.id, t.token); return { guiAnh: { taiAnh: taoTaiAnh(), taiLenAnh: c.taiLenAnh, guiAnh: c.guiAnh } }; })() : {}),
       kho: khoPancake,
       phanLoai: (tin, coSdt, lichSu, tenKhach) => phanLoai(tin, coSdt, lichSu, goiPhanLoai, tenKhach),
       soan: (l) => soanTuTra(l, { congCu, hotline: ch.hotline, goi: goiTraLoi }),

@@ -11,6 +11,8 @@ import { anPii } from "./an-pii.ts";
 import { NGUNG_BAN, nhomBaoGia } from "./cong-cu/danh-muc.ts";
 import type { CongCuTra, NhomGia } from "./cong-cu/cong-cu-tra.ts";
 import { GIAN_DOAN } from "./loc.ts";
+import { canDocGia, lyDoChiNv } from "./gia-the.ts";
+import { chonTin, khoiThe, THE_TRA_LOI, tinCuaThe } from "./the-tra-loi.ts";
 import { dongQuangCao, type QuangCao } from "./quang-cao.ts";
 import type { goiGpt, GoiCongCu } from "./openai.ts";
 import { chuanSoCuoc, xungHo as docXungHo, type SoCuoc, type XungHo } from "./so-cuoc.ts";
@@ -46,6 +48,8 @@ export interface KetQuaTra {
   /** Lý do KHÔNG được tự gửi (căn cứ không khớp, tự hẹn lịch, hứa báo lại không chuyển NV, nói quá nguồn); rỗng = được. */
   chanTuGui: string[];
   xungHo: XungHo | null; soCuoc: SoCuoc | null;
+  /** Thẻ trả lời nhanh đã chọn + MỘT tin của thẻ (the-tra-loi.ts): khách nhận y hệt tin đó (chữ + ảnh), rồi tới traLoi nếu có. */
+  the?: string; theTin?: number[];
 }
 export type GoiTuTra = (messages: unknown[], tools: unknown[]) => ReturnType<typeof goiGpt>;
 
@@ -97,7 +101,10 @@ export const CONG_CU = [
       }),
       description: "Sổ cuộc chat cập nhật — viết TRƯỚC câu trả lời: chép lại mục cũ còn đúng + thêm điều mới từ hội thoại",
     },
-    tra_loi: { type: "string", description: "Câu trả lời gửi khách (không tự chào, không tự giới thiệu)" },
+    // the / the_tin đứng TRƯỚC tra_loi (bot cũ 2026-10-23/26): chọn thẻ rồi mới viết — viết trước thì model đã báo giá xong mới gắn thẻ.
+    the: { type: "string", description: "Tên thẻ trả lời nhanh — chép ĐÚNG một tên trong danh sách THẺ ở lời dặn; có thẻ thì khách nhận Y HỆT một tin của thẻ (chữ + ảnh). Rỗng nếu không thẻ nào khớp" },
+    the_tin: { type: "integer", description: "Số của MỘT tin đã chọn trong thẻ (theo danh sách tin ở lời dặn); thẻ một tin: 1; không chọn thẻ: 0" },
+    tra_loi: { type: "string", description: "Câu trả lời gửi khách (không tự chào, không tự giới thiệu). Có thẻ: CHỈ phần thẻ chưa trả lời (vd đoạn quà khi tin thẻ chỉ có giá); thẻ đã đủ thì để rỗng" },
     // can_cu ngay sau tra_loi (2026-10-23, chặn bịa lớp 6): viết câu xong phải trích được nguồn cho từng ý — code kiểm (kiemCanCu).
     can_cu: {
       type: "array",
@@ -123,7 +130,8 @@ export const CONG_CU = [
 const danhMuc = () => nhomBaoGia("").map((n) => `${n.ten}: ${n.dsMay.join(", ")}`).join("; ");
 
 /** Số đáng kể: giá / số có nhóm nghìn (16.957.500) hoặc từ 3 chữ số (4000) — số nhỏ ("2 giờ", "CTS20") không bắt. */
-const SO_DANG_KE = /\d{1,3}(?:[.,]\d{3})+|\d{3,}/g;
+// Đứng sau chữ cái thì là MÃ MÁY (GN610, DN810, USH10…), không phải số cần trích — đo 2026-11-30: "GN610 là máy âm tủ" bị chặn vì "số 610".
+const SO_DANG_KE = /(?<![\p{L}\d.,])(?:\d{1,3}(?:[.,]\d{3})+|\d{3,})/gu;
 const chuSo = (s: string) => s.replace(/\D/g, "");
 // NFKC: chữ số in đậm (𝟏𝟗) về số thường; bỏ ký hiệu markdown; gộp khoảng trắng.
 const chuanTrich = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
@@ -192,7 +200,7 @@ export function dungLoiDanTuTra(hotline: string): string {
     "MỌI con số (giá, thông số, thời gian, phần trăm, số năm bảo hành) CHỈ được lấy từ kết quả công cụ, chép đúng dạng (vd 22.950.000 đ). Không tra được thì nói em kiểm tra rồi báo lại — không đoán, không làm tròn.",
     "Khi gọi chot_tra_loi, ghi can_cu cho MỖI con số và mỗi khẳng định về sản phẩm (thông số, tính năng, mô tả máy), chính sách, khuyến mãi, quà tặng trong tra_loi: y = ý đó, trich = đoạn chép NGUYÊN VĂN từ kết quả công cụ (hoặc hội thoại, lời dặn) — không sửa chữ, không rút gọn bằng \"…\". Ý không chép được nguyên văn nghĩa là không có dữ liệu: BỎ ý đó khỏi tra_loi. Câu hỏi lại khách, mời để số, chuyển nhân viên không cần căn cứ.",
     "Khi gọi chot_tra_loi, ghi `xung_ho`: cách gọi khách suy từ hội thoại theo luật GIỌNG (goi = cách gọi khách, xung = em hoặc chau khi xưng cháu); có dòng \"Cách gọi khách đã biết\" mà hội thoại không cho thấy khác thì giữ nguyên.",
-    "Viết NGẮN như nhân viên chat: 2–4 câu. Báo giá MỘT máy: viết thành câu có xưng hô + \"ạ\", KHÔNG gạch đầu dòng (đúng: \"Tháng này CTS20 bên em đang khuyến mãi còn <giá sau KM> (giá niêm yết <giá gốc>) ạ.\"; sai: \"- CTS20: <giá> (khuyến mãi tháng này…)\"). Báo giá từ 2 máy: một câu dẫn có xưng hô + \"ạ\", rồi chỉ nhóm máy khách đang hỏi, tối đa 4 dòng, mỗi dòng bắt đầu bằng \"• \" (mã máy, giá; đặc điểm CHỈ khi kết quả công cụ có, chép đúng chữ — không tự đặt mô tả kiểu \"1 cấp lọc\", \"công suất lớn\"). In đậm CHỈ bằng **…** (hệ thống tự đổi thành chữ đậm khi gửi Messenger): tiêu đề ngắn của đoạn và nhãn đầu dòng (mã máy, mốc thời gian như **1 năm:**); KHÔNG in đậm cả câu, KHÔNG dùng # hay markdown khác. Chỉ nói điều liên quan câu khách hỏi; không kể chính sách kênh khác (Shopee…) khi khách không hỏi.",
+    "Viết ngắn gọn như nhân viên chat, mỗi đoạn văn tối đa 2 câu. Báo giá MỘT máy: viết thành câu có xưng hô + \"ạ\", KHÔNG gạch đầu dòng (đúng: \"Tháng này CTS20 bên em đang khuyến mãi còn <giá sau KM> (giá niêm yết <giá gốc>) ạ.\"; sai: \"- CTS20: <giá> (khuyến mãi tháng này…)\"). Báo giá từ 2 máy: một câu dẫn có xưng hô + \"ạ\", rồi chỉ nhóm máy khách đang hỏi, tối đa 4 dòng, mỗi dòng bắt đầu bằng \"• \" (mã máy, giá; đặc điểm CHỈ khi kết quả công cụ có, chép đúng chữ — không tự đặt mô tả kiểu \"1 cấp lọc\", \"công suất lớn\"). In đậm CHỈ bằng **…** (hệ thống tự đổi thành chữ đậm khi gửi Messenger): tiêu đề ngắn của đoạn và nhãn đầu dòng (mã máy, mốc thời gian như **1 năm:**); KHÔNG in đậm cả câu, KHÔNG dùng # hay markdown khác. Chỉ nói điều liên quan câu khách hỏi; không kể chính sách kênh khác (Shopee…) khi khách không hỏi.",
     // Đo 2026-11-26 khi đổi sang Haiku: hỏi "CTS10 với CTS20 khác nhau thế nào" → nháp thêm giá + quà cả hai máy (6 đoạn).
     "Khách KHÔNG hỏi giá, khuyến mãi hay quà thì KHÔNG tự thêm bảng giá; khi khuyên MỘT máy cụ thể thì được kèm giá máy đó trong một câu.",
     // anh Dũng chốt 2026-11-27: "chỉ báo giá bán trực tiếp và kèm quà".
@@ -200,16 +208,16 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Khách hỏi nhiều vế thì trả lời ĐỦ mọi vế (đã chốt 2026-10-23); các vế theo thứ tự khách hỏi; vế hỏi có / không (vd \"có nước lạnh không\") thì câu có / không đứng ĐẦU phần trả lời vế đó. Câu hỏi so sánh / chọn giữa các máy: so theo đúng tiêu chí khách hỏi, hoặc theo nhu cầu (nóng, lạnh, có ga, cách cấp nước), mỗi máy một dòng \"• \"; không kể máy nhóm khác khách không hỏi.",
     "Nguồn nói có điều kiện (\"thường\", \"tuỳ\", \"nếu\", \"nên\") thì giữ đúng điều kiện đó, KHÔNG rút thành khẳng định chắc (sai: \"máy không cần lọc thô\" khi nguồn nói tuỳ nguồn nước; sai: \"CTD50 không phù hợp\" khi nguồn chỉ nói nên xem máy khác). Tiêu đề đoạn tài liệu chỉ để tìm — căn cứ là NỘI DUNG đoạn; tiêu đề và nội dung lệch nhau thì theo nội dung. KHÔNG dùng từ tuyệt đối (luôn có / luôn sẵn, chắc chắn, 100%, không bao giờ, không lo, đảm bảo, tuyệt đối) trừ khi nguồn có đúng từ đó. Không thêm kênh liên hệ, nơi mua, bên làm việc mà nguồn không ghi (kênh mua và hotline ở các luật dưới là nguồn).",
     "Tin gửi khách tách theo ĐOẠN (đã chốt 2026-10-23): mỗi đoạn cách nhau MỘT dòng trống sẽ thành MỘT tin Messenger riêng (bubble), như NV nhắn từng tin. Các dòng gạch đầu dòng (\"• \") để liền nhau trong cùng đoạn, KHÔNG chèn dòng trống giữa chúng; không để dòng trống giữa câu dẫn / tiêu đề và các dòng của nó.",
-    `Luật bubble (đã chốt 2026-10-27): khách hỏi NHIỀU vấn đề khác nhau → chia thành từng chủ đề độc lập, mỗi chủ đề MỘT đoạn, theo ĐÚNG THỨ TỰ câu khách hỏi; mỗi đoạn mở bằng tiêu đề ngắn in đậm kết ":" (vd **Giá khuyến mãi tháng này:**, **Bảo hành CTS10:**) rồi các dòng "• " với nhãn in đậm (vd • **CTS10:** <giá>; • **1 năm:** <phạm vi>). Tiêu đề và dòng "• " không cần xưng hô hay "ạ". KHÔNG đánh số 1, 2, 3 khi đoạn đã có tiêu đề. KHÔNG tách gạch đầu dòng thành đoạn riêng. Khách chỉ hỏi MỘT vấn đề đơn giản thì MỘT đoạn, viết thành câu như NV (không tiêu đề). Câu dẫn đầu chỉ dùng khi trả lời từ 2 chủ đề: một đoạn ngắn riêng mở bằng "Dạ" (vd "Dạ, em gửi anh/chị thông tin chi tiết ạ."). KHÔNG lặp lời chào, tên thương hiệu (GE, GWT) hay câu xã giao ở từng đoạn. Cả câu trả lời tối đa ${TOI_DA_TIN_TRA_LOI} đoạn.`,
+    `Luật bubble (đã chốt 2026-10-27): khách hỏi NHIỀU vấn đề khác nhau → chia thành từng chủ đề độc lập, mỗi chủ đề MỘT đoạn, theo ĐÚNG THỨ TỰ câu khách hỏi; mỗi đoạn mở bằng tiêu đề ngắn in đậm kết ":" (vd **Giá khuyến mãi tháng này:**, **Bảo hành CTS10:**) rồi các dòng "• " với nhãn in đậm (vd • **CTS10:** <giá>; • **1 năm:** <phạm vi>). Tiêu đề và dòng "• " không cần xưng hô hay "ạ". KHÔNG đánh số 1, 2, 3 khi đoạn đã có tiêu đề. KHÔNG tách gạch đầu dòng thành đoạn riêng. Trình bày theo CỤM (anh Dũng chốt 2026-11-30: khối chữ liền không dòng trống, không gạch đầu dòng rất khó theo dõi): đoạn đầu 1–2 câu trả lời THẲNG điều khách hỏi (vd "GN610 là máy âm tủ bếp, không phải máy để bàn ạ."); mọi chi tiết đi kèm (công dụng, tính năng, thông số, quà, bảo hành, lõi, so sánh) tách thành CỤM riêng — mỗi cụm MỘT đoạn, mở bằng tiêu đề ngắn in đậm kết ":" (vd **Công dụng GN610:**, **Thông số:**) rồi các dòng "• ", mỗi dòng MỘT ý ngắn (≤ 1 câu). Từ 3 ý trở lên luôn dùng "• ", không viết liền trong câu văn. Chỉ khi cả câu trả lời là MỘT ý ngắn (≤ 2 câu, không có chi tiết kèm) thì mới viết một đoạn không tiêu đề. Câu dẫn đầu chỉ dùng khi trả lời từ 2 chủ đề: một đoạn ngắn riêng mở bằng "Dạ" (vd "Dạ, em gửi anh/chị thông tin chi tiết ạ."). KHÔNG lặp lời chào, tên thương hiệu (GE, GWT) hay câu xã giao ở từng đoạn. Cả câu trả lời tối đa ${TOI_DA_TIN_TRA_LOI} đoạn.`,
     "Hỏi TỐI ĐA MỘT câu, và CHỈ khi thật cần thông tin để tư vấn tiếp — không bắt buộc kết bằng câu hỏi. Khách đã nêu rõ mã máy và hỏi một điều cụ thể (giá, còn hàng, tính năng, lõi, bảo hành): trả lời đúng điều đó; KHÔNG hỏi nhu cầu (số người, nguồn nước…) để chọn lại máy hay gợi dòng khác (sai: khách hỏi \"CTS20 còn hàng không\" mà hỏi \"nhà mình mấy người để em tư vấn CTS10 hay CTS20\").",
     `Tin BÁO GIÁ (kể cả trả lời còn hàng có kèm giá): kết bằng lời mời để lại SĐT để chuyên gia liên hệ hỗ trợ, đúng câu NV: "${MOI_SDT}" (hội thoại đã rõ khách là anh hay chị thì chỉ đổi "Anh/chị" đầu câu thành "Anh"/"Chị") — KHÔNG viết "chuyên gia kỹ thuật" (nghe như máy lỗi; "kỹ thuật" chỉ dùng khi máy lỗi, lắp đặt) — THAY cho câu hỏi nhu cầu (số người, nguồn nước…) (đã chốt 2026-10-23). Lời mời là câu CUỐI của cả câu trả lời — có đoạn quà thì đoạn quà trước, lời mời sau. Lời mời KHÔNG bắt buộc ở mọi tin (luật bubble 2026-10-27): không mời khi khách đã để số, đã từ chối, GWT vừa xin mà khách chưa cho, hoặc GWT đã mời để số trong hội thoại. Câu trả lời KHÔNG có giá (tính năng, cách dùng, bảo hành, xuất xứ, so sánh tính năng) thì KHÔNG kết bằng mời để SĐT — trừ các ca chuyển nhân viên / kỹ thuật ở dưới (máy lỗi, nguồn nước lạ, lắp đặt) vẫn xin số theo luật đó.`,
     "Số điện thoại: khách đã để số thì không xin lại; khách đã từ chối, hoặc GWT vừa xin mà khách chưa cho, cũng không xin lại.",
-    "can_nv = true CHỈ khi: khách khiếu nại hoặc bực bội; máy đang hỏng (rò rỉ, báo lỗi, không chạy); nước giếng khoan / nguồn nước lạ; hỏi lắp đặt; khách muốn chốt mua hoặc hẹn lắp ngay; hoặc ý CHÍNH khách hỏi mà công cụ không có dữ liệu. Khách hỏi giá, hỏi tư vấn, để lại số KHÔNG phải can_nv. Khiếu nại: xin lỗi, ghi nhận, nói nhân viên sẽ liên hệ ngay.",
+    "can_nv = true CHỈ khi: khách khiếu nại hoặc bực bội; máy đang hỏng (rò rỉ, báo lỗi, không chạy); nước giếng khoan / nguồn nước lạ; khách muốn chốt mua, hẹn lịch giao / lắp / khảo sát, hoặc hỏi lắp ở MỘT vị trí cụ thể cần kỹ thuật xem; hoặc ý CHÍNH khách hỏi mà công cụ không có dữ liệu. Khách hỏi giá, hỏi tư vấn, để lại số KHÔNG phải can_nv. Khiếu nại: xin lỗi, ghi nhận, nói nhân viên sẽ liên hệ ngay.",
     "Chỉ nói \"em kiểm tra rồi báo lại\" / \"sẽ báo lại\" khi ý CHÍNH khách hỏi mà công cụ không có dữ liệu — và khi đó can_nv = true để nhân viên theo dõi (đã chốt 2026-10-23: bot không tự gửi lời hứa không ai giữ). KHÔNG tự thêm ý khách không hỏi rồi hứa báo lại (sai: khách hỏi khác nhau thế nào, nháp thêm \"phần mức diệt khuẩn em kiểm tra thêm, sẽ báo lại\").",
     "Máy đang lỗi, hỏng, rò rỉ, báo mã lỗi: KHÔNG tự hướng dẫn sửa. Xin lỗi, xin số điện thoại để kỹ thuật liên hệ hỗ trợ (khách đã để số thì xác nhận kỹ thuật sẽ gọi), can_nv = true.",
     "Khách hỏi cách DÙNG máy (bật/tắt lạnh, nóng, sparkling, lắp bình gas, khoá trẻ em, vệ sinh, thay lõi): tra tim_tai_lieu rồi trả lời theo hướng dẫn sử dụng của ĐÚNG máy khách dùng; không có dữ liệu thì nói em kiểm tra rồi báo lại. Đây không phải máy lỗi — khách vừa có máy lỗi vừa hỏi cách dùng thì trả lời phần cách dùng, phần lỗi vẫn chuyển kỹ thuật.",
     "Nước giếng khoan, nước nhiễm phèn / sắt / mặn, nguồn nước lạ: KHÔNG tư vấn cách xử lý. Nói chuyên gia sẽ kiểm tra nguồn nước và liên hệ tư vấn, xin số nếu chưa có, can_nv = true.",
-    "Lắp đặt, khảo sát (lịch giao lắp, lịch khảo sát, chi phí lắp / khảo sát / thi công, cách lắp, vị trí đặt máy, đường ống) — đã chốt 2026-10-23: tra tim_tai_lieu rồi nói phần kiến thức CÓ trong tài liệu (vd giao lắp thường mất bao lâu, vị trí đặt cần điều kiện gì, cần gửi ảnh / bản vẽ gì), giữ đúng điều kiện của nguồn. KHÔNG tự hẹn ngày giờ, KHÔNG báo chi phí lắp / khảo sát / thi công, KHÔNG khẳng định chắc lắp được ở vị trí khách nói. Rồi nói nhân viên kỹ thuật sẽ liên hệ tư vấn cụ thể và sắp xếp lịch, xin số nếu chưa có (khách đã từ chối để số thì không xin lại), can_nv = true.",
+    "Lắp đặt, khảo sát (lịch giao lắp, lịch khảo sát, chi phí lắp / khảo sát / thi công, cách lắp, vị trí đặt máy, đường ống) — đã chốt 2026-10-23: tra tim_tai_lieu rồi nói phần kiến thức CÓ trong tài liệu (vd giao lắp thường mất bao lâu, vị trí đặt cần điều kiện gì, cần gửi ảnh / bản vẽ gì), giữ đúng điều kiện của nguồn. KHÔNG tự hẹn ngày giờ, KHÔNG báo chi phí lắp / khảo sát / thi công, KHÔNG khẳng định chắc lắp được ở vị trí khách nói. Câu hỏi CHUNG về lắp đặt khi chưa mua (máy có cần lắp không, lắp thế nào, có lắp tận nơi / miễn phí lắp không, cần chuẩn bị điện nước gì, đặt ở đâu) — anh Dũng chốt 2026-11-30: TỰ TRẢ LỜI theo tài liệu và thẻ (vd thẻ ảnh lắp thực tế), can_nv = false. CHỈ khi khách muốn hẹn lịch giao / lắp / khảo sát, hoặc hỏi lắp được ở vị trí cụ thể nhà mình không, mới nói nhân viên kỹ thuật sẽ liên hệ tư vấn cụ thể và sắp xếp lịch, xin số nếu chưa có (khách đã từ chối để số thì không xin lại), can_nv = true.",
     // anh Dũng chốt 2026-11-30: không nhắc Shopee khi khách không hỏi (khách nhắc Shopee thì cổng đã chuyển NV — cong.ts).
     "Khách hỏi mua ở đâu, mua qua kênh nào: mua trực tiếp với GWT qua Facebook (nhắn ngay trên page này). Khách KHÔNG hỏi kênh mua thì không tự thêm câu kênh mua. KHÔNG nhắc Shopee — kể cả khi kết quả ton_kho ghi tồn Shopee: chỉ nói còn hay hết hàng.",
     // Một nguồn số: PANCAKE_HOTLINE (nơi gọi truyền vào) — đo 2026-10-24: khách bấm «Liên hệ hotline» mà nháp chỉ xin SĐT.
@@ -242,6 +250,9 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Khách nhờ TƯ VẤN chọn máy: tra tim_tai_lieu theo đúng nhu cầu khách đã kể, rồi khuyên CỤ THỂ như nhân viên có kinh nghiệm — dòng nào hợp với nhà khách và vì sao, theo đúng điều tài liệu nói. Tài liệu chưa đủ để chọn thì hỏi MỘT câu về đúng điều còn thiếu; không hỏi điều khách đã nói hoặc suy ra được. Không kể cấu tạo, thành phần bên trong máy khi khách không hỏi.",
     // anh Dũng chốt 2026-11-27.
     "Lọc tổng đầu nguồn: chỉ tư vấn và báo giá 2 bộ WH30A và WH15A. KHÔNG nhắc, KHÔNG gợi ý bản ECO (WH15AECO, WH30AECO) — kể cả khi tài liệu có nói. CHỈ KHI khách hỏi phương án khác rẻ hơn, tiết kiệm hơn, hợp ngân sách thấp hơn (hoặc chê đắt và muốn lựa chọn khác) thì mới giới thiệu 2 bộ ECO: gọi tra_may WH15AECO và WH30AECO rồi nói giá, điểm khác theo đúng kết quả công cụ.",
+    // anh Dũng chốt 2026-11-30: bot gửi thẻ kèm ảnh như nhân viên (chuyển từ bot cũ 2026-10-23/27, danh sách thẻ làm lại theo audit 90 ngày).
+    `THẺ TRẢ LỜI NHANH (nhân viên soạn sẵn, gồm chữ + ảnh máy / lắp đặt / banner giá):\n${khoiThe()}`,
+    "Khi một thẻ khớp đúng điều khách đang hỏi, ghi tên thẻ vào `the` và số MỘT tin vào `the_tin` (như nhân viên bấm thẻ rồi chọn một tin; thẻ một tin: 1): khách nhận Y HỆT tin đó kèm ảnh, rồi mới tới tra_loi. Khi đó tra_loi CHỈ viết phần tin thẻ chưa trả lời, tối đa 2 đoạn — KHÔNG nhắc lại BẤT KỲ giá, % giảm, tính năng, thông số, so sánh nào tin thẻ đã có (khách đã đọc trong thẻ; đo 2026-11-30: thẻ CTS20KM báo giá xong, tra_loi lại «giảm 15%, còn 33.957.500 đ»); tin thẻ đã đủ thì tra_loi để RỖNG (hệ thống tự thêm lời mời để lại SĐT). Tin thẻ chỉ có giá mà tra_may máy đó có dòng \"Quà tặng\" → tra_loi là đoạn quà (luật đoạn quà). Không thẻ nào khớp thì để `the` rỗng và tự viết tra_loi. Vẫn tra công cụ như thường trước khi chọn (để biết quà, giá đúng tháng này).",
     "Viết xong thì gọi chot_tra_loi đúng một lần.",
   ].join("\n");
 }
@@ -329,7 +340,7 @@ export async function soanTuTra(l: LuongTra, o: { congCu: CongCuTra; goi: GoiTuT
     const iChot = goiCu.findIndex((g, i) => g.function.name === "chot_tra_loi" && doiSo[i]);
     if (iChot >= 0 || goiCu.length === 0) {
       const v = (iChot >= 0 ? doiSo[iChot]! : {}) as {
-        tra_loi?: unknown; can_nv?: unknown; ly_do?: unknown; khong_tra_loi?: unknown; so_cuoc?: unknown; can_cu?: unknown; xung_ho?: unknown;
+        tra_loi?: unknown; can_nv?: unknown; ly_do?: unknown; khong_tra_loi?: unknown; so_cuoc?: unknown; can_cu?: unknown; xung_ho?: unknown; the?: unknown; the_tin?: unknown;
       };
       const lyDo = typeof v.ly_do === "string" ? v.ly_do.trim() : "";
       const xungHo: XungHo | null = docXungHo(v.xung_ho) ?? null;
@@ -343,7 +354,13 @@ export async function soanTuTra(l: LuongTra, o: { congCu: CongCuTra; goi: GoiTuT
       }
       const chu = iChot >= 0 ? String(v.tra_loi ?? "") : (m.content ?? "");
       const traLoi = boDaLap(moiSdtCuoi([...boMarkdown(chu)].slice(0, TRAN_TRA_LOI).join("")));
-      if (!traLoi) throw new Error("TU_TRA_RONG");
+      // Thẻ: chỉ nhận tên có thật trong danh sách; nhiều tin mà không chọn được đúng một / tin của NV / giá lệch → không tự gửi.
+      const tenThe = iChot >= 0 && typeof v.the === "string" ? v.the.trim() : "";
+      const the = THE_TRA_LOI.find((t) => t.ten === tenThe)?.ten;
+      const theTin = the ? chonTin(the, v.the_tin) ?? undefined : undefined;
+      if (!traLoi && !the) throw new Error("TU_TRA_RONG");
+      const giaDm = the && theTin && canDocGia(the, theTin) && o.congCu.giaDanhMuc ? await o.congCu.giaDanhMuc().catch(() => null) : null;
+      const theChan = !the ? [] : !theTin ? [`chưa chọn được một tin trong thẻ ${the}`] : lyDoChiNv(the, theTin, giaDm).map((x) => `thẻ ${the} ${x}`);
       // Nguồn = đúng những gì model đã đọc: lời dặn, tin đầu, kết quả công cụ; số chỉ căn cứ được bằng kết quả công cụ / hotline.
       const khongCanCu = kiemCanCu(traLoi, docCanCu(v.can_cu), [he, tin, ...daTra].join("\n"), daTra.join("\n"), o.hotline);
       const quaNguon = tuTuyetDoi(traLoi, [tin, ...daTra].join("\n"));
@@ -354,8 +371,9 @@ export async function soanTuTra(l: LuongTra, o: { congCu: CongCuTra; goi: GoiTuT
         ...(khongCanCu.length ? [`căn cứ không khớp dữ liệu tra (có thể bịa): ${khongCanCu.slice(0, 3).join("; ")}`] : []),
         ...(!canNv && huaBaoLai(traLoi) ? ["nháp hứa báo lại mà không chuyển NV — NV theo dõi hoặc sửa trước khi gửi"] : []),
         ...(quaNguon.length ? [`nói quá nguồn: «${quaNguon.join("», «")}»`] : []),
+        ...theChan,
       ];
-      return { traLoi, canNv, khongTraLoi: v.khong_tra_loi === true, lyDo, chanTuGui, xungHo, soCuoc };
+      return { traLoi, canNv, khongTraLoi: v.khong_tra_loi === true, lyDo, chanTuGui, xungHo, soCuoc, ...(the && theTin ? { the, theTin } : {}) };
     }
     messages.push({ role: "assistant", content: m.content, tool_calls: goiCu.map((g) => ({ id: g.id, type: "function", function: g.function })) });
     // MỌI tool_call phải có một tin "tool" trả lời, không thì lượt gọi sau bị OpenAI từ chối.

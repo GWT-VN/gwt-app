@@ -6,7 +6,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CONFIG } from "./config.ts";
-import { NGUNG_BAN, nhomBaoGia } from "./danh-muc.ts";
+import { MA_MAY, NGUNG_BAN, nhomBaoGia } from "./danh-muc.ts";
+import { tapGiaDayDu } from "../gia-the.ts";
 import { docSoLieuMay } from "./masterdata.ts";
 import { retrieveChunks, type RpcFn } from "./retrieve.ts";
 import { khoiSoLieu, khoiThongSo, traLoiGiaDanhMuc, type DoanThongSo } from "./so-lieu-chu.ts";
@@ -19,6 +20,8 @@ export interface CongCuTra {
   traMay(ma: string): Promise<string>;
   bangGia(nhom: NhomGia): Promise<string>;
   tonKho(ma: string): Promise<string>;
+  /** Tập giá Masterdata (máy, lõi, KM, quà) để kiểm số tiền trong chữ thẻ (gia-the.ts). Ném = đọc hỏng → tin thẻ có tiền không gửi. */
+  giaDanhMuc?(): Promise<ReadonlySet<number>>;
 }
 
 const CAU_NHOM: Record<NhomGia, string> = { de_ban: "máy để bàn", am_tu: "âm tủ", loc_tong: "lọc tổng", tat_ca: "" };
@@ -46,7 +49,9 @@ export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
       }));
     } catch { return []; }
   };
+  let gia: Promise<ReadonlySet<number>> | undefined; // một lần mỗi bộ công cụ (mỗi lượt chạy)
   return {
+    giaDanhMuc: () => (gia ??= Promise.all([...MA_MAY].map(async (m) => [m, await docMay(m).catch(() => null)] as const)).then(tapGiaDayDu)),
     timTaiLieu: async (cau) => (await retrieveChunks(cau.slice(0, 300), CONFIG.TOP_K, rpc)).chunks.slice(0, 6)
       .map((c) => ({ tieuDe: c.documentTitle, noiDung: c.content })),
     traMay: async (ma) => {

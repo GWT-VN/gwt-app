@@ -61,6 +61,22 @@ export function chuTin(t: TinPancake): string {
   return (t.attachments ?? []).map((a) => (Object.hasOwn(NHAN_MEDIA, a.type) ? NHAN_MEDIA[a.type] : "[tệp]")).join(" ");
 }
 
+/**
+ * Tin ẢNH bot gửi kèm thẻ (2026-11-30) không có chữ nên không mang DAU_BOT → trông như NV nhắn, bot tự im 24 giờ. Tin page chỉ có
+ * ảnh, cách một tin bot (có DAU_BOT) ≤ 60 giây → coi là tin bot (gắn DAU_BOT vào message của bản sao).
+ * ponytail: nhận theo khoảng thời gian — NV gửi ảnh đúng 60 giây sau tin bot sẽ bị coi là bot; lưu id tin ảnh đã gửi nếu cần chặt hơn.
+ */
+export function ganAnhBot(tin: TinPancake[]): TinPancake[] {
+  const lucBot = tin.filter(laTinBot).map((t) => Date.parse(t.inserted_at));
+  if (!lucBot.length) return tin;
+  return tin.map((t) => {
+    const a = t.attachments ?? [];
+    const chiAnh = a.length > 0 && a.every((x) => LOAI_ANH.has(x.type)) && !`${t.original_message ?? ""}${t.message ?? ""}`.replace(/<[^>]*>/g, "").trim();
+    const gan = chiAnh && laNhanVien(t.from) && lucBot.some((l) => Math.abs(Date.parse(t.inserted_at) - l) <= 60_000);
+    return gan ? { ...t, message: DAU_BOT } : t;
+  });
+}
+
 /** `tin` xếp mới nhất trước. Dừng ở nhân viên thật; tin hệ thống / tự động / page không admin bỏ qua; chỉ tin khách được gom. */
 const LOAI_ANH = new Set(["photo", "image"]);
 export const TOI_DA_ANH = 4;

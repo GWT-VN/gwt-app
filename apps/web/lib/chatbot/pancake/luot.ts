@@ -1,25 +1,30 @@
 /** Một lượt bot Pancake cho một page (spec §5 bước 0–10). Hai pha như bot cũ: A đọc + phân loại, B soạn + gửi. KHÔNG ném. */
 import type { taoBao } from "./bao.ts";
-import { chanSauSoan, chanTruocSoan, laTuVanLocTong, XIN_SO_LOC_TONG } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, XIN_SO_LOC_TONG } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
 import { dungTinGui, kieuMo } from "./dung-tin.ts";
 import type { DongHoiThoai, KhoPancake } from "./kho.ts";
-import { dangCho, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho, TRAN_DUNG_SO } from "./loc.ts";
+import { dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho, TRAN_DUNG_SO } from "./loc.ts";
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
+import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
 export interface KetQua {
   viec: "bo_qua_khoa" | "ngoai_gio" | "tat" | "xong" | "loi";
   phanLoai: number; gui: number; thu: number; chuyen: number; boQuaCu: number; loi?: string;
+  /** Lý do chuyển người của lượt (mã/ý ngắn của bot, không chữ khách) — để đọc log mà không phải mở Discord. */
+  lyDoChuyen?: string[];
 }
 export interface PhuThuocLuot {
   pageId: string; tenKenh: string;
   pancake: Pick<PancakeClient, "dsHoiThoai" | "tinNhan"> & Partial<Pick<PancakeClient, "dsQuangCao">>; // vắng dsQuangCao = không có tên quảng cáo
   gui?: (cid: string, msg: string) => Promise<string>; // cửa gửi duy nhất (gui-khach.ts) do bên gọi tiêm vào
+  /** Gửi thẻ kèm ảnh (2026-11-30): tải ảnh CDN Pancake + đẩy lên page + gửi tin ảnh. Vắng mà bot chọn thẻ có ảnh → chuyển NV. */
+  guiAnh?: Pick<PhuThuocGuiThe, "taiAnh" | "taiLenAnh" | "guiAnh">;
   kho: KhoPancake;
   phanLoai: (tin: string, coSdt: boolean, lichSu: string[], tenKhach?: string | null) => Promise<PhanLoai>;
   soan: (l: LuongTra) => Promise<KetQuaTra>;
@@ -34,11 +39,12 @@ const PHUT = 60_000;
 const NGAY = 86_400_000;
 const YEN_MS = 120_000;
 const YEN_TRAN_MS = 300_000;
+/** Câu dẫn trước tin thẻ (bot chọn thẻ mà không viết gì thêm vẫn cần một câu mở có xưng hô). */
+const CAU_DAN_THE = "Em gửi anh/chị thông tin ạ."; // có xưng hô (anh Dũng 2026-12-03); dungTinGui đổi "anh/chị" theo cách gọi đã biết
 const CU_MS = 30 * PHUT;
 const TOI_DA_GUI = 5;
 const TOI_DA_LOI_GUI = 3;
 const TOI_DA_TRANG = 5;
-const CHO_GIUA_TIN_MS = 1000;
 const TOI_DA_LUOT_NGAY_CHO_MOT_HOI_THOAI = 600_000; // tin bot cách nhau > 10 phút = lượt khác
 
 // Mã lỗi ngắn, không kèm URL/token: chỉ nhận chuỗi chữ-số-gạch dưới.
@@ -88,7 +94,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       if (!moi.length) break;
       truocId = trang.at(-1)!.id;
     }
-    const ungVien = [...ds.values()].filter((h) => dangCho(h) && (h.customers?.length ?? 0) < 2);
+    // Đợt thử chỉ một vài khách (PANCAKE_CHI_KHACH): hội thoại khác bỏ hẳn — không phân loại, không báo Discord, không gửi.
+    const ungVien = [...ds.values()].filter((h) => dangCho(h) && (h.customers?.length ?? 0) < 2
+      && (!p.ch.chiKhach || p.ch.chiKhach.has(String(h.from?.id ?? ""))));
     const cu = await p.kho.docHoiThoai(p.pageId, ungVien.map((h) => h.id));
     const xong: string[] = [];
     // Tên quảng cáo theo ad_id, nhớ trong lượt (nhiều khách cùng một quảng cáo). Tra hỏng → soạn thiếu tên, lượt sau thử lại.
@@ -105,7 +113,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     const doanTen = new Map<string, { gioi?: Gioi; tenGoi?: string | null }>(); // conversationId → đoán giới/tên gọi từ tên Facebook (chỉ trong lượt chạy này)
     for (const h of ungVien) {
       try {
-        const tin = await p.pancake.tinNhan(h.id);
+        const tin = ganAnhBot(await p.pancake.tinNhan(h.id));
         const dong = cu.get(h.id);
         const kh = khoiCho(tin, p.pageId, dong?.discordBaoLuc);
         if (!kh) { xong.push(h.id); continue; }
@@ -136,6 +144,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     let luotGui = 0, loiGui = 0;
     for (const d of await p.kho.dsCho(p.pageId)) {
       if (luotGui >= TOI_DA_GUI || loiGui >= TOI_DA_LOI_GUI) break;
+      if (p.ch.chiKhach && !p.ch.chiKhach.has(d.conversationId.split("_")[1] ?? "")) continue; // dòng chờ cũ của khách ngoài đợt thử
       const luc = Date.parse(d.tinKhachLuc);
       if (d.discordBaoLuc && Date.parse(d.discordBaoLuc) >= luc) continue; // đã báo cho đúng lượt tin khách này
       const yen = nowMs - luc;
@@ -145,7 +154,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         continue;
       }
       const daiQua = nowMs - (dauKhoi.get(d.conversationId) ?? nowMs) >= YEN_TRAN_MS;
-      if (yen < YEN_MS && !daiQua) continue;
+      if (yen < (p.ch.yenMs ?? YEN_MS) && !daiQua) continue;
       try {
         const r = await xuLyDong(d, luc);
         if (r === "gui") luotGui += 1;
@@ -159,7 +168,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         await p.kho.ghiBaoLuc(p.pageId, id, iso(Math.max(nowMs, luc)));
         if (danhDau) await p.kho.danhDauXuLy(p.pageId, [id]);
       };
-      const tin = await p.pancake.tinNhan(id);
+      const tin = ganAnhBot(await p.pancake.tinNhan(id));
       const kh = khoiCho(tin, p.pageId, d.discordBaoLuc);
       if (!kh) { await p.kho.danhDauXuLy(p.pageId, [id]); return "khac"; } // NV/bot đã trả lời
       if (Date.parse(kh.luc) > luc) return "khac"; // khách nhắn thêm: pha A lượt sau phân loại lại
@@ -172,6 +181,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
           ...(p.ch.pingKhieuNai ? { ping: p.ch.pingKhieuNai } : {}),
         });
         kq.chuyen += 1;
+        (kq.lyDoChuyen ??= []).push(lyDo.slice(0, 160));
         await ghiXong();
         return "khac" as const;
       };
@@ -184,8 +194,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const chanTruoc = chanTruocSoan({
         nhom: d.nhom, gap: d.gap, coAnh: kh.anh.length > 0,
-        nvTrong24h: tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
-        botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text,
+        nvTrong24h: !p.ch.boQuaNv24h && tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
+        botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text, ...(p.ch.tranLuot ? { tranLuot: p.ch.tranLuot } : {}),
       });
       const qc = await quangCaoCua(tin, Date.parse(kh.luc));
       const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }); // tư vấn lọc tổng: xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp"
@@ -206,15 +216,15 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const soXh = so?.xung_ho?.goi === "anh/chị" ? undefined : so?.xung_ho; // "anh/chị" không phải xưng hô đã học
       const doanGoi: XungHo | null = soXh ? null : doan?.gioi === "nam" ? { goi: "anh", xung: "em" } : doan?.gioi === "nu" ? { goi: "chị", xung: "em" } : null;
-      if (tvlt && (ls.daCoSdt || d.coSdt)) return chuyen("tu_van_loc_tong"); // đã có số: NV gọi, bot không xin lại
+      // Tư vấn lọc tổng: thẻ 4 bộ, rồi xin số (khách đã để số thì chỉ thẻ — NV gọi, bot không xin lại).
       const k: KetQuaTra = tvlt
-        ? { traLoi: XIN_SO_LOC_TONG, canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
+        ? { traLoi: ls.daCoSdt || d.coSdt ? "" : XIN_SO_LOC_TONG, the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
         : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc });
       const chanSau = chanSauSoan(k);
       if (chanSau) return chuyen(chanSau);
 
       // Đọc lại ngay trước khi gửi: có tin NV/bot mới hơn tin khách → bỏ, không báo.
-      const lai = await p.pancake.tinNhan(id);
+      const lai = ganAnhBot(await p.pancake.tinNhan(id));
       const kiem = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc);
       if (lai.some((t) => kiem(t) && (laTinBot(t) || laNhanVien(t.from)))) { await ghiXong(); return "khac"; }
       if (lai.some((t) => kiem(t) && laKhach(t.from, p.pageId))) return "khac"; // khách nhắn thêm trong lúc soạn
@@ -222,25 +232,34 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const kXh = k.xungHo?.goi === "anh/chị" ? null : k.xungHo; // GPT "anh/chị" không mang thông tin: không học, không đè đoán
       const xh = kXh ?? soXh ?? doanGoi;
       const laDoan = Boolean(xh && doanGoi && xh.goi === doanGoi.goi && xh.xung === doanGoi.xung); // chỉ là đoán từ tên → không ghi vào sổ
-      const tinGui = dungTinGui(k.traLoi, { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && !(ls.daCoSdt || d.coSdt) });
+      // Thẻ: câu mở (chào / "Dạ …,") + câu dẫn ngắn → MỘT tin của thẻ (chữ + ảnh) → phần bot viết thêm → câu hỗ trợ.
+      const the = k.the && k.theTin ? { ten: k.the, tin: k.theTin } : null;
+      const tinGui = dungTinGui(the ? [CAU_DAN_THE, k.traLoi].filter((x) => x.trim()).join("\n\n") : k.traLoi,
+        { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && !(ls.daCoSdt || d.coSdt) });
       if (!tinGui.length) return chuyen("rong");
+      const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
+      const muc: MucGui[] = the ? [chu(tinGui[0]), ...dungMucGuiThe(the.ten, the.tin), ...tinGui.slice(1).map(chu)] : tinGui.map(chu);
+      if (muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
+      const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 
       const baoDaGui = async (tinDa: string[], thu: boolean) => {
         await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu });
-        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: "tư vấn lọc tổng — bot đã xin SĐT, NV theo dõi", tomTat: d.tomTat ?? "", khieuNai: false });
+        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: k.traLoi ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false });
       };
       if (p.ch.cheDo === "thu") {
         kq.thu += 1;
-        await baoDaGui(tinGui, true).catch(ghiLoi);
+        await baoDaGui(moTa(muc), true).catch(ghiLoi);
         await ghiXong();
         return "gui";
       }
-      const daGui: string[] = [];
-      let hong: string | null = null;
-      for (const m of tinGui) {
-        if (daGui.length) await nghi(CHO_GIUA_TIN_MS);
-        try { await p.gui!(id, m); daGui.push(m); } catch (e) { const c = (e as { code?: unknown })?.code; hong = c !== undefined ? maSach(c) : maLoi(e); break; } // không thử lại
-      }
+      // Hai pha (gui-the.ts): tải + đẩy đủ ảnh trước, rồi gửi theo thứ tự; hỏng giữa chừng thì dừng, không thử lại.
+      const khongAnh = async () => { throw new Error("THIEU_CUA_GUI_ANH"); };
+      const r = await guiThe(muc, {
+        gui: p.gui!, nghi,
+        taiAnh: p.guiAnh?.taiAnh ?? (async () => null), taiLenAnh: p.guiAnh?.taiLenAnh ?? khongAnh, guiAnh: p.guiAnh?.guiAnh ?? khongAnh,
+      }, id);
+      const daGui = moTa(r.daGui);
+      const hong = r.loi ? maSach(r.loi) : null;
       if (hong) {
         await p.bao.loi({ kenh: p.tenKenh, ma: hong }).catch(ghiLoi);
         if (!daGui.length) { await ghiXong(false); return "loi_gui"; }

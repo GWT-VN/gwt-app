@@ -11,13 +11,12 @@ const GOI_Y_LEAD = "Khách đã để số hoặc xin gặp người";
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("luatCungGap", () => {
-  it("có sđt (Pancake hoặc trong câu) hay xin gọi lại → gấp", () => {
-    expect(luatCungGap("giá bao nhiêu", true)).toBe(true);
-    expect(luatCungGap("sđt em 0912 345 678", false)).toBe(true); // pii-ok: số giả
-    expect(luatCungGap("gọi lại cho mình nhé", false)).toBe(true);
-    expect(luatCungGap("giá bao nhiêu", false)).toBe(false);
+  it("sđt NGAY trong tin hay xin gọi lại → gấp; hội thoại từng có số mà tin mới không có số → không gấp (2026-11-30)", () => {
+    expect(luatCungGap("sđt em 0912 345 678")).toBe(true); // pii-ok: số giả
+    expect(luatCungGap("gọi lại cho mình nhé")).toBe(true);
+    expect(luatCungGap("giá bao nhiêu")).toBe(false);
     // chiCumRo (đo 102 câu thật 2026-10-15): chỉ nhắc "kỹ thuật" khi hẹn lắp không còn là gấp
-    expect(luatCungGap("hôm nào kỹ thuật tới lắp cũng được", false)).toBe(false);
+    expect(luatCungGap("hôm nào kỹ thuật tới lắp cũng được")).toBe(false);
   });
 });
 
@@ -66,9 +65,14 @@ describe("SCHEMA_PHAN_LOAI", () => {
 });
 
 describe("phanLoai", () => {
-  it("luật cứng thắng: có sđt → gap true dù nhóm hoi_gia", async () => {
-    const r = await phanLoai("giá CTS10", true, [], traVe({ nhom: "hoi_gia", gap: false, tom_tat: "Hỏi giá", ma_may: "CTS10" }) as never);
+  it("luật cứng thắng: sđt trong tin → gap true dù nhóm hoi_gia", async () => {
+    const r = await phanLoai("giá CTS10, sđt em 0912 345 678", false, [], traVe({ nhom: "hoi_gia", gap: false, tom_tat: "Hỏi giá", ma_may: "CTS10" }) as never); // pii-ok: số giả
     expect(r.gap).toBe(true);
+    expect(r.nhom).toBe("hoi_gia");
+  });
+  it("hội thoại đã có số (coSdt) mà tin mới chỉ hỏi giá → không gấp, bot được trả lời (2026-11-30)", async () => {
+    const r = await phanLoai("giá GN610", true, [], traVe({ nhom: "hoi_gia", gap: false, tom_tat: "Hỏi giá", ma_may: "GN610" }) as never);
+    expect(r.gap).toBe(false);
     expect(r.nhom).toBe("hoi_gia");
   });
   it("tin rỗng hoặc chỉ khoảng trắng → không gọi model, nhom khac", async () => {

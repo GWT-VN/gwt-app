@@ -79,6 +79,20 @@ describe("docCauHinh", () => {
   });
 });
 
+describe("PANCAKE_CHI_KHACH (đợt thử một khách, 2026-11-30)", () => {
+  it("vắng → không giới hạn; có → Set id; sai dạng → lỗi", () => {
+    expect(ok(env()).chiKhach).toBeUndefined();
+    expect([...ok(env({ PANCAKE_CHI_KHACH: " 9312524632124513 , 123456 " })).chiKhach!]).toEqual(["9312524632124513", "123456"]);
+    expect(docCauHinh(env({ PANCAKE_CHI_KHACH: "Hoàng Khánh Hà" }))).toEqual({ loi: "PANCAKE_CHI_KHACH phải là id khách Pancake (chữ số), cách nhau dấu phẩy" });
+    expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_YEN_GIAY: "5" })).yenMs).toBe(5000);
+    expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_TRAN_LUOT: "50" })).tranLuot).toBe(50);
+    expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_BO_QUA_NV_24H: "1" })).boQuaNv24h).toBe(true);
+    expect(docCauHinh(env({ PANCAKE_BO_QUA_NV_24H: "1" }))).toEqual({ loi: "PANCAKE_BO_QUA_NV_24H chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
+    expect(docCauHinh(env({ PANCAKE_TRAN_LUOT: "50" }))).toEqual({ loi: "PANCAKE_TRAN_LUOT chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
+    expect(docCauHinh(env({ PANCAKE_YEN_GIAY: "5" }))).toEqual({ loi: "PANCAKE_YEN_GIAY chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
+  });
+});
+
 describe("trongGioBot (R2)", () => {
   const g = (gioBot: CauHinh["gioBot"] = null) => ({ gioLam: ok({}).gioLam, gioBot });
   it("thứ 2 10:00 (giờ làm) → false; thứ 2 19:00 → true; CN 10:00 → true", () => {

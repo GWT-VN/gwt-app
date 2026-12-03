@@ -51,38 +51,91 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
   const gui = vi.fn(o.gui ?? (async () => "id"));
   const bao = { daGui: vi.fn(async () => {}), chuyenNguoi: vi.fn(async () => {}), loi: vi.fn(async () => {}), sdt: vi.fn(async () => {}) };
-  const soan = vi.fn(async (_l: LuongTra) => TRA);
+  const soan = vi.fn(async (_l: LuongTra) => o.tra ?? TRA);
   const kho = o.kho ?? khoGia();
   const khieu = o.nhom === "khieu_nai";
   const phanLoai = vi.fn(async () => ({ nhom: (o.nhom ?? "hoi_gia") as never, gap: khieu, tomTat: "hỏi giá CTS20", maMay: "CTS20", ...(o.pl ?? {}) }));
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
-    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, phanLoai, soan, bao: bao as never,
-    ch: CH({ cheDo: o.cheDo ?? "bat" }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
+    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [o.convId ? { ...hoiThoai, id: o.convId } : hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
+    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
 }
 
 describe("chayMotLuot", () => {
-  it("tư vấn lọc tổng (kể cả bộ phân loại ghi gấp) → không soạn, gửi câu xin SĐT, báo NV; khách đã có số → chỉ chuyển NV", async () => {
-    const hoi = (luc: string): TinPancake => ({ ...tinKhach(luc), message: "Tư vấn tôi hệ thống lọc tổng?", original_message: "Tư vấn tôi hệ thống lọc tổng?" });
-    const t = dung({ tinLanGet: () => [hoi(lui(180))], nhom: "tu_van", pl: { gap: true, maMay: null } });
+  it("NV nhắn trong 24 giờ: bot im (nv_dang_xu_ly); đợt thử bỏ luật thì vẫn soạn tin khách MỚI sau NV", async () => {
+    const tin = () => [tinKhach(lui(180)), tinNv(lui(3600)), tinKhach(lui(7200))];
+    const giu = dung({ tinLanGet: tin });
+    await giu.chay();
+    expect(giu.soan).not.toHaveBeenCalled();
+    const bo = dung({ tinLanGet: tin, boQuaNv24h: true });
+    await bo.chay();
+    expect(bo.soan).toHaveBeenCalled();
+  });
+
+  it("thẻ kèm ảnh (2026-11-30): câu mở → chữ thẻ → tin ảnh (đẩy đủ ảnh trước) ; báo Discord có dòng 🖼; thiếu cửa ảnh → chuyển NV", async () => {
+    const tra = { ...TRA, traLoi: "", the: "GN610product", theTin: [1] };
+    const guiAnh = { taiAnh: vi.fn(async () => ({ ten: "a.jpg", kieu: "image/jpeg", du: new Uint8Array([1]) })), taiLenAnh: vi.fn(async () => "c1"), guiAnh: vi.fn(async () => "m-anh") };
+    const t = dung({ tra, guiAnh });
     await t.chay();
-    expect(t.soan).not.toHaveBeenCalled();
-    expect((t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết");
-    expect((t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại SĐT để được chuyên gia liên hệ");
-    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("bot đã xin SĐT") }));
-    const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
-    const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null } });
+    const chuDaGui = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
+    expect(chuDaGui[0]).toMatch(/Em gửi (anh\/chị|anh|chị) thông tin ạ\./); // có xưng hô (2026-12-03)
+    expect(chuDaGui[1]).toContain("GN610");
+    expect(guiAnh.taiLenAnh).toHaveBeenCalledTimes(6);
+    expect(guiAnh.guiAnh).toHaveBeenCalledWith("c1", ["c1", "c1", "c1", "c1", "c1", "c1"]);
+    expect(JSON.stringify(t.bao.daGui.mock.calls[0])).toContain("🖼 6 ảnh — thẻ GN610product tin 1");
+    const k = dung({ tra });
     await k.chay();
     expect(k.gui).not.toHaveBeenCalled();
-    expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: "tu_van_loc_tong" }));
+    expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: "thieu_cua_gui_anh" }));
+  });
+
+  it("Pancake AI vừa trả lời khách thử (chưa gom tin khách nào) → bot vẫn soạn + gửi chồng (luật loc.ts 2026-11-26)", async () => {
+    const ai = (luc: string): TinPancake => ({ id: "a9", message: "Dạ CTD50 là dòng máy để bàn…", inserted_at: luc, from: { id: PAGE, ai_generated: true } as never });
+    const t = dung({ tinLanGet: () => [ai(lui(170)), tinKhach(lui(180))], chiKhach: ["u1"], convId: `${PAGE}_u1` });
+    await t.chay();
+    expect(t.soan).toHaveBeenCalled();
+    expect(t.gui).toHaveBeenCalled();
+  });
+
+  it("PANCAKE_CHI_KHACH: khách ngoài danh sách bị bỏ hẳn (không phân loại, không gửi); khách trong danh sách vẫn chạy", async () => {
+    const ngoai = dung({ chiKhach: ["999999"] });
+    await ngoai.chay();
+    expect(ngoai.phanLoai).not.toHaveBeenCalled();
+    expect(ngoai.gui).not.toHaveBeenCalled();
+    const trong = dung({ chiKhach: ["u1"], convId: `${PAGE}_u1` }); // id hội thoại Pancake = <page>_<id khách>
+    await trong.chay();
+    expect(trong.phanLoai).toHaveBeenCalled();
+    expect(trong.gui).toHaveBeenCalled();
+  });
+
+  it("tư vấn lọc tổng (kể cả bộ phân loại ghi gấp) → không soạn: thẻ sosanhwh2 (chữ bot + 4 ảnh) RỒI câu xin SĐT, báo NV; khách đã có số → chỉ thẻ (2026-12-03)", async () => {
+    const hoi = (luc: string): TinPancake => ({ ...tinKhach(luc), message: "Tư vấn tôi hệ thống lọc tổng?", original_message: "Tư vấn tôi hệ thống lọc tổng?" });
+    const anh = () => ({ taiAnh: vi.fn(async () => ({ ten: "a.jpg", kieu: "image/jpeg", du: new Uint8Array([1]) })), taiLenAnh: vi.fn(async () => "c1"), guiAnh: vi.fn(async () => "m-anh") });
+    const ga = anh();
+    const t = dung({ tinLanGet: () => [hoi(lui(180))], nhom: "tu_van", pl: { gap: true, maMay: null }, guiAnh: ga });
+    await t.chay();
+    expect(t.soan).not.toHaveBeenCalled();
+    const chu = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
+    const iThe = chu.findIndex((c) => c.includes("4 giải pháp lọc tổng GE"));
+    const iXin = chu.findIndex((c) => c.includes("chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết"));
+    expect(iThe).toBeGreaterThan(-1);
+    expect(iXin).toBeGreaterThan(iThe); // thẻ trước, xin số sau
+    expect(chu.join("\n")).not.toMatch(/250 triệu|để lại SĐT để được chuyên gia liên hệ/);
+    expect(ga.guiAnh).toHaveBeenCalledWith(expect.any(String), ["c1", "c1", "c1", "c1"]);
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin SĐT") }));
+    const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
+    const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
+    await k.chay();
+    expect((k.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại số điện thoại");
+    expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("khách đã để số") }));
   });
 
   it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {
@@ -256,7 +309,7 @@ describe("chayMotLuot", () => {
   it("mã lỗi toàn chữ số (như SĐT) thành mã chung", async () => {
     const t = dung({ gui: async () => { throw Object.assign(new Error("x"), { code: "1234567" }); } });
     await t.chay();
-    expect(t.bao.loi.mock.calls[0]).toMatchObject([{ ma: "LOI_KHONG_RO" }]);
+    expect(t.bao.loi.mock.calls[0]).toMatchObject([{ ma: "GUI_THE_LOI" }]); // gửi đi qua guiThe (2026-11-30): mã lạ → mã chung của cửa gửi
     const t2 = dung();
     t2.kho.docTrangThai = async () => { throw new Error("1234567"); };
     expect(await t2.chay()).toMatchObject({ viec: "loi", loi: "LOI_KHONG_RO" });

@@ -131,7 +131,9 @@ export function khoiSoLieu(sl: SoLieuMay | null): string {
 /** Một đoạn của tài liệu masterdata_sync (một mục `## …` của chatbot_doc_md). */
 export type DoanThongSo = { ma: string; muc: string; noiDung: string; thuTu: number };
 
-const MUC_THONG_SO = ["Thông số kỹ thuật", "Kích thước & khối lượng", "Điều kiện lắp đặt"];
+// Mô tả (công dụng, công nghệ) + Danh mục (để bàn / âm tủ…) thêm 2026-11-30: khách hỏi "máy có công dụng gì", "máy để bàn à" mà tra_may
+// không có → bot can_nv "không có dữ liệu công dụng" dù masterdata có sẵn.
+const MUC_THONG_SO = ["Mô tả", "Danh mục", "Thông số kỹ thuật", "Kích thước & khối lượng", "Điều kiện lắp đặt", "Chứng nhận"];
 
 /**
  * Thông số máy cho tra_may. Đo 2026-11-27: kích thước / khối lượng chỉ nằm ở mẩu tài liệu ~100 ký tự, tim_tai_lieu

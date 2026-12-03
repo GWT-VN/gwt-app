@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HoiThoaiPancake, NguoiGui, TinPancake } from "./doc.ts";
 import {
-  chuTin, coCauBao, dangCho, DAU_BOT, GIAN_DOAN, laKhach, laNhanVien, laTuDong, lichSuHoiThoai, tinKhachDangCho, TRAN_TIN,
+  chuTin, coCauBao, dangCho, DAU_BOT, ganAnhBot, GIAN_DOAN, laKhach, laNhanVien, laTinBot, laTuDong, lichSuHoiThoai, tinKhachDangCho, TRAN_TIN,
 } from "./loc.ts";
 
 const ht = (o: Partial<HoiThoaiPancake> = {}): HoiThoaiPancake => ({
@@ -371,4 +371,17 @@ describe("coCauBao — nhận cả ba câu báo bot", () => {
     "Dạ, em là trợ lý tự động của GWT. Anh/chị cần hỗ trợ ạ.",
   ])("%s", (s) => expect(coCauBao(s)).toBe(true));
   it("tin thường không phải", () => expect(coCauBao("Dạ CTS20 có nước nóng ạ")).toBe(false));
+});
+
+describe("ganAnhBot — tin ảnh bot gửi kèm thẻ (2026-11-30)", () => {
+  const bot = (luc: string) => ({ id: "b", message: `Dạ CTS20…${DAU_BOT}`, inserted_at: luc, from: { id: "P", admin_id: "a1" } });
+  const anh = (luc: string) => ({ id: "i", message: "", inserted_at: luc, from: { id: "P", admin_id: "a1" }, attachments: [{ type: "photo", url: "u" }] });
+  it("ảnh page không chữ cách tin bot ≤ 60 giây → tin bot; xa hơn / có chữ → giữ là NV", () => {
+    const ra = ganAnhBot([anh("2026-11-30T09:31:58Z"), bot("2026-11-30T09:31:55Z")] as never);
+    expect(laTinBot(ra[0] as never)).toBe(true);
+    const xa = ganAnhBot([anh("2026-11-30T09:40:00Z"), bot("2026-11-30T09:31:55Z")] as never);
+    expect(laTinBot(xa[0] as never)).toBe(false);
+    const coChu = ganAnhBot([{ ...anh("2026-11-30T09:31:58Z"), message: "ảnh đây ạ" }, bot("2026-11-30T09:31:55Z")] as never);
+    expect(laTinBot(coChu[0] as never)).toBe(false);
+  });
 });

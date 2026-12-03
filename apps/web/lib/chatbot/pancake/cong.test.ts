@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { chanSauSoan, chanTruocSoan, laTuVanLocTong } from "./cong.ts";
+
+describe("tranLuot (đợt thử)", () => {
+  it("mặc định 3 lượt; đặt tranLuot thì theo đó", () => {
+    const o = { nhom: "hoi_gia" as const, gap: false, coAnh: false, nvTrong24h: false, daGuiHomNay: 0, tranNgay: 20, tinKhach: "giá" };
+    expect(chanTruocSoan({ ...o, botLuotHomNay: 3 })).toBe("qua_3_luot");
+    expect(chanTruocSoan({ ...o, botLuotHomNay: 3, tranLuot: 50 })).toBeNull();
+  });
+});
 import type { KetQuaTra } from "./tu-tra.ts";
 
 const tr = (extra: Partial<Parameters<typeof chanTruocSoan>[0]> = {}) => chanTruocSoan({
