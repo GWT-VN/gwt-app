@@ -66,6 +66,9 @@ describe("taoCongCuTra", () => {
     expect(r).toContain("WH15A");
     expect(r).toContain("WH30A");
     expect(r).not.toContain("ECO");
+    expect(r).toMatch(/WH15A: căn hộ chung cư/); // mỗi bộ kèm loại nhà phù hợp (anh Dũng 2026-12-03)
+    expect(r).toMatch(/WH30A: nhà biệt thự/);
+    expect(await taoCongCuTra(sb).bangGia("de_ban")).not.toContain("PHÙ HỢP");
   });
 
   it("timTaiLieu: cắt câu 300 ký tự, gọi match_chunks_hybrid, trả tối đa 6 đoạn", async () => {

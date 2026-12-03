@@ -25,6 +25,9 @@ export interface CongCuTra {
 }
 
 const CAU_NHOM: Record<NhomGia, string> = { de_ban: "máy để bàn", am_tu: "âm tủ", loc_tong: "lọc tổng", tat_ca: "" };
+// anh Dũng 2026-12-03: báo giá lọc tổng phải nói bộ nào hợp nhà nào (cùng ý chữ thẻ sosanhwh2).
+export const PHU_HOP_LOC_TONG = "PHÙ HỢP (ghi kèm mỗi bộ khi báo giá lọc tổng):\n"
+  + "• WH15A: căn hộ chung cư hoặc gia đình ít người.\n• WH30A: nhà biệt thự hoặc gia đình nhiều người.";
 
 /** `sb`: client Masterdata (schema mặc định chatbot) — RPC truy hồi; `.schema("api"|"public"|"sales")` cho số liệu máy và tồn. */
 export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
@@ -66,7 +69,8 @@ export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
         // anh Dũng chốt 2026-11-27: bảng giá lọc tổng chỉ WH30A, WH15A; bản ECO chỉ giới thiệu khi khách hỏi phương án rẻ hơn (tra_may).
         ten: n.ten, ds: await Promise.all(n.dsMay.filter((m) => !/^WH\d+AECO$/.test(m)).map((m) => docMay(m).catch(() => null))),
       })));
-      return traLoiGiaDanhMuc(ds, { xinSo: false, daCoSo: false })?.soLieu ?? "";
+      const soLieu = traLoiGiaDanhMuc(ds, { xinSo: false, daCoSo: false })?.soLieu ?? "";
+      return soLieu && /\bWH15A\b|\bWH30A\b/.test(soLieu) ? `${soLieu}\n${PHU_HOP_LOC_TONG}` : soLieu;
     },
     // Tồn Shopee tạm: Bắp ghi sales.shopee_stocks 15 phút/lần; chỉ service_role đọc được. Đọc hỏng → nơi gọi báo lỗi tra.
     tonKho: async (ma) => {
