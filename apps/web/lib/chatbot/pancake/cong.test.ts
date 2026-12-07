@@ -9,7 +9,7 @@ describe("tranLuot (đợt thử)", () => {
     expect(chanTruocSoan({ ...o, botLuotHomNay: 3, tranLuot: 50 })).toBeNull();
   });
 });
-import type { KetQuaTra } from "./tu-tra.ts";
+import { MUA_O_DAU, type KetQuaTra } from "./tu-tra.ts";
 
 const tr = (extra: Partial<Parameters<typeof chanTruocSoan>[0]> = {}) => chanTruocSoan({
   nhom: "tu_van", gap: false, coAnh: false, nvTrong24h: false, botLuotHomNay: 0, daGuiHomNay: 0, tranNgay: 20, tinKhach: "máy nào hợp nhà 4 người", ...extra,
@@ -83,6 +83,13 @@ describe("chanSauSoan", () => {
     expect(sau({ traLoi: "Dạ bên em hỗ trợ trả góp 0% ạ." })).toBe("tra_loi_nhac_tra_gop");
     expect(sau({ traLoi: "Anh mua qua Facebook hoặc trên Shopee ạ." })).toBe("tra_loi_nhac_shopee");
     expect(sau({ traLoi: "Dạ CTS20 bên em còn hàng ạ." })).toBeNull();
+  });
+  it("câu MUA Ở ĐÂU đã duyệt (anh Dũng 2026-12-07) được nhắc Shopee Mall; câu Shopee khác vẫn chặn", () => {
+    expect(sau({ traLoi: MUA_O_DAU })).toBeNull();
+    expect(sau({ traLoi: MUA_O_DAU.replace("Dạ anh/chị", "Dạ chị") })).toBeNull();
+    expect(sau({ traLoi: `${MUA_O_DAU}\n\nDạ CTS20 bên em còn hàng ạ.` })).toBeNull();
+    expect(sau({ traLoi: `${MUA_O_DAU} Trên Shopee đang có voucher ạ.` })).toBe("tra_loi_nhac_shopee");
+    expect(sau({ traLoi: "Dạ anh/chị mua qua Shopee Mall cũng được ạ." })).toBe("tra_loi_nhac_shopee");
   });
 });
 

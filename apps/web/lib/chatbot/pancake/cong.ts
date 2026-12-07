@@ -1,6 +1,6 @@
 import type { Nhom } from "./phan-loai.ts";
 import { tachDoan } from "./dung-tin.ts";
-import type { KetQuaTra } from "./tu-tra.ts";
+import { MUA_O_DAU, type KetQuaTra } from "./tu-tra.ts";
 import { mangQuangCao, type QuangCao } from "./quang-cao.ts";
 
 /** R3: chỉ ba nhóm này được tự gửi. */
@@ -14,6 +14,8 @@ const TRA_LOI_TRA_GOP = /trả góp/i;
 // Khách hay gõ không dấu → so thêm trên bản bỏ dấu, chỉ cụm cụ thể.
 const KHACH_HOI_GIAM_KHONG_DAU = /\b(?:tra gop|giam them|bot (?:cho|gia|duoc)|re hon (?:chut|ti|xiu|nua|duoc|dc)|gia tot|voucher)\b/;
 const KHACH_NHAC_SHOPEE = /\b(?:s+h?o+p+e+|sp shopee)\b/; // shopee, sopee, shoppe, shope — so trên bản bỏ dấu
+// Câu "mua ở đâu" đã duyệt (anh Dũng 2026-12-07) là chỗ DUY NHẤT bot được nhắc Shopee: bỏ đúng câu đó (xưng anh/chị/anh/chị) trước khi soi.
+const MUA_O_DAU_RE = new RegExp(MUA_O_DAU.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("anh/chị", "(?:anh/chị|anh|chị)"), "gi");
 const boDau = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 /** Lý do phải chuyển người TRƯỚC khi soạn; null = được soạn. */
@@ -51,6 +53,6 @@ export function chanSauSoan(k: KetQuaTra): string | null {
   if (!k.traLoi.trim() && !k.the) return "rong"; // có thẻ thì tra_loi rỗng là đúng (khách nhận y hệt tin thẻ)
   if (tachDoan(k.traLoi).length > 6) return "qua_6_doan";
   if (TRA_LOI_TRA_GOP.test(k.traLoi.normalize("NFC"))) return "tra_loi_nhac_tra_gop";
-  if (KHACH_NHAC_SHOPEE.test(boDau(k.traLoi))) return "tra_loi_nhac_shopee"; // lưới sau lời dặn: khách không nhắc Shopee (nhắc thì đã chuyển NV) → bot không được nói
+  if (KHACH_NHAC_SHOPEE.test(boDau(k.traLoi.normalize("NFC").replace(MUA_O_DAU_RE, "")))) return "tra_loi_nhac_shopee"; // lưới sau lời dặn: khách không nhắc Shopee (nhắc thì đã chuyển NV) → bot không được nói
   return null;
 }

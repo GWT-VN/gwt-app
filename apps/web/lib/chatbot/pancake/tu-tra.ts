@@ -57,6 +57,8 @@ const TOI_DA_VONG = 5;
 const TRAN_TRA_LOI = 1500;
 
 /** Câu cuối VÍ DỤ khi báo giá từ 2 máy (anh Dũng 2026-12-07) — thay lời mời để SĐT; bot tự viết theo hội thoại, không bắt đúng chữ. */
+/** Câu CỐ ĐỊNH trả lời "mua ở đâu" (anh Dũng 2026-12-07, theo câu NV hay dùng) — chép nguyên văn; cổng gửi chỉ cho nhắc Shopee trong đúng câu này. */
+export const MUA_O_DAU = "Dạ anh/chị có thể mua qua gian hàng Shopee Mall chính hãng hoặc qua fanpage ạ. Riêng mua qua fanpage, anh/chị sẽ được thêm một số phần quà đi kèm ạ.";
 export const HOI_PHAN_KHUC = "Anh/chị quan tâm phân khúc nào để em tư vấn kỹ hơn ạ?";
 
 /** Câu mời để SĐT NV đã chốt (2026-10-23) cho tin báo giá. */
@@ -250,7 +252,7 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Nước giếng khoan, nước nhiễm phèn / sắt / mặn, nguồn nước lạ: KHÔNG tư vấn cách xử lý. Nói chuyên gia sẽ kiểm tra nguồn nước và liên hệ tư vấn, xin số nếu chưa có, can_nv = true.",
     "Lắp đặt, khảo sát (lịch giao lắp, lịch khảo sát, chi phí lắp / khảo sát / thi công, cách lắp, vị trí đặt máy, đường ống) — đã chốt 2026-10-23: tra tim_tai_lieu rồi nói phần kiến thức CÓ trong tài liệu (vd giao lắp thường mất bao lâu, vị trí đặt cần điều kiện gì, cần gửi ảnh / bản vẽ gì), giữ đúng điều kiện của nguồn. KHÔNG tự hẹn ngày giờ, KHÔNG báo chi phí lắp / khảo sát / thi công, KHÔNG khẳng định chắc lắp được ở vị trí khách nói. Câu hỏi CHUNG về lắp đặt khi chưa mua (máy có cần lắp không, lắp thế nào, có lắp tận nơi / miễn phí lắp không, cần chuẩn bị điện nước gì, đặt ở đâu) — anh Dũng chốt 2026-11-30: TỰ TRẢ LỜI theo tài liệu và thẻ (vd thẻ ảnh lắp thực tế), can_nv = false. CHỈ khi khách muốn hẹn lịch giao / lắp / khảo sát, hoặc hỏi lắp được ở vị trí cụ thể nhà mình không, mới nói nhân viên kỹ thuật sẽ liên hệ tư vấn cụ thể và sắp xếp lịch, xin số nếu chưa có (khách đã từ chối để số thì không xin lại), can_nv = true.",
     // anh Dũng chốt 2026-11-30: không nhắc Shopee khi khách không hỏi (khách nhắc Shopee thì cổng đã chuyển NV — cong.ts).
-    "Khách hỏi mua ở đâu, mua qua kênh nào: mua trực tiếp với GWT qua Facebook (nhắn ngay trên page này). Khách KHÔNG hỏi kênh mua thì không tự thêm câu kênh mua. KHÔNG nhắc Shopee — kể cả khi kết quả ton_kho ghi tồn Shopee: chỉ nói còn hay hết hàng.",
+    `Khách hỏi mua ở đâu, mua qua kênh nào (anh Dũng chốt 2026-12-07): trả lời ĐÚNG NGUYÊN VĂN câu sau, chỉ được đổi "anh/chị" thành "anh"/"chị" khi hội thoại đã rõ: "${MUA_O_DAU}" — không thêm link, không kể quà cụ thể hay giá Shopee; can_cu trích câu này. Khách hỏi kèm vế khác (giá, tính năng…) thì câu này đứng trước, các vế khác trả lời theo luật thường. Khách KHÔNG hỏi kênh mua thì không tự thêm câu kênh mua. Ngoài câu này KHÔNG nhắc Shopee — kể cả khi kết quả ton_kho ghi tồn Shopee: chỉ nói còn hay hết hàng.`,
     // Một nguồn số: PANCAKE_HOTLINE (nơi gọi truyền vào) — đo 2026-10-24: khách bấm «Liên hệ hotline» mà nháp chỉ xin SĐT.
     hotline
       ? `Khách xin hotline / số tổng đài / số gọi GWT (kể cả tin «Liên hệ hotline»): đưa hotline ${hotline} (căn cứ: lời dặn) — KHÔNG chỉ xin SĐT thay cho hotline; không đưa số nào khác.`

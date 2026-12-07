@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CongCuTra } from "./cong-cu/cong-cu-tra.ts";
 import type { goiGpt } from "./openai.ts";
 import {
-  boDaLap, boMarkdown, CONG_CU, dungLoiDanTuTra, HOI_DONG_MAY, HOI_PHAN_KHUC, dungTinTuTra, huaBaoLai, kiemCanCu, LUAT_GIONG, LUAT_THAI_DO, LUAT_XUNG_HO, MOI_SDT,
+  boDaLap, boMarkdown, CONG_CU, dungLoiDanTuTra, HOI_DONG_MAY, HOI_PHAN_KHUC, dungTinTuTra, huaBaoLai, kiemCanCu, LUAT_GIONG, LUAT_THAI_DO, LUAT_XUNG_HO, MOI_SDT, MUA_O_DAU,
   moiSdtCuoi, soanTuTra, tuHenLich, tuTuyetDoi, type LuongTra,
 } from "./tu-tra.ts";
 
@@ -432,5 +432,19 @@ describe("moiSdtCuoi, boDaLap, boMarkdown", () => {
   });
   it("boMarkdown giữ **…**, đầu dòng - / * / • thành '• ', bỏ tiêu đề #", () => {
     expect(boMarkdown("Dạ ạ:\n* **CTS10**: 30.950.000 đ\n- CTS20\n• CTS30\n## Lọc tổng")).toBe("Dạ ạ:\n• **CTS10**: 30.950.000 đ\n• CTS20\n• CTS30\nLọc tổng");
+  });
+});
+
+describe("câu MUA Ở ĐÂU (anh Dũng 2026-12-07)", () => {
+  const ld = dungLoiDanTuTra("1900 3363");
+  it("câu cố định nằm trong lời dặn: hai kênh + fanpage có quà, không số, không link", () => {
+    expect(MUA_O_DAU).toMatch(/Shopee Mall chính hãng hoặc qua fanpage/);
+    expect(MUA_O_DAU).toMatch(/fanpage[\s\S]*quà/);
+    expect(MUA_O_DAU).not.toMatch(/\d|http/);
+    expect(ld).toContain(MUA_O_DAU);
+    expect(ld).toMatch(/mua (?:sản phẩm )?ở đâu/);
+  });
+  it("trích câu cố định làm căn cứ thì qua lớp chặn căn cứ", () => {
+    expect(kiemCanCu(MUA_O_DAU, [{ y: "kênh mua", trich: MUA_O_DAU }], ld, "")).toEqual([]);
   });
 });

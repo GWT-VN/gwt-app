@@ -132,6 +132,17 @@ describe("phanLoai", () => {
   });
 });
 
+describe("hỏi mua ở đâu không phải lead (anh Dũng 2026-12-07)", () => {
+  it("lời dặn xếp câu hỏi kênh mua vào tu_van, lead không còn ý hỏi chỗ mua", async () => {
+    let he = "";
+    const goi = vi.fn(async (system: string) => { he = system; return { text: JSON.stringify({ nhom: "tu_van", gap: false, tom_tat: "Hỏi mua ở đâu", ma_may: null }), truncated: false }; });
+    await phanLoai("Có thể mua sản phẩm ở đâu?", false, [], goi as never);
+    const dong = (n: string) => he.split("\n").find((d) => d.startsWith(`- ${n}:`)) ?? "";
+    expect(dong("tu_van")).toMatch(/mua (?:sản phẩm )?ở đâu/);
+    expect(dong("lead")).toMatch(/KHÔNG phải lead/);
+  });
+});
+
 describe("gioi_tu_ten / ten_goi", () => {
   const tx = (gioi: unknown, ten: unknown) => JSON.stringify({ nhom: "khac", gap: false, tom_tat: "x", ma_may: null, gioi_tu_ten: gioi, ten_goi: ten });
   it("hợp lệ: nam + Hùng của 'Nguyễn Hùng' được giữ", () => {
