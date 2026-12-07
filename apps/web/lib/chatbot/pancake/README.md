@@ -5,8 +5,22 @@ Thiết kế: `docs/specs/2026-11-25-chatbot-pancake-gwt-app-design.md`.
 
 ## Chạy
 
+**Mac mini (chạy thật từ 2026-12-07):** code ở `~/Bots/gwt-app` (clone từ repo trần `~/Bots/gwt-app.git` — Mac mini không có quyền
+GitHub), launchd `com.gwt.pancake.app` (`~/Library/LaunchAgents/com.gwt.pancake.app.plist`) chạy mỗi 60 giây trong `apps/web`,
+`ENV_FILE=~/Bots/.secrets/gwtapp-pancake.env`, log `~/Bots/logs/pancake-app.log`. `node_modules` chỉ cần `@supabase/supabase-js`.
+
+Cập nhật code (từ máy dev, không cần khởi động lại — lượt sau dùng code mới):
+
 ```bash
-# dùng bản gwt-app riêng của job trên Mac mini (vd ~/Bots/gwt-app-pancake), Node ≥ 24
+git push ssh://gwtai@bella-mac-mini.tail0de2dd.ts.net/Users/gwtai/Bots/gwt-app.git <nhánh>
+ssh gwtai@bella-mac-mini.tail0de2dd.ts.net 'cd ~/Bots/gwt-app && git pull --ff-only'
+```
+
+Tắt hẳn: `launchctl bootout gui/$(id -u)/com.gwt.pancake.app && launchctl disable gui/$(id -u)/com.gwt.pancake.app`.
+Bật lại: `launchctl enable …` rồi `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.gwt.pancake.app.plist`.
+
+```bash
+# chạy tay một lượt, Node ≥ 24
 ENV_FILE=~/Bots/.secrets/gwtapp-pancake.env \
   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/web/scripts/pancake-luot.ts        # theo PANCAKE_TU_GUI
 # thêm --kho: chạy khô — ép chế độ "thu" (không gửi gì cho khách), webhook Discord nhận dòng ✉️ THỬ
@@ -37,6 +51,7 @@ Page Zalo cá nhân (`pzl_`) và Shopee (`spo_`) không bao giờ được tự 
 ## Đổi giờ
 
 - `PANCAKE_GIO_LAM` (mặc định `1-6 08:00-18:00`, giờ VN): trong giờ này bot im, nhân viên làm.
+  Bot chạy cả ngày (anh Dũng chốt 2026-12-07): đặt `0-0 00:00-00:01` — giờ làm chỉ còn 1 phút Chủ nhật, cấu hình chưa có cách tắt hẳn.
 - `PANCAKE_GIO_BOT` (vd `18:00-22:00`): bot chỉ chạy trong khung này; bỏ trống = mọi giờ ngoài giờ làm.
 - `PANCAKE_TRAN_NGAY` (mặc định 20): trần số hội thoại bot gửi mỗi page mỗi ngày. Sổ đếm ở `~/Bots/state/pancake-app-dem-<pageId>.json`
   (đổi thư mục bằng `PANCAKE_DEM_DIR`); xoá file = đếm lại từ 0 trong ngày.
