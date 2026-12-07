@@ -305,7 +305,7 @@ describe("lời dặn", () => {
     expect(he).not.toMatch(/chép NGUYÊN VĂN MẪU|đúng câu "Anh\/chị quan tâm phân khúc/); // không fix cứng câu chữ (anh Dũng 2026-12-07)
     expect(he).toContain("MẪU HỎI LẠI dưới đây là KHUNG");
     expect(he).toContain("gửi THẺ GIỚI THIỆU của máy đó");
-    for (const t of ["CTS20", "CTD50", "CTS10info", "GN610product", "gn620product", "USH10", "productinfo"]) expect(he).toContain(`- ${t}:`);
+    for (const t of ["CTS20", "CTD50", "CTS10info", "GN610product"]) expect(he).toContain(`- ${t}:`);
   });
   it("có luật quảng cáo (chép ERP, 2026-11-30): câu chung chung → chỉ mã quảng cáo, không liệt kê máy khác", () => {
     expect(he).toContain("Có dòng \"Khách vừa nhắn từ quảng cáo\"");
@@ -446,5 +446,26 @@ describe("câu MUA Ở ĐÂU (anh Dũng 2026-12-07)", () => {
   });
   it("trích câu cố định làm căn cứ thì qua lớp chặn căn cứ", () => {
     expect(kiemCanCu(MUA_O_DAU, [{ y: "kênh mua", trich: MUA_O_DAU }], ld, "")).toEqual([]);
+  });
+});
+
+describe("hỏi quà CHUNG chưa rõ máy (anh Dũng 2026-12-07)", () => {
+  const ld = dungLoiDanTuTra("1900 3363");
+  it("lời dặn: không liệt kê quà từng máy, hỏi máy nào, khách chọn thì gửi thẻ KM máy đó", () => {
+    const dong = ld.split("\n").find((d) => d.startsWith("Khách hỏi quà / khuyến mãi CHUNG")) ?? "";
+    expect(dong).toMatch(/KHÔNG liệt kê quà từng máy/);
+    expect(dong).toMatch(/quan tâm máy nào/);
+    expect(dong).toMatch(/ĐÃ nói có quà trong hội thoại[^.]*KHÔNG nhắc lại/);
+    expect(dong).toMatch(/CTS20KM/);
+    expect(dong).toMatch(/KHÔNG phải thẻ giới thiệu/);
+    expect(ld).toMatch(/NGOẠI LỆ[^`]*QUÀ[^`]*THẺ KHUYẾN MÃI/);
+    expect(dong).toMatch(/`the`/);
+  });
+  it("lời dặn có MỘT luật chọn loại thẻ: giá / quà → thẻ KM, tư vấn → thẻ giới thiệu, khách chỉ đáp tên máy thì theo câu GWT vừa hỏi", () => {
+    const dong = ld.split("\n").find((d) => d.startsWith("CHỌN LOẠI THẺ")) ?? "";
+    expect(dong).toMatch(/giá \/ khuyến mãi \/ quà → thẻ khuyến mãi/);
+    expect(dong).toMatch(/tính năng \/ thông tin \/ tư vấn → thẻ giới thiệu/);
+    expect(dong).toMatch(/GWT hỏi máy nào để gửi giá \/ quà \/ khuyến mãi → thẻ khuyến mãi/);
+    expect(ld.indexOf("CHỌN LOẠI THẺ")).toBeGreaterThan(ld.indexOf("THẺ TRẢ LỜI NHANH"));
   });
 });

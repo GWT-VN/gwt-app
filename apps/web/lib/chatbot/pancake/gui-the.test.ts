@@ -28,7 +28,7 @@ describe("gửi một thẻ", () => {
       { loai: "chu", chu: `${t.chu.trim()}${DAU_BOT}` },
       { loai: "anh", anh: t.anh, nhan: `${t.anh.length} ảnh — thẻ hinhlapdat tin 2` }, // số ảnh theo tệp xuất 2026-11-30 (7)
     ]);
-    expect(dungMucGuiThe("brand", [1, 2]).map((m) => m.loai)).toEqual(["chu", "anh", "chu"]);
+    expect(dungMucGuiThe("CTS20playlist", [1]).map((m) => m.loai)).toEqual(["chu"]); // thẻ không ảnh → chỉ chữ
   });
   it("một ảnh không tải được → không gửi gì (kể cả chữ đứng trước), mã GUI_THE_ANH_HONG", async () => {
     const { d } = deps({ taiAnh: vi.fn(async (u: string) => (u.endsWith("x") ? null : TEP)) });

@@ -83,3 +83,14 @@ export function tapGia(ds: readonly (SoLieuMay | null)[]): Set<number> {
   }
   return gia;
 }
+
+/**
+ * Bỏ đoạn tra_loi nhắc lại số tiền tin thẻ đã có (đo 2026-12-07: thẻ CTD50KM báo giá xong, tra_loi lại «giảm 15%, còn 16.957.500 đ»
+ * dù lời dặn cấm). Đoạn quà / phần mới mang số khác nên được giữ.
+ * ponytail: bỏ cả đoạn có số trùng — đoạn trộn ý mới với giá cũ mất luôn ý mới; tách theo câu nếu gặp thật.
+ */
+export function boGiaLapThe(traLoi: string, ten: string, tin: readonly number[]): string {
+  const daCo = new Set(tinCuaThe(ten, tin).flatMap((t) => soTienTrong(t.chu).map((x) => x.dong)));
+  if (!daCo.size) return traLoi;
+  return traLoi.split(/\n\s*\n/).filter((d) => !soTienTrong(d).some((x) => daCo.has(x.dong))).join("\n\n");
+}

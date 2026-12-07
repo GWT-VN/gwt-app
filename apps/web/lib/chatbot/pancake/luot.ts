@@ -10,6 +10,7 @@ import { dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinK
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
+import { theKem } from "./the-tra-loi.ts";
 import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
@@ -245,7 +246,10 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       if (!tinGui.length) return chuyen("rong");
       const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
       const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là tin riêng (2026-12-03) → thẻ đứng sau tin câu dẫn
-      const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...dungMucGuiThe(the.ten, the.tin), ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
+      // Thẻ kèm như NV (CTS20KM → CTS20playlist), chỉ khi hội thoại chưa có.
+      const kem = the ? theKem(the.ten, tin.map((t) => t.message ?? "")) : null;
+      const theMuc = the ? [...dungMucGuiThe(the.ten, the.tin), ...(kem ? dungMucGuiThe(kem, [1]) : [])] : [];
+      const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...theMuc, ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
       if (muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 
