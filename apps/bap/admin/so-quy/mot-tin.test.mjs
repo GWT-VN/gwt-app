@@ -685,3 +685,47 @@ test('Bắp đọc — đề nghị thanh toán VỪA gửi (bộ máy còn "ch�
   const t = moi(m); await t.s.ghi(KTRANG, ID, { doc: DOC3 }); assert.equal(t.goi[0][0], 'commit')
   const t2 = moi(m); await assert.rejects(t2.s.ghi(KTRANG, ID, { doc: { ...DOC3, soTien: 3000000, deNghiThanhToan: false } }), /không ghi được/); assert.deepEqual(t2.goi, [])
 })
+
+// ── Dũng 2026-12-07: reply chuyển khoản của người chi vào tin xin chi chưa có số tiền → MỘT khoản (bộ máy gopTraLoiChi) ──
+// Ca thật kênh sổ-chi-chị-hiền: DPLinh "Giúp em mục này chị nhé" (3 ảnh) + "Lấy hàng Xuân Thưởng" (1 ảnh), chị Hiền reply ảnh CK + "…40.000đ".
+const caChi = () => {
+  const A = cum(11, 109, `<@${PAYER}> Giúp em mục này chị nhé`, 3), B = cum(12, 108.7, 'Lấy hàng Xuân Thưởng', 1)
+  const R = cum(13, 106, 'Vật tư lắp đặt Xuân Thưởng, bit: 40.000đ', 1, { author: { id: PAYER, username: 'hien' },
+    message_reference: { message_id: A.id, channel_id: KCHI }, referenced_message: A })
+  return { A, B, R, rep: new Map([[A.id, KHONG_SO_REP('901')], [B.id, KHONG_SO_REP('902')]]) }
+}
+test('reply CK chị Hiền: gọi bằng id reply → ghi MỘT dòng 40.000đ (người xin chi), _state + ✅ cả ba tin, gỡ ⚠️ + xoá lời nhắc cũ', async () => {
+  const { A, B, R, rep } = caChi()
+  const t = moi(R, { lanCan: [B, R], rep }) // lanCan quanh tin GỐC A (không trả chính A — A lấy từ referenced_message)
+  const x = await t.s.xem(KCHI, R.id)
+  assert.equal(x.ket_qua, 'ghi'); assert.equal(x.du_kien.so_tien, 40000); assert.equal(x.du_kien.dien_giai, 'Vật tư lắp đặt Xuân Thưởng, bit')
+  assert.match(await t.s.ghi(KCHI, R.id), /^đã ghi: CHI 40\.000đ/)
+  const c = t.goi.filter((g) => g[0] === 'commit')
+  assert.equal(c.length, 1); assert.deepEqual(c[0][3], [A.id, B.id, R.id]); assert.equal(c[0][5], 40000)
+  assert.equal(t.anh[0][0].images.length, 5)
+  assert.deepEqual(t.goi.map(tenGoi), ['commit', 'unreact 11 ⚠️', 'xoa 901', 'unreact 11 📷', 'react 11 ✅', 'unreact 12 ⚠️', 'xoa 902', 'unreact 12 📷', 'react 12 ✅',
+    'unreact 13 📷', 'react 13 ✅', 'mirror'])
+})
+test('reply CK chị Hiền: gọi bằng id tin gốc / tin gửi liền → cùng khoản; quét bù thiếu số tiền liệt kê một lần theo tin gốc', async () => {
+  const { A, B, R, rep } = caChi()
+  for (const [m, lan] of [[A, [B, R]], [B, [A, R]]]) {
+    const x = await moi(m, { lanCan: lan, rep }).s.xem(KCHI, m.id)
+    assert.deepEqual([x.ket_qua, x.du_kien?.so_tien], ['ghi', 40000], m.content)
+  }
+  const t = moi(null, { rep, ganDay: { [KCHI]: [R, B, A] } })
+  assert.deepEqual((await t.s.chuaXuLy({ caThieuSoTien: true })).ds.map((x) => x.message_id), [A.id])
+})
+test('reply CK vào tin gốc ĐÃ có số tiền → vẫn là đính chứng từ như cũ; reply của người không phải người chi → nhắc reply như cũ', async () => {
+  const A = cum(11, 109, 'Mua ống 120.000đ', 1)
+  const R = cum(13, 106, 'CK 120.000đ', 1, { author: { id: PAYER, username: 'hien' }, message_reference: { message_id: A.id }, referenced_message: A })
+  assert.equal((await moi(R, { lanCan: [R] }).s.xem(KCHI, R.id)).ket_qua, 'reply_chung_tu')
+  const G = cum(11, 109, 'Giúp em mục này chị nhé', 1)
+  const K = cum(13, 106, 'Mua ống 120.000đ', 1, { author: { id: '8', username: 'x' }, message_reference: { message_id: G.id }, referenced_message: G })
+  assert.equal((await moi(K, { lanCan: [G] }).s.xem(KCHI, K.id)).ket_qua, 'nhac')
+})
+test('reply CK khi tin xin chi VỪA gửi (< 5 phút): gọi bằng id reply cũng chờ như gọi bằng id tin gốc (người xin chi còn gửi ảnh tiếp)', async () => {
+  const A = cum(11, 2, 'Giúp em mục này chị nhé', 1)
+  const R = cum(13, 1, 'Mua ống 120.000đ', 1, { author: { id: PAYER, username: 'hien' }, message_reference: { message_id: A.id }, referenced_message: A })
+  assert.equal((await moi(R, { lanCan: [R] }).s.xem(KCHI, R.id)).ket_qua, 'cho')
+  assert.equal((await moi(A, { lanCan: [R] }).s.xem(KCHI, A.id)).ket_qua, 'cho')
+})

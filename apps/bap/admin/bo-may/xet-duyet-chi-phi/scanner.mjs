@@ -227,7 +227,12 @@ export function dongCum(msgs, { seen, dung }) {
   return ds;
 }
 // → { items: khoản gộp + tin lẻ (bỏ vách), cho: Set id các tin thuộc cụm có tin mới nhất < GOM_CUM_MS — người gửi có thể còn gửi tiếp }.
-export function gomCum(ds, { now }) {
+// payers (đường sổ quỹ truyền PAYERS) → thêm bước gopTraLoiChi bên dưới; không truyền = chỉ gộp cụm như cũ.
+export function gomCum(ds, { now, payers }) {
+  const kq = gomCumTin(ds, { now });
+  return payers ? { ...kq, items: gopTraLoiChi(kq.items, ds, payers) } : kq;
+}
+function gomCumTin(ds, { now }) {
   const items = [], cho = new Set();
   let run = [];
   const dong = () => {
@@ -248,6 +253,49 @@ export function gomCum(ds, { now }) {
   }
   dong();
   return { items, cho };
+}
+
+// ── Reply chuyển khoản của người chi vào tin xin chi CHƯA có số tiền (Dũng 2026-12-07, ca DPLinh / chị Hiền 40.000đ) ──────────
+// Nhân viên gửi tin xin chi chỉ có ảnh QR / hoá đơn / hàng; người chi (PAYERS) TRẢ LỜI tin đó bằng ảnh chuyển khoản + chữ có số tiền.
+// Trước đây reply chỉ "đính chứng từ" → tin gốc thiếu tiền nên không đính được, số tiền trong reply bị bỏ, nhân viên bị ⚠️.
+// Nay → MỘT khoản dạng cụm: tin chính = tin gốc (Người = người xin chi, lời nhắc cũ của tin gốc được dọn), chữ = chữ reply (số tiền,
+// diễn giải, quỹ, hoá đơn), ngày = ngày reply (ngày chi), ảnh = tin gốc + tin gửi liền + reply; cum = tin gửi liền + reply (✅ + _state).
+// Tin gửi liền = tin CÙNG người ngay sau tin gốc, mỗi tin ≤ GOM_CUM_MS sau tin trước, không ai khác chen, chưa có số tiền riêng.
+// Chỉ gộp khi khoản gộp GHI ĐƯỢC (quyetDinh = "ghi"); mọi ca khác giữ nguyên luật cũ (reply xét lẻ).
+function gopTraLoiChi(items, ds, payers) {
+  const tim = (id) => items.find((x) => x.id === id || x.cumIds?.includes(id));
+  const thu = [...ds].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+  const thay = new Map(), bo = new Set(); // id tin chính → khoản gộp; id bỏ khỏi items (đã vào cum)
+  // Tin là gốc của một reply người chi khác → KHÔNG được làm "tin gửi liền" (review 07/12: 2 tin xin chi liền nhau, mỗi tin một reply CK
+  // → nuốt tin thứ hai vào khoản thứ nhất, khoản 60k mất im lặng).
+  const gocCuaReply = new Set(items.filter((x) => laReplyDinhAnh(x, payers)).map((x) => tim(x.replyToId)?.id ?? x.replyToId));
+  for (const r of items) {
+    if (r.expired || !laReplyDinhAnh(r, payers)) continue;
+    const goc = tim(r.replyToId);
+    if (!goc || goc.replyToId || goc.expired || thay.has(goc.id) || bo.has(goc.id)) continue;
+    const pg = parseEntry(goc);
+    if (!(pg.skip && String(pg.reason ?? "").startsWith(KHONG_THAY_TIEN))) continue;
+    // Tin gửi liền sau tin cuối của khoản gốc: cùng người, ≤ GOM_CUM_MS mỗi bước, đứng lẻ, chưa có số tiền. Bỏ qua chính reply r.
+    const lien = [];
+    let cuoi = thu.find((x) => x.id === [goc.id, ...(goc.cumIds ?? [])].sort((a, b) => (BigInt(a) < BigInt(b) ? 1 : -1))[0]);
+    for (const x of thu.slice(thu.indexOf(cuoi) + 1)) {
+      if (x.id === r.id) continue;
+      const le = items.find((y) => y.id === x.id);
+      if (x.chen || !le || le.cum || gocCuaReply.has(x.id) || x.replyToId || x.expired || String(x.authorId) !== String(goc.authorId) || x.ts - cuoi.ts > GOM_CUM_MS) break;
+      const px = parseEntry(x);
+      if (coChu(x) && !(px.skip && String(px.reason ?? "").startsWith(KHONG_THAY_TIEN))) break;
+      lien.push(x); cuoi = x;
+    }
+    const cum = [...(goc.cum ?? []), ...lien, r].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    const k = { ...goc, content: r.content, date: r.date, hasDirectImg: true,
+      // Ảnh chuyển khoản (chứng từ chi thật) luôn giữ — cắt trần ở ảnh tin gốc / tin liền trước.
+      images: [...[...goc.images, ...lien.flatMap((x) => x.images)].slice(0, Math.max(0, MAX_ANH_CUM - r.images.length)), ...r.images].slice(0, MAX_ANH_CUM),
+      cumIds: cum.map((x) => x.id), cum };
+    if (quyetDinh(k, { payers }).loai !== "ghi") continue;
+    thay.set(goc.id, k);
+    for (const x of [...lien, r]) bo.add(x.id);
+  }
+  return items.filter((x) => !bo.has(x.id)).map((x) => thay.get(x.id) ?? x);
 }
 
 // loadProcessed/loadRepped đè được (test) — mặc định sổ thật.
@@ -304,7 +352,7 @@ export async function buildWorklist({ loadProcessed = books.loadProcessed, loadR
       return dungItem(m, id, c, { expired, rep: repped[bk]?.get(String(m.id)) || null });
     };
     // Cụm gửi liền còn mới (< GOM_CUM_MS) → lượt này bỏ qua, lượt sau xét (người gửi có thể còn gửi tiếp).
-    const { items, cho } = gomCum(dongCum(msgs, { seen: seen[bk] || new Set(), dung }), { now: Date.now() });
+    const { items, cho } = gomCum(dongCum(msgs, { seen: seen[bk] || new Set(), dung }), { now: Date.now(), payers: PAYERS });
     if (cho.size) logLine(`  ⏳ ${c.name}: ${cho.size} tin gửi liền chưa đủ ${GOM_CUM_MS / 60_000} phút — lượt sau xét`);
     work.push(...items.filter((it) => !cho.has(it.id)));
   }
@@ -942,8 +990,9 @@ export function quyetDinh(item, { payers, soTienAnh }) {
     const pe = parseEntry(item);
     return { loai: "het_han", conLoi: !(pe.skip && pe.silent), reason: pe.reason };
   }
-  // Reply KHÔNG BAO GIỜ là giao dịch. Payer+ảnh → đính chứng từ; reply trông-như-khoản → ⚠️ nhắc gửi tin
-  // mới; reply trò chuyện → bỏ qua im lặng.
+  // Reply đứng lẻ KHÔNG BAO GIỜ là giao dịch. Payer+ảnh → đính chứng từ; reply trông-như-khoản → ⚠️ nhắc gửi tin
+  // mới; reply trò chuyện → bỏ qua im lặng. (Payer+ảnh+số tiền vào tin xin chi thiếu tiền đã được gopTraLoiChi gộp
+  // thành khoản của tin gốc TRƯỚC khi tới đây — item gộp không còn replyToId.)
   if (item.replyToId) {
     const loaiRep = phanLoaiReply(item, payers);
     if (loaiRep === "dinh") { const p = parseEntry(item.refItem); return { loai: "reply_chung_tu", p, rt: p.skip ? p : route(item.refItem, p) }; }

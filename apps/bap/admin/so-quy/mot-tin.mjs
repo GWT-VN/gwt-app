@@ -11,7 +11,7 @@ import { khoangKy, baoCaoKy, readBooks, dm } from '../bo-may/xet-duyet-chi-phi/r
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
 import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, GOM_CUM_MS, quyetDinh, route, khaiQuy, parseEntry, luuAnhChungTu, nenRep, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
   repText, soTienTuAnh, THE_TU_ANH, dangGiuNghiTrung, REP_TAIL, BOQUA_EMOJI, LEGACY_BOQUA_EMOJI, NGHI_TRUNG, KHONG_THAY_TIEN, DA_XET_ANH,
-  extractAmount, detectHoaDon } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
+  extractAmount, detectHoaDon, laReplyDinhAnh } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
 
 // Cửa sửa 7 ngày — khớp --days=7 của lượt quét và lời hứa "sửa thẳng tin này trong vòng 7 ngày" (REP_TAIL).
 const CUA_SUA_MS = 7 * 86400000
@@ -100,14 +100,20 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     const item = dung(m)
     if (!item) return { ket_qua: 'im', reason: 'tin rỗng' }
     const le = { item, m, thanh: [m], non: false }
-    if (item.replyToId || item.expired) return le
+    if (item.expired) return le
+    // Reply của người chi kèm ảnh → có thể là reply chuyển khoản gộp vào tin xin chi (gopTraLoiChi): đọc tin quanh TIN GỐC.
+    // Reply khác → xét lẻ như cũ. Tin gốc thô lấy từ referenced_message (lanCan không trả chính tin neo).
+    const traLoiChi = item.replyToId && laReplyDinhAnh(item, PAYERS)
+    if (item.replyToId && !traLoiChi) return le
+    const neo = traLoiChi ? item.replyToId : item.id
     let lan
-    try { lan = await discord.lanCan(chat_id, item.id) } catch { return now() - item.ts < GOM_CUM_MS ? { ket_qua: 'cho', reason: 'chờ tin gửi liền' } : le }
-    const tho = new Map([...lan, m].map((x) => [String(x.id), x]))
-    const { items, cho } = gomCum(dongCum([...tho.values()], { seen, dung }), { now: now() })
+    try { lan = await discord.lanCan(chat_id, neo) } catch { return !traLoiChi && now() - item.ts < GOM_CUM_MS ? { ket_qua: 'cho', reason: 'chờ tin gửi liền' } : le }
+    const tho = new Map([...lan, m, ...(traLoiChi && m.referenced_message ? [m.referenced_message] : [])].map((x) => [String(x.id), x]))
+    const { items, cho } = gomCum(dongCum([...tho.values()], { seen, dung }), { now: now(), payers: PAYERS })
     const k = items.find((x) => x.id === item.id || x.cumIds?.includes(item.id)) ?? item
     const ids = new Set([k.id, ...(k.cumIds ?? [])])
-    return { item: k, m: tho.get(k.id), non: cho.has(item.id), thanh: [...tho.values()].filter((x) => ids.has(String(x.id))).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)) }
+    // non theo cả tin chính: gọi bằng id reply CK (reply không vào cho) vẫn chờ khi cụm tin gốc còn mới — như gọi bằng id tin gốc.
+    return { item: k, m: tho.get(k.id), non: cho.has(item.id) || cho.has(k.id), thanh: [...tho.values()].filter((x) => ids.has(String(x.id))).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1)) }
   }
   // Rào + NẠP LẠI _state/_rep mỗi lần + khoanCua → { m, c, b, thanh, seen?, repped?, item?, non?, ket_qua?/reason? (bot/ghim/đã xử lý/rỗng) }.
   async function docKhoan(chat_id, msgId) {
@@ -380,7 +386,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
         daNap[c.book] ||= await Promise.all([books.loadProcessed(sh), books.loadRepped(sh)])
         const [seen, repped] = daNap[c.book]
         const dung = (m) => (Date.parse(m.timestamp) < san ? null : dungItem(m, cid, c))
-        for (const it of gomCum(dongCum(await discord.layGanDay(cid, 100), { seen, dung }), { now: now() }).items) {
+        for (const it of gomCum(dongCum(await discord.layGanDay(cid, 100), { seen, dung }), { now: now(), payers: PAYERS }).items) {
           const lyDo = repped.get(it.id)?.reason ?? ''
           if (caThieuSoTien ? !(lyDo.startsWith(KHONG_THAY_TIEN) && !lyDo.endsWith(DA_XET_ANH) && it.hasDirectImg) : repped.has(it.id)) continue
           ds.push({ chat_id: cid, message_id: it.id })
