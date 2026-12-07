@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CongCuTra } from "./cong-cu/cong-cu-tra.ts";
 import type { goiGpt } from "./openai.ts";
 import {
-  boDaLap, boMarkdown, CONG_CU, dungLoiDanTuTra, dungTinTuTra, huaBaoLai, kiemCanCu, LUAT_GIONG, LUAT_THAI_DO, LUAT_XUNG_HO, MOI_SDT,
+  boDaLap, boMarkdown, CONG_CU, dungLoiDanTuTra, HOI_DONG_MAY, HOI_PHAN_KHUC, dungTinTuTra, huaBaoLai, kiemCanCu, LUAT_GIONG, LUAT_THAI_DO, LUAT_XUNG_HO, MOI_SDT,
   moiSdtCuoi, soanTuTra, tuHenLich, tuTuyetDoi, type LuongTra,
 } from "./tu-tra.ts";
 
@@ -289,6 +289,23 @@ describe("lời dặn", () => {
     expect(he).toContain("mỗi máy có quà PHẢI ghi tổng giá trị quà ngay sau giá");
     expect(he).toContain("+ quà tặng trị giá <tổng giá trị quà>");
     expect(he).not.toContain("gửi bảng giá nhiều máy thì không kèm đoạn quà");
+  });
+  it("không quảng cáo + hỏi chung chung → viết theo KHUNG hỏi lại ba dòng (2026-12-07); mẫu qua được lớp căn cứ, nói quá", () => {
+    expect(he).toContain(`MẪU HỎI LẠI:\n${HOI_DONG_MAY}`);
+    const tin = HOI_DONG_MAY.split("\n\n");
+    expect(tin).toHaveLength(5); // câu dẫn · để bàn · âm tủ bếp · lọc tổng · câu hỏi — mỗi dòng máy MỘT tin (anh Dũng 2026-12-07)
+    expect(tin.slice(1, 4).map((t) => t.split("\n")[0])).toEqual(["**Máy để bàn (CTS10, CTS20, CTD50)**", "**Máy âm tủ bếp (USH10, GN610, GN620, DN810)**", "**Lọc tổng đầu nguồn (WH15A, WH30A)**"]);
+    expect(tin[1]).toContain("Dùng bình chứa hoặc nối trực tiếp đường nước");
+    const canCu = HOI_DONG_MAY.split("\n").filter((d) => d && !d.startsWith("**")).map((d) => ({ y: d, trich: d }));
+    expect(kiemCanCu(HOI_DONG_MAY, canCu, he, "")).toEqual([]);
+    expect(tuTuyetDoi(HOI_DONG_MAY, "")).toEqual([]);
+  });
+  it("báo giá từ 2 máy: câu cuối hỏi phân khúc, không mời SĐT; khách chọn thì gửi thẻ giới thiệu có ảnh (2026-12-07)", () => {
+    expect(he).toContain(`câu CUỐI hỏi khách quan tâm phân khúc / máy nào để tư vấn kỹ hơn (vd "${HOI_PHAN_KHUC}" — tự viết theo hội thoại, không cần đúng chữ)`);
+    expect(he).not.toMatch(/chép NGUYÊN VĂN MẪU|đúng câu "Anh\/chị quan tâm phân khúc/); // không fix cứng câu chữ (anh Dũng 2026-12-07)
+    expect(he).toContain("MẪU HỎI LẠI dưới đây là KHUNG");
+    expect(he).toContain("gửi THẺ GIỚI THIỆU của máy đó");
+    for (const t of ["CTS20", "CTD50", "CTS10info", "GN610product", "gn620product", "USH10", "productinfo"]) expect(he).toContain(`- ${t}:`);
   });
   it("có luật quảng cáo (chép ERP, 2026-11-30): câu chung chung → chỉ mã quảng cáo, không liệt kê máy khác", () => {
     expect(he).toContain("Có dòng \"Khách vừa nhắn từ quảng cáo\"");

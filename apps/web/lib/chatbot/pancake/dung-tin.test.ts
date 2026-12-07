@@ -78,9 +78,9 @@ describe("dungTinGui", () => {
     expect(r).toBe(b("Chào anh Hùng! Dạ, giá 1đ ạ."));
     expect(dungTinGui("Chào anh! Dạ, giá 1đ ạ.", o("da"))[0]).toBe(b("Dạ anh Hùng, giá 1đ ạ."));
   });
-  it("in đậm Unicode, dòng cuối là bullet không thêm 'ạ', chèn dòng trống sau câu dẫn, mọi tin kết U+2063", () => {
+  it("in đậm Unicode, dòng cuối là bullet không thêm 'ạ', tiêu đề liền bullet, mọi tin kết U+2063", () => {
     const r = dungTinGui("Dạ, em gửi ạ.\n\n**Giá:**\n• **CTS10:** 1đ", o("da"));
-    expect(r[1]).toBe(b("𝐆𝐢𝐚́:\n\n• 𝐂𝐓𝐒𝟏𝟎: 1đ"));
+    expect(r[1]).toBe(b("𝐆𝐢𝐚́:\n• 𝐂𝐓𝐒𝟏𝟎: 1đ"));
     expect(r.every((s) => s.endsWith(DAU_BOT))).toBe(true);
   });
 });
@@ -124,15 +124,27 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
     expect(r[0].endsWith(`2đ${DAU_BOT}`)).toBe(true);
     expect(dungTinGui("Giá 1đ", o("da"))[0]).toBe(b("Dạ anh Hùng, giá 1đ ạ."));
   });
-  it("chèn một dòng trống giữa câu dẫn và bullet đầu; không giữa các bullet, không nhân đôi", () => {
+  it("không dòng trống trong một cụm (2026-12-07): câu dẫn liền bullet đầu, kể cả khi model viết dòng trống", () => {
     const t = dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("chao"))[0];
-    expect(t).toBe(b("Chào anh Hùng! Em gửi giá ạ:\n\n• A: 1đ\n• B: 2đ"));
+    expect(t).toBe(b("Chào anh Hùng! Em gửi giá ạ:\n• A: 1đ\n• B: 2đ"));
     expect(dungTinGui("Em gửi giá ạ:\n\n• A: 1đ\n• B: 2đ", o("chao"))[0]).toBe(t);
   });
   it("xưng hô rõ → đổi 'anh/chị' còn sót; anh/chị thì giữ nguyên", () => {
     const r = dungTinGui("Em gửi anh/chị giá ạ.\n\nAnh/chị cho em xin tên ạ.", o("da"));
     expect(r).toEqual([b("Dạ anh Hùng, em gửi anh giá ạ."), b("Anh cho em xin tên ạ.")]);
     expect(dungTinGui("Em gửi anh/chị giá ạ.", o("da", { xungHo: null, ten: null }))[0]).toBe(b("Dạ anh/chị, em gửi anh/chị giá ạ."));
+  });
+});
+
+describe("dungTinGui: báo giá từ 2 máy → mỗi máy một tin (anh Dũng 2026-12-07)", () => {
+  it("câu dẫn một tin, mỗi dòng máy một tin; có in đậm mã vẫn nhận", () => {
+    const r = dungTinGui("Dạ, máy để bàn bên em tháng này có giá như sau ạ:\n• CTS10: 1đ\n• **CTS20:** 2đ\n• CTD50: 3đ\n\nAnh/chị quan tâm phân khúc nào ạ?", o("da"));
+    expect(r).toEqual([b("Dạ anh Hùng, máy để bàn bên em tháng này có giá như sau ạ:"), b("• CTS10: 1đ"), b("• 𝐂𝐓𝐒𝟐𝟎: 2đ"), b("• CTD50: 3đ"), b("Anh quan tâm phân khúc nào ạ?")]);
+  });
+  it("dòng không phải mã máy (quà, tính năng) hay chỉ một máy → giữ một tin", () => {
+    expect(dungTinGui("Quà gồm:\n• 02 bình gas\n• 01 lõi NF", o("da"))).toHaveLength(1);
+    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ", o("da"))).toHaveLength(1);
+    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ\n• Lắp miễn phí", o("da"))).toHaveLength(1);
   });
 });
 
@@ -143,12 +155,10 @@ describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh 
     expect(r).toHaveLength(3); // giới thiệu · câu dẫn + 2 bullet · hotline
     expect(r[1]).toMatch(/^Dạ, hiện bên em[\s\S]*• Bộ 1[\s\S]*• Bộ 2/);
   });
-  it("quá ~300: tách theo dòng; câu dẫn kết ':' không đứng một mình", () => {
+  it("cụm có bullet quá ~300 vẫn là MỘT tin (anh Dũng 2026-12-07: không tách trong một cụm)", () => {
     const r = dungTinGui(`Dạ, bên em có 4 bộ ạ:\n${[1, 2, 3, 4].map(bul).join("\n")}`, o("da"));
-    expect(r.length).toBeGreaterThan(1);
-    expect(r[0]).toContain("• Bộ 1");
-    expect(r.every((t) => t.length <= 320)).toBe(true);
-    expect(r.join("\n").match(/• Bộ/g)).toHaveLength(4);
+    expect(r).toHaveLength(1);
+    expect(r[0].match(/• Bộ/g)).toHaveLength(4);
   });
   it("bullet ngắn vẫn chung một tin", () => {
     expect(dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("da"))).toHaveLength(1);

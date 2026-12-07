@@ -25,6 +25,8 @@ export interface CauHinh {
   tranLuot?: number;
   /** Đợt thử: bỏ luật "NV nhắn trong 24 giờ thì bot im" (đi cùng `chiKhach`; khách thật luôn giữ luật). */
   boQuaNv24h?: true;
+  /** Đợt thử: bot coi như chưa từng nói chuyện trước mốc này (bỏ tin + sổ cũ) — thử lại vai khách mới trên cùng tài khoản (đi cùng `chiKhach`). */
+  quenTruocMs?: number;
 }
 
 const GIO_LAM_MAC_DINH = "1-6 08:00-18:00";
@@ -100,6 +102,9 @@ export function docCauHinh(env: Record<string, string | undefined>): { ch: CauHi
   if (tranLuotTho && !chiKhachDs.length) return { loi: "PANCAKE_TRAN_LUOT chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" };
   const boQuaNv24h = env.PANCAKE_BO_QUA_NV_24H?.trim() === "1";
   if (boQuaNv24h && !chiKhachDs.length) return { loi: "PANCAKE_BO_QUA_NV_24H chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" };
+  const quenTho = env.PANCAKE_QUEN_TRUOC?.trim();
+  if (quenTho && Number.isNaN(Date.parse(quenTho))) return { loi: "PANCAKE_QUEN_TRUOC phải là mốc giờ ISO (vd 2026-12-07T15:50:00+07:00)" };
+  if (quenTho && !chiKhachDs.length) return { loi: "PANCAKE_QUEN_TRUOC chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" };
   const baoThread = env.DISCORD_PANCAKE_BAO_THREAD?.trim();
   if (baoThread && !/^\d{5,25}$/.test(baoThread)) return { loi: "DISCORD_PANCAKE_BAO_THREAD phải là id thread Discord (chữ số)" };
 
@@ -114,6 +119,7 @@ export function docCauHinh(env: Record<string, string | undefined>): { ch: CauHi
     ...(yenTho ? { yenMs: Number(yenTho) * 1000 } : {}),
     ...(tranLuotTho ? { tranLuot: Number(tranLuotTho) } : {}),
     ...(boQuaNv24h ? { boQuaNv24h: true as const } : {}),
+    ...(quenTho ? { quenTruocMs: Date.parse(quenTho) } : {}),
     // id role (chữ số) như bot ERP; sai dạng (vd "@everyone") → như vắng: Discord trả 400 cho role lạ, mất cả báo chuyển người
     ...(/^\d{5,25}$/.test(env.PANCAKE_PING_KHIEU_NAI?.trim() ?? "") ? { pingKhieuNai: env.PANCAKE_PING_KHIEU_NAI!.trim() } : {}),
   } satisfies Omit<CauHinh, "trang" | "trangGui">;

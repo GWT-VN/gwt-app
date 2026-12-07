@@ -56,8 +56,38 @@ export type GoiTuTra = (messages: unknown[], tools: unknown[]) => ReturnType<typ
 const TOI_DA_VONG = 5;
 const TRAN_TRA_LOI = 1500;
 
+/** Câu cuối VÍ DỤ khi báo giá từ 2 máy (anh Dũng 2026-12-07) — thay lời mời để SĐT; bot tự viết theo hội thoại, không bắt đúng chữ. */
+export const HOI_PHAN_KHUC = "Anh/chị quan tâm phân khúc nào để em tư vấn kỹ hơn ạ?";
+
 /** Câu mời để SĐT NV đã chốt (2026-10-23) cho tin báo giá. */
 export const MOI_SDT = "Anh/chị cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.";
+
+/**
+ * Mẫu hỏi lại dòng máy (anh Dũng chốt 2026-12-07): khách hỏi chung chung mà không bấm từ quảng cáo (~2% câu hỏi giá — đo 30/11–07/12:
+ * 4/241) thì giới thiệu 3 dòng, mỗi dòng MỘT tin (tiêu đề kèm mã máy + cách lắp, tính năng, hợp với ai — anh Dũng 2026-12-07) rồi hỏi khách quan tâm dòng nào, thay vì liệt kê giá cả 7 máy.
+ * KHUNG, không phải câu chép nguyên (anh Dũng 2026-12-07: "đừng fix cứng") — lời dặn cho bot viết lại theo hội thoại. Ý lấy từ tài liệu
+ * docs/chatbot-knowledge (faq-ky-thuat-nuoc-uong.md: bình chứa / nối trực tiếp, tính năng từng dòng; nuoc-cung-nuoc-mem.md, clo-du.md:
+ * lọc tổng xử lý cho cả nhà). Không có số đáng kể → căn cứ trích thẳng từ lời dặn này.
+ */
+export const HOI_DONG_MAY = [
+  "Dạ, máy lọc nước GE bên em có ba dòng, mỗi dòng hợp một nhu cầu khác nhau ạ.",
+  [ // câu chữ 2 dòng máy uống: anh Dũng viết 2026-12-07
+    "**Máy để bàn (CTS10, CTS20, CTD50)**",
+    "Tiện lợi, nhiều tính năng: nước nóng, nước lạnh, nước có gas.",
+    "Dùng bình chứa hoặc nối trực tiếp đường nước.",
+  ].join("\n"),
+  [
+    "**Máy âm tủ bếp (USH10, GN610, GN620, DN810)**",
+    "Nhỏ gọn, công suất lớn, đặt gọn dưới chậu rửa.",
+    "Phục vụ nấu ăn, có nước thường; riêng mẫu USH10 có thêm nước nóng.",
+  ].join("\n"),
+  [
+    "**Lọc tổng đầu nguồn (WH15A, WH30A)**",
+    "Lắp ở đầu đường nước vào nhà, lọc nước sinh hoạt cho cả nhà.",
+    "Làm mềm nước, khử clo, bảo vệ da tóc, thiết bị và đường ống.",
+  ].join("\n"),
+  "Anh/chị đang quan tâm dòng nào để em báo giá ạ?",
+].join("\n\n");
 
 // Hội thoại đã rõ khách là anh hay chị thì câu mời mở bằng "Anh"/"Chị" (đo 2026-10-24: gọi "anh/chị" dù khách đã là chị).
 const MOI_SDT_GOI = new RegExp(`(?:Anh/chị|Anh|Chị)${MOI_SDT.slice("Anh/chị".length).replaceAll(".", "\\.")}`);
@@ -210,7 +240,8 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Tin gửi khách tách theo ĐOẠN (đã chốt 2026-10-23): mỗi đoạn cách nhau MỘT dòng trống sẽ thành MỘT tin Messenger riêng (bubble), như NV nhắn từng tin. Các dòng gạch đầu dòng (\"• \") để liền nhau trong cùng đoạn, KHÔNG chèn dòng trống giữa chúng; không để dòng trống giữa câu dẫn / tiêu đề và các dòng của nó.",
     `Luật bubble (đã chốt 2026-10-27): khách hỏi NHIỀU vấn đề khác nhau → chia thành từng chủ đề độc lập, mỗi chủ đề MỘT đoạn, theo ĐÚNG THỨ TỰ câu khách hỏi; mỗi đoạn mở bằng tiêu đề ngắn in đậm kết ":" (vd **Giá khuyến mãi tháng này:**, **Bảo hành CTS10:**) rồi các dòng "• " với nhãn in đậm (vd • **CTS10:** <giá>; • **1 năm:** <phạm vi>). Tiêu đề và dòng "• " không cần xưng hô hay "ạ". KHÔNG đánh số 1, 2, 3 khi đoạn đã có tiêu đề. KHÔNG tách gạch đầu dòng thành đoạn riêng. Trình bày theo CỤM (anh Dũng chốt 2026-11-30: khối chữ liền không dòng trống, không gạch đầu dòng rất khó theo dõi): đoạn đầu 1–2 câu trả lời THẲNG điều khách hỏi (vd "GN610 là máy âm tủ bếp, không phải máy để bàn ạ."); mọi chi tiết đi kèm (công dụng, tính năng, thông số, quà, bảo hành, lõi, so sánh) tách thành CỤM riêng — mỗi cụm MỘT đoạn, mở bằng tiêu đề ngắn in đậm kết ":" (vd **Công dụng GN610:**, **Thông số:**) rồi các dòng "• ", mỗi dòng MỘT ý ngắn (≤ 1 câu). Từ 3 ý trở lên luôn dùng "• ", không viết liền trong câu văn. Chỉ khi cả câu trả lời là MỘT ý ngắn (≤ 2 câu, không có chi tiết kèm) thì mới viết một đoạn không tiêu đề. Câu dẫn đầu chỉ dùng khi trả lời từ 2 chủ đề: một đoạn ngắn riêng mở bằng "Dạ" (vd "Dạ, em gửi anh/chị thông tin chi tiết ạ."). KHÔNG lặp lời chào, tên thương hiệu (GE, GWT) hay câu xã giao ở từng đoạn. Cả câu trả lời tối đa ${TOI_DA_TIN_TRA_LOI} đoạn.`,
     "Hỏi TỐI ĐA MỘT câu, và CHỈ khi thật cần thông tin để tư vấn tiếp — không bắt buộc kết bằng câu hỏi. Khách đã nêu rõ mã máy và hỏi một điều cụ thể (giá, còn hàng, tính năng, lõi, bảo hành): trả lời đúng điều đó; KHÔNG hỏi nhu cầu (số người, nguồn nước…) để chọn lại máy hay gợi dòng khác (sai: khách hỏi \"CTS20 còn hàng không\" mà hỏi \"nhà mình mấy người để em tư vấn CTS10 hay CTS20\").",
-    `Tin BÁO GIÁ (kể cả trả lời còn hàng có kèm giá): kết bằng lời mời để lại SĐT để chuyên gia liên hệ hỗ trợ, đúng câu NV: "${MOI_SDT}" (hội thoại đã rõ khách là anh hay chị thì chỉ đổi "Anh/chị" đầu câu thành "Anh"/"Chị") — KHÔNG viết "chuyên gia kỹ thuật" (nghe như máy lỗi; "kỹ thuật" chỉ dùng khi máy lỗi, lắp đặt) — THAY cho câu hỏi nhu cầu (số người, nguồn nước…) (đã chốt 2026-10-23). Lời mời là câu CUỐI của cả câu trả lời — có đoạn quà thì đoạn quà trước, lời mời sau. Lời mời KHÔNG bắt buộc ở mọi tin (luật bubble 2026-10-27): không mời khi khách đã để số, đã từ chối, GWT vừa xin mà khách chưa cho, hoặc GWT đã mời để số trong hội thoại. Câu trả lời KHÔNG có giá (tính năng, cách dùng, bảo hành, xuất xứ, so sánh tính năng) thì KHÔNG kết bằng mời để SĐT — trừ các ca chuyển nhân viên / kỹ thuật ở dưới (máy lỗi, nguồn nước lạ, lắp đặt) vẫn xin số theo luật đó.`,
+    `Báo giá từ 2 MÁY trở lên (bảng giá một nhóm, vd khách chọn "để bàn" / "âm tủ" sau câu hỏi lại dòng máy) — anh Dũng chốt 2026-12-07: câu CUỐI hỏi khách quan tâm phân khúc / máy nào để tư vấn kỹ hơn (vd "${HOI_PHAN_KHUC}" — tự viết theo hội thoại, không cần đúng chữ), KHÔNG kèm lời mời để SĐT. Mỗi máy một dòng "• " bắt đầu bằng mã máy (hệ thống tách mỗi máy thành một tin). Khách chọn một máy / phân khúc sau đó (gõ mã, hay tả kiểu "loại có ga", "loại rẻ nhất", "loại có nóng") → gửi THẺ GIỚI THIỆU của máy đó (thẻ có ảnh tính năng: CTS20, CTD50, CTS10info tin 1, GN610product, gn620product, USH10, productinfo tin 1 cho DN810) qua \`the\`, tra_loi chỉ là phần thẻ chưa nói (vd đoạn quà nếu chưa gửi), rồi mời để SĐT theo luật tin báo giá.`,
+    `Tin BÁO GIÁ MỘT máy (kể cả trả lời còn hàng có kèm giá): kết bằng lời mời để lại SĐT để chuyên gia liên hệ hỗ trợ, đúng câu NV: "${MOI_SDT}" (hội thoại đã rõ khách là anh hay chị thì chỉ đổi "Anh/chị" đầu câu thành "Anh"/"Chị") — KHÔNG viết "chuyên gia kỹ thuật" (nghe như máy lỗi; "kỹ thuật" chỉ dùng khi máy lỗi, lắp đặt) — THAY cho câu hỏi nhu cầu (số người, nguồn nước…) (đã chốt 2026-10-23). Lời mời là câu CUỐI của cả câu trả lời — có đoạn quà thì đoạn quà trước, lời mời sau. Lời mời KHÔNG bắt buộc ở mọi tin (luật bubble 2026-10-27): không mời khi khách đã để số, đã từ chối, GWT vừa xin mà khách chưa cho, hoặc GWT đã mời để số trong hội thoại. Câu trả lời KHÔNG có giá (tính năng, cách dùng, bảo hành, xuất xứ, so sánh tính năng) thì KHÔNG kết bằng mời để SĐT — trừ các ca chuyển nhân viên / kỹ thuật ở dưới (máy lỗi, nguồn nước lạ, lắp đặt) vẫn xin số theo luật đó.`,
     "Số điện thoại: khách đã để số thì không xin lại; khách đã từ chối, hoặc GWT vừa xin mà khách chưa cho, cũng không xin lại.",
     "can_nv = true CHỈ khi: khách khiếu nại hoặc bực bội; máy đang hỏng (rò rỉ, báo lỗi, không chạy); nước giếng khoan / nguồn nước lạ; khách muốn chốt mua, hẹn lịch giao / lắp / khảo sát, hoặc hỏi lắp ở MỘT vị trí cụ thể cần kỹ thuật xem; hoặc ý CHÍNH khách hỏi mà công cụ không có dữ liệu. Khách hỏi giá, hỏi tư vấn, để lại số KHÔNG phải can_nv. Khiếu nại: xin lỗi, ghi nhận, nói nhân viên sẽ liên hệ ngay.",
     "Chỉ nói \"em kiểm tra rồi báo lại\" / \"sẽ báo lại\" khi ý CHÍNH khách hỏi mà công cụ không có dữ liệu — và khi đó can_nv = true để nhân viên theo dõi (đã chốt 2026-10-23: bot không tự gửi lời hứa không ai giữ). KHÔNG tự thêm ý khách không hỏi rồi hứa báo lại (sai: khách hỏi khác nhau thế nào, nháp thêm \"phần mức diệt khuẩn em kiểm tra thêm, sẽ báo lại\").",
@@ -235,7 +266,8 @@ export function dungLoiDanTuTra(hotline: string): string {
     "Báo giá máy đang có khuyến mãi tháng này (bang_gia ghi \"khuyến mãi còn …\", tra_may ghi \"Khuyến mãi tháng này\"): báo GIÁ SAU KHUYẾN MÃI làm giá chính, giá gốc chỉ nhắc kèm để so; Máy không có khuyến mãi thì báo giá niêm yết.",
     `GIỌNG (luật cứng): ${LUAT_GIONG} ${LUAT_XUNG_HO}`,
     `THÁI ĐỘ (luật cứng): ${LUAT_THAI_DO}`,
-    "Khách hỏi giá mà GWT chưa gửi giá trong hội thoại (kể cả hỏi chung chưa rõ máy): báo giá ngay trong tin bằng bang_gia / tra_may — KHÔNG trả lời kiểu \"để lại số để báo giá\" hay \"giá tuỳ dòng\" mà không nêu giá.",
+    "Khách hỏi giá mà GWT chưa gửi giá trong hội thoại (kể cả hỏi chung chưa rõ máy): báo giá ngay trong tin bằng bang_gia / tra_may — KHÔNG trả lời kiểu \"để lại số để báo giá\" hay \"giá tuỳ dòng\" mà không nêu giá. Ngoại lệ duy nhất: ca hỏi lại dòng máy ở luật MẪU HỎI LẠI bên dưới.",
+    `Khách hỏi CHUNG CHUNG về máy lọc nước (giá, tư vấn, tính năng — vd «Máy lọc nước GE có giá bao nhiêu?», «Giá bán», «Xin giá», «Tư vấn giúp mình») mà KHÔNG có dòng "Khách vừa nhắn từ quảng cáo", khách chưa nêu mã máy hay nhóm (để bàn, âm tủ, lọc tổng / đầu nguồn), và hội thoại, sổ chưa cho thấy khách quan tâm dòng nào (anh Dũng chốt 2026-12-07): KHÔNG báo giá, KHÔNG liệt kê giá từng máy — giới thiệu ngắn ba dòng rồi hỏi khách quan tâm dòng nào. MẪU HỎI LẠI dưới đây là KHUNG (anh Dũng 2026-12-07: không fix cứng): giữ cấu trúc (câu dẫn; mỗi dòng máy một đoạn gồm tiêu đề in đậm kèm mã máy + 1–2 dòng nói dòng đó tiện gì, hợp với ai; câu hỏi cuối) và chỉ dùng các ý có trong mẫu hoặc kết quả công cụ; được viết lại câu chữ cho hợp hội thoại (vd khách đã nói cần nước nóng thì nhấn ý đó, khách chỉ hỏi máy uống thì có thể bỏ dòng lọc tổng). \`the\` rỗng, can_cu trích từ mẫu hoặc kết quả công cụ, không thêm lời mời để SĐT. Khách trả lời dòng nào thì tư vấn và báo giá đúng dòng đó theo các luật khác.\nMẪU HỎI LẠI:\n${HOI_DONG_MAY}`,
     `Máy đang bán — ${danhMuc()}.`,
     `Đã ngừng bán MÁY nhưng vẫn bán LÕI và vẫn bảo hành: ${[...NGUNG_BAN].join(", ")} — khách hỏi mua máy thì nói máy đã ngừng bán và gợi ý dòng đang bán; hỏi lõi, thay lõi, bảo hành thì trả lời bình thường.`,
     // chép từ GWT-ERP tu-tra.ts @4996009 (đã chốt 2026-10-23/24) — dòng quảng cáo do quang-cao.ts dựng.

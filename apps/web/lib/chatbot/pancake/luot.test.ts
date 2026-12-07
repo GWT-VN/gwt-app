@@ -51,7 +51,7 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
@@ -64,7 +64,7 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
     pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [o.convId ? { ...hoiThoai, id: o.convId } : hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
-    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
+    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
 }
@@ -271,6 +271,23 @@ describe("chayMotLuot", () => {
     const dau = (t.gui.mock.calls[0] as unknown as string[])[1];
     expect(dau).toMatch(/^Dạ chị/);
     expect(dau).not.toContain("trợ lý ảo");
+  });
+
+  it("đợt thử PANCAKE_QUEN_TRUOC: tin + sổ trước mốc bị bỏ → bot gặp lại như khách mới (chào, không sổ, không lịch sử cũ)", async () => {
+    const tin = () => [khach("k2", "giá bao nhiêu", lui(180)), botTin(lui(3600)), khach("k1", "hỏi CTS20 cũ", lui(3720))];
+    const chay = async (quenTruocMs?: number) => {
+      const kho = khoGia();
+      kho.hang.set("c1", dongCu(lui(3720), SO as never, lui(3590)));
+      const t = dung({ kho, tinLanGet: tin, ...(quenTruocMs ? { quenTruocMs } : {}) });
+      await t.chay();
+      return { l: t.soan.mock.calls[0][0] as LuongTra, dau: (t.gui.mock.calls[0] as unknown as string[])[1] };
+    };
+    const quen = await chay(NOW.getTime() - 1800_000);
+    expect(quen.l.soCuoc).toBeNull();
+    expect(quen.l.lichSu.join("\n")).not.toContain("hỏi CTS20 cũ");
+    expect(quen.dau).toContain("trợ lý ảo");
+    const nho = await chay();
+    expect(nho.l.soCuoc).toMatchObject({ nhu_cau: "hỏi CTS20" });
   });
 
   it("khách quay lại sau 8 ngày, hai mảnh qua hai lượt → sổ cũ bị bỏ", async () => {

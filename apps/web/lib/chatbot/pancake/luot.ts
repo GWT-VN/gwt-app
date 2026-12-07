@@ -100,6 +100,12 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     const cu = await p.kho.docHoiThoai(p.pageId, ungVien.map((h) => h.id));
     const xong: string[] = [];
     // Tên quảng cáo theo ad_id, nhớ trong lượt (nhiều khách cùng một quảng cáo). Tra hỏng → soạn thiếu tên, lượt sau thử lại.
+    // Đợt thử PANCAKE_QUEN_TRUOC: tin trước mốc coi như không có — bot gặp lại khách thử như khách mới.
+    const docTin = async (id: string): Promise<TinPancake[]> => {
+      const tin = ganAnhBot(await p.pancake.tinNhan(id));
+      const moc = p.ch.quenTruocMs;
+      return moc === undefined ? tin : tin.filter((t) => Date.parse(t.inserted_at) >= moc);
+    };
     const tenQc = new Map<string, Pick<QuangCao, "ten" | "chienDich">>();
     async function quangCaoCua(tin: TinPancake[], moc: number): Promise<QuangCao | null> {
       const qc = quangCaoTrongTin(tin, moc);
@@ -113,7 +119,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     const doanTen = new Map<string, { gioi?: Gioi; tenGoi?: string | null }>(); // conversationId → đoán giới/tên gọi từ tên Facebook (chỉ trong lượt chạy này)
     for (const h of ungVien) {
       try {
-        const tin = ganAnhBot(await p.pancake.tinNhan(h.id));
+        const tin = await docTin(h.id);
         const dong = cu.get(h.id);
         const kh = khoiCho(tin, p.pageId, dong?.discordBaoLuc);
         if (!kh) { xong.push(h.id); continue; }
@@ -168,7 +174,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         await p.kho.ghiBaoLuc(p.pageId, id, iso(Math.max(nowMs, luc)));
         if (danhDau) await p.kho.danhDauXuLy(p.pageId, [id]);
       };
-      const tin = ganAnhBot(await p.pancake.tinNhan(id));
+      const tin = await docTin(id);
       const kh = khoiCho(tin, p.pageId, d.discordBaoLuc);
       if (!kh) { await p.kho.danhDauXuLy(p.pageId, [id]); return "khac"; } // NV/bot đã trả lời
       if (Date.parse(kh.luc) > luc) return "khac"; // khách nhắn thêm: pha A lượt sau phân loại lại
@@ -204,7 +210,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.
       const truoc = truocDo.has(id) ? truocDo.get(id)! : tin.map((t) => Date.parse(t.inserted_at))
         .filter((ms, i) => laKhach(tin[i].from, p.pageId) && ms < Date.parse(kh.dau)).sort((a, b) => b - a)[0] ?? null;
-      const so: SoCuoc | null = d.soCuoc && truoc !== null && nowMs - truoc <= 7 * NGAY ? d.soCuoc : null;
+      const so: SoCuoc | null = d.soCuoc && truoc !== null && nowMs - truoc <= 7 * NGAY && truoc >= (p.ch.quenTruocMs ?? 0) ? d.soCuoc : null;
       const ls = lichSuHoiThoai(tin, p.pageId, undefined, Math.max(1, kh.text.split("\n").length), so ? undefined : TRAN_DUNG_SO);
       const kieu = kieuMo(tin, now, so);
       // Đoán giới/tên từ tên Facebook: ưu tiên sổ (so.doan), rồi kết quả pha A cùng lượt, cuối cùng gọi bộ phân loại (tối đa MỘT lần mỗi lần soạn, sau cổng chặn trước soạn).
@@ -224,7 +230,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       if (chanSau) return chuyen(chanSau);
 
       // Đọc lại ngay trước khi gửi: có tin NV/bot mới hơn tin khách → bỏ, không báo.
-      const lai = ganAnhBot(await p.pancake.tinNhan(id));
+      const lai = await docTin(id);
       const kiem = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc);
       if (lai.some((t) => kiem(t) && (laTinBot(t) || laNhanVien(t.from)))) { await ghiXong(); return "khac"; }
       if (lai.some((t) => kiem(t) && laKhach(t.from, p.pageId))) return "khac"; // khách nhắn thêm trong lúc soạn
