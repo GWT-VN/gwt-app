@@ -4,6 +4,24 @@
  */
 export const NGAY_XUAT_THE = "2026-11-30";
 export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: readonly string[]; chiNv?: string }[]>> = {
+  "baotri": [
+    {
+      "chu": "Dạ em gửi anh/chị ước tính tổng chi phí vận hành/bảo trì hàng năm (gồm muối hoàn nguyên, bảo trì và chia nhỏ chi phí hao mòn lõi lọc theo từng năm):\n\n1. WH15A: ~7.4 triệu/năm\n\n2. WH30A: ~15.2 triệu/năm\n\n3. WH15A ECO: ~9.6 triệu/năm\n\n3. WH30A ECO: ~12.6 triệu/năm\n\n(Chi tiết từng hạng mục chi phí anh/chị xem trong bảng ảnh đính kèm phía trên giúp em nhé ạ!)",
+      "anh": [
+        "https://content.pancake.vn/2-25/2025/8/14/4b3ecde723a05ffc12a3ee0f74722d07a671cde0.jpg" // pii-ok: mã ảnh CDN
+      ]
+    },
+    {
+      "chu": "Dạ anh/chị, em xin phép lưu ý thêm 2 điểm khác biệt quan trọng ạ:\n\n1. Về chi phí thay lõi\nLõi lọc tổng GE là cụm cột lọc nguyên khối nhập khẩu đồng bộ từ hãng, khi thay sẽ thay cả cột lọc đã được đóng kín tại nhà máy. Điều này giúp đảm bảo 100% chất lượng vật liệu lọc và tránh tình trạng trà trộn hoặc thay thế vật liệu không đúng tiêu chuẩn như mô hình đổ vật liệu rời đang khá phổ biến trên thị trường ạ.\n\n2. Về chi phí bảo trì\nMỗi lần bảo trì, kỹ thuật viên của hãng không chỉ kiểm tra bên ngoài hay bổ sung muối hoàn nguyên mà sẽ thực hiện kiểm tra tổng thể hệ thống, đo các chỉ số nước, điều chỉnh thông số vận hành, vệ sinh chuyên sâu và đưa ra khuyến nghị sử dụng phù hợp cho từng gia đình. Sau bảo trì, khách hàng sẽ nhận được báo cáo kết quả để theo dõi tình trạng hệ thống và chất lượng nước ạ.\n\nVì vậy, chi phí của GE không chỉ là thay vật tư hay bảo trì đơn thuần mà là để đảm bảo hệ thống vận hành ổn định nhiều năm và chất lượng nước luôn đạt tiêu chuẩn thiết kế của hãng ạ.",
+      "anh": []
+    }
+  ],
+  "catalogue": [
+    {
+      "chu": "Dạ em xin phép gửi catalogue của hãng:\n1. Lọc tổng: https://heyzine.com/flip-book/97840ba1c3.html\n2. Lọc nước uống: https://heyzine.com/flip-book/26f2edf57f.html",
+      "anh": []
+    }
+  ],
   "hinhlapdat": [
     {
       "chu": "Dạ đây là hình ảnh lắp đặt của bộ WH30A \nKích thước sâu 850 x rộng 750 x cao 1715 mm \n(Nếu lắp ngoài trời cần trang bị thêm tủ sâu 1000 x rộng 850 x cao 1820 mm)\n\nVề khả năng xử lý cặn canxi/magie, mẫu này tương đương với bộ WH30A ECO. Tuy nhiên, khả năng xử lý clo dư, chất hữu cơ có hại, mùi/màu bất thường, kim loại nặng và một số nhóm hóa chất khó phân hủy sẽ tốt hơn nhờ sử dụng vật liệu than cao cấp hơn và có cơ chế tái sinh vật liệu, giúp kéo dài thời gian sử dụng và hạn chế việc phải thay vật liệu thường xuyên ạ.",
@@ -252,6 +270,12 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   "CTS20playlist": [
     {
       "chu": "Dạ em gửi anh/chị thêm playlist video về máy lọc nước GE CTS20 ạ.\nTrong playlist có video chuyên gia giới thiệu máy, video kỹ thuật hướng dẫn sử dụng và video trải nghiệm thực tế của khách hàng để mình tham khảo thêm nhé ạ.\nLink playlist: https://www.youtube.com/playlist?list=PLJQyDo_MRljl9k3oKxXHZOXGReuynko9b",
+      "anh": []
+    }
+  ],
+  "loctongplaylist": [
+    {
+      "chu": "Dạ em gửi anh/chị thêm playlist video về máy lọc nước tổng đầu nguồn ạ.\nTrong playlist có video chuyên gia giới thiệu máy, video kỹ thuật hướng dẫn sử dụng và video trải nghiệm thực tế của khách hàng để mình tham khảo thêm nhé ạ.\nLink playlist: https://youtube.com/playlist?list=PLJQyDo_MRljkajBnPitWmbq4g4hthH0wB&si=mRS5F_drqK4zRRvA",
       "anh": []
     }
   ],

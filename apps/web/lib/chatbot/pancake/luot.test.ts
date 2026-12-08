@@ -117,7 +117,7 @@ describe("chayMotLuot", () => {
     expect(trong.gui).toHaveBeenCalled();
   });
 
-  it("tư vấn lọc tổng (kể cả bộ phân loại ghi gấp) → không soạn: thẻ sosanhwh2 (chữ bot + 4 ảnh) RỒI câu xin SĐT, báo NV; khách đã có số → chỉ thẻ (2026-12-03)", async () => {
+  it("tư vấn lọc tổng (kể cả bộ phân loại ghi gấp) → không soạn: thẻ sosanhwh2 (chữ bot + 4 ảnh) RỒI câu chốt kiểu chị Trang (ngân sách, bản vẽ điện nước, SĐT, hotline), báo NV; khách đã có số → không xin số (2026-12-08)", async () => {
     const hoi = (luc: string): TinPancake => ({ ...tinKhach(luc), message: "Tư vấn tôi hệ thống lọc tổng?", original_message: "Tư vấn tôi hệ thống lọc tổng?" });
     const anh = () => ({ taiAnh: vi.fn(async () => ({ ten: "a.jpg", kieu: "image/jpeg", du: new Uint8Array([1]) })), taiLenAnh: vi.fn(async () => "c1"), guiAnh: vi.fn(async () => "m-anh") });
     const ga = anh();
@@ -126,16 +126,18 @@ describe("chayMotLuot", () => {
     expect(t.soan).not.toHaveBeenCalled();
     const chu = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
     const iThe = chu.findIndex((c) => c.includes("4 giải pháp lọc tổng GE"));
-    const iXin = chu.findIndex((c) => c.includes("chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết"));
+    const iXin = chu.findIndex((c) => c.includes("bản vẽ điện nước và số điện thoại"));
     expect(iThe).toBeGreaterThan(-1);
     expect(iXin).toBeGreaterThan(iThe); // thẻ trước, xin số sau
     expect(chu.join("\n")).not.toMatch(/250 triệu|để lại SĐT để được chuyên gia liên hệ/);
     expect(ga.guiAnh).toHaveBeenCalledWith(expect.any(String), ["c1", "c1", "c1", "c1"]);
-    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin SĐT") }));
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin bản vẽ, SĐT") }));
     const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
     const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
     await k.chay();
-    expect((k.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại số điện thoại");
+    const chuK = (k.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n");
+    expect(chuK).toContain("bản vẽ điện nước");
+    expect(chuK).not.toContain("số điện thoại");
     expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("khách đã để số") }));
   });
 

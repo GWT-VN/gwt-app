@@ -26,8 +26,12 @@ export interface CongCuTra {
 
 const CAU_NHOM: Record<NhomGia, string> = { de_ban: "máy để bàn", am_tu: "âm tủ", loc_tong: "lọc tổng", tat_ca: "" };
 // anh Dũng 2026-12-03: báo giá lọc tổng phải nói bộ nào hợp nhà nào (cùng ý chữ thẻ sosanhwh2).
+// chị Trang 2026-12-08 (tag «Chị Trang»): mỗi cỡ đưa 2 phương án — bản thường và bản ECO rẻ hơn; cỡ theo loại nhà, số phòng tắm, số người.
 export const PHU_HOP_LOC_TONG = "PHÙ HỢP (ghi kèm mỗi bộ khi báo giá lọc tổng):\n"
-  + "• WH15A: căn hộ chung cư hoặc gia đình ít người.\n• WH30A: nhà biệt thự hoặc gia đình nhiều người.";
+  + "• WH15A, WH15A ECO: căn hộ chung cư hoặc gia đình ít người.\n"
+  + "• WH30A, WH30A ECO: nhà biệt thự, nhà đất từ 3 phòng tắm trở lên và trên 4 người.\n"
+  + "Mỗi cỡ có 2 bản: bản thường xử lý cặn canxi/magie và thêm clo dư, mùi/màu lạ, chất hữu cơ, kim loại nặng; "
+  + "bản ECO chi phí thấp hơn, tập trung xử lý cặn canxi/magie, hỗ trợ xử lý clo dư và cặn.";
 
 /** `sb`: client Masterdata (schema mặc định chatbot) — RPC truy hồi; `.schema("api"|"public"|"sales")` cho số liệu máy và tồn. */
 export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
@@ -66,8 +70,8 @@ export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
     },
     bangGia: async (nhom) => {
       const ds = await Promise.all(nhomBaoGia(CAU_NHOM[nhom] ?? "").map(async (n) => ({
-        // anh Dũng chốt 2026-11-27: bảng giá lọc tổng chỉ WH30A, WH15A; bản ECO chỉ giới thiệu khi khách hỏi phương án rẻ hơn (tra_may).
-        ten: n.ten, ds: await Promise.all(n.dsMay.filter((m) => !/^WH\d+AECO$/.test(m)).map((m) => docMay(m).catch(() => null))),
+        // chị Trang 2026-12-08: bảng giá lọc tổng đủ 4 bộ, cả bản ECO (thay luật 2026-11-27 giấu ECO).
+        ten: n.ten, ds: await Promise.all(n.dsMay.map((m) => docMay(m).catch(() => null))),
       })));
       const soLieu = traLoiGiaDanhMuc(ds, { xinSo: false, daCoSo: false })?.soLieu ?? "";
       return soLieu && /\bWH15A\b|\bWH30A\b/.test(soLieu) ? `${soLieu}\n${PHU_HOP_LOC_TONG}` : soLieu;

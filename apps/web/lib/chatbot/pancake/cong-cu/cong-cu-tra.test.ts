@@ -56,7 +56,7 @@ describe("taoCongCuTra", () => {
     expect(r).toContain("20.000.000 đ");
   });
 
-  it("bangGia lọc tổng: chỉ WH30A, WH15A — bỏ bản ECO", async () => {
+  it("bangGia lọc tổng: đủ 4 bộ cả bản ECO, kèm loại nhà phù hợp (chị Trang 2026-12-08)", async () => {
     const may = ["WH15A", "WH15AECO", "WH30A", "WH30AECO"];
     const { sb } = sbGia({
       alias: may.map((m) => ({ alias_norm: m, internal_code: m })),
@@ -65,9 +65,10 @@ describe("taoCongCuTra", () => {
     const r = await taoCongCuTra(sb).bangGia("loc_tong");
     expect(r).toContain("WH15A");
     expect(r).toContain("WH30A");
-    expect(r).not.toContain("ECO");
-    expect(r).toMatch(/WH15A: căn hộ chung cư/); // mỗi bộ kèm loại nhà phù hợp (anh Dũng 2026-12-03)
-    expect(r).toMatch(/WH30A: nhà biệt thự/);
+    expect(r).toContain("WH15AECO");
+    expect(r).toContain("WH30AECO");
+    expect(r).toMatch(/WH15A, WH15A ECO: căn hộ chung cư/); // mỗi cỡ kèm loại nhà phù hợp (anh Dũng 2026-12-03)
+    expect(r).toMatch(/WH30A, WH30A ECO: nhà biệt thự/);
     expect(await taoCongCuTra(sb).bangGia("de_ban")).not.toContain("PHÙ HỢP");
   });
 

@@ -1,6 +1,6 @@
 /** Một lượt bot Pancake cho một page (spec §5 bước 0–10). Hai pha như bot cũ: A đọc + phân loại, B soạn + gửi. KHÔNG ném. */
 import type { taoBao } from "./bao.ts";
-import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, XIN_SO_LOC_TONG, goiYTag } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, xinSoLocTong, goiYTag } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
@@ -225,9 +225,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const soXh = so?.xung_ho?.goi === "anh/chị" ? undefined : so?.xung_ho; // "anh/chị" không phải xưng hô đã học
       const doanGoi: XungHo | null = soXh ? null : doan?.gioi === "nam" ? { goi: "anh", xung: "em" } : doan?.gioi === "nu" ? { goi: "chị", xung: "em" } : null;
-      // Tư vấn lọc tổng: thẻ 4 bộ, rồi xin số (khách đã để số thì chỉ thẻ — NV gọi, bot không xin lại).
+      // Tư vấn lọc tổng: thẻ 4 bộ, rồi câu chốt (khách đã để số thì chỉ xin bản vẽ — NV gọi, bot không xin lại số).
       const k: KetQuaTra = tvlt
-        ? { traLoi: ls.daCoSdt || d.coSdt ? "" : XIN_SO_LOC_TONG, the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
+        ? { traLoi: xinSoLocTong(p.ch.hotline, ls.daCoSdt || d.coSdt), the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
         : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc });
       const chanSau = chanSauSoan(k);
       if (chanSau) return chuyen(chanSau);
@@ -257,7 +257,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
 
       const baoDaGui = async (tinDa: string[], thu: boolean) => {
         await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu, khach: kh.text, tag });
-        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: k.traLoi ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false, tag });
+        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: !(ls.daCoSdt || d.coSdt) ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin bản vẽ, SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ + xin bản vẽ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false, tag });
       };
       if (p.ch.cheDo === "thu") {
         kq.thu += 1;

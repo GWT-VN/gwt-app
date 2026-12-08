@@ -41,14 +41,20 @@ export const THE_TRA_LOI: readonly TheTraLoi[] = [
   { ten: "CTS20lapdat", khi: "GỬI khi khách hỏi kích thước CTS20, xin ảnh CTS20 lắp thực tế. KHÔNG cho máy khác" },
   // NV gửi 207 lượt / 90 ngày (2026-12-07, chỉ lượt NV): 127 lượt ngay sau thẻ giá CTS20KM / CTD50KM (giữa vị ~6 giây), còn lại khi khách xin video.
   { ten: "CTS20playlist", khi: "GỬI khi khách xin video CTS20 (giới thiệu máy, hướng dẫn sử dụng, cách lắp đặt, trải nghiệm thực tế). Sau thẻ CTS20KM hệ thống tự gửi kèm thẻ này — KHÔNG chọn lại" },
-  // Lọc tổng (chỉ WH30A / WH15A; tin ECO chỉ khi khách hỏi phương án rẻ hơn — luật lọc tổng ở lời dặn).
+  // Lọc tổng: mỗi cỡ 2 phương án, bản thường + bản ECO (chị Trang 2026-12-08 — luật lọc tổng ở lời dặn).
   // anh Dũng chốt 2026-12-03: khách xin tư vấn lọc tổng thì gửi thẻ này rồi mới xin SĐT (NV dùng nhiều nhất với quảng cáo lọc tổng:
   // 673 lượt / 90 ngày). Chữ thẻ làm tròn giá ("250 triệu") → bot gửi chuBot không số; giá niêm yết đúng số nằm trong 4 ảnh.
   { ten: "sosanhwh2", khi: "GỬI khi khách hỏi lọc tổng chung chung (tư vấn lọc tổng, lọc nước gia đình / cả nhà, có những bộ nào, giá các bộ) mà chưa nêu bộ cụ thể. KHÔNG khi khách đã nêu một bộ (→ whproductinfo) hay đã nhận thẻ này trong hội thoại",
     chuBot: "Đây là 4 giải pháp lọc tổng GE bên em ạ. Nhà biệt thự hoặc nhiều người thì phù hợp nhất dòng WH30A hoặc WH30A ECO; căn hộ chung cư hoặc ít người thì phù hợp nhất dòng WH15A hoặc WH15A ECO ạ." },
-  { ten: "whproductinfo", khi: "GỬI khi khách hỏi thông tin / giá trọn gói MỘT bộ lọc tổng, hoặc chọn một bộ sau thẻ sosanhwh2: tin 1 WH30A, tin 3 WH15A; tin 2 WH30A ECO, tin 4 WH15A ECO (ECO chỉ khi khách hỏi rẻ hơn)" },
-  { ten: "hinhlapdat", khi: "GỬI khi khách lọc tổng xin hình ảnh / kích thước lắp đặt: tin 1 WH30A, tin 2 WH15A, tin 3 WH15A ECO, tin 4 WH30A ECO (ECO chỉ khi khách hỏi rẻ hơn), tin 5 lắp ngoài trời không tủ che" },
+  { ten: "whproductinfo", khi: "GỬI khi khách hỏi thông tin / giá trọn gói MỘT bộ lọc tổng, hoặc chọn một bộ sau thẻ sosanhwh2: tin 1 WH30A, tin 2 WH30A ECO, tin 3 WH15A, tin 4 WH15A ECO" },
+  { ten: "hinhlapdat", khi: "GỬI khi khách lọc tổng xin hình ảnh / kích thước lắp đặt: tin 1 WH30A, tin 2 WH15A, tin 3 WH15A ECO, tin 4 WH30A ECO, tin 5 lắp ngoài trời không tủ che" },
+  // Học từ chị Trang 2026-12-08 (hội thoại tag «Chị Trang»): khách lọc tổng muốn tìm hiểu thêm → NV gửi catalogue, playlist; hỏi chi phí duy trì → baotri.
+  // baotri: chữ thẻ có số ước tính ("~7.4 triệu/năm", không phải giá Masterdata) → kiểm giá chặn → chuBot không số; số nằm trong ảnh bảng.
+  { ten: "loctongplaylist", khi: "GỬI khi khách xin video lọc tổng (giới thiệu, hướng dẫn sử dụng, lắp thực tế, trải nghiệm khách), hoặc khách lọc tổng đã nhận catalogue mà vẫn muốn tìm hiểu thêm" },
+  { ten: "baotri", tin: [1], khi: "GỬI khi khách lọc tổng hỏi chi phí vận hành / duy trì / bảo trì hằng năm, tiền muối hoàn nguyên, chi phí thay vật liệu lọc tính theo năm",
+    chuBot: "Dạ em gửi anh/chị ước tính tổng chi phí vận hành/bảo trì hàng năm của 4 bộ lọc tổng (gồm muối hoàn nguyên, bảo trì và chia nhỏ chi phí hao mòn lõi lọc theo từng năm). Chi tiết từng hạng mục chi phí anh/chị xem trong bảng ảnh giúp em nhé ạ!" },
   // Chung.
+  { ten: "catalogue", khi: "GỬI khi khách xin catalogue / tài liệu sản phẩm, hoặc khách đã nhận giá và nói để tìm hiểu / nghiên cứu / tham khảo thêm (chị Trang gửi catalogue ngay lúc đó). KHÔNG khi đã gửi trong hội thoại" },
   { ten: "baohanh", khi: "GỬI khi khách hỏi chính sách bảo hành: tin 1 máy lọc uống (để bàn / âm tủ), tin 2 lọc tổng" },
   { ten: "sanxuat", khi: "GỬI khi khách hỏi máy của hãng nào, sản xuất ở đâu, xuất xứ, hàng chính hãng không" },
   { ten: "quatangPOU", khi: "GỬI khi khách hỏi không lấy quà thì có được trừ tiền / giảm thêm không. KHÔNG khi khách chỉ hỏi quà gì (→ thẻ khuyến mãi của máy đó)" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boGiaLapThe } from "./gia-the.ts";
+import { boGiaLapThe, soTienTrong } from "./gia-the.ts";
 import { NOI_DUNG_THE } from "./the-noi-dung.ts";
 import { chonTin, coSoTaiKhoan, khoiThe, THE_TRA_LOI, theKem, tinCuaThe } from "./the-tra-loi.ts";
 
@@ -43,6 +43,14 @@ describe("thẻ trả lời nhanh bot được gửi (2026-11-30)", () => {
     for (const it of ["GMineral", "GN610KM", "nuocgieng", "brand", "USH10KM", "USH10", "gn620product", "productinfo", "sodolapdat"]) expect(ten).not.toContain(it);
     expect(ten).toEqual(expect.arrayContaining(["CTS20KM", "CTD50KM", "sosanhwh2", "CTS10KM", "CTS20", "CTD50", "hinhlapdat", "whproductinfo", "quatangPOU"]));
     expect(khoiThe()).not.toMatch(/- (?:brand|USH10KM):/);
+  });
+  it("thẻ học từ chị Trang (2026-12-08): catalogue, playlist lọc tổng, chi phí vận hành — baotri gửi chữ bot không số, tin 2 để NV", () => {
+    expect(tinCuaThe("catalogue")[0].chu).toMatch(/heyzine\.com/);
+    expect(tinCuaThe("loctongplaylist")[0].chu).toMatch(/youtube\.com\/playlist/);
+    const bt = tinCuaThe("baotri");
+    expect(bt.map((x) => [x.so, !x.chiNv])).toEqual([[1, true], [2, false]]);
+    expect(soTienTrong(bt[0].chu)).toEqual([]); // số ước tính nằm trong ảnh bảng — kiểm giá không chặn
+    expect(bt[0].anh).toHaveLength(1);
   });
   it("CTS10info tin 2 (giá nạp ga 600.000đ không có trong Masterdata) không cho bot gửi", () => {
     expect(tinCuaThe("CTS10info").map((x) => [x.so, !x.chiNv])).toEqual([[1, true], [2, false], [3, true]]);

@@ -8,7 +8,7 @@ export const NHOM_DUOC_GUI: ReadonlySet<string> = new Set(["tu_van", "loi_loc", 
 
 // Bot được báo giá bán trực tiếp + khuyến mãi + quà đúng như Masterdata (anh Dũng chốt 2026-11-27: "báo giá bán trực tiếp và
 // kèm quà"). Còn chuyển người: khách mặc cả / trả góp / voucher, và mọi tin khách nhắc Shopee (giá Shopee dao động theo voucher).
-// "rẻ hơn" chỉ chặn khi là MẶC CẢ ("rẻ hơn chút được không"); "có loại nào rẻ hơn không" là hỏi phương án → bot trả lời (lọc tổng: giới thiệu ECO).
+// "rẻ hơn" chỉ chặn khi là MẶC CẢ ("rẻ hơn chút được không"); "có loại nào rẻ hơn không" là hỏi phương án → bot trả lời (lọc tổng: bot báo giá).
 const KHACH_HOI_GIAM = /trả góp|giảm thêm|bớt|rẻ hơn (?:chút|tí|xíu|nữa|được|đc|dc)|giá tốt|voucher/i;
 const TRA_LOI_TRA_GOP = /trả góp/i;
 // Khách hay gõ không dấu → so thêm trên bản bỏ dấu, chỉ cụm cụ thể.
@@ -50,10 +50,13 @@ export function goiYTag(o: { maMay: string | null; tinKhach: string; quangCao?: 
   if (MAY_UONG.test(may) || MAY_UONG.test(tin) || mang === "loc_uong") return "POU - Tư vấn";
   return null;
 }
-// anh Dũng chốt 2026-12-03 ("không phải cứ mặc định là xin số"): gửi thẻ THE_LOC_TONG (4 bộ, ảnh có giá) TRƯỚC, câu xin số SAU.
+// anh Dũng chốt 2026-12-03 ("không phải cứ mặc định là xin số"): gửi thẻ THE_LOC_TONG (4 bộ, ảnh có giá) TRƯỚC, câu chốt SAU.
 export const THE_LOC_TONG = "sosanhwh2";
-export const XIN_SO_LOC_TONG = "Để chọn đúng bộ, chuyên gia lọc tổng bên em sẽ tư vấn theo nguồn nước, số người và số điểm dùng nước của nhà mình ạ. "
-  + "Anh/chị để lại số điện thoại giúp em, chuyên gia lọc tổng bên em sẽ gọi tư vấn chi tiết ạ.";
+// Câu chốt học từ chị Trang 2026-12-08: hỏi ngân sách, xin bản vẽ điện nước + SĐT, hoặc hotline. Khách đã để số → chỉ xin bản vẽ.
+export const xinSoLocTong = (hotline: string, daCoSo: boolean): string => daCoSo
+  ? "Không biết các mẫu trên có phù hợp với ngân sách của nhà mình không ạ? Nếu được, anh/chị gửi giúp em bản vẽ điện nước để chuyên gia lọc tổng bên em tư vấn chi tiết ạ."
+  : "Không biết các mẫu trên có phù hợp với ngân sách của nhà mình không ạ? Nếu được, anh/chị cho em xin thêm bản vẽ điện nước và số điện thoại "
+    + `để chuyên gia lọc tổng bên em tư vấn chi tiết, hoặc anh/chị có thể liên hệ chuyên gia của hãng qua hotline ${hotline} ạ.`;
 
 /** Lý do chuyển người SAU khi soạn; null = được tự gửi. */
 export function chanSauSoan(k: KetQuaTra): string | null {
