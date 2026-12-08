@@ -21,15 +21,16 @@ import { Button } from '@/components/ui/button'
 import { Count } from '@/components/ui/count'
 import { propsEmpty, propsTitle } from '@/components/ui/detail-styles'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { nutMoTen } from '@/components/ui/list-view-styles'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { TheGap } from '@/components/ui/the-gap'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { Card } from '@/components/ui/card'
 import { gomTicketTheoMay, type DongLoiMay } from '@/lib/khach/thong-ke-loi'
 import { macDinhTheoBoMay } from '@/lib/lichBaoTri'
-import { maMayNgan } from '@/lib/may/ten-ngan'
+import { maLoiNgan, maMayNgan } from '@/lib/may/ten-ngan'
 import { cn } from '@/lib/utils'
 import type { LoiCD } from './chan-dung'
 import { AN_HEP, AN_RAT_HEP, BangMoRong, CUOI, DAU, DauCotMo, DongMoRong } from './dong-mo-rong'
@@ -461,78 +462,25 @@ function ChiTietMay({
   )
 }
 
-/**
- * Lõi dạng DANH SÁCH (học app cũ `LoiCuaMay` — CEO 04/12 cho cột 1/3 của bản gộp): DS ListView, khung ≤480 tự xuống 2 dòng
- * — tên lõi · tình trạng / "Hạn dd/mm" · "n ngày nữa". Lần thay + Đến hạn chỉ hiện khi khung > 860 (`anKhiHep`).
- */
-const COT_LOI: CotDanhSach<LoiCD>[] = [
-  { id: 'ten', ten: 'Lõi', rong: 'minmax(0,1fr)', dienThoai: 'tren', chinh: true, o: (l) => <span className="truncate" title={l.filter_code}>{l.filter_name || l.filter_code}</span> },
-  { id: 'lan', ten: 'Lần thay', rong: '96px', anKhiHep: true, o: (l) => (l.lan_thay_gan_nhat ? <span className="tabular-nums">{hienNgay(l.lan_thay_gan_nhat)}</span> : <span className={propsEmpty}>Chưa thay</span>) },
-  {
-    id: 'han',
-    ten: 'Hạn thay',
-    rong: '96px',
-    dienThoai: 'duoi',
-    o: (l) => (
-      <span className="tabular-nums">
-        <span className="hidden @max-[480px]:inline">Hạn </span>
-        {hienNgay(l.han_som)}
-      </span>
-    ),
-  },
-  {
-    // "12 ngày trước / 20 ngày nữa" — chỉ trong 30 ngày (xa hơn hienNgay trả ngày ngắn "dd/mm/yy" → để trống).
-    id: 'con',
-    ten: 'Đến hạn',
-    rong: '104px',
-    anKhiHep: true,
-    dienThoai: 'duoiPhai',
-    o: (l) => {
-      const t = hienNgay(l.han_som, 'tuong-doi')
-      return t && !t.includes('/') ? t : null
-    },
-  },
-  { id: 'tt', ten: 'Trạng thái', rong: '112px', dienThoai: 'trenPhai', o: (l) => <BadgeLoi tt={l.tinh_trang} /> },
-]
-
 /** Bảo trì định kỳ chỉ có ở HỆ LỌC TỔNG WH15A / WH30A (±ECO) — CEO 04/12. */
 export const laHeLocTong = (m: MayHoSo) => macDinhTheoBoMay(`${m.internal_code ?? ''} ${m.product_name ?? ''}`) !== null
 
-/** Lõi lọc + Bảo trì của MỘT máy — dùng ở chi tiết máy (TabMay) và tab "Máy & ticket" của hồ sơ khách (`danhSach`). */
-export function LoiBaoTriMay({
-  m,
-  loi,
-  baoTri,
-  danhSach,
-  thayLoi = false,
-}: {
-  m: MayHoSo
-  loi: LoiCD[] | null
-  baoTri: BaoTriHoSo[]
-  danhSach?: boolean
-  /** Có quyền ghi thay lõi → chuột phải dòng lõi: "Đã thay hôm nay" / "ngày khác…" (trang khách, CEO 08/12). */
-  thayLoi?: boolean
-}) {
+/** Lõi lọc + Bảo trì của MỘT máy — chi tiết máy (TabMay): bảng lõi + bảng bảo trì (hệ lọc tổng). */
+export function LoiBaoTriMay({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[] }) {
   const ten = tenMay(m)
-  const tl = useThayLoi(m.serial, thayLoi)
   return (
     <>
       <div className={NHOM}>
-        {/* Bản gộp, máy không phải hệ lọc tổng: thẻ chỉ có Lõi lọc (tiêu đề thẻ đã nói) → bỏ tiêu đề nhóm lặp. */}
-        {!(danhSach && !laHeLocTong(m)) && <h4 className={TIEU_DE_NHOM}>Lõi lọc</h4>}
+        <h4 className={TIEU_DE_NHOM}>Lõi lọc</h4>
         {loi?.length ? (
-          danhSach ? (
-            <ListView aria-label={`Lõi lọc của ${ten}`} cot={COT_LOI} dong={loi} khoa={(l) => l.filter_code} onMo={() => {}} moKhi="ten" menuDong={tl.menu} tron className={cn('-mx-4', !laHeLocTong(m) && '-mb-2.5')} />
-          ) : (
-            <BangCon nhan={`Lõi lọc của ${ten}`}>
-              <DauLoi />
-              <TableBody>
-                {loi.map((l) => (
-                  <DongLoi key={l.filter_code} l={l} />
-                ))}
-              </TableBody>
-            </BangCon>
-          )
+          <BangCon nhan={`Lõi lọc của ${ten}`}>
+            <DauLoi />
+            <TableBody>
+              {loi.map((l) => (
+                <DongLoi key={l.filter_code} l={l} />
+              ))}
+            </TableBody>
+          </BangCon>
         ) : (
           <p className={TRONG}>{loi === null ? 'Chưa đọc được lịch lõi' : 'Chưa có lịch thay lõi'}</p>
         )}
@@ -544,7 +492,67 @@ export function LoiBaoTriMay({
           {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${ten}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
         </div>
       )}
-      {thayLoi && tl.hop}
     </>
+  )
+}
+
+/** "còn 20 ngày" / "còn 3 tháng" / "quá 12 ngày" / "hôm nay" tới hạn thay (≤ 30 ngày đếm ngày, xa hơn đếm tháng). HÀM THUẦN. */
+export function thoiGianToiHan(han: string | null, homNay = new Date()) {
+  if (!han) return null
+  const d = differenceInCalendarDays(parseISO(han), homNay)
+  if (d === 0) return 'hôm nay'
+  const n = Math.abs(d)
+  const lo = n <= 30 ? `${n} ngày` : `${Math.round(n / 30)} tháng`
+  return d > 0 ? `còn ${lo}` : `quá ${lo}`
+}
+
+/**
+ * THẺ một lõi (CEO 08/12 "máy không nhiều lõi — mỗi lõi một thẻ"; "lõi chỉ cần mã PCF… là đủ"): mã lõi ngắn (tên đủ ở
+ * `title`) · trạng thái · ⋯ ghi thay lõi; thân Ngày thay | Thời gian — cùng khuôn đầu + lưới 2 cột của thẻ máy bên trái.
+ */
+function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
+  return (
+    <Card data-module="the-loi" data-loi={l.filter_code} className="overflow-hidden p-0">
+      <div className="flex items-center gap-2 border-none border-current px-4 pt-4 pb-2">
+        <span className="truncate text-[16px] leading-6 font-semibold" title={l.filter_name ?? l.filter_code}>
+          {maLoiNgan(l)}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center border-none border-current">
+          <BadgeLoi tt={l.tinh_trang} />
+        </span>
+        {menu && <span className="-my-1 -mr-1.5 flex shrink-0 border-none border-current">{menu}</span>}
+      </div>
+      {/* pb 10: chữ dòng cuối → đáy thẻ 19 = đỉnh thẻ → chữ tiêu đề (đo 08/12). */}
+      <div className="grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1 pb-2.5">
+        <PropertyList layout="stack">
+          <PropertyRow nhan="Ngày thay">{l.han_som && <span className="tabular-nums">{hienNgay(l.han_som, 'ngan')}</span>}</PropertyRow>
+        </PropertyList>
+        <PropertyList layout="stack">
+          <PropertyRow nhan="Thời gian">{thoiGianToiHan(l.han_som)}</PropertyRow>
+        </PropertyList>
+      </div>
+    </Card>
+  )
+}
+
+/** Cột phải tab "Máy & ticket" của hồ sơ khách: một thẻ mỗi lõi (+ thẻ Bảo trì nếu hệ lọc tổng). */
+export function CotLoiMay({ m, loi, baoTri, thayLoi = false }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[]; thayLoi?: boolean }) {
+  const tl = useThayLoi(m.serial, thayLoi)
+  return (
+    <div data-module="loi-bao-tri-may" className="flex min-w-0 flex-col gap-3 border-none border-current">
+      {loi?.length ? (
+        loi.map((l) => <TheLoi key={l.filter_code} l={l} menu={tl.menu(l)} />)
+      ) : (
+        <TheGap coDinh tieuDe="Lõi lọc">
+          <p className={TRONG}>{loi === null ? 'Chưa đọc được lịch lõi' : 'Chưa có lịch thay lõi'}</p>
+        </TheGap>
+      )}
+      {laHeLocTong(m) && (
+        <TheGap coDinh tieuDe="Bảo trì">
+          {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${tenMay(m)}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
+        </TheGap>
+      )}
+      {thayLoi && tl.hop}
+    </div>
   )
 }

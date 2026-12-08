@@ -27,7 +27,7 @@ import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
-import { BH, baoTriCuaMay, ChoSerial, laHeLocTong, loaiBh, LoiBaoTriMay, sapLoi } from './TabMay'
+import { BH, baoTriCuaMay, ChoSerial, CotLoiMay, loaiBh, sapLoi } from './TabMay'
 import { ThuocTinhMay, useThaoTacMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
@@ -408,18 +408,13 @@ export function HoSoKhach({
                     />
                   </div>
                   {m && (
-                    <TheGap coDinh tieuDe={laHeLocTong(m) ? 'Lõi lọc · Bảo trì' : 'Lõi lọc'} data-module="loi-bao-tri-may" className="min-w-0">
-                      {/* @container: cột phụ của bảng (Lần thay, Bộ máy) tự ẩn khi thẻ hẹp (AN_HEP) — cột 1/3 chỉ ~270px. */}
-                      <div className="@container flex flex-col gap-5 border-none border-current">
-                        <LoiBaoTriMay
-                          m={m}
-                          loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
-                          baoTri={baoTriCuaMay(baoTri, m, may.length)}
-                          danhSach
-                          thayLoi={!!quyenMay?.thayLoi}
-                        />
-                      </div>
-                    </TheGap>
+                    // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
+                    <CotLoiMay
+                      m={m}
+                      loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
+                      baoTri={baoTriCuaMay(baoTri, m, may.length)}
+                      thayLoi={!!quyenMay?.thayLoi}
+                    />
                   )}
                 </div>
               </TabsContent>

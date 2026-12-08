@@ -27,3 +27,10 @@ export function tenLoiNgan(ten: string): string {
   const bo = ten.replace(TIEN_TO_MAY, '')
   return bo === ten ? ten : bo.charAt(0).toLocaleUpperCase('vi') + bo.slice(1)
 }
+
+/**
+ * Mã lõi ngắn (CEO 08/12 thẻ lõi: "chỉ cần mã lõi PCF… là đủ"): chữ ngay sau "GE" trong tên lõi — "Bộ lọc GE PCF cho máy
+ * CTS20" → "PCF", "Lõi lọc … GE GTEC-15A01" → "GTEC-15A01" (cùng quy tắc `maMayNgan`); không khớp → mã lõi.
+ */
+export const maLoiNgan = (l: { filter_name: string | null; filter_code: string }) =>
+  l.filter_name?.match(/\bGE\s+([A-Z0-9][\w-]*)/)?.[1] ?? l.filter_code

@@ -186,3 +186,15 @@ tiêu đề panel là `<h2>`.
 
 Còn mở: sổ trường `TruongMan` (A1) mới có ở Ticket; Bố cục ⚙ (A11) các vỏ vẫn cố định "Bảng"; xuất Excel ticket chỉ màn cũ có
 (đã xoá) — chưa gắn vào Ticket F vì bộ lọc khác nhau.
+
+## Gom trang máy cũ `/may/[serial]` về thẻ máy trang khách (08/12)
+
+Đã có ở thẻ máy (tab "Máy & ticket"): lưới thuộc tính đủ, ô thẻ thao tác (Bảo hành · Bổ sung serial · Ngày BH cả bộ · Đại lý ·
+Trạng thái máy · Lịch thay lõi), ⋯ Huỷ máy (nhập nhầm); mỗi lõi một thẻ (mã ngắn · ngày thay · thời gian), chuột phải ghi thay lõi.
+
+**Ghi lại — có thể phải làm (CEO 08/12):** LỊCH SỬ THAY LÕI. Trang máy cũ có khối "Lịch sử đã thay (N)" (`LichSuThayLoi`,
+nguồn `filter_replacement` qua `replacementsOfSerial`): số lần thay của cả máy, mỗi lần một dòng ngày · mã lõi · ghi chú, Sửa /
+Xoá (xoá chờ duyệt). Trang khách CHƯA có. Số lần thay theo TỪNG lõi = đếm `filter_replacement` theo `filter_code` (trang cũ
+cũng không có) — không cần đổi DB.
+
+Còn mượn ruột cũ trong hộp thoại DS: `GanDaiLy`, `QuanLyMay` — chuyển sang ô DS khi CEO chốt hướng.

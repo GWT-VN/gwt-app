@@ -28,7 +28,6 @@ import { GanDaiLy } from '@/components/GanDaiLy'
 import { QuanLyMay } from '@/components/QuanLyMay'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { ContextMenuItem } from '@/components/ui/context-menu'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -43,7 +42,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { thongBao } from '@/components/ui/sonner'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { NHAN_DO_CHAC, type DoChacNgayLap } from '@/lib/danhSach'
-import { maMayNgan } from '@/lib/may/ten-ngan'
+import { maLoiNgan, maMayNgan } from '@/lib/may/ten-ngan'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import { cn } from '@/lib/utils'
@@ -358,8 +357,8 @@ function HopQuanLy({ may, goi, quyen, dong }: { may: MayHoSo; goi: string; quyen
 }
 
 /**
- * Thay lõi trên dòng lõi (chuột phải — `ListView menuDong`): "Đã thay hôm nay" một chạm (như nút cũ `ThayLoiButton`) ·
- * "Đã thay ngày khác…" hỏi ngày. Trả `menu` cho ListView + `hop` (hộp chọn ngày) để đặt cạnh.
+ * Thay lõi ở ⋯ của THẺ lõi (CEO 08/12 mỗi lõi một thẻ): "Đã thay hôm nay" một chạm (như nút cũ `ThayLoiButton`) ·
+ * "Đã thay ngày khác…" hỏi ngày. `menu(l)` = nút ⋯ (null khi không quyền), `hop` = hộp chọn ngày đặt một lần cạnh các thẻ.
  */
 export function useThayLoi(serial: string, cho: boolean) {
   const router = useRouter()
@@ -372,25 +371,31 @@ export function useThayLoi(serial: string, cho: boolean) {
     thongBao.xong(`Đã ghi thay ${ten} ngày ${hienNgay(n)}`)
     router.refresh()
   }
-  const menu = cho
-    ? (l: { filter_code: string; filter_name: string | null }) => {
-        const ten = l.filter_name || l.filter_code
-        return (
-          <>
-            <ContextMenuItem onSelect={() => void ghi(l.filter_code, ten, homNay()).catch((e: Error) => thongBao.loi(e.message))}>Đã thay hôm nay</ContextMenuItem>
-            <ContextMenuItem
-              onSelect={() => {
-                setErr(null)
-                setNgay(homNay())
-                setLoi({ ma: l.filter_code, ten })
-              }}
-            >
-              Đã thay ngày khác…
-            </ContextMenuItem>
-          </>
-        )
-      }
-    : undefined
+  const menu = (l: { filter_code: string; filter_name: string | null }) => {
+    if (!cho) return null
+    const ten = maLoiNgan(l)
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`Thao tác lõi ${ten}`}>
+            <DotsThree aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void ghi(l.filter_code, ten, homNay()).catch((e: Error) => thongBao.loi(e.message))}>Đã thay hôm nay</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              setErr(null)
+              setNgay(homNay())
+              setLoi({ ma: l.filter_code, ten })
+            }}
+          >
+            Đã thay ngày khác…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
   const hop = (
     <ConfirmDialog
       open={!!loi}

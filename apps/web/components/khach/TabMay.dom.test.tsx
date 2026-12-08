@@ -6,7 +6,7 @@ import { DsRoot } from '@/components/ui/ds-root'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { LoiCD } from './chan-dung'
 import type { BaoTriHoSo, MayHoSo } from './HoSoKhach'
-import { baoTriCuaMay, sapLoi, TabMay } from './TabMay'
+import { baoTriCuaMay, sapLoi, TabMay, thoiGianToiHan } from './TabMay'
 
 const { replace, sp } = vi.hoisted(() => ({ replace: vi.fn(), sp: { v: 'tab=may' } }))
 vi.mock('next/navigation', () => ({
@@ -157,4 +157,13 @@ test('bảo trì của máy: một máy → mọi lượt; nhiều máy → kh�
   expect(baoTriCuaMay(BT, MAY[1], 1)).toEqual(BT)
   expect(baoTriCuaMay(BT, MAY[0], 2)).toEqual(BT)
   expect(baoTriCuaMay(BT, MAY[1], 2)).toEqual([])
+})
+
+test('thoiGianToiHan: ≤30 ngày đếm ngày, xa hơn đếm tháng, quá hạn nói "quá"', () => {
+  const nay = new Date(2026, 11, 8)
+  expect(thoiGianToiHan('2026-12-08', nay)).toBe('hôm nay')
+  expect(thoiGianToiHan('2026-12-28', nay)).toBe('còn 20 ngày')
+  expect(thoiGianToiHan('2027-03-31', nay)).toBe('còn 4 tháng')
+  expect(thoiGianToiHan('2026-11-26', nay)).toBe('quá 12 ngày')
+  expect(thoiGianToiHan(null, nay)).toBeNull()
 })

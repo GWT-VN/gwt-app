@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maMayNgan, tenLoiNgan } from './ten-ngan'
+import { maLoiNgan, maMayNgan, tenLoiNgan } from './ten-ngan'
 
 // Tên lấy đúng dạng product_name trên prod (đo 26/11, v_installed_base).
 describe('maMayNgan', () => {
@@ -41,4 +41,10 @@ describe('tenLoiNgan — bỏ tiền tố máy trong ô bảng', () => {
   ])('%s → %s', (vao, ra) => {
     expect(tenLoiNgan(vao)).toBe(ra)
   })
+})
+
+it('maLoiNgan: chữ sau "GE" trong tên lõi; không khớp → mã lõi (CEO 08/12 thẻ lõi)', () => {
+  expect(maLoiNgan({ filter_name: 'Bộ lọc GE PCF cho máy CTS20', filter_code: 'LX-PCF-005-G' })).toBe('PCF')
+  expect(maLoiNgan({ filter_name: 'Lõi lọc thiết bị làm mềm nước trung tâm GE GTEC-15A01', filter_code: 'GTEC-15A01-LOI' })).toBe('GTEC-15A01')
+  expect(maLoiNgan({ filter_name: null, filter_code: 'L1' })).toBe('L1')
 })
