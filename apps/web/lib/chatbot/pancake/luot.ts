@@ -52,8 +52,8 @@ const TOI_DA_LUOT_NGAY_CHO_MOT_HOI_THOAI = 600_000; // tin bot cách nhau > 10 p
 const maSach = (m: unknown) => (typeof m === "string" && /^[A-Za-z][A-Za-z0-9_]{2,63}$/.test(m) ? m : "LOI_KHONG_RO");
 const maLoi = (e: unknown) => maSach(e instanceof Error ? e.message : "");
 /** Khối tin khách đang chờ, cắt tại tin bot mới nhất / mốc đã báo (tinKhachDangCho bỏ qua tin bot chứ không dừng ở đó). */
-const khoiCho = (tin: TinPancake[], pageId: string, baoLuc: string | null | undefined) => {
-  const moc = Math.max(baoLuc ? Date.parse(baoLuc) : -Infinity, ...tin.filter(laTinBot).map((t) => Date.parse(t.inserted_at)).filter(Number.isFinite));
+const khoiCho = (tin: TinPancake[], pageId: string, baoLuc: string | null | undefined, batDauMs = -Infinity) => {
+  const moc = Math.max(baoLuc ? Date.parse(baoLuc) : -Infinity, batDauMs, ...tin.filter(laTinBot).map((t) => Date.parse(t.inserted_at)).filter(Number.isFinite));
   return tinKhachDangCho(tin, pageId, undefined, Number.isFinite(moc) ? iso(moc) : undefined);
 };
 const ngayVn = (ms: number) => Math.floor((ms + 7 * 3600_000) / NGAY);
@@ -122,7 +122,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       try {
         const tin = await docTin(h.id);
         const dong = cu.get(h.id);
-        const kh = khoiCho(tin, p.pageId, dong?.discordBaoLuc);
+        const kh = khoiCho(tin, p.pageId, dong?.discordBaoLuc, p.ch.batDauMs);
         if (!kh) { xong.push(h.id); continue; }
         if (dong && Date.parse(kh.luc) <= Date.parse(dong.tinKhachLuc)) continue; // không có tin khách mới hơn lần đã phân loại
         // Mốc cũ chỉ là "lần khách nhắn trước" khi nó nằm trước khối này; còn không là mảnh của chính khối (lượt trước ghi) → dùng tin đã tải.
@@ -176,7 +176,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         if (danhDau) await p.kho.danhDauXuLy(p.pageId, [id]);
       };
       const tin = await docTin(id);
-      const kh = khoiCho(tin, p.pageId, d.discordBaoLuc);
+      const kh = khoiCho(tin, p.pageId, d.discordBaoLuc, p.ch.batDauMs);
       if (!kh) { await p.kho.danhDauXuLy(p.pageId, [id]); return "khac"; } // NV/bot đã trả lời
       if (Date.parse(kh.luc) > luc) return "khac"; // khách nhắn thêm: pha A lượt sau phân loại lại
       const moi = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && (laTinBot(t) || laNhanVien(t.from));

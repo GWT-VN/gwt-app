@@ -90,8 +90,8 @@ describe("kênh bật nvNgoaiPancake (pageNgoai = id page)", () => {
     const ds = [m(5, PAGE_KHONG_ADMIN, "dạ em gửi giá"), m(3, KHACH, "giá bao nhiêu")];
     expect(tinKhachDangCho(ds, PAGE)?.text).toBe("giá bao nhiêu");
     expect(tinKhachDangCho(ds, PAGE, PAGE)).toBeNull();
-    // Tin tự động sau tin khách vẫn không tính là trả lời.
-    expect(tinKhachDangCho([m(5, BOTCAKE, "chào"), m(3, KHACH, "giá bao nhiêu")], PAGE, PAGE)?.text).toBe("giá bao nhiêu");
+    // Tin tự động có nội dung sau tin khách = bot cũ đã trả lời (2026-12-08: không chen vào).
+    expect(tinKhachDangCho([m(5, BOTCAKE, "chào"), m(3, KHACH, "giá bao nhiêu")], PAGE, PAGE)).toBeNull();
   });
 });
 
@@ -186,11 +186,11 @@ describe("tinKhachDangCho", () => {
     const r = tinKhachDangCho([tin("m4", "còn hàng ko"), tin("m3", "CTS10 giá?"), tin("m2", "Dạ em chào", true), tin("m1", "alo")]);
     expect(r).toMatchObject({ text: "CTS10 giá?\ncòn hàng ko", luc: "2026-10-14T03:04:00Z" });
   });
-  it("tin Pancake AI đứng giữa các tin khách cắt khối (tin trước nó đã được trả lời); Pancake AI mới nhất chưa tính là trả lời", () => {
+  it("tin Pancake AI đứng giữa các tin khách cắt khối (tin trước nó đã được trả lời); Pancake AI mới nhất cũng là đã trả lời (2026-12-08)", () => {
     // Đo 2026-11-26: «Bao tiền bộ lọc này» → Pancake AI báo giá → 1 giờ sau «Cao quá» → bot gom cả hai, báo lại nguyên bảng giá.
     const AI: NguoiGui = { id: PAGE, ai_generated: true };
     const ds = [m(9, AI, "Em hiểu anh thấy mức này cao"), m(8, KHACH, "Cao quá"), m(7, AI, "Giá WH15A ECO …"), m(5, KHACH, "Bao tiền bộ lọc này")];
-    expect(tinKhachDangCho(ds, PAGE)).toMatchObject({ text: "Cao quá", dau: m(8, KHACH).inserted_at });
+    expect(tinKhachDangCho(ds, PAGE)).toBeNull();
     expect(tinKhachDangCho(ds.slice(1), PAGE)?.text).toBe("Cao quá");
   });
   it("tin mới nhất là của nhân viên → null; rỗng → null", () => {
@@ -223,10 +223,9 @@ describe("tinKhachDangCho", () => {
     expect(r.text).toBe(`${"x".repeat(3999)}😀`);
   });
 
-  it("Botcake (ảnh + chữ), tin hệ thống, khách, lời chào page không admin, ad_click → chỉ tin khách; luc = giờ tin khách (không phải tin[0])", () => {
+  it("Botcake (ảnh + chữ) sau tin khách → null; tin hệ thống, lời chào page không admin, ad_click → chỉ tin khách; luc = giờ tin khách (không phải tin[0])", () => {
+    expect(tinKhachDangCho([m(10, BOTCAKE, "", { attachments: [{ type: "photo" }] }), m(9, BOTCAKE, "Dạ em gửi bảng giá ạ"), m(7, KHACH, "tin thử")], PAGE)).toBeNull();
     const r = tinKhachDangCho([
-      m(10, BOTCAKE, "", { attachments: [{ type: "photo" }] }),
-      m(9, BOTCAKE, "Dạ em gửi bảng giá ạ"),
       m(8, HE_THONG, "", { attachments: [{ type: "system_message" }] }),
       m(7, KHACH, "tin thử"),
       m(6, PAGE_KHONG_ADMIN, "Chào bạn, bạn cần tư vấn gì ạ?"),
@@ -246,14 +245,15 @@ describe("tinKhachDangCho", () => {
     expect(tinKhachDangCho([m(2, NHAN_VIEN, "Dạ em báo giá"), m(1, KHACH, "giá?")], PAGE)).toBeNull();
     expect(tinKhachDangCho([m(2, NHAN_VIEN, "", { attachments: [{ type: "template" }] }), m(1, KHACH, "giá?")], PAGE)).toBeNull();
   });
-  it("[khách2, Botcake, khách1, nhân viên] → gom khách1 rồi khách2, luc = khách2; dừng ở nhân viên", () => {
+  it("[khách2, Botcake, khách1, nhân viên] → chỉ khách2 (Botcake đã trả lời khách1, 2026-12-08); [khách2, khách1, nhân viên] → gom cả hai", () => {
     const r = tinKhachDangCho([
       m(4, KHACH, "khách2"), m(3, BOTCAKE, "Dạ em chào"), m(2, KHACH, "khách1"), m(1, NHAN_VIEN, "Dạ"), m(0, KHACH, "cũ hơn nhân viên"),
     ], PAGE);
-    expect(r).toMatchObject({ text: "khách1\nkhách2", luc: "2026-10-14T03:04:00Z" });
+    expect(r).toMatchObject({ text: "khách2", luc: "2026-10-14T03:04:00Z" });
+    expect(tinKhachDangCho([m(4, KHACH, "khách2"), m(2, KHACH, "khách1"), m(1, NHAN_VIEN, "Dạ")], PAGE)).toMatchObject({ text: "khách1\nkhách2" });
   });
   it("dau = giờ tin khách CŨ NHẤT được gom (chờ khách ngừng gõ tính trần từ đây); `sau` cắt luôn cả dau", () => {
-    const ds = [m(4, KHACH, "khách2"), m(3, BOTCAKE, "Dạ em chào"), m(2, KHACH, "khách1"), m(1, NHAN_VIEN, "Dạ")];
+    const ds = [m(4, KHACH, "khách2"), m(3, HE_THONG, "", { attachments: [{ type: "template" }] }), m(2, KHACH, "khách1"), m(1, NHAN_VIEN, "Dạ")];
     expect(tinKhachDangCho(ds, PAGE)).toMatchObject({ luc: "2026-10-14T03:04:00Z", dau: "2026-10-14T03:02:00Z" });
     expect(tinKhachDangCho(ds, PAGE, undefined, "2026-10-14T03:03:00Z")).toMatchObject({ luc: "2026-10-14T03:04:00Z", dau: "2026-10-14T03:04:00Z" });
   });
@@ -268,13 +268,21 @@ describe("tinKhachDangCho", () => {
   });
   it("tin khách rỗng (không chữ, không đính kèm) → { text: \"\", luc }; bên gọi lùi về snippet", () => {
     expect(tinKhachDangCho([m(1, KHACH, "<div></div>")], PAGE)).toMatchObject({ text: "", luc: "2026-10-14T03:01:00Z" });
-    expect(tinKhachDangCho([m(2, BOTCAKE, "Dạ"), m(1, KHACH, "")], PAGE)).toMatchObject({ text: "", luc: "2026-10-14T03:01:00Z" });
+    expect(tinKhachDangCho([m(2, HE_THONG, "", { attachments: [{ type: "template" }] }), m(1, KHACH, "")], PAGE)).toMatchObject({ text: "", luc: "2026-10-14T03:01:00Z" });
   });
-  it("tin máy is_automated bị bỏ qua, KHÔNG chặn việc gom về trước nó; Pancake AI (ai_generated) đứng giữa thì cắt (2026-11-26)", () => {
+  // anh Dũng 2026-12-08: «những gì bot cũ gửi thì không chen vào» — tin tự động có nội dung (Botcake, Pancake AI, is_automated)
+  // sau tin khách = khách đã được trả lời; chỉ gom tin khách MỚI hơn nó. Tin hệ thống (template chào, ad_click) không tính.
+  it("bot cũ trả lời sau tin khách → null; khách hỏi tiếp → chỉ gom tin mới; template hệ thống không tính là trả lời", () => {
+    expect(tinKhachDangCho([m(3, BOTCAKE, "", { attachments: [{ type: "photo", url: "u" }] }), m(2, KHACH, "giá CTS20?")], PAGE)).toBeNull();
+    expect(tinKhachDangCho([m(5, KHACH, "lắp mất bao lâu"), m(3, BOTCAKE, "Dạ CTS20 …"), m(2, KHACH, "giá CTS20?")], PAGE))
+      .toMatchObject({ text: "lắp mất bao lâu", dau: m(5, KHACH).inserted_at });
+    expect(tinKhachDangCho([m(3, HE_THONG, "", { attachments: [{ type: "template" }] }), m(2, KHACH, "giá CTS20?")], PAGE)?.text).toBe("giá CTS20?");
+  });
+  it("tin máy is_automated / Pancake AI đứng giữa thì cắt (2026-11-26, mở rộng 2026-12-08)", () => {
     const r1 = tinKhachDangCho([tin("m3", "CTS10 giá?"), tin("m2", "bot", false, { from: { ai_generated: true } }), tin("m1", "alo")]);
     expect(r1).toMatchObject({ text: "CTS10 giá?", luc: "2026-10-14T03:03:00Z" });
     const r2 = tinKhachDangCho([tin("m3", "còn ko"), tin("m2", "auto", false, { from: { is_automated: true } }), tin("m1", "alo")]);
-    expect(r2).toMatchObject({ text: "alo\ncòn ko", luc: "2026-10-14T03:03:00Z" });
+    expect(r2).toMatchObject({ text: "còn ko", luc: "2026-10-14T03:03:00Z" });
   });
 });
 

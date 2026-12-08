@@ -51,7 +51,7 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number; batDauMs?: number } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
@@ -64,7 +64,7 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
     pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [o.convId ? { ...hoiThoai, id: o.convId } : hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
-    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
+    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}), ...(o.batDauMs ? { batDauMs: o.batDauMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
 }
@@ -98,12 +98,12 @@ describe("chayMotLuot", () => {
     expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: "thieu_cua_gui_anh" }));
   });
 
-  it("Pancake AI vừa trả lời khách thử (chưa gom tin khách nào) → bot vẫn soạn + gửi chồng (luật loc.ts 2026-11-26)", async () => {
+  it("Pancake AI vừa trả lời khách → bot KHÔNG chen vào (anh Dũng 2026-12-08)", async () => {
     const ai = (luc: string): TinPancake => ({ id: "a9", message: "Dạ CTD50 là dòng máy để bàn…", inserted_at: luc, from: { id: PAGE, ai_generated: true } as never });
     const t = dung({ tinLanGet: () => [ai(lui(170)), tinKhach(lui(180))], chiKhach: ["u1"], convId: `${PAGE}_u1` });
     await t.chay();
-    expect(t.soan).toHaveBeenCalled();
-    expect(t.gui).toHaveBeenCalled();
+    expect(t.soan).not.toHaveBeenCalled();
+    expect(t.gui).not.toHaveBeenCalled();
   });
 
   it("PANCAKE_CHI_KHACH: khách ngoài danh sách bị bỏ hẳn (không phân loại, không gửi); khách trong danh sách vẫn chạy", async () => {
@@ -271,6 +271,16 @@ describe("chayMotLuot", () => {
     const dau = (t.gui.mock.calls[0] as unknown as string[])[1];
     expect(dau).toMatch(/^Dạ chị/);
     expect(dau).not.toContain("trợ lý ảo");
+  });
+
+  it("PANCAKE_BAT_DAU: tin khách gửi trước mốc bật → không soạn, không báo; gửi sau mốc → soạn", async () => {
+    const truoc = dung({ luc: lui(180), batDauMs: NOW.getTime() - 120_000 });
+    await truoc.chay();
+    expect(truoc.soan).not.toHaveBeenCalled();
+    expect(truoc.bao.chuyenNguoi).not.toHaveBeenCalled();
+    const sau = dung({ luc: lui(180), batDauMs: NOW.getTime() - 300_000 });
+    await sau.chay();
+    expect(sau.soan).toHaveBeenCalled();
   });
 
   it("đợt thử PANCAKE_QUEN_TRUOC: tin + sổ trước mốc bị bỏ → bot gặp lại như khách mới (chào, không sổ, không lịch sử cũ)", async () => {

@@ -90,6 +90,9 @@ describe("PANCAKE_CHI_KHACH (đợt thử một khách, 2026-11-30)", () => {
     expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_QUEN_TRUOC: "2026-12-07T15:50:00+07:00" })).quenTruocMs).toBe(Date.parse("2026-12-07T08:50:00Z"));
     expect(docCauHinh(env({ PANCAKE_QUEN_TRUOC: "2026-12-07T15:50:00+07:00" }))).toEqual({ loi: "PANCAKE_QUEN_TRUOC chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
     expect(docCauHinh(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_QUEN_TRUOC: "hôm qua" }))).toEqual({ loi: "PANCAKE_QUEN_TRUOC phải là mốc giờ ISO (vd 2026-12-07T15:50:00+07:00)" });
+    // Mốc bật chạy thật (2026-12-08): dùng được không cần PANCAKE_CHI_KHACH.
+    expect(ok(env({ PANCAKE_BAT_DAU: "2026-12-08T10:00:00+07:00" })).batDauMs).toBe(Date.parse("2026-12-08T03:00:00Z"));
+    expect(docCauHinh(env({ PANCAKE_BAT_DAU: "sáng nay" }))).toEqual({ loi: "PANCAKE_BAT_DAU phải là mốc giờ ISO (vd 2026-12-08T10:00:00+07:00)" });
     expect(docCauHinh(env({ PANCAKE_BO_QUA_NV_24H: "1" }))).toEqual({ loi: "PANCAKE_BO_QUA_NV_24H chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
     expect(docCauHinh(env({ PANCAKE_TRAN_LUOT: "50" }))).toEqual({ loi: "PANCAKE_TRAN_LUOT chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
     expect(docCauHinh(env({ PANCAKE_YEN_GIAY: "5" }))).toEqual({ loi: "PANCAKE_YEN_GIAY chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" });
