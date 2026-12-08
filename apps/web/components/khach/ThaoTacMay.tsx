@@ -4,10 +4,9 @@
 // khách). Menu ⋯ ở đầu thẻ máy · lõi lọc: chuột phải dòng lõi (khuôn A10). Hộp thoại = ConfirmDialog/Dialog DS.
 // ponytail: "Gán đại lý" và "Trạng thái · đổi máy · nhật ký" còn mượn ruột cũ (GanDaiLy / QuanLyMay) trong Dialog DS —
 // chuyển sang ô DS khi CEO chốt hướng.
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CaretDown, CaretUp, DotsThree } from '@phosphor-icons/react/ssr'
+import { CalendarBlank, Circle, DotsThree, Plus, ShieldCheck, Storefront } from '@phosphor-icons/react/ssr'
 import {
   activateWarranty,
   daiLyCuaMay,
@@ -36,7 +35,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -45,10 +43,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { thongBao } from '@/components/ui/sonner'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { NHAN_DO_CHAC, type DoChacNgayLap } from '@/lib/danhSach'
-import { cn } from '@/lib/utils'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
-import { NUT_PHANG } from '@/components/ui/thuoc-tinh-cot'
+import { ChipThuocTinh, HangChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
 import type { MayHoSo } from './HoSoKhach'
 
 /** Quyền thao tác máy (page hỏi `hoiQuyen` — như trang máy cũ). */
@@ -65,13 +62,28 @@ const chay = async (p: Promise<KQ>) => {
 
 type Mo = '' | 'kich' | 'bo' | 'serial' | 'huy' | 'dai-ly' | 'quan-ly'
 
-/** Menu ⋯ ở đầu thẻ máy: kích hoạt / sửa ngày BH · bổ sung serial · đại lý · trạng thái & nhật ký · lịch thay lõi · huỷ máy. */
-export function MenuMay({ may, khachId, quyen }: { may: MayHoSo; khachId: string; quyen: QuyenMay }) {
+/**
+ * Thao tác của MỘT máy (CEO 08/12 "làm thử", rồi "các action thành dạng nút gán giá trị"): hàng CHIP dưới lưới thuộc tính
+ * (học hàng chip đầu trang khách — `ChipThuocTinh`): có giá trị → icon + giá trị, trống → "+ tên"; bấm → hộp sửa.
+ * Chip: Bảo hành (kích hoạt / sửa ngày · cả bộ) · Bổ sung serial · Đại lý · Trạng thái (đổi máy, nhật ký) · Lịch thay lõi.
+ * Việc phá dữ liệu (Huỷ máy nhập nhầm) KHÔNG làm chip — ở ⋯ đầu thẻ. Trả `chips`, `menu` (null = không có ⋯), `hop`.
+ */
+export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
   const router = useRouter()
   const [mo, setMo] = useState<Mo>('')
   const [loi, setLoi] = useState<ReactNode>(null)
-  // Bộ combo / thiết bị trong bộ / huỷ được không — đọc khi mở menu lần đầu (máy lẻ hay bộ quyết định mục nào hiện).
+  // Bộ combo / huỷ được không + đại lý — đọc khi thẻ hiện (chỉ thẻ của máy đang chọn được dựng). Lỗi → coi như không có.
   const [lap, setLap] = useState<ThongTinLap | null | undefined>(undefined)
+  const [daiLy, setDaiLy] = useState<string | null>(null)
+  const taiDaiLy = () =>
+    void daiLyCuaMay(may.serial)
+      .then((d) => setDaiLy(d.dai_ly_ten))
+      .catch(() => setDaiLy(null))
+  useEffect(() => {
+    void docThongTinLap(may.serial).then(setLap).catch(() => setLap(null))
+    taiDaiLy()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- đọc lại theo máy; taiDaiLy chỉ đóng gói lời gọi
+  }, [may.serial])
   const [ngay, setNgay] = useState<string | null>(null)
   const [lyDo, setLyDo] = useState('')
   const [serial, setSerial] = useState('')
@@ -96,42 +108,57 @@ export function MenuMay({ may, khachId, quyen }: { may: MayHoSo; khachId: string
   const ten = laBo ? 'bộ' : 'máy'
   // Tiêu đề hộp gọi máy bằng mã ngắn ("CTD50"), serial dài để ở mô tả — serial 20 ký tự làm tiêu đề xuống dòng.
   const goi = maMayNgan(may)
+  const them = <Plus aria-hidden="true" />
 
-  return (
-    <>
-      <DropdownMenu onOpenChange={(o) => o && lap === undefined && void docThongTinLap(may.serial).then(setLap).catch(() => setLap(null))}>
+  const chips = (
+    <HangChipThuocTinh aria-label={`Thao tác máy ${goi}`}>
+      {quyen.kichHoat && may.cho_serial && <ChipThuocTinh icon={them} nhan="Bổ sung serial" onClick={() => moHop('serial')} />}
+      {quyen.kichHoat && !may.cho_serial && !laBo && (
+        <ChipThuocTinh
+          icon={may.warranty_activated ? <ShieldCheck aria-hidden="true" /> : them}
+          nhan="Kích hoạt bảo hành"
+          giaTri={may.warranty_activated && 'Đã kích hoạt BH'}
+          onClick={() => moHop('kich')}
+        />
+      )}
+      {quyen.kichHoat && laBo && (
+        <ChipThuocTinh icon={<CalendarBlank aria-hidden="true" />} nhan="Ngày BH cả bộ" giaTri={lap?.install_date && `BH cả bộ từ ${hienNgay(lap.install_date)}`} onClick={() => moHop('bo')} />
+      )}
+      <ChipThuocTinh icon={daiLy ? <Storefront aria-hidden="true" /> : them} nhan="Đại lý" giaTri={daiLy} onClick={() => moHop('dai-ly')} />
+      <ChipThuocTinh
+        icon={may.status ? <Circle aria-hidden="true" /> : them}
+        nhan="Trạng thái máy"
+        giaTri={may.status && (NHAN_TT_MAY[may.status] ?? may.status)}
+        onClick={() => moHop('quan-ly')}
+      />
+      {quyen.lichKT && (
+        <ChipThuocTinh
+          icon={them}
+          nhan="Lịch thay lõi"
+          onClick={() => router.push(`/ky-thuat?kh=${encodeURIComponent(khachId)}&loai=thay_loi&ref=${encodeURIComponent(may.serial)}`)}
+        />
+      )}
+    </HangChipThuocTinh>
+  )
+
+  const menu =
+    quyen.kichHoat && lap?.huy_duoc ? (
+      <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-sm" aria-label={`Thao tác máy ${may.serial}`}>
             <DotsThree aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {quyen.kichHoat && may.cho_serial && <DropdownMenuItem onSelect={() => moHop('serial')}>Bổ sung serial…</DropdownMenuItem>}
-          {quyen.kichHoat && !may.cho_serial && !laBo && (
-            <DropdownMenuItem onSelect={() => moHop('kich')}>{may.warranty_activated ? 'Sửa ngày bắt đầu bảo hành…' : 'Kích hoạt bảo hành…'}</DropdownMenuItem>
-          )}
-          {quyen.kichHoat && laBo && <DropdownMenuItem onSelect={() => moHop('bo')}>Sửa ngày bảo hành cả bộ…</DropdownMenuItem>}
-          {quyen.lichKT && (
-            <DropdownMenuItem asChild>
-              <Link href={`/ky-thuat?kh=${encodeURIComponent(khachId)}&loai=thay_loi&ref=${encodeURIComponent(may.serial)}`} prefetch={false}>
-                Tạo lịch thay lõi
-              </Link>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => moHop('dai-ly')}>Gán đại lý…</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => moHop('quan-ly')}>Trạng thái · đổi máy · nhật ký…</DropdownMenuItem>
-          {quyen.kichHoat && (lap === undefined || lap?.huy_duoc) && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" disabled={lap === undefined} onSelect={() => moHop('huy')}>
-                Huỷ {ten} (nhập nhầm)…
-              </DropdownMenuItem>
-            </>
-          )}
+          <DropdownMenuItem variant="destructive" onSelect={() => moHop('huy')}>
+            Huỷ {ten} (nhập nhầm)…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+    ) : null
 
+  const hop = (
+    <>
       <ConfirmDialog
         open={mo === 'kich'}
         onOpenChange={dong}
@@ -237,10 +264,20 @@ export function MenuMay({ may, khachId, quyen }: { may: MayHoSo; khachId: string
         </Field>
       </ConfirmDialog>
 
-      {mo === 'dai-ly' && <HopDaiLy serial={may.serial} goi={goi} dong={() => setMo('')} />}
+      {mo === 'dai-ly' && (
+        <HopDaiLy
+          serial={may.serial}
+          goi={goi}
+          dong={() => {
+            setMo('')
+            taiDaiLy() // GanDaiLy lưu ngay trong hộp → đóng hộp thì chip đọc lại tên đại lý
+          }}
+        />
+      )}
       {mo === 'quan-ly' && <HopQuanLy may={may} goi={goi} quyen={quyen} dong={() => setMo('')} />}
     </>
   )
+  return { chips, menu, hop }
 }
 
 /** Dialog chờ dữ liệu: tải khi mở, trong lúc chờ hiện spinner. */
@@ -363,58 +400,39 @@ export function useThayLoi(serial: string, cho: boolean) {
 const NHAN_TT_MAY: Record<string, string> = { active: 'Đang dùng', moved: 'Đã chuyển', removed: 'Đã gỡ' }
 
 /**
- * Thuộc tính phụ của thẻ máy (khuôn panel B4 — gập sau "N thuộc tính nữa", nút phẳng như `ThuocTinhCot`). Ngày lắp chỉ là
- * ước lượng → câu cảnh báo LUÔN hiện (CS đọc hạn BH rồi báo chắc nịch cho khách là sai). Máy thay thế: đọc nhật ký khi mở.
+ * Thuộc tính phụ của thẻ máy — các Ô CÙNG LƯỚI 2 cột với Ngày lắp | Bảo hành (nhãn trên, giá trị dưới — CEO 08/12 chọn "lưới
+ * Ngày lắp/BH", hiện hết, không gập). Trạng thái máy là chip sửa được (`useThaoTacMay`) nên không lặp ở đây. Ngày lắp chỉ là
+ * ước lượng → câu cảnh báo luôn hiện (CS đọc hạn BH rồi báo chắc nịch cho khách là sai). `duoi` = hàng chip thao tác.
  */
-export function ThuocTinhMay({ may }: { may: MayHoSo }) {
-  const [mo, setMo] = useState(false)
-  const [thayThe, setThayThe] = useState<string | null | undefined>(undefined)
-  const id = useId()
-  const doMo = () => {
-    setMo((m) => !m)
-    if (thayThe === undefined)
-      void lichSuSerial(may.serial)
-        .then((v) => {
-          const s = v.su_kien.find((x) => x.su_kien === 'doi_may_lap_moi')
-          setThayThe(s ? (s.ghi_chu ?? 'kế thừa bảo hành + khách của máy cũ') : null)
-        })
-        .catch(() => setThayThe(null))
-  }
+export function ThuocTinhMay({ may, duoi }: { may: MayHoSo; duoi?: ReactNode }) {
+  const [thayThe, setThayThe] = useState<string | null>(null)
+  useEffect(() => {
+    void lichSuSerial(may.serial)
+      .then((v) => {
+        const s = v.su_kien.find((x) => x.su_kien === 'doi_may_lap_moi')
+        setThayThe(s ? (s.ghi_chu ?? 'kế thừa bảo hành + khách của máy cũ') : null)
+      })
+      .catch(() => setThayThe(null))
+  }, [may.serial])
   const doChac = may.ngay_lap_do_chac as DoChacNgayLap | null | undefined
-  const rows: [string, ReactNode][] = [
+  const o: [string, ReactNode][] = [
     ['Mã nội bộ', may.internal_code],
     ['Nhóm', may.category_l2],
-    ['Trạng thái máy', may.status && (NHAN_TT_MAY[may.status] ?? may.status)],
     ['Hết BH linh kiện', may.warranty_core_end && <span className="tabular-nums">{hienNgay(may.warranty_core_end)}</span>],
     ['Ghi chú', may.ghi_chu],
     ...(thayThe ? [['Máy thay thế', thayThe] as [string, ReactNode]] : []),
   ]
   return (
     <>
-      {doChac && doChac !== 'chinh_xac' && (
-        <p className="mt-2 text-[13px] leading-5 text-(--color-text-warning)">{NHAN_DO_CHAC[doChac]} — ngày lắp chỉ là ước lượng</p>
-      )}
-      {mo && (
-        <PropertyList id={id} className="mt-3">
-          {rows.map(([nhan, gt]) => (
-            <PropertyRow key={nhan} nhan={nhan}>
-              {gt}
-            </PropertyRow>
-          ))}
+      {o.map(([nhan, gt]) => (
+        <PropertyList key={nhan} layout="stack">
+          <PropertyRow nhan={nhan}>{gt}</PropertyRow>
         </PropertyList>
+      ))}
+      {doChac && doChac !== 'chinh_xac' && (
+        <p className="col-span-2 text-[13px] leading-5 text-(--color-text-warning)">{NHAN_DO_CHAC[doChac]} — ngày lắp chỉ là ước lượng</p>
       )}
-      <Button
-        variant="ghost"
-        size="xs"
-        shape="rounded"
-        className={cn(NUT_PHANG, 'mt-2 mb-px -ml-(--control-gutter-2xs) [&_svg]:size-(--control-icon-size-xs) aria-expanded:bg-transparent')}
-        aria-expanded={mo}
-        aria-controls={id}
-        onClick={doMo}
-      >
-        {mo ? <CaretUp aria-hidden="true" /> : <CaretDown aria-hidden="true" />}
-        {mo ? 'Ẩn bớt' : `${rows.length} thuộc tính nữa`}
-      </Button>
+      {duoi && <div className="col-span-2 mt-3 border-none border-current">{duoi}</div>}
     </>
   )
 }

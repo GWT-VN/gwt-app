@@ -28,7 +28,7 @@ import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { BH, baoTriCuaMay, ChoSerial, laHeLocTong, loaiBh, LoiBaoTriMay, sapLoi } from './TabMay'
-import { MenuMay, ThuocTinhMay, type QuyenMay } from './ThaoTacMay'
+import { ThuocTinhMay, useThaoTacMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
 import { TooltipNhanh } from '@/components/ui/tooltip'
@@ -652,16 +652,11 @@ function TheMay({
 }) {
   return (
     <>
-      <TheThongTinMay
-        data-module="may-ticket"
-        data-may={n.serial ?? ''}
-        ten={n.ten}
-        serial={n.serial}
-        may={may}
-        soTicket={n.tickets.length}
-        thaoTac={may && thao && <MenuMay may={may} khachId={thao.khachId} quyen={thao.quyen} />}
-        phu={may && thao && <ThuocTinhMay may={may} />}
-      />
+      {may && thao ? (
+        <TheMayThaoTac n={n} may={may} khachId={thao.khachId} quyen={thao.quyen} />
+      ) : (
+        <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
+      )}
       {n.tickets.length > 0 && (
         <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3">
           {n.tickets.map((t) => (
@@ -669,6 +664,26 @@ function TheMay({
           ))}
         </ItemGroup>
       )}
+    </>
+  )
+}
+
+/** Thẻ máy của trang khách: lưới thuộc tính đủ + hàng chip thao tác + ⋯ (huỷ máy) — `useThaoTacMay` giữ hộp thoại. */
+function TheMayThaoTac({ n, may, khachId, quyen }: { n: NhomMay<Ticket>; may: MayHoSo; khachId: string; quyen: QuyenMay }) {
+  const t = useThaoTacMay(may, khachId, quyen)
+  return (
+    <>
+      <TheThongTinMay
+        data-module="may-ticket"
+        data-may={n.serial ?? ''}
+        ten={n.ten}
+        serial={n.serial}
+        may={may}
+        soTicket={n.tickets.length}
+        thaoTac={t.menu}
+        phu={<ThuocTinhMay may={may} duoi={t.chips} />}
+      />
+      {t.hop}
     </>
   )
 }
@@ -693,7 +708,7 @@ export function TheThongTinMay({
   soTicket: number
   /** Nút ⋯ cuối hàng đầu thẻ (thao tác máy) — chỉ trang khách. */
   thaoTac?: ReactNode
-  /** Khối dưới hai cột Ngày lắp | Bảo hành ("N thuộc tính nữa") — chỉ trang khách. */
+  /** Ô thêm CÙNG LƯỚI 2 cột Ngày lắp | Bảo hành + hàng chip thao tác — chỉ trang khách. */
   phu?: ReactNode
   /** Có → bấm cả thẻ đi tới `href` (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
   href?: string
@@ -744,7 +759,7 @@ export function TheThongTinMay({
         {thaoTac && <span className="-mt-0.5 -mb-1 -mr-1.5 flex shrink-0 self-start border-none border-current">{thaoTac}</span>}
       </div>
       {may && (
-        <div className="grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1 pb-3">
+        <div className={cn('grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1', phu ? 'gap-y-3 pb-4' : 'pb-3')}>
           <PropertyList layout="stack">
             <PropertyRow nhan="Ngày lắp">{may.install_date && <span className="tabular-nums">{hienNgay(may.install_date)}</span>}</PropertyRow>
           </PropertyList>
@@ -753,7 +768,7 @@ export function TheThongTinMay({
               {may.warranty_full_end && <span className="tabular-nums">{hienNgay(may.warranty_full_end)}</span>}
             </PropertyRow>
           </PropertyList>
-          {phu && <div className="col-span-2 border-none border-current">{phu}</div>}
+          {phu}
         </div>
       )}
     </Card>
