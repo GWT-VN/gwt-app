@@ -193,8 +193,8 @@ describe("chayMotLuot", () => {
     expect(t.bao.chuyenNguoi).not.toHaveBeenCalled();
   });
 
-  it("(c) khách gõ 40 giây trước → chưa xử lý lượt này", async () => {
-    const t = dung({ luc: lui(40) });
+  it("(c) khách gõ 20 giây trước → chưa xử lý lượt này (bot đợi khách yên 30 giây)", async () => {
+    const t = dung({ luc: lui(20) });
     const r = await t.chay();
     expect(r).toMatchObject({ viec: "xong", gui: 0, chuyen: 0 });
     expect(t.soan).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe("chayMotLuot", () => {
   it("khối tin cắt tại tin bot: hai mảnh mới chưa yên → chờ; yên rồi → chỉ hỏi mảnh mới, giữ sổ + xưng hô, không giới thiệu lại", async () => {
     const kho = khoGia();
     kho.hang.set("c1", dongCu(lui(3720), SO as never, lui(3590)));
-    const tin = [khach("k3", "CTS20 bao tiền?", lui(30)), khach("k2", "máy nào hợp nhà 4 người", lui(60)), botTin(lui(3600)), khach("k1", "chào shop", lui(3720))];
+    const tin = [khach("k3", "CTS20 bao tiền?", lui(10)), khach("k2", "máy nào hợp nhà 4 người", lui(60)), botTin(lui(3600)), khach("k1", "chào shop", lui(3720))];
     const t = dung({ kho, tinLanGet: () => tin });
     const r1 = await t.chay();
     expect(r1.gui).toBe(0);

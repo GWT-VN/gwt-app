@@ -40,7 +40,7 @@ export interface PhuThuocLuot {
 
 const PHUT = 60_000;
 const NGAY = 86_400_000;
-const YEN_MS = 120_000;
+const YEN_MS = 30_000; // anh Dũng chốt 08/12: 2 phút → 30 giây (NV trả lời trong ~30s–2,5 phút, bot đợi 2 phút thì luôn đến sau)
 const YEN_TRAN_MS = 300_000;
 /** Câu dẫn trước tin thẻ (bot chọn thẻ mà không viết gì thêm vẫn cần một câu mở có xưng hô). */
 const CAU_DAN_THE = "Em gửi anh/chị thông tin ạ."; // có xưng hô (anh Dũng 2026-12-03); dungTinGui đổi "anh/chị" theo cách gọi đã biết
