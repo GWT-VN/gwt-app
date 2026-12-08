@@ -175,8 +175,8 @@ export function BangF<T>({
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
           dangXem="bang"
-          xemNhanh={xn.ban != null}
-          onXemNhanh={(bat) => xn.mo(bat && rows[0] ? khoa(rows[0]) : null)}
+          xemNhanh={xn.cheDo}
+          onXemNhanh={xn.doiCheDo}
           loc={
             truong.length ? (
               <NutLoc

@@ -15,7 +15,7 @@ import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-m
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineCopy } from '@/components/ui/inline-copy'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { cotBangTu, cotDanhSachTu, giaTri, truong, type TruongMan, type VeO } from '@/components/ui/truong-man'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
@@ -154,7 +154,8 @@ function LinkMay({ m, className }: { m: Machine; className?: string }) {
 
 /** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F — cột sinh từ sổ; dòng tên = cột chính (mã máy ngắn, link). */
 const O_DS: Partial<Record<string, VeO<Machine>>> = {
-  product_name: (m) => <LinkMay m={m} className="min-w-0 truncate" />,
+  // NutMoTen (không link): bấm nổi lên `onMo` → `xn.mo` theo công tắc Xem nhanh (tắt = trang, bật = panel).
+  product_name: (m) => <NutMoTen title={MAY.du?.(m)} className="min-w-0 truncate">{MAY.hien(m)}</NutMoTen>,
   serial: (m) => <span className="min-w-0 truncate tabular-nums">{m.serial}</span>,
 }
 export const COT_DS_MAY: CotDanhSach<Machine>[] = cotDanhSachTu(SO_MAY, O_DS)
@@ -255,8 +256,8 @@ export function BangMay({
         timKiem={<OTimKiem placeholder="Serial, tên khách, SĐT…" aria-label="Tìm máy" />}
         tabs={hangTab.tabs}
         dangXem="bang"
-        xemNhanh={xn.ban != null}
-        onXemNhanh={(bat) => xn.mo(bat && rows[0] ? rows[0].serial : null)}
+        xemNhanh={xn.cheDo}
+        onXemNhanh={xn.doiCheDo}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>

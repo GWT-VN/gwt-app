@@ -99,7 +99,8 @@ const COT_DS: CotDanhSach<Khach>[] = [
     ten: 'Khách',
     rong: 'minmax(0,2fr)',
     dienThoai: 'tren',
-    o: (k) => <span className="min-w-0 truncate font-medium">{k.full_name}</span>,
+    // ListView `moKhi="ten"` chỉ mở khi bấm NutMoTen (data-slot list-view-ten) — span trần thì bấm tên không mở gì.
+    o: (k) => <NutMoTen ten={k.full_name} />,
   },
   { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => k.primary_phone },
   { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (k) => k.province },
@@ -239,7 +240,6 @@ export function BangKhach({
     return giaTri
   }
 
-  const k = xn.ban
   return (
     <KhungXemNhanh
       xn={xn}
@@ -263,8 +263,8 @@ export function BangKhach({
         nutChinh={taoKhach}
         tabs={hangTab.tabs}
         dangXem="bang"
-        xemNhanh={k != null}
-        onXemNhanh={(bat) => xn.mo(bat ? (rows[0]?.id ?? null) : null)}
+        xemNhanh={xn.cheDo}
+        onXemNhanh={xn.doiCheDo}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>

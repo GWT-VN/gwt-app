@@ -61,6 +61,7 @@ test('Sửa / xoá theo khuôn: tab ba hàng chờ, nội dung là cột chính 
 })
 
 test('bấm nội dung → panel Xem nhanh (không sang trang), panel có ô Duyệt + ⤢ sang bản ghi', () => {
+  localStorage.setItem('gwt:xem-nhanh', '1') // công tắc Xem nhanh bật
   bao(<DuyetList items={[yc]} tab={tab} />)
   fireEvent.click(screen.getByRole('link', { name: /^Tên: Khách mẫu/ }))
   expect(h.push).not.toHaveBeenCalled()

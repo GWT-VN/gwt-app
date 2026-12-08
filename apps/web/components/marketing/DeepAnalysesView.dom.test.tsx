@@ -34,6 +34,7 @@ test('bảng khuôn F: cột chính Video ghim, ô trống không "—", số m�
 })
 
 test('bấm tên → panel Xem nhanh `?xem=`; panel có ⤢ trang đầy đủ + tab Chi tiết (lời khuyên)', async () => {
+  localStorage.setItem('gwt:xem-nhanh', '1') // công tắc Xem nhanh bật
   const user = userEvent.setup()
   const { rerender } = render(<DsRoot><DeepAnalysesView rows={rows} /></DsRoot>)
   await user.click(screen.getByRole('button', { name: 'Mổ video lọc nước' }))

@@ -149,7 +149,7 @@ test('sổ trường máy: một chỗ khai — Bảng + ListView cùng id/tên/
   }
   expect(COT_DS_MAY[0]).toMatchObject({ id: COT_MAY[0].id, chinh: true, dienThoai: 'tren' })
   render(<ListView aria-label="Máy" cot={COT_DS_MAY} dong={[may]} khoa={(m) => m.serial} onMo={() => {}} moKhi="ten" />)
-  const oDs = screen.getByRole('link', { name: 'GN610' })
+  const oDs = screen.getByRole('button', { name: 'GN610' })
   expect(oDs.getAttribute('title')).toBe('Máy lọc GE GN610')
   expect(oDs.closest('[role=cell]')!.getAttribute('data-vai')).toBe('chinh')
   mo()

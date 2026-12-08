@@ -55,7 +55,13 @@ test('Khách hàng dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột
   const table = screen.getByRole('table', { name: 'Khách hàng' })
   expect(table.getAttribute('data-layout')).toBe('fixed')
   expect(within(table).getByRole('columnheader', { name: /Khách/ }).hasAttribute('data-ghim')).toBe(true)
-  // Bấm tên → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3), URL `xem`; trang đầy đủ qua ⤢.
+  // Công tắc Xem nhanh mặc định TẮT (CEO 08/12): bấm tên → trang chi tiết.
+  fireEvent.click(within(table).getByRole('button', { name: 'Khách mẫu' }))
+  expect(push).toHaveBeenLastCalledWith('/khach/demo')
+  // Bật ⊟ → mở dòng đầu ở panel; nhớ lựa chọn.
+  fireEvent.click(screen.getByRole('button', { name: 'Thẻ xem nhanh bên phải' }))
+  expect(localStorage.getItem('gwt:xem-nhanh')).toBe('1')
+  // Bật rồi: bấm tên → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3), URL `xem`; trang đầy đủ qua ⤢.
   fireEvent.click(within(table).getByRole('button', { name: 'Khách mẫu' }))
   expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=demo'), { scroll: false })
   const the = screen.getByRole('complementary', { name: 'Xem nhanh KH-MAU' })

@@ -55,6 +55,7 @@ test('danh sách chuyến = bảng khuôn: cột Khách ghim, ô trống không 
 })
 
 test('bấm tên khách → panel Xem nhanh (?xem=), thuộc tính = cột, tab Việc mỗi việc một dòng, ⤢ = hồ sơ khách', () => {
+  localStorage.setItem('gwt:xem-nhanh', '1') // công tắc Xem nhanh bật
   mo()
   fireEvent.click(within(screen.getByRole('table', { name: 'Lịch kỹ thuật' })).getByRole('link', { name: 'Khách A' }))
   expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=c1'), { scroll: false })

@@ -127,7 +127,6 @@ export function BangDungSan({
   // Panel Xem nhanh (khuôn 08/12 A3/B): bấm ô CHÍNH → thẻ ngay trên bảng; thuộc tính = các ô còn lại (đã dựng ở server).
   const xn = useXemNhanh(dong, (d) => d.khoa)
   const chinh = cot.find((c) => c.chinh) ?? cot[0]
-  const ban = xn.ban
 
   const menuDong = (d: DongDungSan) => (
     <>
@@ -176,8 +175,8 @@ export function BangDungSan({
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
           dangXem="bang"
-          xemNhanh={ban != null}
-          onXemNhanh={(bat) => xn.mo(bat ? (dong[0]?.khoa ?? null) : null)}
+          xemNhanh={xn.cheDo}
+          onXemNhanh={xn.doiCheDo}
           loc={
             truong.length ? (
               <NutLoc

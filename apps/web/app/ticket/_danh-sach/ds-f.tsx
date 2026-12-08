@@ -5,6 +5,7 @@
 // L1 Bảng + thẻ Xem nhanh (bố cục Twenty, xem-nhanh-f.tsx) · L3 tab view có số đếm · L2 Kanban là dạng xem phụ.
 // Dữ liệu: server (page.tsx → searchTickets) đã lọc theo tab + trường + tìm, sắp, cắt trang; số tab đếm ở DB.
 // Sửa tại chỗ (Xem nhanh, kéo thẻ, hàng loạt) CHƯA nối mutation — chỉ đổi state trên màn (bước 4 của kế hoạch).
+import { useCheDoXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { Suspense, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -578,7 +579,9 @@ export function TicketF({
   // Bấm ticket (mã ở bảng, dòng ListView, thẻ Kanban) → mở thẻ Xem nhanh NGAY trên bảng (CEO 07/12 "hiển thị luôn ở bên
   // ngoài được" — thay luật 27/11 mở thẳng trang chi tiết). Trang đầy đủ: nút ⤢ trong thẻ hoặc menu chuột phải "Mở trang".
   const router = useRouter()
-  const bam = mo
+  // Công tắc Xem nhanh (CEO 08/12, chung mọi bảng — use-xem-nhanh): tắt (mặc định) → bấm ticket sang trang chi tiết; bật → panel.
+  const [cheDo, datCheDo] = useCheDoXemNhanh()
+  const bam = (ma: string) => (cheDo ? mo(ma) : router.push(duongDan(ma)))
   const tabXem: TabXem = tabTam ?? TAB_XEM.find((x) => x === sp.get('xem_tab')) ?? 'tong'
   const doiTab = (v: TabXem) => {
     setTabTam(v)
@@ -863,8 +866,11 @@ export function TicketF({
             dangXem={dangXem}
             onDoiXem={doiXem}
             dangXemCo={XEM_F}
-            xemNhanh={t != null}
-            onXemNhanh={(bat) => mo(bat ? (nguon[0]?.ticket_code ?? null) : null)}
+            xemNhanh={cheDo}
+            onXemNhanh={(bat) => {
+              datCheDo(bat)
+              mo(bat ? (nguon[0]?.ticket_code ?? null) : null)
+            }}
           />
           <KhungChon
             khoaTrang={dong.map((d) => d.ticket_code)}

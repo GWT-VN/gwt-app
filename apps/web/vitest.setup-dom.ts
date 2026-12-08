@@ -4,7 +4,7 @@
  * Polyfill: jsdom thiếu mấy API Radix gọi khi mở overlay (ResizeObserver cho Popper/Tooltip; pointer capture + scrollIntoView
  * cho Select/Menu; DOMRect cho floating-ui). Polyfill tối thiểu đủ cho Radix chạy — không giả lập bố cục (jsdom không có).
  */
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
 // next/font/local ngoài Next chỉ là file đích rỗng của loader → giả lập chung cho mọi test: trả class mang tên biến
 // (font-inter.ts dùng file Inter chính chủ qua next/font/local). Các vi.mock('next/font/google') cũ trong từng test
@@ -24,6 +24,16 @@ if (typeof window !== 'undefined') {
   const { cleanup } = await import('@testing-library/react')
   // vitest không bật globals → RTL không tự dọn giữa các test.
   afterEach(cleanup)
+  // Node 26 + jsdom ở đây không có localStorage → kho giả, mới mỗi test (công tắc Xem nhanh… không rò sang test sau).
+  beforeEach(() => {
+    const kho = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kho.get(k) ?? null,
+      setItem: (k: string, v: string) => void kho.set(k, String(v)),
+      removeItem: (k: string) => void kho.delete(k),
+      clear: () => kho.clear(),
+    })
+  })
 
   globalThis.ResizeObserver ??= class {
     observe() {}

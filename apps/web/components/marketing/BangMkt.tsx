@@ -189,8 +189,8 @@ export function BangMkt<T>({
           timKiem={<OTimKiem placeholder={timGoiY} aria-label={`Tìm ${nhan}`} />}
           tabs={coTab ? hangTab.tabs : undefined}
           dangXem="bang"
-          xemNhanh={xn.ban != null}
-          onXemNhanh={(bat) => xn.mo(bat && shown[0] ? khoa(shown[0]) : null)}
+          xemNhanh={xn.cheDo}
+          onXemNhanh={xn.doiCheDo}
           loc={
             <NutLoc
               ref={refNutLoc}

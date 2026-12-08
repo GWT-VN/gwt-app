@@ -197,8 +197,8 @@ export function BangBaoTri({
       timKiem={lich ? undefined : <OTimKiem placeholder="Tên khách, SĐT, bộ máy, công trình…" aria-label="Tìm lượt bảo trì" />}
       tabs={hangTab.tabs}
       dangXem="bang"
-      xemNhanh={xn.ban != null}
-      onXemNhanh={(bat) => xn.mo(bat && rows[0] ? rows[0].visit_id : null)}
+      xemNhanh={xn.cheDo}
+      onXemNhanh={xn.doiCheDo}
       loc={
         lich ? undefined : (
           <>

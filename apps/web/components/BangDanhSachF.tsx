@@ -153,7 +153,6 @@ export function BangDanhSachF<T>({
   const xn = useXemNhanh(rows, khoa)
   const coXem = xemNhanh !== false
   const chinh = cot.find((c) => c.chinh)
-  const ban = coXem ? xn.ban : null
   const tenNhan = nhan.charAt(0).toLocaleUpperCase('vi') + nhan.slice(1)
 
   const soCot = cotBang.hien.length + (choChon ? 1 : 0) + 1
@@ -224,7 +223,7 @@ export function BangDanhSachF<T>({
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
           dangXem="bang"
-          {...(coXem ? { xemNhanh: ban != null, onXemNhanh: (bat: boolean) => xn.mo(bat && rows[0] ? khoa(rows[0]) : null) } : {})}
+          {...(coXem ? { xemNhanh: xn.cheDo, onXemNhanh: xn.doiCheDo } : {})}
           loc={
             <>
               <Khe>{congCu}</Khe>

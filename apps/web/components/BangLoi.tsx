@@ -16,7 +16,7 @@ import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-m
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineCopy } from '@/components/ui/inline-copy'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -133,11 +133,8 @@ const COT_DS: CotDanhSach<CoreDue>[] = [
     ten: 'Khách',
     rong: 'minmax(0,2fr)',
     dienThoai: 'tren',
-    o: (r) => (
-      <Link href={duongDanMay(r)} prefetch={false} className="min-w-0 truncate font-medium hover:underline">
-        {r.customer_name ?? r.serial}
-      </Link>
-    ),
+    // NutMoTen: bấm nổi lên `onMo` → `xn.mo` theo công tắc Xem nhanh (tắt = trang máy trong hồ sơ khách, bật = panel).
+    o: (r) => <NutMoTen ten={r.customer_name ?? r.serial} className="min-w-0 truncate" />,
   },
   { id: 'ghi', ten: 'Ghi log', rong: 'auto', dienThoai: 'trenPhai', o: (r) => <ThayLoiButton serial={r.serial} filterCode={r.filter_code} filterName={r.filter_name} compact /> },
   { id: 'loi', ten: 'Lõi', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (r) => r.filter_code },
@@ -238,8 +235,8 @@ export function BangLoi({
         timKiem={<OTimKiem placeholder="Serial, khách, SĐT, mã lõi…" aria-label="Tìm lịch thay lõi" />}
         tabs={hangTab.tabs}
         dangXem="bang"
-        xemNhanh={xn.ban != null}
-        onXemNhanh={(bat) => xn.mo(bat && rows[0] ? khoaDong(rows[0]) : null)}
+        xemNhanh={xn.cheDo}
+        onXemNhanh={xn.doiCheDo}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>

@@ -20,6 +20,7 @@ const bao = (ui: React.ReactNode) =>
   render(<DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>{ui}</KhungChon></CauHinhBangDs></DsRoot>)
 
 test('Ticket thiếu dữ liệu theo khuôn: hai tab, mã ticket là cột chính → panel, ô khách trống không "—"', async () => {
+  localStorage.setItem('gwt:xem-nhanh', '1') // công tắc Xem nhanh bật
   const user = userEvent.setup()
   bao(
     <BangTicketThieu

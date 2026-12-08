@@ -3,10 +3,45 @@
 // Bản ghi đang mở ở panel Xem nhanh của một bảng (khuôn 08/12 A3, docs/rework/2026-12-08-khuon-bang-panel.md): URL `?xem=<khoá>`
 // (chép link mở lại đúng bản ghi) + tab của thẻ `?xem_tab=`. Bản tạm trên màn có hiệu lực ngay, URL ghi chạy nền
 // (router.replace chậm ở dev — như panel ticket). Đóng thẻ → bỏ tab; lật / mở bản ghi khác → giữ tab. Không đụng `trang`.
-import { useState, type MouseEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ghiDsVuaMo } from '@/components/khung/DuongVe'
 
 export type XemNhanhState<T> = ReturnType<typeof useXemNhanh<T>>
+
+// CÔNG TẮC chế độ Xem nhanh (CEO 08/12 "mặc định sẽ ko hiện thẻ xem nhanh, khi active thì nó sẽ hiện" — chọn cách công tắc): tắt
+// (mặc định) → bấm tên bản ghi sang trang chi tiết; bật (nút ⊟ của thanh công cụ) → bấm tên mở panel. Nhớ lựa chọn
+// (localStorage, chung mọi bảng). Bảng không có trang chi tiết → bấm tên vẫn mở panel (chỉ còn cách đó để xem).
+const KHOA_CHE_DO = 'gwt:xem-nhanh'
+const ngheCheDo = new Set<() => void>()
+const docCheDo = () => {
+  try {
+    return localStorage.getItem(KHOA_CHE_DO) === '1'
+  } catch {
+    return false
+  }
+}
+const dangKyCheDo = (f: () => void) => {
+  ngheCheDo.add(f)
+  window.addEventListener('storage', f)
+  return () => {
+    ngheCheDo.delete(f)
+    window.removeEventListener('storage', f)
+  }
+}
+export function useCheDoXemNhanh() {
+  const bat = useSyncExternalStore(dangKyCheDo, docCheDo, () => false)
+  const dat = (v: boolean) => {
+    try {
+      localStorage.setItem(KHOA_CHE_DO, v ? '1' : '0')
+    } catch {}
+    ngheCheDo.forEach((f) => f())
+  }
+  return [bat, dat] as const
+}
+
+/** Trang chi tiết + tên của một dòng (khung bảng đăng ký — `KhungXemNhanh`); undefined = bảng không có trang chi tiết. */
+export type TrangDong<T> = (r: T) => { href: string; ten: string } | undefined
 
 export function useXemNhanh<T>(dong: readonly T[], khoa: (r: T) => string, tabMacDinh = '') {
   const router = useRouter()
@@ -30,8 +65,31 @@ export function useXemNhanh<T>(dong: readonly T[], khoa: (r: T) => string, tabMa
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false })
   }
   const i = xem ? dong.findIndex((r) => khoa(r) === xem) : -1
-  const mo = (k: string | null) => ghi(k, k ? (tab === tabMacDinh ? null : tab) : null)
+  const [cheDo, datCheDo] = useCheDoXemNhanh()
+  const trangDong = useRef<TrangDong<T> | null>(null)
+  const mo = (k: string | null) => {
+    // Công tắc tắt → sang trang chi tiết (ghi các dòng làm "danh sách vừa mở" cho cột mục lục bên lề trang).
+    const r = k && !cheDo ? dong.find((x) => khoa(x) === k) : undefined
+    const trang = r && trangDong.current?.(r)
+    if (trang) {
+      ghiDsVuaMo(dong.flatMap((x) => trangDong.current?.(x) ?? []))
+      router.push(trang.href)
+      return
+    }
+    ghi(k, k ? (tab === tabMacDinh ? null : tab) : null)
+  }
   return {
+    /** Công tắc chế độ Xem nhanh — nút ⊟ của thanh công cụ (`xemNhanh` / `onXemNhanh`). */
+    cheDo,
+    /** Bật → mở dòng đầu ở panel; tắt → đóng panel. */
+    doiCheDo: (bat: boolean) => {
+      datCheDo(bat)
+      ghi(bat && dong[0] ? khoa(dong[0]) : null, null)
+    },
+    /** Khung bảng gán: trang chi tiết của dòng (để `mo` sang trang khi công tắc tắt). */
+    datTrangDong: (f: TrangDong<T>) => {
+      trangDong.current = f
+    },
     /** Các dòng của bảng (thứ tự đang hiện). */
     dong,
     /** Bản ghi đang mở (null = thẻ đóng / bản ghi không còn trong trang). */
