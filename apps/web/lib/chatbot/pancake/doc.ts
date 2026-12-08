@@ -48,10 +48,16 @@ export function taoPancake(
     // Không gọi lại thì MỘT lần 429 hỏng cả lượt của page, phút sau xử lý đúng cuộc đó lại 429 — đo 2026-10-23: page FB Lọc tổng
     // kẹt PANCAKE_HTTP_429 mỗi phút từ 16:58 sau một tin khách mới. Chờ theo Retry-After (≤ 5 s), không có thì 1 s, 2 s, 3 s.
     let r: Response;
+    let roiMang = 0;
     for (let lan = 0; ; lan += 1) {
       try {
         r = await fetchImpl(u.toString(), { method: "GET", signal: AbortSignal.timeout(15_000) });
-      } catch { throw new PancakeError("PANCAKE_UNREACHABLE"); }
+      } catch {
+        // GET đọc lại vô hại: mạng rớt / treo thì gọi lại MỘT lần sau 2 s (đo 2026-12-08: mạng văn phòng rớt vài giây, hỏng cả lượt page).
+        if (roiMang++ >= 1) throw new PancakeError("PANCAKE_UNREACHABLE");
+        await nghi(2000);
+        continue;
+      }
       if (r.status !== 429 || lan >= 3) break;
       const s = Number(r.headers.get("retry-after"));
       await nghi(Number.isFinite(s) && s > 0 ? Math.min(s, 5) * 1000 : 1000 * (lan + 1));

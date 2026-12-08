@@ -46,10 +46,17 @@ describe("taoPancake", () => {
 
   it("fetch ném (URL có token trong lỗi gốc) → mã ngắn, không lộ token", async () => {
     const f = vi.fn(async () => { throw new Error("connect fail https://pages.fm/x?page_access_token=BIMAT"); });
-    const e = await taoPancake("P1", "BIMAT", f as never).tinNhan("c1").catch((x) => x);
+    const e = await taoPancake("P1", "BIMAT", f as never, async () => {}).tinNhan("c1").catch((x) => x);
     expect(e.message).toBe("PANCAKE_UNREACHABLE");
+    expect(f).toHaveBeenCalledTimes(2); // GET: gọi lại một lần (2026-12-08: mạng văn phòng rớt vài giây, cả lượt page hỏng)
     expect(e.status).toBeNull();
     expect(String(e.message)).not.toContain("BIMAT");
+  });
+
+  it("fetch ném lần đầu, lần hai được → trả bình thường", async () => {
+    let n = 0;
+    const f = vi.fn(async () => { n += 1; if (n === 1) throw new Error("ECONNRESET"); return traJson({ messages: [] })(); });
+    expect(await taoPancake("P1", "T", f as never, async () => {}).tinNhan("c1")).toEqual([]);
   });
 
   it("200 + success:false (đo thật: token sai → error_code 102) → PancakeError; 102 mang status 401, không lộ token", async () => {
