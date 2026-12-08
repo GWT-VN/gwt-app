@@ -40,7 +40,7 @@ export function BangTanSuat({ rows, thang }: { rows: DongTanSuat[]; thang: strin
                 <TableCell phai className="tabular-nums whitespace-nowrap">{ndu(r.ban_luy_ke)}</TableCell><TableCell phai className="tabular-nums whitespace-nowrap">{hienTyLe(r.ty_le_ban)}</TableCell>
                 <TableCell phai className="tabular-nums whitespace-nowrap">{ndu(r.nhap_luy_ke)}</TableCell><TableCell phai className="tabular-nums whitespace-nowrap">{hienTyLe(r.ty_le_nhap)}</TableCell>
                 <TableCell phai className="tabular-nums whitespace-nowrap">{hienNgayChay(r.trung_vi_ngay_chay)}</TableCell>
-                <TableCell phai className="tabular-nums whitespace-nowrap">{r.so_may_lap_lai || '—'}</TableCell>
+                <TableCell phai className="tabular-nums whitespace-nowrap">{r.so_may_lap_lai || null}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -1,9 +1,11 @@
 'use client'
 
-import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { ListDashes } from '@phosphor-icons/react/ssr'
+import { Button } from '@/components/ui/button'
+import { ArrowLeft, CaretLeft } from '@phosphor-icons/react/ssr'
 import { usePathname, useSearchParams } from 'next/navigation'
-import type { Icon } from '@phosphor-icons/react'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,9 +21,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { TooltipNhanh } from '@/components/ui/tooltip'
+import { mucLuc } from '@/components/ui/detail-styles'
+import { cn } from '@/lib/utils'
 import type { KhuBanDo } from '@/lib/khung/ban-do-menu'
 import { buocDi, capCua, docDauVet, dsCungDanhSach, type BanGhi, type Trang } from './duong-ve'
-import { ICON_MUC } from './icon-menu'
 
 type Ngu = { khu: KhuBanDo[]; truoc: Trang | null; path: string; ds: BanGhi[] }
 const Ctx = createContext<Ngu>({ khu: [], truoc: null, path: '', ds: [] })
@@ -91,23 +95,29 @@ export function TheoDoiTrangTruoc({ khu, children }: { khu: KhuBanDo[]; children
   )
 }
 
-function Muc({ href, icon: I, slot, children }: { href: string; icon?: Icon; slot?: string; children: ReactNode }) {
+function Muc({ href, slot, phang, children }: { href: string; slot?: string; phang?: boolean; children: ReactNode }) {
   return (
     <BreadcrumbItem>
-      <BreadcrumbLink asChild>
-        <Link href={href} {...(slot ? { 'data-slot': slot } : {})}>
-          {I && <I aria-hidden="true" />}
-          {children}
-        </Link>
-      </BreadcrumbLink>
+      {/* CEO 02/12 "breadcrumb cùng một màu chữ đậm": mục về cùng màu foreground với mục cuối (DS mặc định chữ mờ). */}
+      {/* Tooltip tối bên dưới khi rê (CEO 02/12, hiệu ứng Notion "Untitled page"). */}
+      <TooltipNhanh content={<>Về {children}</>}>
+        <BreadcrumbLink asChild className="text-foreground">
+          <Link href={href} {...(slot ? { 'data-slot': slot } : {})}>
+            {/* CEO 02/12: mũi tên "về" trước tên danh sách, bỏ dấu "/" giữa hai chip. */}
+            {/* Kiểu chữ trơn: chỉ "<" (CEO 03/12). */}
+            {phang ? <CaretLeft aria-hidden /> : <ArrowLeft aria-hidden />}
+            {children}
+          </Link>
+        </BreadcrumbLink>
+      </TooltipNhanh>
     </BreadcrumbItem>
   )
 }
 
 /**
  * Đường dẫn đầu trang chi tiết kiểu Notion (DS `Breadcrumb`, đặt vào `PageHeader duongDan`): "Nơi vừa đến / Bản ghi".
- * KHÔNG có cấp khu — menu đã là trang gốc (CEO 30/11 "thừa"). Icon chỉ ở mục menu cấp 1 (cùng nguồn với sidebar), mục
- * bản ghi không icon. "Nơi vừa đến" = danh sách vừa rời, bấm về đúng url cũ (giữ lọc / sắp); mở thẳng link → `macDinh`.
+ * KHÔNG có cấp khu — menu đã là trang gốc (CEO 30/11 "thừa"). Không icon ở mục nào (CEO 02/12 bỏ icon trước
+ * "Khách hàng"). "Nơi vừa đến" = danh sách vừa rời, bấm về đúng url cũ (giữ lọc / sắp); mở thẳng link → `macDinh`.
  * Mục cuối: vừa mở từ một danh sách → nút mở menu "View: <danh sách>" liệt kê bản ghi cùng danh sách (Notion).
  */
 /**
@@ -123,41 +133,174 @@ function toSangDangO(el: HTMLDivElement | null) {
   })
 }
 
-export function DuongVe({ macDinh, hienTai }: { macDinh: { nhan: string; href: string }; hienTai: ReactNode }) {
-  const { khu, truoc, path, ds } = useContext(Ctx)
+/** Mục bản ghi đang xem: vừa mở từ một danh sách → nút mở menu "View: <danh sách>" (Notion), không thì chữ trơn. */
+function MucHienTai({ hienTai, tenDs, phang }: { hienTai: ReactNode; tenDs: string; phang?: boolean }) {
+  const { path, ds } = useContext(Ctx)
+  return (
+    <BreadcrumbItem>
+      {/* Kiểu chữ trơn (trang Chỉnh sửa): mục cuối không phải bản ghi → không mở menu chuyển bản ghi. */}
+      {ds.length > 1 && !phang ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <BreadcrumbPageButton>{hienTai}</BreadcrumbPageButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-80 min-w-56" ref={toSangDangO}>
+            <DropdownMenuLabel>View: {tenDs}</DropdownMenuLabel>
+            {ds.map((b) => (
+              <DropdownMenuItem key={b.href} asChild>
+                <Link href={b.href} aria-current={b.href === path ? 'page' : undefined}>
+                  {b.ten}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        // Kiểu chữ trơn: trang đang ở chữ mờ, các mục bấm được chữ đậm (CEO 03/12).
+        <BreadcrumbPage className={phang ? 'text-muted-foreground' : undefined}>{hienTai}</BreadcrumbPage>
+      )}
+    </BreadcrumbItem>
+  )
+}
+
+/** Tên danh sách + url "về": danh sách vừa rời (giữ lọc / sắp) nếu thuộc menu, không thì `macDinh`. */
+function useNoiVe(macDinh: { nhan: string; href: string }) {
+  const { khu, truoc, path } = useContext(Ctx)
   // Trang trước không thuộc menu nào → coi như chưa có trang trước (về macDinh).
   const capTruoc = truoc && truoc.path !== path ? capCua(truoc.path, khu) : null
   const goc = capTruoc ?? capCua(macDinh.href, khu)
-  const url = capTruoc && truoc ? truoc.url : macDinh.href
-  const tenDs = goc?.muc.ten ?? macDinh.nhan
+  return { url: capTruoc && truoc ? truoc.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
+}
+
+/**
+ * `hienTai` bỏ trống → chỉ viên "← Danh sách" (CEO 02/12: mã bản ghi lên trên tiêu đề, dùng `MaBanGhi` ở đó).
+ */
+export function DuongVe({
+  macDinh,
+  hienTai,
+  phang,
+  children,
+}: {
+  macDinh: { nhan: string; href: string }
+  hienTai?: ReactNode
+  /** Chữ trơn + "/" giữa các mục (Notion, CEO 03/12 — thử ở trang Chỉnh sửa khách) thay viên chip. */
+  phang?: boolean
+  /** Mục giữa (`MucGiua`), đứng sau "← Danh sách", trước mục cuối. */
+  children?: ReactNode
+}) {
+  const { url, tenDs } = useNoiVe(macDinh)
   return (
-    <Breadcrumb>
+    // Viên chip viền (CEO 02/12, tham chiếu Notion) — mọi trang chi tiết dùng DuongVe cùng một kiểu.
+    <Breadcrumb variant={phang ? undefined : 'chip'}>
       <BreadcrumbList>
-        <Muc href={url} icon={goc ? ICON_MUC[goc.muc.iconId] : undefined} slot="duong-ve">
+        <Muc href={url} slot="duong-ve" phang={phang}>
           {tenDs}
         </Muc>
+        {children}
+        {hienTai != null && <MucHienTai hienTai={hienTai} tenDs={tenDs} phang={phang} />}
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
+}
+
+/**
+ * Mục giữa bấm được của `DuongVe` (vd tên khách trên trang Chỉnh sửa → về hồ sơ). Tên dài cắt … ở 240px, rê hiện đủ tên
+ * (Notion cắt mục giữa; Kumo chỉ cắt mục cuối — chỗ hẹp mục giữa không co nên phải có trần). `onClick` chặn điều hướng
+ * (vd đóng panel cùng url); Ctrl/⌘-bấm vẫn mở tab mới theo `href`.
+ */
+export function MucGiua({ href, onClick, children }: { href: string; onClick?: () => void; children: string }) {
+  return (
+    <BreadcrumbItem>
+      <TooltipNhanh content={children}>
+        <BreadcrumbLink asChild className="max-w-60 truncate text-foreground">
+          <Link
+            href={href}
+            onClick={(e) => {
+              if (!onClick || e.metaKey || e.ctrlKey || e.shiftKey) return
+              e.preventDefault()
+              onClick()
+            }}
+          >
+            {children}
+          </Link>
+        </BreadcrumbLink>
+      </TooltipNhanh>
+    </BreadcrumbItem>
+  )
+}
+
+/** Mã bản ghi đang xem, chữ trơn trên tiêu đề trang (`PageHeader duongDan`). CEO 02/12: bỏ viên chip + bỏ menu — chuyển bản
+ * ghi đã có cột `DsVuaMo` bên trái và nút chọn ở thanh trên. */
+export function MaBanGhi({ hienTai }: { hienTai: ReactNode }) {
+  return (
+    <Breadcrumb aria-label="Bản ghi">
+      <BreadcrumbList>
         <BreadcrumbItem>
-          {ds.length > 1 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <BreadcrumbPageButton>{hienTai}</BreadcrumbPageButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-80 min-w-56" ref={toSangDangO}>
-                <DropdownMenuLabel>View: {tenDs}</DropdownMenuLabel>
-                {ds.map((b) => (
-                  <DropdownMenuItem key={b.href} asChild>
-                    <Link href={b.href} aria-current={b.href === path ? 'page' : undefined}>
-                      {b.ten}
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <BreadcrumbPage>{hienTai}</BreadcrumbPage>
-          )}
+          <BreadcrumbPage>{hienTai}</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
+  )
+}
+
+/** Số bản ghi của danh sách vừa mở (≥ 2 thì trang có cột `DsVuaMo` + nút bật/tắt). */
+export const useSoDsVuaMo = () => useContext(Ctx).ds.length
+
+/**
+ * Cột "danh sách vừa mở" (CEO 02/12, tham chiếu danh sách tab Claude Docs — "thô quá, cho subtle"): dòng đầu = tên danh
+ * sách + mũi tên thu gọn / mở rộng (như "› TASK" của Docs); dưới là các bản ghi cùng danh sách, chữ nhỏ mờ (`mucLuc`), bản
+ * ghi đang xem đậm màu + vạch dọc bên trái. Mở thẳng link (không từ danh sách) → không vẽ gì.
+ */
+export function DsVuaMo({
+  tieuDe,
+  mo,
+  onDoi,
+  className,
+}: {
+  tieuDe: string
+  mo: boolean
+  onDoi(mo: boolean): void
+  className?: string
+}) {
+  const { path, ds } = useContext(Ctx)
+  const navRef = useRef<HTMLElement>(null)
+  // Cuộn RIÊNG cột tới bản ghi đang xem (không scrollIntoView — nó kéo cả cửa sổ).
+  useEffect(() => {
+    const nav = navRef.current
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && el)
+      nav.scrollTop += el.getBoundingClientRect().top - nav.getBoundingClientRect().top - (nav.clientHeight - el.offsetHeight) / 2
+  }, [path, ds, mo])
+  if (ds.length < 2) return null
+  return (
+    <div className={cn('flex flex-col', className)}>
+      {/* Dòng đầu = nút PHẲNG (ghost) icon mục lục + tên (CEO 02/12: màn rộng phẳng; chỉ nút ở thanh trên cạnh "← Khách hàng" mới là chip). Bấm thu gọn / mở rộng; mở rộng không giữ nền (ghost mặc định tô nền khi aria-expanded). */}
+      <Button
+        variant="ghost"
+        size="sm"
+        data-slot="ds-vua-mo-dau"
+        aria-expanded={mo}
+        onClick={() => onDoi(!mo)}
+        className="shrink-0 self-start aria-expanded:bg-transparent"
+      >
+        <ListDashes aria-hidden="true" />
+        {/* `truncate` cắt theo hộp dòng; nút để leading-none (14px) → cụt đuôi g/y. Dòng 20 chừa chỗ phần dưới chữ. */}
+        <span className="min-w-0 truncate leading-5">{tieuDe}</span>
+      </Button>
+      {/* Đường dọc mảnh suốt danh sách (như Docs), thẳng tâm icon của viên chip; đường 1px màu `--border` như vạch ngăn sidebar (CEO 02/12); vạch mục đang xem 3px đậm (CEO 02/12 "line active đậm hơn") — bề rộng LẺ để tâm vạch trùng tâm đường 1px, không lệch nửa điểm ảnh. */}
+      {mo && (
+        <nav
+          ref={navRef}
+          aria-label="Danh sách vừa mở"
+          className="mt-1 ml-(--ray) min-h-0 overflow-y-auto border-l border-solid border-(--border) [--ray:round(calc(var(--control-gutter-sm)*1.33+var(--control-icon-size-md)/2-0.5px),1px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {ds.map((b) => (
+            <Link key={b.href} href={b.href} aria-current={b.href === path ? 'page' : undefined} className={cn(mucLuc, '-ml-[2px] aria-[current=page]:before:w-[3px]')}>
+              <span className="min-w-0 truncate">{b.ten}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
   )
 }

@@ -101,7 +101,7 @@ export function BangCtkm(p: {
       cot={COT}
       o={(c, id, ngay) =>
         id === 'ten' ? ten(c)
-        : id === 'ma' ? <span className="font-mono text-muted-foreground">{c.ma ?? '—'}</span>
+        : id === 'ma' ? <span className="font-mono text-muted-foreground">{c.ma}</span>
         : id === 'ngay' ? thoiGian(c, ngay(id))
         : id === 'tt' ? <TrangThai c={c} choDuyet={!quyen.duyet} />
         : id === 'giam' ? (

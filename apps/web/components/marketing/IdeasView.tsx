@@ -40,13 +40,13 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
         return <TenMo onOpen={() => setOpenId(r.id)}>{idea.length > 90 ? `${idea.slice(0, 90)}…` : idea}</TenMo>;
       } },
     { id: "so", ten: "#", kieu: "sap", phai: true, sap: (r) => r.idea_no, nghia: { tang: "Số nhỏ trước", giam: "Số lớn trước" },
-      o: (r) => `#${r.idea_no ?? "—"}` },
+      o: (r) => (r.idea_no != null ? `#${r.idea_no}` : null) },
     { id: "nguon", ten: "Nguồn", kieu: "sap", sap: (r) => platformLabel(r.source_platform), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => platformLabel(r.source_platform) },
     { id: "sp", ten: "SP phù hợp", kieu: "thuong", rongToiDa: 220, chu: (r) => r.gwt_product_fit?.replace(/,/g, ", "),
-      o: (r) => r.gwt_product_fit?.replace(/,/g, ", ") || "—" },
+      o: (r) => r.gwt_product_fit?.replace(/,/g, ", ") || null },
     { id: "transcript", ten: "Transcript", kieu: "thuong",
-      o: (r) => (r.hasTranscript ? (r.extract.counts.v ? `${r.extract.counts.v + r.extract.counts.t} dòng` : "văn bản") : "—") },
+      o: (r) => (r.hasTranscript ? (r.extract.counts.v ? `${r.extract.counts.v + r.extract.counts.t} dòng` : "văn bản") : null) },
     { id: "trang_thai", ten: "Trạng thái", kieu: "sap", sap: (r) => r.status || "idea", nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => <Badge variant="soft" color="warning">{r.status || "idea"}</Badge> },
     { id: "view", ten: "View gốc", kieu: "sap", phai: true, sap: (r) => r.view_count, nghia: { tang: "Ít trước", giam: "Nhiều trước" },
@@ -178,7 +178,7 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
                       <span style={{ width: 15, height: 15, flex: "none" }}><Icon.link /></span>
                       Mở video gốc
                     </a>
-                  ) : "—"}
+                  ) : <span style={{ color: "var(--ink-3)" }}>Chưa có</span>}
                   <div style={{ marginTop: 6, fontSize: ".78rem", color: "var(--ink-3)" }}>
                     {current.assigned_to && current.assigned_to !== "None" ? `Giao cho ${current.assigned_to} · ` : ""}
                     {hienNgay(current.created_at, undefined, { rong: "" })}

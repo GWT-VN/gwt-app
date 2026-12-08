@@ -28,7 +28,7 @@ type ThaoTac = { ban: boolean; sua: (d: LoiDanhMuc) => void; doi: (code: string,
 
 /** Ô nhiều giá trị: CHỈ giá trị đầu (cắt "…"), không "+N" (CEO 30/11 — mọi bảng); đủ danh sách ở title ô + sr-only. */
 function ChiDau({ ds }: { ds: string[] }) {
-  if (!ds.length) return <>—</>
+  if (!ds.length) return null
   return (
     <span className="block truncate">
       {ds[0]}
@@ -49,14 +49,14 @@ function cotLoi(choSua: boolean, x: ThaoTac): CotF<LoiDanhMuc>[] {
         </span>
       ),
     },
-    { id: 'nhom', ten: 'Nhóm', kieu: 'thuong', o: (d) => d.nhom ?? '—' },
-    { id: 'ma_may', ten: 'Mã máy', kieu: 'thuong', rongToiDa: 240, o: (d) => d.ma_may.join(', ') || '—', title: (d) => d.ma_may.join(', ') },
+    { id: 'nhom', ten: 'Nhóm', kieu: 'thuong', o: (d) => d.nhom },
+    { id: 'ma_may', ten: 'Mã máy', kieu: 'thuong', rongToiDa: 240, o: (d) => d.ma_may.join(', '), title: (d) => d.ma_may.join(', ') },
     { id: 'aliases', ten: 'Các cách ghi', kieu: 'thuong', rongToiDa: 280, o: (d) => <ChiDau ds={d.aliases} />, title: (d) => d.aliases.join(', ') },
     {
       id: 'huong_xu_ly', ten: 'Phương án xử lý', kieu: 'thuong', rongToiDa: 420, title: (d) => d.huong_xu_ly,
       o: (d) => (
         <span className="inline-flex items-center gap-1">
-          {catNgan(d.huong_xu_ly) || '—'}
+          {catNgan(d.huong_xu_ly)}
           {d.huong_xu_ly?.trim() && (d.huong_duyet
             ? <Badge variant="soft" color="success" title={d.huong_duyet_boi ? `Duyệt bởi ${d.huong_duyet_boi}` : undefined}>✓ đã duyệt</Badge>
             : <Badge variant="soft" color="warning" title="Chưa hiện trên ticket — chờ chuyên gia duyệt">chờ duyệt</Badge>)}

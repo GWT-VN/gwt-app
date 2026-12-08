@@ -15,6 +15,27 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { TRUONG_KHACH } from './truong-khach'
+import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/app/ticket/_prototype/demo'
+
+/** DEV: khách ảo đầu bảng (CEO 02/12 "để một khách ảo ngay ở đầu bảng KH để tôi click xem") — mở /khach/DEMO-KH-1 (dữ liệu mẫu, không đụng DB). */
+function khachAo() {
+  const t = TICKET_DEMO.find((x) => x.customer_id === 'DEMO-KH-1')
+  if (!t) return []
+  return [
+    {
+      id: 'DEMO-KH-1',
+      full_name: `${t.customer_name ?? 'Khách demo'} (khách ảo)`,
+      primary_phone: t.primary_phone,
+      address: null,
+      province: t.province,
+      source: 'Facebook',
+      notes: null,
+      machines: (MAY_KHACH_DEMO['DEMO-KH-1'] ?? []).length,
+      ma_kh: 'DEMO-KH-1',
+      customer_code: null,
+    },
+  ]
+}
 
 // Danh sách khách CSKH — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md).
 export default async function KhachHangPage({
@@ -54,7 +75,7 @@ export default async function KhachHangPage({
           >
             <Suspense>
               <BangKhach
-                rows={rows}
+                rows={process.env.NODE_ENV !== 'production' && trang === 1 && !q ? [...khachAo(), ...rows] : rows}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}

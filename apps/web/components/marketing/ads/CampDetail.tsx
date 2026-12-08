@@ -185,11 +185,11 @@ export default function CampDetail({
                         <small className="ads-sub-num">{money(costPerNewMessage(p)!)}/mess</small>
                       </>
                     ) : (
-                      <span className="ads-muted">—</span>
+                      null
                     )}
                   </TableCell>
                   <TableCell className="num-cell">
-                    {p.sdt ?? <span className="ads-muted">—</span>}
+                    {p.sdt ?? null}
                     {p.sdt != null && (
                       <small className="ads-sub-num">
                         {dec1(p.sdt / days)}/ngày
@@ -205,7 +205,7 @@ export default function CampDetail({
                     <CprPill cpr={cpr} benchmark={benchmark} />
                     <Delta cur={cpr} prev={prev && costPerResult(prev.p)} goodWhenUp={false} />
                   </TableCell>
-                  <TableCell className="num-cell">{perSdt != null ? money(perSdt) : <span className="ads-muted">—</span>}</TableCell>
+                  <TableCell className="num-cell">{perSdt != null ? money(perSdt) : null}</TableCell>
                   <TableCell className="num-cell">
                     {p.orders ? (
                       <>
@@ -213,7 +213,7 @@ export default function CampDetail({
                         <small className="ads-sub-num">{money(costPerOrder(p)!)}/khách</small>
                       </>
                     ) : (
-                      <span className="ads-muted">—</span>
+                      null
                     )}
                   </TableCell>
                 </TableRow>

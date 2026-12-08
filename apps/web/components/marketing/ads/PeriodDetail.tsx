@@ -22,7 +22,7 @@ const statOf = (a: AdResult): PeriodStat | null =>
 
 function VsBenchmark({ p, benchmark, small }: { p: PeriodStat | null; benchmark: number; small?: boolean }) {
   const cpr = costPerResult(p);
-  if (cpr == null) return <span className="ads-muted">—</span>;
+  if (cpr == null) return null;
   const d = cpr / benchmark - 1;
   return (
     <span className={small ? "ads-muted" : d <= 0 ? "ads-delta-good" : "ads-delta-bad"}>
@@ -86,7 +86,7 @@ export default function PeriodDetail({
               <small className="ads-sub-num">{money((p.cost * 1000) / days)}/ngày</small>
             </>
           ) : (
-            <span className="ads-muted">—</span>
+            null
           )}
         </TableCell>
         <TableCell className="num-cell">
@@ -96,7 +96,7 @@ export default function PeriodDetail({
               <small className="ads-sub-num">{dec1(p.results / days)}/ngày</small>
             </>
           ) : (
-            <span className="ads-muted">—</span>
+            null
           )}
         </TableCell>
         <TableCell className="num-cell">
@@ -106,13 +106,13 @@ export default function PeriodDetail({
               <small className="ads-sub-num">{money(costPerNewMessage(p)!)}/mess</small>
             </>
           ) : (
-            <span className="ads-muted">—</span>
+            null
           )}
         </TableCell>
-        <TableCell className="num-cell">{p?.sdt ?? <span className="ads-muted">—</span>}</TableCell>
+        <TableCell className="num-cell">{p?.sdt ?? null}</TableCell>
         <TableCell className="num-cell"><CprPill cpr={costPerResult(p)} benchmark={benchmark} /></TableCell>
-        <TableCell className="num-cell">{perSdt != null ? money(perSdt) : <span className="ads-muted">—</span>}</TableCell>
-        <TableCell className="num-cell">{p?.orders ? <span className="sdt-val">{p.orders}</span> : <span className="ads-muted">—</span>}</TableCell>
+        <TableCell className="num-cell">{perSdt != null ? money(perSdt) : null}</TableCell>
+        <TableCell className="num-cell">{p?.orders ? <span className="sdt-val">{p.orders}</span> : null}</TableCell>
         <TableCell className="num-cell"><VsBenchmark p={p} benchmark={benchmark} small={sub} /></TableCell>
       </TableRow>
     );

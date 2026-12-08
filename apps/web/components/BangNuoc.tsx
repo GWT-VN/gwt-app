@@ -23,20 +23,20 @@ const COT: CotF<DongNuoc>[] = [
     id: 'ngay', ten: 'Ngày đo', kieu: 'thuong', ngay: true,
     o: (r, kieu) => <span className="tabular-nums">{hienNgay(r.ngay, kieu)}</span>,
   },
-  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', o: (r) => r.tinh ?? '—' },
-  { id: 'dia_chi', ten: 'Địa chỉ', kieu: 'thuong', rongToiDa: 320, title: (r) => r.dia_chi, o: (r) => <span className="text-muted-foreground">{r.dia_chi ?? '—'}</span> },
-  { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 240, title: (r) => r.bo_may, o: (r) => r.bo_may ?? '—' },
-  { id: 'lan_thu', ten: 'Lần', kieu: 'thuong', o: (r) => r.lan_thu ?? '—' },
+  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', o: (r) => r.tinh },
+  { id: 'dia_chi', ten: 'Địa chỉ', kieu: 'thuong', rongToiDa: 320, title: (r) => r.dia_chi, o: (r) => <span className="text-muted-foreground">{r.dia_chi}</span> },
+  { id: 'bo_may', ten: 'Bộ máy', kieu: 'thuong', rongToiDa: 240, title: (r) => r.bo_may, o: (r) => r.bo_may },
+  { id: 'lan_thu', ten: 'Lần', kieu: 'thuong', o: (r) => r.lan_thu },
   {
     id: 'chi_so', ten: 'Chỉ số (trước → sau lọc)', kieu: 'thuong', batBuoc: true,
-    o: (r) => (coDoNuoc(r.do_nuoc) ? <ChiSoNuoc d={r.do_nuoc} gonMotDong /> : <span className="text-muted-foreground">—</span>),
+    o: (r) => (coDoNuoc(r.do_nuoc) ? <ChiSoNuoc d={r.do_nuoc} gonMotDong /> : null),
   },
 ]
 
 const COT_DS: CotDanhSach<DongNuoc>[] = [
   { id: 'ten', ten: 'Khách', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (r) => <Khach r={r} /> },
   { id: 'ngay', ten: 'Ngày đo', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (r) => hienNgay(r.ngay) },
-  { id: 'chi_so', ten: 'Chỉ số', rong: 'minmax(0,2fr)', dienThoai: 'duoi', o: (r) => (coDoNuoc(r.do_nuoc) ? <ChiSoNuoc d={r.do_nuoc} gonMotDong /> : '—') },
+  { id: 'chi_so', ten: 'Chỉ số', rong: 'minmax(0,2fr)', dienThoai: 'duoi', o: (r) => (coDoNuoc(r.do_nuoc) ? <ChiSoNuoc d={r.do_nuoc} gonMotDong /> : null) },
 ]
 
 /**

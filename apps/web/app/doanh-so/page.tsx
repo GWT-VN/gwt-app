@@ -70,9 +70,9 @@ export default async function DoanhSoPage() {
                       {ds.map((r) => (
                         <TableRow key={r.catalog_code ?? 'x'}>
                           <TableCell>{r.ten_hang_muc ?? '(không rõ)'}</TableCell>
-                          <TableCell className="tabular-nums text-muted-foreground">{r.catalog_code ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-muted-foreground">{r.catalog_code}</TableCell>
                           <TableCell phai className="tabular-nums">{r.so_luot}</TableCell>
-                          <TableCell phai className="tabular-nums">{r.tong_so_luong ?? '—'}</TableCell>
+                          <TableCell phai className="tabular-nums">{r.tong_so_luong}</TableCell>
                           <TableCell phai className="tabular-nums font-medium">{tien(r.tong_tien)}</TableCell>
                         </TableRow>
                       ))}

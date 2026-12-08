@@ -71,7 +71,7 @@ test('tab cố định = bộ lọc chọn sẵn; không số đếm trên tab, 
 
 test('Bảng vẫn hiện tiêu đề và dùng trạng thái rỗng DS khi lọc', () => {
   mo([], false)
-  expect(screen.getByRole('table', { name: 'Khách hàng' }).querySelectorAll('col')).toHaveLength(7)
+  expect(screen.getByRole('table', { name: 'Khách hàng' }).querySelectorAll('col')).toHaveLength(6)
   expect(screen.getByRole('heading', { name: 'Không tìm thấy khách nào' })).toBeTruthy()
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
@@ -87,10 +87,12 @@ test('tiêu đề cột sắp xếp theo URL, sắp mặc định không có "B�
   expect(khachHead.querySelector('svg[class*="arrow" i], [data-on]')).toBeNull()
   await user.click(within(khachHead).getByRole('button'))
   expect(screen.queryByRole('menuitem', { name: 'Bỏ sắp xếp' })).toBeNull()
-  await user.keyboard('{Escape}')
-  await user.click(within(within(table).getByRole('columnheader', { name: /^Mã KH / })).getByRole('button'))
-  await user.click(screen.getByRole('menuitemradio', { name: 'Mã lớn trước' }))
-  expect(push).toHaveBeenLastCalledWith('/khach-hang?q=an&thieu_sdt=1&cot=ma_kh&chieu=desc', { scroll: false })
+  await user.click(screen.getByRole('menuitemradio', { name: 'Tên từ Z đến A' }))
+  expect(push).toHaveBeenLastCalledWith('/khach-hang?q=an&thieu_sdt=1&cot=full_name&chieu=desc', { scroll: false })
+  // CEO 02/12: Mã KH + Máy ẩn mặc định, cột Trạng thái đứng sau Khách.
+  expect(within(table).queryByRole('columnheader', { name: /^Mã KH/ })).toBeNull()
+  expect(within(table).queryByRole('columnheader', { name: /^Máy/ })).toBeNull()
+  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim().split(' ')[0])).toContain('Trạng')
 })
 
 test('lọc ở nhãn cột: đang lọc Tỉnh/TP → tiêu đề thành chip; "Xoá bộ lọc" bỏ điều kiện trường, giữ tìm', async () => {

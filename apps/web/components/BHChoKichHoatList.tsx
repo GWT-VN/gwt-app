@@ -33,15 +33,15 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
     {
       id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
       o: (r) => r.customer_id ? (
-        <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">{r.ten_khach ?? '—'}</Link>
+        <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">{r.ten_khach}</Link>
       ) : (
         <span className="inline-flex items-center gap-1.5">
-          {r.ten_khach ?? '—'}
+          {r.ten_khach}
           <Badge variant="soft" color="warning">chưa có hồ sơ CSKH</Badge>
         </span>
       ),
     },
-    { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt_khach ?? '—'}</span> },
+    { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt_khach}</span> },
     {
       id: 'may', ten: 'Máy', kieu: 'thuong', rongToiDa: 260,
       // Mã máy ngắn "CTS20" (CEO 30/11 — mọi cột máy), tên đủ ở title. Tên không có "GE <mẫu>" → hiện tên đủ, không rơi
@@ -53,8 +53,8 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
         </span>
       ),
     },
-    { id: 'ma_noi_bo', ten: 'Mã máy', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.ma_noi_bo ?? '—'}</span> },
-    { id: 'ma_don', ten: 'Đơn', kieu: 'thuong', o: (r) => (r.serial ? '—' : r.ma_don ?? '—') },
+    { id: 'ma_noi_bo', ten: 'Mã máy', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.ma_noi_bo}</span> },
+    { id: 'ma_don', ten: 'Đơn', kieu: 'thuong', o: (r) => (r.serial ? null : r.ma_don) },
     // Dòng đã lắp: ngày lắp; dòng đơn bán: ngày đặt hàng (mốc BH khi kích hoạt).
     {
       id: 'ngay', ten: 'Ngày lắp / đặt', kieu: 'thuong', ngay: true,
@@ -93,11 +93,11 @@ const COT_SERIAL: CotF<MayChoSerial>[] = [
     id: 'serial', ten: 'Mã tạm', kieu: 'thuong', khoa: true, chinh: true,
     o: (m) => <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="font-medium tabular-nums hover:underline">{m.serial}</Link>,
   },
-  { id: 'internal_code', ten: 'Máy', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.internal_code ?? '—'}</span> },
-  { id: 'parent_serial', ten: 'Thuộc bộ', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.parent_serial ?? '—'}</span> },
+  { id: 'internal_code', ten: 'Máy', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.internal_code}</span> },
+  { id: 'parent_serial', ten: 'Thuộc bộ', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.parent_serial}</span> },
   {
     id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 260, title: (m) => m.ten_khach,
-    o: (m) => (m.customer_id ? <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">{m.ten_khach ?? 'Khách'}</Link> : '—'),
+    o: (m) => (m.customer_id ? <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">{m.ten_khach ?? 'Khách'}</Link> : null),
   },
   {
     id: 'install_date', ten: 'Ngày lắp', kieu: 'thuong', ngay: true,
@@ -192,7 +192,7 @@ export function BangBHChoSerial({ items, ...chung }: ChungBH & { items: MayChoSe
           id: 'ten', ten: 'Mã tạm', rong: 'minmax(0,1fr)', dienThoai: 'tren',
           o: (m) => <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="min-w-0 truncate font-medium tabular-nums hover:underline">{m.serial}</Link>,
         },
-        { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (m) => m.ten_khach ?? '—' },
+        { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (m) => m.ten_khach },
         { id: 'ngay', ten: 'Ngày lắp', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (m) => hienNgay(m.install_date) },
       ]}
       hrefDong={(m) => `/may/${encodeURIComponent(m.serial)}`}

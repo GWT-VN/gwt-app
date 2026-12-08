@@ -71,7 +71,12 @@ test('deleting an order waits for confirmation and returns to the order list', a
   expect(xoaDon).not.toHaveBeenCalled()
 
   await u.click(screen.getByRole('button', { name: 'Xoá' }))
-  await u.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xoá đơn' }))
+  const hop = screen.getByRole('alertdialog')
+  const nutXoa = within(hop).getByRole('button', { name: 'Xoá đơn' }) as HTMLButtonElement
+  // Xoá hẳn → phải gõ đúng mã đơn mới bật nút (type-to-confirm).
+  expect(nutXoa.disabled).toBe(true)
+  await u.type(within(hop).getByRole('textbox', { name: 'Gõ ORD-001 để xác nhận' }), 'ORD-001')
+  await u.click(nutXoa)
   await waitFor(() => expect(push).toHaveBeenCalledWith('/sales'))
   expect(xoaDon).toHaveBeenCalledExactlyOnceWith('ORD-001')
 })

@@ -55,19 +55,17 @@ export default async function Page() {
                     <Link href={`/wiki/marketing/du-lieu/phan-tich-sau/${r.id}`} prefetch={false}>
                       {r.video_title || "(chưa đặt tiêu đề)"}
                     </Link>
-                    <small>{r.channel_name || "—"}</small>
+                    {r.channel_name && <small>{r.channel_name}</small>}
                   </TableCell>
                   <TableCell><span className="tag">{platformLabel(r.platform)}</span></TableCell>
                   <TableCell><CatBadge cat={cat5a(r.content_category)} /></TableCell>
                   <TableCell>
                     {r.useful_advice?.length ? (
                       <span className="chip mono" style={{ fontSize: ".68rem" }}>{r.useful_advice.length} mẹo</span>
-                    ) : (
-                      <span style={{ color: "var(--ink-3)", fontSize: ".78rem" }}>—</span>
-                    )}
+                    ) : null}
                   </TableCell>
                   <TableCell style={{ fontSize: ".78rem", color: "var(--ink-3)" }}>
-                    {r.viral_elements?.length ? `${r.viral_elements.length} yếu tố` : "—"}
+                    {r.viral_elements?.length ? `${r.viral_elements.length} yếu tố` : null}
                   </TableCell>
                   <TableCell className="row-arrow">
                     <Link href={`/wiki/marketing/du-lieu/phan-tich-sau/${r.id}`} prefetch={false} aria-label="Mở">›</Link>

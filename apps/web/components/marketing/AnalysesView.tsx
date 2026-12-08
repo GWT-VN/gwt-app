@@ -36,14 +36,14 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
       nghia: { tang: "Tên từ A đến Z", giam: "Tên từ Z đến A" },
       o: (r) => <TenMo onOpen={() => setOpenId(r.id)}>{ten(r)}</TenMo> },
     { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,
-      nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || "—" },
+      nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || null },
     { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformLabel(r.platform),
       nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformLabel(r.platform) },
     { id: "tuyen", ten: "Tuyến", kieu: "sap", sap: (r) => cat5a(r.content_category),
       nghia: { tang: "A1 trước", giam: "A5 trước" }, o: (r) => <CatBadge cat={cat5a(r.content_category)} /> },
-    { id: "hook", ten: "Hook", kieu: "thuong", rongToiDa: 220, chu: (r) => r.hook_type, o: (r) => r.hook_type || "—" },
+    { id: "hook", ten: "Hook", kieu: "thuong", rongToiDa: 220, chu: (r) => r.hook_type, o: (r) => r.hook_type || null },
     { id: "keu_goi", ten: "Kêu gọi", kieu: "thuong", phai: true,
-      o: (r) => (r.extract.ctas.length ? `${r.extract.ctas.length} câu` : "—") },
+      o: (r) => (r.extract.ctas.length ? `${r.extract.ctas.length} câu` : null) },
     { id: "viral", ten: "Viral", kieu: "thuong",
       o: (r) => (r.is_viral
         ? <Badge variant="soft" color="success">Viral</Badge>
@@ -53,7 +53,7 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
   ];
   const cotDs: CotDanhSach<AnalysisRow>[] = [
     { id: "video", ten: "Video", rong: "minmax(0,2fr)", dienThoai: "tren", o: ten },
-    { id: "kenh", ten: "Kênh", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => r.channel_name || "—" },
+    { id: "kenh", ten: "Kênh", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => r.channel_name || null },
     { id: "chi_so", ten: "Chỉ số", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmt(headlineMetric(r.metrics)) },
   ];
 
@@ -165,7 +165,7 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
                       <span style={{ width: 15, height: 15, flex: "none" }}><Icon.link /></span>
                       Mở video gốc
                     </a>
-                  ) : "—"}
+                  ) : <span style={{ color: "var(--ink-3)" }}>Chưa có</span>}
                   <div style={{ marginTop: 6, fontSize: ".78rem", color: "var(--ink-3)" }}>
                     {current.analyzed_by ? `Phân tích bởi ${current.analyzed_by}` : ""}
                     {current.analyzed_at

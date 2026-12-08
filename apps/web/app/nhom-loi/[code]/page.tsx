@@ -123,12 +123,12 @@ export default async function NhomLoiDetail({
                           <TableCell>
                             {t.customer_id ? (
                               <Link href={`/khach/${t.customer_id}`} prefetch={false} className="text-foreground underline">{t.customer_name}</Link>
-                            ) : <span className="text-muted-foreground">—</span>}
+                            ) : null}
                             <div className="tabular-nums text-xs text-muted-foreground">{t.primary_phone ?? ''}</div>
                           </TableCell>
                           <TableCell className="max-w-md whitespace-normal break-words">
                             {t.description ?? <span className="text-muted-foreground italic">không ghi mô tả</span>}
-                            <div className="mt-0.5 text-xs text-muted-foreground">loại Odoo: {t.ticket_type ?? '—'}</div>
+                            {t.ticket_type && <div className="mt-0.5 text-xs text-muted-foreground">loại Odoo: {t.ticket_type}</div>}
                           </TableCell>
                         </TableRow>
                       ))}

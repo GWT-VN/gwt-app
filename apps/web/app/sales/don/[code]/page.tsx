@@ -76,25 +76,25 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                       <TableRow key={l.key}>
                         <TableCell className="text-foreground">
                           <span className="inline-flex items-center gap-2">
-                            {l.product_name || '—'}
+                            {l.product_name}
                             {l.is_gift && (
                               <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Tặng</span>
                             )}
                           </span>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{l.internal_code || '—'}</TableCell>
-                        <TableCell className="text-muted-foreground">{[l.category_l1, l.category_l2].filter(Boolean).join(' / ') || '—'}</TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{l.internal_code}</TableCell>
+                        <TableCell className="text-muted-foreground">{[l.category_l1, l.category_l2].filter(Boolean).join(' / ')}</TableCell>
                         <TableCell phai className="text-foreground">{fmtQty(l.quantity)}</TableCell>
                         {!laDonTang && <TableCell phai className="text-foreground">{fmtVnd(l.unit_price_vat)}</TableCell>}
                         {!laDonTang && (
                           <TableCell phai className="text-muted-foreground">
-                            {l.gia_niem_yet == null ? <span title="Mã này chưa có trong bảng giá niêm yết">—</span> : fmtVnd(l.gia_niem_yet)}
+                            {l.gia_niem_yet == null ? null : fmtVnd(l.gia_niem_yet)}
                           </TableCell>
                         )}
                         {!laDonTang && (
                           <TableCell phai>
                             {l.khuyen_mai == null ? (
-                              <span className="text-slate-300" title={l.is_gift ? 'Dòng quà — theo dõi ở cột Tặng' : 'Chưa có giá niêm yết cho mã này'}>—</span>
+                              null
                             ) : l.khuyen_mai > 0 ? (
                               <span className="font-medium text-emerald-700">{fmtVnd(l.khuyen_mai)}</span>
                             ) : l.khuyen_mai < 0 ? (

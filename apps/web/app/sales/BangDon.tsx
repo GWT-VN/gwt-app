@@ -44,7 +44,7 @@ const COT_DS: CotDanhSach<DonRow>[] = [
   // Dòng tên = cột chính Khách (CEO 30/11, như bảng); Mã đơn là chữ phụ.
   {
     id: 'ten', ten: 'Khách', rong: 'minmax(0,1.6fr)', dienThoai: 'tren',
-    o: (d) => <Link href={href(d)} prefetch={false} className="min-w-0 truncate hover:underline">{d.customer_name || '—'}</Link>,
+    o: (d) => <Link href={href(d)} prefetch={false} className="min-w-0 truncate hover:underline">{d.customer_name}</Link>,
   },
   { id: 'tong', ten: 'Tổng', rong: 'minmax(0,1fr)', phai: true, dienThoai: 'trenPhai', o: (d) => fmtVnd(d.total_vat || null) },
   { id: 'ma', ten: 'Mã đơn', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (d) => <MaDon d={d} /> },
@@ -80,12 +80,12 @@ export function BangDon(p: {
         : id === 'ngay' ? hienNgay(d.order_date, ngay(id))
         : id === 'khach' ? (
           <Link href={href(d)} prefetch={false} className="block truncate hover:underline">
-            {d.customer_name || '—'}
+            {d.customer_name}
           </Link>
         )
-        : id === 'tinh' ? d.province || '—'
-        : id === 'tt' ? d.fulfillment_status || '—'
-        : id === 'tp' ? d.payment_status || '—'
+        : id === 'tinh' ? d.province || null
+        : id === 'tt' ? d.fulfillment_status || null
+        : id === 'tp' ? d.payment_status || null
         : fmtVnd(d.total_vat || null)
       }
       tieuDeO={(d, id) => (id === 'khach' ? d.customer_name ?? undefined : id === 'ma' ? d.order_code : undefined)}

@@ -40,6 +40,7 @@ export function OrderActions({ orderCode }: { orderCode: string }) {
         tieuDe={`Xoá đơn ${orderCode}?`}
         moTa="Không hoàn tác được. Google Sheet Sales giữ dòng đơn và đánh dấu Tình trạng hàng là Huỷ."
         nutXacNhan="Xoá đơn"
+        goDeXacNhan={orderCode}
         loi={err}
         onXacNhan={onDelete}
       />

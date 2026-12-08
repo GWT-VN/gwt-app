@@ -17,8 +17,8 @@ function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
       id: 'serial', ten: 'Serial', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 120,
       o: (s) => <Link href={href(s)} prefetch={false} className="font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
-    { id: 'internal_code', ten: 'Mã nội bộ', kieu: 'thuong', o: (s) => <span className="tabular-nums">{s.internal_code ?? '—'}</span> },
-    { id: 'model', ten: 'Model', kieu: 'thuong', rongToiDa: 240, o: (s) => s.model ?? '—', title: (s) => s.model },
+    { id: 'internal_code', ten: 'Mã nội bộ', kieu: 'thuong', o: (s) => <span className="tabular-nums">{s.internal_code}</span> },
+    { id: 'model', ten: 'Model', kieu: 'thuong', rongToiDa: 240, o: (s) => s.model, title: (s) => s.model },
     {
       id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', batBuoc: true,
       o: (s) => <DoiTrangThaiKho serial={s.serial} trangThai={s.trang_thai} choDoiTrangThai={choDoi} ds={ds} />,
@@ -26,13 +26,13 @@ function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
     // Hai mốc của lần đổi trạng thái gần nhất — trước nằm dòng phụ dưới ô Trạng thái, nay thành cột (dòng một hàng).
     {
       id: 'tt_ghi_chu', ten: 'Vị trí / ghi chú', kieu: 'thuong', rongToiDa: 280,
-      o: (s) => s.trang_thai_ghi_chu ?? '—', title: (s) => s.trang_thai_ghi_chu,
+      o: (s) => s.trang_thai_ghi_chu, title: (s) => s.trang_thai_ghi_chu,
     },
     {
       id: 'tt_luc', ten: 'Đổi trạng thái', kieu: 'thuong', ngay: true,
       o: (s, kieu) => <span className="tabular-nums text-muted-foreground">{hienNgay(s.trang_thai_luc, kieu)}</span>,
     },
-    { id: 'ten_noi_bo', ten: 'Tên nội bộ', kieu: 'thuong', rongToiDa: 280, o: (s) => s.ten_noi_bo ?? '—', title: (s) => s.ten_noi_bo },
+    { id: 'ten_noi_bo', ten: 'Tên nội bộ', kieu: 'thuong', rongToiDa: 280, o: (s) => s.ten_noi_bo, title: (s) => s.ten_noi_bo },
   ]
 }
 
@@ -60,7 +60,7 @@ export function BangSerial({
       id: 'ten', ten: 'Serial', rong: 'minmax(0,2fr)', dienThoai: 'tren',
       o: (s) => <Link href={href(s)} prefetch={false} className="min-w-0 truncate font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
-    { id: 'model', ten: 'Model', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (s) => s.model ?? '—' },
+    { id: 'model', ten: 'Model', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (s) => s.model },
     { id: 'tt', ten: 'Trạng thái', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (s) => nhanTT(s.trang_thai) },
   ]
   return (

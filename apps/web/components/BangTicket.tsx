@@ -19,12 +19,12 @@ const COT: CotDef<Ticket>[] = [
     render: (t) => <span className="whitespace-nowrap text-slate-600">{vnDateTime(t.hoat_dong_cuoi ?? t.created_at)}</span> },
   { key: 'created_at', nhan: 'Ngày', sapXep: 'created_at', chieuDau: 'desc',
     render: (t) => <span className="whitespace-nowrap text-slate-600">{vnDateTime(t.created_at)}</span> },
-  { key: 'ticket_type', nhan: 'Loại', render: (t) => <span className="max-w-56 inline-block">{t.ticket_type ?? '—'}</span> },
+  { key: 'ticket_type', nhan: 'Loại', render: (t) => <span className="max-w-56 inline-block">{t.ticket_type}</span> },
   { key: 'customer', nhan: 'Khách', sapXep: 'customer_name', render: (t) => (
     <>
       {t.customer_id
         ? <Link href={`/khach/${t.customer_id}`} prefetch={false} className="text-slate-900 underline">{t.customer_name}</Link>
-        : <span className="text-slate-500">{t.customer_name ?? '—'}</span>}
+        : <span className="text-slate-500">{t.customer_name}</span>}
       {t.primary_phone && <div className="font-mono text-xs text-slate-500">{t.primary_phone}</div>}
     </>
   ) },
@@ -38,12 +38,12 @@ const COT: CotDef<Ticket>[] = [
           </div>))}</div>
       : t.serial
         ? <Link href={`/may/${encodeURIComponent(t.serial)}`} prefetch={false} className="text-slate-900 underline">{t.product_name}</Link>
-        : t.source_serial ? <MayThieuBadge t={t} /> : <span className="text-slate-400">—</span>
+        : t.source_serial ? <MayThieuBadge t={t} /> : null
   ) },
   { key: 'phu_trach', nhan: 'Phụ trách', render: (t) => (
     t.cs_ten || t.ky_thuat_ten
       ? <div className="text-xs text-slate-600">{t.cs_ten && <div>CS: {t.cs_ten}</div>}{t.ky_thuat_ten && <div>KT: {t.ky_thuat_ten}</div>}</div>
-      : <span className="text-slate-300">—</span>
+      : null
   ) },
   { key: 'state', nhan: 'Trạng thái', sapXep: 'state',
     render: (t) => <div className="flex items-center gap-1.5"><KhanBadge khan={t.khan} /><StateBadge state={t.state} tt={t.trang_thai} /></div> },

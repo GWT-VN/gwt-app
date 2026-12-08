@@ -20,7 +20,7 @@ const COT: CotF<IssueReport>[] = [
       </span>
     ),
   },
-  { id: 'mo_ta', ten: 'Mô tả', kieu: 'thuong', rongToiDa: 360, o: (r) => r.mo_ta ?? '—', title: (r) => r.mo_ta },
+  { id: 'mo_ta', ten: 'Mô tả', kieu: 'thuong', rongToiDa: 360, o: (r) => r.mo_ta, title: (r) => r.mo_ta },
   { id: 'muc_do', ten: 'Mức', kieu: 'thuong', o: (r) => <MucDoBadge muc_do={r.muc_do} /> },
   { id: 'so_ticket', ten: 'Ticket', kieu: 'thuong', o: (r) => r.so_ticket },
   {

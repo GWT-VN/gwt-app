@@ -117,7 +117,7 @@ export function GanBac({
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{NHAN_BAC[d.bac]}</span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{d.hieu_luc_tu}</TableCell>
-                  <TableCell className="text-muted-foreground">{d.ghi_chu ?? '—'}</TableCell>
+                  <TableCell className="text-muted-foreground">{d.ghi_chu}</TableCell>
                   {coQuyenSoan && (
                     <TableCell className="text-center">
                       <Button size="sm" variant="outline"
@@ -167,7 +167,7 @@ export function GanBac({
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{h.hieu_luc_tu}</TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{h.hieu_luc_den}</TableCell>
-                    <TableCell className="text-muted-foreground">{h.ghi_chu ?? '—'}</TableCell>
+                    <TableCell className="text-muted-foreground">{h.ghi_chu}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

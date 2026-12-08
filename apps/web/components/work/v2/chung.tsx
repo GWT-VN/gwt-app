@@ -111,7 +111,7 @@ const gioCua = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d
  * và màu trễ; "Tương đối" bỏ tiền tố thứ (tránh "T6 3 ngày nữa").
  */
 export function HanChu({ due, kieu = KIEU_NGAY_MAC_DINH }: { due: string | null; kieu?: KieuNgay }) {
-  if (!due) return <span className="text-[12px] leading-[18px] text-muted-foreground">—</span>
+  if (!due) return null
   const d = new Date(due)
   const n = soNgayToiHan(d)
   const chu =

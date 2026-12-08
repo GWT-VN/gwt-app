@@ -452,7 +452,7 @@ export function TuSinh({
                       {ganVoi(v) && <span className="block truncate text-muted-foreground">{ganVoi(v)}</span>}
                     </TableCell>
                     <TableCell>
-                      <span className="block truncate text-muted-foreground">{v.origin_ref ?? '—'}</span>
+                      <span className="block truncate text-muted-foreground">{v.origin_ref}</span>
                     </TableCell>
                     <TableCell>
                       <span className="text-muted-foreground">{luc(v.created_at)}</span>

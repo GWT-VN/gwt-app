@@ -30,8 +30,8 @@ const COT_DS: CotDanhSach<KhachRow>[] = [
     o: (c) => <Link href={href(c)} prefetch={false} className="min-w-0 truncate font-medium hover:underline">{c.name || c.customer_code}</Link>,
   },
   { id: 'ma', ten: 'Mã KH', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (c) => c.customer_code },
-  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (c) => c.phone || '—' },
-  { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (c) => c.province || '—' },
+  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (c) => c.phone || null },
+  { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (c) => c.province || null },
 ]
 
 /** Danh sách khách Sales — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
@@ -63,9 +63,9 @@ export function BangKhachSales(p: {
         id === 'ma' ? (
           <Link href={href(c)} prefetch={false} className="font-mono hover:underline">{c.customer_code}</Link>
         ) : id === 'ten' ? (
-          <Link href={href(c)} prefetch={false} className="font-medium hover:underline">{c.name || '—'}</Link>
-        ) : id === 'phone' ? c.phone || '—'
-        : id === 'tinh' ? c.province || '—'
+          <Link href={href(c)} prefetch={false} className="font-medium hover:underline">{c.name}</Link>
+        ) : id === 'phone' ? c.phone || null
+        : id === 'tinh' ? c.province || null
         : id === 'don' ? (c.total_orders ?? 0)
         : hienNgay(c.last_order_date, ngay(id))
       }

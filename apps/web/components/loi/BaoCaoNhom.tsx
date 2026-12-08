@@ -91,7 +91,7 @@ export function TheoNhom({ ca, n, s, href }: { ca: CaBaoCao[]; n: string | null;
                 <TableCell><LinkTicket ma={c.ticket_code} /></TableCell>
                 <TableCell className="tabular-nums">{ngayVN(c.ngay_bao)}</TableCell>
                 <TableCell>{c.loi_ten}</TableCell>
-                <TableCell className="font-mono text-xs">{c.may ?? '—'}</TableCell>
+                <TableCell className="font-mono text-xs">{c.may}</TableCell>
                 <TableCell><ChipTT st={c.state} /></TableCell>
               </TableRow>))}
             </TableBody></Table>
@@ -121,7 +121,7 @@ export function TheoMay({ ca, dangChay, m, mn, href }: { ca: CaBaoCao[]; dangCha
             <TableBody>{rows.map((r) => (
               <TableRow key={r.sku} className={`${m === r.sku ? 'bg-accent' : ''}`}>
                 <TableCell><Link href={href({ m: r.sku, mn: null })} prefetch={false} className="font-semibold text-foreground underline">{r.sku}</Link></TableCell>
-                <TableCell phai className="tabular-nums">{r.dangChay || '—'}</TableCell>
+                <TableCell phai className="tabular-nums">{r.dangChay || null}</TableCell>
                 <TableCell phai className="tabular-nums">{r.mayLoi}</TableCell>
                 <TableCell phai className="tabular-nums">{r.tyLe == null ? '—' : `${Math.round(r.tyLe * 100)}%`}</TableCell>
                 <TableCell className="w-28">{r.tyLe != null && <Vach phan={r.tyLe / maxTl} lop="bg-teal-500" />}</TableCell>

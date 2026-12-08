@@ -14,6 +14,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCopy } from '@/components/ui/inline-copy'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { cotBangTu, cotDanhSachTu, giaTri, truong, type TruongMan, type VeO } from '@/components/ui/truong-man'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
@@ -107,9 +108,11 @@ function MenuMay({ m, mo }: { m: Machine; mo: (m: Machine) => void }) {
 const O: Partial<Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNode; title?: string }>> = {
   serial: (m) => ({
     o: (
-      <Link href={duongDanMay(m)} prefetch={false} className="tabular-nums hover:underline">
-        {m.serial}
-      </Link>
+      <InlineCopy nhan="serial" value={m.serial}>
+        <Link href={duongDanMay(m)} prefetch={false} className="tabular-nums hover:underline">
+          {m.serial}
+        </Link>
+      </InlineCopy>
     ),
     title: m.serial,
   }),
@@ -121,17 +124,13 @@ const O: Partial<Record<string, (m: Machine, kieuNgay: KieuNgay) => { o: ReactNo
       <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">
         {m.customer_name}
       </Link>
-    ) : (
-      '—'
-    ),
+    ) : null,
     title: m.customer_name ?? undefined,
   }),
   primary_phone: (m) => ({
     o: m.primary_phone ? (
       <span className="tabular-nums">{m.primary_phone}</span>
-    ) : (
-      <span className="text-(--color-text-warning)" aria-label="Chưa có số điện thoại">—</span>
-    ),
+    ) : null,
   }),
   install_date: (m, k) => ({ o: <span className="tabular-nums">{hienNgay(m.install_date, k)}</span> }),
 }
@@ -314,7 +313,7 @@ export function BangMay({
                 <TableRow key={m.serial} chon={khoaDaChon.has(m.serial)} menu={<MenuMay m={m} mo={moMay} />} tenMenu={`Thao tác ${m.serial}`}>
                   <OChonDong khoa={m.serial} moTa={`máy ${m.serial}`} />
                   {cotBang.hien.map((cot, i) => {
-                    const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(truong(SO_MAY, cot.id), m) ?? '—' }
+                    const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(truong(SO_MAY, cot.id), m) }
                     return (
                       <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
                         {o}

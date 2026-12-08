@@ -85,7 +85,7 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
                 luc: <span className="text-muted-foreground">{ngayVN(d.luc)}</span>,
                 hanh_dong: <Badge variant="soft" color={MAU_HANH_DONG[d.hanh_dong] ?? 'secondary'}>{nhanHanhDong(d.hanh_dong)}</Badge>,
                 nguon: nhanNguon(d.nguon),
-                nguoi: <span title={d.nguoi ?? ''}>{(d.nguoi ?? '').split('@')[0] || '—'}</span>,
+                nguoi: <span title={d.nguoi ?? ''}>{(d.nguoi ?? '').split('@')[0]}</span>,
                 dong: (
                   <>
                     <div className="flex flex-wrap items-center gap-x-2">
@@ -100,7 +100,7 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
                     )}
                   </>
                 ),
-                doi: doi.length ? <ul className="space-y-0.5 text-xs">{doi.map((x, i) => <li key={i}>{x}</li>)}</ul> : <span className="text-muted-foreground">—</span>,
+                doi: doi.length ? <ul className="space-y-0.5 text-xs">{doi.map((x, i) => <li key={i}>{x}</li>)}</ul> : null,
                 ly_do: <span className="text-xs text-muted-foreground">{d.ly_do && d.ly_do !== d.hanh_dong ? d.ly_do : ''}</span>,
               },
             }

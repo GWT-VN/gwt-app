@@ -74,11 +74,11 @@ export default function RankingTable({
                         <small className="ads-sub-num">{money(costPerNewMessage(v.latest)!)}/mess</small>
                       </>
                     ) : (
-                      <span className="ads-muted">—</span>
+                      null
                     )}
                   </TableCell>
-                  <TableCell phai>{v.latest!.sdt ?? <span className="ads-muted">—</span>}</TableCell>
-                  <TableCell phai>{perSdt != null ? money(perSdt) : <span className="ads-muted">—</span>}</TableCell>
+                  <TableCell phai>{v.latest!.sdt ?? null}</TableCell>
+                  <TableCell phai>{perSdt != null ? money(perSdt) : null}</TableCell>
                   <TableCell phai>
                     {v.latest!.orders ? (
                       <>
@@ -86,7 +86,7 @@ export default function RankingTable({
                         <small className="ads-sub-num">{money(costPerOrder(v.latest)!)}/khách</small>
                       </>
                     ) : (
-                      <span className="ads-muted">—</span>
+                      null
                     )}
                   </TableCell>
                   <TableCell><DecisionBadge decision={v.decision} /></TableCell>

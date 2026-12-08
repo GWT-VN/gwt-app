@@ -16,8 +16,10 @@ import { docThongTinLap } from '@/app/may/huy-lap-actions'
 import { QuanLyLap } from '@/components/bh/QuanLyLap'
 import { docAnToan } from '@/lib/loi/anToan'
 import { ManV2 } from '@/components/khung/ManV2'
+import { differenceInMonths, parseISO } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Meter } from '@/components/ui/meter'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { PageHeader } from '@/components/ui/page-header'
 
@@ -48,9 +50,9 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
   // (Để JSX trong mảng thì eslint react/jsx-key báo lỗi, dù ở đây không cần key.)
   const rows: { label: string; value: React.ReactNode; mono?: boolean }[] = [
     { label: 'Serial', value: m.serial, mono: true },
-    { label: 'Máy', value: m.product_name ?? '—' },
-    { label: 'Mã nội bộ', value: m.internal_code ?? '—', mono: true },
-    { label: 'Nhóm', value: m.category_l2 ?? '—' },
+    { label: 'Máy', value: m.product_name },
+    { label: 'Mã nội bộ', value: m.internal_code, mono: true },
+    { label: 'Nhóm', value: m.category_l2 },
     {
       label: 'Ngày bắt đầu BH',
       value: (
@@ -71,6 +73,9 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
     { label: 'Hết BH linh kiện', value: vnDate(m.warranty_core_end) },
     ...(m.ghi_chu ? [{ label: 'Ghi chú', value: m.ghi_chu }] : []),
   ]
+  // Chỉ vẽ khi BH đang tính thật (đã kích hoạt + có chính sách) — cùng điều kiện với WarrantyBadge; "còn/hết" lấy cờ
+  // `con_han_may` của view (so CURRENT_DATE trên DB) để không lệch badge ngay ngày hết hạn (server chạy UTC).
+  const bh = m.warranty_activated && m.co_chinh_sach_bh ? thoiHanBH(m.warranty_start ?? m.install_date, m.warranty_full_end, !!m.con_han_may) : null
 
   return (
     <ManV2>
@@ -109,10 +114,20 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
               {rows.map(({ label, value, mono }) => (
                 <div key={label} className="flex justify-between border-b border-border py-1.5">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className={`text-foreground text-right${mono ? ' tabular-nums text-xs' : ''}`}>{value}</dd>
+                  <dd className={`text-foreground text-right${mono ? ' tabular-nums text-xs' : ''}`}>{value || value === 0 ? value : <span className="text-muted-foreground">Chưa có</span>}</dd>
                 </div>
               ))}
             </dl>
+            {bh && (
+              <Meter
+                className="mt-4"
+                nhan="Thời hạn bảo hành máy"
+                value={bh.daQua}
+                max={bh.tong}
+                giaTri={bh.con > 0 ? `còn ${bh.con} tháng` : 'Hết bảo hành'}
+                color={bh.con <= 0 ? 'danger' : bh.con <= 3 ? 'warning' : undefined}
+              />
+            )}
           </section>
 
           <section className="bg-card rounded-(--radius-xl) border p-5">
@@ -160,9 +175,24 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
   )
 }
 
+/** Tháng BH máy đã qua / tổng / còn (tháng tròn, tính tới hôm nay). Thiếu một trong hai mốc → null (không vẽ Meter).
+ *  `conHan` = cờ `con_han_may` của DB — nguồn duy nhất cho "còn / hết" (khớp WarrantyBadge). */
+function thoiHanBH(batDau: string | null, hetHan: string | null, conHan: boolean) {
+  if (!batDau || !hetHan) return null
+  const dau = parseISO(batDau)
+  const cuoi = parseISO(hetHan)
+  const tong = differenceInMonths(cuoi, dau)
+  if (tong <= 0) return null
+  const homNay = new Date()
+  const daQua = Math.min(tong, Math.max(0, differenceInMonths(homNay, dau)))
+  // Còn < 1 tháng tròn nhưng chưa tới hạn → vẫn "còn 1 tháng", không báo hết sớm.
+  return { tong, daQua, con: conHan ? Math.max(1, tong - daQua) : 0 }
+}
+
 /** Trang gọn cho máy CHƯA lắp khách (đang ở kho: trưng bày/mkt/bảo trì…). Không có
  *  trong v_installed_base nên thiếu BH/khách; nhưng vẫn cần xem + đổi trạng thái và
  *  NHẤT LÀ nhật ký vòng đời (lịch sử trạng thái theo thời gian). */
+
 async function MayKhoView({ serial }: { serial: string }) {
   const kho = await mayKhoInfo(serial)
   if (!kho) notFound()
@@ -179,8 +209,8 @@ async function MayKhoView({ serial }: { serial: string }) {
   const nhanTT = (c: string | null) => (c ? mapTT.get(c)?.nhan ?? c : '—')
   const rows: { label: string; value: React.ReactNode; mono?: boolean }[] = [
     { label: 'Serial', value: kho.serial, mono: true },
-    { label: 'Tên nội bộ', value: kho.ten_noi_bo ?? '—' },
-    { label: 'Mã nội bộ', value: kho.ma_noi_bo ?? '—', mono: true },
+    { label: 'Tên nội bộ', value: kho.ten_noi_bo },
+    { label: 'Mã nội bộ', value: kho.ma_noi_bo, mono: true },
     { label: 'Trạng thái', value: nhanTT(kho.trang_thai) },
   ]
 
@@ -203,7 +233,7 @@ async function MayKhoView({ serial }: { serial: string }) {
               {rows.map(({ label, value, mono }) => (
                 <div key={label} className="flex justify-between border-b border-border py-1.5">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className={`text-foreground text-right${mono ? ' tabular-nums text-xs' : ''}`}>{value}</dd>
+                  <dd className={`text-foreground text-right${mono ? ' tabular-nums text-xs' : ''}`}>{value || value === 0 ? value : <span className="text-muted-foreground">Chưa có</span>}</dd>
                 </div>
               ))}
             </dl>

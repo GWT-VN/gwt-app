@@ -33,14 +33,14 @@ export default function HookLibraryView({ rows, tabRieng = [], coTab = false, qu
     { id: "loai", ten: "Loại", kieu: "sap", sap: (r) => kindLabel(r.kind), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => <Badge variant="soft" color="secondary">{kindLabel(r.kind)}</Badge> },
     { id: "phong_cach", ten: "Phong cách", kieu: "sap", rongToiDa: 200, sap: (r) => r.hook_style, chu: (r) => r.hook_style,
-      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => r.hook_style || "—" },
+      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => r.hook_style || null },
     { id: "nguon", ten: "Nguồn", kieu: "sap", rongToiDa: 200, sap: (r) => r.source_channel, chu: (r) => r.source_channel,
-      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => r.source_channel || "—" },
+      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => r.source_channel || null },
   ];
   const cotDs: CotDanhSach<HookItem>[] = [
     { id: "cau", ten: "Câu", rong: "minmax(0,2fr)", dienThoai: "tren", o: (r) => r.text },
     { id: "loai", ten: "Loại", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => kindLabel(r.kind) },
-    { id: "nguon", ten: "Nguồn", rong: "minmax(0,1fr)", dienThoai: "duoiPhai", o: (r) => r.source_channel || "—" },
+    { id: "nguon", ten: "Nguồn", rong: "minmax(0,1fr)", dienThoai: "duoiPhai", o: (r) => r.source_channel || null },
   ];
 
   return (

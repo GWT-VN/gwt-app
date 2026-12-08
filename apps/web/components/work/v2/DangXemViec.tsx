@@ -82,7 +82,7 @@ export const soNgayKhongDung = (v: ViecXem, bayGio = new Date()) =>
  */
 function ChuCapNhat({ v, kieu = KIEU_NGAY_MAC_DINH }: { v: ViecXem; kieu?: KieuNgay }) {
   const n = soNgayKhongDung(v)
-  if (n === null) return <span className="text-muted-foreground">—</span>
+  if (n === null) return null // ô trống không "—" (CEO 02/12, nhắc lại 03/12)
   return (
     <span className="truncate tabular-nums text-muted-foreground" title={mocThoiGian(v.touched_at)}>
       {n <= 1 ? mocThoiGian(v.touched_at) : hienNgay(v.touched_at, kieu)}
@@ -191,6 +191,7 @@ export function useOViec(nenTang: NenTang, moViec: (id: number) => void, rongNgu
           <OSuaNguoi
             ma={v.ref}
             truong="người chính"
+            them="người chính"
             value={gt}
             options={ns.options}
             mucDangChon={n && gt ? { gt, nhan: n.ten } : undefined}
@@ -208,8 +209,9 @@ export function useOViec(nenTang: NenTang, moViec: (id: number) => void, rongNgu
             gioMacDinh="17:00"
             value={hanO(v.due_at)}
             onLuu={(h) => luu(suaViec(v.id, h ? { due: hanLuu(h) } : { xoa_due: true }))}
-            // Trống → chữ "Thêm" mờ thay "—" (CEO 27/11): ô bảng tự nói là bấm để đặt hạn.
-            hien={() => (v.due_at ? <HanChu due={v.due_at} kieu={kieu} /> : <span className="text-(--color-text-tertiary)">Thêm</span>)}
+            // Trống → để trống, rê mới hiện "+ Thêm hạn" (CEO 02/12 — thay chữ "Thêm" thường trực 27/11; nhắc lại 03/12).
+            them="hạn"
+            hien={() => <HanChu due={v.due_at} kieu={kieu} />}
           />
         )
     }

@@ -40,6 +40,7 @@ export function CustomerActions({ customerCode }: { customerCode: string }) {
         tieuDe={`Xoá khách ${customerCode}?`}
         moTa="Không hoàn tác được."
         nutXacNhan="Xoá khách"
+        goDeXacNhan={customerCode}
         loi={err}
         onXacNhan={onDelete}
       />

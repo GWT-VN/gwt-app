@@ -84,17 +84,17 @@ const O: Record<string, (r: MaintenanceDue, kieuNgay: KieuNgay) => { o: ReactNod
   customer_name: (r) => ({
     o: (
       <span className="inline-flex min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{r.customer_name ?? '—'}</span>
+        <span className="truncate font-medium">{r.customer_name}</span>
         {r.chua_khop_khach && <Badge variant="soft" color="warning">Chưa khớp khách</Badge>}
       </span>
     ),
     title: r.customer_name ?? undefined,
   }),
-  primary_phone: (r) => ({ o: r.primary_phone ? <span className="tabular-nums">{r.primary_phone}</span> : '—' }),
-  section: (r) => ({ o: r.section ?? '—', title: r.section ?? undefined }),
-  bo_may: (r) => ({ o: r.bo_may ?? '—', title: r.bo_may ?? undefined }),
-  loai_goi: (r) => ({ o: r.loai_goi ?? '—', title: r.loai_goi ?? undefined }),
-  lan: (r) => ({ o: <span className="tabular-nums">{r.lan_thu ?? '—'}{r.tong_lan ? `/${r.tong_lan}` : ''}</span> }),
+  primary_phone: (r) => ({ o: r.primary_phone ? <span className="tabular-nums">{r.primary_phone}</span> : null }),
+  section: (r) => ({ o: r.section, title: r.section ?? undefined }),
+  bo_may: (r) => ({ o: r.bo_may, title: r.bo_may ?? undefined }),
+  loai_goi: (r) => ({ o: r.loai_goi, title: r.loai_goi ?? undefined }),
+  lan: (r) => ({ o: <span className="tabular-nums">{r.lan_thu}{r.tong_lan ? `/${r.tong_lan}` : ''}</span> }),
   tinh_trang: (r) => ({ o: <TinhTrangBadge tt={r.tinh_trang} /> }),
   due_date: (r, k) => ({ o: <span className="tabular-nums">{hienNgay(r.due_date, k)}</span> }),
   nuoc: (r) => ({
@@ -105,7 +105,7 @@ const O: Record<string, (r: MaintenanceDue, kieuNgay: KieuNgay) => { o: ReactNod
 
 /** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F; nút "Đã bảo trì" giữ trên điện thoại (thao tác chính của màn). */
 const COT_DS: CotDanhSach<MaintenanceDue>[] = [
-  { id: 'ten', ten: 'Khách', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (r) => <span className="min-w-0 truncate font-medium">{r.customer_name ?? r.section ?? '—'}</span> },
+  { id: 'ten', ten: 'Khách', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (r) => <span className="min-w-0 truncate font-medium">{r.customer_name ?? r.section}</span> },
   { id: 'ghi', ten: 'Ghi', rong: 'auto', dienThoai: 'trenPhai', o: (r) => <BaoTriDoneButton visitId={r.visit_id} completedAt={r.completed_at} doNuoc={r.do_nuoc} /> },
   { id: 'han', ten: 'Đến hạn', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (r) => hienNgay(r.due_date) },
   { id: 'tt', ten: 'Tình trạng', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (r) => <TinhTrangBadge tt={r.tinh_trang} /> },

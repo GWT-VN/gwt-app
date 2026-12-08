@@ -11,7 +11,7 @@ import { TenMo, CprPill, DecisionBadge, OffBadge } from "./shared";
 
 function sdtTotal(periods: (PeriodStat | null)[]) {
   const t = periods.reduce((s, p) => s + (p?.sdt ?? 0), 0);
-  return t > 0 ? <span className="sdt-val">{t}</span> : <span className="ads-muted">—</span>;
+  return t > 0 ? <span className="sdt-val">{t}</span> : null;
 }
 
 export default function TrendTable({

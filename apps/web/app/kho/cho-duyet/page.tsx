@@ -81,7 +81,7 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
                 purpose: <span className="text-muted-foreground">{d.purpose ?? ''}</span>,
                 goi_y: d.suggest_code
                   ? <><span className="font-mono">{d.suggest_code}</span><div className="text-xs text-muted-foreground">{d.suggest_name ?? ''}</div></>
-                  : <span className="text-muted-foreground">—</span>,
+                  : null,
                 keeper: d.keeper ?? '',
                 ghi_luc: <span className="text-muted-foreground">{ngayVN(d.ghi_luc)}</span>,
                 tin: <LinkTin id={d.discord_msg_id} />,

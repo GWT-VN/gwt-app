@@ -20,9 +20,9 @@ test('các kiểu: đủ năm, ngày giờ (ngày thuần → như ngắn), tr�
   expect(hienNgay('2024-08-14T02:05:00Z', 'day-du')).toBe('14/08/2024')
   expect(hienNgay('2024-08-14T02:05:00Z', 'gio')).toBe('14/08/24 09:05')
   expect(hienNgay('2024-08-14', 'gio')).toBe('14/08/24')
-  expect(hienNgay(null)).toBe('—')
+  expect(hienNgay(null)).toBe('')
   expect(hienNgay('', 'ngan', { rong: '' })).toBe('')
-  expect(hienNgay('khong-phai-ngay')).toBe('—')
+  expect(hienNgay('khong-phai-ngay')).toBe('')
 })
 
 test('tương đối theo ngày lịch VN (không theo 24 giờ); quá 30 ngày → ngày ngắn', () => {

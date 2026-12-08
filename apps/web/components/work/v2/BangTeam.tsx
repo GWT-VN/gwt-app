@@ -14,7 +14,7 @@ import { KhungXemViec, useXemViec } from './KhungXemViec'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Plus } from '@phosphor-icons/react/ssr'
-import { boDau, KhungChon, OChonO, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
+import { boDau, KhungChon, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
 import { apLoc, canGiaTri, docTatCa, ghiDieuKien, TOI, type DieuKienLoc, type TruongDuLieu } from '@/bang/locTruong'
 import type { NenTang, ViecTeamRow } from '@/app/work/actions'
 import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
@@ -244,7 +244,6 @@ export function BangTeam({
       dienThoai: 'tren',
       o: (v) => (
         <>
-          <OChonO khoa={String(v.id)} moTa={`việc ${v.ref}`} />
           <NhanDau gon>{o(v, 'uu')}</NhanDau>
           <NutMoMa ma={v.ref} />
           <NutMoTen ten={v.title} />
@@ -315,9 +314,11 @@ export function BangTeam({
         moViec={moViec}
         lamMoi={lamMoi}
       />
-    ) : dangXem === 'gon' ? (
+    ) : dangXem === 'gon' || dangXem === 'tron' ? (
       <ListView
         aria-label="Bảng team"
+        tron={dangXem === 'tron'}
+        chon={{ moTa: (v) => `việc ${v.ref}`, nhan: 'việc' }}
         cot={cotDs}
         dong={dong}
         khoa={(v) => String(v.id)}

@@ -146,7 +146,7 @@ export function DuyetList({ items }: { items: YeuCauThayDoi[] }) {
                   {/* Với gop, ly_do đã hiện làm dòng tóm tắt chính ở trên — không lặp lại nhỏ xám bên dưới. */}
                   {y.ly_do && y.loai !== 'gop' && <div className="text-xs text-muted-foreground">{y.ly_do}</div>}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{y.nguoi_gui ?? '—'}</TableCell>
+                <TableCell className="text-muted-foreground">{y.nguoi_gui}</TableCell>
                 <TableCell className="text-muted-foreground">{hienNgay(y.created_at, 'gio')}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-2">

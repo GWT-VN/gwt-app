@@ -57,7 +57,7 @@ const TONE_VARS: Record<Tone, [string, string]> = {
 };
 
 export function CprPill({ cpr, benchmark }: { cpr: number | null; benchmark: number }) {
-  if (cpr == null) return <span className="ads-muted">—</span>;
+  if (cpr == null) return null;
   const [bg, ink] = TONE_VARS[toneOf(cpr, benchmark)];
   return (
     <span className="cpr-pill" style={{ background: bg, color: ink }}>

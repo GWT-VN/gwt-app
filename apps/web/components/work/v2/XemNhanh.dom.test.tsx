@@ -90,13 +90,16 @@ const oCua = (nhan: string) => screen.getByText(nhan, { selector: 'dt' }).nextEl
 
 beforeEach(() => vi.clearAllMocks())
 
-test('tải xong → đầu thẻ là mã, tiêu đề LỚN trên hàng tab (học Notion); không còn nút Đánh dấu xong ở chân (CEO 27/11); việc con mở được', async () => {
+test('tải xong → nhãn mã nhỏ trên tiêu đề LỚN trên hàng tab (học Notion); không còn nút Đánh dấu xong ở chân (CEO 27/11); việc con mở được', async () => {
   chiTiet.mockResolvedValue({ ok: true, duLieu: ct() })
   const p = ve()
   await daTai()
   expect(the().textContent).toContain('VIEC-7')
   const tieuDe = the().querySelector('[data-slot="xem-nhanh-tieu-de"]')!
   expect(tieuDe.textContent).toContain('Việc demo')
+  // Mã = nhãn nhỏ ngay TRÊN tiêu đề, không còn ở hàng thao tác đầu thẻ (CEO 07/12).
+  expect(tieuDe.querySelector('[data-slot="xem-nhanh-ma"]')?.textContent).toBe('VIEC-7')
+  expect(the().firstElementChild!.textContent).not.toContain('VIEC-7')
   // Tiêu đề đứng TRƯỚC hàng tab.
   expect(tieuDe.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   // Tiêu đề kiểu Notion: chữ chính là ô sửa (không nút bút). Gõ + Enter → lưu.

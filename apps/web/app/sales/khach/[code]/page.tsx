@@ -151,12 +151,12 @@ export default async function ChiTietKhachPage({
                       </TableCell>
                       <TableCell className="text-foreground">
                         <span className="inline-flex items-center gap-2">
-                          {p.product_name || '—'}
+                          {p.product_name}
                           {p.is_gift && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Tặng</span>}
                         </span>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{p.internal_code || '—'}</TableCell>
-                      <TableCell className="text-muted-foreground">{[p.category_l1, p.category_l2].filter(Boolean).join(' / ') || '—'}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{p.internal_code}</TableCell>
+                      <TableCell className="text-muted-foreground">{[p.category_l1, p.category_l2].filter(Boolean).join(' / ')}</TableCell>
                       <TableCell phai className="text-foreground">{fmtQty(p.quantity)}</TableCell>
                     </TableRow>
                   ))}

@@ -11,7 +11,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Plus } from '@phosphor-icons/react/ssr'
-import { KhungChon, OChonO, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
+import { KhungChon, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
 import { type NenTang, type ViecRow } from '@/app/work/actions'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
@@ -163,8 +163,6 @@ export function ViecCuaToi({
       dienThoai: 'tren',
       o: (v) => (
         <>
-          {/* Ô chọn dòng (ẩn chờ rê) — CEO 23/11: ô tick CHỈ để chọn, xong việc đi qua chip trạng thái / Xem nhanh. */}
-          <OChonO khoa={String(v.id)} moTa={`việc ${v.ref}`} />
           <NhanDau gon>{o(v, 'uu')}</NhanDau>
           <NutMoMa ma={v.ref} />
           <NutMoTen ten={v.title} />
@@ -246,12 +244,15 @@ export function ViecCuaToi({
             bat={dangXem !== 'kanban'}
             thamSo={{ tab, q: q || undefined, cot: cotUrl ?? undefined, chieu, hien: dong.map((v) => v.id).join(',') }}
           >
-            {dangXem === 'gon' ? (
+            {dangXem === 'gon' || dangXem === 'tron' ? (
               // Rỗng → chỉ EmptyState, không vẽ hàng tiêu đề cột trơ trọi bên dưới (CEO 25/11: "thừa").
               <>
                 {(!nhap && rong) || (
                 <ListView
                   aria-label="Việc của tôi"
+                  tron={dangXem === 'tron'}
+                  // Ô chọn = cột riêng của ListView (CEO 03/12, thẳng cột Bảng); CEO 23/11: ô tick CHỈ để chọn.
+                  chon={{ moTa: (v) => `việc ${v.ref}`, nhan: 'việc' }}
                   cot={cot}
                   dong={dong}
                   khoa={(v) => String(v.id)}

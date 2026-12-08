@@ -128,7 +128,7 @@ export function TheSo({ nhan, so, phu, mau = '' }: { nhan: string; so: number | 
 
 
 export function LinkMa({ ma, kho = 'NX' }: { ma: string | null; kho?: string }) {
-  if (!ma) return <span className="text-muted-foreground">—</span>
+  if (!ma) return null
   return <Link href={`/kho/ma/${encodeURIComponent(ma)}${kho !== 'NX' ? `?kho=${kho}` : ''}`} className="font-mono text-(--color-text-info) hover:underline">{ma}</Link>
 }
 

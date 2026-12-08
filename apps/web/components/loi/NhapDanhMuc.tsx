@@ -69,7 +69,7 @@ export function NhapDanhMuc() {
             <TableHeader><TableRow><TableHead scope="col">Mã</TableHead><TableHead scope="col">Tên chuẩn</TableHead><TableHead scope="col">Nhóm</TableHead><TableHead scope="col">Trạng thái</TableHead></TableRow></TableHeader>
             <TableBody>
               {tomTat.mau.map((m) => (
-                <TableRow key={m.code}><TableCell className="font-mono">{m.code}</TableCell><TableCell>{m.ten}</TableCell><TableCell>{m.nhom ?? '—'}</TableCell><TableCell>{NHAN_TRANG_THAI[m.trang_thai]}</TableCell></TableRow>
+                <TableRow key={m.code}><TableCell className="font-mono">{m.code}</TableCell><TableCell>{m.ten}</TableCell><TableCell>{m.nhom}</TableCell><TableCell>{NHAN_TRANG_THAI[m.trang_thai]}</TableCell></TableRow>
               ))}
             </TableBody>
           </Table>

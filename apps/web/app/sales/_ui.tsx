@@ -17,12 +17,12 @@ export function SalesScreen({ className, ...props }: ComponentProps<'main'>) {
 const vnd = new Intl.NumberFormat('vi-VN')
 
 export function fmtVnd(n: number | null | undefined): string {
-  if (n == null || Number.isNaN(Number(n))) return '—'
+  if (n == null || Number.isNaN(Number(n))) return ''
   return vnd.format(Math.round(Number(n))) + ' ₫'
 }
 
 export function fmtQty(n: number | null | undefined): string {
-  if (n == null || Number.isNaN(Number(n))) return '—'
+  if (n == null || Number.isNaN(Number(n))) return ''
   return vnd.format(Number(n))
 }
 
@@ -45,13 +45,14 @@ const TAB = {
 } as const
 
 export function TabBadge({ tab }: { tab: string | null }) {
-  const t = tab && Object.hasOwn(TAB, tab) ? TAB[tab as keyof typeof TAB] : null
-  return <Badge variant="soft" color={t?.mau ?? 'secondary'}>{t?.nhan ?? (tab || '—')}</Badge>
+  if (!tab) return null
+  const t = Object.hasOwn(TAB, tab) ? TAB[tab as keyof typeof TAB] : null
+  return <Badge variant="soft" color={t?.mau ?? 'secondary'}>{t?.nhan ?? tab}</Badge>
 }
 
 /** Badge trạng thái chung: tô màu theo từ khoá, không cần bảng cứng. */
 export function StatusBadge({ value }: { value: string | null }) {
-  if (!value) return <span className="text-muted-foreground">—</span>
+  if (!value) return null
   const v = value.toLowerCase()
   let mau: ComponentProps<typeof Badge>['color'] = 'secondary'
   if (/(đã thu|đủ|hoàn thành|xong|đã giao|done|active|kích hoạt)/.test(v)) mau = 'success'
@@ -61,5 +62,5 @@ export function StatusBadge({ value }: { value: string | null }) {
 }
 
 export function Field({ label, value }: { label: string; value: ReactNode }) {
-  return <PropertyRow nhan={label} trong="—">{value}</PropertyRow>
+  return <PropertyRow nhan={label}>{value}</PropertyRow>
 }

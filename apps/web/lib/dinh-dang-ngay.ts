@@ -52,13 +52,13 @@ function cachNgay(a: Phan, bayGio: Date): number {
 
 /**
  * Hiện ngày theo `kieu` (mặc định dd/MM; KHÁC năm hiện tại thì dd/MM/yy để không nhầm năm — như Gmail). Trống / không
- * đọc được → `rong` ('—').
+ * đọc được → `rong` ('' — CEO 03/12: ô trống để trống, không "—").
  * 'gio' với ngày thuần (không có giờ) → như 'ngan'. 'tuong-doi' quá 30 ngày → như 'ngan' (con số tương đối xa vô nghĩa).
  */
 export function hienNgay(
   v: string | Date | null | undefined,
   kieu: KieuNgay = KIEU_NGAY_MAC_DINH,
-  { rong = '—', bayGio = new Date() }: { rong?: string; bayGio?: Date } = {},
+  { rong = '', bayGio = new Date() }: { rong?: string; bayGio?: Date } = {},
 ): string {
   if (v == null || v === '') return rong
   const x = tach(v)

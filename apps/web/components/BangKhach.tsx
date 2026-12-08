@@ -13,6 +13,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCopy } from '@/components/ui/inline-copy'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
@@ -21,20 +22,38 @@ import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { OTrong } from '@/components/ui/o-trong'
+import { OSuaChon, OSuaChu } from '@/components/ui/inline-edit'
+import { TINH_VN } from '@/lib/tinh'
+import { thongBao } from '@/components/ui/sonner'
+import { suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
+import { OLoaiKhach } from '@/components/khach/LoaiKhach'
+
+const TINH_OPT = TINH_VN.map((t) => ({ gt: t, nhan: t }))
+
+/** Chữ "Thêm …" của ô trống theo cột (CEO 02/12 — ô trống không "—", rê hiện "+ Thêm <loại>"). */
+const NHAN_THEM: Record<string, string> = {
+  trang_thai: 'trạng thái', ma_kh: 'mã KH', primary_phone: 'SĐT', address: 'địa chỉ', province: 'tỉnh/TP',
+  customer_code: 'mã Sales', source: 'nguồn', notes: 'ghi chú',
+}
 
 type Khach = {
   id: string; full_name: string; primary_phone: string | null; address: string | null
   province: string | null; source: string | null; notes: string | null; machines: number
   ma_kh: string | null; customer_code: string | null
+  /** Cột ảo "Trạng thái" = loại khách + lượt bán, suy y trang chi tiết (`OLoaiKhach`); không đọc giá trị riêng. */
+  trang_thai?: never
 }
 
 const COT: (CotBang & { id: Exclude<keyof Khach, 'id'> })[] = [
   { id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
-  { id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
+  // CEO 02/12: Mã KH + Máy "thừa" ở bảng → ẩn mặc định (vẫn bật lại được ở Hiển thị), thay bằng Trạng thái bán hàng.
+  { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', toiThieu: 120, rongToiDa: 280 },
+  { id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', anMacDinh: true, toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', batBuoc: true, toiThieu: 112 },
   { id: 'address', ten: 'Địa chỉ', kieu: 'thuong', toiThieu: 124, rongToiDa: 320 },
   { id: 'province', ten: 'Tỉnh/TP', kieu: 'sap', toiThieu: 92, nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' } },
-  { id: 'machines', ten: 'Máy', kieu: 'thuong' },
+  { id: 'machines', ten: 'Máy', kieu: 'thuong', anMacDinh: true },
   { id: 'customer_code', ten: 'Mã Sales', kieu: 'thuong', anMacDinh: true },
   { id: 'source', ten: 'Nguồn', kieu: 'thuong', anMacDinh: true, rongToiDa: 180 },
   { id: 'notes', ten: 'Ghi chú', kieu: 'thuong', anMacDinh: true, rongToiDa: 320 },
@@ -80,8 +99,8 @@ const COT_DS: CotDanhSach<Khach>[] = [
       </Link>
     ),
   },
-  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => k.primary_phone ?? '—' },
-  { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (k) => k.province ?? '—' },
+  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => k.primary_phone },
+  { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (k) => k.province },
 ]
 
 /** Danh sách khách CSKH — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
@@ -166,6 +185,16 @@ export function BangKhach({
 
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_KHACH.find((x) => x.id === id)!.kieu) })
   const moKhach = (k: Khach) => router.push(`/khach/${k.id}`)
+  /** Lưu ô trống gõ / chọn tại chỗ. Chưa áp (chờ quản lý duyệt) → ô về trống (AbortError) + báo riêng thay câu "đã lưu". */
+  const luuTruong = async (k: Khach, truong: 'primary_phone' | 'address' | 'province' | 'notes', v: string) => {
+    const r = truong === 'primary_phone' ? await suaSdtChinh(k.id, v) : await suaTruongKhach(k.id, truong, v)
+    if (!r.ok) throw new Error(r.error)
+    if ('applied' in r && r.applied === false) {
+      thongBao.xong(`${k.full_name ?? 'Khách'}: đã gửi ${NHAN_THEM[truong]} — chờ quản lý duyệt`)
+      throw new DOMException('cho-duyet', 'AbortError')
+    }
+    router.refresh()
+  }
   const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
 
   return (
@@ -264,15 +293,50 @@ export function BangKhach({
                   <OChonDong khoa={khach.id} moTa={`khách ${khach.full_name}`} />
                   {cotBang.hien.map((cot, i) => {
                     const giaTri = khach[THEO_ID.get(cot.id)!.id]
+                    // Ô trống: cả ô bấm được (OTrong phủ kín → ô cần `relative`). Trạng thái → menu chọn ngay; cột khác → mở
+                    // trang khách để sửa (bảng chưa có ô sửa tại chỗ cho các cột này).
+                    const trong = cot.id !== 'full_name' && (giaTri == null || giaTri === '')
                     return (
-                      <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={giaTri?.toString()}>
+                      <TableCell
+                        key={cot.id}
+                        cot={cot.id}
+                        phai={cot.phai}
+                        ghim={laGhim(cot, i)}
+                        title={trong ? undefined : giaTri?.toString()}
+                        className={trong || cot.id === 'trang_thai' ? 'relative' : undefined}
+                      >
                         {cot.id === 'full_name' ? (
                           <Link href={`/khach/${khach.id}`} prefetch={false} className="font-medium hover:underline">
                             {khach.full_name}
                           </Link>
-                        ) : cot.id === 'primary_phone' && giaTri == null ? (
-                          <span className="text-(--color-text-warning)" aria-label="Chưa có số điện thoại">—</span>
-                        ) : giaTri ?? '—'}
+                        ) : cot.id === 'trang_thai' ? (
+                          <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
+                        ) : trong && cot.id === 'province' ? (
+                          // Tỉnh/TP = chọn trong danh mục (CEO 02/12 "tỉnh thành là cho chọn dropdown"), > 10 mục → có ô tìm.
+                          <OSuaChon
+                            ma={khach.full_name ?? khach.id}
+                            truong="tỉnh/TP"
+                            value={null}
+                            options={TINH_OPT}
+                            them={NHAN_THEM.province}
+                            onLuu={(v) => luuTruong(khach, 'province', v ?? '')}
+                          />
+                        ) : trong && (cot.id === 'primary_phone' || cot.id === 'address' || cot.id === 'notes') ? (
+                          <OSuaChu
+                            ma={khach.full_name ?? khach.id}
+                            truong={NHAN_THEM[cot.id]}
+                            value=""
+                            them={NHAN_THEM[cot.id]}
+                            onLuu={(v) => luuTruong(khach, cot.id as 'primary_phone' | 'address' | 'notes', v)}
+                          />
+                        ) : trong ? (
+                          // Cột không sửa tại chỗ được (mã KH, mã Sales, nguồn) → mở trang khách.
+                          <OTrong nhan={NHAN_THEM[cot.id] ?? cot.ten.toLocaleLowerCase('vi')} onClick={() => moKhach(khach)} />
+                        ) : cot.id === 'primary_phone' ? (
+                          <InlineCopy nhan="SĐT">{String(giaTri)}</InlineCopy>
+                        ) : (
+                          giaTri
+                        )}
                       </TableCell>
                     )
                   })}

@@ -15,6 +15,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCopy } from '@/components/ui/inline-copy'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
@@ -82,17 +83,13 @@ const O: Record<string, (r: CoreDue, kieuNgay: KieuNgay) => { o: ReactNode; titl
       <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">
         {r.customer_name}
       </Link>
-    ) : (
-      '—'
-    ),
+    ) : null,
     title: r.customer_name ?? undefined,
   }),
   primary_phone: (r) => ({
     o: r.primary_phone ? (
-      <span className="tabular-nums">{r.primary_phone}</span>
-    ) : (
-      <span className="text-(--color-text-warning)" aria-label="Chưa có số điện thoại">—</span>
-    ),
+      <InlineCopy nhan="SĐT" className="tabular-nums">{r.primary_phone}</InlineCopy>
+    ) : null,
   }),
   serial: (r) => ({
     o: (
@@ -113,7 +110,7 @@ const O: Record<string, (r: CoreDue, kieuNgay: KieuNgay) => { o: ReactNode; titl
     ),
     title: [r.filter_code, r.filter_name].filter(Boolean).join(' · '),
   }),
-  chu_ky: (r) => ({ o: r.chu_ky_raw ?? '—', title: r.chu_ky_raw ?? undefined }),
+  chu_ky: (r) => ({ o: r.chu_ky_raw, title: r.chu_ky_raw ?? undefined }),
   moc_tinh: (r, k) => ({ o: <span className="tabular-nums">{hienNgay(r.moc_tinh, k)}</span> }),
   nguon_moc: (r) => ({ o: r.lan_thay_gan_nhat ? 'Lần thay gần nhất' : 'Ngày lắp (chưa có log thay)' }),
   tinh_trang: (r) => ({ o: <HanBadge tt={r.tinh_trang} ngay={r.con_bao_nhieu_ngay} /> }),

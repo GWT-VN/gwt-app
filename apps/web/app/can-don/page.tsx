@@ -56,7 +56,7 @@ export default async function CanDonPage() {
                     <div className="min-w-0">
                       <Link href={`/may/${encodeURIComponent(b.ma_bo)}`} prefetch={false} className="tabular-nums text-xs text-foreground underline">{b.ma_bo}</Link>
                       <span className="text-muted-foreground text-xs"> · {b.combo}</span>
-                      <div className="text-xs text-muted-foreground truncate">{b.customer_name ?? '—'}</div>
+                      <div className="text-xs text-muted-foreground truncate">{b.customer_name}</div>
                     </div>
                     <span className="rounded-full bg-(--color-background-danger-surface) text-(--color-text-danger) px-2 py-0.5 text-[11px] flex-none whitespace-nowrap">{b.so_con}/3 con</span>
                   </li>

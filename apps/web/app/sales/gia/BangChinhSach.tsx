@@ -249,7 +249,7 @@ export function BangChinhSach({
                         {cu ? h.hieu_luc_den
                             : <Badge variant="soft" color="success">đang áp</Badge>}
                       </TableCell>
-                      <TableCell className="text-xs">{h.boi ?? '—'}</TableCell>
+                      <TableCell className="text-xs">{h.boi}</TableCell>
                     </TableRow>
                   )
                 })}

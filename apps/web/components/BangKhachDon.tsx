@@ -13,7 +13,7 @@ type Khach = Customer & { machines: number }
 const href = (c: Khach) => `/khach/${c.id}`
 
 function Sdt({ c }: { c: Khach }) {
-  if (!c.needs_phone) return <span className="tabular-nums text-muted-foreground">{c.primary_phone ?? '—'}</span>
+  if (!c.needs_phone) return <span className="tabular-nums text-muted-foreground">{c.primary_phone}</span>
   return c.primary_phone
     ? <span className="tabular-nums text-(--color-text-warning)" title="Số sai định dạng — cần xin lại">{c.primary_phone} ⚠️</span>
     : <Badge variant="soft" color="danger">thiếu</Badge>
@@ -27,7 +27,7 @@ const COT: CotF<Khach>[] = [
   },
   {
     id: 'notes', ten: 'Ghi chú', kieu: 'thuong', rongToiDa: 320, title: (c) => c.notes,
-    o: (c) => (c.notes ? <span className="text-(--color-text-warning)">{c.notes}</span> : '—'),
+    o: (c) => (c.notes ? <span className="text-(--color-text-warning)">{c.notes}</span> : null),
   },
   { id: 'machines', ten: 'Máy', kieu: 'thuong', o: (c) => c.machines },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', batBuoc: true, o: (c) => <Sdt c={c} /> },
