@@ -14,6 +14,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/khach-hang',
   useSearchParams: () => new URLSearchParams(sp.v),
 }))
+// Tab panel đọc hồ sơ (server action) — ngoài phạm vi bảng.
+vi.mock('@/components/khach/TabXemNhanhKhach', () => ({ tabXemNhanhKhach: () => [{ gt: 'may', nhan: 'Máy', noiDung: null }] }))
 vi.mock('@/app/actions', () => ({
   luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(),
 }))
@@ -53,7 +55,14 @@ test('Khách hàng dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột
   const table = screen.getByRole('table', { name: 'Khách hàng' })
   expect(table.getAttribute('data-layout')).toBe('fixed')
   expect(within(table).getByRole('columnheader', { name: /Khách/ }).hasAttribute('data-ghim')).toBe(true)
-  expect(within(table).getByRole('link', { name: 'Khách mẫu' }).getAttribute('href')).toBe('/khach/demo')
+  // Bấm tên → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3), URL `xem`; trang đầy đủ qua ⤢.
+  fireEvent.click(within(table).getByRole('button', { name: 'Khách mẫu' }))
+  expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=demo'), { scroll: false })
+  const the = screen.getByRole('complementary', { name: 'Xem nhanh KH-MAU' })
+  expect(within(the).getByRole('link', { name: 'Mở toàn trang KH-MAU' }).getAttribute('href')).toBe('/khach/demo')
+  // Thuộc tính = cột bảng, bỏ cột đã ở tiêu đề (tên) / nhãn (mã KH).
+  expect(within(the).queryByText('Mã KH')).toBeNull()
+  expect(within(the).getByText('SĐT')).toBeTruthy()
 })
 
 test('tab cố định = bộ lọc chọn sẵn; không số đếm trên tab, bộ đếm duy nhất ở phân trang', async () => {
@@ -109,11 +118,12 @@ test('lọc ở nhãn cột: đang lọc Tỉnh/TP → tiêu đề thành chip; 
   }
 })
 
-test('chuột phải dòng khách → menu Mở chi tiết / Sao chép mã / Sao chép đường dẫn', async () => {
+test('chuột phải dòng khách → menu Mở chi tiết / Xem nhanh / Sao chép mã / Sao chép đường dẫn', async () => {
   mo()
-  const dong = screen.getByRole('link', { name: 'Khách mẫu' }).closest('tr')!
+  const dong = screen.getByRole('button', { name: 'Khách mẫu' }).closest('tr')!
   fireEvent.contextMenu(dong)
   expect(await screen.findByRole('menuitem', { name: 'Mở chi tiết' })).toBeTruthy()
+  expect(screen.getByRole('menuitem', { name: 'Xem nhanh' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép mã khách' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép đường dẫn' })).toBeTruthy()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mở chi tiết' }))

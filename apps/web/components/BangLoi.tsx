@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Copy, LinkSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { CoreDue, TabView } from '@/app/actions'
 import { SAP, TAB_LOI, TRUONG_LOI, TT_LOI } from '@/app/loi/truong-loi'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
@@ -25,6 +25,8 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 
 function HanBadge({ tt, ngay }: { tt: string; ngay: number | null }) {
@@ -57,12 +59,16 @@ const LOC_COT: Record<string, string> = { tinh_trang: 'tt', han_som: 'han' }
 const duongDanMay = (r: CoreDue) => `/may/${encodeURIComponent(r.serial)}`
 
 /** Menu chuột phải một dòng lõi (bảng + ListView): chi tiết = trang máy của dòng. */
-function MenuLoi({ r, mo }: { r: CoreDue; mo: (r: CoreDue) => void }) {
+function MenuLoi({ r, mo, xem }: { r: CoreDue; mo: (r: CoreDue) => void; xem: (r: CoreDue) => void }) {
   return (
     <>
       <ContextMenuItem onSelect={() => mo(r)}>
         <ArrowSquareOut aria-hidden="true" />
         Mở chi tiết máy
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => xem(r)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void saoChep(r.serial)}>
@@ -206,9 +212,22 @@ export function BangLoi({
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_LOI.find((x) => x.id === id)!.kieu) })
   const moMay = (r: CoreDue) => router.push(duongDanMay(r))
   const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
+  const xn = useXemNhanh(rows, (r) => khoaDong(r))
 
   return (
-    <>
+    <KhungXemNhanh
+      xn={xn}
+      cot={COT}
+      cotBang={cotBang}
+      ban={(r) => ({
+        ma: r.serial,
+        tieuDe: r.customer_name ?? r.serial,
+        o: (id) => O[id](r, cotBang.kieuNgay(id)).o,
+        boQua: ['serial'],
+        moTrang: duongDanMay(r),
+      })}
+    >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
       <DataViewToolbar
@@ -216,6 +235,8 @@ export function BangLoi({
         timKiem={<OTimKiem placeholder="Serial, khách, SĐT, mã lõi…" aria-label="Tìm lịch thay lõi" />}
         tabs={hangTab.tabs}
         dangXem="bang"
+        xemNhanh={xn.ban != null}
+        onXemNhanh={(bat) => xn.mo(bat && rows[0] ? khoaDong(rows[0]) : null)}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>
@@ -253,9 +274,10 @@ export function BangLoi({
             cot={COT_DS}
             dong={rows}
             khoa={khoaDong}
-            onMo={moMay}
+            onMo={(r) => xn.mo(khoaDong(r))}
+            dangMo={xn.xem}
             moKhi="ten"
-            menuDong={(r) => <MenuLoi r={r} mo={moMay} />}
+            menuDong={(r) => <MenuLoi r={r} mo={moMay} xem={(x) => xn.mo(khoaDong(x))} />}
           />
         )
       ) : (
@@ -298,14 +320,21 @@ export function BangLoi({
                 <TableRow
                   key={khoaDong(r)}
                   chon={khoaDaChon.has(khoaDong(r))}
-                  menu={<MenuLoi r={r} mo={moMay} />}
+                  menu={<MenuLoi r={r} mo={moMay} xem={(x) => xn.mo(khoaDong(x))} />}
                   tenMenu={`Thao tác lõi ${r.filter_code} · ${r.serial}`}
                 >
                   <OChonDong khoa={khoaDong(r)} moTa={`lõi ${r.filter_code} của máy ${r.serial}`} />
                   {cotBang.hien.map((cot, i) => {
                     const { o, title } = O[cot.id](r, cotBang.kieuNgay(cot.id))
                     return (
-                      <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
+                      <TableCell
+                        key={cot.id}
+                        cot={cot.id}
+                        phai={cot.phai}
+                        ghim={laGhim(cot, i)}
+                        title={title}
+                        onClickCapture={cot.chinh ? bamMoPanel(() => xn.mo(khoaDong(r))) : undefined}
+                      >
                         {o}
                       </TableCell>
                     )
@@ -331,6 +360,6 @@ export function BangLoi({
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng dòng (máy × lõi) khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="dòng lõi" />
       <Khe>{thanhDaChon}</Khe>
-    </>
+    </KhungXemNhanh>
   )
 }

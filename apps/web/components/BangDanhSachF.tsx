@@ -9,7 +9,7 @@
 // <CauHinhBangDs> và <Suspense> (component đọc useSearchParams).
 import { Fragment, useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Copy, LinkSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc, type KieuTruong } from '@/bang/locTruong'
@@ -18,7 +18,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -28,6 +28,9 @@ import type { KieuNgay } from '@/lib/dinh-dang-ngay'
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import type { TabXemNhanh } from '@/components/ui/xem-nhanh'
 
 /** Cột: khai báo `CotBang` + cách vẽ ô (`kieuNgay` của cột `ngay` để gọi `hienNgay(v, kieu)`) + `title` khi ô bị cắt. */
 export type CotF<T> = CotBang & {
@@ -40,7 +43,7 @@ export type TruongF = { id: string; ten: string; kieu: KieuTruong }
 export function BangDanhSachF<T>({
   tieuDe, nhan, timKiem, rows, khoa, moTa, cot, cotDs, hrefDong, tenMo = 'Mở chi tiết', maDong, tenMa = 'mã', tong, trang = 1,
   soTrang = 1, sapXep, choChon = false, tab, truong = [], locCot = {}, tuyChonLoc = {}, nutChinh, congCu, thanhDaChon, rong,
-  rongLoc, ghiChuLoc, lopDong, sauDong,
+  rongLoc, ghiChuLoc, lopDong, sauDong, xemNhanh = {},
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "serial", "khách"… (bộ đếm, ô chọn, xác nhận xoá tab). */
@@ -89,6 +92,12 @@ export function BangDanhSachF<T>({
   lopDong?: (r: T) => string | undefined
   /** Dòng phụ ngay dưới dòng (form sửa tại chỗ, lỗi) — `soCot` để colSpan. */
   sauDong?: (r: T, soCot: number) => ReactNode
+  /**
+   * Panel Xem nhanh (khuôn 08/12 A3/B): bấm ô CHÍNH (hoặc tên ở ListView) mở thẻ ngay trên bảng — nhãn = `maDong`, tiêu đề =
+   * cột chính, thuộc tính = các cột còn lại theo thứ tự đang xem, ⤢ = `hrefDong`. `boQua` = cột đã ở nhãn (vd cột mã);
+   * `tab` = nội dung liên quan của bản ghi. `false` = màn không có panel.
+   */
+  xemNhanh?: { boQua?: string[]; tab?: (r: T) => { macDinh: string; ds: TabXemNhanh[] } } | false
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -139,6 +148,12 @@ export function BangDanhSachF<T>({
     doiUrl({ cot: sap?.cot ?? null, chieu: sap ? (sap.tang ? 'asc' : 'desc') : null })
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, truong.find((x) => x.id === id)!.kieu) })
 
+  const xn = useXemNhanh(rows, khoa)
+  const coXem = xemNhanh !== false
+  const chinh = cot.find((c) => c.chinh)
+  const ban = coXem ? xn.ban : null
+  const tenNhan = nhan.charAt(0).toLocaleUpperCase('vi') + nhan.slice(1)
+
   const soCot = cotBang.hien.length + (choChon ? 1 : 0) + 1
   const hep = !!cotDs && rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU
   const dangLoc = !!q || dk.length > 0
@@ -148,18 +163,22 @@ export function BangDanhSachF<T>({
   const menuDong = (r: T) => {
     const h = hrefDong?.(r)
     const m = maDong?.(r)
-    if (!h && !m) return null
+    if (!h && !m && !coXem) return null
     return (
       <>
         {h && (
-          <>
-            <ContextMenuItem onSelect={() => router.push(h)}>
-              <ArrowSquareOut aria-hidden="true" />
-              {tenMo}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
+          <ContextMenuItem onSelect={() => router.push(h)}>
+            <ArrowSquareOut aria-hidden="true" />
+            {tenMo}
+          </ContextMenuItem>
         )}
+        {coXem && (
+          <ContextMenuItem onSelect={() => xn.mo(khoa(r))}>
+            <SidebarSimple aria-hidden="true" />
+            Xem nhanh
+          </ContextMenuItem>
+        )}
+        {(h || coXem) && (m || h) && <ContextMenuSeparator />}
         {m && (
           <ContextMenuItem onSelect={() => void saoChep(m)}>
             <Copy aria-hidden="true" />
@@ -175,10 +194,23 @@ export function BangDanhSachF<T>({
       </>
     )
   }
-  const coMenu = !!hrefDong || !!maDong
+  const coMenu = !!hrefDong || !!maDong || coXem
 
   return (
-    <>
+    <KhungXemNhanh
+      xn={coXem ? xn : { ...xn, ban: null }}
+      cot={cot}
+      cotBang={cotBang}
+      ban={(r) => ({
+        // Mã trùng tiêu đề (vd serial vừa là mã vừa là cột chính) → nhãn = loại bản ghi, không lặp (khuôn B4).
+        ma: (maDong?.(r) && maDong(r) !== chinh?.title?.(r) && maDong(r)) || tenNhan,
+        tieuDe: chinh ? (chinh.title?.(r) ?? chinh.o(r, cotBang.kieuNgay(chinh.id))) : moTa(r),
+        o: (id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id)),
+        boQua: (xemNhanh && xemNhanh.boQua) || [],
+        moTrang: hrefDong?.(r) ?? undefined,
+        tab: xemNhanh ? xemNhanh.tab?.(r) : undefined,
+      })}
+    >
       {/* Đầu + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
         <DataViewToolbar
@@ -187,6 +219,7 @@ export function BangDanhSachF<T>({
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
           dangXem="bang"
+          {...(coXem ? { xemNhanh: ban != null, onXemNhanh: (bat: boolean) => xn.mo(bat && rows[0] ? khoa(rows[0]) : null) } : {})}
           loc={
             <>
               <Khe>{congCu}</Khe>
@@ -226,9 +259,11 @@ export function BangDanhSachF<T>({
                 dong={rows}
                 khoa={khoa}
                 onMo={(r) => {
+                  if (coXem) return xn.mo(khoa(r))
                   const h = hrefDong?.(r)
                   if (h) router.push(h)
                 }}
+                dangMo={coXem ? xn.xem : undefined}
                 moKhi="ten"
                 menuDong={coMenu ? menuDong : undefined}
               />
@@ -282,8 +317,22 @@ export function BangDanhSachF<T>({
                             {cotBang.hien.map((c, i) => {
                               const dinh = theoId.get(c.id)!
                               return (
-                                <TableCell key={c.id} cot={c.id} phai={c.phai} ghim={laGhim(c, i)} title={dinh.title?.(r) ?? undefined}>
-                                  {dinh.o(r, cotBang.kieuNgay(c.id))}
+                                <TableCell
+                                  key={c.id}
+                                  cot={c.id}
+                                  phai={c.phai}
+                                  ghim={laGhim(c, i)}
+                                  title={dinh.title?.(r) ?? undefined}
+                                  onClickCapture={coXem && c.chinh ? bamMoPanel(() => xn.mo(k)) : undefined}
+                                >
+                                  {/* Ô chính không có trang chi tiết → nút DS mở panel; có link → bấm chặn ở onClickCapture. */}
+                                  {coXem && c.chinh && !hrefDong?.(r) ? (
+                                    <NutMoTen className="block text-left" onClick={() => xn.mo(k)}>
+                                      {dinh.o(r, cotBang.kieuNgay(c.id))}
+                                    </NutMoTen>
+                                  ) : (
+                                    dinh.o(r, cotBang.kieuNgay(c.id))
+                                  )}
                                 </TableCell>
                               )
                             })}
@@ -304,6 +353,6 @@ export function BangDanhSachF<T>({
       {ghiChuLoc && <p role="note" className="mt-3 text-sm text-muted-foreground">{ghiChuLoc}</p>}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan={nhan} />
       <Khe>{thanhDaChon}</Khe>
-    </>
+    </KhungXemNhanh>
   )
 }

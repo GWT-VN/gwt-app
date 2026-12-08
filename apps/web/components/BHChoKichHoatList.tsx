@@ -90,7 +90,7 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
 
 const COT_SERIAL: CotF<MayChoSerial>[] = [
   {
-    id: 'serial', ten: 'Mã tạm', kieu: 'thuong', khoa: true, chinh: true,
+    id: 'serial', ten: 'Mã tạm', kieu: 'thuong', khoa: true, chinh: true, title: (m) => m.serial,
     o: (m) => <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="font-medium tabular-nums hover:underline">{m.serial}</Link>,
   },
   { id: 'internal_code', ten: 'Máy', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.internal_code}</span> },

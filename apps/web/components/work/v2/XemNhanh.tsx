@@ -69,6 +69,9 @@ import { cat, nguoi, nutThem } from '@/components/ui/inline-edit-styles'
 import { menuContent } from '@/components/ui/menu-styles'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { ThuocTinhCot, TuyChinhCot, type QuanLyCot } from '@/components/ui/thuoc-tinh-cot'
+import type { CotBang } from '@/components/ui/use-cot-bang'
+import { COT_VIEC } from './DangXemViec'
 import { Skeleton, VungDoc } from '@/components/ui/skeleton'
 import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
@@ -115,6 +118,13 @@ const PHAM_VI: Record<string, string> = { private: 'Chỉ mình tôi', team: 'C�
 // (người đang có vai đó vẫn thấy việc), chỉ không còn chỗ gán trên thẻ.
 const VAI_PHU = [{ v: 'doer', ten: 'Làm cùng', icon: <Users aria-hidden="true" /> }] as const
 const roi = (s: string) => s === 'done' || s === 'cancelled'
+/** Icon nhãn dòng thuộc tính theo cột bảng việc (cột bảng không mang icon). */
+const ICON_COT: Record<string, ReactNode> = {
+  tt: <CircleHalf aria-hidden="true" />,
+  uu: <Flag aria-hidden="true" />,
+  han: <CalendarBlank aria-hidden="true" />,
+  nguoi: <User aria-hidden="true" />,
+}
 
 const PHU = xemPhu
 /** Hàng chip trong ô PropertyList (liên kết): xuống dòng khi hẹp. */
@@ -159,7 +169,11 @@ type Ctx = {
   luu: (p: Promise<KQ<unknown>>) => Promise<void>
   sau: () => Promise<void>
   onMoViec: (id: number) => void
+  cot: CotXemViec
 }
+
+/** Cột bảng việc đang xem → dòng thuộc tính + "Tuỳ chỉnh" (khuôn 08/12 B4). Không có bảng (Tự sinh) → cột mặc định, không Tuỳ chỉnh. */
+export type CotXemViec = { ds: readonly CotBang[]; thuTu?: readonly string[]; an?: readonly string[]; quanLy?: QuanLyCot }
 
 /**
  * Tải chi tiết việc `taskId` và dựng `the` cho khung DS. `taskId` null → null (thẻ đóng). Đang tải / lỗi → thân thường
@@ -174,6 +188,7 @@ export function useTheViec({
   onDong,
   onMoViec,
   onDoi,
+  cot = { ds: COT_VIEC },
 }: {
   taskId: number | null
   /** Mã hiện ở đầu thẻ lúc đang tải (ref trong danh sách). */
@@ -186,6 +201,7 @@ export function useTheViec({
   onMoViec: (id: number) => void
   /** Sau mỗi lần ghi thành công (màn gọi `router.refresh()`). */
   onDoi: () => void
+  cot?: CotXemViec
 }): The | null {
   const [tai, setTai] = useState<{ id: number; kq: KQ<Ct> } | null>(null)
   useEffect(() => {
@@ -258,6 +274,7 @@ export function useTheViec({
     },
     sau,
     onMoViec,
+    cot,
   }
   return {
     ma: t.ref,
@@ -265,6 +282,7 @@ export function useTheViec({
     // Tiêu đề lớn trên hàng tab (CEO 27/11, học Notion) — thay dòng "Tiêu đề" trong Tổng quan.
     tieuDe: <TieuDe value={t.title} sua={c.sua} onLuu={(title) => c.chay(suaViec(t.id, { title }), 'sửa tiêu đề')} />,
     thuocTinh: <ThuocTinh key={t.id} c={c} />,
+    thaoTac: cot.quanLy && <TuyChinhCot cot={cot.ds} thuTu={cot.thuTu} an={cot.an} quanLyCot={cot.quanLy} />,
     tab: {
       value: tab,
       onDoi: (v) => onTab(v as TabViec),
@@ -324,20 +342,12 @@ function ThuocTinh({ c }: { c: Ctx }) {
     ...nenTang.teams.map((tm) => ({ gt: String(tm.id), chu: tm.name, nhan: <Badge variant="soft">{tm.name}</Badge> })),
   ]
 
-  return (
-    <div className="border-none border-current">
-      {chanMo.length > 0 && (
-        <Alert color="warning" role="note" className="mb-2">
-          <AlertTitle>{chanMo.length === 1 ? `Chờ ${chanMo[0].ref} xong trước` : `Chờ ${chanMo.length} việc xong trước`}</AlertTitle>
-          <AlertDescription>{chanMo.map((b) => b.title).join(' · ')} — chưa đánh dấu xong được việc này.</AlertDescription>
-        </Alert>
-      )}
-            <PropertyList>
-              <Truong icon={ic(CircleHalf)} nhan="Trạng thái">
-                <OSuaTrangThai ma={t.ref} value={{ tt: t.status }} muc={TT} onLuu={(g) => luu(doiTrangThai(t.id, g.tt))} />
-              </Truong>
-              <Truong icon={ic(Flag)} nhan="Ưu tiên">
-                {sua ? (
+  const o: Record<string, ReactNode> = {
+    tt: (
+      <OSuaTrangThai ma={t.ref} value={{ tt: t.status }} muc={TT} onLuu={(g) => luu(doiTrangThai(t.id, g.tt))} />
+    ),
+    uu: (
+      sua ? (
                   <OSuaNhan
                     ma={t.ref}
                     truong="ưu tiên"
@@ -347,10 +357,10 @@ function ThuocTinh({ c }: { c: Ctx }) {
                   />
                 ) : (
                   uu
-                )}
-              </Truong>
-              <Truong icon={ic(CalendarBlank)} nhan="Hạn">
-                {sua ? (
+                )
+    ),
+    han: (
+      sua ? (
                   <span className={cn(CUM, 'flex w-full')}>
                     <OSuaHan
                       ma={t.ref}
@@ -368,15 +378,18 @@ function ThuocTinh({ c }: { c: Ctx }) {
                   </span>
                 ) : (
                   t.due_at && <HanChu due={t.due_at} />
-                )}
-              </Truong>
-              <Truong icon={ic(User)} nhan="Người chính">
-                {sua ? (
+                )
+    ),
+    nguoi: (
+      sua ? (
                   <OSuaNguoi ma={t.ref} truong="người chính" value={chinh?.email ?? null} options={nguoiChon} onLuu={doiChinh} />
                 ) : (
                   chinh && <Nguoi ten={chinh.ten} />
-                )}
-              </Truong>
+                )
+    ),
+  }
+  const vaiPhu = (
+    <>
               {VAI_PHU.map(({ v, ten, icon }) => {
                 const ds = ct.assignees.filter((a) => a.role === v)
                 return (
@@ -410,6 +423,28 @@ function ThuocTinh({ c }: { c: Ctx }) {
                   </Truong>
                 )
               })}
+    </>
+  )
+
+  return (
+    <div className="border-none border-current">
+      {chanMo.length > 0 && (
+        <Alert color="warning" role="note" className="mb-2">
+          <AlertTitle>{chanMo.length === 1 ? `Chờ ${chanMo[0].ref} xong trước` : `Chờ ${chanMo.length} việc xong trước`}</AlertTitle>
+          <AlertDescription>{chanMo.map((b) => b.title).join(' · ')} — chưa đánh dấu xong được việc này.</AlertDescription>
+        </Alert>
+      )}
+            {/* Dòng = CỘT của bảng việc theo thứ tự đang xem (khuôn 08/12 B4): bỏ Việc (= tiêu đề), Mã (= nhãn), Cập nhật (chi tiết
+                chưa có lần đụng cuối). Vai phụ ngay sau Người; Team · Việc cha không phải cột → cuối nhóm đang hiện. */}
+            <ThuocTinhCot
+              cot={c.cot.ds.map((x) => ({ ...x, icon: ICON_COT[x.id] ?? x.icon }))}
+              thuTu={c.cot.thuTu}
+              an={c.cot.an}
+              boQua={['viec', 'ma', 'cn']}
+              o={(id) => o[id]}
+              sau={{ nguoi: vaiPhu }}
+              cuoi={
+                <>
               <Truong icon={ic(UsersThree)} nhan="Team">
                 {sua ? (
                   <OSuaNhan
@@ -432,7 +467,9 @@ function ThuocTinh({ c }: { c: Ctx }) {
                   </Button>
                 </Truong>
               )}
-            </PropertyList>
+                </>
+              }
+            />
       {/* Thay dòng "Quyền của bạn" của nhóm Hệ thống cũ (27/11): chỉ báo khi KHÔNG sửa được — vì sao các ô không bấm được. */}
       {!sua && (
         <p className="m-0 mt-2 flex items-center gap-1.5 border-none border-current text-[12px] leading-[18px] text-muted-foreground">

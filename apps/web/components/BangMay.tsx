@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Copy, LinkSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { Machine, TabView } from '@/app/actions'
 import { BH_MAY, TAB_MAY, TRUONG_MAY } from '@/app/may/truong-may'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
@@ -28,6 +28,8 @@ import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import { Khe } from '@/components/ui/khe'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
 /** Bảo hành — cùng nhánh WarrantyBadge (components/Badge.tsx), kiểu Badge DS soft. */
 function BaoHanhMay({ m }: { m: Machine }) {
@@ -84,12 +86,16 @@ const LOC_COT: Record<string, string> = { product_name: 'sp', install_date: 'lap
 const duongDanMay = (m: Machine) => `/may/${encodeURIComponent(m.serial)}`
 
 /** Menu chuột phải một máy (bảng + ListView). */
-function MenuMay({ m, mo }: { m: Machine; mo: (m: Machine) => void }) {
+function MenuMay({ m, mo, xem }: { m: Machine; mo: (m: Machine) => void; xem: (m: Machine) => void }) {
   return (
     <>
       <ContextMenuItem onSelect={() => mo(m)}>
         <ArrowSquareOut aria-hidden="true" />
         Mở chi tiết
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => xem(m)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void saoChep(m.serial)}>
@@ -223,9 +229,22 @@ export function BangMay({
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_MAY.find((x) => x.id === id)!.kieu) })
   const moMay = (m: Machine) => router.push(duongDanMay(m))
   const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
+  const xn = useXemNhanh(rows, (m) => m.serial)
 
   return (
-    <>
+    <KhungXemNhanh
+      xn={xn}
+      cot={COT}
+      cotBang={cotBang}
+      ban={(m) => ({
+        ma: m.serial,
+        tieuDe: truong(SO_MAY, 'product_name').hien(m) ?? m.serial,
+        o: (id) => (O[id]?.(m, cotBang.kieuNgay(id)) ?? { o: giaTri(truong(SO_MAY, id), m) }).o,
+        boQua: ['serial'],
+        moTrang: duongDanMay(m),
+      })}
+    >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
       <DataViewToolbar
@@ -233,6 +252,8 @@ export function BangMay({
         timKiem={<OTimKiem placeholder="Serial, tên khách, SĐT…" aria-label="Tìm máy" />}
         tabs={hangTab.tabs}
         dangXem="bang"
+        xemNhanh={xn.ban != null}
+        onXemNhanh={(bat) => xn.mo(bat && rows[0] ? rows[0].serial : null)}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>
@@ -269,9 +290,10 @@ export function BangMay({
             cot={COT_DS}
             dong={rows}
             khoa={(m) => m.serial}
-            onMo={moMay}
+            onMo={(m) => xn.mo(m.serial)}
+            dangMo={xn.xem}
             moKhi="ten"
-            menuDong={(m) => <MenuMay m={m} mo={moMay} />}
+            menuDong={(m) => <MenuMay m={m} mo={moMay} xem={(x) => xn.mo(x.serial)} />}
           />
         )
       ) : (
@@ -310,12 +332,19 @@ export function BangMay({
             </TableHeader>
             <TableBody>
               {rows.map((m) => (
-                <TableRow key={m.serial} chon={khoaDaChon.has(m.serial)} menu={<MenuMay m={m} mo={moMay} />} tenMenu={`Thao tác ${m.serial}`}>
+                <TableRow key={m.serial} chon={khoaDaChon.has(m.serial)} menu={<MenuMay m={m} mo={moMay} xem={(x) => xn.mo(x.serial)} />} tenMenu={`Thao tác ${m.serial}`}>
                   <OChonDong khoa={m.serial} moTa={`máy ${m.serial}`} />
                   {cotBang.hien.map((cot, i) => {
                     const { o, title } = O[cot.id]?.(m, cotBang.kieuNgay(cot.id)) ?? { o: giaTri(truong(SO_MAY, cot.id), m) }
                     return (
-                      <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
+                      <TableCell
+                        key={cot.id}
+                        cot={cot.id}
+                        phai={cot.phai}
+                        ghim={laGhim(cot, i)}
+                        title={title}
+                        onClickCapture={cot.chinh || cot.id === 'serial' ? bamMoPanel(() => xn.mo(m.serial)) : undefined}
+                      >
                         {o}
                       </TableCell>
                     )
@@ -341,6 +370,6 @@ export function BangMay({
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng máy khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="máy" />
       <Khe>{thanhDaChon}</Khe>
-    </>
+    </KhungXemNhanh>
   )
 }

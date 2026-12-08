@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { nhanChip, nhomTheoHan } from '@/lib/work'
 import { KhungXemViec, useXemViec } from './KhungXemViec'
+import { quanLyCotTu } from '@/components/ui/thuoc-tinh-cot'
 import { GOI_Y_THEM, NguoiChinh, taoNhanhViec, VAI, type GiaTriNhap } from './chung'
 import { BangViec, COT_VIEC, docSap, KanbanViec, MenuViec, NGHIA, soSanh, TEN_COT, useOViec, useViecNhap, type Sap } from './DangXemViec'
 import { KhungThaoTacViec, ThanhHangLoatViec } from './HangLoat'
@@ -192,7 +193,7 @@ export function ViecCuaToi({
   )
 
   return (
-    <KhungXemViec ds={dong} nenTang={nenTang}>
+    <KhungXemViec ds={dong} nenTang={nenTang} cot={{ ds: COT, thuTu: c.thuTu, an: c.an, quanLy: quanLyCotTu(COT, c) }}>
       <TrangDuLieu>
         <CauHinhBangDs
           giaoDien={{ ...O_TIM_PILL, ...CHON_BANG, ...(dangXem === 'bang' ? { phanTrang_khung: phanTrangLuoi } : {}) }}

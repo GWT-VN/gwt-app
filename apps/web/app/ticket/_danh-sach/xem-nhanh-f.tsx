@@ -14,11 +14,8 @@ import {
   User,
   Wrench,
   AddressBook,
-  CaretDown,
-  CaretUp,
-  SlidersHorizontal,
 } from '@phosphor-icons/react/ssr'
-import { useId, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { TRUOC } from '@/app/ticket/[code]/_prototype/ct-gon'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
@@ -28,11 +25,8 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { OSuaChon, OSuaNguoi } from '@/components/ui/inline-edit'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
-import { PropertyList, PropertyRow } from '@/components/ui/property-list'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { CotHienThi } from '@/components/ui/cot-hien-thi'
-import { cdKhung, xnNhanMa } from '@/components/ui/data-view-styles'
-import type { BenTha } from '@/components/ui/use-cot-bang'
+import { xnNhanMa } from '@/components/ui/data-view-styles'
+import { DongCot, ThuocTinhCot, TuyChinhCot, type QuanLyCot } from '@/components/ui/thuoc-tinh-cot'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import type { XemNhanh } from '@/components/ui/xem-nhanh'
 import { chuaLuu, laDemo, mayLoi, mucLoai, ngayNgan, tenKhach, type DuLieuTicket } from './chung'
@@ -61,44 +55,16 @@ export const TAB_XEM = ['tong', 'lan', 'nk', 'vt', 'khac'] as const
 export type TabXem = (typeof TAB_XEM)[number]
 
 
-/**
- * Một dòng trường: icon + nhãn mờ (cột trái) · giá trị; trống → "Chưa có" mờ (mặc định PropertyRow — CEO 27/11, đồng bộ với
- * Xem nhanh Việc 03/12; trước là "—"). Không lặp tên trường ở ô giá trị như Twenty: CEO
- * duyệt bỏ 26/11 ("Sửa luôn") — chữ mờ "Tên máy" nằm cạnh nhãn "Tên máy" trông như đã có dữ liệu.
- */
-function Truong({ icon, nhan, children }: { icon: ReactNode; nhan: string; children?: ReactNode }) {
-  return (
-    <PropertyRow
-      nhan={
-        <>
-          {icon}
-          {nhan}
-        </>
-      }
-    >
-      {children}
-    </PropertyRow>
-  )
-}
-
 const F = (id: string) => truong(SO_TRUONG_F, id)
 /** Thứ tự + cột ẩn MẶC ĐỊNH của bảng ticket (= sổ trường) — khi không có bảng (panel trang khách). */
 const THU_TU_MAC_DINH = COT_F.map((c) => c.id)
 const AN_MAC_DINH = COT_F.filter((c) => c.anMacDinh).map((c) => c.id)
-
-/**
- * Dòng của một trường trong SỔ (truong-f.tsx): icon + tên từ sổ; giá trị = `children` (ô sửa tại chỗ) hoặc dạng NGẮN của sổ
- * kèm tên đủ ở title (máy "CTS20" — CEO 30/11 "Tên ngắn", như Bảng / Kanban).
- */
-function TruongSo({ id, t, children }: { id: string; t: DongF; children?: ReactNode }) {
-  const f = F(id)
-  const I = f.icon
-  return (
-    <Truong icon={I && <I aria-hidden="true" />} nhan={f.ten}>
-      {children === undefined ? giaTri(f, t) : children}
-    </Truong>
-  )
-}
+/** Cột bảng kèm icon của sổ trường — nhãn dòng thuộc tính ở panel. */
+const COT_PANEL = COT_F.map((c) => {
+  const I = F(c.id).icon
+  return { ...c, icon: I && <I aria-hidden="true" /> }
+})
+const BO_QUA = ['ma', 'may', 'loi']
 
 /**
  * Giá trị CHỈ ĐỌC cùng dáng ô sửa (OSuaNguoi/OSuaChon): avatar chữ đầu (người) hoặc icon trong vòng cỡ avatar (Loại) + tên; bên gọi bỏ qua khi trống để PropertyRow hiện "Chưa có" —
@@ -150,64 +116,56 @@ export function ThuocTinh({
   /** Cột đang ẩn ở bảng → xếp SAU các cột đang hiện (như "thuộc tính ẩn" của Notion). */
   anCot?: readonly string[]
 }) {
-  const [moAn, setMoAn] = useState(false)
-  const idAn = useId()
   const ic = (I: typeof User) => <I aria-hidden="true" />
   // Mỗi CỘT của bảng ticket = một dòng "nhãn mờ + giá trị" (CEO 07/12, học Notion: thuộc tính = cột của bảng; tab = thứ liên quan
   // tới ticket). Mã nằm ở nhãn trên tiêu đề nên không lặp; Khẩn không phải cột (chip cạnh tên khách / mã đỏ) nên không có dòng.
   const dong: Record<string, ReactNode> = {
     // Như ô bảng (TrangThaiTicket.tsx): md = option kiểu Notion, lưu doiTrangThai; st = 3 trạng thái cũ, lưu updateTicket.
-    tt: <TruongSo key="tt" id="tt" t={t}>{suaTT ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />}</TruongSo>,
+    tt: suaTT ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />,
     cs: (
-      <TruongSo key="cs" id="cs" t={t}>
-        {luu ? (
-          <OSuaNguoi
-            ma={t.ticket_code}
-            truong="người phụ trách"
-            value={t.cs_phu_trach}
-            mucDangChon={t.cs_phu_trach ? { gt: t.cs_phu_trach, nhan: t.cs_ten ?? '—' } : undefined}
-            options={nhanVien}
-            onLuu={(v) => luu({ cs_phu_trach: v })}
-          />
-        ) : (
-          t.cs_ten && <ChiDoc ten={t.cs_ten} />
-        )}
-      </TruongSo>
+      luu ? (
+        <OSuaNguoi
+          ma={t.ticket_code}
+          truong="người phụ trách"
+          value={t.cs_phu_trach}
+          mucDangChon={t.cs_phu_trach ? { gt: t.cs_phu_trach, nhan: t.cs_ten ?? '—' } : undefined}
+          options={nhanVien}
+          onLuu={(v) => luu({ cs_phu_trach: v })}
+        />
+      ) : (
+        t.cs_ten && <ChiDoc ten={t.cs_ten} />
+      )
     ),
     // Loại sửa tại chỗ như ô bảng (CEO 27/11 "không chỉnh được loại").
     loai: (
-      <TruongSo key="loai" id="loai" t={t}>
-        {luu && loai.length > 0 ? (
-          <OSuaChon
-            ma={t.ticket_code}
-            truong="loại"
-            value={t.ticket_type}
-            chuaGiao="Chưa có"
-            options={loai}
-            onLuu={(v) => (v ? luu({ ticket_type: v }) : Promise.reject(new Error('Loại không được trống.')))}
-          />
-        ) : (
-          t.ticket_type && <ChiDoc ten={t.ticket_type} icon={mucLoai([t.ticket_type])[0].icon} />
-        )}
-      </TruongSo>
+      luu && loai.length > 0 ? (
+        <OSuaChon
+          ma={t.ticket_code}
+          truong="loại"
+          value={t.ticket_type}
+          chuaGiao="Chưa có"
+          options={loai}
+          onLuu={(v) => (v ? luu({ ticket_type: v }) : Promise.reject(new Error('Loại không được trống.')))}
+        />
+      ) : (
+        t.ticket_type && <ChiDoc ten={t.ticket_type} icon={mucLoai([t.ticket_type])[0].icon} />
+      )
     ),
     // Khách = trường LIÊN KẾT (CEO 07/12 "logic notion cũng đang nối thông tin như vậy"): bấm mở hồ sơ khách. Ticket chưa gắn khách
     // → tên chữ thường.
     khach: (
-      <TruongSo key="khach" id="khach" t={t}>
-        {t.customer_id ? (
-          <ChiDoc ten={tenKhach(t)} icon={<AddressBook />} href={duongHoSoKhach(t.customer_id)} />
-        ) : (
-          tenKhach(t) && <ChiDoc ten={tenKhach(t)} icon={<AddressBook />} />
-        )}
-      </TruongSo>
+      t.customer_id ? (
+        <ChiDoc ten={tenKhach(t)} icon={<AddressBook />} href={duongHoSoKhach(t.customer_id)} />
+      ) : (
+        tenKhach(t) && <ChiDoc ten={tenKhach(t)} icon={<AddressBook />} />
+      )
     ),
     // Bảo hành = trạng thái chỉ đọc → chữ thường như "DN810", không mờ (CEO 08/12).
-    bh: <TruongSo key="bh" id="bh" t={t}>{t.serial && <ChuBaoHanh t={t} dam />}</TruongSo>,
+    bh: t.serial && <ChuBaoHanh t={t} dam />,
   }
   // Kỹ thuật chưa là cột của bảng → đứng NGAY SAU Phụ trách (CEO 27/11: hai ô người liền nhau).
   const kyThuat = (
-    <Truong key="kt" icon={ic(Wrench)} nhan="Kỹ thuật">
+    <DongCot cot={{ ten: 'Kỹ thuật', icon: ic(Wrench) }}>
       {luu ? (
         <OSuaNguoi
           ma={t.ticket_code}
@@ -221,95 +179,20 @@ export function ThuocTinh({
       ) : (
         t.ky_thuat_ten && <ChiDoc ten={t.ky_thuat_ten} />
       )}
-    </Truong>
+    </DongCot>
   )
-  // THỨ TỰ = thứ tự cột của bảng (CEO 07/12 "thứ tự các trường cũng phải có nguyên tắc khi chuyển về dạng view side"): cột đang
-  // hiện trước, cột đang ẩn sau; bỏ Mã + Máy (đã ở nhãn trên tiêu đề — `MayCanhMa`) và Loại lỗi (= tiêu đề — CEO 08/12
-  // "Trùng. Trường đó là trường chính đã nằm ở tiêu đề").
-  const boQua = (id: string) => id === 'ma' || id === 'may' || id === 'loi'
-  const hang = (ids: readonly string[]) =>
-    ids
-      .filter((id) => !boQua(id))
-      .flatMap((id) => {
-        const o = dong[id] ?? <TruongSo key={id} id={id} t={t} />
-        return id === 'cs' ? [o, kyThuat] : [o]
-      })
-  const an = thuTuCot.filter((id) => anCot.includes(id) && !boQua(id))
-  // Nút phẳng ghost, chữ mờ, nền rê bo chữ nhật + đệm gọn (CEO 07/12 "padding hover gọn… border rect thay vì pill"); âm lề
-  // trái bằng đệm nút → icon thẳng icon nhãn thuộc tính (trang trí toả ra ngoài).
-  // Cỡ xs (chữ 12, icon 14) — nhỏ hơn chữ thuộc tính để tách khỏi danh sách phía trên (CEO 07/12). Âm lề bớt 1px = nửa
-  // chênh icon 14 ↔ icon nhãn 16 → tâm icon thẳng tâm icon nhãn.
-  const nutChan = cn(NUT_PHANG, '-ml-[calc(var(--control-gutter-2xs)-1px)] [&_svg]:size-(--control-icon-size-xs)')
+  // THỨ TỰ = thứ tự cột của bảng (CEO 07/12): bỏ Mã + Máy (đã ở nhãn trên tiêu đề — `MayCanhMa`) và Loại lỗi (= tiêu đề —
+  // CEO 08/12 "Trùng. Trường đó là trường chính đã nằm ở tiêu đề"). Kỹ thuật chưa là cột → đứng NGAY SAU Phụ trách.
   return (
-    <>
-      <PropertyList>
-        {hang(thuTuCot.filter((id) => !anCot.includes(id)))}
-        {/* Cột đang ẩn ở bảng: thẻ hẹp gập lại sau "N thuộc tính nữa" (CEO 07/12 "ẩn các phần thiếu quan trọng khi mở side
-            view… hiển thị đến đoạn dev thôi"), mở toàn màn (aside[data-rong]) thì hiện hết. `contents` → dt/dd vẫn chung lưới. */}
-        {an.length > 0 && (
-          <div id={idAn} data-slot="props-an" className={cn('contents', !moAn && 'hidden in-data-rong:contents')}>
-            {hang(an)}
-          </div>
-        )}
-      </PropertyList>
-      {an.length > 0 && (
-        <Button
-          variant="ghost"
-          size="xs"
-          shape="rounded"
-          // Mở ra ("Ẩn bớt") không giữ nền — ghost mặc định tô nền khi aria-expanded (CEO 07/12 "bỏ trạng thái có nền ở ẩn bớt").
-          // mt 9: khoảng CHỮ dòng cuối → chữ nút = 21 = khoảng chữ ↔ chữ giữa các dòng thuộc tính (đo 07/12, CEO "cho đều spacing").
-          className={cn(nutChan, 'mt-2.25 in-data-rong:hidden aria-expanded:bg-transparent')}
-          aria-expanded={moAn}
-          aria-controls={idAn}
-          onClick={() => setMoAn((m) => !m)}
-        >
-          {moAn ? <CaretUp aria-hidden="true" /> : <CaretDown aria-hidden="true" />}
-          {moAn ? 'Ẩn bớt' : `${an.length} thuộc tính nữa`}
-        </Button>
-      )}
-    </>
+    <ThuocTinhCot cot={COT_PANEL} thuTu={thuTuCot} an={anCot} boQua={BO_QUA} o={(id) => (id in dong ? dong[id] : giaTri(F(id), t))} sau={{ cs: kyThuat }} />
   )
 }
 
-/** Nút phẳng của panel (thuộc tính nữa · Tuỳ chỉnh): ghost, chữ mờ, nền rê bo chữ nhật, đệm gọn, icon 16 như icon nhãn. */
-const NUT_PHANG = 'gap-1 rounded-(--radius-md) px-(--control-gutter-2xs) text-muted-foreground [&_svg]:size-(--control-icon-size-sm)'
+export type { QuanLyCot }
 
-/** State cột của bảng ticket (useCotBang) mà panel được sửa: ẩn/hiện + đổi chỗ. */
-export type QuanLyCot = { onAn: (an: string[]) => void; onDoiCho: (id: string, dich: string, ben: BenTha) => void }
-
-/**
- * "Tuỳ chỉnh" ở mép phải đầu thẻ Xem nhanh (CEO 07/12 "cho lên trên đi. Nút giống phần thêm lần lỗi"): mở `CotHienThi` (DS)
- * — ẩn/hiện + kéo đổi chỗ thuộc tính = đổi cột của bảng.
- */
+/** "Tuỳ chỉnh" ở mép phải đầu thẻ (CEO 07/12): DS `TuyChinhCot` trên cột bảng ticket. */
 export function TuyChinhThuocTinh({ thuTuCot = THU_TU_MAC_DINH, anCot = AN_MAC_DINH, quanLyCot }: { thuTuCot?: readonly string[]; anCot?: readonly string[]; quanLyCot: QuanLyCot }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        {/* Nút PHẲNG cùng dáng "N thuộc tính nữa" (CEO 07/12 "cho giống với flat button vừa sửa"), cao 28 = các nút icon đầu thẻ. */}
-        <Button variant="ghost" size="sm" shape="rounded" className={NUT_PHANG} aria-label="Tuỳ chỉnh thuộc tính">
-          <SlidersHorizontal aria-hidden="true" />
-          Tuỳ chỉnh
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        aria-label="Tuỳ chỉnh thuộc tính"
-        align="end"
-        className={cdKhung}
-        // Đang kéo dòng (useEscKhiKeo gắn `data-dang-keo`): Esc chỉ huỷ kéo, không đóng khung — như ⚙ của bảng.
-        onEscapeKeyDown={(e) => {
-          if (document.body.hasAttribute('data-dang-keo')) e.preventDefault()
-        }}
-      >
-        <CotHienThi
-          cot={thuTuCot.map((id) => COT_F.find((c) => c.id === id)!).filter(Boolean)}
-          an={[...anCot]}
-          onAn={quanLyCot.onAn}
-          onDoiCho={quanLyCot.onDoiCho}
-        />
-      </PopoverContent>
-    </Popover>
-  )
+  return <TuyChinhCot cot={COT_F} thuTu={thuTuCot} an={anCot} quanLyCot={quanLyCot} />
 }
 
 /** Lần lỗi (Demo): chỉ lần 1 (mô tả + ghi chú cuối) — thẻ gập như bản thật. */

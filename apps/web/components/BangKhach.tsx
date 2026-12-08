@@ -1,9 +1,8 @@
 'use client'
 
 import { useRef, type ReactNode } from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Copy, LinkSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
 import { TAB_KHACH, TRUONG_KHACH } from '@/app/khach-hang/truong-khach'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
@@ -14,7 +13,7 @@ import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-m
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineCopy } from '@/components/ui/inline-copy'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -28,6 +27,9 @@ import { TINH_VN } from '@/lib/tinh'
 import { thongBao } from '@/components/ui/sonner'
 import { suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
 import { OLoaiKhach } from '@/components/khach/LoaiKhach'
+import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
 const TINH_OPT = TINH_VN.map((t) => ({ gt: t, nhan: t }))
 
@@ -62,14 +64,18 @@ const THEO_ID = new Map(COT.map((cot) => [String(cot.id), cot]))
 /** Cột bảng → trường lọc (TRUONG_KHACH): bấm tiêu đề cột mở thẳng pop lọc của trường đó (khuôn F). */
 const LOC_COT: Record<string, string> = { province: 'tinh', source: 'nguon' }
 
-/** Menu chuột phải một khách (bảng + ListView): mở chi tiết, sao chép mã, sao chép đường dẫn. */
-function MenuKhach({ k, mo }: { k: Khach; mo: (k: Khach) => void }) {
+/** Menu chuột phải một khách (bảng + ListView): mở chi tiết, xem nhanh, sao chép mã, sao chép đường dẫn. */
+function MenuKhach({ k, mo, xem }: { k: Khach; mo: (k: Khach) => void; xem: (k: Khach) => void }) {
   const ma = k.ma_kh ?? k.customer_code
   return (
     <>
       <ContextMenuItem onSelect={() => mo(k)}>
         <ArrowSquareOut aria-hidden="true" />
         Mở chi tiết
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => xem(k)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
       </ContextMenuItem>
       <ContextMenuSeparator />
       {ma && (
@@ -93,11 +99,7 @@ const COT_DS: CotDanhSach<Khach>[] = [
     ten: 'Khách',
     rong: 'minmax(0,2fr)',
     dienThoai: 'tren',
-    o: (k) => (
-      <Link href={`/khach/${k.id}`} prefetch={false} className="min-w-0 truncate font-medium hover:underline">
-        {k.full_name}
-      </Link>
-    ),
+    o: (k) => <span className="min-w-0 truncate font-medium">{k.full_name}</span>,
   },
   { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => k.primary_phone },
   { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (k) => k.province },
@@ -196,9 +198,62 @@ export function BangKhach({
     router.refresh()
   }
   const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Bấm tên khách → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
+  const xn = useXemNhanh(rows, (k) => k.id)
 
+  /** Ô của một cột — dùng chung bảng + panel (khuôn 08/12 B4: thuộc tính = cột, cùng cách hiện / sửa). */
+  const veO = (khach: Khach, id: string, panel = false): ReactNode => {
+    const giaTri = khach[THEO_ID.get(id)!.id]
+    const trong = id !== 'full_name' && (giaTri == null || giaTri === '')
+    if (id === 'full_name')
+      return (
+        <NutMoTen ten={khach.full_name} className="block text-left" onClick={() => xn.mo(khach.id)} />
+      )
+    if (id === 'trang_thai') return <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
+    // Tỉnh/TP = chọn trong danh mục (CEO 02/12 "tỉnh thành là cho chọn dropdown"), > 10 mục → có ô tìm.
+    if (trong && id === 'province')
+      return (
+        <OSuaChon
+          ma={khach.full_name ?? khach.id}
+          truong="tỉnh/TP"
+          value={null}
+          options={TINH_OPT}
+          {...(panel ? { chuaGiao: 'Chưa có' } : { them: NHAN_THEM.province })}
+          onLuu={(v) => luuTruong(khach, 'province', v ?? '')}
+        />
+      )
+    if (trong && (id === 'primary_phone' || id === 'address' || id === 'notes'))
+      return (
+        <OSuaChu
+          ma={khach.full_name ?? khach.id}
+          truong={NHAN_THEM[id]}
+          value=""
+          // Panel: trống = "Chưa có" mờ, bấm để gõ (khuôn B5); bảng: rê hiện "+ Thêm …" (A4).
+          {...(panel ? { placeholder: 'Chưa có' } : { them: NHAN_THEM[id] })}
+          onLuu={(v) => luuTruong(khach, id, v)}
+        />
+      )
+    // Cột không sửa tại chỗ được (mã KH, mã Sales, nguồn) → bảng: mở trang khách; panel: "Chưa có".
+    if (trong) return panel ? null : <OTrong nhan={NHAN_THEM[id] ?? THEO_ID.get(id)!.ten.toLocaleLowerCase('vi')} onClick={() => moKhach(khach)} />
+    if (id === 'primary_phone') return <InlineCopy nhan="SĐT">{String(giaTri)}</InlineCopy>
+    return giaTri
+  }
+
+  const k = xn.ban
   return (
-    <>
+    <KhungXemNhanh
+      xn={xn}
+      cot={COT}
+      cotBang={cotBang}
+      ban={(k) => ({
+        ma: k.ma_kh ?? k.customer_code ?? 'Khách hàng',
+        tieuDe: k.full_name,
+        o: (id) => veO(k, id, true),
+        boQua: ['ma_kh'],
+        moTrang: `/khach/${k.id}`,
+        tab: { macDinh: 'may', ds: tabXemNhanhKhach(k.id) },
+      })}
+    >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ) — khoảng cách 16 của KhungChon chỉ áp
           giữa bảng và phần dưới (trạng thái rỗng, phân trang, thanh hàng loạt). */}
       <div className="border-none border-current">
@@ -208,6 +263,8 @@ export function BangKhach({
         nutChinh={taoKhach}
         tabs={hangTab.tabs}
         dangXem="bang"
+        xemNhanh={k != null}
+        onXemNhanh={(bat) => xn.mo(bat ? (rows[0]?.id ?? null) : null)}
         loc={
           <>
             <Khe>{xuatExcel}</Khe>
@@ -244,9 +301,10 @@ export function BangKhach({
             cot={COT_DS}
             dong={rows}
             khoa={(k) => k.id}
-            onMo={moKhach}
+            onMo={(k) => xn.mo(k.id)}
+            dangMo={xn.xem}
             moKhi="ten"
-            menuDong={(k) => <MenuKhach k={k} mo={moKhach} />}
+            menuDong={(k) => <MenuKhach k={k} mo={moKhach} xem={(x) => xn.mo(x.id)} />}
           />
         )
       ) : (
@@ -287,15 +345,14 @@ export function BangKhach({
                 <TableRow
                   key={khach.id}
                   chon={khoaDaChon.has(khach.id)}
-                  menu={<MenuKhach k={khach} mo={moKhach} />}
+                  menu={<MenuKhach k={khach} mo={moKhach} xem={(x) => xn.mo(x.id)} />}
                   tenMenu={`Thao tác ${khach.full_name}`}
                 >
                   <OChonDong khoa={khach.id} moTa={`khách ${khach.full_name}`} />
                   {cotBang.hien.map((cot, i) => {
                     const giaTri = khach[THEO_ID.get(cot.id)!.id]
-                    // Ô trống: cả ô bấm được (OTrong phủ kín → ô cần `relative`). Trạng thái → menu chọn ngay; cột khác → mở
-                    // trang khách để sửa (bảng chưa có ô sửa tại chỗ cho các cột này).
                     const trong = cot.id !== 'full_name' && (giaTri == null || giaTri === '')
+                    // Ô trống: cả ô bấm được (OTrong phủ kín → ô cần `relative`).
                     return (
                       <TableCell
                         key={cot.id}
@@ -305,38 +362,7 @@ export function BangKhach({
                         title={trong ? undefined : giaTri?.toString()}
                         className={trong || cot.id === 'trang_thai' ? 'relative' : undefined}
                       >
-                        {cot.id === 'full_name' ? (
-                          <Link href={`/khach/${khach.id}`} prefetch={false} className="font-medium hover:underline">
-                            {khach.full_name}
-                          </Link>
-                        ) : cot.id === 'trang_thai' ? (
-                          <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
-                        ) : trong && cot.id === 'province' ? (
-                          // Tỉnh/TP = chọn trong danh mục (CEO 02/12 "tỉnh thành là cho chọn dropdown"), > 10 mục → có ô tìm.
-                          <OSuaChon
-                            ma={khach.full_name ?? khach.id}
-                            truong="tỉnh/TP"
-                            value={null}
-                            options={TINH_OPT}
-                            them={NHAN_THEM.province}
-                            onLuu={(v) => luuTruong(khach, 'province', v ?? '')}
-                          />
-                        ) : trong && (cot.id === 'primary_phone' || cot.id === 'address' || cot.id === 'notes') ? (
-                          <OSuaChu
-                            ma={khach.full_name ?? khach.id}
-                            truong={NHAN_THEM[cot.id]}
-                            value=""
-                            them={NHAN_THEM[cot.id]}
-                            onLuu={(v) => luuTruong(khach, cot.id as 'primary_phone' | 'address' | 'notes', v)}
-                          />
-                        ) : trong ? (
-                          // Cột không sửa tại chỗ được (mã KH, mã Sales, nguồn) → mở trang khách.
-                          <OTrong nhan={NHAN_THEM[cot.id] ?? cot.ten.toLocaleLowerCase('vi')} onClick={() => moKhach(khach)} />
-                        ) : cot.id === 'primary_phone' ? (
-                          <InlineCopy nhan="SĐT">{String(giaTri)}</InlineCopy>
-                        ) : (
-                          giaTri
-                        )}
+                        {veO(khach, cot.id)}
                       </TableCell>
                     )
                   })}
@@ -361,6 +387,6 @@ export function BangKhach({
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng khách khớp lọc. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="khách" />
       <Khe>{thanhDaChon}</Khe>
-    </>
+    </KhungXemNhanh>
   )
 }

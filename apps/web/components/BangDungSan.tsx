@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Copy, LinkSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
 import { KhungChon, OTimKiem, PhanTrang } from '@/bang'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
@@ -11,7 +11,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -20,6 +20,8 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
 /**
  * Một dòng: ô ĐÃ DỰNG ở server theo id cột (Server Component không truyền được hàm vẽ ô sang client). `href` = trang chi
@@ -122,17 +124,24 @@ export function BangDungSan({
     diTiep(tiep)
   }
 
+  // Panel Xem nhanh (khuôn 08/12 A3/B): bấm ô CHÍNH → thẻ ngay trên bảng; thuộc tính = các ô còn lại (đã dựng ở server).
+  const xn = useXemNhanh(dong, (d) => d.khoa)
+  const chinh = cot.find((c) => c.chinh) ?? cot[0]
+  const ban = xn.ban
+
   const menuDong = (d: DongDungSan) => (
     <>
       {d.href && (
-        <>
-          <ContextMenuItem onSelect={() => router.push(d.href!)}>
-            <ArrowSquareOut aria-hidden="true" />
-            Mở chi tiết
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-        </>
+        <ContextMenuItem onSelect={() => router.push(d.href!)}>
+          <ArrowSquareOut aria-hidden="true" />
+          Mở chi tiết
+        </ContextMenuItem>
       )}
+      <ContextMenuItem onSelect={() => xn.mo(d.khoa)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
+      </ContextMenuItem>
+      <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void saoChep(d.ma ?? d.khoa)}>
         <Copy aria-hidden="true" />
         Sao chép mã
@@ -153,6 +162,12 @@ export function BangDungSan({
 
   return (
     <KhungChon khoaTrang={[]} tong={tong} bat={false} thamSo={{}}>
+    <KhungXemNhanh
+      xn={xn}
+      cot={cot}
+      cotBang={cotBang}
+      ban={(d) => ({ ma: d.ma ?? d.khoa, tieuDe: d.o[chinh.id], o: (id) => d.o[id], boQua: [chinh.id], moTrang: d.href })}
+    >
       {/* Đầu + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
         <DataViewToolbar
@@ -161,6 +176,8 @@ export function BangDungSan({
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
           dangXem="bang"
+          xemNhanh={ban != null}
+          onXemNhanh={(bat) => xn.mo(bat ? (dong[0]?.khoa ?? null) : null)}
           loc={
             truong.length ? (
               <NutLoc
@@ -192,7 +209,8 @@ export function BangDungSan({
                 cot={cotDs}
                 dong={dong}
                 khoa={(d) => d.khoa}
-                onMo={(d) => d.href && router.push(d.href)}
+                onMo={(d) => xn.mo(d.khoa)}
+                dangMo={xn.xem}
                 menuDong={menuDong}
               />
             )
@@ -224,8 +242,21 @@ export function BangDungSan({
                     {dong.map((d) => (
                       <TableRow key={d.khoa} menu={menuDong(d)} tenMenu={`Thao tác ${d.ma ?? d.khoa}`}>
                         {cotBang.hien.map((c, i) => (
-                          <TableCell key={c.id} cot={c.id} phai={c.phai} ghim={laGhim(c, i)}>
-                            {d.o[c.id]}
+                          <TableCell
+                            key={c.id}
+                            cot={c.id}
+                            phai={c.phai}
+                            ghim={laGhim(c, i)}
+                            onClickCapture={c.id === chinh.id ? bamMoPanel(() => xn.mo(d.khoa)) : undefined}
+                          >
+                            {/* Ô chính không có link (vd Audit) → nút DS mở panel; có link → bấm chặn ở onClickCapture. */}
+                            {c.id === chinh.id && !d.href ? (
+                              <NutMoTen className="block text-left" onClick={() => xn.mo(d.khoa)}>
+                                {d.o[c.id]}
+                              </NutMoTen>
+                            ) : (
+                              d.o[c.id]
+                            )}
                           </TableCell>
                         ))}
                         <TableCell />
@@ -249,6 +280,7 @@ export function BangDungSan({
       {/* Bộ đếm DUY NHẤT của màn (khuôn F 27/11 — không số trên tab / tiêu đề). */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} moiTrang={moiTrang} nhan={nhan} />
       <Khe>{ghiChu}</Khe>
+    </KhungXemNhanh>
     </KhungChon>
   )
 }

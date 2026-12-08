@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { NenTang } from '@/app/work/actions'
 import { XemNhanh as KhungXemNhanh } from '@/components/ui/xem-nhanh'
-import { useTheViec, type TabViec } from './XemNhanh'
+import { useTheViec, type CotXemViec, type TabViec } from './XemNhanh'
 
 export function useXemViec() {
   const router = useRouter()
@@ -29,10 +29,13 @@ export function useXemViec() {
 export function KhungXemViec({
   ds,
   nenTang,
+  cot,
   children,
 }: {
   ds: { id: number; ref: string }[]
   nenTang: NenTang
+  /** Cột bảng đang xem → thứ tự dòng thuộc tính + nút Tuỳ chỉnh của thẻ (khuôn 08/12 B4). */
+  cot?: CotXemViec
   children: ReactNode
 }) {
   const router = useRouter()
@@ -52,6 +55,7 @@ export function KhungXemViec({
     onDong: dongThe,
     onMoViec: mo,
     onDoi: () => router.refresh(),
+    cot,
   })
   return (
     <KhungXemNhanh

@@ -14,7 +14,7 @@ const href = (s: SerialRow) => `/may/${encodeURIComponent(s.serial)}`
 function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
   return [
     {
-      id: 'serial', ten: 'Serial', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 120,
+      id: 'serial', ten: 'Serial', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 120, title: (s) => s.serial,
       o: (s) => <Link href={href(s)} prefetch={false} className="font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
     { id: 'internal_code', ten: 'Mã nội bộ', kieu: 'thuong', o: (s) => <span className="tabular-nums">{s.internal_code}</span> },

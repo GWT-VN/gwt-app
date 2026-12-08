@@ -4,10 +4,10 @@
 // Lần lỗi (/ticket) = thẻ máy của hồ sơ + lần lỗi · Nhật ký = nhật ký khách lọc theo ticket · Ticket khác = thẻ "Ticket gần đây".
 // Trang khách đưa sẵn hồ sơ (`sanCo`); /ticket đọc qua `docHoSoKhach` (một lần mỗi khách, dùng chung giữa các tab).
 // Không đọc được (thiếu quyền khách / ticket chưa gắn khách) → `null` → phía gọi hiện bản riêng của ticket như cũ.
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Ticket } from '@/app/actions'
-import { docHoSoKhach } from '@/app/khach/ho-so-actions'
+import { quenHoSo as quen, useHoSoKhach } from '@/components/khach/use-ho-so'
 import { TheThongTinMay, TheTicket, type SuaTicketKhach } from '@/components/khach/HoSoKhach'
 import { NhatKyKhach } from '@/components/khach/NhatKyKhach'
 import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
@@ -15,34 +15,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { ItemGroup } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 
-// ponytail: bộ đệm cả phiên trang (không hết hạn) — ghi chú ticket gõ ở đây xoá mục khách đó; sửa khách ở nơi khác thì F5.
-const dem = new Map<string, Promise<HoSoNguon | null>>()
-const quen = (id: string) => dem.delete(id)
-
 /** Hồ sơ khách của ticket: `undefined` = đang tải · `null` = không có / không đọc được. */
 export function useHoSo(t: Ticket, sanCo?: HoSoNguon | null): HoSoNguon | null | undefined {
-  const id = sanCo ? null : t.customer_id
-  const [kq, setKq] = useState<{ id: string; hs: HoSoNguon | null } | null>(null)
-  useEffect(() => {
-    if (!id) return
-    let huy = false
-    let p = dem.get(id)
-    if (!p) {
-      p = docHoSoKhach(id)
-      dem.set(id, p)
-      p.catch(() => quen(id))
-    }
-    p.then(
-      (hs) => !huy && setKq({ id, hs }),
-      () => !huy && setKq({ id, hs: null }),
-    )
-    return () => {
-      huy = true
-    }
-  }, [id])
-  if (sanCo) return sanCo
-  if (!id) return null
-  return kq?.id === id ? kq.hs : undefined
+  const hs = useHoSoKhach(sanCo ? null : t.customer_id)
+  return sanCo ?? hs
 }
 
 function DangTai() {

@@ -144,3 +144,13 @@ test('chuột phải dòng → Mở chi tiết / Sao chép mã / Sao chép đư�
   expect(screen.queryByRole('menuitem', { name: 'Mở chi tiết' })).toBeNull()
   expect(screen.queryByRole('menuitem', { name: 'Sao chép đường dẫn' })).toBeNull()
 })
+
+test('bấm ô chính → panel Xem nhanh (khuôn 08/12 A3): link thường mở panel, ô không link là nút; thuộc tính = cột còn lại', () => {
+  thamSo.v = 'kho=HCM'
+  mo(MAN[4], [{ khoa: 'a', o: { x: 'Ô một', y: 'Ô hai' } } as never])
+  fireEvent.click(screen.getByRole('button', { name: 'Ô một' }))
+  expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=a'), { scroll: false })
+  const the = screen.getByRole('complementary', { name: 'Xem nhanh a' })
+  expect(within(the).getByText('Cột Y')).toBeTruthy()
+  expect(within(the).queryByText('Cột X')).toBeNull()
+})

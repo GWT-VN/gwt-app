@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Copy, Phone, User } from '@phosphor-icons/react/ssr'
+import { Copy, Phone, User, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { MaintenanceDue, TabView } from '@/app/actions'
 import { SAP, TAB_BAO_TRI, TRUONG_BAO_TRI, TT_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
@@ -15,7 +15,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { ThemCot } from '@/components/ui/them-cot'
 import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
@@ -25,6 +25,8 @@ import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { coDoNuoc } from '@/lib/nuoc'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
 function TinhTrangBadge({ tt }: { tt: string }) {
   if (tt === 'QUÁ HẠN') return <Badge variant="soft" color="danger">Quá hạn</Badge>
@@ -55,10 +57,14 @@ const LOC_COT: Record<string, string> = { tinh_trang: 'tt', due_date: 'han' }
 const chep = (s: string) => void saoChep(s)
 /** Menu chuột phải một lượt bảo trì. Lượt KHÔNG có trang chi tiết (và chưa có mã khách để mở hồ sơ) → không "Mở chi
  *  tiết" / "Sao chép đường dẫn"; chỉ sao chép mã lượt + tên + SĐT để gọi khách. */
-function MenuBaoTri({ r }: { r: MaintenanceDue }) {
+function MenuBaoTri({ r, xem }: { r: MaintenanceDue; xem: (r: MaintenanceDue) => void }) {
   const ten = r.customer_name ?? r.section
   return (
     <>
+      <ContextMenuItem onSelect={() => xem(r)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
+      </ContextMenuItem>
       <ContextMenuItem onSelect={() => chep(r.visit_id)}>
         <Copy aria-hidden="true" />
         Sao chép mã lượt
@@ -182,6 +188,8 @@ export function BangBaoTri({
 
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_BAO_TRI.find((x) => x.id === id)!.kieu) })
   const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
+  const xn = useXemNhanh(rows, (r) => r.visit_id)
 
   const toolbar = (
     <DataViewToolbar
@@ -189,6 +197,8 @@ export function BangBaoTri({
       timKiem={lich ? undefined : <OTimKiem placeholder="Tên khách, SĐT, bộ máy, công trình…" aria-label="Tìm lượt bảo trì" />}
       tabs={hangTab.tabs}
       dangXem="bang"
+      xemNhanh={xn.ban != null}
+      onXemNhanh={(bat) => xn.mo(bat && rows[0] ? rows[0].visit_id : null)}
       loc={
         lich ? undefined : (
           <>
@@ -231,7 +241,16 @@ export function BangBaoTri({
     )
 
   return (
-    <>
+    <KhungXemNhanh
+      xn={xn}
+      cot={COT}
+      cotBang={cotBang}
+      ban={(r) => ({
+        ma: 'Lượt bảo trì',
+        tieuDe: r.customer_name ?? r.section ?? 'Khách chưa khớp',
+        o: (id) => O[id](r, cotBang.kieuNgay(id)).o,
+      })}
+    >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
       {toolbar}
@@ -239,16 +258,17 @@ export function BangBaoTri({
       {/* Khung < 640 (điện thoại) → ListView; còn lại Bảng, hết chỗ thì cuộn ngang (khuôn Ticket F). */}
       <div ref={khungRef} className="border-none border-current">
       {!laBang ? (
-        // Lượt bảo trì không có trang chi tiết → không mở dòng (moKhi "ten", tên không phải nút).
+        // Lượt bảo trì không có trang chi tiết → bấm tên mở panel Xem nhanh (khuôn 08/12 A3).
         rows.length > 0 && (
           <ListView
             aria-label="Lịch bảo trì"
             cot={COT_DS}
             dong={rows}
             khoa={(r) => r.visit_id}
-            onMo={() => {}}
+            onMo={(r) => xn.mo(r.visit_id)}
+            dangMo={xn.xem}
             moKhi="ten"
-            menuDong={(r) => <MenuBaoTri r={r} />}
+            menuDong={(r) => <MenuBaoTri r={r} xem={(x) => xn.mo(x.visit_id)} />}
           />
         )
       ) : (
@@ -290,7 +310,7 @@ export function BangBaoTri({
                 <TableRow
                   key={r.visit_id}
                   chon={khoaDaChon.has(r.visit_id)}
-                  menu={<MenuBaoTri r={r} />}
+                  menu={<MenuBaoTri r={r} xem={(x) => xn.mo(x.visit_id)} />}
                   tenMenu={`Thao tác lượt bảo trì ${r.customer_name ?? r.section ?? ''}`.trim()}
                 >
                   <OChonDong khoa={r.visit_id} moTa={`lượt bảo trì của ${r.customer_name ?? r.section ?? 'khách chưa khớp'}`} />
@@ -298,7 +318,13 @@ export function BangBaoTri({
                     const { o, title } = O[cot.id](r, cotBang.kieuNgay(cot.id))
                     return (
                       <TableCell key={cot.id} cot={cot.id} phai={cot.phai} ghim={laGhim(cot, i)} title={title}>
-                        {o}
+                        {cot.chinh ? (
+                          <NutMoTen className="block text-left" onClick={() => xn.mo(r.visit_id)}>
+                            {o}
+                          </NutMoTen>
+                        ) : (
+                          o
+                        )}
                       </TableCell>
                     )
                   })}
@@ -323,6 +349,6 @@ export function BangBaoTri({
       {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng lượt khớp lọc. Tab Lịch tháng không có bảng → không đếm. */}
       <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="lượt" />
       <Khe>{thanhDaChon}</Khe>
-    </>
+    </KhungXemNhanh>
   )
 }

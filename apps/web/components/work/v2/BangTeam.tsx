@@ -11,6 +11,7 @@
  * ponytail: tab "Lâu không đụng" + cột "Cập nhật" chưa làm — `work_bang_team` chưa trả `updated_at`.
  */
 import { KhungXemViec, useXemViec } from './KhungXemViec'
+import { quanLyCotTu } from '@/components/ui/thuoc-tinh-cot'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Plus } from '@phosphor-icons/react/ssr'
@@ -343,7 +344,7 @@ export function BangTeam({
     )
 
   return (
-    <KhungXemViec ds={dong} nenTang={nenTang}>
+    <KhungXemViec ds={dong} nenTang={nenTang} cot={{ ds: COT, thuTu: c.thuTu, an: c.an, quanLy: quanLyCotTu(COT, c) }}>
       <TrangDuLieu>
         <CauHinhBangDs
           giaoDien={{ ...O_TIM_PILL, ...CHON_BANG, ...(dangXem === 'bang' ? { phanTrang_khung: phanTrangLuoi } : {}) }}
