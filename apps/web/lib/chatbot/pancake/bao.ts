@@ -45,8 +45,8 @@ export function taoBao(webhook: string, fetchImpl: typeof fetch = fetch, threadI
     if (!r.ok) throw new Error(`DISCORD_HTTP_${r.status}`);
   };
   return {
-    daGui: (o: { kenh: string; nhom: string; tomTat: string; tin: string[]; thu: boolean; khach?: string; tag?: string | null }) =>
-      gui([`✉️ ${o.thu ? "THỬ — chưa gửi · " : ""}${o.kenh} · ${o.nhom} · ${sach(o.tomTat)}${nhanTag(o.tag)}`,
+    daGui: (o: { kenh: string; nhom: string; tomTat: string; tin: string[]; thu: boolean; mau?: boolean; khach?: string; tag?: string | null }) =>
+      gui([`${o.mau ? "📝 MẪU — NV đã trả lời, bot không gửi · " : `✉️ ${o.thu ? "THỬ — chưa gửi · " : ""}`}${o.kenh} · ${o.nhom} · ${sach(o.tomTat)}${nhanTag(o.tag)}`,
         ...(o.khach?.trim() ? [`💬 ${sach(anPii(o.khach))}`] : []), ...(o.tin.length ? [trich(o.tin)] : [])].join("\n")),
     chuyenNguoi: (o: { kenh: string; nhom: string; lyDo: string; tomTat: string; khieuNai: boolean; ping?: string; tag?: string | null }) =>
       gui(`🙋 ${o.khieuNai ? `🔴 ${o.ping ? `<@&${o.ping}> ` : ""}` : ""}${o.kenh} · ${o.nhom} · ${sach(o.lyDo)} · ${sach(o.tomTat)}${nhanTag(o.tag)}`, o.khieuNai ? o.ping : undefined),

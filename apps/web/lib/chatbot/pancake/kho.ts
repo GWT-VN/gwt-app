@@ -24,7 +24,7 @@ export interface KhoPancake {
   danhDauXuLy(pageId: string, ids: string[]): Promise<void>; // chỉ dòng đang 'cho'
   dsCho(pageId: string): Promise<DongHoiThoai[]>; // trang_thai = 'cho', tin_khach_luc tăng dần
   ghiBaoLuc(pageId: string, id: string, luc: string): Promise<void>; // chỉ discord_bao_luc + cap_nhat_luc
-  hetHanCho(pageId: string, truoc: Date): Promise<void>; // 'cho' có tin_khach_luc < truoc → 'da_xu_ly'; sổ cuộc của mọi dòng tin_khach_luc < truoc → null. KHÔNG xoá dòng
+  hetHanCho(pageId: string, truoc: Date): Promise<void>; // 'cho' có tin_khach_luc < truoc → 'da_xu_ly'. Giữ sổ cuộc, KHÔNG xoá dòng
   ghiSoCuoc(pageId: string, id: string, so: SoCuoc): Promise<void>; // chỉ cột so_cuoc, không đụng cap_nhat_luc
 }
 
@@ -122,11 +122,7 @@ export function taoKhoPancake(sb: SupabaseClient): KhoPancake {
       const moc = truoc.toISOString();
       const { error } = await bang("pancake_conversations").update({ trang_thai: "da_xu_ly", cap_nhat_luc: bayGio() })
         .eq("page_id", pageId).eq("trang_thai", "cho").lt("tin_khach_luc", moc);
-      if (error) throw loi("het_han_cho");
-      // Sổ cuộc là chữ suy từ lời khách → hết hạn thì xoá sổ (không xoá dòng).
-      const { error: e2 } = await bang("pancake_conversations").update({ so_cuoc: null })
-        .eq("page_id", pageId).lt("tin_khach_luc", moc);
-      if (e2) throw loi("het_han_so_cuoc");
+      if (error) throw loi("het_han_cho"); // sổ cuộc giữ lại (anh Dũng 08/12): khách quay lại bao lâu cũng đọc tiếp
     },
     async ghiSoCuoc(pageId, id, so) {
       const sach = chuanSoCuoc(so);

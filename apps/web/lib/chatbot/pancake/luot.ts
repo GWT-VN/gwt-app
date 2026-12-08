@@ -20,7 +20,7 @@ export interface KetQua {
   /** Lý do chuyển người của lượt (mã/ý ngắn của bot, không chữ khách) — để đọc log mà không phải mở Discord. */
   lyDoChuyen?: string[];
   /** Từng hội thoại bot đã gửi / soạn thử / chuyển NV trong lượt — chữ khách và tin bot đã qua anPii, để đọc log trên máy chạy bot. */
-  chiTiet?: { cid: string; loai: "gui" | "thu" | "chuyen"; khach: string; tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }[];
+  chiTiet?: { cid: string; loai: "gui" | "thu" | "mau" | "chuyen"; khach: string; tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }[];
 }
 export interface PhuThuocLuot {
   pageId: string; tenKenh: string;
@@ -73,7 +73,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
   // Kênh ngoài trangGui = chỉ ghi nhận (anh Dũng 08/12): phân loại + lưu ticket + báo nhóm, mọi giờ; KHÔNG bao giờ soạn/gửi khách.
   const chiGhi = !p.ch.trangGui.has(p.pageId);
   if (p.ch.cheDo === "tat") return { ...kq, viec: "tat" };
-  if (!chiGhi && !trongGioBot(now, p.ch)) return { ...kq, viec: "ngoai_gio" };
+  // Ca NV (giờ làm): có choNvMs thì bot vẫn chạy, chỉ trả lời tin chờ quá choNvMs; không có thì nghỉ hẳn như cũ.
+  const gioNv = !trongGioBot(now, p.ch);
+  if (!chiGhi && gioNv && !p.ch.choNvMs) return { ...kq, viec: "ngoai_gio" };
   if (!chiGhi && p.ch.cheDo === "bat" && !p.gui) return { ...kq, viec: "loi", loi: "THIEU_CUA_GUI" };
 
   let giu = false;
@@ -166,7 +168,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         continue;
       }
       const daiQua = nowMs - (dauKhoi.get(d.conversationId) ?? nowMs) >= YEN_TRAN_MS;
-      if (yen < (p.ch.yenMs ?? YEN_MS) && !daiQua) continue;
+      const choNv = gioNv && !chiGhi;
+      if (yen < (choNv ? p.ch.choNvMs! : p.ch.yenMs ?? YEN_MS) && (choNv || !daiQua)) continue;
       try {
         const r = await xuLyDong(d, luc);
         if (r === "gui") luotGui += 1;
@@ -180,14 +183,18 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         await p.kho.ghiBaoLuc(p.pageId, id, iso(Math.max(nowMs, luc)));
         if (danhDau) await p.kho.danhDauXuLy(p.pageId, [id]);
       };
-      const tin = await docTin(id);
+      const tatCa = await docTin(id);
+      // NV đã trả lời tin khách này (bot chưa) → vẫn soạn câu MẪU báo Discord, không gửi khách (anh Dũng 08/12); soạn trên hội thoại tới tin khách.
+      const sau = (t: TinPancake) => Date.parse(t.inserted_at) > luc;
+      const mau = !chiGhi && tatCa.some((t) => sau(t) && !laTinBot(t) && laNhanVien(t.from)) && !tatCa.some((t) => sau(t) && laTinBot(t));
+      const tin = mau ? tatCa.filter((t) => !sau(t)) : tatCa;
       const kh = khoiCho(tin, p.pageId, d.discordBaoLuc, p.ch.batDauMs);
       if (!kh) { await p.kho.danhDauXuLy(p.pageId, [id]); return "khac"; } // NV/bot đã trả lời
       if (Date.parse(kh.luc) > luc) return "khac"; // khách nhắn thêm: pha A lượt sau phân loại lại
       const moi = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && (laTinBot(t) || laNhanVien(t.from));
       if (tin.some(moi)) { await ghiXong(); return "khac"; } // bot/NV đã nói sau tin khách: không soạn
 
-      const ghiChiTiet = (loai: "gui" | "thu" | "chuyen", them: { tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }) =>
+      const ghiChiTiet = (loai: "gui" | "thu" | "mau" | "chuyen", them: { tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }) =>
         (kq.chiTiet ??= []).push({ cid: id, loai, khach: anPii(kh.text).slice(0, 500), ...them, ...(them.tin ? { tin: them.tin.map(anPii) } : {}) });
       let tag: string | null = null; // tag gợi ý (demo, chưa gắn thật) — gán sau khi biết quảng cáo
       const chuyen = async (lyDo: string) => {
@@ -211,18 +218,19 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const chanTruoc = chanTruocSoan({
         nhom: d.nhom, gap: d.gap, coAnh: kh.anh.length > 0,
-        nvTrong24h: !p.ch.boQuaNv24h && tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
+        // Ca NV: tới đây là tin đã chờ quá choNvMs không ai trả lời → bot được trả lời dù NV từng nhắn trong 24 giờ.
+        nvTrong24h: !p.ch.boQuaNv24h && !mau && !gioNv && tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
         botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text, ...(p.ch.tranLuot ? { tranLuot: p.ch.tranLuot } : {}),
       });
       const qc = await quangCaoCua(tin, Date.parse(kh.luc));
       tag = goiYTag({ maMay: d.maMay, tinKhach: kh.text, quangCao: qc });
       const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }); // tư vấn lọc tổng: xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp"
-      if (chanTruoc && !(tvlt && chanTruoc === "gap")) return chuyen(chanTruoc);
+      if (chanTruoc && !(tvlt && chanTruoc === "gap")) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanTruoc); } // NV đã lo: không báo chuyển
 
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.
       const truoc = truocDo.has(id) ? truocDo.get(id)! : tin.map((t) => Date.parse(t.inserted_at))
         .filter((ms, i) => laKhach(tin[i].from, p.pageId) && ms < Date.parse(kh.dau)).sort((a, b) => b - a)[0] ?? null;
-      const so: SoCuoc | null = d.soCuoc && truoc !== null && nowMs - truoc <= 7 * NGAY && truoc >= (p.ch.quenTruocMs ?? 0) ? d.soCuoc : null;
+      const so: SoCuoc | null = d.soCuoc && truoc !== null && truoc >= (p.ch.quenTruocMs ?? 0) ? d.soCuoc : null;
       const ls = lichSuHoiThoai(tin, p.pageId, undefined, Math.max(1, kh.text.split("\n").length), so ? undefined : TRAN_DUNG_SO);
       const kieu = kieuMo(tin, now, so);
       // Đoán giới/tên từ tên Facebook: ưu tiên sổ (so.doan), rồi kết quả pha A cùng lượt, cuối cùng gọi bộ phân loại (tối đa MỘT lần mỗi lần soạn, sau cổng chặn trước soạn).
@@ -239,13 +247,15 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         ? { traLoi: xinSoLocTong(p.ch.hotline, ls.daCoSdt || d.coSdt), the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
         : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc });
       const chanSau = chanSauSoan(k);
-      if (chanSau) return chuyen(chanSau);
+      if (chanSau) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanSau); }
 
-      // Đọc lại ngay trước khi gửi: có tin NV/bot mới hơn tin khách → bỏ, không báo.
-      const lai = await docTin(id);
-      const kiem = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc);
-      if (lai.some((t) => kiem(t) && (laTinBot(t) || laNhanVien(t.from)))) { await ghiXong(); return "khac"; }
-      if (lai.some((t) => kiem(t) && laKhach(t.from, p.pageId))) return "khac"; // khách nhắn thêm trong lúc soạn
+      // Đọc lại ngay trước khi gửi: có tin NV/bot mới hơn tin khách → bỏ, không báo. (Câu mẫu không gửi → không cần.)
+      if (!mau) {
+        const lai = await docTin(id);
+        const kiem = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc);
+        if (lai.some((t) => kiem(t) && (laTinBot(t) || laNhanVien(t.from)))) { await ghiXong(); return "khac"; }
+        if (lai.some((t) => kiem(t) && laKhach(t.from, p.pageId))) return "khac"; // khách nhắn thêm trong lúc soạn
+      }
 
       const kXh = k.xungHo?.goi === "anh/chị" ? null : k.xungHo; // GPT "anh/chị" không mang thông tin: không học, không đè đoán
       const xh = kXh ?? soXh ?? doanGoi;
@@ -261,16 +271,16 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const kem = the ? theKem(the.ten, tin.map((t) => t.message ?? "")) : null;
       const theMuc = the ? [...dungMucGuiThe(the.ten, the.tin), ...(kem ? dungMucGuiThe(kem, [1]) : [])] : [];
       const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...theMuc, ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
-      if (muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
+      if (!mau && muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 
       const baoDaGui = async (tinDa: string[], thu: boolean) => {
-        await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu, khach: kh.text, tag });
-        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: !(ls.daCoSdt || d.coSdt) ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin bản vẽ, SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ + xin bản vẽ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false, tag });
+        await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu, ...(mau ? { mau } : {}), khach: kh.text, tag });
+        if (tvlt && !mau) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: !(ls.daCoSdt || d.coSdt) ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin bản vẽ, SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ + xin bản vẽ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false, tag });
       };
-      if (p.ch.cheDo === "thu") {
-        kq.thu += 1;
-        ghiChiTiet("thu", { tin: moTa(muc) });
+      if (p.ch.cheDo === "thu" || mau) {
+        if (!mau) kq.thu += 1;
+        ghiChiTiet(mau ? "mau" : "thu", { tin: moTa(muc) });
         await baoDaGui(moTa(muc), true).catch(ghiLoi);
         await ghiXong();
         return "gui";

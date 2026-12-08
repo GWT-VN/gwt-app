@@ -51,7 +51,7 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number; batDauMs?: number } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number; batDauMs?: number; choNvMs?: number } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
@@ -64,7 +64,7 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
     pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [o.convId ? { ...hoiThoai, id: o.convId } : hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
-    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}), ...(o.batDauMs ? { batDauMs: o.batDauMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
+    ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}), ...(o.batDauMs ? { batDauMs: o.batDauMs } : {}), ...(o.choNvMs ? { choNvMs: o.choNvMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
 }
@@ -282,6 +282,29 @@ describe("chayMotLuot", () => {
     expect(t.bao.chuyenNguoi).toHaveBeenCalledTimes(1); // báo một lần mỗi lượt tin khách
   });
 
+  it("NV trả lời sau khi pha A ghi tin chờ → bot soạn câu MẪU báo Discord, KHÔNG gửi khách, không tính lượt ngày (anh Dũng 08/12)", async () => {
+    const t = dung({ tinLanGet: (n) => (n === 1 ? [tinKhach(lui(180))] : [tinNv(lui(100)), tinKhach(lui(180))]) });
+    const r = await t.chay();
+    expect(t.soan).toHaveBeenCalledTimes(1);
+    expect(t.gui).not.toHaveBeenCalled();
+    expect(t.bao.daGui).toHaveBeenCalledWith(expect.objectContaining({ mau: true, thu: true }));
+    expect(t.bao.chuyenNguoi).not.toHaveBeenCalled();
+    expect(r.chiTiet?.[0].loai).toBe("mau");
+    expect(t.kho.hang.get("c1")?.trangThai).toBe("da_xu_ly");
+  });
+
+  it("ca NV (giờ làm + choNvMs): vẫn phân loại; tin chờ < choNvMs bot im; quá choNvMs không NV trả lời → bot trả lời dù NV nhắn trong 24 giờ", async () => {
+    const sang = new Date("2026-11-25T03:00:00.000Z"); // 10:00 VN, giờ làm
+    const truoc = (phut: number) => new Date(sang.getTime() - phut * 60_000).toISOString();
+    const som = dung({ tinLanGet: () => [tinKhach(truoc(5)), tinNv(truoc(120))], choNvMs: 10 * 60_000 });
+    expect((await som.chay(sang)).viec).toBe("xong");
+    expect(som.phanLoai).toHaveBeenCalled();
+    expect(som.soan).not.toHaveBeenCalled();
+    const lau = dung({ tinLanGet: () => [tinKhach(truoc(11)), tinNv(truoc(120))], choNvMs: 10 * 60_000 });
+    await lau.chay(sang);
+    expect(lau.gui).toHaveBeenCalled();
+  });
+
   it("tat → không đọc gì; ngoài khung giờ bot → ngoai_gio", async () => {
     const t = dung({ cheDo: "tat" });
     expect((await t.chay()).viec).toBe("tat");
@@ -348,14 +371,14 @@ describe("chayMotLuot", () => {
     expect(nho.l.soCuoc).toMatchObject({ nhu_cau: "hỏi CTS20" });
   });
 
-  it("khách quay lại sau 8 ngày, hai mảnh qua hai lượt → sổ cũ bị bỏ", async () => {
+  it("khách quay lại sau 8 ngày, hai mảnh qua hai lượt → vẫn dùng sổ cũ (anh Dũng 08/12: lưu lại, đọc hết)", async () => {
     const kho = khoGia();
     const tam = 8 * 86400;
     kho.hang.set("c1", dongCu(lui(260), SO as never, null)); // mảnh đầu của chính khối, lượt trước ghi
     const tin = [khach("k3", "còn hàng không", lui(200)), khach("k2", "chào shop", lui(260)), botTin(lui(tam)), khach("k0", "hỏi cũ", lui(tam + 3600))];
     const t = dung({ kho, tinLanGet: () => tin });
     await t.chay();
-    expect((t.soan.mock.calls[0][0] as { soCuoc: unknown }).soCuoc).toBeNull();
+    expect((t.soan.mock.calls[0][0] as { soCuoc: unknown }).soCuoc).toMatchObject({ nhu_cau: "hỏi CTS20" });
   });
 
   it("ghiSoCuoc hỏng sau khi gửi → dòng vẫn đóng, lượt sau không gửi lại", async () => {

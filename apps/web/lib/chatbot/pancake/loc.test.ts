@@ -301,10 +301,10 @@ describe("lichSuHoiThoai — đoạn chat trước tin đang chờ cho nháp + B
     m(6, KHACH, "sđt em 0123456789"), m(5, BOTCAKE, "Chào mừng!"),
     m(4, HE_THONG, "", { attachments: [{ type: "ad_click" }] }), m(3, KHACH, "CTS20 giá sao"),
   ];
-  it("bỏ `boQua` tin khách mới nhất của khối đang chờ; giữ khách + NV theo thứ tự cũ → mới; bỏ Botcake (2026-10-24) và dòng hệ thống; che PII", () => {
+  it("bỏ `boQua` tin khách mới nhất của khối đang chờ; giữ khách + NV + Botcake (08/12) theo thứ tự cũ → mới; bỏ dòng hệ thống; che PII", () => {
     const r = lichSuHoiThoai(tinDs, PAGE, undefined, 2);
     expect(r.lichSu).toEqual([
-      "Khách: CTS20 giá sao", "Khách: sđt em {SĐT}", "GWT: Dạ CTS20 giá 10 triệu ạ, anh {tên} để lại {địa chỉ}",
+      "Khách: CTS20 giá sao", "GWT: Chào mừng!", "Khách: sđt em {SĐT}", "GWT: Dạ CTS20 giá 10 triệu ạ, anh {tên} để lại {địa chỉ}",
     ]);
     expect(r.daCoSdt).toBe(true);
   });
@@ -314,10 +314,10 @@ describe("lichSuHoiThoai — đoạn chat trước tin đang chờ cho nháp + B
       m(9, KHACH, "chi phí như bên trên báo giá đúng k"), m(8, NHAN_VIEN, "Dạ em là chuyên viên tư vấn ạ"),
       m(7, AI, "Chúng tôi có WH30A giá 249.950.000đ"), m(6, BOTCAKE, "Chào mừng!"), m(5, KHACH, "tư vấn lọc tổng"),
     ], PAGE, undefined, 1);
-    expect(r.lichSu).toEqual(["Khách: tư vấn lọc tổng", "GWT: Chúng tôi có WH30A giá 249.950.000đ", "GWT: Dạ em là chuyên viên tư vấn ạ"]);
+    expect(r.lichSu).toEqual(["Khách: tư vấn lọc tổng", "GWT: Chào mừng!", "GWT: Chúng tôi có WH30A giá 249.950.000đ", "GWT: Dạ em là chuyên viên tư vấn ạ"]);
   });
   it("khối đang chờ dài hơn boQua → tin khách cũ hơn trong khối vào lịch sử; boQua 0 → cả khối", () => {
-    expect(lichSuHoiThoai(tinDs, PAGE, undefined, 1).lichSu[3]).toBe("Khách: nhà em ở tầng 3");
+    expect(lichSuHoiThoai(tinDs, PAGE, undefined, 1).lichSu[4]).toBe("Khách: nhà em ở tầng 3");
     expect(lichSuHoiThoai(tinDs, PAGE).lichSu.slice(-2)).toEqual(["Khách: nhà em ở tầng 3", "Khách: vậy lắp mất bao lâu"]);
   });
   it("tin bot tự gửi vào lịch sử là GWT, bỏ câu báo + dấu vô hình, KHÔNG cắt khối đang chờ", () => {
@@ -364,17 +364,18 @@ describe("lichSuHoiThoai — đoạn chat trước tin đang chờ cho nháp + B
     ]);
     expect(lichSuHoiThoai(tinDs, PAGE).lichSu.some((c) => c.startsWith(GIAN_DOAN))).toBe(false);
   });
-  it("gwtMoiNhat = giờ tin phía GWT mới nhất (NV, bot tự gửi); Botcake và dòng hệ thống không tính; không có → vắng", () => {
+  it("gwtMoiNhat = giờ tin phía GWT mới nhất (NV, bot tự gửi, Botcake — 08/12); dòng hệ thống không tính; không có → vắng", () => {
     expect(lichSuHoiThoai(tinDs, PAGE).gwtMoiNhat).toBe("2026-10-14T03:07:00Z");
-    expect(lichSuHoiThoai([m(9, KHACH, "giá?"), m(5, BOTCAKE, "Bảng giá đây")], PAGE).gwtMoiNhat).toBeUndefined();
+    expect(lichSuHoiThoai([m(9, KHACH, "giá?"), m(5, BOTCAKE, "Bảng giá đây")], PAGE).gwtMoiNhat).toBe(m(5, BOTCAKE, "").inserted_at);
     expect(lichSuHoiThoai([m(9, KHACH, "giá?"), m(4, HE_THONG, "", { attachments: [{ type: "ad_click" }] })], PAGE).gwtMoiNhat).toBeUndefined();
   });
-  // Đã chốt 2026-10-24: Botcake sẽ gỡ — bot trả lời như không có Botcake. Từ 2026-10-22 tin Botcake / page không người từng vào lịch
-  // sử ("GWT (tự động)") làm nháp bỏ dở câu khách vì "Botcake đã trả lời".
-  it("Botcake, lời chào page không người, thẻ template của flow — trước hay sau tin khách đang chờ — đều KHÔNG vào lịch sử", () => {
-    const ds = [m(9, BOTCAKE, "Giá CTD50 đây ạ"), m(8, KHACH, "giá bao nhiêu"), m(5, PAGE_KHONG_ADMIN, "Chào mừng!"),
-      m(4, PAGE_KHONG_ADMIN, "Thẻ", { attachments: [{ type: "template" }] }), m(3, KHACH, "alo")];
-    expect(lichSuHoiThoai(ds, PAGE, undefined, 1).lichSu).toEqual(["Khách: alo"]);
+  // anh Dũng 08/12 «cho đọc tin Botcake, đọc context hết»: đo 19:56 — khách hỏi lại quà CTS20 mà Botcake báo tuần trước, bot không thấy
+  // tin Botcake nên hỏi ngược. Tin Botcake / page tự động có chữ vào lịch sử là GWT; dòng hệ thống, lời chào quảng cáo, nhật ký Meta thì không.
+  it("Botcake, trả lời tự động của page vào lịch sử là GWT; template, lời chào quảng cáo, '… đã trả lời một quảng cáo' thì không", () => {
+    const ds = [m(9, BOTCAKE, "Giá CTD50 đây ạ"), m(8, KHACH, "giá bao nhiêu"), m(6, PAGE_KHONG_ADMIN, "Dạ CTS20 tặng máy âm tủ GN610"),
+      m(5, PAGE_KHONG_ADMIN, "Cảm ơn anh/chị Hà đã quan tâm đến Máy lọc nước GE. Anh chị vui lòng để lại SĐT"),
+      m(4, PAGE_KHONG_ADMIN, "Thẻ", { attachments: [{ type: "template" }] }), m(3, PAGE_KHONG_ADMIN, "Hà đã trả lời một quảng cáo."), m(2, KHACH, "alo")];
+    expect(lichSuHoiThoai(ds, PAGE, undefined, 1).lichSu).toEqual(["Khách: alo", "GWT: Dạ CTS20 tặng máy âm tủ GN610", "GWT: Giá CTD50 đây ạ"]);
   });
 });
 

@@ -51,6 +51,9 @@ Page Zalo cá nhân (`pzl_`) và Shopee (`spo_`) không bao giờ được tự 
 ## Đổi giờ
 
 - `PANCAKE_GIO_LAM` (mặc định `1-6 08:00-18:00`, giờ VN): trong giờ này bot im, nhân viên làm.
+- `PANCAKE_CHO_NV_PHUT` (1–29, tuỳ chọn — anh Dũng 08/12): có thì trong `PANCAKE_GIO_LAM` (ca NV) bot vẫn đọc + ghi ticket + báo nhóm,
+  và tự trả lời tin khách đã chờ quá ngần ấy phút mà không NV nào trả lời (kể cả khi NV từng nhắn trong 24 giờ).
+- NV đã trả lời tin khách đang chờ → bot vẫn soạn câu trả lời và báo Discord dạng `📝 MẪU — NV đã trả lời, bot không gửi` để so; không gửi khách.
   Bot chạy cả ngày (anh Dũng chốt 2026-12-07): đặt `0-0 00:00-00:01` — giờ làm chỉ còn 1 phút Chủ nhật, cấu hình chưa có cách tắt hẳn.
 - `PANCAKE_GIO_BOT` (vd `18:00-22:00`): bot chỉ chạy trong khung này; bỏ trống = mọi giờ ngoài giờ làm.
 - `PANCAKE_TRAN_NGAY` (mặc định 20): trần số hội thoại bot gửi mỗi page mỗi ngày. Sổ đếm ở `~/Bots/state/pancake-app-dem-<pageId>.json`

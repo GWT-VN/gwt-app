@@ -183,7 +183,7 @@ describe("taoKhoPancake", () => {
     expect(goiCua(a.nhatKy[0], "eq")).toEqual([["page_id", "P1"], ["conversation_id", "c1"]]);
   });
 
-  it("danhDauXuLy chỉ dòng 'cho'; hetHanCho: 2 update (cho→da_xu_ly và so_cuoc=null) đều lọc page_id + tin_khach_luc < truoc; không xoá dòng", async () => {
+  it("danhDauXuLy chỉ dòng 'cho'; hetHanCho: chỉ cho→da_xu_ly lọc page_id + tin_khach_luc < truoc; KHÔNG xoá sổ (08/12: lưu lại), không xoá dòng", async () => {
     const a = sbGia({}, {}, {});
     const k = taoKhoPancake(a.sb);
     await k.danhDauXuLy("P1", ["c1"]);
@@ -191,13 +191,10 @@ describe("taoKhoPancake", () => {
     expect(goiCua(a.nhatKy[0], "update")[0]).toEqual([{ trang_thai: "da_xu_ly", cap_nhat_luc: expect.any(String) }]);
     expect(goiCua(a.nhatKy[0], "eq")).toEqual([["page_id", "P1"], ["trang_thai", "cho"]]);
     expect(goiCua(a.nhatKy[0], "in")[0]).toEqual(["conversation_id", ["c1"]]);
-    expect(a.nhatKy).toHaveLength(3);
+    expect(a.nhatKy).toHaveLength(2);
     expect(goiCua(a.nhatKy[1], "update")[0]).toEqual([{ trang_thai: "da_xu_ly", cap_nhat_luc: expect.any(String) }]);
     expect(goiCua(a.nhatKy[1], "eq")).toEqual([["page_id", "P1"], ["trang_thai", "cho"]]);
     expect(goiCua(a.nhatKy[1], "lt")[0]).toEqual(["tin_khach_luc", "2026-10-07T03:00:00.000Z"]);
-    expect(goiCua(a.nhatKy[2], "update")[0]).toEqual([{ so_cuoc: null }]);
-    expect(goiCua(a.nhatKy[2], "eq")).toEqual([["page_id", "P1"]]);
-    expect(goiCua(a.nhatKy[2], "lt")[0]).toEqual(["tin_khach_luc", "2026-10-07T03:00:00.000Z"]);
     for (const n of a.nhatKy) expect(goiCua(n, "delete")).toHaveLength(0);
   });
 

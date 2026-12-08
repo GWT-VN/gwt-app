@@ -35,6 +35,8 @@ describe("taoBao", () => {
     const { goi, f } = gia();
     await taoBao("w", f).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: [], thu: true });
     expect(goi[0].body.content).toBe("✉️ THỬ — chưa gửi · K · n · t");
+    await taoBao("w", f).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: ["Dạ"], thu: true, mau: true });
+    expect(goi[1].body.content).toMatch(/^📝 MẪU — NV đã trả lời, bot không gửi · K/);
   });
   it("sdt: báo khách để lại SĐT, không có số trong tin", async () => {
     const f = vi.fn(async () => new Response(null, { status: 204 }));
