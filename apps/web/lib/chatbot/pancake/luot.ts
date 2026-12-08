@@ -11,7 +11,7 @@ import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 import { theKem } from "./the-tra-loi.ts";
-import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
+import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
 export interface KetQua {
@@ -280,11 +280,13 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const r = await guiThe(muc, {
         gui: p.gui!, nghi,
         taiAnh: p.guiAnh?.taiAnh ?? (async () => null), taiLenAnh: p.guiAnh?.taiLenAnh ?? khongAnh, guiAnh: p.guiAnh?.guiAnh ?? khongAnh,
+        // NV vào giữa chuỗi tin (đo 2026-12-08 18:55: NV trả lời 1 giây sau tin bot đầu, hai bên gửi xen kẽ) → bot dừng.
+        dung: async () => (await docTin(id)).some((t) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && !laTinBot(t) && laNhanVien(t.from)),
       }, id);
       const daGui = moTa(r.daGui);
       const hong = r.loi ? maSach(r.loi) : null;
       if (hong) {
-        await p.bao.loi({ kenh: p.tenKenh, ma: hong }).catch(ghiLoi);
+        if (hong !== NV_VAO_GIUA) await p.bao.loi({ kenh: p.tenKenh, ma: hong }).catch(ghiLoi); // NV vào: bot nhường, không phải lỗi
         if (!daGui.length) { await ghiXong(false); return "loi_gui"; }
       }
       // Đã có tin tới khách: mọi việc sau phải chạy dù Discord hỏng, để không gửi lặp lượt sau.
@@ -297,7 +299,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const { xung_ho: _boXh, doan: _boDoan, ...soMoi } = k.soCuoc ?? { nhu_cau: "", da_xong: [], con_mo: [] };
       const sach = chuanSoCuoc({ ...soMoi, ...(xh && !laDoan ? { xung_ho: xh } : {}), ...(doan ? { doan } : {}) });
       if (sach) await p.kho.ghiSoCuoc(p.pageId, id, sach).catch(ghiLoi);
-      return hong ? "loi_gui" : "gui";
+      return hong && hong !== NV_VAO_GIUA ? "loi_gui" : "gui";
     }
 
     await p.kho.hetHanCho(p.pageId, new Date(nowMs - 7 * NGAY));

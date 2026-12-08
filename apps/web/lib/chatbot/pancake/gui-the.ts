@@ -10,6 +10,7 @@ import { tinCuaThe } from "./the-tra-loi.ts";
 
 /** Nghỉ giữa hai tin gửi khách (luot.ts dùng chung). */
 export const CHO_GIUA_TIN_MS = 1000;
+export const NV_VAO_GIUA = "NV_VAO_GIUA";
 
 export type MucGui = { loai: "chu"; chu: string } | { loai: "anh"; anh: readonly string[]; nhan: string };
 
@@ -31,6 +32,8 @@ export interface PhuThuocGuiThe {
   gui(conversationId: string, chu: string): Promise<string>;
   guiAnh(conversationId: string, contentIds: readonly string[]): Promise<string>;
   nghi(ms: number): Promise<unknown>;
+  /** Hỏi lại trước mỗi tin sau tin đầu: true = NV đã vào giữa chừng → dừng, trả loi NV_VAO_GIUA (2026-12-08: bot và NV gửi xen kẽ). */
+  dung?(): Promise<boolean>;
 }
 
 const maLoi = (e: unknown) => (e instanceof Error && /^[A-Za-z][A-Za-z0-9_]{2,63}$/.test(e.message) ? e.message : "GUI_THE_LOI");
@@ -63,6 +66,7 @@ export async function guiThe(muc: readonly MucGui[], d: PhuThuocGuiThe, conversa
   const ids: string[] = [];
   for (const [i, m] of muc.entries()) {
     if (i) await d.nghi(CHO_GIUA_TIN_MS);
+    if (i && d.dung && await d.dung().catch(() => false)) return { daGui, ids, loi: NV_VAO_GIUA };
     try {
       ids.push(m.loai === "chu" ? await d.gui(conversationId, m.chu) : await d.guiAnh(conversationId, maAnh.get(m)!));
       daGui.push(m);

@@ -252,6 +252,18 @@ describe("chayMotLuot", () => {
     expect(ct.chuaGui!.join("\n")).toContain("Bảo hành 12 tháng");
   });
 
+  it("NV vào giữa chuỗi tin bot → bot dừng, không báo lỗi (đo 2026-12-08 18:55: gửi xen kẽ với NV)", async () => {
+    let daGui = 0;
+    const t = dung({
+      gui: async () => { daGui += 1; return "id"; },
+      tinLanGet: () => (daGui >= 1 ? [tinNv(lui(1)), tinKhach(lui(180))] : [tinKhach(lui(180))]),
+    });
+    const r = await t.chay();
+    expect(t.gui).toHaveBeenCalledTimes(1);
+    expect(t.bao.loi).not.toHaveBeenCalled();
+    expect(r.chiTiet![0]).toMatchObject({ loai: "gui", loi: "NV_VAO_GIUA" });
+  });
+
   it("kênh chỉ ghi nhận (không nằm trong trangGui, anh Dũng 08/12): phân loại + báo nhóm, KHÔNG soạn/gửi, chạy cả giờ làm", async () => {
     const t = dung({ luc: "2026-11-25T02:57:00.000Z" }); // khách nhắn 09:57 VN
     const ch = CH({ trangGui: new Set(["KHAC"]) });
