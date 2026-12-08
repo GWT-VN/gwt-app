@@ -174,6 +174,8 @@ describe("chayMotLuot", () => {
     const ghi = vi.spyOn(t.kho, "ghiBaoLuc");
     const r = await t.chay();
     expect(r).toMatchObject({ viec: "xong", gui: 1, thu: 0, chuyen: 0 });
+    expect(r.chiTiet).toMatchObject([{ cid: "c1", loai: "gui", khach: "CTS20 giá bao nhiêu?" }]);
+    expect(r.chiTiet![0].tin!.length).toBeGreaterThanOrEqual(2);
     expect(t.gui.mock.calls.length).toBeGreaterThanOrEqual(2);
     for (const c of t.gui.mock.calls) expect((c as unknown as string[])[1]).toMatch(/⁣$/);
     expect(t.bao.daGui).toHaveBeenCalledTimes(1);
@@ -202,7 +204,9 @@ describe("chayMotLuot", () => {
 
   it("(d) khieu_nai → chuyenNguoi 1 lần, lượt sau cùng tinKhachLuc không báo lại", async () => {
     const t = dung({ nhom: "khieu_nai" });
-    expect((await t.chay()).chuyen).toBe(1);
+    const r1 = await t.chay();
+    expect(r1.chuyen).toBe(1);
+    expect(r1.chiTiet).toMatchObject([{ cid: "c1", loai: "chuyen", lyDo: r1.lyDoChuyen![0] }]);
     expect((await t.chay()).chuyen).toBe(0);
     expect(t.bao.chuyenNguoi).toHaveBeenCalledTimes(1);
     expect(t.soan).not.toHaveBeenCalled();
@@ -213,6 +217,7 @@ describe("chayMotLuot", () => {
     const t = dung({ cheDo: "thu" });
     const r = await t.chay();
     expect(r).toMatchObject({ gui: 0, thu: 1 });
+    expect(r.chiTiet).toMatchObject([{ cid: "c1", loai: "thu", khach: "CTS20 giá bao nhiêu?" }]);
     expect(t.gui).not.toHaveBeenCalled();
     expect(t.bao.daGui).toHaveBeenCalledTimes(1);
     expect(t.bao.daGui.mock.calls[0]).toMatchObject([{ thu: true, khach: "CTS20 giá bao nhiêu?", tag: "POU - Tư vấn" }]);

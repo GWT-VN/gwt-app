@@ -2,7 +2,7 @@
 import type { taoBao } from "./bao.ts";
 import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, xinSoLocTong, goiYTag } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
-import { coSdt } from "./an-pii.ts";
+import { anPii, coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
 import { dungTinGui, kieuMo } from "./dung-tin.ts";
 import type { DongHoiThoai, KhoPancake } from "./kho.ts";
@@ -19,6 +19,8 @@ export interface KetQua {
   phanLoai: number; gui: number; thu: number; chuyen: number; boQuaCu: number; loi?: string;
   /** Lý do chuyển người của lượt (mã/ý ngắn của bot, không chữ khách) — để đọc log mà không phải mở Discord. */
   lyDoChuyen?: string[];
+  /** Từng hội thoại bot đã gửi / soạn thử / chuyển NV trong lượt — chữ khách và tin bot đã qua anPii, để đọc log trên máy chạy bot. */
+  chiTiet?: { cid: string; loai: "gui" | "thu" | "chuyen"; khach: string; tin?: string[]; lyDo?: string; loi?: string }[];
 }
 export interface PhuThuocLuot {
   pageId: string; tenKenh: string;
@@ -182,6 +184,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const moi = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && (laTinBot(t) || laNhanVien(t.from));
       if (tin.some(moi)) { await ghiXong(); return "khac"; } // bot/NV đã nói sau tin khách: không soạn
 
+      const ghiChiTiet = (loai: "gui" | "thu" | "chuyen", them: { tin?: string[]; lyDo?: string; loi?: string }) =>
+        (kq.chiTiet ??= []).push({ cid: id, loai, khach: anPii(kh.text).slice(0, 500), ...them, ...(them.tin ? { tin: them.tin.map(anPii) } : {}) });
       let tag: string | null = null; // tag gợi ý (demo, chưa gắn thật) — gán sau khi biết quảng cáo
       const chuyen = async (lyDo: string) => {
         await p.bao.chuyenNguoi({
@@ -190,6 +194,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         });
         kq.chuyen += 1;
         (kq.lyDoChuyen ??= []).push(lyDo.slice(0, 160));
+        ghiChiTiet("chuyen", { lyDo: lyDo.slice(0, 160) });
         await ghiXong();
         return "khac" as const;
       };
@@ -261,6 +266,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       };
       if (p.ch.cheDo === "thu") {
         kq.thu += 1;
+        ghiChiTiet("thu", { tin: moTa(muc) });
         await baoDaGui(moTa(muc), true).catch(ghiLoi);
         await ghiXong();
         return "gui";
@@ -279,6 +285,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       // Đã có tin tới khách: mọi việc sau phải chạy dù Discord hỏng, để không gửi lặp lượt sau.
       kq.gui += 1;
+      ghiChiTiet("gui", { tin: daGui, ...(hong ? { loi: hong } : {}) });
       p.dem.tang();
       await baoDaGui(daGui, false).catch(ghiLoi);
       await ghiXong(); // đóng dòng TRƯỚC sổ: sổ hỏng không được để dòng mở lại → soạn/báo lại

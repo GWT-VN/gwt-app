@@ -1,7 +1,7 @@
 /**
  * Chạy MỘT lượt bot Pancake cho mọi page: `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/web/scripts/pancake-luot.ts [--kho]`
  * Env từ file `ENV_FILE` (nếu đặt) chồng lên process.env. Stdout: đúng một dòng JSON mỗi page; thoát 1 nếu có `loi`.
- * Chỉ in số đếm và mã ngắn — không bao giờ in chữ khách, SĐT, khoá.
+ * Mỗi dòng có giờ VN; lượt có gửi/soạn thử/chuyển NV thì kèm `chiTiet` (chữ khách + tin bot đã che PII). Không bao giờ in khoá.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { chonGui, docCauHinhChay, docEnvFile, docThamSo, doThuMucDem, napEnv, taoDem } from "../lib/chatbot/pancake/chay-script.ts";
@@ -54,7 +54,7 @@ async function main(): Promise<number> {
       now: () => new Date(),
     });
     if (kq.loi) coLoi = true;
-    in1({ trang: t.id, ...kq });
+    in1({ luc: new Date().toLocaleString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }), trang: t.id, ...kq });
   }
   return coLoi ? 1 : 0;
 }
