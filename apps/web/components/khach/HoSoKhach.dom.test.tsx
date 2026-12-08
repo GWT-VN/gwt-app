@@ -200,7 +200,7 @@ test('?may=<serial> (bấm thẻ máy ở panel Xem nhanh khách, CEO 08/12) →
   sp.v = "tab=ticket&ticket=T1";
 });
 
-test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + hàng chip thao tác theo quyền; huỷ máy ở ⋯; không quyền → chỉ đọc", async () => {
+test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + ô thẻ thao tác theo quyền; huỷ máy ở ⋯; không quyền → chỉ đọc", async () => {
   sp.v = "tab=ticket&may=S2";
   const user = userEvent.setup();
   const q: QuyenMay = { kichHoat: true, lichKT: true, lapThuDoi: false, suaKhach: false, khoSerial: false, thayLoi: true };
@@ -208,7 +208,7 @@ test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + 
   const the = theMay(container, "S2") as HTMLElement;
   for (const nhan of ["Mã nội bộ", "Nhóm", "Hết BH linh kiện", "Ghi chú"]) expect(within(the).getByText(nhan)).toBeTruthy();
   const chip = within(the).getByRole("group", { name: /Thao tác máy/ });
-  expect(within(chip).getByRole("button", { name: /Kích hoạt bảo hành/ })).toBeTruthy();
+  expect(within(chip).getByRole("button", { name: /Bảo hành/ })).toBeTruthy();
   expect(await within(chip).findByRole("button", { name: /Đại lý A/ })).toBeTruthy();
   expect(within(chip).getByRole("button", { name: /Lịch thay lõi/ })).toBeTruthy();
   await user.click(await within(the).findByRole("button", { name: "Thao tác máy S2" }));

@@ -6,7 +6,7 @@
 // chuyển sang ô DS khi CEO chốt hướng.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarBlank, Circle, DotsThree, Plus, ShieldCheck, Storefront } from '@phosphor-icons/react/ssr'
+import { CalendarBlank, DotsThree, Plus, Pulse, ShieldCheck, Storefront } from '@phosphor-icons/react/ssr'
 import {
   activateWarranty,
   daiLyCuaMay,
@@ -45,7 +45,8 @@ import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { NHAN_DO_CHAC, type DoChacNgayLap } from '@/lib/danhSach'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
-import { ChipThuocTinh, HangChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
+import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
+import { cn } from '@/lib/utils'
 import type { MayHoSo } from './HoSoKhach'
 
 /** Quyền thao tác máy (page hỏi `hoiQuyen` — như trang máy cũ). */
@@ -108,37 +109,38 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
   const ten = laBo ? 'bộ' : 'máy'
   // Tiêu đề hộp gọi máy bằng mã ngắn ("CTD50"), serial dài để ở mô tả — serial 20 ký tự làm tiêu đề xuống dòng.
   const goi = maMayNgan(may)
-  const them = <Plus aria-hidden="true" />
-
   const chips = (
-    <HangChipThuocTinh aria-label={`Thao tác máy ${goi}`}>
-      {quyen.kichHoat && may.cho_serial && <ChipThuocTinh icon={them} nhan="Bổ sung serial" onClick={() => moHop('serial')} />}
+    // Ô thẻ (CEO 08/12 "dùng hẳn dạng thẻ"): DS `Item outline sm` asChild <button> — nhãn mờ trên, giá trị dưới; trống → "+ Thêm".
+    // 2 cột, khe 12 = lưới thuộc tính trên → mép ô cột 2 thẳng chữ "Bảo hành".
+    <div role="group" aria-label={`Thao tác máy ${goi}`} className="grid grid-cols-2 gap-3 border-none border-current">
+      {quyen.kichHoat && may.cho_serial && <OThe nhan="Serial" trong="Bổ sung" onClick={() => moHop('serial')} />}
       {quyen.kichHoat && !may.cho_serial && !laBo && (
-        <ChipThuocTinh
-          icon={may.warranty_activated ? <ShieldCheck aria-hidden="true" /> : them}
-          nhan="Kích hoạt bảo hành"
-          giaTri={may.warranty_activated && 'Đã kích hoạt BH'}
+        <OThe
+          nhan="Bảo hành"
+          icon={<ShieldCheck aria-hidden="true" />}
+          giaTri={may.warranty_activated && 'Đã kích hoạt'}
+          trong="Kích hoạt"
           onClick={() => moHop('kich')}
         />
       )}
       {quyen.kichHoat && laBo && (
-        <ChipThuocTinh icon={<CalendarBlank aria-hidden="true" />} nhan="Ngày BH cả bộ" giaTri={lap?.install_date && `BH cả bộ từ ${hienNgay(lap.install_date)}`} onClick={() => moHop('bo')} />
+        <OThe nhan="Ngày BH cả bộ" icon={<CalendarBlank aria-hidden="true" />} giaTri={lap?.install_date && hienNgay(lap.install_date)} onClick={() => moHop('bo')} />
       )}
-      <ChipThuocTinh icon={daiLy ? <Storefront aria-hidden="true" /> : them} nhan="Đại lý" giaTri={daiLy} onClick={() => moHop('dai-ly')} />
-      <ChipThuocTinh
-        icon={may.status ? <Circle aria-hidden="true" /> : them}
+      <OThe nhan="Đại lý" icon={<Storefront aria-hidden="true" />} giaTri={daiLy} onClick={() => moHop('dai-ly')} />
+      <OThe
         nhan="Trạng thái máy"
+        icon={<Pulse aria-hidden="true" />}
         giaTri={may.status && (NHAN_TT_MAY[may.status] ?? may.status)}
         onClick={() => moHop('quan-ly')}
       />
       {quyen.lichKT && (
-        <ChipThuocTinh
-          icon={them}
+        <OThe
           nhan="Lịch thay lõi"
+          trong="Tạo lịch"
           onClick={() => router.push(`/ky-thuat?kh=${encodeURIComponent(khachId)}&loai=thay_loi&ref=${encodeURIComponent(may.serial)}`)}
         />
       )}
-    </HangChipThuocTinh>
+    </div>
   )
 
   const menu =
@@ -278,6 +280,24 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
     </>
   )
   return { chips, menu, hop }
+}
+
+/** Một ô thẻ thao tác: tên trường (mờ) trên · giá trị (icon + chữ) dưới; chưa có → "+ <trong>" mờ. Bấm cả ô mở hộp sửa. */
+function OThe({ nhan, giaTri, icon, trong = 'Thêm', onClick }: { nhan: string; giaTri?: ReactNode; icon?: ReactNode; trong?: string; onClick: () => void }) {
+  const co = !(giaTri === null || giaTri === undefined || giaTri === false || giaTri === '')
+  return (
+    <Item variant="outline" size="sm" asChild>
+      <button type="button" onClick={onClick}>
+        <ItemContent className="min-w-0 gap-0.5">
+          <ItemDescription className="text-[12px] leading-4">{nhan}</ItemDescription>
+          <ItemTitle className={cn('max-w-full [&_svg]:size-(--control-icon-size-sm) [&_svg]:shrink-0', !co && 'font-normal text-muted-foreground')}>
+            {co ? icon : <Plus aria-hidden="true" />}
+            <span className="truncate">{co ? giaTri : trong}</span>
+          </ItemTitle>
+        </ItemContent>
+      </button>
+    </Item>
+  )
 }
 
 /** Dialog chờ dữ liệu: tải khi mở, trong lúc chờ hiện spinner. */
