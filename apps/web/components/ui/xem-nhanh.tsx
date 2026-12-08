@@ -161,7 +161,8 @@ export function XemNhanh({
           {!the.coTruoc && the.co}
         </span>
       )}
-      {the.tieuDe}
+      {/* Tiêu đề bản ghi = heading (đọc màn hình nhảy tới được, như SheetTitle của ngăn cũ); preflight → không đổi dáng. */}
+      <h2>{the.tieuDe}</h2>
     </>
   )
   useEffect(() => {

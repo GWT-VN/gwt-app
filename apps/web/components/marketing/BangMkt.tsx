@@ -3,12 +3,12 @@
 // Bảng dữ liệu Wiki › Marketing (Phân tích video · Kho hook · Ý tưởng) theo khuôn Ticket F
 // (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md; mẫu components/BangKhach.tsx). Khác Khách hàng: dữ liệu đã nạp đủ
 // (≤ 500 dòng, REST riêng lib/marketing) → tìm / lọc / sắp chạy TRONG BỘ NHỚ theo URL (`apLoc`), không phân trang, không chọn
-// hàng loạt. Bấm tên / dòng = mở ngăn chi tiết của màn (`onMo`). Khuôn F bản chốt 27/11: không số trên tab, lọc hiện ở nhãn
+// hàng loạt. Bấm tên / dòng = panel Xem nhanh chuẩn (thuộc tính theo cột + tab Chi tiết của màn `chiTiet`). Khuôn F bản chốt 27/11: không số trên tab, lọc hiện ở nhãn
 // cột (`moLocCot`), bộ đếm duy nhất = PhanTrang, chuột phải dòng → Mở chi tiết · Xem nhanh · Sao chép mã · Sao chép đường dẫn.
 import { useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { TabView } from '@/app/actions'
-import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Article, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import { boDau, chuanHoaTuKhoa, OTimKiem, PhanTrang, sapXepHopLe } from '@/bang'
 import { apLoc, docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
 import { useHangTab, type TabCoDinh } from '@/components/HangTab'
@@ -28,9 +28,11 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import type { TruongMkt } from '@/app/wiki/marketing/du-lieu/truong-mkt'
 import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
-/** Cột: `o` = nội dung ô, `chu` = chữ đầy đủ (title khi bị cắt), `sap` = khoá sắp (cột `kieu: 'sap'`). */
-export type CotMkt<T> = CotBang & { o: (r: T) => ReactNode; chu?: (r: T) => string | null | undefined; sap?: (r: T) => string | number | null }
+/** Cột: `o` = nội dung ô (`mo` = mở panel Xem nhanh của dòng — cho nút tên ở cột chính), `chu` = chữ đầy đủ (title khi bị cắt), `sap` = khoá sắp (cột `kieu: 'sap'`). */
+export type CotMkt<T> = CotBang & { o: (r: T, mo: () => void) => ReactNode; chu?: (r: T) => string | null | undefined; sap?: (r: T) => string | number | null }
 
 function soSanh(a: string | number | null, b: string | number | null) {
   if (a == null || a === '') return b == null || b === '' ? 0 : 1 // trống luôn xuống cuối
@@ -39,7 +41,7 @@ function soSanh(a: string | number | null, b: string | number | null) {
 }
 
 export function BangMkt<T>({
-  bang, tieuDe, nhan, viDuTen, rows, khoa, ma, hrefMo, cot, cotDs, truong, locCot = {}, tabCoDinh, timTrong, onMo,
+  bang, tieuDe, nhan, viDuTen, rows, khoa, ma, hrefMo, cot, cotDs, truong, locCot = {}, tabCoDinh, timTrong, chiTiet,
   tabRieng, coTab, quyenTabChung, timGoiY, rongThat,
 }: {
   bang: BangTab
@@ -62,7 +64,8 @@ export function BangMkt<T>({
   tabCoDinh: TabCoDinh[]
   /** Chữ để tìm (gộp các cột chữ). */
   timTrong: (r: T) => string
-  onMo: (r: T) => void
+  /** Nội dung chi tiết của bản ghi → tab "Chi tiết" của panel Xem nhanh (khuôn 08/12 B6). */
+  chiTiet?: (r: T) => ReactNode
   tabRieng: TabView[]
   /** Hiện hàng tab: action tab (`bang_view`) gác khu CSKH — người ngoài CS (vd vai marketing) bấm "+" sẽ bị đá ra. */
   coTab: boolean
@@ -112,6 +115,11 @@ export function BangMkt<T>({
   ]
   const hangTab = useHangTab({ bang, coDinh: tabCoDinh, tabRieng, quyenTabChung, nhan, khu: 'Marketing', viDuTen, dieuKien: dieuKienTat })
   const laBang = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
+  // Bấm dòng / tên → panel Xem nhanh chuẩn (khuôn 08/12 A3) thay ngăn Sheet riêng; trang đầy đủ qua ⤢.
+  const xn = useXemNhanh(shown, khoa)
+  const chinh = cot.find((c) => c.chinh) ?? cot[0]
+  const tenNhan = nhan.charAt(0).toLocaleUpperCase('vi') + nhan.slice(1)
+  const onMo = (r: T) => xn.mo(khoa(r))
 
   function doiUrl(thayDoi: Record<string, string | null>) {
     const tiep = new URLSearchParams(params.toString())
@@ -161,6 +169,18 @@ export function BangMkt<T>({
 
   return (
     <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }}>
+    <KhungXemNhanh
+      xn={xn}
+      cot={cot}
+      cotBang={cotBang}
+      ban={(r) => ({
+        ma: ma?.(r) || tenNhan,
+        tieuDe: chinh.chu?.(r) || chinh.o(r, () => {}),
+        o: (id) => theoId.get(id)!.o(r, () => {}),
+        moTrang: hrefMo?.(r),
+        tab: chiTiet && { macDinh: 'ct', ds: [{ gt: 'ct', nhan: 'Chi tiết', icon: <Article aria-hidden="true" />, noiDung: chiTiet(r) }] },
+      })}
+    >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). Trang Wiki đã có tiêu đề h1 → h2. */}
       <div className="border-none border-current">
         <DataViewToolbar
@@ -169,6 +189,8 @@ export function BangMkt<T>({
           timKiem={<OTimKiem placeholder={timGoiY} aria-label={`Tìm ${nhan}`} />}
           tabs={coTab ? hangTab.tabs : undefined}
           dangXem="bang"
+          xemNhanh={xn.ban != null}
+          onXemNhanh={(bat) => xn.mo(bat && shown[0] ? khoa(shown[0]) : null)}
           loc={
             <NutLoc
               ref={refNutLoc}
@@ -194,7 +216,7 @@ export function BangMkt<T>({
         />
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
-            shown.length > 0 && <ListView aria-label={tieuDe} cot={cotDs} dong={shown} khoa={khoa} onMo={onMo} menuDong={menuDong} />
+            shown.length > 0 && <ListView aria-label={tieuDe} cot={cotDs} dong={shown} khoa={khoa} onMo={onMo} dangMo={xn.xem} menuDong={menuDong} />
           ) : (
             <TableWrap tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
@@ -234,7 +256,7 @@ export function BangMkt<T>({
                           const d = theoId.get(c.id)!
                           return (
                             <TableCell key={c.id} cot={c.id} phai={c.phai} ghim={laGhim(c, i)} title={d.chu?.(r) ?? undefined}>
-                              {d.o(r)}
+                              {d.o(r, () => onMo(r))}
                             </TableCell>
                           )
                         })}
@@ -258,6 +280,7 @@ export function BangMkt<T>({
       )}
       {/* Bộ đếm DUY NHẤT của màn (khuôn F — CEO 27/11): dữ liệu đã nạp đủ, không phân trang → luôn 1 trang. */}
       <PhanTrang trang={1} soTrang={1} tong={shown.length} nhan={nhan} />
+    </KhungXemNhanh>
     </CauHinhBangDs>
   )
 }

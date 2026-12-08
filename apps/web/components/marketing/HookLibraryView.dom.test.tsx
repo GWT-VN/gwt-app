@@ -45,7 +45,7 @@ test('người ngoài khu CSKH (action tab gác requireStaff) không thấy hàn
   expect(screen.getByRole('textbox', { name: 'Tìm câu' })).toBeTruthy()
 })
 
-test('lọc câu hỏi (URL) và mở chi tiết bằng bàn phím', async () => {
+test('lọc câu hỏi (URL) và mở panel Xem nhanh bằng bàn phím', async () => {
   url.q = 'loai=question'
   const user = userEvent.setup()
   render(<DsRoot><HookLibraryView rows={rows} /></DsRoot>)
@@ -54,20 +54,21 @@ test('lọc câu hỏi (URL) và mở chi tiết bằng bàn phím', async () =>
   const nut = screen.getByRole('button', { name: 'Bạn dùng máy nào?' })
   nut.focus()
   await user.keyboard('{Enter}')
-  // Tên hộp thoại = tiêu đề thật của câu, không phải nhãn chung.
-  const dialog = screen.getByRole('dialog', { name: 'Bạn dùng máy nào?' })
-  expect(within(dialog).getByRole('heading', { name: 'Bạn dùng máy nào?' })).toBeTruthy()
+  // Panel Xem nhanh dùng chung (khuôn 08/12 A3): URL ?xem=<id>, tiêu đề = câu thật.
+  expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=h1'), { scroll: false })
+  const panel = await screen.findByRole('complementary', { name: /^Xem nhanh/ })
+  expect(within(panel).getByRole('heading', { name: 'Bạn dùng máy nào?' })).toBeTruthy()
   await user.keyboard('{Escape}')
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(document.activeElement).toBe(nut)
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Bạn dùng máy nào?' })).toBeNull())
 })
 
-test('chuột phải dòng → Xem nhanh mở ngăn chi tiết (kho hook không có trang riêng)', async () => {
+test('chuột phải dòng → Xem nhanh mở panel (kho hook không có trang riêng)', async () => {
   render(<DsRoot><HookLibraryView rows={rows} /></DsRoot>)
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Bạn dùng máy nào?' }).closest('tr')!)
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Xem nhanh' }))
   expect(screen.queryByRole('menuitem', { name: 'Mở chi tiết' })).toBeNull()
-  expect(await screen.findByRole('dialog', { name: 'Bạn dùng máy nào?' })).toBeTruthy()
+  const panel = await screen.findByRole('complementary', { name: /^Xem nhanh/ })
+  expect(within(panel).queryByRole('link', { name: /Mở toàn trang/ })).toBeNull()
 })
 
 test('tìm không dấu theo URL `q`', () => {
