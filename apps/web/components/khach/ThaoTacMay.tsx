@@ -141,7 +141,7 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
 
   const menu =
     quyen.kichHoat && lap?.huy_duoc ? (
-      <Button variant="outline" size="sm" onClick={() => moHop('huy')} aria-label={`Huỷ ${ten} ${goi} (nhập nhầm)`}>
+      <Button variant="outline" shape="rounded" size="xs" className="rounded-(--radius-md)" onClick={() => moHop('huy')} aria-label={`Huỷ ${ten} ${goi} (nhập nhầm)`}>
         <Trash aria-hidden="true" />
         Huỷ {ten}
       </Button>
@@ -366,8 +366,11 @@ export function useThayLoi(serial: string, cho: boolean) {
     const ten = maLoiNgan(l)
     return (
       <Button
+        // Cùng khuôn nút "+ Ticket mới" (CEO 08/12): outline, bo 8, cao 32.
         variant="outline"
-        size="sm"
+        shape="rounded"
+        size="xs"
+        className="rounded-(--radius-md)"
         aria-label={`Đã thay lõi ${ten}`}
         onClick={() => {
           setErr(null)
