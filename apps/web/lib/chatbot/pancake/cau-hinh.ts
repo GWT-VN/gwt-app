@@ -103,7 +103,7 @@ export function docCauHinh(env: Record<string, string | undefined>): { ch: CauHi
   if (yenTho && (!/^\d+$/.test(yenTho) || Number(yenTho) > 600)) return { loi: "PANCAKE_YEN_GIAY phải là số giây 0–600" };
   if (yenTho && !chiKhachDs.length) return { loi: "PANCAKE_YEN_GIAY chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" };
   const choNvTho = env.PANCAKE_CHO_NV_PHUT?.trim();
-  if (choNvTho && (!/^\d+$/.test(choNvTho) || Number(choNvTho) < 1 || Number(choNvTho) > 29)) return { loi: "PANCAKE_CHO_NV_PHUT phải là số phút 1–29 (tin chờ quá 30 phút bot bỏ)" };
+  if (choNvTho && (!/^\d+(\.\d+)?$/.test(choNvTho) || Number(choNvTho) < 1 || Number(choNvTho) > 29)) return { loi: "PANCAKE_CHO_NV_PHUT phải là số phút 1–29, lẻ được (vd 7.5; tin chờ quá 30 phút bot bỏ)" };
   const tranLuotTho = env.PANCAKE_TRAN_LUOT?.trim();
   if (tranLuotTho && (!/^\d+$/.test(tranLuotTho) || Number(tranLuotTho) < 1 || Number(tranLuotTho) > 100)) return { loi: "PANCAKE_TRAN_LUOT phải là số 1–100" };
   if (tranLuotTho && !chiKhachDs.length) return { loi: "PANCAKE_TRAN_LUOT chỉ dùng cùng PANCAKE_CHI_KHACH (đợt thử)" };
@@ -127,7 +127,7 @@ export function docCauHinh(env: Record<string, string | undefined>): { ch: CauHi
     ...(chiKhachDs.length ? { chiKhach: new Set(chiKhachDs) } : {}),
     ...(yenTho ? { yenMs: Number(yenTho) * 1000 } : {}),
     ...(tranLuotTho ? { tranLuot: Number(tranLuotTho) } : {}),
-    ...(choNvTho ? { choNvMs: Number(choNvTho) * 60_000 } : {}),
+    ...(choNvTho ? { choNvMs: Math.round(Number(choNvTho) * 60_000) } : {}),
     ...(boQuaNv24h ? { boQuaNv24h: true as const } : {}),
     ...(quenTho ? { quenTruocMs: Date.parse(quenTho) } : {}),
     ...(batDauTho ? { batDauMs: Date.parse(batDauTho) } : {}),

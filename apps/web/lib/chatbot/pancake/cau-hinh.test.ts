@@ -86,6 +86,8 @@ describe("PANCAKE_CHI_KHACH (đợt thử một khách, 2026-11-30)", () => {
     expect(docCauHinh(env({ PANCAKE_CHI_KHACH: "Hoàng Khánh Hà" }))).toEqual({ loi: "PANCAKE_CHI_KHACH phải là id khách Pancake (chữ số), cách nhau dấu phẩy" });
     expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_YEN_GIAY: "5" })).yenMs).toBe(5000);
     expect(ok(env({ PANCAKE_CHO_NV_PHUT: "10" })).choNvMs).toBe(600_000);
+    expect(ok(env({ PANCAKE_CHO_NV_PHUT: "7.5" })).choNvMs).toBe(450_000);
+    expect("loi" in docCauHinh(env({ PANCAKE_CHO_NV_PHUT: "7,5" }))).toBe(true);
     expect("loi" in docCauHinh(env({ PANCAKE_CHO_NV_PHUT: "30" }))).toBe(true);
     expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_TRAN_LUOT: "50" })).tranLuot).toBe(50);
     expect(ok(env({ PANCAKE_CHI_KHACH: "123456", PANCAKE_BO_QUA_NV_24H: "1" })).boQuaNv24h).toBe(true);
