@@ -44,6 +44,8 @@ function TabMay({ id }: { id: string }) {
                 serial={m.serial}
                 may={m}
                 soTicket={hs.tickets.filter((t) => t.serial === m.serial).length}
+                // Bấm thẻ → trang máy (CEO 08/12); máy mã tạm (chờ serial) chưa có trang riêng.
+                href={m.serial && !m.cho_serial ? `/may/${encodeURIComponent(m.serial)}` : undefined}
               />
             ))}
           </div>

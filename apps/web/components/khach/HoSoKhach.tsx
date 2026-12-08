@@ -655,8 +655,16 @@ export function TheThongTinMay({
   serial,
   may,
   soTicket,
+  href,
   ...props
-}: { ten: string | null; serial: string | null; may: MayHoSo | undefined; soTicket: number } & Omit<ComponentProps<'div'>, 'children'>) {
+}: {
+  ten: string | null
+  serial: string | null
+  may: MayHoSo | undefined
+  soTicket: number
+  /** Có → bấm cả thẻ mở trang máy (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
+  href?: string
+} & Omit<ComponentProps<'div'>, 'children'>) {
   const ttBh = may && (
     <span className="flex shrink-0 items-center gap-2 border-none border-current">
       <Badge variant="soft" color={BH[loaiBh(may)].color}>
@@ -666,12 +674,26 @@ export function TheThongTinMay({
     </span>
   )
   return (
-    <Card {...props} className="overflow-hidden p-0">
+    <Card {...props} className={cn('overflow-hidden p-0', href && 'relative has-[[data-mo]:hover]:bg-(--alpha-05)')}>
       <div className={cn('flex min-h-12 items-center gap-2 border-none border-current px-4 pt-4', may ? 'pb-2' : 'pb-4')}>
         <div className="flex min-w-0 flex-col border-none border-current">
-          <span className="truncate text-[16px] leading-6 font-semibold" title={ten ?? undefined}>
-            {serial === null ? 'Chưa rõ máy' : ten ? maMayNgan({ product_name: ten, internal_code: may?.internal_code ?? null }) : 'Chưa rõ tên máy'}
-          </span>
+          {(() => {
+            const nhan = serial === null ? 'Chưa rõ máy' : ten ? maMayNgan({ product_name: ten, internal_code: may?.internal_code ?? null }) : 'Chưa rõ tên máy'
+            const lop = 'truncate text-[16px] leading-6 font-semibold'
+            return href ? (
+              <Link
+                href={href}
+                prefetch={false}
+                data-mo=""
+                title={ten ?? undefined}
+                className={cn(lop, "outline-none after:absolute after:inset-0 after:rounded-(--radius-xl) after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring")}
+              >
+                {nhan}
+              </Link>
+            ) : (
+              <span className={lop} title={ten ?? undefined}>{nhan}</span>
+            )
+          })()}
           {serial !== null && (
             <span className="flex min-w-0 items-center gap-1.5 border-none border-current text-[12px] leading-[18px] tabular-nums text-muted-foreground">
               {may?.cho_serial ? (
