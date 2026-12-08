@@ -6,6 +6,7 @@ import type { Ticket } from "@/app/actions";
 import type { DongLoiMay } from "@/lib/khach/thong-ke-loi";
 import { duongHoSoKhach, HoSoKhach, type GhiChuKH, type MayHoSo } from "./HoSoKhach";
 import type { KenhKhach } from "./NguonKhach";
+import type { QuyenMay } from "./ThaoTacMay";
 import { DsRoot } from "@/components/ui/ds-root";
 
 const { replace, sp } = vi.hoisted(() => ({
@@ -25,6 +26,10 @@ const { ganKenh } = vi.hoisted(() => ({
 vi.mock("@/app/actions", () => ({ ganKenh }));
 // Tiêu đề panel ticket sửa loại lỗi (xem-nhanh-f → sua-ticket → loi-actions, server-only) — chặn khỏi môi trường DOM.
 vi.mock("@/app/ticket/loi-actions", () => ({}));
+vi.mock("@/app/may/huy-lap-actions", () => ({
+  docThongTinLap: vi.fn(async () => ({ la_bo: false, bo_cha: null, con: [], install_date: null, huy_duoc: true })),
+}));
+vi.mock("@/app/may/chua-serial-actions", () => ({}));
 // Ô trạng thái dùng chung (TrangThaiTicket) chỉ đọc ở hồ sơ khách — chặn đường lưu (server action) khỏi môi trường DOM.
 vi.mock("@/app/ticket/_danh-sach/luu-ticket", () => ({
   luuTicket: vi.fn(),
@@ -96,6 +101,7 @@ function mo(
     sdt?: string;
     diaChi?: string;
     demo?: boolean;
+    quyenMay?: QuyenMay;
   } = {},
 ) {
   return render(
@@ -126,6 +132,7 @@ function mo(
         baoTri={[]}
         kenh={p.kenh}
         ghiChu={p.ghiChu}
+        quyenMay={p.quyenMay}
       />
     </DsRoot>,
   );
@@ -186,6 +193,25 @@ test('?may=<serial> (bấm thẻ máy ở panel Xem nhanh khách, CEO 08/12) →
   expect(within(pill).getByRole("tab", { name: /GN610/ }).getAttribute("aria-selected")).toBe("true");
   expect(theMay(container, "S2").textContent).toContain("GN610");
   expect(container.querySelector('[data-slot="xem-nhanh-phu"]')).toBeNull();
+  sp.v = "tab=ticket&ticket=T1";
+});
+
+test("thẻ máy trang khách (CEO 08/12 gom trang máy cũ): ⋯ thao tác theo quyền + thuộc tính phụ; không quyền → không ⋯", async () => {
+  sp.v = "tab=ticket&may=S2";
+  const user = userEvent.setup();
+  const q: QuyenMay = { kichHoat: true, lichKT: true, lapThuDoi: false, suaKhach: false, khoSerial: false, thayLoi: true };
+  const { container, unmount } = mo({ quyenMay: q });
+  const the = theMay(container, "S2") as HTMLElement;
+  await user.click(within(the).getByRole("button", { name: "Thao tác máy S2" }));
+  const menu = await screen.findByRole("menu");
+  for (const muc of [/bảo hành/, "Tạo lịch thay lõi", "Gán đại lý…", "Trạng thái · đổi máy · nhật ký…", "Huỷ máy (nhập nhầm)…"])
+    expect(within(menu).getByRole("menuitem", { name: muc })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  // Thuộc tính phụ gập sau "N thuộc tính nữa" (khuôn panel B4).
+  expect(within(the).getByRole("button", { name: /thuộc tính nữa/ })).toBeTruthy();
+  unmount();
+  const { container: c2 } = mo();
+  expect(within(theMay(c2, "S2") as HTMLElement).queryByRole("button", { name: /Thao tác máy/ })).toBeNull();
   sp.v = "tab=ticket&ticket=T1";
 });
 

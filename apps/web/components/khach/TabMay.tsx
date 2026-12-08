@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import type { LoiCD } from './chan-dung'
 import { AN_HEP, AN_RAT_HEP, BangMoRong, CUOI, DAU, DauCotMo, DongMoRong } from './dong-mo-rong'
 import type { BaoTriHoSo, MayHoSo } from './HoSoKhach'
+import { useThayLoi } from './ThaoTacMay'
 
 // Chi tiết máy: tiêu đề nhóm → bảng 8 < khối ↔ khối 16 (khung chi tiết của `DongMoRong`).
 const NHOM = 'flex flex-col gap-2 border-none border-current'
@@ -498,8 +499,22 @@ const COT_LOI: CotDanhSach<LoiCD>[] = [
 export const laHeLocTong = (m: MayHoSo) => macDinhTheoBoMay(`${m.internal_code ?? ''} ${m.product_name ?? ''}`) !== null
 
 /** Lõi lọc + Bảo trì của MỘT máy — dùng ở chi tiết máy (TabMay) và tab "Máy & ticket" của hồ sơ khách (`danhSach`). */
-export function LoiBaoTriMay({ m, loi, baoTri, danhSach }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[]; danhSach?: boolean }) {
+export function LoiBaoTriMay({
+  m,
+  loi,
+  baoTri,
+  danhSach,
+  thayLoi = false,
+}: {
+  m: MayHoSo
+  loi: LoiCD[] | null
+  baoTri: BaoTriHoSo[]
+  danhSach?: boolean
+  /** Có quyền ghi thay lõi → chuột phải dòng lõi: "Đã thay hôm nay" / "ngày khác…" (trang khách, CEO 08/12). */
+  thayLoi?: boolean
+}) {
   const ten = tenMay(m)
+  const tl = useThayLoi(m.serial, thayLoi)
   return (
     <>
       <div className={NHOM}>
@@ -507,7 +522,7 @@ export function LoiBaoTriMay({ m, loi, baoTri, danhSach }: { m: MayHoSo; loi: Lo
         {!(danhSach && !laHeLocTong(m)) && <h4 className={TIEU_DE_NHOM}>Lõi lọc</h4>}
         {loi?.length ? (
           danhSach ? (
-            <ListView aria-label={`Lõi lọc của ${ten}`} cot={COT_LOI} dong={loi} khoa={(l) => l.filter_code} onMo={() => {}} moKhi="ten" tron className={cn('-mx-4', !laHeLocTong(m) && '-mb-2.5')} />
+            <ListView aria-label={`Lõi lọc của ${ten}`} cot={COT_LOI} dong={loi} khoa={(l) => l.filter_code} onMo={() => {}} moKhi="ten" menuDong={tl.menu} tron className={cn('-mx-4', !laHeLocTong(m) && '-mb-2.5')} />
           ) : (
             <BangCon nhan={`Lõi lọc của ${ten}`}>
               <DauLoi />
@@ -529,6 +544,7 @@ export function LoiBaoTriMay({ m, loi, baoTri, danhSach }: { m: MayHoSo; loi: Lo
           {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${ten}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
         </div>
       )}
+      {thayLoi && tl.hop}
     </>
   )
 }

@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/app/ticket/_danh-sach/luu-ticket', () => ({ luuTicket: vi.fn(), luuTrangThai: vi.fn() }))
 vi.mock('@/components/ticket/HopDongTicket', () => ({ useHopDong: () => ({ moHop: vi.fn(), hop: null }) }))
+vi.mock('@/app/actions', () => ({}))
 
 const MAY: MayHoSo[] = [
   { serial: 'S1', product_name: 'Máy lọc nước GE CTS20', internal_code: 'GPUN-CTS20', warranty_activated: true, warranty_full_end: '2099-01-01', install_date: '2025-01-10', install_address: 'Số 1 Hàng Bông' },

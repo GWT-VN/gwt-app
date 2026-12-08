@@ -28,6 +28,7 @@ import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { BH, baoTriCuaMay, ChoSerial, laHeLocTong, loaiBh, LoiBaoTriMay, sapLoi } from './TabMay'
+import { MenuMay, ThuocTinhMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
 import { TooltipNhanh } from '@/components/ui/tooltip'
@@ -164,6 +165,14 @@ export type MayHoSo = {
   image_url?: string | null
   /** Kích hoạt BH khi chưa có serial — `serial` đang là mã tạm TAM… (ST installed_base.cho_serial · MD machine_details). */
   cho_serial?: boolean
+  // Thuộc tính phụ của thẻ máy ("N thuộc tính nữa" — CEO 08/12 gom trang máy cũ về trang khách). Có khi máy đọc từ
+  // v_installed_base (machinesOfCustomer trả `Machine`); khách demo không có → "Chưa có".
+  category_l2?: string | null
+  status?: string
+  warranty_start?: string | null
+  warranty_core_end?: string | null
+  ghi_chu?: string | null
+  ngay_lap_do_chac?: string | null
 }
 export type BaoTriHoSo = { id: string; lan: number | null; ngay: string | null; xong: string | null; boMay: string | null }
 export type LienHeHoSo = { id: string; sdt: string | null; ten: string | null; vaiTro: string | null; chinh: boolean; zalo?: boolean; ghiChu?: string | null }
@@ -205,7 +214,10 @@ export function HoSoKhach({
   donHang = { kieu: 'chua-ma' },
   donMo = null,
   suaTicket = null,
+  quyenMay = null,
 }: {
+  /** Quyền thao tác máy (menu ⋯ thẻ máy, thay lõi) — page hỏi `hoiQuyen`; null = thẻ máy chỉ đọc. */
+  quyenMay?: QuyenMay | null
   /** Sửa nhanh TRẠNG THÁI ở thẻ Ticket gần đây: có quyền cs.ticket.tao_sua → {} (+ option trạng thái khi md); null = chip chỉ đọc. */
   suaTicket?: SuaTicketKhach | null
   /** Tab Đơn hàng: đơn Sales của khách (`donHangCuaKhach`) + chi tiết đơn đang mở `?don=` (server dựng). */
@@ -392,6 +404,7 @@ export function HoSoKhach({
                         moTicket(ma)
                       }}
                       sua={suaTicket}
+                      thao={quyenMay && { khachId: khach.id, quyen: quyenMay }}
                     />
                   </div>
                   {m && (
@@ -403,6 +416,7 @@ export function HoSoKhach({
                           loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
                           baoTri={baoTriCuaMay(baoTri, m, may.length)}
                           danhSach
+                          thayLoi={!!quyenMay?.thayLoi}
                         />
                       </div>
                     </TheGap>
@@ -625,6 +639,7 @@ function TheMay({
   ticketMo,
   moTicket,
   sua,
+  thao,
 }: {
   n: NhomMay<Ticket>
   may: MayHoSo | undefined
@@ -632,10 +647,21 @@ function TheMay({
   moTicket: (ma?: string) => void
   /** Quyền sửa trạng thái trên thẻ ticket (null = chip chỉ đọc). */
   sua?: SuaTicketKhach | null
+  /** Thao tác máy (menu ⋯) + thuộc tính phụ — chỉ trang khách (CEO 08/12 gom trang máy cũ); null = thẻ chỉ đọc. */
+  thao?: { khachId: string; quyen: QuyenMay } | null
 }) {
   return (
     <>
-      <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
+      <TheThongTinMay
+        data-module="may-ticket"
+        data-may={n.serial ?? ''}
+        ten={n.ten}
+        serial={n.serial}
+        may={may}
+        soTicket={n.tickets.length}
+        thaoTac={may && thao && <MenuMay may={may} khachId={thao.khachId} quyen={thao.quyen} />}
+        phu={may && thao && <ThuocTinhMay may={may} />}
+      />
       {n.tickets.length > 0 && (
         <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3">
           {n.tickets.map((t) => (
@@ -657,12 +683,18 @@ export function TheThongTinMay({
   may,
   soTicket,
   href,
+  thaoTac,
+  phu,
   ...props
 }: {
   ten: string | null
   serial: string | null
   may: MayHoSo | undefined
   soTicket: number
+  /** Nút ⋯ cuối hàng đầu thẻ (thao tác máy) — chỉ trang khách. */
+  thaoTac?: ReactNode
+  /** Khối dưới hai cột Ngày lắp | Bảo hành ("N thuộc tính nữa") — chỉ trang khách. */
+  phu?: ReactNode
   /** Có → bấm cả thẻ đi tới `href` (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
   href?: string
 } & Omit<ComponentProps<'div'>, 'children'>) {
@@ -709,6 +741,7 @@ export function TheThongTinMay({
           )}
         </div>
         {ttBh && <span className="ml-auto flex shrink-0 items-center self-start pt-0.5 border-none border-current">{ttBh}</span>}
+        {thaoTac && <span className="-mt-0.5 -mb-1 -mr-1.5 flex shrink-0 self-start border-none border-current">{thaoTac}</span>}
       </div>
       {may && (
         <div className="grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1 pb-3">
@@ -720,6 +753,7 @@ export function TheThongTinMay({
               {may.warranty_full_end && <span className="tabular-nums">{hienNgay(may.warranty_full_end)}</span>}
             </PropertyRow>
           </PropertyList>
+          {phu && <div className="col-span-2 border-none border-current">{phu}</div>}
         </div>
       )}
     </Card>

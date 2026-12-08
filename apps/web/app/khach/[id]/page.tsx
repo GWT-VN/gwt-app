@@ -41,6 +41,17 @@ async function suaTicketKhach(): Promise<SuaTicketKhach | null> {
   return sua ? { ttDs: tt?.ds } : null
 }
 
+/** Quyền thao tác máy ở thẻ máy tab "Máy & ticket" — cặp (mã, luật cũ) KHỚP trang máy cũ / server action tương ứng. */
+const quyenMay = () =>
+  hoiQuyen({
+    kichHoat: ['cs.may.kich_hoat_bh', 'NHANVIEN'],
+    lichKT: ['cs.ky_thuat.ho_so', 'QUANLY'],
+    lapThuDoi: ['cs.may.lap_thu_doi', 'QUANLY'],
+    suaKhach: ['cs.khach.xin_xoa', 'NHANVIEN'],
+    khoSerial: ['cs.serial.kho', 'QUANLY'],
+    thayLoi: ['cs.may.thay_loi', 'NHANVIEN'],
+  })
+
 /**
  * Đơn MẪU của khách demo (tab Đơn hàng, chỉ trong bộ nhớ) — đúng hồ sơ Sales mẫu của tab Insight: 3 đơn bán + 1 đơn tặng
  * (`customers.total_orders` không tính đơn tặng), đơn đầu −425 ngày, gần nhất −5 ngày; máy khớp máy demo (GN610 · GN620 · CTS10).
@@ -106,6 +117,7 @@ export default async function CustomerPage({
           <HoSoKhach
             demo
             suaTicket={await suaTicketKhach()}
+            quyenMay={await quyenMay()}
             khach={h.khach}
             may={may}
             tickets={tickets}
@@ -138,7 +150,7 @@ export default async function CustomerPage({
   const h = await hoSoThat(id)
   if (!h) notFound()
   const { khach, may: machines, tickets, dongTheoMa } = h
-  const [kenh, chanDung, donHang, suaTicket] = await Promise.all([
+  const [kenh, chanDung, donHang, suaTicket, qMay] = await Promise.all([
     // Kênh cần quyền he_thong.kenh — thiếu quyền thì Kênh hiện "Chưa có", không hỏng cả hồ sơ.
     kenhChon().catch(() => []),
     // Tab Insight: lõi lọc + đơn Sales (mỗi nguồn hỏng → null, ô hiện câu trống).
@@ -146,6 +158,7 @@ export default async function CustomerPage({
     // Tab Đơn hàng: đơn Sales theo mã khách Sales (cổng khu Sales; chưa mã / thiếu quyền / lỗi → trạng thái rỗng của tab).
     donHangCuaKhach(khach.maSales),
     suaTicketKhach(),
+    quyenMay(),
   ])
   // Đơn đang mở ở tab Đơn hàng (`?don=`, chỉ đơn của chính khách này) — như `?ticket=`: URL đổi → dựng chi tiết.
   const donMo = await chiTietDonCuaKhach(sp.don, donHang)
@@ -157,6 +170,7 @@ export default async function CustomerPage({
         <HoSoKhach
           demo={false}
           suaTicket={suaTicket}
+          quyenMay={qMay}
           khach={khach}
           may={machines}
           // Dòng máy gắn vào ticket ĐÚNG như danh sách /ticket (lib/loi/anToan) → thẻ ticket đọc cùng trường với bảng (CEO 03/12).
