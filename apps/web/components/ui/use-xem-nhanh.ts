@@ -32,6 +32,8 @@ export function useXemNhanh<T>(dong: readonly T[], khoa: (r: T) => string, tabMa
   const i = xem ? dong.findIndex((r) => khoa(r) === xem) : -1
   const mo = (k: string | null) => ghi(k, k ? (tab === tabMacDinh ? null : tab) : null)
   return {
+    /** Các dòng của bảng (thứ tự đang hiện). */
+    dong,
     /** Bản ghi đang mở (null = thẻ đóng / bản ghi không còn trong trang). */
     ban: i >= 0 ? dong[i] : null,
     xem,

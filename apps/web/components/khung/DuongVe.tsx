@@ -44,6 +44,8 @@ const ghi = (k: string, v: unknown) => {
     sessionStorage.setItem(k, JSON.stringify(v))
   } catch {}
 }
+/** Ghi "danh sách vừa mở" trực tiếp (bảng mở trang qua ⤢ của panel Xem nhanh — dòng không còn `<a>` để bắt, CEO 08/12). */
+export const ghiDsVuaMo = (ds: BanGhi[]) => ghi(KHOA_DS, ds.slice(0, 100))
 
 /** Ghi dấu vết mỗi lần đổi url (cả ?lọc). Tách riêng + Suspense fallback null: useSearchParams không kéo cả trang về client. */
 function GhiDauVet({ onDoi }: { onDoi: (v: { truoc: Trang | null; ds: BanGhi[] }) => void }) {
@@ -55,7 +57,7 @@ function GhiDauVet({ onDoi }: { onDoi: (v: { truoc: Trang | null; ds: BanGhi[] }
     let ds: BanGhi[] = []
     try {
       const v = JSON.parse(doc(KHOA_DS) ?? '[]') as BanGhi[]
-      if (Array.isArray(v) && v.some((x) => x.href === path)) ds = v
+      if (Array.isArray(v) && v.some((x) => x.href.split('?')[0] === path)) ds = v
     } catch {}
     onDoi({ truoc: moi.truoc, ds })
   }, [path, q, onDoi])

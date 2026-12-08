@@ -4,6 +4,7 @@
 // PropertyRow theo THỨ TỰ cột đang xem; bỏ cột đã ở nhãn / tiêu đề (`boQua`); cột đang ẩn gập sau "N thuộc tính nữa" (mở toàn
 // màn `aside[data-rong]` thì hiện hết). "Tuỳ chỉnh" ở đầu thẻ = `CotHienThi` nối thẳng ẩn/hiện + đổi chỗ cột của bảng.
 // Gốc: panel ticket (app/ticket/_danh-sach/xem-nhanh-f.tsx) — mọi màn bảng dùng chung, không vẽ lại.
+import { ghiDsVuaMo } from '@/components/khung/DuongVe'
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { CaretDown, CaretUp, SlidersHorizontal } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
@@ -196,7 +197,20 @@ export function KhungXemNhanh<T>({
       o={b.o}
     />
   )
+  // ⤢ "Mở toàn trang" → ghi các dòng của bảng làm "danh sách vừa mở" (cột chuyển bản ghi bên lề trang chi tiết). Dòng bảng
+  // mở panel bằng nút (không phải link) nên bộ bắt click link trong bảng của DuongVe không còn thấy (CEO 08/12 "thanh mục lục biến mất").
+  const ghiDs = (e: React.MouseEvent) => {
+    const a = (e.target as Element).closest('a[href]')
+    if (!a || !b?.moTrang || a.getAttribute('href') !== b.moTrang) return
+    ghiDsVuaMo(
+      xn.dong.flatMap((r) => {
+        const x = ban(r)
+        return x.moTrang ? [{ href: x.moTrang, ten: typeof x.tieuDe === 'string' && x.tieuDe ? x.tieuDe : x.ma }] : []
+      }),
+    )
+  }
   return (
+    <div className="contents" onClickCapture={ghiDs}>
     <XemNhanh
       coDinh
       the={
@@ -218,5 +232,6 @@ export function KhungXemNhanh<T>({
     >
       <div className="flex flex-col gap-4 border-none border-current">{children}</div>
     </XemNhanh>
+    </div>
   )
 }
