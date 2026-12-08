@@ -30,13 +30,20 @@ import { type DonKhach as DsDonCo, type DsDonKhach } from './don-hang'
 
 const tien = (n: number | null) => (n == null ? '' : dinhDangSo(n))
 
-export function TabDonHang({ don, chiTiet, demo }: { don: DsDonKhach; chiTiet: DonChiTiet | null; demo: boolean }) {
+export function TabDonHang({ don, chiTiet, demo, moDon }: {
+  don: DsDonKhach
+  chiTiet: DonChiTiet | null
+  demo: boolean
+  /** Có → bấm thẻ đơn gọi hàm này (panel Xem nhanh khách: mở trang khách ở đơn đó) thay vì mở chi tiết tại chỗ theo `?don=`. */
+  moDon?: (ma: string) => void
+}) {
   const sp = useSearchParams()
   const router = useRouter()
   const duong = usePathname()
   // Giữ ở state: bấm là mở/gập ngay, URL cập nhật sau (server dựng chi tiết theo `?don=`).
   const [mo, setMo] = useState(() => sp.get('don'))
   const doi = (ma: string) => {
+    if (moDon) return moDon(ma)
     const moi = mo === ma ? null : ma
     setMo(moi)
     const u = new URLSearchParams(sp.toString())

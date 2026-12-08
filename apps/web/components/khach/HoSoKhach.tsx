@@ -54,7 +54,7 @@ import { ChanDungKhach } from './ChanDungKhach'
 import { TabDonHang } from './TabDonHang'
 import type { DsDonKhach } from './don-hang'
 import type { DonChiTiet } from '@/app/sales/actions'
-import type { ChanDungThem } from './chan-dung'
+import type { ChanDungThem, LoiCD } from './chan-dung'
 const CHAN_DUNG_RONG: ChanDungThem = { loi: null, sales: null, taoLuc: null }
 import type { ThongTinKhac } from '@/app/khach/[id]/thong-tin-khac-actions'
 import { suaDiaChiKhachAction, suaLienHe } from '@/app/actions'
@@ -287,8 +287,6 @@ export function HoSoKhach({
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
   // Ticket mở ở panel Xem nhanh (CEO 04/12 "click vào thì ra chi tiết") — chỉ khi URL chọn; không tự mở ticket mặc định.
   const ticketMo = xem
-  const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
-  const theoSerial = new Map(may.map((m) => [m.serial, m]))
   const thuTu = nhom.flatMap((n) => n.tickets)
   const iMo = thuTu.findIndex((t) => t.ticket_code === ticketMo)
   const tMo = iMo >= 0 ? thuTu[iMo] : null
@@ -356,72 +354,27 @@ export function HoSoKhach({
     }
   }
   const moTicketPanel = (ma: string) => (tab === 'thong-tin' ? moXem(ma) : moTicket(ma))
-  // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
-  // `?may=<serial>` chọn sẵn pill (bấm thẻ máy ở panel Xem nhanh khách — CEO 08/12 "vào tab máy & ticket").
-  const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
-  const [pillMay, setPillMay] = useState<string | null>(() => sp.get('may'))
-  const pillChon = pillMay ?? (nhom[theMo] ? khoaMay(nhom[theMo]) : '')
-  const maNgan = (n: NhomMay<Ticket>) =>
-    n.serial === null ? 'Chưa rõ máy' : n.ten ? maMayNgan({ product_name: n.ten, internal_code: theoSerial.get(n.serial)?.internal_code ?? null }) : 'Máy'
-  // Hai máy cùng mã (2 × CTS20) → thêm 4 số cuối serial cho khỏi nhầm.
-  const nhanPill = (n: NhomMay<Ticket>) =>
-    nhom.filter((x) => maNgan(x) === maNgan(n)).length > 1 && n.serial ? `${maNgan(n)} · ${n.serial.slice(-4)}` : maNgan(n)
 
   const noiDung: Record<TabHoSo, ReactNode> = {
     ticket: (
-      // M5 · Máy & ticket (tab Máy gộp vào Ticket): hàng pill DS (một pill một máy, số = ticket của máy) → thẻ máy + thẻ từng
-      // ticket (bấm → panel Xem nhanh) + thẻ Lõi lọc · Bảo trì của máy đó.
-      nhom.length === 0 ? (
-        <TheGap coDinh tieuDe="Máy" data-module="may-ticket">
-          <EmptyState size="sm" tieuDe="Chưa có máy nào" />
-        </TheGap>
-      ) : (
-        // CEO 04/12: hàng pill máy ở NGOÀI thẻ; dưới là lưới 3 phần — 2 phần trái = thẻ máy + thẻ Ticket, 1 phần phải = Lõi lọc ·
-        // Bảo trì của máy đang chọn (hẹp hơn 680 → xếp dọc, như lưới tab Tổng quan).
-        <Tabs value={pillChon} onValueChange={setPillMay} className="flex min-w-0 flex-col gap-3">
-          <TabsList variant="pill" aria-label="Máy của khách">
-            {nhom.map((n) => (
-              <TabsTrigger key={khoaMay(n)} value={khoaMay(n)} title={n.ten ?? undefined}>
-                {nhanPill(n)}
-                {n.tickets.length > 0 && <> <TabsCount>{n.tickets.length}</TabsCount></>}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {nhom.map((n) => {
-            const m = n.serial ? theoSerial.get(n.serial) : undefined
-            return (
-              <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
-                <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
-                  <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
-                    {/* Bấm thẻ ticket dưới thẻ máy → panel mở ở tab LẦN LỖI (CEO 07/12 "phải sang đúng tab ticket"): thông tin máy
-                        đã nằm ngay thẻ trên, Tổng quan của panel chỉ lặp lại. */}
-                    <TheMay
-                      n={n}
-                      may={m}
-                      ticketMo={ticketMo}
-                      moTicket={(ma) => {
-                        setTabXem('lan')
-                        moTicket(ma)
-                      }}
-                      sua={suaTicket}
-                      thao={quyenMay && { khachId: khach.id, quyen: quyenMay }}
-                    />
-                  </div>
-                  {m && (
-                    // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
-                    <CotLoiMay
-                      m={m}
-                      loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
-                      baoTri={baoTriCuaMay(baoTri, m, may.length)}
-                      thayLoi={!!quyenMay?.thayLoi}
-                    />
-                  )}
-                </div>
-              </TabsContent>
-            )
-          })}
-        </Tabs>
-      )
+      <MayVaTicket
+        khachId={khach.id}
+        tickets={tickets}
+        dongLoi={dongLoi}
+        may={may}
+        baoTri={baoTri}
+        loi={chanDung.loi}
+        ticketMo={ticketMo}
+        // Bấm thẻ ticket dưới thẻ máy → panel mở ở tab LẦN LỖI (CEO 07/12 "phải sang đúng tab ticket"): thông tin máy đã nằm
+        // ngay thẻ trên, Tổng quan của panel chỉ lặp lại.
+        moTicket={(ma) => {
+          setTabXem('lan')
+          moTicket(ma)
+        }}
+        sua={suaTicket}
+        quyenMay={quyenMay}
+        pillDau={sp.get('may')}
+      />
     ),
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
     'thong-tin': (
@@ -621,6 +574,94 @@ export function HoSoKhach({
     </TrangDuLieu>
     </div>
     </>
+  )
+}
+
+/**
+ * Tab "MÁY & TICKET" (M5, tab Máy gộp vào Ticket): hàng pill DS (một pill một máy, số = ticket của máy) → thẻ máy + thẻ từng
+ * ticket + thẻ Lõi lọc · Bảo trì của máy đó. DÙNG CHUNG trang khách và panel Xem nhanh khách (CEO 08/12 "sideview phải chứa đủ
+ * hết nội dung của trang chi tiết").
+ */
+export function MayVaTicket({
+  khachId,
+  tickets,
+  dongLoi,
+  may,
+  baoTri,
+  loi,
+  ticketMo,
+  moTicket,
+  sua,
+  quyenMay,
+  pillDau,
+}: {
+  khachId: string
+  tickets: Ticket[]
+  dongLoi: DongLoiMay[]
+  may: MayHoSo[]
+  baoTri: BaoTriHoSo[]
+  /** Lõi lọc của khách (chanDung.loi) — null = chưa nạp. */
+  loi: LoiCD[] | null
+  ticketMo: string | null
+  moTicket: (ma?: string) => void
+  sua: SuaTicketKhach | null
+  quyenMay: QuyenMay | null
+  /** Pill chọn sẵn (`?may=<serial>`, bấm thẻ máy ở panel Xem nhanh khách — CEO 08/12). */
+  pillDau?: string | null
+}) {
+  const nhom = gomTicketTheoMay(tickets, dongLoi, may, ticketMo)
+  const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
+  const theoSerial = new Map(may.map((m) => [m.serial, m]))
+  // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
+  const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
+  const [pillMay, setPillMay] = useState<string | null>(pillDau ?? null)
+  const pillChon = pillMay ?? (nhom[theMo] ? khoaMay(nhom[theMo]) : '')
+  const maNgan = (n: NhomMay<Ticket>) =>
+    n.serial === null ? 'Chưa rõ máy' : n.ten ? maMayNgan({ product_name: n.ten, internal_code: theoSerial.get(n.serial)?.internal_code ?? null }) : 'Máy'
+  // Hai máy cùng mã (2 × CTS20) → thêm 4 số cuối serial cho khỏi nhầm.
+  const nhanPill = (n: NhomMay<Ticket>) =>
+    nhom.filter((x) => maNgan(x) === maNgan(n)).length > 1 && n.serial ? `${maNgan(n)} · ${n.serial.slice(-4)}` : maNgan(n)
+
+  if (nhom.length === 0)
+    return (
+      <TheGap coDinh tieuDe="Máy" data-module="may-ticket">
+        <EmptyState size="sm" tieuDe="Chưa có máy nào" />
+      </TheGap>
+    )
+  // CEO 04/12: hàng pill máy ở NGOÀI thẻ; dưới là lưới 3 phần — 2 phần trái = thẻ máy + thẻ Ticket, 1 phần phải = Lõi lọc ·
+  // Bảo trì của máy đang chọn (hẹp hơn 680 → xếp dọc, như lưới tab Tổng quan).
+  return (
+    <Tabs value={pillChon} onValueChange={setPillMay} className="flex min-w-0 flex-col gap-3">
+      <TabsList variant="pill" aria-label="Máy của khách">
+        {nhom.map((n) => (
+          <TabsTrigger key={khoaMay(n)} value={khoaMay(n)} title={n.ten ?? undefined}>
+            {nhanPill(n)}
+            {n.tickets.length > 0 && <> <TabsCount>{n.tickets.length}</TabsCount></>}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {nhom.map((n) => {
+        const m = n.serial ? theoSerial.get(n.serial) : undefined
+        return (
+          <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
+            <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
+              <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
+                <TheMay n={n} may={m} ticketMo={ticketMo} moTicket={moTicket} sua={sua} thao={quyenMay && { khachId, quyen: quyenMay }} />
+              </div>
+              {m && (
+                // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
+                <CotLoiMay
+                  m={m}
+                  loi={loi === null ? null : sapLoi(loi).filter((l) => l.serial === m.serial)}
+                  baoTri={baoTriCuaMay(baoTri, m, may.length)}
+                  thayLoi={!!quyenMay?.thayLoi}
+                />
+              )}
+            </div>
+          </TabsContent>
+        )
+      })}
+    </Tabs>
   )
 }
 
@@ -1002,7 +1043,7 @@ function DongPhuTicket({ t, className }: { t: Ticket; className?: string }) {
   )
 }
 
-function TongQuan({ tickets, moTicket, sua, xem }: { tickets: Ticket[]; moTicket: (ma: string) => void; sua: SuaTicketKhach | null; xem: string | null }) {
+export function TongQuan({ tickets, moTicket, sua, xem }: { tickets: Ticket[]; moTicket: (ma: string) => void; sua: SuaTicketKhach | null; xem: string | null }) {
   const moiTruoc = [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return (
     <>

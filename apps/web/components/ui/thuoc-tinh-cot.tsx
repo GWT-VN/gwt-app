@@ -201,8 +201,11 @@ export function KhungXemNhanh<T>({
         b && {
           ma: b.ma,
           tieuDe: b.tieuDe,
-          // Có tab → thuộc tính trên hàng tab (cuộn chung); không tab → thuộc tính là thân thẻ.
-          ...(b.tab ? { thuocTinh: thuoc, tab: { value: xn.tab || b.tab.macDinh, onDoi: xn.doiTab, ds: b.tab.ds } } : { noiDung: thuoc }),
+          // Có tab → thuộc tính trên hàng tab (cuộn chung); không tab → thuộc tính là thân thẻ. `?xem_tab=` không còn trong bộ tab
+          // (link cũ, vd `may` trước khi panel khách theo tab trang khách 08/12) → tab mặc định, không để panel trống.
+          ...(b.tab
+            ? { thuocTinh: thuoc, tab: { value: b.tab.ds.some((t) => t.gt === xn.tab) ? xn.tab! : b.tab.macDinh, onDoi: xn.doiTab, ds: b.tab.ds } }
+            : { noiDung: thuoc }),
           thaoTac: <TuyChinhCot cot={cot} thuTu={cotBang.thuTu} an={cotBang.an} quanLyCot={quanLyCotTu(cot, cotBang)} />,
           moTrang: b.moTrang,
         }

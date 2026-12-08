@@ -6,6 +6,7 @@
 // chuyển sang ô DS khi CEO chốt hướng.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { lamMoiHoSo } from './use-ho-so'
 import { ArrowsClockwise, CalendarBlank, Plus, Pulse, ShieldCheck, Storefront, Trash } from '@phosphor-icons/react/ssr'
 import {
   activateWarranty,
@@ -86,6 +87,7 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
   const xong = (chu: string) => {
     thongBao.xong(chu)
     router.refresh()
+    lamMoiHoSo() // panel Xem nhanh khách (danh sách) đọc lại hồ sơ
   }
   const moHop = (m: Mo) => {
     setLoi(null)
@@ -357,6 +359,7 @@ export function useThayLoi(serial: string, cho: boolean) {
     if (!r.ok) throw new Error(r.error)
     thongBao.xong(`Đã ghi thay ${ten} ngày ${hienNgay(n)}`)
     router.refresh()
+    lamMoiHoSo()
   }
   const menu = (l: { filter_code: string; filter_name: string | null }) => {
     if (!cho) return null

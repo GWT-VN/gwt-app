@@ -15,7 +15,7 @@ vi.mock('next/font/local', () => ({
 
 // Server action đọc hồ sơ khách (tab chi tiết ticket — the-tab-ho-so.tsx) kéo theo module `server-only` → giả lập chung: không
 // có hồ sơ, tab hiện bản riêng của ticket. Test cần hồ sơ thì truyền sẵn `hoSo` / vi.mock riêng trong file.
-vi.mock('@/app/khach/ho-so-actions', () => ({ docHoSoKhach: async () => null }))
+vi.mock('@/app/khach/ho-so-actions', () => ({ docHoSoKhach: async () => null, docHoSoDayDu: async () => null }))
 
 if (typeof window !== 'undefined') {
   const { cleanup } = await import('@testing-library/react')

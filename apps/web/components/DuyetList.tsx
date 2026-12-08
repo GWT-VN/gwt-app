@@ -15,7 +15,7 @@ import { dongThayDoi, NHAN_BANG, NHAN_LOAI, tomTat } from '@/app/duyet/truong-du
 import type { TabCoDinh } from '@/components/HangTab'
 import { useDaChon } from '@/bang'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
-import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
+import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ContextMenuItem } from '@/components/ui/context-menu'
@@ -255,7 +255,7 @@ export function DuyetKhachList({ items, tab }: { items: KhachTom[]; tab: TabDuye
       tenMo="Mở hồ sơ khách"
       tong={items.length}
       tab={tabCua(tab)}
-      xemNhanh={{ tab: (k) => ({ macDinh: 'may', ds: tabXemNhanhKhach(k.id) }) }}
+      xemNhanh={{ tab: (k) => ({ macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(k.id) }) }}
       ghiChuLoc="Khách do CS tạo, chờ duyệt để thành khách chính thức."
       rong={{ tieuDe: 'Không có khách nào chờ duyệt' }}
     />

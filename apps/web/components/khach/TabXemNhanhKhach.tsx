@@ -1,19 +1,24 @@
 'use client'
 
-// Tab nội dung của panel Xem nhanh một KHÁCH (danh sách /khach-hang — khuôn 08/12 B6): lấy từ HỒ SƠ khách như panel ticket
-// (Máy · Ticket · Nhật ký), mỗi mục một thẻ / dòng, thứ phụ để sau ⤢ "Mở toàn trang".
+// Tab nội dung của panel Xem nhanh một KHÁCH (danh sách /khach-hang, Duyệt). CEO 08/12: "sideview phải chứa đủ hết nội dung
+// của trang chi tiết và các tab" → ĐÚNG bộ tab + nội dung của trang khách (Tổng quan · Máy & ticket · Đơn hàng · Insight),
+// cùng component, cùng nguồn (`hoSoDayDu`). Thứ cần khung lớn (chi tiết ticket, chi tiết đơn, sửa thông tin khách) → mở trang khách.
 import { useRouter } from 'next/navigation'
-import { ChatText, Package, Ticket as IconTicket } from '@phosphor-icons/react/ssr'
+import { ChartPieSlice, House, Package, Receipt } from '@phosphor-icons/react/ssr'
+import type { HoSoDayDu } from '@/app/khach/[id]/ho-so-day-du'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ItemGroup } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TabXemNhanh } from '@/components/ui/xem-nhanh'
-import { duongHoSoKhach, TheThongTinMay, TheTicket } from './HoSoKhach'
+import { ChanDungKhach } from './ChanDungKhach'
+import { duongHoSoKhach, MayVaTicket, TheThongTinKH, TongQuan } from './HoSoKhach'
 import { NhatKyKhach } from './NhatKyKhach'
-import type { HoSoNguon } from './ho-so-nguon'
-import { useHoSoKhach } from './use-ho-so'
+import { TabDonHang } from './TabDonHang'
+import { useHoSoDayDu } from './use-ho-so'
 
-export const TAB_KHACH_XEM = ['may', 'ticket', 'nk'] as const
+/** Tab mở sẵn — như trang khách (không `?tab=` → Tổng quan). */
+export const TAB_KHACH_MAC_DINH = 'thong-tin'
+
+const CHAN_DUNG_RONG = { loi: null, sales: null, taoLuc: null }
 
 function DangTai() {
   return (
@@ -24,80 +29,112 @@ function DangTai() {
   )
 }
 
-function TheoHoSo({ id, children }: { id: string; children: (hs: HoSoNguon) => React.ReactNode }) {
-  const hs = useHoSoKhach(id)
+function TheoHoSo({ id, children }: { id: string; children: (hs: HoSoDayDu) => React.ReactNode }) {
+  const hs = useHoSoDayDu(id)
   if (hs === undefined) return <DangTai />
   if (!hs) return <EmptyState size="sm" tieuDe="Không đọc được hồ sơ" moTa="Mở toàn trang để xem chi tiết khách." />
-  return children(hs)
+  return <div className="flex min-w-0 flex-col gap-3 border-none border-current">{children(hs)}</div>
 }
 
-function TabMay({ id }: { id: string }) {
-  return (
-    <TheoHoSo id={id}>
-      {(hs) =>
-        hs.may.length ? (
-          <div className="flex flex-col gap-3 border-none border-current">
-            {hs.may.map((m) => (
-              <TheThongTinMay
-                key={m.serial ?? m.product_name}
-                ten={m.product_name}
-                serial={m.serial}
-                may={m}
-                soTicket={hs.tickets.filter((t) => t.serial === m.serial).length}
-                // Bấm thẻ → trang KH, tab "Máy & ticket", chọn sẵn máy này; không mở ticket nào — cần thì người dùng tự bấm.
-                // Máy sống trong hồ sơ khách, không phải trang /may (CEO 08/12).
-                href={`${duongHoSoKhach(id)}&may=${encodeURIComponent(m.serial ?? 'chua-ro')}`}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState size="sm" tieuDe="Chưa có máy" moTa="Khách này chưa có máy đã lắp." />
-        )
-      }
-    </TheoHoSo>
-  )
-}
-
-function TabTicket({ id }: { id: string }) {
+/** Bấm ticket → trang khách, tab "Máy & ticket", mở sẵn ticket đó (panel lồng panel thì chật). */
+function useMoTicket(id: string) {
   const router = useRouter()
-  return (
-    <TheoHoSo id={id}>
-      {(hs) => {
-        const ds = [...hs.tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))
-        if (!ds.length) return <EmptyState size="sm" tieuDe="Chưa có ticket" moTa="Khách này chưa có ticket nào." />
-        return (
-          <ItemGroup aria-label={`Ticket của ${hs.khach.ten}`} className="flex flex-col gap-2">
-            {ds.map((t) => (
-              <TheTicket key={t.ticket_code} t={t} sua={null} mo={() => router.push(duongHoSoKhach(id, t.ticket_code))} />
-            ))}
-          </ItemGroup>
-        )
-      }}
-    </TheoHoSo>
-  )
+  return (ma?: string) => router.push(duongHoSoKhach(id, ma))
 }
 
-function TabNhatKy({ id }: { id: string }) {
+function TabTongQuan({ id }: { id: string }) {
+  const moTicket = useMoTicket(id)
   return (
     <TheoHoSo id={id}>
       {(hs) => (
-        <NhatKyKhach
+        <>
+          <TongQuan tickets={hs.tickets} moTicket={moTicket} sua={hs.suaTicket ?? null} xem={null} />
+          <NhatKyKhach
+            tickets={hs.tickets}
+            may={hs.may}
+            baoTri={hs.baoTri}
+            ghiChu={hs.ghiChu ?? []}
+            ghiChuTicket={hs.ghiChuTicket}
+            demo={hs.demo}
+          />
+          {/* Sửa thông tin khách = panel Chỉnh sửa của trang khách → ở đây nút "Mở hồ sơ". */}
+          <TheThongTinKH
+            khach={hs.khach}
+            lienHe={hs.lienHe ?? []}
+            diaChiPhu={hs.diaChiPhu ?? []}
+            thongTinKhac={hs.thongTinKhac ?? []}
+            demo={hs.demo}
+            moHoSo={`/khach/${encodeURIComponent(id)}`}
+          />
+        </>
+      )}
+    </TheoHoSo>
+  )
+}
+
+function TabMayTicket({ id }: { id: string }) {
+  const moTicket = useMoTicket(id)
+  return (
+    <TheoHoSo id={id}>
+      {(hs) => (
+        <MayVaTicket
+          khachId={hs.khach.id}
           tickets={hs.tickets}
+          dongLoi={hs.dongLoi ?? []}
           may={hs.may}
           baoTri={hs.baoTri}
-          ghiChu={hs.ghiChu}
-          ghiChuTicket={hs.ghiChuTicket}
-          demo={hs.demo}
-          choGhi={false}
+          loi={hs.chanDung?.loi ?? null}
+          ticketMo={null}
+          moTicket={moTicket}
+          sua={hs.suaTicket ?? null}
+          quyenMay={hs.quyenMay ?? null}
         />
       )}
     </TheoHoSo>
   )
 }
 
-/** Tab của panel khách — `key` theo khách để đổi khách không giữ nội dung cũ. */
+function TabDon({ id }: { id: string }) {
+  const router = useRouter()
+  return (
+    <TheoHoSo id={id}>
+      {(hs) => (
+        <TabDonHang
+          don={hs.donHang ?? { kieu: 'chua-ma' }}
+          chiTiet={null}
+          demo={hs.demo}
+          moDon={(ma) => router.push(`/khach/${encodeURIComponent(id)}?tab=don-hang&don=${encodeURIComponent(ma)}`)}
+        />
+      )}
+    </TheoHoSo>
+  )
+}
+
+function TabInsight({ id }: { id: string }) {
+  return (
+    <TheoHoSo id={id}>
+      {(hs) => (
+        <ChanDungKhach
+          demo={hs.demo}
+          khach={hs.khach}
+          kenh={hs.kenh ?? null}
+          may={hs.may}
+          tickets={hs.tickets}
+          dongLoi={hs.dongLoi ?? []}
+          baoTri={hs.baoTri}
+          lienHe={hs.lienHe ?? []}
+          ghiChu={hs.ghiChu ?? []}
+          them={hs.chanDung ?? CHAN_DUNG_RONG}
+        />
+      )}
+    </TheoHoSo>
+  )
+}
+
+/** Tab của panel khách = tab trang khách (cùng nhãn) — `key` theo khách để đổi khách không giữ nội dung cũ. */
 export const tabXemNhanhKhach = (id: string): TabXemNhanh[] => [
-  { gt: 'may', nhan: 'Máy', icon: <Package aria-hidden="true" />, noiDung: <TabMay key={id} id={id} /> },
-  { gt: 'ticket', nhan: 'Ticket', icon: <IconTicket aria-hidden="true" />, noiDung: <TabTicket key={id} id={id} /> },
-  { gt: 'nk', nhan: 'Nhật ký', icon: <ChatText aria-hidden="true" />, noiDung: <TabNhatKy key={id} id={id} /> },
+  { gt: 'thong-tin', nhan: 'Tổng quan', icon: <House aria-hidden="true" />, noiDung: <TabTongQuan key={id} id={id} /> },
+  { gt: 'ticket', nhan: 'Máy & ticket', icon: <Package aria-hidden="true" />, noiDung: <TabMayTicket key={id} id={id} /> },
+  { gt: 'don-hang', nhan: 'Đơn hàng', icon: <Receipt aria-hidden="true" />, noiDung: <TabDon key={id} id={id} /> },
+  { gt: 'insight', nhan: 'Insight', icon: <ChartPieSlice aria-hidden="true" />, noiDung: <TabInsight key={id} id={id} /> },
 ]

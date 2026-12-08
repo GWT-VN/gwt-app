@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(sp.v),
 }))
 // Tab panel đọc hồ sơ (server action) — ngoài phạm vi bảng.
-vi.mock('@/components/khach/TabXemNhanhKhach', () => ({ tabXemNhanhKhach: () => [{ gt: 'may', nhan: 'Máy', noiDung: null }] }))
+vi.mock('@/components/khach/TabXemNhanhKhach', () => ({ TAB_KHACH_MAC_DINH: 'thong-tin', tabXemNhanhKhach: () => [{ gt: 'thong-tin', nhan: 'Tổng quan', noiDung: null }] }))
 vi.mock('@/app/actions', () => ({
   luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(),
 }))

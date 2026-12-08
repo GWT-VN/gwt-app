@@ -27,7 +27,7 @@ import { TINH_VN } from '@/lib/tinh'
 import { thongBao } from '@/components/ui/sonner'
 import { suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
 import { OLoaiKhach } from '@/components/khach/LoaiKhach'
-import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
+import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
@@ -251,7 +251,7 @@ export function BangKhach({
         o: (id) => veO(k, id, true),
         boQua: ['ma_kh'],
         moTrang: `/khach/${k.id}`,
-        tab: { macDinh: 'may', ds: tabXemNhanhKhach(k.id) },
+        tab: { macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(k.id) },
       })}
     >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ) — khoảng cách 16 của KhungChon chỉ áp
