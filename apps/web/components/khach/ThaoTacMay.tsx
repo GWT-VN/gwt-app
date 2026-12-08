@@ -6,7 +6,7 @@
 // chuyển sang ô DS khi CEO chốt hướng.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarBlank, DotsThree, Plus, Pulse, ShieldCheck, Storefront } from '@phosphor-icons/react/ssr'
+import { ArrowsClockwise, CalendarBlank, Plus, Pulse, ShieldCheck, Storefront, Trash } from '@phosphor-icons/react/ssr'
 import {
   activateWarranty,
   daiLyCuaMay,
@@ -30,12 +30,6 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -66,7 +60,8 @@ type Mo = '' | 'kich' | 'bo' | 'serial' | 'huy' | 'dai-ly' | 'quan-ly'
  * Thao tác của MỘT máy (CEO 08/12 "làm thử", rồi "các action thành dạng nút gán giá trị"): hàng CHIP dưới lưới thuộc tính
  * (học hàng chip đầu trang khách — `ChipThuocTinh`): có giá trị → icon + giá trị, trống → "+ tên"; bấm → hộp sửa.
  * Chip: Bảo hành (kích hoạt / sửa ngày · cả bộ) · Bổ sung serial · Đại lý · Trạng thái (đổi máy, nhật ký) · Lịch thay lõi.
- * Việc phá dữ liệu (Huỷ máy nhập nhầm) KHÔNG làm chip — ở ⋯ đầu thẻ. Trả `chips`, `menu` (null = không có ⋯), `hop`.
+ * Việc phá dữ liệu (Huỷ máy nhập nhầm) KHÔNG làm chip — nút "Huỷ máy" hiện sẵn ở đầu thẻ (CEO 08/12 "cho ra ngoài, không
+ * nhét vào menu"). Trả `chips`, `menu` (nút đầu thẻ; null = không có), `hop`.
  */
 export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
   const router = useRouter()
@@ -144,18 +139,10 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
 
   const menu =
     quyen.kichHoat && lap?.huy_duoc ? (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Thao tác máy ${may.serial}`}>
-            <DotsThree aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem variant="destructive" onSelect={() => moHop('huy')}>
-            Huỷ {ten} (nhập nhầm)…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button variant="outline" size="sm" onClick={() => moHop('huy')} aria-label={`Huỷ ${ten} ${goi} (nhập nhầm)`}>
+        <Trash aria-hidden="true" />
+        Huỷ {ten}
+      </Button>
     ) : null
 
   const hop = (
@@ -357,8 +344,8 @@ function HopQuanLy({ may, goi, quyen, dong }: { may: MayHoSo; goi: string; quyen
 }
 
 /**
- * Thay lõi ở ⋯ của THẺ lõi (CEO 08/12 mỗi lõi một thẻ): "Đã thay hôm nay" một chạm (như nút cũ `ThayLoiButton`) ·
- * "Đã thay ngày khác…" hỏi ngày. `menu(l)` = nút ⋯ (null khi không quyền), `hop` = hộp chọn ngày đặt một lần cạnh các thẻ.
+ * Thay lõi ở đầu THẺ lõi (CEO 08/12 mỗi lõi một thẻ; "cho ra ngoài, không nhét vào menu"): nút "Đã thay" hiện sẵn → hộp
+ * chọn ngày, mặc định hôm nay (gộp "hôm nay" + "ngày khác" cũ). `menu(l)` = nút (null khi không quyền), `hop` = hộp ngày.
  */
 export function useThayLoi(serial: string, cho: boolean) {
   const router = useRouter()
@@ -375,25 +362,19 @@ export function useThayLoi(serial: string, cho: boolean) {
     if (!cho) return null
     const ten = maLoiNgan(l)
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Thao tác lõi ${ten}`}>
-            <DotsThree aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => void ghi(l.filter_code, ten, homNay()).catch((e: Error) => thongBao.loi(e.message))}>Đã thay hôm nay</DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => {
-              setErr(null)
-              setNgay(homNay())
-              setLoi({ ma: l.filter_code, ten })
-            }}
-          >
-            Đã thay ngày khác…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`Đã thay lõi ${ten}`}
+        onClick={() => {
+          setErr(null)
+          setNgay(homNay())
+          setLoi({ ma: l.filter_code, ten })
+        }}
+      >
+        <ArrowsClockwise aria-hidden="true" />
+        Đã thay
+      </Button>
     )
   }
   const hop = (

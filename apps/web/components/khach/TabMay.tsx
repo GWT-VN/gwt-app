@@ -508,7 +508,7 @@ export function thoiGianToiHan(han: string | null, homNay = new Date()) {
 
 /**
  * THẺ một lõi (CEO 08/12 "máy không nhiều lõi — mỗi lõi một thẻ"; "lõi chỉ cần mã PCF… là đủ"): mã lõi ngắn (tên đủ ở
- * `title`) · trạng thái · ⋯ ghi thay lõi; thân Ngày thay | Thời gian — cùng khuôn đầu + lưới 2 cột của thẻ máy bên trái.
+ * `title`) · trạng thái · nút "Đã thay"; thân Ngày thay | Thời gian — cùng khuôn đầu + lưới 2 cột của thẻ máy bên trái.
  */
 function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
   return (
@@ -520,7 +520,7 @@ function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
         <span className="ml-auto flex shrink-0 items-center border-none border-current">
           <BadgeLoi tt={l.tinh_trang} />
         </span>
-        {menu && <span className="-my-1 -mr-1.5 flex shrink-0 border-none border-current">{menu}</span>}
+        {menu && <span className="-my-1 flex shrink-0 border-none border-current">{menu}</span>}
       </div>
       {/* pb 10: chữ dòng cuối → đáy thẻ 19 = đỉnh thẻ → chữ tiêu đề (đo 08/12). */}
       <div className="grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1 pb-2.5">

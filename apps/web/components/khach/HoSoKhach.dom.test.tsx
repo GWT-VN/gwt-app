@@ -200,7 +200,7 @@ test('?may=<serial> (bấm thẻ máy ở panel Xem nhanh khách, CEO 08/12) →
   sp.v = "tab=ticket&ticket=T1";
 });
 
-test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + ô thẻ thao tác theo quyền; huỷ máy ở ⋯; không quyền → chỉ đọc", async () => {
+test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + ô thẻ thao tác theo quyền; nút Huỷ máy hiện sẵn đầu thẻ; không quyền → chỉ đọc", async () => {
   sp.v = "tab=ticket&may=S2";
   const user = userEvent.setup();
   const q: QuyenMay = { kichHoat: true, lichKT: true, lapThuDoi: false, suaKhach: false, khoSerial: false, thayLoi: true };
@@ -211,8 +211,8 @@ test("thẻ máy trang khách (CEO 08/12): lưới thuộc tính hiện hết + 
   expect(within(chip).getByRole("button", { name: /Bảo hành/ })).toBeTruthy();
   expect(await within(chip).findByRole("button", { name: /Đại lý A/ })).toBeTruthy();
   expect(within(chip).getByRole("button", { name: /Lịch thay lõi/ })).toBeTruthy();
-  await user.click(await within(the).findByRole("button", { name: "Thao tác máy S2" }));
-  expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Huỷ máy (nhập nhầm)…" })).toBeTruthy();
+  await user.click(await within(the).findByRole("button", { name: /^Huỷ máy .*\(nhập nhầm\)$/ }));
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
   await user.keyboard("{Escape}");
   unmount();
   const { container: c2 } = mo();

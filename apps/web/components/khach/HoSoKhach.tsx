@@ -751,7 +751,7 @@ export function TheThongTinMay({
           )}
         </div>
         {ttBh && <span className="ml-auto flex shrink-0 items-center self-start pt-0.5 border-none border-current">{ttBh}</span>}
-        {thaoTac && <span className="-mt-0.5 -mb-1 -mr-1.5 flex shrink-0 self-start border-none border-current">{thaoTac}</span>}
+        {thaoTac && <span className="-mt-0.5 -mb-1 flex shrink-0 self-start border-none border-current">{thaoTac}</span>}
       </div>
       {may && (
         <div className={cn('grid grid-cols-2 gap-x-3 border-none border-current px-4 pt-1', phu ? 'gap-y-3 pb-4' : 'pb-3')}>
