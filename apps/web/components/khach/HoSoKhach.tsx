@@ -345,8 +345,9 @@ export function HoSoKhach({
   }
   const moTicketPanel = (ma: string) => (tab === 'thong-tin' ? moXem(ma) : moTicket(ma))
   // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
+  // `?may=<serial>` chọn sẵn pill (bấm thẻ máy ở panel Xem nhanh khách — CEO 08/12 "vào tab máy & ticket").
   const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
-  const [pillMay, setPillMay] = useState<string | null>(null)
+  const [pillMay, setPillMay] = useState<string | null>(() => sp.get('may'))
   const pillChon = pillMay ?? (nhom[theMo] ? khoaMay(nhom[theMo]) : '')
   const maNgan = (n: NhomMay<Ticket>) =>
     n.serial === null ? 'Chưa rõ máy' : n.ten ? maMayNgan({ product_name: n.ten, internal_code: theoSerial.get(n.serial)?.internal_code ?? null }) : 'Máy'
@@ -662,7 +663,7 @@ export function TheThongTinMay({
   serial: string | null
   may: MayHoSo | undefined
   soTicket: number
-  /** Có → bấm cả thẻ mở trang máy (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
+  /** Có → bấm cả thẻ đi tới `href` (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
   href?: string
 } & Omit<ComponentProps<'div'>, 'children'>) {
   const ttBh = may && (

@@ -44,8 +44,9 @@ function TabMay({ id }: { id: string }) {
                 serial={m.serial}
                 may={m}
                 soTicket={hs.tickets.filter((t) => t.serial === m.serial).length}
-                // Bấm thẻ → trang máy (CEO 08/12); máy mã tạm (chờ serial) chưa có trang riêng.
-                href={m.serial && !m.cho_serial ? `/may/${encodeURIComponent(m.serial)}` : undefined}
+                // Bấm thẻ → trang KH, tab "Máy & ticket", chọn sẵn máy này; không mở ticket nào — cần thì người dùng tự bấm.
+                // Máy sống trong hồ sơ khách, không phải trang /may (CEO 08/12).
+                href={`${duongHoSoKhach(id)}&may=${encodeURIComponent(m.serial ?? 'chua-ro')}`}
               />
             ))}
           </div>

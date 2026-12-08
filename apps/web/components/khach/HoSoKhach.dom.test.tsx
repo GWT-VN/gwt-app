@@ -176,6 +176,19 @@ test('tab "Máy & ticket" (M5, CEO 07/12): tab Máy gộp vào — ?tab=may / ba
   sp.v = "tab=ticket&ticket=T1";
 });
 
+test('?may=<serial> (bấm thẻ máy ở panel Xem nhanh khách, CEO 08/12) → tab "Máy & ticket" chọn sẵn pill máy đó, không mở ticket', () => {
+  sp.v = "tab=ticket&may=S2";
+  const { container } = mo({
+    tickets: [ticket("T1", "2026-11-01T02:00:00Z", "S1"), ticket("T9", "2026-11-25T02:00:00Z")],
+    dongLoi: [dong("T1", "2026-11-01")],
+  });
+  const pill = screen.getByRole("tablist", { name: "Máy của khách" });
+  expect(within(pill).getByRole("tab", { name: /GN610/ }).getAttribute("aria-selected")).toBe("true");
+  expect(theMay(container, "S2").textContent).toContain("GN610");
+  expect(container.querySelector('[data-slot="xem-nhanh-phu"]')).toBeNull();
+  sp.v = "tab=ticket&ticket=T1";
+});
+
 test("không ?tab → mở tab Thông tin (tab đầu, CEO 30/11)", () => {
   sp.v = "";
   mo();
