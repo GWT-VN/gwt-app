@@ -241,6 +241,17 @@ describe("chayMotLuot", () => {
     expect(r.gui).toBe(0);
   });
 
+  it("gửi đứt giữa chừng: log ghi tin đã tới khách + phần chưa gửi (2026-12-08)", async () => {
+    let n = 0;
+    const t = dung({ gui: async () => { n += 1; if (n > 2) throw new Error("GUI_KHACH_MANG"); return "id"; } });
+    const r = await t.chay();
+    const ct = r.chiTiet![0];
+    expect(ct).toMatchObject({ loai: "gui", loi: "GUI_KHACH_MANG" });
+    expect(ct.tin).toHaveLength(2);
+    expect(ct.chuaGui!.length).toBeGreaterThan(0);
+    expect(ct.chuaGui!.join("\n")).toContain("Bảo hành 12 tháng");
+  });
+
   it("kênh chỉ ghi nhận (không nằm trong trangGui, anh Dũng 08/12): phân loại + báo nhóm, KHÔNG soạn/gửi, chạy cả giờ làm", async () => {
     const t = dung({ luc: "2026-11-25T02:57:00.000Z" }); // khách nhắn 09:57 VN
     const ch = CH({ trangGui: new Set(["KHAC"]) });

@@ -20,7 +20,7 @@ export interface KetQua {
   /** Lý do chuyển người của lượt (mã/ý ngắn của bot, không chữ khách) — để đọc log mà không phải mở Discord. */
   lyDoChuyen?: string[];
   /** Từng hội thoại bot đã gửi / soạn thử / chuyển NV trong lượt — chữ khách và tin bot đã qua anPii, để đọc log trên máy chạy bot. */
-  chiTiet?: { cid: string; loai: "gui" | "thu" | "chuyen"; khach: string; tin?: string[]; lyDo?: string; loi?: string }[];
+  chiTiet?: { cid: string; loai: "gui" | "thu" | "chuyen"; khach: string; tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }[];
 }
 export interface PhuThuocLuot {
   pageId: string; tenKenh: string;
@@ -187,7 +187,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const moi = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && (laTinBot(t) || laNhanVien(t.from));
       if (tin.some(moi)) { await ghiXong(); return "khac"; } // bot/NV đã nói sau tin khách: không soạn
 
-      const ghiChiTiet = (loai: "gui" | "thu" | "chuyen", them: { tin?: string[]; lyDo?: string; loi?: string }) =>
+      const ghiChiTiet = (loai: "gui" | "thu" | "chuyen", them: { tin?: string[]; lyDo?: string; loi?: string; chuaGui?: string[] }) =>
         (kq.chiTiet ??= []).push({ cid: id, loai, khach: anPii(kh.text).slice(0, 500), ...them, ...(them.tin ? { tin: them.tin.map(anPii) } : {}) });
       let tag: string | null = null; // tag gợi ý (demo, chưa gắn thật) — gán sau khi biết quảng cáo
       const chuyen = async (lyDo: string) => {
@@ -289,7 +289,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       // Đã có tin tới khách: mọi việc sau phải chạy dù Discord hỏng, để không gửi lặp lượt sau.
       kq.gui += 1;
-      ghiChiTiet("gui", { tin: daGui, ...(hong ? { loi: hong } : {}) });
+      // Gửi đứt giữa chừng: ghi cả phần chưa tới khách để biết khách thiếu gì (2026-12-08: đứt sau 2/4 bộ lọc tổng, trông như bot chọn WH15A).
+      ghiChiTiet("gui", { tin: daGui, ...(hong ? { loi: hong, chuaGui: moTa(muc.slice(r.daGui.length)).map(anPii) } : {}) });
       p.dem.tang();
       await baoDaGui(daGui, false).catch(ghiLoi);
       await ghiXong(); // đóng dòng TRƯỚC sổ: sổ hỏng không được để dòng mở lại → soạn/báo lại
