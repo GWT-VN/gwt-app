@@ -709,7 +709,8 @@ function TheMay({
         <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
       )}
       {n.tickets.length > 0 && (
-        <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3">
+        // Thẻ ticket xếp NGAY DƯỚI thẻ máy, cùng mép trái phải → bo bằng thẻ máy (radius-xl 12; CEO 08/12 "check radius").
+        <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3 [&>[data-slot=item]]:rounded-(--radius-xl)">
           {n.tickets.map((t) => (
             <TheTicket key={t.ticket_code} t={t} mo={() => moTicket(t.ticket_code)} sua={sua ?? null} dangMo={t.ticket_code === ticketMo} />
           ))}
