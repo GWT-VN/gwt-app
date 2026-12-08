@@ -13,6 +13,7 @@ import { selectTrigger, selectValue } from './control-styles'
 import { useDeO } from './de-o'
 import { oSua, oSuaDeO, oSuaMui } from './inline-edit-styles'
 import { Input } from './input'
+import { OTrong } from './o-trong'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { Switch } from './switch'
 import { TimeInput } from './time-input'
@@ -56,8 +57,11 @@ export function DateTimePicker({
   name,
   hienGon,
   choXoa = true,
+  them,
   ...trig
 }: TriggerChonProps & {
+  /** `gon` + chưa có giá trị → trigger là `OTrong` phủ cả ô bảng ("+ Thêm <them>" khi rê — CEO 02/12). Ô cần `relative`. */
+  them?: string
   /** ISO có múi (`2026-11-25T14:30:00+07:00`) hoặc chỉ ngày (`2026-11-25`); null = chưa có. */
   value: string | null
   onValueChange(v: string | null): void
@@ -138,7 +142,9 @@ export function DateTimePicker({
   return (
     <Popover open={mo} onOpenChange={datMo}>
       <PopoverTrigger asChild>
-        {gon ? (
+        {gon && !value && them ? (
+          <OTrong nhan={them} {...trigger} data-slot="date-time-picker-trigger" onPointerDown={chuot.onPointerDown} onKeyDown={chuot.onKeyDown} />
+        ) : gon ? (
           <button
             type="button"
             {...trigger}

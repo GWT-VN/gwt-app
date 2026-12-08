@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  createContext,
+  use,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -22,11 +24,13 @@ import {
   GearSix,
   Kanban,
   LinkSimple,
-  ListBullets,
+  List,
+  ListDashes,
   MagnifyingGlass,
   Rows,
   SidebarSimple,
   SortAscending,
+  Stack,
   Table,
   X,
 } from '@phosphor-icons/react/ssr'
@@ -70,9 +74,54 @@ import { Khe } from './khe'
 
 export { DANG_XEM, type DangXem }
 
-const ICON_XEM: Record<DangXem, Icon> = { 'danh-sach': ListBullets, gon: Rows, bang: Table, kanban: Kanban }
+// Icon vẽ đúng hình từng dạng (CEO 03/12 "chỉnh icon cho chuẩn với từng view thực tế"): Danh sách = nhiều cột, chỉ kẻ ngang →
+// Rows · Gọn = mỗi dòng một cụm mã + tên → ListDashes · Trơn = vạch trơn, không dấu đầu dòng → List (KHÔNG ListBullets:
+// ở 18px trùng hình ListDashes — CEO 03/12 "ko để trùng icon") ·
+// Bảng = lưới đủ kẻ → Table · Kanban = cột thẻ → Kanban.
+const ICON_XEM: Record<DangXem, Icon> = { 'danh-sach': Rows, gon: ListDashes, tron: List, bang: Table, kanban: Kanban }
 /** Dạng xem được chọn ở màn (giữ thứ tự `DANG_XEM`). */
 const xemCo = (co?: readonly DangXem[]) => (co ? DANG_XEM.filter((x) => co.includes(x.id)) : DANG_XEM)
+
+/**
+ * Dạng xem bị ẩn khỏi thanh (CEO 03/12 "cho phần cài đặt vào trong để có thể bật ẩn hiện các loại view"): mỗi người tự
+ * chọn ở ⚙ → Bố cục, nhớ theo từng màn (localStorage theo đường dẫn — trình duyệt này). `CongCuXem` giữ trạng thái, ⚙
+ * (con của nó qua `caiDat`) đọc/ghi qua context. Dạng đang dùng luôn hiện (không ẩn được) → thanh không bao giờ trống.
+ */
+type XemAn = { an: DangXem[]; doi: (id: DangXem) => void }
+const XemAnCtx = createContext<XemAn | null>(null)
+const khoaXemAn = () => `gwt.xem-an:${window.location.pathname}`
+const SU_KIEN_XEM_AN = 'gwt-xem-an'
+const ngheXemAn = (f: () => void) => {
+  window.addEventListener(SU_KIEN_XEM_AN, f)
+  window.addEventListener('storage', f)
+  return () => {
+    window.removeEventListener(SU_KIEN_XEM_AN, f)
+    window.removeEventListener('storage', f)
+  }
+}
+const docXemAn = () => {
+  try {
+    return localStorage.getItem(khoaXemAn()) ?? '[]'
+  } catch {
+    return '[]'
+  }
+}
+function useXemAn(): XemAn {
+  const tho = useSyncExternalStore(ngheXemAn, docXemAn, () => '[]')
+  let an: DangXem[] = []
+  try {
+    const v = JSON.parse(tho)
+    if (Array.isArray(v)) an = v
+  } catch {}
+  const doi = (id: DangXem) => {
+    const moi = an.includes(id) ? an.filter((x) => x !== id) : [...an, id]
+    try {
+      localStorage.setItem(khoaXemAn(), JSON.stringify(moi))
+    } catch {}
+    window.dispatchEvent(new Event(SU_KIEN_XEM_AN))
+  }
+  return { an, doi }
+}
 
 type PropsCongCu = {
   dangXem: DangXem
@@ -97,7 +146,9 @@ type PropsCongCu = {
  * (`radiogroup` / `radio` + `aria-checked`); bấm lại dạng đang chọn không bỏ chọn. Xem nhanh = Toggle `aria-pressed`.
  */
 export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, caiDat, loc }: PropsCongCu) {
+  const xemAn = useXemAn()
   return (
+    <XemAnCtx value={onDoiXem ? xemAn : null}>
     <div data-slot="data-view-tools" className={dvCongCu}>
       {loc}
       {caiDat}
@@ -114,7 +165,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
           size="icon"
           className={dvBoCuc}
         >
-          {xemCo(dangXemCo).map(({ id, ten, tip }) => {
+          {xemCo(dangXemCo).filter((x) => x.id === dangXem || !xemAn.an.includes(x.id)).map(({ id, ten, tip }) => {
             const I = ICON_XEM[id]
             return (
               <TooltipNhanh key={id} content={tip}>
@@ -141,6 +192,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
         </TooltipNhanh>
       )}
     </div>
+    </XemAnCtx>
   )
 }
 
@@ -324,6 +376,7 @@ export function CaiDatHienThi({
   const vuaMo = useRef<Trang>('')
   const khung = useRef<HTMLDivElement>(null)
   const nho = useSyncExternalStore(nghe, doNho, () => false)
+  const xemAn = use(XemAnCtx)
 
   // Đổi trang: trang con → focus ←; về gốc → focus mục đã mở trang con (mục mất — vd "Cột hiển thị" sau khi đổi Bố
   // cục sang Danh sách → mục đầu).
@@ -435,7 +488,7 @@ export function CaiDatHienThi({
             )}
             {nhom && (nhom.kanban ? dangXem === 'kanban' : dangXem !== 'kanban') && (
               <MucCd
-                I={Rows}
+                I={Stack}
                 ten="Nhóm theo"
                 gt={nhom.tuyChon.find((x) => x.giaTri === nhom.giaTri)?.nhan}
                 mui
@@ -474,6 +527,37 @@ export function CaiDatHienThi({
                 </MucChon>
               )
             })}
+            {xemAn && (
+              <div role="group" aria-label="Hiện trên thanh công cụ" className="border-none border-current">
+                <div className={menuSeparator} />
+                <div aria-hidden="true" className={menuLabel}>
+                  Hiện trên thanh công cụ
+                </div>
+                {/* Khuôn dòng mắt của Cột hiển thị (`cdDongCot`) nhưng đệm trái như mục menu (`pl-2`) → icon + chữ thẳng
+                    các mục chọn dạng ở trên (đo 03/12). Dạng đang dùng khoá. */}
+                {xemCo(dangXemCo).map(({ id, ten }) => {
+                  const I = ICON_XEM[id]
+                  const an = id !== dangXem && xemAn.an.includes(id)
+                  return (
+                    <div key={id} className={cn(cdDongCot, 'pl-2')}>
+                      <I aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{ten}</span>
+                      <TooltipNhanh content={id === dangXem ? 'Đang dùng — không ẩn được' : an ? 'Hiện lại trên thanh' : 'Ẩn khỏi thanh'}>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`${an ? 'Hiện' : 'Ẩn'} dạng ${ten}`}
+                          disabled={id === dangXem}
+                          onClick={() => xemAn.doi(id)}
+                        >
+                          {an ? <EyeSlash aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                        </Button>
+                      </TooltipNhanh>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </>
         )}
         {trang === 'cot' && (

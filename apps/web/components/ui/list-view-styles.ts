@@ -55,6 +55,27 @@ export const hangDong = cn(
   '[&_[data-slot=badge]]:h-(--control-size-3xs)',
 )
 
+/**
+ * `tron` — danh sách TRƠN (CEO 03/12): dòng không kẻ dưới, cao ≥ 36 (= đầu cột) thay 50. Đầu cột VẪN hiện (CEO 03/12 "vẫn
+ * cho hiện label luôn"). Rê / focus / đang xem giữ nguyên.
+ */
+export const hangTron = 'min-h-(--control-size-lg) after:hidden'
+
+/**
+ * `chon` — cột Ô CHỌN đầu dòng (CEO 03/12 "giữ hàng checkbox này cho mọi view… giữ đúng vị trí ở cột giống như view
+ * đầu tiên"): ô tick ở mép 8 = ô tick cột chọn của Bảng khuôn F (`table-styles.cotChon` md:pl-2) → đổi dạng xem ô tick
+ * không nhảy. Cột rộng 28 (= 36 của Bảng trừ đệm 8). Điện thoại: cột chọn đứng dọc hai dòng.
+ */
+export const COT_CHON = '1.75rem'
+export const hangChon = cn(
+  'pl-2',
+  '@max-[480px]:grid-cols-[1.75rem_minmax(0,1fr)_auto]',
+  "@max-[480px]:[grid-template-areas:'chon_tren_trenPhai'_'chon_duoi_duoiPhai']",
+)
+/** Ô chọn của dòng / ô "chọn tất cả" ở đầu cột: LUÔN HIỆN như cột ô chọn của Bảng (CEO 03/12 "cho hiện luôn checkbox"). */
+export const oChon = cn(kv, 'flex items-center @max-[480px]:[grid-area:chon]')
+export const dauChon = cn(kv, 'flex items-center')
+
 /** `moKhi="ten"`: chỉ bấm tên / mã mới mở → dòng không con trỏ tay (bấm chỗ trống không làm gì). */
 export const hangChiMoTen = 'cursor-default'
 /**
@@ -154,7 +175,9 @@ export const nutMoMa = cn(
   'inline-flex shrink-0 items-center gap-2.5 min-w-0 max-w-full h-[30px] -mx-1.5 px-1.5 rounded-(--radius-md)',
   // Thẳng cột mã ↔ tên: bề rộng tối thiểu = chữ mã dài nhất của danh sách (`--lv-ma`, ListView đo) + đệm 2 bên.
   'min-w-[calc(var(--lv-ma,0px)+var(--spacing)*3)]',
-  'bg-transparent text-inherit [font:inherit] text-left cursor-pointer hover:bg-(--alpha-05)',
+  // Rê = GẠCH CHÂN chữ mã như `nutMoTen`, KHÔNG nền (CEO 03/12: nền rê chỉ dành cho ô sửa được — InlineEdit).
+  'bg-transparent text-inherit [font:inherit] text-left cursor-pointer',
+  'hover:[&>span]:underline hover:[&>span]:underline-offset-2 hover:[&>span]:decoration-(--alpha-35)',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring) focus-visible:outline-offset-0',
   '@max-[860px]:hidden',
 )

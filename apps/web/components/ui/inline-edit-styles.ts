@@ -13,7 +13,7 @@ export const oSuaWrap = 'relative inline-flex max-w-full border-none border-curr
 
 /**
  * `.b-osua` — ô chữ / người / hạn / khách: nút trơn tràn lề −6 (chữ thẳng mép cột), đệm 2 22 2 6, cao tối thiểu 30,
- * bo radius-md; rê hoặc đang mở → nền alpha-05 (MỘT lớp, không nền lồng nền). Mũi tên ▾ 12px ở phải hiện khi rê / mở /
+ * bo radius-md 8 (CEO 03/12: thử 12 rồi "select này back về border 8px… chỉ có form nhập thì 12"); rê hoặc đang mở → nền alpha-05 (MỘT lớp, không nền lồng nền). Mũi tên ▾ 12px ở phải hiện khi rê / mở /
  * focus phím (`oSuaMui`). Focus phím: vòng 2px ring (nguồn không khai — để vòng mặc định trình duyệt là lệch DS).
  */
 export const oSua = [

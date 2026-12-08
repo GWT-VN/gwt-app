@@ -333,6 +333,18 @@ export function KhoiListView() {
   )
 }
 
+/* Biến thể trơn: danh sách máy đã mua (mã máy · serial) — dữ liệu demo tự đặt. */
+type MayDemo = { ma: string; serial: string }
+const MAY_DEMO: MayDemo[] = [
+  { ma: 'CTS20', serial: 'DEMO-SN-2001' },
+  { ma: 'GN620', serial: 'DEMO-SN-3101' },
+  { ma: 'CTS10', serial: 'DEMO-SN-1105' },
+]
+const COT_MAY_DEMO: CotDanhSach<MayDemo>[] = [
+  { id: 'may', ten: 'Máy', rong: 'minmax(0,1fr)', chinh: true, dienThoai: 'tren', o: (m) => <span className="truncate">{m.ma}</span> },
+  { id: 'serial', ten: 'Serial', rong: 'auto', phai: true, dienThoai: 'trenPhai', o: (m) => <span className="tabular-nums">{m.serial}</span> },
+]
+
 /** #list-view dạng hàng (/ds). */
 export function KhoiListViewHang() {
   const [dangMo, setDangMo] = useState<string | null>(null)
@@ -347,6 +359,11 @@ export function KhoiListViewHang() {
           <p aria-live="polite" className="min-h-[18px] border-none border-current text-[12px] leading-[18px] text-muted-foreground">
             {dangMo && `Đang mở ${dangMo} (demo: thẻ xem nhanh / trang chi tiết) — dòng được tô nền.`}
           </p>
+        </div>
+      </BienThe>
+      <BienThe ten="Trơn" moTa="Danh sách ít cột trong thẻ — không kẻ giữa dòng, dòng thấp hơn; cột phụ dồn về cuối dòng. Rê dòng vẫn tô nền, bấm dòng để mở.">
+        <div className="max-w-[480px] border-none border-current">
+          <ListView aria-label="Sản phẩm đã mua (demo)" tron cot={COT_MAY_DEMO} dong={MAY_DEMO} khoa={(m) => m.serial} onMo={(m) => thongBao.xong(`Mở ${m.serial}`)} />
         </div>
       </BienThe>
       <BienThe ten="Nhóm theo" moTa="Nhóm theo trạng thái: mỗi nhóm có tiêu đề là nhãn + số ticket; nhóm không có ticket thì không hiện.">

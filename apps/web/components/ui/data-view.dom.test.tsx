@@ -76,14 +76,14 @@ function Man({ onCotAn = () => {}, onSapXep = () => {} }: { onCotAn?: (a: string
   )
 }
 
-test('đầu trang: tiêu đề, KHÔNG số đếm; dạng xem là radiogroup 4 radio (mặc định đủ 4 — CEO 27/11), Bảng đang chọn', () => {
+test('đầu trang: tiêu đề, KHÔNG số đếm; dạng xem là radiogroup 5 radio (mặc định đủ 5 — CEO 27/11 + Danh sách trơn 03/12), Bảng đang chọn', () => {
   render(<Man />)
   expect(screen.getByRole('heading', { name: 'Ticket' })).toBeTruthy()
   // Không số đếm cạnh tiêu đề (CEO 27/11 — đếm duy nhất ở PhanTrang).
   expect(document.querySelector('[data-slot="data-view-toolbar"] [data-slot="badge"]')).toBeNull()
   const nhom = screen.getByRole('radiogroup', { name: 'Dạng xem' })
   const radio = within(nhom).getAllByRole('radio')
-  expect(radio.map((r) => r.getAttribute('aria-label'))).toEqual(['Danh sách', 'Gọn', 'Bảng', 'Kanban'])
+  expect(radio.map((r) => r.getAttribute('aria-label'))).toEqual(['Danh sách', 'Gọn', 'Danh sách trơn', 'Bảng', 'Kanban'])
   expect(within(nhom).getByRole('radio', { name: 'Bảng' }).getAttribute('aria-checked')).toBe('true')
 })
 
@@ -179,11 +179,29 @@ test('⚙ Bố cục: chọn dạng → đổi dạng xem, về trang gốc', as
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
   const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
   await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
-  await user.click(within(pop).getByRole('button', { name: /Danh sách/ }))
+  await user.click(within(pop).getByRole('button', { name: 'Danh sách' }))
   expect(screen.getByRole('radio', { name: 'Danh sách' }).getAttribute('aria-checked')).toBe('true')
   // về gốc: "Cột hiển thị" chỉ có ở dạng Bảng → không còn
   await waitFor(() => expect(within(pop).queryByRole('button', { name: 'Quay lại' })).toBeNull())
   expect(within(pop).queryByRole('button', { name: /Cột hiển thị/ })).toBeNull()
+})
+
+test('⚙ Bố cục: ẩn một dạng xem khỏi thanh, hiện lại được; dạng đang dùng không ẩn được (CEO 03/12)', async () => {
+  // Môi trường test không có localStorage — kho giả (trình duyệt thật có sẵn).
+  const kho = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kho.get(k) ?? null, setItem: (k: string, v: string) => void kho.set(k, v) })
+  const user = userEvent.setup()
+  render(<Man />)
+  await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
+  const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
+  await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
+  expect((within(pop).getByRole('button', { name: 'Ẩn dạng Bảng' }) as HTMLButtonElement).disabled).toBe(true)
+  await user.click(within(pop).getByRole('button', { name: 'Ẩn dạng Kanban' }))
+  const nhom = screen.getByRole('radiogroup', { name: 'Dạng xem' })
+  expect(within(nhom).queryByRole('radio', { name: 'Kanban' })).toBeNull()
+  await user.click(within(pop).getByRole('button', { name: 'Hiện dạng Kanban' }))
+  expect(within(nhom).getByRole('radio', { name: 'Kanban' })).toBeTruthy()
+  vi.unstubAllGlobals()
 })
 
 function Luu({ onLuu }: { onLuu: (v: { ten: string; chiaSe: boolean; query: string }) => void }) {

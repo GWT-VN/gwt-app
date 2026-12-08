@@ -39,6 +39,9 @@ import {
   DropdownMenuTrigger,
 } from './dropdown-menu'
 import { Input } from './input'
+import { Textarea } from './textarea'
+import { Button } from './button'
+import { Checkbox, ChoiceLabel } from './checkbox'
 import {
   cat,
   chipPhu,
@@ -65,6 +68,7 @@ import {
   recordPickerKhung,
 } from './inline-edit-styles'
 import { useDeO } from './de-o'
+import { OTrong } from './o-trong'
 import { menuCheck, menuContent } from './menu-styles'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { RecordPicker, type BanGhi } from './record-picker'
@@ -143,13 +147,14 @@ function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong
 }
 
 /** Neo ô: chặn bấm + Enter/Space nổi lên dòng (kể cả từ menu/pop trong portal — React nổi bọt theo cây component). */
-function NeoO({ children }: { children: ReactNode }) {
+function NeoO({ children, phuO, className }: { children: ReactNode; phuO?: boolean; className?: string }) {
   const deO = useDeO()
   return (
     <span
       data-slot="inline-edit"
       data-de-o={deO || undefined}
-      className={cn(oSuaWrap, deO && oSuaWrapDeO)}
+      // `phuO`: trigger là `OTrong` phủ cả ô bảng → bỏ `relative` của neo để nó định vị theo ô (td `relative`).
+      className={cn(oSuaWrap, deO && oSuaWrapDeO, phuO && 'static', className)}
       onClick={(e: MouseEvent) => e.stopPropagation()}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
@@ -286,9 +291,9 @@ export type MucTrangThai = {
 export type GiaTriTrangThai = { tt: string; lyDo?: string }
 
 /** Chip trạng thái: Badge soft theo màu; "· lý do" chữ 400 mờ 80%; `caret` → ▾ 10px bên trong (ô bấm được). */
-export function ChipTrangThai({ muc, value, caret }: { muc?: MucTrangThai; value: GiaTriTrangThai; caret?: boolean }) {
+export function ChipTrangThai({ muc, value, caret, className }: { muc?: MucTrangThai; value: GiaTriTrangThai; caret?: boolean; className?: string }) {
   return (
-    <Badge variant="soft" color={muc?.color ?? 'secondary'}>
+    <Badge variant="soft" color={muc?.color ?? 'secondary'} className={className}>
       {/* Chấm 6px màu chữ badge đầu nhãn trạng thái (CEO 27/11 "thêm một icon tròn màu bên trong label nằm trước"). */}
       <BadgeDot />
       {muc?.nhan ?? value.tt}
@@ -484,6 +489,10 @@ export function OSuaTrangThai({
 /**
  * Ô chữ: bấm → ô nhập tại chỗ (cao 30, rộng ≥ 240). Enter lưu, Esc huỷ (focus về ô), rời ô thì lưu. Chữ cắt khoảng
  * trắng; rỗng hoặc không đổi = không lưu. Bộ gõ tiếng Việt đang ghép chữ: Enter thuộc bộ gõ, KHÔNG lưu.
+ * `them` (ô bảng trống — CEO 02/12 "bấm phải cho viết luôn"): chưa có giá trị → `OTrong` phủ cả ô ("+ Thêm <them>" khi
+ * rê), bấm là gõ ngay tại ô. Ô bảng chứa nó phải `relative`.
+ * `xuongDong` (thẻ hồ sơ khách — CEO 02/12 "sửa tại dòng"): giá trị dài (địa chỉ) XUỐNG DÒNG thay vì cắt "…", ô rộng theo
+ * khung chứa (không trần 280, ô nhập không tối thiểu 240 — thẻ cột 1/3 chỉ ~210).
  */
 export function OSuaChu({
   ma,
@@ -491,17 +500,28 @@ export function OSuaChu({
   value,
   onLuu,
   placeholder = '—',
+  them,
+  xuongDong,
+  onMacDinh,
 }: {
   ma: string
   truong: string
   value: string
   onLuu: Luu<string>
   placeholder?: string
+  them?: string
+  xuongDong?: boolean
+  /**
+   * Có → (chỉ ở `xuongDong`) thêm ô tick "Mặc định" bên phải hàng nút (CEO 02/12): Lưu khi đã tick gọi hàm này với giá trị
+   * đang gõ (kể cả khi không đổi chữ) thay cho `onLuu` — bên gọi tự lưu chữ + đặt mặc định. Ném lỗi → báo lỗi; AbortError → im.
+   */
+  onMacDinh?: (moi: string) => unknown
 }) {
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma}: ${truong} → ${v}`)
   const id = useId()
   const [sua, setSua] = useState(false)
   const [nhap, setNhap] = useState('')
+  const [tick, setTick] = useState(false)
   const dangSua = useRef(false)
   const ghep = useRef(false)
   const traFocus = useRef(false)
@@ -519,18 +539,108 @@ export function OSuaChu({
     traFocus.current = focusVe
     setSua(false)
     const t = nhap.trim()
-    if (luuLai && t && t !== gt) luu(t)
+    if (luuLai && t && tick && onMacDinh) void datMacDinh(t)
+    else if (luuLai && t && t !== gt) luu(t)
+  }
+  const datMacDinh = async (t: string) => {
+    try {
+      await onMacDinh!(t)
+    } catch (e) {
+      if (!daHuy(e)) thongBao.loi(`${ma}: chưa đặt ${truong.toLocaleLowerCase('vi')} mặc định — ${chuLoi(e)}`)
+    }
   }
   const ten = `Sửa ${truong} ${ma}`
+  const mo = () => {
+    dangSua.current = true
+    setNhap(gt)
+    setTick(false)
+    setSua(true)
+  }
 
+  // Ngoài NeoO (span `relative`) để OTrong phủ được cả ô bảng; tự chặn bấm nổi lên dòng như NeoO.
+  if (!sua && !gt && them)
+    return (
+      <OTrong
+        ref={nutRef}
+        nhan={them}
+        onClick={(e) => {
+          e.stopPropagation()
+          mo()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+        }}
+      />
+    )
+
+  // Ô bảng trống (`them`) đang gõ → ô nhập TRỌN bề ngang ô bảng (CEO 02/12 "fill full ra đây"): neo `static`, ô nhập định vị
+  // theo td `relative`, chữ trong ô thẳng mép chữ tiêu đề cột.
   return (
-    <NeoO>
+    <NeoO phuO={!!them && sua} className={xuongDong ? 'flex w-full' : undefined}>
       {sua ? (
+        xuongDong ? (
+          // Giá trị dài (địa chỉ) → ô nhập TỰ GIÃN xuống dòng theo nội dung (CEO 02/12 "ô dài thì phải cho mở rộng ra");
+          // Enter vẫn là lưu. Ô chữ TRẦN (CEO 02/12 "không cần khung focus, chỉ hiện nháy typing"): biến thể `tran` của Textarea
+          // DS — chỉ báo focus = con trỏ nhập; lề âm + đệm = nút hiển thị → chữ không nhảy. Dưới ô: hai nút nhỏ Huỷ · Lưu (CEO
+          // 02/12 "cho hiện lên 2 nút nhỏ để lưu hoặc huỷ"). Rời KHỎI cả cụm (ô + nút) mới lưu như cũ — Tab sang nút không lưu
+          // vội; nút chặn mousedown để focus ở lại ô (Safari không focus nút khi bấm → blur sẽ lưu trước khi kịp Huỷ).
+          <div
+            className="flex w-full min-w-0 flex-col gap-1.5"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) ket(true, false)
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                ket(false, true)
+              }
+            }}
+          >
+            <Textarea
+              variant="tran"
+              rows={1}
+              className="-mx-1.5 w-[calc(100%+12px)] min-w-0 px-1.5 py-0.5"
+              autoFocus
+              aria-label={ten}
+              value={nhap}
+              onChange={(e) => setNhap(e.target.value)}
+              onCompositionStart={() => {
+                ghep.current = true
+              }}
+              onCompositionEnd={() => {
+                ghep.current = false
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229 || ghep.current) return
+                  e.preventDefault()
+                  ket(true, true)
+                }
+              }}
+            />
+            {/* CEO 02/12 (đổi lại): ô tick "Mặc định" bên trái thẳng mép chữ · Huỷ · Lưu dồn phải, Lưu ngoài cùng. */}
+            <div className="flex items-center gap-1.5 border-none border-current">
+              {onMacDinh && (
+                <ChoiceLabel className="items-center text-muted-foreground" onMouseDown={(e) => e.preventDefault()}>
+                  <Checkbox size="sm" checked={tick} onCheckedChange={(v) => setTick(v === true)} />
+                  Mặc định
+                </ChoiceLabel>
+              )}
+              <Button type="button" variant="ghost" size="xs" className="ml-auto" onMouseDown={(e) => e.preventDefault()} onClick={() => ket(false, true)}>
+                Huỷ
+              </Button>
+              <Button type="button" size="xs" onMouseDown={(e) => e.preventDefault()} onClick={() => ket(true, true)}>
+                Lưu
+              </Button>
+            </div>
+          </div>
+        ) : (
         <Input
           autoFocus
           aria-label={ten}
           value={nhap}
-          className={oSuaInput}
+          className={cn(oSuaInput, them && 'absolute inset-x-0 top-1/2 w-auto min-w-0 -translate-y-1/2')}
           onChange={(e) => setNhap(e.target.value)}
           onCompositionStart={() => {
             ghep.current = true
@@ -552,23 +662,21 @@ export function OSuaChu({
             }
           }}
         />
+        )
       ) : (
         <button
           ref={nutRef}
           type="button"
-          className={cn(oSua, oSuaChu)}
+          className={cn(oSua, xuongDong ? 'min-h-0 w-[calc(100%+12px)] items-start' : oSuaChu)}
           aria-label={ten}
           aria-describedby={id}
-          onClick={() => {
-            dangSua.current = true
-            setNhap(gt)
-            setSua(true)
-          }}
+          onClick={mo}
         >
-          <span id={id} className={cn(cat, !gt && 'text-muted-foreground')}>
+          <span id={id} className={cn(xuongDong ? 'min-w-0 break-words' : cat, !gt && (xuongDong ? 'font-normal text-(--color-text-tertiary)' : 'text-muted-foreground'))}>
             {gt || placeholder}
           </span>
-          <PencilSimple aria-hidden="true" className={oSuaMui} />
+          {/* Xuống dòng: bút đứng giữa DÒNG ĐẦU (đệm trên 2 + nửa dòng − nửa icon 12), không trôi lên mép hộp. */}
+          <PencilSimple aria-hidden="true" className={cn(oSuaMui, xuongDong && 'top-[calc(2px+0.5lh-6px)]')} />
         </button>
       )}
     </NeoO>
@@ -600,8 +708,11 @@ export function OSuaHan({
   gioMacDinh,
   truong = 'hạn',
   hien = hienHan,
+  them,
 }: {
   ma: string
+  /** Ô bảng trống (CEO 02/12): chưa có hạn → `OTrong` phủ cả ô ("+ Thêm <them>" khi rê). Ô cần `relative`. */
+  them?: string
   /** "YYYY-MM-DD" + phần giờ tuỳ ý ("" = chưa có). */
   value: string
   onLuu: Luu<string>
@@ -615,9 +726,10 @@ export function OSuaHan({
   const coMui = value.length > 10 && hanVeIso(value) === value
   const sep = value[10] === ' ' ? ' ' : 'T'
   return (
-    <NeoO>
+    <NeoO phuO={!!them && !gt}>
       <DateTimePicker
         gon
+        them={them}
         aria-label={`Sửa ${truong} ${ma}`}
         value={gt ? hanVeIso(gt) : null}
         hienGon={() => hien(gt)}
@@ -667,6 +779,9 @@ export function OSuaNguoi({
   avatar: coAvatar = true,
   onTaoMoi,
   hienNhan,
+  them,
+  xuongDong,
+  onMoDoi,
 }: {
   ma: string
   truong: string
@@ -684,6 +799,13 @@ export function OSuaNguoi({
   onTaoMoi?: (q: string) => Promise<MucChon>
   /** Chữ HIỆN trong ô (vd bỏ tiền tố máy của tên lỗi — `tenLoiNgan`); danh sách chọn + title giữ tên đủ. */
   hienNhan?: (nhan: string) => string
+  /** Ô bảng trống (CEO 02/12): chưa chọn → `OTrong` phủ cả ô ("+ Thêm <them>" khi rê), bấm mở danh sách chọn. Ô cần `relative`. */
+  them?: string
+  /** Chữ XUỐNG DÒNG thay vì cắt "…" — ô làm tiêu đề (tiêu đề "Lỗi · Máy" của Xem nhanh ticket, CEO 08/12 "sửa lại mã lỗi
+   *  hoặc tạo mới thì bấm ở trên tiêu đề"); cỡ / đậm kế thừa khung chứa như mọi ô (`[font:inherit]`). */
+  xuongDong?: boolean
+  /** Pop mở / đóng (kể cả đóng sau khi chọn) — vd ô Loại lỗi tạm hiện ở hàng bảng sau khi đổi máy, đóng thì trả lại ô thường. */
+  onMoDoi?: (mo: boolean) => void
 }) {
   // Mọi mục đã chọn trong phiên (chế độ `tim`: không có danh sách ở client) — Hoàn tác / Thử lại về mục CŨ vẫn hiện tên.
   const [nho, setNho] = useState<ReadonlyMap<string, MucChon>>(() => new Map())
@@ -694,9 +816,14 @@ export function OSuaNguoi({
   const cau = (ten: string) => `${ma}: ${truong} → ${ten}`
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => cau(tenCua(v)))
   const id = useId()
-  const [mo, setMo] = useState(false)
+  const [mo, datMo] = useState(false)
+  const setMo = (v: boolean) => {
+    datMo(v)
+    onMoDoi?.(v)
+  }
   const deO = useDeO()
   const ten = tenCua(gt)
+  const trongO = gt === null && !!them
   const avatar =
     gt === null
       ? null
@@ -715,13 +842,17 @@ export function OSuaNguoi({
           )) ||
           null
   return (
-    <NeoO>
+    <NeoO phuO={trongO}>
       <Popover open={mo} onOpenChange={setMo}>
         <PopoverTrigger asChild>
+          {trongO ? (
+            <OTrong nhan={them!} />
+          ) : (
           <button
             type="button"
             data-gon={gon ? '' : undefined}
-            className={cn(gon ? oSuaNhan : oSua, deO && oSuaDeO)}
+            // Gọn mà TRỐNG ("—") → nền rê chữ nhật như ô chữ (CEO 03/12 "các hành vi vẫn chưa đồng bộ": viền ôm nhãn quanh "—" ra ô vuông bé).
+            className={cn(gon && avatar ? oSuaNhan : oSua, xuongDong && 'items-start', deO && oSuaDeO)}
             aria-label={`Sửa ${truong} ${ma}`}
             aria-describedby={id}
           >
@@ -732,16 +863,18 @@ export function OSuaNguoi({
               </span>
             ) : (
               <>
-                <span id={id} className={nguoi}>
+                <span id={id} className={cn(nguoi, xuongDong && 'whitespace-normal')}>
                   {avatar}
-                  <span className={cn(cat, gt === null && 'text-muted-foreground')} title={hienNhan && gt !== null ? ten : undefined}>
+                  <span className={cn(xuongDong ? 'min-w-0' : cat, gt === null && 'text-muted-foreground')} title={hienNhan && gt !== null ? ten : undefined}>
                     {hienNhan && gt !== null ? hienNhan(ten) : ten}
                   </span>
                 </span>
-                <CaretDown aria-hidden="true" className={oSuaMui} />
+                {/* Xuống dòng: ▾ ngang DÒNG ĐẦU (như bút của OSuaChu `xuongDong`). */}
+                <CaretDown aria-hidden="true" className={cn(oSuaMui, xuongDong && 'top-[calc(2px+0.5lh-6px)]')} />
               </>
             )}
           </button>
+          )}
         </PopoverTrigger>
         <PopoverContent
           aria-label={`Chọn ${truong}`}
@@ -986,5 +1119,48 @@ export function OSuaKhach({
         </PopoverContent>
       </Popover>
     </NeoO>
+  )
+}
+
+/**
+ * Tiêu đề trang / thẻ sửa tại chỗ kiểu Notion (tên khách trên hồ sơ — CEO 03/12 "tên KH click vào đây và sửa được luôn";
+ * cùng cách tiêu đề việc ở Xem nhanh khu Việc, CEO 27/11): KHÔNG nút bút, chữ chính là ô (`Textarea variant="tran"`, kế
+ * thừa cỡ/đậm của tiêu đề). Bấm là gõ; Enter / rời ô lưu (rỗng hay không đổi thì thôi), Esc trả chữ cũ. Lưu lạc quan như
+ * mọi ô InlineEdit (toast có Hoàn tác; lỗi → về chữ cũ + báo; AbortError → về chữ cũ, im).
+ */
+export function OSuaTieuDe({ ma, truong, value, onLuu }: { ma: string; truong: string; value: string; onLuu: Luu<string> }) {
+  const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${truong} → ${v}`)
+  const [chu, setChu] = useState(gt)
+  const [goc, setGoc] = useState(gt)
+  if (gt !== goc) {
+    setGoc(gt)
+    setChu(gt)
+  }
+  const ket = () => {
+    const v = chu.trim()
+    if (!v || v === gt) return setChu(gt)
+    luu(v)
+  }
+  return (
+    <Textarea
+      variant="tran"
+      rows={1}
+      aria-label={`Sửa ${truong}`}
+      spellCheck={false}
+      value={chu}
+      onChange={(e) => setChu(e.target.value.replace(/\n/g, ' '))}
+      onBlur={ket}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return
+          e.preventDefault()
+          e.currentTarget.blur()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          setChu(gt)
+          requestAnimationFrame(() => (e.target as HTMLTextAreaElement).blur())
+        }
+      }}
+    />
   )
 }

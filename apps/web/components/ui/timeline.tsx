@@ -2,14 +2,16 @@
 
 import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Paperclip } from '@phosphor-icons/react/ssr'
+import { CaretDown, Paperclip } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, chuCaiDau } from './avatar'
 import { Button } from './button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible'
 import {
   chip,
   timelineBody,
   timelineDay,
+  timelineYear,
   timelineFiles,
   timelineGroup,
   timelineHead,
@@ -61,6 +63,25 @@ export function TimelineDay({ children }: { children: ReactNode }) {
 }
 
 /**
+ * Nhóm NĂM gập được (CEO 03/12 Nhật ký khách — dạng cây như mục lục: "2026 ▾" rồi ngày dd/mm, mục thụt vào). Đầu nhóm =
+ * nút gập (mũi tên TOẢ RA NGOÀI mép trái, chữ năm thẳng mép nhãn ngày); thân = một `ol` timeline riêng (children = các
+ * `TimelineDay` + `TimelineItem`). `moSan` mặc định mở.
+ */
+export function TimelineYear({ nam, moSan = true, children }: { nam: ReactNode; moSan?: boolean; children: ReactNode }) {
+  return (
+    <Collapsible defaultOpen={moSan} data-slot="timeline-year" className="group/nam border-none border-current">
+      <CollapsibleTrigger className={timelineYear}>
+        <CaretDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=closed]/nam:-rotate-90" />
+        {nam}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ol className={timelineList}>{children}</ol>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/**
  * Một mục: mốc (icon hoặc Avatar) · dòng đầu "<b>ai</b> loai <time>" · khung bình luận (`children`) · chip tệp.
  * Giờ là `<time datetime>`, rê lên thấy ngày giờ đủ (`title`). `tabIndex −1`: nhận focus bằng code sau "Xem thêm".
  * `nhom` (GWT 30/11 — dòng thời gian lần lỗi: mốc trên trục = MỘT LẦN, các mục con nằm dưới): `children` đặt thẳng vào
@@ -92,7 +113,13 @@ export function TimelineItem({
       )}
       <div className={timelineHead}>
         <b>{ai}</b>
-        <span>{loai}</span>
+        {loai && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{loai}</span>
+          </>
+        )}
+        {luc !== undefined && <span aria-hidden="true">·</span>}
         {luc === undefined ? null : vn ? (
           <time dateTime={luc} title={`${thuNgay(ngay)}/${ngay.slice(0, 4)} · ${gio}`}>
             {gio}

@@ -32,7 +32,7 @@ test('gọi được trong môi trường node (không DOM, không React)', () =
   expect(buttonVariants({ variant: 'outline', size: 'sm' })).toContain('h-(--control-size-sm)')
   expect(selectTrigger).toContain('font-medium')
   expect(selectValue).toContain('truncate')
-  expect(calendarPop).toContain('rounded-(--radius-4xl)')
+  expect(calendarPop).toContain('rounded-(--radius-xl)')
   expect(calendarFoot).toContain('justify-between')
   expect(calendarFootClear).toContain('underline')
   expect(kepNgay('2026-01-01', '2026-02-01')).toBe('2026-02-01')

@@ -92,6 +92,9 @@ describe('đầu pop + ô token', () => {
     const pop = await screen.findByRole('dialog', { name: 'Lọc Tỉnh/TP' })
     const go = within(pop).getByRole('combobox', { name: 'Tìm Tỉnh/TP' })
     expect(token(pop).map((t) => t.textContent)).toEqual(['Huế'])
+    // CEO 03/12: chip ở HÀNG RIÊNG dưới ô Tìm, không nằm trong ô gõ (ô Tìm giữ vị trí gốc).
+    expect(token(pop)[0].closest('[data-slot="command-input-wrapper"]')).toBeNull()
+    expect(within(pop).getByRole('group', { name: 'Đang chọn' }).contains(token(pop)[0])).toBe(true)
     expect(go.getAttribute('placeholder')).toBe('Tìm…')
     // Caret không bị ẩn khi ô trống (riêng ô token; ô tìm menu thường ẩn caret lúc còn placeholder).
     expect(go.className).toContain('placeholder-shown:caret-auto')

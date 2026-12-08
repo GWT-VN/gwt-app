@@ -69,24 +69,22 @@ const nhanTrangThai = (m: Record<string, boolean>) => [
 const thuNgan = (d: Date) => (d.getDay() === 0 ? 'CN' : `T${d.getDay() + 1}`)
 
 /**
- * `.ui-cal-day`: tròn 44 (--control-size-2xl), chữ 600 14/20 tabular-nums foreground, nền trong suốt, không viền. Hình
- * vẽ ở ::before (tròn, dưới chữ): rê → viền tròn 1.5 foreground (không đổi nền, không áp cho ô bị chặn/đang chọn) ·
- * đang chọn → tròn đặc primary-solid, chữ primary-solid, rê đậm hơn (…-hover) · hôm nay → chấm 4 cách đáy 6 (::after,
- * màu chữ) · bị chặn → chữ 400 color-text-disabled gạch ngang, not-allowed · focus phím → outline 2 ring theo hình tròn.
+ * `.ui-cal-day` — khuôn GỌN học Cloudflare Kumo DatePicker (CEO 03/12 "lấy luôn Date picker của Kumo… giống airbnb thoáng
+ * nhưng quá rộng"; trước: tròn 44 kiểu Airbnb): vuông 32 (--control-size-md) bo --radius-sm 6 giữa cột 36, chữ 400 14/20
+ * tabular-nums. Hình ở ::before (dưới chữ): rê → nền alpha-05 · đang chọn → đặc primary-solid, chữ primary-solid, rê đậm
+ * hơn · hôm nay → chữ 600 màu text-info (như Kumo, bỏ chấm) · bị chặn → chữ disabled gạch ngang · focus phím → outline 2.
  */
 export const calendarDay = [
-  'relative isolate grid place-content-center size-(--control-size-2xl) p-0 rounded-(--radius-full)',
+  'relative isolate mx-auto grid place-content-center size-(--control-size-md) p-0 rounded-(--radius-sm)',
   'border-none border-current bg-transparent text-foreground cursor-pointer',
-  'text-[14px] leading-[20px] font-semibold tabular-nums',
+  'text-[14px] leading-[20px] font-normal tabular-nums',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-0',
   // border-none border-current trên ::before/::after: preflight Tailwind cho mọi pseudo viền 0 solid màu --border; bundle không viền.
-  'before:absolute before:inset-0 before:-z-1 before:rounded-(--radius-full) before:border-none before:border-current',
-  'enabled:not-aria-disabled:not-data-selected:hover:before:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
+  'before:absolute before:inset-0 before:-z-1 before:rounded-(--radius-sm) before:border-none before:border-current',
+  'enabled:not-aria-disabled:not-data-selected:hover:before:bg-(--alpha-05)',
   'data-selected:text-(--color-text-primary-solid) data-selected:before:bg-(--color-background-primary-solid)',
   'data-selected:hover:before:bg-(--color-background-primary-solid-hover)',
-  'data-today:after:absolute data-today:after:bottom-[6px] data-today:after:left-1/2 data-today:after:-ml-[2px]',
-  'data-today:after:size-1 data-today:after:rounded-(--radius-full) data-today:after:bg-current',
-  'data-today:after:border-none data-today:after:border-current',
+  'data-today:not-data-selected:font-semibold data-today:not-data-selected:text-(--color-text-info)',
   // Ngày tháng khác (`showOutsideDays`): chữ muted (shadcn `outside`).
   'data-outside:text-muted-foreground',
   'disabled:font-normal disabled:text-(--color-text-disabled) disabled:line-through disabled:cursor-not-allowed',
@@ -97,15 +95,18 @@ export const calendarDay = [
   // nguyên. Giữa dải nền alpha-05; đầu/cuối nửa dải phía trong (gradient 50%); đầu = cuối (khoảng 1 ngày) không dải.
   // Xem trước (`[data-preview]`): ô đang rê khi mới có ngày đầu → viền tròn 1.5 foreground như rê.
   'data-range-start:rounded-none data-range-middle:rounded-none data-range-end:rounded-none',
+  // Ô trong dải giãn đủ cột 36 → dải liền qua khe 4 giữa cột; hình ::before (chọn/rê) vẫn 32 giữa cột.
+  'data-range-start:w-full data-range-middle:w-full data-range-end:w-full',
+  'data-range-start:before:inset-x-0.5 data-range-middle:before:inset-x-0.5 data-range-end:before:inset-x-0.5',
   'data-range-middle:bg-(--alpha-05)',
   '[&[data-range-start]:not([data-range-end])]:bg-[linear-gradient(to_right,transparent_50%,var(--alpha-05)_50%)]',
   '[&[data-range-end]:not([data-range-start])]:bg-[linear-gradient(to_left,transparent_50%,var(--alpha-05)_50%)]',
-  'data-preview:before:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
+  'data-preview:before:bg-(--alpha-05)',
 ].join(' ')
 
 /** Nút ‹ › (`.ui-cal-head .ui-btn[data-size=icon-sm]`): Button `buttonVariant` (mặc định ghost) icon-sm bo tròn, 2 mép. */
 const nutThang = (variant: ComponentProps<typeof Button>['variant']) =>
-  cn(buttonVariants({ variant, size: 'icon-sm' }), 'pointer-events-auto rounded-(--radius-full)')
+  cn(buttonVariants({ variant, size: 'icon-sm' }), 'pointer-events-auto rounded-(--radius-sm)')
 
 /**
  * Cờ dải: `range_*` của react-day-picker (mode="range", chỉ khi đủ 2 đầu) HOẶC `preview_*` — modifier tự đặt của người
@@ -149,7 +150,7 @@ function SoTuan({ children, week, ...props }: WeekNumberProps) {
   void week
   return (
     <th {...props}>
-      <div className="flex size-(--control-size-2xl) items-center justify-center text-center max-[640px]:w-full max-[640px]:h-auto max-[640px]:aspect-square">
+      <div className="flex size-(--control-size-md) items-center justify-center text-center max-[640px]:w-full max-[640px]:h-auto max-[640px]:aspect-square">
         {children}
       </div>
     </th>
@@ -192,7 +193,7 @@ function Calendar({
       classNames={{
         root: cn('border-none border-current', md.root),
         // `.ui-cal-months`: các tháng cạnh nhau cách 40 (DateRangePicker); nav nổi trên dòng tiêu đề.
-        months: cn('relative flex gap-10 border-none border-current', md.months),
+        months: cn('relative flex gap-6 border-none border-current', md.months),
         // `.ui-cal-head`: cao 32, ‹ › hai mép (nav phủ ngang, chỉ nút nhận chuột).
         nav: cn(
           'pointer-events-none absolute inset-x-0 top-0 z-1 flex h-(--control-size-md) items-center justify-between border-none border-current',
@@ -215,27 +216,27 @@ function Calendar({
         caption_label: cn(
           'whitespace-nowrap border-none border-current',
           captionLayout === 'label'
-            ? 'text-[16px] leading-[24px] font-semibold'
+            ? 'text-[16px] leading-[24px] font-medium'
             : 'flex h-(--control-size-md) items-center gap-1 pl-2 pr-1 text-[14px] leading-[20px] font-medium [&>svg]:size-3.5 [&>svg]:text-muted-foreground',
           md.caption_label,
         ),
         month_grid: cn(
-          'border-separate border-spacing-x-0 border-spacing-y-[2px] -my-[2px] max-[640px]:w-full max-[640px]:table-fixed',
+          'border-separate border-spacing-x-0 border-spacing-y-1 -my-1 max-[640px]:w-full max-[640px]:table-fixed',
           md.month_grid,
         ),
         weekdays: md.weekdays,
         // `.ui-cal-wd`: cao 28 (--control-size-sm), 12/18 600 muted-foreground, giữa.
         weekday: cn(
-          'h-(--control-size-sm) w-(--control-size-2xl) p-0 border-none border-current text-center align-middle text-[12px] leading-[18px] font-semibold text-muted-foreground max-[640px]:w-auto',
+          'h-5 w-(--control-size-lg) p-0 border-none border-current text-center align-middle text-[12px] leading-[18px] font-normal text-muted-foreground max-[640px]:w-auto',
           md.weekday,
         ),
         week: md.week,
-        week_number_header: cn('w-(--control-size-2xl) p-0 border-none border-current max-[640px]:w-auto', md.week_number_header),
+        week_number_header: cn('w-(--control-size-lg) p-0 border-none border-current max-[640px]:w-auto', md.week_number_header),
         week_number: cn(
           'p-0 border-none border-current text-[12px] leading-[18px] font-normal text-muted-foreground tabular-nums',
           md.week_number,
         ),
-        day: cn('p-0 border-none border-current text-center', md.day),
+        day: cn('w-(--control-size-lg) p-0 border-none border-current text-center max-[640px]:w-auto', md.day),
         hidden: cn('invisible', md.hidden),
         ...classNames,
       }}

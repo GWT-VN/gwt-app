@@ -26,6 +26,7 @@ import {
   tabsRoot,
   tabsTriggerLine,
   tabsTriggerPill,
+  tabsTriggerRect,
   tabsTriggerSegmented,
   tabsThemLine,
 } from './tabs-styles'
@@ -37,7 +38,7 @@ import {
  *   tab tắt, chỉ tab đang chọn tabIndex 0 (RovingFocus: trước khi nhóm nhận focus thì rãnh `tablist` là điểm dừng Tab).
  * - `TabsList variant` (R19): giá trị shadcn `default` (mặc định — rãnh xám + thumb = segmented control của artifact,
  *   chuyển khung trong thẻ/bảng nhỏ) · `line` (vạch dưới, artifact chưa có). Phần GWT thêm: `segmented` (= `default`),
- *   `pill` (hàng tab màn dữ liệu), `thuGon`, `TabsCount`.
+ *   `rect` (segmented bo chữ nhật — trong thẻ), `pill` (hàng tab màn dữ liệu), `thuGon`, `TabsCount`.
  * - Pill tràn: cuộn ngang, mờ mép phải 40px khi còn phần khuất. `thuGon`: tab không vừa gom vào nút "Thêm ▾"
  *   (DropdownMenu DS, chuẩn GitHub/Linear) — tab đang chọn luôn hiện; chọn từ menu → tab đó thành đang chọn, focus về nó
  *   (giá trị về trễ — URL qua router — thì focus tạm ở "Thêm", chuyển sang tab khi nó hiện).
@@ -50,10 +51,10 @@ import {
  * - Tab gắn URL (lọc trạng thái danh sách) → tham số chuẩn trong CHUAN-FILTER.md, điều khiển bằng `value`/`onValueChange`.
  */
 
-type Kieu = 'default' | 'line' | 'segmented' | 'pill'
+type Kieu = 'default' | 'line' | 'segmented' | 'rect' | 'pill'
 /** Vẻ của tab/số đếm: `default` và `segmented` là một. */
 type Ve = 'segmented' | 'line' | 'pill'
-const veCua = (v: Kieu): Ve => (v === 'default' ? 'segmented' : v)
+const veCua = (v: Kieu): Ve => (v === 'default' || v === 'rect' ? 'segmented' : v)
 type NhanTab = { children: ReactNode; disabled?: boolean }
 
 const GiaTri = createContext<{ value?: string; doi: (v: string) => void }>({ doi: () => {} })
@@ -289,7 +290,10 @@ export function TabsTrigger({
       value={value}
       disabled={disabled}
       hidden={an?.has(value) || undefined}
-      className={cn(ve === 'pill' ? tabsTriggerPill : ve === 'line' ? tabsTriggerLine : tabsTriggerSegmented, className)}
+      className={cn(
+        variant === 'rect' ? tabsTriggerRect : ve === 'pill' ? tabsTriggerPill : ve === 'line' ? tabsTriggerLine : tabsTriggerSegmented,
+        className,
+      )}
       {...props}
     >
       {children}

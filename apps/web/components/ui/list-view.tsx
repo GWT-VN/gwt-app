@@ -2,6 +2,7 @@
 
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, SlidersHorizontal } from '@phosphor-icons/react/ssr'
+import { OChonO, OChonTatCa } from '@/bang'
 import { cn } from '@/lib/utils'
 import { Badge, BadgeDot } from './badge'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './context-menu'
@@ -88,6 +89,14 @@ export type PropsListView<T> = {
    * nội dung từng ô do bên gọi vẽ (`o(cotId)`) — thường là ô sửa tại chỗ bọc `OSuaNhap` + ô gõ tên.
    */
   dongNhap?: (cotId: string) => ReactNode
+  /** Danh sách trơn (CEO 03/12): không kẻ giữa dòng, dòng thấp 36; đầu cột vẫn hiện. */
+  tron?: boolean
+  /**
+   * Cột ô chọn đầu dòng (chọn nhiều — thanh hàng loạt của bang/). PHẢI nằm trong `KhungChon`. Ô tick thẳng cột ô chọn
+   * của Bảng, luôn hiện. `moTa` = tên đọc của dòng ("ticket T-1"); `nhan` = danh từ đếm
+   * của ô chọn tất cả.
+   */
+  chon?: { moTa?: (d: T) => string; nhan?: string }
   className?: string
 }
 
@@ -102,11 +111,14 @@ export function ListView<T>({
   dangMo,
   moKhi = 'dong',
   dongNhap,
+  tron,
+  chon,
   className,
 }: PropsListView<T>) {
+  const dauCot = chon ? [l.COT_CHON] : []
   const luoi = {
-    '--lv-cot': cot.map((c) => c.rong).join(' '),
-    '--lv-cot-hep': cot.filter((c) => !c.anKhiHep).map((c) => c.rong).join(' '),
+    '--lv-cot': [...dauCot, ...cot.map((c) => c.rong)].join(' '),
+    '--lv-cot-hep': [...dauCot, ...cot.filter((c) => !c.anKhiHep).map((c) => c.rong)].join(' '),
   } as CSSProperties
   const nhomRa = nhom
     ? nhom.muc.map((m) => ({ ...m, dong: dong.filter((d) => nhom.theo(d) === m.gt) })).filter((g) => g.dong.length)
@@ -125,7 +137,7 @@ export function ListView<T>({
         data-khoa={k}
         data-xem={dangMo === k ? '' : undefined}
         aria-keyshortcuts={menuDong ? 'Shift+F10' : undefined}
-        className={cn(l.hangDong, moKhi === 'ten' && l.hangChiMoTen)}
+        className={cn(l.hangDong, moKhi === 'ten' && l.hangChiMoTen, tron && l.hangTron, chon && l.hangChon)}
         onClick={(e) => {
           if (moKhi === 'ten' && !(e.target as Element).closest('[data-slot=list-view-ma],[data-slot=list-view-ten]')) return
           onMo(d)
@@ -137,6 +149,11 @@ export function ListView<T>({
           }
         }}
       >
+        {chon && (
+          <div role="cell" data-slot="list-view-chon" className={l.oChon}>
+            <OChonO khoa={k} moTa={chon.moTa?.(d)} />
+          </div>
+        )}
         {cot.map((c) => (
           <div key={c.id} role="cell" data-cot={c.id} data-vai={c.id === chinh ? 'chinh' : 'phu'} className={cn(l.o, c.id === chinh ? s.chuChinh : s.chuPhu, ...lopO(c))}>
             {c.o(d)}
@@ -157,7 +174,12 @@ export function ListView<T>({
     <div ref={vo} data-slot="list-view" className={cn(l.vo, className)}>
       <div role="table" aria-label={nhan} className={l.bang} style={luoi}>
         <div role="rowgroup">
-          <div role="row" data-slot="list-view-header" className={l.hangDau}>
+          <div role="row" data-slot="list-view-header" className={cn(l.hangDau, chon && 'pl-2')}>
+            {chon && (
+              <div role="columnheader" data-slot="list-view-chon" className={l.dauChon}>
+                <OChonTatCa o nhan={chon.nhan} />
+              </div>
+            )}
             {cot.map((c) =>
               c.tieuDe ? (
                 // `contents`: ô đầu cột của bên gọi là con lưới trực tiếp; vỏ chỉ mang lớp ẩn theo khổ.
@@ -187,7 +209,8 @@ export function ListView<T>({
         ))}
         {dongNhap && (
           <div role="rowgroup">
-            <div role="row" data-slot="list-view-row" data-nhap="" className={l.hangNhap}>
+            <div role="row" data-slot="list-view-row" data-nhap="" className={cn(l.hangNhap, chon && l.hangChon)}>
+              {chon && <div role="cell" aria-hidden="true" className={l.oChon} />}
               {cot.map((c) => (
                 <div key={c.id} role="cell" data-cot={c.id} className={cn(l.o, ...lopO(c))}>
                   {dongNhap(c.id)}

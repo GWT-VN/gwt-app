@@ -18,6 +18,15 @@ export const tabsListSegmented = [
 ].join(' ')
 
 /**
+ * `variant="rect"` (CEO 03/12 "segment rect chứ không phải pill"): như segmented nhưng bo CHỮ NHẬT — rãnh radius-md (8),
+ * thumb radius-sm (6) = 8 − đệm 2 (bo đồng tâm). Dùng cho segmented nằm trong thẻ (Cá nhân · Doanh nghiệp).
+ */
+export const tabsListRect = [
+  'inline-flex items-center gap-0.5 h-(--control-size-md) p-0.5 rounded-(--radius-md) border-none border-current',
+  'bg-(--gray-100) in-data-[theme=dark]:bg-(--gray-0)',
+].join(' ')
+
+/**
  * `variant="line"` (shadcn, artifact chưa có): không rãnh, cách 4, cao như segmented; tab đang chọn kẻ 2px foreground
  * dưới chân (vạch `::after` của `tabsTriggerLine`). Đệm chỉ dọc (2): mép tab đầu = mép khung chứa (Xem nhanh 26/11 — mép
  * tab đầu thẳng mép nội dung panel).
@@ -59,6 +68,7 @@ export const tabsListVariants = cva(
         default: tabsListSegmented,
         line: tabsListLine,
         segmented: tabsListSegmented,
+        rect: tabsListRect,
         pill: tabsListPill,
       },
     },
@@ -87,6 +97,21 @@ export const tabsTriggerSegmented = [
   'h-full px-[calc(var(--control-gutter-md)*1.33)] font-semibold rounded-(--radius-full)',
   'data-[state=active]:bg-(--gray-0) in-data-[theme=dark]:data-[state=active]:bg-(--gray-300)',
   'data-[state=active]:[box-shadow:0_1px_4px_-1px_rgba(0,0,0,0.2)]',
+  // Rê tab chưa chọn: nền alpha-05 trên rãnh xám (CEO 02/12 "không có trạng thái hover" — chỉ đổi màu chữ thì không thấy;
+  // cùng khuôn pill 27/11). Nguồn artifact `.ui-tabs-trigger:hover` chỉ đổi chữ → khi đẩy lên artifact thêm nền này.
+  'not-data-[state=active]:hover:bg-(--alpha-05)',
+].join(' ')
+
+/**
+ * Tab `rect`: như segmented, bo radius-sm (đồng tâm rãnh 8 − đệm 2); thumb thêm viền 1px alpha-08 dưới bóng nhẹ — ảnh mẫu
+ * CEO 03/12 (thumb trắng có viền mảnh trên rãnh xám). Chuỗi trọn vẹn, không trông vào tailwind-merge đè `rounded-full`.
+ */
+export const tabsTriggerRect = [
+  triggerChung,
+  'h-full px-[calc(var(--control-gutter-md)*1.33)] font-semibold rounded-(--radius-sm)',
+  'data-[state=active]:bg-(--gray-0) in-data-[theme=dark]:data-[state=active]:bg-(--gray-300)',
+  'data-[state=active]:[box-shadow:0_0_0_1px_var(--alpha-08),0_1px_4px_-1px_rgba(0,0,0,0.2)]',
+  'not-data-[state=active]:hover:bg-(--alpha-05)',
 ].join(' ')
 
 /**

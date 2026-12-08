@@ -23,7 +23,7 @@ const vienTheoTheme = [
 
 /**
  * Phần tử TỰ mang viền (input, textarea, nút trigger của Select/DatePicker). `.ui-input`: rộng 100%, cao
- * --control-size-md 32, padding 0 --control-gutter-md 12, bo --radius-md 8, chữ 14/20 color-text, nền trong suốt.
+ * --control-size-md 32, padding 0 --control-gutter-md 12, bo --radius-md 8 (CEO 03/12 thử 12 rồi chốt lại "đổi lại radius ô nhập thành 8px hết"), chữ 14/20 color-text, nền trong suốt.
  * Hover viền alpha-25 (tối 30) · focus-visible alpha-50, không quầng · aria-invalid red-500 (tối 600) · disabled nền
  * color-background-disabled + viền color-border-disabled + chữ color-text-disabled + not-allowed · placeholder
  * color-text-tertiary. Chữ ghim 400 (bundle gõ `font: 400 14px/20px`) — Select trigger tự đè 500 ở chỗ của nó.

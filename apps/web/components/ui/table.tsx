@@ -175,7 +175,9 @@ export function TableCell({
         vai === 'chinh' && s.oChinh,
         vai === 'phu' && s.oPhu,
         phai && s.phai,
-        ghim && s.oGhim,
+        // Ô là khối chứa cho `OTrong` (ô trống phủ cả ô, CEO 02/12) ở MỌI bảng — khỏi để bên gọi tự nhớ (CEO 03/12 "rà cả các
+        // phần khác"). Ô ghim đã `sticky` (cũng là khối chứa) → không đè.
+        ghim ? s.oGhim : 'relative',
         className,
       )}
       {...props}

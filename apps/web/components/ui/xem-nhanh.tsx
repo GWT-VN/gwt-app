@@ -7,14 +7,17 @@ import { cn } from '@/lib/utils'
 import { Button } from './button'
 import {
   xnChan,
+  xnChanRong,
   xnCuon,
   xnCuonCa,
   xnCuonRong,
   xnDau,
+  xnDauTrang,
   xnHangTab,
   xnHangTabDinh,
   xnKhung,
   xnMa,
+  xnNhanMa,
   xnNoiDungNhuong,
   xnNoiDungNhuongCoDinh,
   xnNoiDungTab,
@@ -24,8 +27,11 @@ import {
   xnThuocTinh,
   xnTheCoDinh,
   xnTheRong,
+  xnTheToanTrang,
+  xnThePhu,
   xnTieuDe,
 } from './data-view-styles'
+import { overlay } from './dialog-styles'
 import { useDsPortal } from './ds-root'
 import { Separator } from './separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
@@ -73,6 +79,7 @@ export function XemNhanh({
   onTruoc,
   onSau,
   coDinh,
+  phu,
   className,
   children,
 }: {
@@ -85,6 +92,8 @@ export function XemNhanh({
     khan?: boolean
     /** Cờ ngay sau mã (icon Khẩn… — icon có tên đọc được). */
     co?: ReactNode
+    /** Nhãn trên tiêu đề: `co` đứng TRƯỚC mã (ticket: "DN810 ▾ · TK-…" — CEO 08/12 "mã máy lên trước"). */
+    coTruoc?: boolean
     noiDung?: ReactNode
     tab?: { value: string; onDoi: (v: string) => void; ds: TabXemNhanh[] }
     chan?: ReactNode
@@ -97,6 +106,17 @@ export function XemNhanh({
     thuocTinh?: ReactNode
     /** Đường dẫn trang chi tiết đầy đủ → nút ⤢ "Mở toàn trang" ở đầu thẻ. Không có = màn chưa có trang riêng. */
     moTrang?: string
+    /** Nút thao tác ở MÉP PHẢI đầu thẻ (vd "Tuỳ chỉnh" thuộc tính — CEO 07/12 "cho lên trên"). */
+    thaoTac?: ReactNode
+    /** Thẻ không phải bản ghi trong danh sách (vd panel sửa — CEO 03/12): ẩn ↑ ↓ + vạch ngăn. */
+    khongLuot?: boolean
+    /** Tên vùng cho trình đọc màn hình thay "Xem nhanh {ma}" (vd panel sửa). */
+    nhan?: string
+    /**
+     * Thẻ `phu` mở toàn màn = TOÀN TRANG: đầu thẻ thành thanh trên của trang với nội dung này ở trái (thường DuongVe
+     * "← Danh sách / tên bản ghi" — CEO 03/12), nút "Thu về" ở phải.
+     */
+    dauTrang?: ReactNode
   } | null
   onDong: () => void
   /** Không truyền = đang ở bản ghi đầu (nút ‹ tắt). */
@@ -108,6 +128,11 @@ export function XemNhanh({
    * Bỏ trống ở preview/demo (thẻ phải nằm trong khung demo).
    */
   coDinh?: boolean
+  /**
+   * Lớp phủ (vd panel sửa — CEO 03/12 "không cho đẩy thông tin bên dưới vào, cho một lớp overlay"): nội dung KHÔNG nhường
+   * chỗ, phủ `overlay` của Dialog/Sheet (đen 30% · tối 50%) dưới thẻ; bấm lớp phủ = đóng.
+   */
+  phu?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -122,6 +147,23 @@ export function XemNhanh({
   if (!mo && rong) setRong(false)
   const toanMan = !!coDinh && !!the && !the.moTrang
   const rongThat = rong && toanMan
+  const toanTrang = rongThat && !!phu
+  // Tiêu đề kèm nhãn mã nhỏ phía trên (panel sửa `khongLuot` không có mã — nội dung tự có tiêu đề).
+  const tieuDe = the?.tieuDe && (
+    <>
+      {!the.khongLuot && (
+        <span data-slot="xem-nhanh-ma" className="mb-1 flex items-center gap-1.5 border-none border-current">
+          {the.coTruoc && the.co}
+          <span className={cn(xnNhanMa, the.khan && 'text-(--color-text-danger)')}>
+            {the.khan && <span className="sr-only">Khẩn: </span>}
+            {the.ma}
+          </span>
+          {!the.coTruoc && the.co}
+        </span>
+      )}
+      {the.tieuDe}
+    </>
+  )
   useEffect(() => {
     if (!mo) return
     const k = (e: KeyboardEvent) => {
@@ -159,16 +201,37 @@ export function XemNhanh({
 
   return (
     <div data-slot="xem-nhanh-khung" className={cn(xnKhung, className)}>
-      <div className={cn('border-none border-current', mo && (coDinh ? xnNoiDungNhuongCoDinh : xnNoiDungNhuong))}>
+      <div className={cn('border-none border-current', mo && !phu && (coDinh ? xnNoiDungNhuongCoDinh : xnNoiDungNhuong))}>
         {children}
       </div>
+      {/* Toàn trang thì không phủ: thẻ đã thay chỗ tấm nội dung, cột trái dùng như mọi trang. */}
+      {the && phu && !toanTrang && <div data-slot="xem-nhanh-phu" aria-hidden="true" className={overlay} onClick={onDong} />}
       {the && (
         <aside
           data-slot="xem-nhanh"
           data-rong={rongThat || undefined}
-          aria-label={`Xem nhanh ${the.ma}`}
-          className={cn(xnThe, coDinh && xnTheCoDinh, rongThat && xnTheRong)}
+          aria-label={the.nhan ?? `Xem nhanh ${the.ma}`}
+          // Phủ: thẻ PHẢI trên lớp phủ (z-70, cùng tầng, đứng sau trong DOM) ở MỌI khổ — `xnThe` có `max-md:z-50` thắng `z-70` trần → ≤768
+          // lớp phủ đè thẻ, bấm vào thẻ là đóng (đo 07/12 khổ 493).
+          className={cn(xnThe, coDinh && xnTheCoDinh, rongThat && (phu ? xnTheToanTrang : xnTheRong), phu && cn(xnThePhu, 'z-70 max-md:z-70'))}
         >
+          {toanTrang ? (
+            <div className={xnDauTrang}>
+              <div className="flex min-w-0 items-center gap-2 border-none border-current">{the.dauTrang ?? <span className={xnMa}>{the.ma}</span>}</div>
+              <TooltipNhanh content="Thu về" phim="Ctrl+↵">
+                <Button
+                  variant="chip"
+                  size="icon-sm"
+                  aria-label={`Thu ${the.ma} về thẻ`}
+                  aria-pressed
+                  aria-keyshortcuts="Control+Enter"
+                  onClick={() => setRong(false)}
+                >
+                  <ArrowsInSimple aria-hidden="true" />
+                </Button>
+              </TooltipNhanh>
+            </div>
+          ) : (
           <div className={xnDau}>
             <TooltipNhanh content="Đóng" phim="Esc">
               <Button variant="ghost" size="icon-sm" aria-label="Đóng xem nhanh (Esc)" onClick={onDong}>
@@ -200,27 +263,25 @@ export function XemNhanh({
                 </Button>
               </TooltipNhanh>
             )}
-            <Separator orientation="vertical" className="mx-1 h-4!" />
-            <TooltipNhanh content="Bản ghi trước" phim="↑">
-              <Button variant="ghost" size="icon-sm" aria-label="Bản ghi trước (↑)" disabled={!onTruoc} onClick={onTruoc}>
-                <CaretUp aria-hidden="true" />
-              </Button>
-            </TooltipNhanh>
-            <TooltipNhanh content="Bản ghi sau" phim="↓">
-              <Button variant="ghost" size="icon-sm" aria-label="Bản ghi sau (↓)" disabled={!onSau} onClick={onSau}>
-                <CaretDown aria-hidden="true" />
-              </Button>
-            </TooltipNhanh>
-            <span aria-hidden="true" className="w-2 shrink-0 border-none border-current" />
-            {the.tieuDe ? (
+            {!the.khongLuot && (
               <>
-                <span className={cn(xnMa, the.khan && 'text-(--color-text-danger)')}>
-                  {the.khan && <span className="sr-only">Khẩn: </span>}
-                  {the.ma}
-                </span>
-                {the.co}
+                <Separator orientation="vertical" className="mx-1 h-4!" />
+                <TooltipNhanh content="Bản ghi trước" phim="↑">
+                  <Button variant="ghost" size="icon-sm" aria-label="Bản ghi trước (↑)" disabled={!onTruoc} onClick={onTruoc}>
+                    <CaretUp aria-hidden="true" />
+                  </Button>
+                </TooltipNhanh>
+                <TooltipNhanh content="Bản ghi sau" phim="↓">
+                  <Button variant="ghost" size="icon-sm" aria-label="Bản ghi sau (↓)" disabled={!onSau} onClick={onSau}>
+                    <CaretDown aria-hidden="true" />
+                  </Button>
+                </TooltipNhanh>
               </>
-            ) : the.phuTruoc && the.phu ? (
+            )}
+            <span aria-hidden="true" className="w-2 shrink-0 border-none border-current" />
+            {/* Thẻ không phải bản ghi (panel sửa): không nhãn nhỏ ở đầu thẻ — nội dung tự có tiêu đề (CEO 03/12). */}
+            {/* Có tiêu đề → mã thành nhãn nhỏ NGAY TRÊN tiêu đề (CEO 07/12 "label nhỏ mã ở đầu"), đầu thẻ chỉ còn thao tác. */}
+            {the.khongLuot || the.tieuDe ? null : the.phuTruoc && the.phu ? (
               <>
                 <span className={cn(xnMa, 'min-w-0 truncate')}>{the.phu}</span>
                 <span className={xnMa}>· {the.ma}</span>
@@ -236,10 +297,12 @@ export function XemNhanh({
                 {the.phu && <span className={cn(xnMa, 'min-w-0 truncate')}>· {the.phu}</span>}
               </>
             )}
+            {the.thaoTac && <div className="ml-auto flex items-center gap-1 border-none border-current">{the.thaoTac}</div>}
           </div>
+          )}
           {the.tieuDe && !(the.tab && the.thuocTinh) && (
-            <div data-slot="xem-nhanh-tieu-de" className={xnTieuDe}>
-              {the.tieuDe}
+            <div data-slot="xem-nhanh-tieu-de" className={cn(xnTieuDe, rongThat && xnChanRong)}>
+              {tieuDe}
             </div>
           )}
           {the.tab && the.thuocTinh ? (
@@ -247,7 +310,7 @@ export function XemNhanh({
               <div className={cn(xnCuonCa, rongThat && xnCuonRong)}>
                 {the.tieuDe && (
                   <div data-slot="xem-nhanh-tieu-de" className={xnTieuDe}>
-                    {the.tieuDe}
+                    {tieuDe}
                   </div>
                 )}
                 <div data-slot="xem-nhanh-thuoc-tinh" className={xnThuocTinh}>
@@ -293,7 +356,7 @@ export function XemNhanh({
               </div>
             </Tabs>
           ) : (
-            <div className={xnThan}>
+            <div className={cn(xnThan, rongThat && xnCuonRong)}>
               {the.noiDung ?? (
                 <p className="m-0 border-none border-current text-[12px] leading-[18px] text-muted-foreground">
                   Nội dung thẻ xem nhanh chưa chốt — màn tự dựng từ DS (Alert · PropertyList · Timeline).
@@ -302,7 +365,7 @@ export function XemNhanh({
             </div>
           )}
           {the.chan && (
-            <div data-slot="xem-nhanh-chan" className={xnChan}>
+            <div data-slot="xem-nhanh-chan" className={cn(xnChan, rongThat && xnChanRong)}>
               {the.chan}
             </div>
           )}

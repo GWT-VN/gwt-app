@@ -5,10 +5,10 @@ import { BienThe, KhoiHang } from '../_khung/tam'
 
 const caption = 'border-none border-current text-[12px] leading-[18px] text-muted-foreground'
 
-function Segmented({ dem = true, tat = true }: { dem?: boolean; tat?: boolean }) {
+function Segmented({ dem = true, tat = true, rect }: { dem?: boolean; tat?: boolean; rect?: boolean }) {
   return (
     <Tabs defaultValue="tat-ca">
-      <TabsList data-so="seg" aria-label="Lọc theo trạng thái">
+      <TabsList data-so={rect ? undefined : 'seg'} variant={rect ? 'rect' : 'segmented'} aria-label="Lọc theo trạng thái">
         <TabsTrigger data-so="seg-chon" value="tat-ca">
           Tất cả {dem && <TabsCount data-so="seg-dem">128</TabsCount>}
         </TabsTrigger>
@@ -96,6 +96,9 @@ export function KhoiTabsHang() {
       </BienThe>
       <BienThe ten="Segmented có tab tắt" moTa="Tab tắt vẫn hiện, chữ mờ; phím mũi tên bỏ qua nó.">
         <Segmented />
+      </BienThe>
+      <BienThe ten="Segmented rect" moTa="Như segmented nhưng bo chữ nhật (rãnh 8, thumb 6) — segmented nằm trong thẻ, vd Cá nhân · Doanh nghiệp ở hồ sơ khách.">
+        <Segmented dem={false} tat={false} rect />
       </BienThe>
       <BienThe ten="Pill" moTa="Hàng tab của màn dữ liệu (ticket, đơn). Số cần chú ý tô đỏ (Quá hạn).">
         <Pill />

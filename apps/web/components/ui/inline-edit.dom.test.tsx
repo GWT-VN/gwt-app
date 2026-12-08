@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Badge } from './badge'
 import { DsRoot } from './ds-root'
-import { OSuaChu, OSuaHan, OSuaNguoi, OSuaNhan, OSuaTrangThai } from './inline-edit'
+import { OSuaChu, OSuaHan, OSuaNguoi, OSuaNhan, OSuaTieuDe, OSuaTrangThai } from './inline-edit'
 import { PropertyList, PropertyRow } from './property-list'
 import { thongBao } from './sonner'
 
@@ -510,4 +510,24 @@ test('OSuaNguoi tìm phía server: chọn A rồi B, Hoàn tác của B → ô h
   })
   expect(onLuu).toHaveBeenLastCalledWith('NV03', true)
   expect(o.textContent).toContain('Kiều Trang')
+})
+
+test('OSuaTieuDe: bấm là gõ; Enter lưu chữ đã cắt khoảng trắng; Esc trả chữ cũ; rỗng / không đổi không lưu', async () => {
+  const u = userEvent.setup()
+  const onLuu = vi.fn()
+  render(<OSuaTieuDe ma="KH1" truong="Tên khách" value="Sen Vàng" onLuu={onLuu} />)
+  const o = screen.getByRole('textbox', { name: 'Sửa Tên khách' }) as HTMLTextAreaElement
+  await u.click(o)
+  await u.keyboard('{End} 2{Escape}')
+  await waitFor(() => expect(o.value).toBe('Sen Vàng'))
+  expect(onLuu).not.toHaveBeenCalled()
+  await u.click(o)
+  await u.clear(o)
+  await u.keyboard('{Enter}')
+  expect(onLuu).not.toHaveBeenCalled()
+  expect(o.value).toBe('Sen Vàng')
+  await u.click(o)
+  await u.keyboard('{End}  2 {Enter}')
+  expect(onLuu).toHaveBeenCalledWith('Sen Vàng  2')
+  expect(o.value).toBe('Sen Vàng  2')
 })

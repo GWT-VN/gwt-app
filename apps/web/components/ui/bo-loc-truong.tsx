@@ -448,33 +448,16 @@ function ChonNhieu({
         value={go}
         onValueChange={setGo}
         // LUÔN có placeholder + caret hiện cả khi ô trống (CEO 30/11 "không có trạng thái typing để user hiểu là cần bấm
-        // search"): mở pop là ô gõ tự focus, caret nhấp nháy ngay sau chip cuối. Riêng ô token — ô tìm menu thường vẫn ẩn caret.
+        // search"): mở pop là ô gõ tự focus, caret nhấp nháy ngay. Riêng ô lọc — ô tìm menu thường vẫn ẩn caret.
         placeholder="Tìm…"
-        className="min-w-16 placeholder-shown:caret-auto"
-        wrapperClassName={cn(
-          '-mx-(--menu-gutter) mb-(--menu-gutter) [border-top:1px_solid_var(--border)]',
-          'h-auto min-h-(--control-size-md) flex-wrap gap-y-1 py-1',
-        )}
+        className="placeholder-shown:caret-auto"
+        wrapperClassName="-mx-(--menu-gutter) mb-(--menu-gutter) [border-top:1px_solid_var(--border)]"
         onKeyDown={(e) => {
           if (e.key !== 'Backspace' || go || e.nativeEvent.isComposing) return
           e.preventDefault()
           if (chon.length) doi(chon.slice(0, -1))
           else lui?.()
         }}
-        dau={chon.map((g) => (
-          <span key={g} data-slot="token-loc" className="inline-flex min-w-0 max-w-full">
-            <Badge variant="soft" color={mau(g) ?? 'default'} className="min-w-0">
-              <span className="min-w-0 truncate">{ten(g)}</span>
-              <BadgeX
-                aria-label={`Bỏ ${ten(g)}`}
-                onClick={() => {
-                  doi(chon.filter((x) => x !== g))
-                  oTim.current?.focus()
-                }}
-              />
-            </Badge>
-          </span>
-        ))}
       >
         {chon.length > 0 && (
           <Button
@@ -491,6 +474,37 @@ function ChonNhieu({
           </Button>
         )}
       </CommandInput>
+      {/* Thẻ đang chọn = HÀNG RIÊNG dưới ô Tìm (CEO 03/12 "khung tìm giữ nguyên vị trí gốc… thêm một hàng riêng cho các thẻ
+          filter đang được chọn"): chip không còn nằm trong ô gõ → ô Tìm đứng yên một dòng dù chọn bao nhiêu. Đệm trái 8 = đệm
+          mục menu → MÉP NGOÀI viên thẳng ô tick của danh sách dưới (luật viên nhãn thẳng mép). */}
+      {chon.length > 0 && (
+        <div
+          role="group"
+          aria-label="Đang chọn"
+          className="flex flex-wrap gap-1 px-2 pb-(--menu-gutter) border-none border-current"
+          // Bấm chỗ không phải nút × (chữ chip, khe trống) → focus về ô gõ, như khi chip còn nằm trong ô.
+          onMouseDown={(e) => {
+            if ((e.target as Element).closest('button')) return
+            e.preventDefault()
+            oTim.current?.focus()
+          }}
+        >
+          {chon.map((g) => (
+            <span key={g} data-slot="token-loc" className="inline-flex min-w-0 max-w-full">
+              <Badge variant="soft" color={mau(g) ?? 'default'} className="min-w-0">
+                <span className="min-w-0 truncate">{ten(g)}</span>
+                <BadgeX
+                  aria-label={`Bỏ ${ten(g)}`}
+                  onClick={() => {
+                    doi(chon.filter((x) => x !== g))
+                    oTim.current?.focus()
+                  }}
+                />
+              </Badge>
+            </span>
+          ))}
+        </div>
+      )}
       <div aria-live="polite" className={ghiChu ? cs.commandEmpty : kv}>
         {ghiChu}
       </div>
@@ -684,7 +698,8 @@ function SuaDieuKien({
   return (
     <>
       <DauSua truong={t} nhap={nhap} onNhap={onNhap} onXoa={onXoa} anCot={anCot} />
-      {t.kieu === 'ngay' || t.kieu === 'chu' ? <div className={cn(kv, 'flex flex-col gap-1.5 pb-(--menu-gutter)')}>{giaTri}</div> : giaTri}
+      {/* Không thêm đệm dưới: khung pop đã đệm `--menu-gutter` 4 cạnh → ô nhập cách đáy = cách trái/phải (CEO 03/12). */}
+      {t.kieu === 'ngay' || t.kieu === 'chu' ? <div className={cn(kv, 'flex flex-col gap-1.5')}>{giaTri}</div> : giaTri}
     </>
   )
 }

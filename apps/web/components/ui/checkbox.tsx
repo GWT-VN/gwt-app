@@ -27,7 +27,7 @@ export const oChon = [
 ].join(' ')
 
 /**
- * Checkbox — khung shadcn (Radix Checkbox Root + Indicator `checkbox-indicator`), `.ui-checkbox`: bo radius-xs 4; chọn /
+ * Checkbox — khung shadcn (Radix Checkbox Root + Indicator `checkbox-indicator`), `.ui-checkbox`: bo radius-sm 6 (cỡ sm 14: radius-xs 4 — CEO 03/12); chọn /
  * một phần (`checked="indeterminate"` — GWT thêm, cho ô "chọn tất cả" của bảng → `aria-checked="mixed"`) viền + nền
  * gray-900. Tắt + chọn: viền + nền gray-300 (tối gray-200). Tắt nền gray-25 (tối gray-200). Nhãn: bọc trong `ChoiceLabel`.
  * Dấu vẽ trên chính Indicator (span, không icon) với số của `.ui-checkbox::after`, màu gray-0: ✓ = góc viền 2px 10×6
@@ -52,7 +52,8 @@ export function Checkbox({
       className={cn(
         'peer',
         oChon,
-        'rounded-(--radius-xs) [transition:border-color_150ms_ease,background-color_150ms_ease]',
+        // Bo 6 (`--radius-sm`, CEO 03/12 "checkbox cho 6"); cỡ nhỏ 14 giữ 4 — 6 trên ô 14 gần thành hình tròn.
+        'rounded-(--radius-sm) [transition:border-color_150ms_ease,background-color_150ms_ease]',
         'in-data-[theme=dark]:disabled:bg-(--gray-200)',
         'enabled:data-[state=checked]:bg-(--gray-900) enabled:data-[state=indeterminate]:bg-(--gray-900)',
         'enabled:not-aria-invalid:data-[state=checked]:border-(--gray-900)',
@@ -60,7 +61,7 @@ export function Checkbox({
         '[--oc-tat-chon:var(--gray-300)] in-data-[theme=dark]:[--oc-tat-chon:var(--gray-200)]',
         'disabled:data-[state=checked]:border-(--oc-tat-chon) disabled:data-[state=checked]:bg-(--oc-tat-chon)',
         'disabled:data-[state=indeterminate]:border-(--oc-tat-chon) disabled:data-[state=indeterminate]:bg-(--oc-tat-chon)',
-        nho && 'top-0 size-3.5',
+        nho && 'top-0 size-3.5 rounded-(--radius-xs)',
         className,
       )}
       data-size={nho ? 'sm' : undefined}

@@ -22,8 +22,9 @@ export type TruongMan<T> = {
   hien: (t: T) => ReactNode
   /** Chuỗi ĐỦ cho `title` khi `hien` đã rút gọn (vd "Máy lọc nước GE CTS20 · S123"). */
   du?: (t: T) => string | undefined
-  /** Có cột ở Bảng: phần riêng của `CotBang` (kieu, khoa, rongToiDa…) — id / tên / chính lấy từ trường. */
-  bang?: BoKhoa<CotBang, 'id' | 'ten' | 'chinh'>
+  /** Có cột ở Bảng: phần riêng của `CotBang` (kieu, khoa, rongToiDa…) — id / tên lấy từ trường; `chinh` mặc định theo `vai`,
+   *  khai ở đây khi cột chính của Bảng khác ô tên ListView (vd ticket: Bảng chính = Loại lỗi, ListView = "MÃ · Khách"). */
+  bang?: BoKhoa<CotBang, 'id' | 'ten'>
   /**
    * Có cột ở ListView. `gop` = ô gộp nhiều trường theo THỨ TỰ khai (vd dòng tên ticket "MÃ · Tên khách" — ngoại lệ thứ tự
    * của màn khai ở đây, ListView không biết); `noi` = gộp thành MỘT dòng chữ cắt "…" nối bằng `noi` (vd "CTS20 · Rò nước").
@@ -65,7 +66,7 @@ const chinh = <T,>(f: TruongMan<T>) => (f.vai === 'chinh' ? { chinh: true } : {}
 
 /** Cột Bảng (`useCotBang`) theo thứ tự sổ. */
 export const cotBangTu = <T,>(so: readonly TruongMan<T>[]): CotBang[] =>
-  so.flatMap((f) => (f.bang ? [{ ...f.bang, id: f.id, ten: f.ten, ...chinh(f) } as CotBang] : []))
+  so.flatMap((f) => (f.bang ? [{ ...chinh(f), ...f.bang, id: f.id, ten: f.ten } as CotBang] : []))
 
 /** Title ô gộp: chuỗi đủ (hoặc chữ ngắn) của từng trường — chỉ giá trị CHỮ (không bao giờ "[object Object]"), bỏ trùng
  *  (vd Máy + Loại lỗi cùng `du` = mọi dòng máy). */
@@ -74,13 +75,15 @@ function tieuDeGop<T>(phan: readonly TruongMan<T>[], t: T, noi: string): string 
   return [...new Set(chu)].join(noi) || undefined
 }
 
-/** Cột ListView theo thứ tự sổ. Ô = `o[id]` của bên gọi, không có thì `giaTri` (trống "—"). Ô gộp: tên = tên các trường nối " · ". */
+/** Cột ListView theo thứ tự sổ, riêng ô TÊN (trường `vai: 'chinh'`) luôn đứng đầu dòng dù Bảng xếp cột khác (vd ticket: Bảng
+ *  Mã · Máy · Loại lỗi · Khách, ListView vẫn "MÃ · Khách" đầu — CEO 08/12). Ô = `o[id]` của bên gọi, không có thì `giaTri`
+ *  (trống = để trống). Ô gộp: tên = tên các trường nối " · ". */
 export function cotDanhSachTu<T>(so: readonly TruongMan<T>[], o: Partial<Record<string, VeO<T>>> = {}): CotDanhSach<T>[] {
-  return so.flatMap((f) => {
+  return [...so].sort((a, b) => +(b.vai === 'chinh') - +(a.vai === 'chinh')).flatMap((f) => {
     if (!f.ds) return []
     const { gop, noi, ...ds } = f.ds
     const phan = (gop ?? [f.id]).map((id) => truong(so, id))
-    const ve = (x: TruongMan<T>, t: T) => o[x.id]?.(t, x) ?? giaTri(x, t) ?? '—'
+    const ve = (x: TruongMan<T>, t: T) => o[x.id]?.(t, x) ?? giaTri(x, t)
     const cot: CotDanhSach<T> = {
       ...ds,
       id: f.id,
@@ -93,7 +96,7 @@ export function cotDanhSachTu<T>(so: readonly TruongMan<T>[], o: Partial<Record<
               const co = phan.filter((x) => !trong(x.hien(t)))
               return (
                 <span className="min-w-0 truncate" title={tieuDeGop(co, t, noi)}>
-                  {co.length ? co.map((x, i) => <Fragment key={x.id}>{i > 0 && noi}{x.hien(t)}</Fragment>) : '—'}
+                  {co.length ? co.map((x, i) => <Fragment key={x.id}>{i > 0 && noi}{x.hien(t)}</Fragment>) : null}
                 </span>
               )
             },

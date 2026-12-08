@@ -668,3 +668,77 @@ token bổ sung ở `ds/be-mat.css` (ngoài tokens.css sinh từ artifact) + sty
 Phía app (không thuộc artifact): lớp bọc màn cũ `[data-man-cu]` và DsRoot của `ManV2` trong suốt để thấy nền `--sidebar`;
 khoảng giữa thẻ hồ sơ khách 12; kẻ mờ dưới dải tab hồ sơ khách (`Separator`). Đệm trong thẻ GIỮ gốc (16 / đầu thẻ 48 —
 CEO thử 24/20/18 rồi chốt bội số 4).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "đồng bộ về bo 12 hết… đổi bo ô nhập toàn app… cho tất cả là 12 hết"): mọi Ô NHẬP
+bo `--radius-xl` 12 thay `--radius-md` 8 — `controlOutline` + `controlOutlineWithin` (`control-styles.ts`: Input, Textarea,
+Select/NativeSelect, Combobox, DatePicker/DateRange/DateTime, TimeInput, InputAffix/InputGroup), hai đầu nhóm InputOTP,
+khung thả xuống tháng/năm của Calendar (CHỈ ô nhập của form — CEO "chỉ có form nhập thì 12"; nền rê ô sửa tại chỗ `.b-osua` thử 12 rồi trả 8). Lý do: ô nhập xếp sát Composer/Card (bo 12) thì hai góc lệch đường cong. KHÔNG đổi
+token `--radius-md` (nút `shape="rounded"`, Tabs md, mục Sidebar/menu, Item… vẫn 8). Khi đẩy lên artifact: `bundle.css`
+`.ui-input`/`.ui-select-trigger`/`.ui-input-affix`/`.ui-textarea`/`.ui-otp` → `var(--radius-xl)`; ghi chú `--radius-md` trong
+`tokens.json` bỏ "Input, Select trigger", `--radius-xl` thêm "Ô nhập"; README Input/Select/InputAffix/DatePicker. So khớp
+`so-khop` báo `borderRadius` 8 ≠ 12 ở các ô này tới khi preview artifact đổi.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "hạ tông nền… giữ thẻ nền trắng… sáng hơn nav" → "cập nhật ở tất cả các nền"
+→ "hạ sáng nền thêm 1%"; sidebar "đậm thêm 1%" → "+2%" → "sáng hơn 1%"): ba bậc nền, MỌI màn (`sidebar-styles.ts`).
+| Lớp | Sáng | Tối | Cách tính |
+| --- | --- | --- | --- |
+| Sidebar `--sidebar` (trên `.pD`) | #f2f2f2 | #141414 | `oklch(from var(--color-surface-secondary) calc(l - 0.02) c h)` |
+| Tấm nội dung `.pD-main` (`--nen-lui`, `--nen-mat` theo) | #fcfcfc | #1c1c1c | gray-25 (tối gray-150) — CEO chốt mã F2F2F2 / FCFCFC / FFFFFF |
+| Thẻ `--card` | #ffffff | #212121 | không đổi |
+Khi đẩy lên artifact: token semantic mới (vd `--color-surface-recessed`, `--sidebar` riêng cho khung) thay biểu thức cục bộ;
+`bundle.css` `.pD` / `.pD-main`; README Sidebar.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "khung tìm giữ nguyên vị trí gốc… thêm một hàng riêng cho các thẻ filter đang
+được chọn"): pop lọc theo trường (`bo-loc-truong.tsx`, kiểu chọn) — chip đang chọn ra khỏi ô Tìm thành hàng riêng ngay dưới
+(`role="group"` "Đang chọn", flex-wrap gap 4, đệm trái 8 = mép ô tick, dưới 6); ô Tìm luôn một dòng cao 32. Preview
+DataViewToolbar/FilterBar cập nhật khi đẩy.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "riêng table dạng full border thì cho nền trắng"): `.ui-table-wrap` (bảng `vien`/`luoi`) đặt `--nen-mat: var(--card)` → ô + đầu cột dính trắng như thẻ, không ăn nền lùi của tấm nội dung.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "các hành vi vẫn chưa đồng bộ"): MỌI nền rê ô sửa tại chỗ trong bảng một hình = `.b-osua` (alpha-05, bo radius-md 8, cao 30, toả 6) — `OTrong` ("+ Thêm …" ô trống) bỏ viên thuốc 02/12; ô người gọn TRỐNG ("—") dùng `oSua` thay `oSuaNhan` (viền ôm nhãn chỉ cho nhãn/avatar thật).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "Sao ko hiện thêm người mà để mỗi dấu gạch… để trống khi hover vào mới hiện như bên bảng KH"): MỌI bảng/danh sách — ô trống KHÔNG "—". Ô sửa được → `OTrong` "+ Thêm <trường>" (rê mới hiện); ô chỉ đọc → để trống; PropertyList (Xem nhanh) → "Chưa có". `TableCell` mặc định `relative` (OTrong phủ ô). `OSuaHan`/`DateTimePicker gon` nhận `them`. `OTrong` mang `data-o-trong` (không `data-slot`: trigger asChild ghi đè) — bảng `luoi` kéo đệm về 14/10 để "+" thẳng chữ đầu cột; ô `text-right` (Hạn) dồn nhãn phải.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "đổi lại radius ô nhập thành 8px hết" — đảo lệnh 12 cùng ngày): `controlOutline` +
+`controlOutlineWithin` + Composer + InputOTP + khung Calendar về `--radius-md` 8 (thẻ/khung bảng vẫn 12). Composer theo chuẩn ô
+nhập: nền trong suốt, rê 1,5px · focus 2px `--foreground` (bản cũ focus 1px alpha-50). Pop lọc trường: bỏ đệm dưới thừa của
+ô chữ/ngày → ô cách đáy = cách trái/phải = `--menu-gutter` 6. `hienNgay`/`fmtVnd`/`fmtQty`/`maMayNgan` trống trả `''` (không "—").
+ChipThuocTinh nền `bg-card` (trắng như thẻ).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO "làm hết theo gợi ý" — học HÀNH VI Cloudflare Kumo, giao diện theo DS GWT; khối ở
+`/ds`, đăng ký `app/ds/_khung/dk-kumo.ts`):
+- `InlineCopy` (Data view, ~Kumo Inline Copy Text): chữ + nút chép ghost 24 hiện khi rê/focus DÒNG (`in-[tr:hover]`,
+  `in-[[role=row]:hover]`), chỗ nút giữ sẵn (không giật), chép xong ✓ 1,5s + đọc "Đã chép". Đã áp: SĐT (/khach-hang, lỗi), serial (máy).
+- `Meter` (Phản hồi, ~Kumo Meter): `role="meter"`, nhãn trái · giá trị phải, thanh dùng chung track/indicator với Progress
+  (`feedback-styles`). Đã áp: "Thời hạn bảo hành máy" ở /may/[serial] (≤3 tháng warning, hết hạn danger).
+- `Banner size="sm"` (~Kumo Banner sm): cao 32, chữ 12/18, icon 16 — cho hộp thoại/chỗ chật. Chưa màn nào dùng Banner ngoài /ds.
+- `ConfirmDialog goDeXacNhan` (~Kumo Delete Resource): phải gõ đúng mã/tên mới bật nút (`phanBietHoa` mặc định true).
+  Đã áp: gộp khách (/khach/gop, thay `window.confirm`), xoá hẳn khách & đơn bên Sales.
+- `TagInput` (Form, ~Kumo Tag Input): Enter/phẩy/Tab/rời ô chốt thẻ, dán danh sách tự tách, bỏ trùng, `toiDa`, `kiemTra`,
+  `chiDoc`; khung `controlOutlineWithin`, thẻ = Badge soft + ×. Chưa gắn màn (chờ trường tuỳ biến kiểu nhiều giá trị).
+- `Flow` (Trang chi tiết, ~Kumo Flow): sơ đồ bước ngang/dọc, nhánh song song `FlowParallel`, trạng thái xong/đang/chờ/tắt.
+  Chưa gắn màn — chỗ đặt (quy trình ticket / bảo hành) chờ CEO duyệt.
+- Lint `gwt/khong-mau-tho` (~Kumo `no-primitive-colors`, `apps/web/eslint/`): cấm `bg-slate-500`/`text-amber-700`… — ratchet,
+  file tồn đọng trong `eslint/mau-tho-ton-dong.json` (55 file, ~730 chỗ đo 03/12), sửa xong màn nào xoá khỏi danh sách.
+- **Lịch (Calendar / DatePicker / DateRangePicker / DateTimePicker) khuôn GỌN như Kumo** (CEO 03/12 "lấy luôn Date picker
+  của Kumo… giống airbnb thoáng nhưng quá rộng"): ô ngày vuông 32 bo `--radius-sm` 6 giữa cột 36 (trước tròn 44), hàng cách 4,
+  chữ ngày 400 (trước 600), thứ 12/400 cao 20, tiêu đề tháng 16/500; rê = nền alpha-05 (trước viền tròn 1,5); hôm nay = chữ
+  600 `text-info` (bỏ chấm); dải khoảng giãn đủ cột 36 cho liền; khung pop đệm 12 bo 12 (trước 20/24 bo 24) → 1 tháng rộng 276
+  (trước 356), 2 tháng 552. Chân lịch cách 12 / đệm 12.
+- **Flow — dùng thật ở chi tiết ticket (03/12, CEO chọn):** 4 bước suy từ dữ liệu sẵn có (`lib/loi/quyTrinhTicket.ts`):
+  Tiếp nhận (ngày báo) → Giao người (CS/kỹ thuật) → Xử lý (số lần lỗi) → Đóng / Đã xong / Đã huỷ. Đoạn nối ngang
+  24 → **16** (khung chi tiết 517 cần 537 với 24, tràn thanh cuộn). Khung < 480px (container query) → `huong="doc"`,
+  không cuộn ngang cắt nửa bước — đo: 1440 ngang 517/517 · 900 & 390 dọc.
+- **Trang khách — đợt 03/12 tối (CEO), chờ lên artifact:**
+  - `Count kieu="dong"`: số đếm trong tiêu đề thẻ = viên tròn 20 (secondary soft), chữ 12/20 600; hiện cả 0, không cắt 9+, không aria-hidden.
+  - `TheGap coDinh`: `thaoTac` về GÓC PHẢI (`ml-auto`); prop mới `ke` = DS Separator giữa đầu và thân, thân đệm trên 16.
+  - `TimelineYear({ nam, moSan })`: nhóm NĂM gập được (Collapsible) — nút 14/20 600, mũi tên toả ra ngoài mép trái, rê nền
+    alpha-05 bo 6 (đệm toả ra ngoài, chữ không xê dịch); thân = `ol` timeline riêng, nhãn ngày dd/mm.
+  - Timeline siết (áp MỌI dòng thời gian): mốc → chữ 8 (trước 12); nhãn ngày → mục 6 (trước 12); dòng đầu "tên · loại · giờ"
+    có dấu chấm giữa, giờ cùng cỡ/màu với loại (trước 12/18 tertiary).
+  - Nút thao tác đầu thẻ = Button `outline` `shape="rounded"` cỡ mặc định (32, bo 8) — không ghost.
+  - Mốc timeline (`timelineMark`): nền đặc nhạt secondary-soft-alpha, KHÔNG viền, icon 16 (trước nền trắng + viền alpha-10, icon 14).
+  - Thẻ Tổng quan KH: nút góc phải "Ticket mới" + "Thêm nhật ký" cùng một khuôn (outline · rounded · xs 24 chữ 12 = chữ segment bên cạnh (CEO 03/12), bo 8 đè); nút cuối danh sách
+    ("Xem tất cả", "Hiện N mốc cũ hơn") = ghost sm có icon caret, âm lề trái bù đệm.
+  - Thẻ ticket ở Tổng quan KH đọc CÙNG trường bảng /ticket (`SO_TRUONG_F`: may · loi · cs, `ngayGioNgan`, ChipTT); trang khách gắn
+    `dong_may` bằng `tomTatMayTicket` như danh sách. Thẻ KH: giá trị đậm 500 (trước 550); nhãn địa chỉ = OSuaNhan Chính/Phụ (Chính = mặc định; chọn Chính ở dòng phụ = đặt mặc định). Tab Cá nhân · Doanh nghiệp = Tabs biến thể MỚI `rect` (segmented bo chữ nhật: rãnh 8, thumb 6 + viền 1px alpha-08; demo /ds "Segmented rect" — chờ đẩy lên artifact) · flex, mỗi tab flex-1, chữ 12, đệm 8, không xuống dòng (thẻ hẹp 269). Siết thẻ KH: icon→chữ 8, dòng↔dòng 10 (ô sửa đầu dòng toả dọc -my-0.5 → icon thẳng tâm chữ ≤0,5), nhóm↔nhóm 20. Thẻ KH có tiêu đề "Thông tin" = TheGap `coDinh ke khit` như "Ticket gần đây"; segment `rect` ở `thaoTac` đầu thẻ, co theo chữ, không icon, cao 24 = Button xs bên cạnh; nhãn "Cá nhân · Công ty". Sửa nhanh ở thẻ CHỈ giá trị đang có (ô trống vẫn gõ được); thêm mới / đổi nhãn / Chính↔Phụ → nút "Chỉnh sửa" đầu thẻ mở `useTheSuaKhach` (`SuaKhach.tsx`) trong khung DS XemNhanh như xem nhanh ticket, chế độ `phu` mới: KHÔNG đẩy nội dung, lớp phủ `overlay` của Dialog, bấm phủ = đóng; ⤢ mở TOÀN TRANG (`phu` + mở rộng: thẻ trùng khít tấm nội dung `.pD-main`, bỏ phủ, đầu thẻ = thanh trên trang với `the.dauTrang` = DuongVe "← Khách hàng / tên khách" + nút Thu về; nội dung + nút Huỷ/Lưu canh cột giữa 816 — CEO 03/12); đầu thẻ không nhãn nhỏ, ẩn ↑↓ (`the.khongLuot`); nền panel = nền lùi `--nen-lui` như tấm nội dung (`xnThePhu`); đường dẫn toàn trang chữ trơn "< Khách hàng / tên khách (bấm = đóng) / Chỉnh sửa thông tin (mờ)" (`DuongVe phang` + `MucGiua`, nền rê pill). Đầu form y đầu trang hồ sơ: mã KH (`MaBanGhi`) + TÊN KH là tiêu đề lớn gõ sửa thẳng (Textarea `tran`, lưu cùng nút Lưu); trang hồ sơ cũng sửa tên tại chỗ (DS mới `OSuaTieuDe`). Segment Cá nhân · Công ty rect 32/14. Cá nhân: "Thông tin KH" (mỗi liên lạc một card Tên · SĐT / Vai trò · Ghi chú, nút "Thêm liên lạc mới") · "Địa chỉ" (card "Địa chỉ n" / Tỉnh · Loại / Ghi chú) · "Thông tin khác" (nhãn + nội dung tự do — bảng `customer_thong_tin_khac`, migration 20261203095102 mới áp local); Công ty: "Công ty" · "Người đại diện" · "Liên hệ", mỗi nhóm một card. Tiêu đề nhóm NGOÀI card (thử gộp/bỏ card → CEO bác). Nhịp chung (hằng `the`/`nhom`/`luoi`): nhãn ô 12/18 500 muted · nhãn→ô 4 · hàng ô 12 · đệm card 16 · tiêu đề→card 8 · card↔card 12 · nhóm 24+kẻ+24; chính = card không ✕ + "Đang là … chính"; ✕ góc trên phải tâm dòng nhãn; lưu theo phần đổi bằng action cũ. Segment dưới kẻ, chạy hết bề ngang.

@@ -45,6 +45,7 @@ import { KHOI_SC_5 } from './dk-sc-5'
 import { KHOI_SC_6 } from './dk-sc-6'
 import { KHOI_SC_7 } from './dk-sc-7'
 import { KHOI_SC_8 } from './dk-sc-8'
+import { KHOI_KUMO } from './dk-kumo'
 import type { NhomMuc } from './trang'
 
 /** Khối lát 4–6: mỗi task một file `dk-t<N>.ts` (nhiều agent sửa song song không đụng nhau). */
@@ -52,6 +53,7 @@ const MOI: Record<string, ComponentType> = {
   ...KHOI_T1, ...KHOI_T2, ...KHOI_T3, ...KHOI_T4, ...KHOI_T5, ...KHOI_T6, ...KHOI_T7, ...KHOI_T8, ...KHOI_T9, ...KHOI_T10, ...KHOI_T11, ...KHOI_T12, ...KHOI_T13,
   ...KHOI_L7_3, ...KHOI_L7_4,
   ...KHOI_SC_1, ...KHOI_SC_2, ...KHOI_SC_3, ...KHOI_SC_4, ...KHOI_SC_5, ...KHOI_SC_6, ...KHOI_SC_7, ...KHOI_SC_8,
+  ...KHOI_KUMO,
 }
 const m = (ten: string) => k(ten, MOI[ten])
 
@@ -99,6 +101,7 @@ export const NHOM: { ten: string; lat: number; khoi: Khoi[] }[] = [
       k('Select', KhoiSelect),
       m('NativeSelect'),
       k('Combobox', KhoiCombobox),
+      m('TagInput'),
       m('Calendar'),
       k('DatePicker', KhoiDatePicker),
       m('DateTimePicker'),
@@ -112,10 +115,10 @@ export const NHOM: { ten: string; lat: number; khoi: Khoi[] }[] = [
   {
     ten: 'Data view',
     lat: 4,
-    khoi: ['Table', 'DataViewToolbar', 'FilterBar', 'Pagination', 'BulkActionBar', 'SavedView', 'ListView', 'KanbanBoard', 'InlineEdit', 'RecordPicker'].map(m),
+    khoi: ['Table', 'DataViewToolbar', 'FilterBar', 'Pagination', 'BulkActionBar', 'SavedView', 'ListView', 'KanbanBoard', 'InlineEdit', 'InlineCopy', 'RecordPicker'].map(m),
   },
-  { ten: 'Trang chi tiết', lat: 5, khoi: ['Breadcrumb', 'PageHeader', 'PropertyList', 'Timeline', 'Composer', 'Attachment', 'DetailLayout'].map(m) },
-  { ten: 'Phản hồi', lat: 5, khoi: ['EmptyState', 'Skeleton', 'Progress', 'Banner', 'Toast'].map(m) },
+  { ten: 'Trang chi tiết', lat: 5, khoi: ['Breadcrumb', 'PageHeader', 'PropertyList', 'Timeline', 'Flow', 'Composer', 'Attachment', 'DetailLayout'].map(m) },
+  { ten: 'Phản hồi', lat: 5, khoi: ['EmptyState', 'Skeleton', 'Progress', 'Meter', 'Banner', 'Toast'].map(m) },
   { ten: 'Toàn app', lat: 6, khoi: ['Command', 'CommandPalette', 'StatCard'].map(m) },
   { ten: 'Thông báo', lat: 6, khoi: ['Count', 'NotificationCenter', 'NotificationMatrix'].map(m) },
   { ten: 'Bố cục', lat: 8, khoi: ['Accordion', 'Collapsible', 'ScrollArea', 'AspectRatio', 'Resizable'].map(m) },

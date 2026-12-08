@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Cột chính / phụ (CEO 30/11): cột chính đứng ĐẦU bất kể thứ tự đã lưu, không ẩn / dời; ô chính 550 14/20 gray-900, ô phụ
+// Cột chính / phụ (CEO 30/11): cột chính đứng ĐẦU bất kể thứ tự đã lưu, không ẩn / dời; ô chính 500 14/20 gray-900, ô phụ
 // 480 13/18 --color-text-cot-phu (token ds/chu-cot-bang.css). jsdom không chạy CSS Tailwind → kiểm vai ô (`data-vai`) + lớp token; số px
 // thật đo trên trình duyệt (report task 1, vòng 3c).
 import { act, render, screen } from '@testing-library/react'
@@ -65,10 +65,10 @@ describe('ô chính / phụ', () => {
     expect(cu.hasAttribute('data-vai')).toBe(false)
     expect(cu.className).not.toMatch(/text-cot-|muted-foreground/)
   })
-  test('token: chính 550 14px/20px màu gray-900, phụ 480 13px/18px, trong vùng [data-ds="v2"]; globals.css nạp file', () => {
+  test('token: chính 500 14px/20px màu gray-900, phụ 480 13px/18px, trong vùng [data-ds="v2"]; globals.css nạp file', () => {
     const css = readFileSync(resolve(process.cwd(), 'ds/chu-cot-bang.css'), 'utf-8')
     expect(css).toContain('[data-ds="v2"]')
-    expect(css).toContain('--text-cot-chinh: 550 14px/20px var(--font-sans);')
+    expect(css).toContain('--text-cot-chinh: 500 14px/20px var(--font-sans);')
     expect(css).toContain('--color-text-cot-chinh: var(--gray-900);')
     expect(css).toContain('--text-cot-phu: 480 13px/18px var(--font-sans);')
     expect(readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf-8')).toContain('@import "../ds/chu-cot-bang.css"')

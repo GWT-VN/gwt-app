@@ -20,8 +20,12 @@ const kv = 'border-none border-current'
 export const tableWrap = cn(kv, 'relative w-full overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')
 /** `table-container` của shadcn (`Table` đứng ngoài `TableWrap`): cuộn ngang, thanh cuộn ẩn như `TableWrap`. */
 export const tableContainer = cn(kv, 'relative w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')
-/** `.ui-table-wrap`: viền 1px border, bo radius-xl, nền card (khối trạng thái của preview). */
-export const tableWrapVien = cn('border border-solid border-(--border) rounded-(--radius-xl) bg-card')
+/**
+ * `.ui-table-wrap`: viền 1px border, bo radius-xl, nền card (khối trạng thái của preview). `--nen-mat` = card: ô thân + đầu
+ * cột dính tô theo `--nen-mat` → bảng có khung viền (vien / luoi) TRẮNG như thẻ, không ăn nền lùi #fcfcfc của tấm nội dung
+ * (CEO 03/12 "riêng table dạng full border thì cho nền trắng").
+ */
+export const tableWrapVien = cn('border border-solid border-(--border) rounded-(--radius-xl) bg-card [--nen-mat:var(--card)]')
 
 /**
  * Bảng LƯỚI (CEO 27/11 "làm thêm một version ở dạng table… thêm border cho trái phải và các cột. Bo góc 24px"): khung viền
@@ -41,6 +45,8 @@ export const tableWrapLuoi = cn(
   // tiêu đề cũng 14/10 (nút tiêu đề lùi −8 vào đệm, chữ vẫn ở 14).
   '[&_td:not(:has(>input[type=checkbox],>[role=checkbox]))]:pl-3.5! [&_td:not(:has(>input[type=checkbox],>[role=checkbox]))]:pr-2.5!',
   '[&_th:not(:has(>input[type=checkbox],>[role=checkbox]))]:pl-3.5! [&_th:not(:has(>input[type=checkbox],>[role=checkbox]))]:pr-2.5!',
+  // Ô trống `OTrong` phủ cả ô, tự mang đệm 20 của bảng thường → về 14/10 cho "+" thẳng chữ tiêu đề (đo 03/12: lệch 6px).
+  '[&_[data-o-trong]]:pl-3.5! [&_[data-o-trong]]:pr-2.5!',
 )
 /** Phân trang của bảng lưới: thẳng ô tick (viền khung 1 + đệm 13). */
 export const phanTrangLuoi = cn(kv, 'mt-3 flex items-center justify-between gap-2 md:pl-[14px] text-[12px] leading-[18px] text-muted-foreground')
@@ -93,7 +99,7 @@ export const td = cn(
   oTick,
 )
 /**
- * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w550,
+ * Ô cột CHÍNH / PHỤ (`Table cotChinh`, CEO 30/11) — token app `ds/chu-cot-bang.css`: chính = `--text-cot-chinh` 14/20 w500,
  * màu `--color-text-cot-chinh` (gray-900, nhạt hơn foreground một bậc); phụ = `--text-cot-phu` 13/18 w480, màu
  * `--color-text-cot-phu` (muted nhạt 5%; ô phụ gán lại `--muted-foreground` = biến này để chữ mờ con ăn theo). Phần tử con
  * tự khai `font-medium` theo độ đậm của ô (cả cột một độ đậm). Badge / chip / chữ màu ngữ nghĩa giữ cỡ + màu riêng.

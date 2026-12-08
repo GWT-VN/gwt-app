@@ -36,6 +36,9 @@ export const menuItem = [
   'cursor-pointer select-none [outline:none] text-left',
   '[--menu-item-bg:var(--alpha-08)] in-data-[theme=dark]:[--menu-item-bg:var(--alpha-10)]',
   'data-highlighted:bg-(--menu-item-bg) aria-disabled:data-highlighted:bg-transparent',
+  // Mục là NHÃN MÀU (Badge con trực tiếp — menu chọn trạng thái): nhãn tự viền khi sáng (`in-data-highlighted` của Badge)
+  // → bỏ nền xám chồng lên (CEO 02/12 "ko cần lớp overlay xám ở đây").
+  'has-[>[data-slot=badge]]:data-highlighted:bg-transparent',
   // Vòng focus: y `.ui-menu-item:focus-visible`, NHƯNG bỏ khi item đang bị trỏ — Radix gọi focus() lúc rê chuột, và
   // Chrome tính focus() đó là :focus-visible khi chưa có cú click nào đổi focus (trigger chặn mousedown) → rê chuột hiện
   // vòng (đo thật ở so-khop). Bàn phím + chuột nằm trên item khác vẫn thấy vòng.

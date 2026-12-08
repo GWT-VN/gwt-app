@@ -20,3 +20,11 @@ test('CountNeo: bọc position relative, inline-flex', () => {
   const h = renderToStaticMarkup(<CountNeo>x</CountNeo>)
   expect(h).toMatch(/^<span[^>]*class="[^"]*relative[^"]*inline-flex/)
 })
+
+test('kieu="dong": số trong dòng, hiện cả 0, không cắt 9+, không aria-hidden', () => {
+  expect(renderToStaticMarkup(<Count so={0} kieu="dong" />)).toMatch(/data-kieu="dong"[^>]*>0<\/span>$/)
+  const h = renderToStaticMarkup(<Count so={12} kieu="dong" />)
+  expect(h).toMatch(/>12<\/span>$/)
+  expect(h).not.toContain('aria-hidden')
+  expect(h).toContain('rounded-(--radius-full)')
+})

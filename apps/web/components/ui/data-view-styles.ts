@@ -5,7 +5,7 @@
 import { cn } from '@/lib/utils'
 import { menuContent, menuItem } from './menu-styles'
 
-export type DangXem = 'danh-sach' | 'gon' | 'bang' | 'kanban'
+export type DangXem = 'danh-sach' | 'gon' | 'tron' | 'bang' | 'kanban'
 
 /** Ba dạng xem (README: "Danh sách · Bảng · Kanban"). `tip` = mô tả thêm cho tooltip, KHÔNG lặp `ten` (aria-label). */
 export const DANG_XEM: readonly { id: DangXem; ten: string; tip: string }[] = [
@@ -13,6 +13,8 @@ export const DANG_XEM: readonly { id: DangXem; ten: string; tip: string }[] = [
   // Gọn = ListView (dòng thưa, nhãn + tên + mã trên một cụm) — CEO 27/11 "giữ dạng list thêm 1 view nữa vì kiểu đó rất
   // gọn" + "default 4 loại view luôn": mọi màn có đổi dạng xem đều có đủ 4.
   { id: 'gon', ten: 'Gọn', tip: 'Danh sách gọn, ít cột' },
+  // Trơn = ListView `tron` kiểu Notion (CEO 03/12 "thêm một view list nữa chứ đừng xóa gì"): không tiêu đề cột, không kẻ dòng.
+  { id: 'tron', ten: 'Danh sách trơn', tip: 'Không kẻ dòng, dòng thấp' },
   { id: 'bang', ten: 'Bảng', tip: 'Bảng kẻ viền, nhiều cột' },
   { id: 'kanban', ten: 'Kanban', tip: 'Thẻ theo cột trạng thái' },
 ]
@@ -139,7 +141,8 @@ export const xnNoiDungNhuong = 'md:mr-[592px]'
 export const xnThe = cn(
   kv,
   'absolute top-2 right-2 bottom-2 z-44 flex w-[min(576px,calc(100vw-16px))] flex-col overflow-hidden',
-  'rounded-(--radius-3xl) bg-background [box-shadow:var(--shadow-hairline),var(--shadow-300)]',
+  // `--nen-mat` = nền thẻ (lớp dính bên trong tô theo); thẻ `phu` (xnThePhu, đứng sau) đặt lại = nền lùi.
+  'rounded-(--radius-3xl) bg-background [--nen-mat:var(--background)] [box-shadow:var(--shadow-hairline),var(--shadow-300)]',
   'transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.19,1,0.22,1)] starting:translate-x-4 starting:opacity-0',
   'motion-reduce:transition-none',
   'max-md:inset-0 max-md:z-50 max-md:w-auto max-md:rounded-none max-md:[box-shadow:none]',
@@ -158,6 +161,28 @@ export const xnNoiDungNhuongCoDinh = 'md:mr-[608px]'
  */
 export const xnTheRong = 'md:left-[calc(var(--khung-trai-rong,0px)+16px)] md:w-auto'
 export const xnCuonRong = '[&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[816px]'
+/**
+ * Toàn TRANG (thẻ `phu` mở rộng — CEO 03/12 "Full phải là toàn trang và bao gồm ← Khách hàng / tên khách"): thẻ trùng khít
+ * tấm nội dung `.pD-main` (cách đỉnh 8, sát phải · dưới, trái = cột trái `--khung-trai-rong`), cùng nền lùi + viền trên-trái + bo
+ * trên-trái đồng tâm (`main` của sidebar-styles) → nhìn như sang trang mới, không còn thẻ nổi + bóng.
+ */
+export const xnTheToanTrang = cn(
+  'md:top-2 md:right-0 md:bottom-0 md:left-(--khung-trai-rong,0px) md:w-auto',
+  'md:rounded-none md:rounded-tl-[calc(var(--control-size-sm)/2+12px)] md:[box-shadow:none]',
+  'md:[border-top-style:solid] md:[border-top-width:1px] md:[border-top-color:var(--border)] md:[border-left-style:solid] md:[border-left-width:1px] md:[border-left-color:var(--border)]',
+)
+/**
+ * Thẻ `phu` (panel sửa — CEO 03/12 "nền phần mở bên cạnh bằng màu nền của phần nội dung lớn"): nền lùi `--nen-lui` y tấm
+ * nội dung `.pD-main` (sidebar-styles `main`), cả khi nổi lẫn toàn trang; `--nen-mat` theo như ở `main`.
+ */
+export const xnThePhu = cn(
+  'bg-(--nen-lui,var(--background)) [--nen-mat:var(--nen-lui)]',
+  '[--nen-lui:var(--gray-25)] in-data-[theme=dark]:[--nen-lui:var(--gray-150)]',
+)
+/** Đầu thẻ toàn trang = thanh trên của trang (`thanh-tren` HoSoKhach): đệm đều 11, hàng 28 → cao 50; trái đường dẫn, phải thao tác. */
+export const xnDauTrang = cn(kv, 'flex shrink-0 items-center justify-between gap-3 p-2.75')
+/** Chân thẻ toàn trang: nút dồn phải thẳng mép phải cột nội dung 816 giữa thẻ (`xnCuonRong`), tối thiểu 24. */
+export const xnChanRong = 'md:px-[max(24px,calc((100%-816px)/2))]'
 /**
  * `.b-ct-dau`: cao 52, cách 4, không xuống dòng, gạch dưới 1px alpha-05. Nút thao tác đứng TRÁI (kiểu Notion, CEO 27/11):
  * đệm trái 19 → icon 18 trong nút 28 (lề 5) thẳng mép nội dung 24 (đo 27/11); đệm phải 24.
@@ -182,7 +207,9 @@ export const xnTabs = cn(kv, 'flex min-h-0 flex-1 flex-col')
 export const xnTieuDe = cn(kv, 'shrink-0 px-6 pt-4 pb-3 [font:var(--text-heading-xl)] text-foreground [overflow-wrap:anywhere]')
 // Đệm 12 hai bên: đệm 12 của tab `line` TOẢ RA NGOÀI → icon/chữ tab đầu thẳng mép nội dung 24 (đo 27/11: trước ở 36).
 // Tab trải hết, KHÔNG gom "+N Thêm" (CEO 27/11 "bỏ hành vi dropdown, chỉ trải tab ra") → thừa chỗ thì cuộn ngang, giấu thanh cuộn.
-export const xnHangTab = cn(kv, 'shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-3 pt-1 pb-0.5 [border-bottom:1px_solid_var(--alpha-05)]')
+// Đệm dưới 3 (không 2): cuộn ngang cũng CẮT dọc theo mép trong viền → vạch tab active 2px (tab `line`, thò −5) bị cắt còn 1px
+// (đo 07/12, CEO "gạch ngang tab active hơi mỏng"); thêm 1 → vạch nằm trọn trên kẻ đáy.
+export const xnHangTab = cn(kv, 'shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-3 pt-1 pb-[calc(--spacing(0.5)+1px)] [border-bottom:1px_solid_var(--alpha-05)]')
 /**
  * Bố cục có `the.thuocTinh` (học Notion — CEO 27/11 "chuyển tab xuống dưới, ở trên là thông tin các cột"): MỘT vùng cuộn
  * chứa tiêu đề → thuộc tính → hàng tab (dính đỉnh vùng cuộn khi cuộn qua) → nội dung tab. Ẩn thanh cuộn.
@@ -191,7 +218,8 @@ export const xnCuonCa = cn(kv, 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:
 /** Khối thuộc tính dưới tiêu đề: đệm 0 24, dưới 12. */
 export const xnThuocTinh = cn(kv, 'px-6 pb-3')
 /** Hàng tab dính trong vùng cuộn chung: nền thẻ che nội dung cuộn dưới nó. */
-export const xnHangTabDinh = 'sticky top-0 z-2 bg-background'
+// Nền theo thẻ (`--nen-mat`), không trắng cứng — thẻ `phu` nền lùi thì hàng tab dính trắng lệch nền (CEO 07/12 "dính nền trắng").
+export const xnHangTabDinh = 'sticky top-0 z-2 bg-(--nen-mat,var(--background))'
 /** Nội dung tab trong vùng cuộn chung: đệm 8 24 24 (như `xnCuon`, không tự cuộn). */
 export const xnNoiDungTab = cn(kv, 'px-6 pt-2 pb-6')
 /** Vùng cuộn dưới hàng tab: đệm 8 24 24 (+ đệm trên 12 của TabsContent = 20 như `xnThan`), ẩn thanh cuộn. */
@@ -206,5 +234,8 @@ export const xnChan = cn(
 )
 /** `.b-ma`: 12/18 tertiary tabular-nums. */
 export const xnMa = cn(kv, 'text-[12px] leading-[18px] text-(--color-text-tertiary) tabular-nums whitespace-nowrap')
+/** Nhãn mã NGAY TRÊN tiêu đề Xem nhanh: 14/20 (text-sm) tertiary — to hơn `xnMa` đầu thẻ (CEO 08/12 "tăng size cho phần text phụ
+ *  ở trên đầu tiêu đề chính"). */
+export const xnNhanMa = cn(kv, '[font:var(--text-text-sm)] text-(--color-text-tertiary) tabular-nums whitespace-nowrap')
 /** `.b-ct-cuon`: giãn + cuộn dọc, đệm 20 24 120, ẩn thanh cuộn. */
 export const xnThan = cn(kv, 'flex-1 overflow-y-auto px-6 pt-5 pb-[120px] [scrollbar-width:none]')

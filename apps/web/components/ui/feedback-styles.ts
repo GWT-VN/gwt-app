@@ -1,4 +1,4 @@
-// File THƯỜNG (không 'use client'): chuỗi class dùng chung cho Skeleton, EmptyState, Banner, StatCard — server component
+// File THƯỜNG (không 'use client'): chuỗi class dùng chung cho Skeleton, EmptyState, Banner, Progress/Meter, StatCard — server component
 // và khối /ds gọi được. Giá trị chép từ ds/nguon/bundle.css (bản 40): khối Skeleton, EmptyState, Banner, StatCard.
 
 /** div/span ăn preflight `0 solid` của app; phần tử artifact không viền. */
@@ -69,6 +69,10 @@ export const banner = [
   'flex items-center gap-2.5 min-h-(--control-size-xl) py-1.5 pr-2 pl-4 text-[14px] leading-[20px] text-foreground',
   '[&>svg]:size-(--control-icon-size-md) [&>svg]:shrink-0 [&>[data-slot=button]]:shrink-0',
   'max-[640px]:flex-wrap max-[640px]:py-2 max-[640px]:pl-3',
+  // size="sm" (học Kumo Banner sm — trong hộp thoại / Xem nhanh): cao tối thiểu 32, đệm 4/4/4/12, gap 8, chữ text-xs 12/18,
+  // icon 16. Selector data-* đặc hiệu hơn `max-[640px]:` → điện thoại vẫn giữ đệm gọn.
+  'data-[size=sm]:min-h-(--control-size-md) data-[size=sm]:gap-2 data-[size=sm]:py-1 data-[size=sm]:pr-1 data-[size=sm]:pl-3',
+  'data-[size=sm]:[font:var(--text-text-xs)] data-[size=sm]:[&>svg]:size-(--control-icon-size-sm)',
 ].join(' ')
 export const bannerMau = {
   info: 'bg-(--color-background-info-surface) [box-shadow:inset_0_-1px_0_var(--color-border-info-surface)] [&>svg]:text-(--color-text-info)',
@@ -78,6 +82,13 @@ export const bannerMau = {
     'bg-(--color-background-danger-surface) [box-shadow:inset_0_-1px_0_var(--color-border-danger-surface)] [&>svg]:text-(--color-text-danger)',
 } as const
 export const bannerText = `${khongVien} min-w-0 flex-1 max-[640px]:basis-[calc(100%-64px)] [&_b]:font-semibold`
+
+// ---------- Progress (.ui-progress) — Meter dùng chung rãnh + thanh ----------
+
+/** `.ui-progress`: rãnh cao 4, bo tròn, nền alpha-08. */
+export const progressTrack = `relative block h-1 w-full overflow-hidden rounded-(--radius-full) ${khongVien} bg-(--alpha-08)`
+/** Thanh: color-background-primary-solid, trượt translateX 200ms ease (đầu phải vẫn bo nhờ `rounded-[inherit]`). */
+export const progressIndicator = `block h-full w-full flex-1 rounded-[inherit] ${khongVien} bg-(--color-background-primary-solid) transition-transform duration-200 ease-[ease]`
 
 // ---------- StatCard (.ui-stat*, .ui-kpi-*) ----------
 

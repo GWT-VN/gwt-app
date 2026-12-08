@@ -4,6 +4,7 @@ import { Slot } from 'radix-ui'
 import { DotsThree } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import {
+  breadcrumbChip,
   breadcrumbEllipsis,
   breadcrumbItem,
   breadcrumbLink,
@@ -23,8 +24,22 @@ import {
  *   shadcn — README: "mục cuối không phải liên kết").
  * - `BreadcrumbLink asChild` cho `next/link`.
  */
-function Breadcrumb({ 'aria-label': nhan = 'Đường dẫn', ...props }: ComponentProps<'nav'>) {
-  return <nav data-slot="breadcrumb" aria-label={nhan} {...props} />
+/** `variant="chip"`: cả đường dẫn trong một viên pill viền (đầu trang kiểu Notion) — xem `breadcrumbChip`. */
+function Breadcrumb({
+  'aria-label': nhan = 'Đường dẫn',
+  variant,
+  className,
+  ...props
+}: ComponentProps<'nav'> & { variant?: 'chip' }) {
+  return (
+    <nav
+      data-slot="breadcrumb"
+      data-variant={variant}
+      aria-label={nhan}
+      className={cn(variant === 'chip' && breadcrumbChip, className)}
+      {...props}
+    />
+  )
 }
 
 function BreadcrumbList({ className, ...props }: ComponentProps<'ol'>) {
