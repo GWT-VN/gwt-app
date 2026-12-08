@@ -65,6 +65,8 @@ function TabTongQuan({ id }: { id: string }) {
             thongTinKhac={hs.thongTinKhac ?? []}
             demo={hs.demo}
             moHoSo={`/khach/${encodeURIComponent(id)}`}
+            // Panel bên: segment Cá nhân · Công ty lên đầu thẻ cạnh tiêu đề (CEO 08/12, như panel ticket 07/12); trang khách giữ dưới kẻ.
+            segDau
           />
         </>
       )}
