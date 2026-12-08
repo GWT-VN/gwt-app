@@ -30,6 +30,7 @@ export function chanTruocSoan(o: {
   if (o.botLuotHomNay >= (o.tranLuot ?? 3)) return "qua_3_luot"; // tranLuot: chỉ đợt thử (PANCAKE_TRAN_LUOT + PANCAKE_CHI_KHACH)
   if (o.daGuiHomNay >= o.tranNgay) return "qua_tran_ngay";
   if (KHACH_NHAC_SHOPEE.test(boDau(o.tinKhach))) return "hoi_shopee";
+  if (/chiet khau/.test(boDau(o.tinKhach))) return "hoi_tra_gop_giam_gia"; // anh Dũng 2026-12-08: hỏi chiết khấu → NV, mọi nhóm
   if (o.nhom === "hoi_gia" && (KHACH_HOI_GIAM.test(o.tinKhach.normalize("NFC")) || KHACH_HOI_GIAM_KHONG_DAU.test(boDau(o.tinKhach)))) return "hoi_tra_gop_giam_gia";
   return null;
 }

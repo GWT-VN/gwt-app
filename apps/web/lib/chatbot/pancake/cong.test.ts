@@ -47,6 +47,9 @@ describe("biên + không dấu", () => {
     expect(tr({ nhom: "hoi_gia", tinKhach: t })).toBe("hoi_tra_gop_giam_gia"));
   it.each(["có loại nào rẻ hơn không", "co phuong an nao re hon khong", "bộ nào rẻ hơn ạ"])("%s → không chặn (hỏi phương án rẻ hơn)", (t) =>
     expect(tr({ nhom: "hoi_gia", tinKhach: t })).toBeNull());
+  // anh Dũng 2026-12-08: khách hỏi chiết khấu → nhân viên, kể cả khi bộ phân loại ghi tu_van.
+  it.each([["hoi_gia", "CTS20 có chiết khấu không em"], ["tu_van", "mua 2 máy chiet khau bao nhieu"], ["hoi_gia", "CHIẾT KHẤU".normalize("NFD")]])("%s · %s → chặn", (nhom, t) =>
+    expect(tr({ nhom: nhom as "hoi_gia", tinKhach: t })).toBe("hoi_tra_gop_giam_gia"));
   it("rẻ hơn chút được không → chặn (mặc cả)", () => expect(tr({ nhom: "hoi_gia", tinKhach: "rẻ hơn chút được không" })).toBe("hoi_tra_gop_giam_gia"));
   it("co tang qua gi khong → không chặn", () => expect(tr({ nhom: "hoi_gia", tinKhach: "co tang qua gi khong" })).toBeNull());
   it("NFD có dấu vẫn chặn", () => expect(tr({ nhom: "hoi_gia", tinKhach: "mua trả góp được không".normalize("NFD") })).toBe("hoi_tra_gop_giam_gia"));
