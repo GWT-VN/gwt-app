@@ -7,7 +7,7 @@
  * ponytail: suy từ tên; catalog có cột mã ngắn thì đọc cột đó.
  */
 export const maMayNgan = (t: { product_name: string | null; internal_code: string | null }) =>
-  t.product_name?.match(/\bGE\s+([A-Z0-9][\w-]*)/)?.[1] ?? t.internal_code ?? t.product_name ?? '—'
+  t.product_name?.match(/\bGE\s+([A-Z0-9][\w-]*)/)?.[1] ?? t.internal_code ?? t.product_name ?? ''
 
 /**
  * Tiền tố "<mã máy | nhóm máy>: " đầu tên loại lỗi. Đo `loi_danh_muc` 30/11: tiền tố thật chỉ có CTS10, CTS20, CTD50,

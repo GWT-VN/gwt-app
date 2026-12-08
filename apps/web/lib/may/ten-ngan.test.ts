@@ -9,7 +9,7 @@ describe('maMayNgan', () => {
     ['Máy lọc nước GE CTS20', 'CTS20NG', 'CTS20'],
     ['Thiết bị tiền lọc GE GTEP-50A01-G', 'GTEP-50A01-G', 'GTEP-50A01-G'],
     ['Máy lạ không theo mẫu', 'X1', 'X1'],
-    [null, null, '—'],
+    [null, null, ''],
   ])('%s → %s', (product_name, internal_code, mong) => {
     expect(maMayNgan({ product_name, internal_code })).toBe(mong)
   })

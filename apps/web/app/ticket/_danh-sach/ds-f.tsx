@@ -32,6 +32,7 @@ import type { MucChon } from '@/bang/OChonGoiY'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import { MUC_TT_CU, mucTrangThai, tuyChonLocTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { keoTrangThai, luuLoi, luuMay, luuTicket, taoLoiMoi } from './sua-ticket'
+import { tenLoiNgan } from '@/lib/may/ten-ngan'
 import type { MayKhach } from '@/app/ticket/loi-actions'
 import { KanbanBoard, NoiDungTheTruong, type CotKanban, type TruongThe } from '@/components/ui/kanban-board'
 import { ListView, NutMoMa, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
@@ -44,7 +45,6 @@ import { ThemCot } from '@/components/ui/them-cot'
 import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { XemNhanh } from '@/components/ui/xem-nhanh'
 import { cn } from '@/lib/utils'
-import { tenLoiNgan } from '@/lib/may/ten-ngan'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
 import { moLocCot, NutLoc, tenGiaTriLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
@@ -105,13 +105,11 @@ function NguoiPhuTrach({ ten }: { ten: string | null }) {
     <Avatar title={ten}>
       <AvatarFallback>{chuDau(ten)}</AvatarFallback>
     </Avatar>
-  ) : (
-    <span className="text-muted-foreground">—</span>
-  )
+  ) : null // ô trống không "—" (CEO 02/12, nhắc lại 03/12)
 }
 
 /** Mục pop Loại lỗi: lỗi còn dùng (không "ngưng") của máy cùng hàng + "Chưa phân loại" (luôn có). */
-function mucLoi(ds: DuLieuTicket['dsLoi'], t: Ticket): MucChon[] {
+export function mucLoi(ds: DuLieuTicket['dsLoi'], t: Ticket): MucChon[] {
   const may = maCuaMay(t)
   const co = ds
     .filter((d) => !d.ngung && loiHopVoiMay(d, may))
@@ -146,7 +144,7 @@ function NutGanViecHangLoat({ rows, onMo }: { rows: Ticket[]; onMo: (ds: Ticket[
 /** Dạng xem cho người dùng chọn ở F (CEO 26/11 "giữ 2 dạng"). */
 // 4 dạng xem như Work (CEO 27/11 "chưa cho hiển thị 4 icon để chỉnh loại view"): Danh sách = bảng khuôn F · Gọn = ListView ·
 // Bảng = kẻ viền đủ · Kanban.
-const XEM_F = ['danh-sach', 'gon', 'bang', 'kanban'] as const satisfies readonly DangXem[]
+const XEM_F = ['danh-sach', 'gon', 'tron', 'bang', 'kanban'] as const satisfies readonly DangXem[]
 
 
 // ── Bảng (L1) ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +155,7 @@ const XEM_F = ['danh-sach', 'gon', 'bang', 'kanban'] as const satisfies readonly
 // Độ rộng KHÔNG gõ tay (CEO 26/11 "chiều rộng cột = chiều dài content dài nhất để tránh bị cắt thông tin"): mọi cột tự
 // vừa tiêu đề + ô dài nhất của trang đang xem (`useCotBang` đo, `refBang`); cột chữ tự do có trần `rongToiDa` để một giá
 // trị cực dài không kéo cột rộng vô lý — quá trần mới cắt (ô có title). Tổng vượt khung → bảng cuộn ngang.
-// Cột = sổ trường (truong-f.tsx `SO_TRUONG_F`): CEO 30/11 cột đầu (khoá, ghim, CHÍNH) = Khách, Mã ticket cột phụ ngay sau.
+// Cột = sổ trường (truong-f.tsx `SO_TRUONG_F`): CEO 08/12 Mã (khoá, ghim) · Loại lỗi (CHÍNH) · Khách · Máy…
 export const COT: CotBang[] = COT_F
 // Cột sắp (kieu 'sap') + tên + nghĩa sắp của thanh sắp xếp: sinh từ sổ (không khai lại).
 const COT_SAP_SO = COT.flatMap((c) => (c.kieu === 'sap' ? [c] : []))
@@ -167,6 +165,9 @@ const NGHIA = Object.fromEntries(
   COT_SAP_SO.map((c) => [c.id, { asc: c.nghia.tang.toLocaleLowerCase('vi'), desc: c.nghia.giam.toLocaleLowerCase('vi') }]),
 )
 type Sap = { cot: string; tang: boolean }
+/** Ngày hôm nay giờ VN (yyyy-mm-dd). Hàm ngoài component: `doiMay` đi qua theXemNhanhF (gọi lúc render) nên lint React
+ *  (purity) chặn `Date.now()` viết thẳng trong thân nó — dù chỉ chạy khi người dùng đổi máy. */
+const homNayVN = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)
 
 /** Ngữ cảnh ô: mở Xem nhanh + dữ liệu chọn của ô sửa được (null = chỉ đọc: không quyền cs.ticket.tao_sua). */
 type NgCanhO = {
@@ -179,14 +180,21 @@ type NgCanhO = {
     mayKhach: Record<string, MayKhach[]>
     /** Đổi máy: lạc quan cả cặp Máy + Bảo hành (+ Loại lỗi về Chưa phân loại), lỗi thì trả cả cặp. */
     doiMay: (t: Ticket, serial: string) => Promise<void>
+    /** Mã ticket vừa đổi máy Ở BẢNG: ô Loại lỗi của hàng đó tạm thành ô chọn lỗi (pop tự mở), đóng pop → về nút mở ticket. */
+    chonLoi: string | null
+    xongChonLoi: () => void
+    /** Chọn lỗi ở ô bảng: lạc quan tên lỗi của hàng rồi lưu. */
+    doiLoi: (t: Ticket, loiCode: string) => Promise<void>
   } | null
   /** CSKH_NGUON=md: option trạng thái kiểu Notion (ô hiện option của `Ticket.trang_thai`). Không có → 3 trạng thái cũ (TT). */
   ttDs?: OptionTT[]
 }
 
 const F = (id: string) => truong(SO_TRUONG_F, id)
+// ponytail: tên lỗi vừa "＋ Thêm" ở ô bảng (chưa có trong dsLoi tới lần tải sau) — chỉ để hiện tên lạc quan, không xoá.
+const tenLoiMoi = new Map<string, string>()
 
-/** Ô Bảng vẽ riêng (nút mở, ô sửa tại chỗ, avatar) theo id trường; trường không có ở đây → `giaTri` của sổ (trống "—").
+/** Ô Bảng vẽ riêng (nút mở, ô sửa tại chỗ, avatar) theo id trường; trường không có ở đây → `giaTri` của sổ (trống → để trống, không "—").
  *  Chữ hiện (mã máy ngắn, tên lỗi bỏ tiền tố…) vẫn đọc `hien` / `du` của sổ. */
 const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
   // CEO 26/11 "Tách cột mã ticket ra riêng cho dễ xem": ô Khách chỉ tên (nút mở Xem nhanh; khẩn = chữ đỏ, kể cả lúc
@@ -230,55 +238,64 @@ const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
               truong="máy"
               value={dangChon}
               mucDangChon={dangChon ? { gt: dangChon, nhan: maMayDong(t) } : undefined}
-              chuaGiao="—"
+              them="máy"
               options={ds.map((m) => ({ gt: m.serial, nhan: maMayNgan(m), phu: m.serial, anMa: true }))}
               onLuu={(v) => (v ? sua.doiMay(t, v) : Promise.reject(new Error('Chọn một máy.')))}
             />
           </span>
         ) : (
-          (giaTri(F('may'), t, cn('min-w-0 truncate', CHU_CAP)) ?? <span className={CHU_CAP}>—</span>)
+          giaTri(F('may'), t, cn('min-w-0 truncate', CHU_CAP))
         )}
         <ThemDong t={t} />
       </span>
     )
   },
-  // Chỉ TÊN lỗi (không lặp mã máy — CEO 26/11 "tách loại lỗi ra khỏi mã máy"); chưa phân loại = chữ mờ.
-  loi: (t, { sua }) => {
+  // Loại lỗi = cột CHÍNH (tên ticket): bấm tên lỗi = mở ticket như bấm mã (CEO 08/12 "bấm vào loại lỗi là ra ticket lỗi");
+  // chữ CHÍNH, không mờ (CEO 08/12 "thông tin quan trọng luôn cho đậm"); chưa phân loại = chữ mờ. Sửa / tạo lỗi: bấm tiêu đề
+  // Xem nhanh (xem-nhanh-f.tsx `TieuDeLoi`). Chỉ TÊN lỗi, không lặp mã máy (CEO 26/11).
+  loi: (t, { mo, sua }) => {
     const d = dongDau(t)
-    if (sua)
-      // Bấm ô → chọn lỗi CỦA MÁY cùng hàng (danh mục ma_may, như DB) + "Chưa phân loại"; lưu vào dòng máy đầu.
+    const ten = F('loi').hien(t)
+    // Vừa đổi máy ở ô Máy cùng hàng (CEO 08/12 "đổi máy ở… table thì phần chọn lỗi lại đi nhảy vào side view") → ô chọn lỗi
+    // ngay tại hàng; pop đóng (chọn xong / Esc / bấm ngoài) → về nút mở ticket như cũ.
+    if (sua?.chonLoi === t.ticket_code)
       return (
-        <span className="flex min-w-0 items-center gap-2 border-none border-current" title={F('loi').du?.(t)}>
-          <span className={cn('contents', d && !d.chuaPhanLoai && CHU_CAP)}>
-          <OSuaChon
-            ma={t.ticket_code}
-            truong="loại lỗi"
-            value={d?.loi_code ?? null}
-            // Ô hiện tên NGẮN (bỏ tiền tố máy — cột Máy đã có, CEO 30/11); danh sách chọn giữ tên đủ (hai máy có thể trùng câu).
-            mucDangChon={d ? { gt: d.loi_code, nhan: d.loi_ten } : undefined}
-            hienNhan={tenLoiNgan}
-            chuaGiao="—"
-            options={mucLoi(sua.dsLoi, t)}
-            onLuu={(v) => luuLoi(t, v ?? CHUA_PHAN_LOAI)}
-            // Lỗi chưa có → gõ rồi "＋ Thêm loại lỗi": vào danh mục CHỜ DUYỆT (CEO 27/11, phương án A).
-            onTaoMoi={(q) => taoLoiMoi(t, q)}
-          />
-          </span>
-          {d && sua.dsLoi.some((x) => x.code === d.loi_code && x.choDuyet) && (
-            <span className="shrink-0 text-[12px] text-muted-foreground">chờ duyệt</span>
-          )}
-          <ThemDong t={t} />
-        </span>
+        <OSuaChon
+          ma={t.ticket_code}
+          truong="loại lỗi"
+          value={d?.loi_code ?? null}
+          mucDangChon={d?.loi_code ? { gt: d.loi_code, nhan: d.loi_ten ?? d.loi_code } : undefined}
+          hienNhan={tenLoiNgan}
+          chuaGiao="Chưa phân loại"
+          options={mucLoi(sua.dsLoi, t)}
+          onLuu={(v) => sua.doiLoi(t, v ?? CHUA_PHAN_LOAI)}
+          onTaoMoi={async (q) => {
+            const m = await taoLoiMoi(t, q)
+            tenLoiMoi.set(m.gt, m.nhan)
+            return m
+          }}
+          onMoDoi={(v) => !v && sua.xongChonLoi()}
+        />
       )
     return (
-      <span className="flex min-w-0 items-center gap-2 border-none border-current" title={F('loi').du?.(t)}>
-        <span className={cn('min-w-0 truncate', !d || d.chuaPhanLoai ? 'text-muted-foreground' : CHU_CAP)}>{F('loi').hien(t) ?? '—'}</span>
+      <span className="flex min-w-0 items-center gap-2 border-none border-current">
+        {ten && (
+          <NutMoTen
+            ten={String(ten)}
+            title={F('loi').du?.(t) ?? String(ten)}
+            className={cn('block text-left', d?.chuaPhanLoai && 'text-muted-foreground')}
+            onClick={() => mo(t.ticket_code)}
+          />
+        )}
+        {d && sua?.dsLoi.some((x) => x.code === d.loi_code && x.choDuyet) && (
+          <span className="shrink-0 text-[12px] text-muted-foreground">chờ duyệt</span>
+        )}
         <ThemDong t={t} />
       </span>
     )
   },
-  // Bảo hành dạng CHỮ (một nhãn màu mỗi hàng là Trạng thái); hết BH chữ đỏ, chưa kích hoạt mờ, không serial "—".
-  bh: (t) => (t.serial ? <span className="whitespace-nowrap"><ChuBaoHanh t={t} ngan /></span> : <span className="text-muted-foreground">—</span>),
+  // Bảo hành dạng CHỮ (một nhãn màu mỗi hàng là Trạng thái); hết BH chữ đỏ, chưa kích hoạt mờ, không serial → trống.
+  bh: (t) => (t.serial ? <span className="whitespace-nowrap"><ChuBaoHanh t={t} ngan /></span> : null),
   // md: option kiểu Notion (Ruling 2; Demo → mặc định nhóm); st: 3 trạng thái cũ — TrangThaiTicket.tsx.
   tt: (t, { sua, ttDs }) => (sua ? <OTrangThai t={t} ds={ttDs} /> : <ChipTT t={t} ds={ttDs} />),
   cs: (t, { sua }) =>
@@ -287,6 +304,7 @@ const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
         gon
         ma={t.ticket_code}
         truong="người phụ trách"
+        them="người phụ trách"
         value={t.cs_phu_trach}
         mucDangChon={t.cs_phu_trach ? { gt: t.cs_phu_trach, nhan: t.cs_ten ?? '—' } : undefined}
         options={sua.nhanVien}
@@ -301,12 +319,12 @@ const O: Partial<Record<string, (t: Dong, ng: NgCanhO) => React.ReactNode>> = {
         ma={t.ticket_code}
         truong="loại"
         value={t.ticket_type}
-        chuaGiao="—"
+        them="loại"
         options={sua.loai}
         onLuu={(v) => (v ? luuTicket(t.ticket_code, { ticket_type: v }) : Promise.reject(new Error('Loại không được trống.')))}
       />
     ) : (
-      <span className="block truncate">{t.ticket_type ?? '—'}</span>
+      <span className="block truncate">{t.ticket_type}</span>
     ),
   // Định dạng chọn ở menu tiêu đề cột ("Định dạng ngày", CEO 26/11), mặc định dd/MM.
   tao: (t, ng) => <span className="tabular-nums text-muted-foreground">{hienNgay(t.created_at, ng.kieuNgay('tao'))}</span>,
@@ -321,7 +339,7 @@ function DongBang({ t, hien, ng, menu }: { t: Dong; hien: CotBang[]; ng: NgCanhO
       <OChonDong khoa={t.ticket_code} moTa={`ticket ${t.ticket_code}`} />
       {hien.map((c, i) => (
         <TableCell key={c.id} cot={c.id} phai={c.phai} ghim={laGhim(c, i)}>
-          {O[c.id]?.(t, ng) ?? giaTri(F(c.id), t, 'block truncate') ?? '—'}
+          {O[c.id]?.(t, ng) ?? giaTri(F(c.id), t, 'block truncate')}
         </TableCell>
       ))}
       {/* Ô dưới cột "+" (ThemCot). */}
@@ -394,6 +412,7 @@ export function TicketF({
   const sp = new URLSearchParams(spRo.toString())
   const dat = useDatUrl()
   const [sua, setSua] = useState<Record<string, Sua>>({})
+  const [chonLoi, setChonLoi] = useState<string | null>(null)
   const [kbTam, setKbTam] = useState<Record<string, string | null>>({})
   // Kéo thẻ sang cột option nhóm Done khi còn lần lỗi chưa ghi xử lý → hộp đóng ticket; Huỷ → thẻ về cột cũ (AbortError).
   const { dong: dongTk, hop: hopDong } = useHopDong()
@@ -552,18 +571,16 @@ export function TicketF({
   // Tab của thẻ (`xem_tab`): như `nhom` — bản tạm trên màn có hiệu lực ngay, URL ghi chạy nền (router.replace chậm ở dev).
   // Đóng thẻ (✕, Esc, nút xem nhanh) → bỏ tab; lật / mở bản ghi khác → giữ tab.
   const [tabTam, setTabTam] = useState<TabXem | null>(null)
-  // Gắn việc (Xem nhanh / thanh hàng loạt): ticket đang gắn; `lanViec` tăng → khối "Việc đã gắn" đọc lại.
+  // Gắn việc (thanh hàng loạt): ticket đang gắn.
   const [ganViec, setGanViec] = useState<Ticket[] | null>(null)
-  const [lanViec, setLanViec] = useState(0)
   const mo = (ma: string | null) => {
     if (!ma) setTabTam(null)
     dat({ xem: ma, ...(ma ? {} : { xem_tab: null }) }, true)
   }
-  // Bấm ticket (mã ở bảng, dòng ListView, thẻ Kanban) → mở THẲNG trang chi tiết (CEO 27/11 "click vào ticket sẽ mở ra màn
-  // chi tiết luôn"). Đang bật thẻ Xem nhanh (nút ở thanh công cụ) thì bấm chỉ đổi bản ghi trong thẻ — README DataViewToolbar
-  // "tắt → bấm bản ghi mở trang chi tiết". Ticket demo (không có trang chi tiết) vẫn mở Xem nhanh.
+  // Bấm ticket (mã ở bảng, dòng ListView, thẻ Kanban) → mở thẻ Xem nhanh NGAY trên bảng (CEO 07/12 "hiển thị luôn ở bên
+  // ngoài được" — thay luật 27/11 mở thẳng trang chi tiết). Trang đầy đủ: nút ⤢ trong thẻ hoặc menu chuột phải "Mở trang".
   const router = useRouter()
-  const bam = (ma: string) => (xem || laDemo(ma) ? mo(ma) : router.push(`/ticket/${encodeURIComponent(ma)}`))
+  const bam = mo
   const tabXem: TabXem = tabTam ?? TAB_XEM.find((x) => x === sp.get('xem_tab')) ?? 'tong'
   const doiTab = (v: TabXem) => {
     setTabTam(v)
@@ -587,15 +604,17 @@ export function TicketF({
     ],
   })
 
-  /** Đổi máy ở ô: lạc quan Máy + Bảo hành (+ lỗi dòng đầu nếu không hợp máy mới); xong mà lỗi về Chưa phân loại → mở pop
-   *  Loại lỗi của hàng để chọn tiếp (CEO 26/11 "mã máy thay đổi thì loại lỗi của cột lỗi trong hàng cũng thay đổi"). */
-  const doiMay = async (t: Ticket, serial: string) => {
+  /** Đổi máy ở ô: lạc quan Máy + Bảo hành (+ lỗi dòng đầu nếu không hợp máy mới); xong → LUÔN mở pop Loại lỗi để chọn tiếp
+   *  (CEO 26/11 "mã máy thay đổi thì loại lỗi… cũng thay đổi"; 08/12 "đổi tên máy thì sẽ hiện thêm dropdown mã lỗi để chọn.
+   *  nếu ko có thì… bấm thêm" — pop có ô tìm + "＋ Thêm loại lỗi"). Mở ĐÚNG chỗ vừa đổi: `xem` = tiêu đề panel Xem nhanh,
+   *  còn lại = ô Loại lỗi của hàng (CEO 08/12 "đổi máy ở… table thì phần chọn lỗi lại đi nhảy vào side view"). */
+  const doiMay = async (t: Ticket, serial: string, noi: 'bang' | 'xem' = 'bang') => {
     const m = t.customer_id ? mayKhach[t.customer_id]?.find((x) => x.serial === serial) : undefined
     const ma = t.ticket_code
     if (m) {
       const d = dongDau(t)
       const veCpl = !!d && !d.chuaPhanLoai && !loiHopVoiMay(dsLoi.find((x) => x.code === d.loi_code) ?? { code: d.loi_code }, m.internal_code)
-      const homNay = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)
+      const homNay = homNayVN()
       setSua((s) => ({
         ...s,
         [ma]: {
@@ -615,12 +634,42 @@ export function TicketF({
         },
       }))
     }
+    // Dữ liệu mới về rồi mới mở pop Loại lỗi (ô tìm tự focus); 300ms = chờ pop Máy đóng hẳn, không giành focus của nhau.
+    const moLoi = () => {
+      if (noi === 'bang') setChonLoi(ma)
+      setTimeout(() => {
+        const o = [...document.querySelectorAll<HTMLElement>(`[aria-label="Sửa loại lỗi ${CSS.escape(ma)}"]`)]
+        o.find((x) => !!x.closest('[data-slot="xem-nhanh"]') === (noi === 'xem'))?.click()
+      }, 300)
+    }
     // Ticket demo: chỉ đổi trên màn (giữ bản lạc quan), không gọi action — xem thử chọn máy khi DB local chưa có khách+máy.
-    if (laDemo(ma)) return
+    if (laDemo(ma)) {
+      moLoi()
+      return
+    }
     try {
-      if (await luuMay(ma, serial))
-        // Dữ liệu mới về rồi mới mở pop Loại lỗi của hàng (ô tìm tự focus).
-        setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="Sửa loại lỗi ${CSS.escape(ma)}"]`)?.click(), 300)
+      await luuMay(ma, serial)
+      moLoi()
+    } finally {
+      setSua((s) => {
+        const n = { ...s }
+        delete n[ma]
+        return n
+      })
+    }
+  }
+  const doiLoi = async (t: Ticket, loiCode: string) => {
+    const ma = t.ticket_code
+    const d = dongDau(t)
+    if (d) {
+      const ten = loiCode === CHUA_PHAN_LOAI ? 'Chưa phân loại' : (dsLoi.find((x) => x.code === loiCode)?.ten ?? tenLoiMoi.get(loiCode) ?? loiCode)
+      setSua((s) => ({
+        ...s,
+        [ma]: { dong_may: [{ ...d, loi_code: loiCode, loi_ten: ten, chuaPhanLoai: loiCode === CHUA_PHAN_LOAI }, ...t.dong_may!.slice(1)] },
+      }))
+    }
+    try {
+      await luuLoi(t, loiCode)
     } finally {
       setSua((s) => {
         const n = { ...s }
@@ -635,7 +684,7 @@ export function TicketF({
     mo: bam,
     kieuNgay: c.kieuNgay,
     sua: quyenSua
-      ? { nhanVien, loai: mucLoai(tuyChonLoc.loai ?? []), dsLoi, mayKhach, doiMay }
+      ? { nhanVien, loai: mucLoai(tuyChonLoc.loai ?? []), dsLoi, mayKhach, doiMay, chonLoi, xongChonLoi: () => setChonLoi(null), doiLoi }
       : null,
     ttDs: trangThai?.ds,
   }
@@ -721,12 +770,14 @@ export function TicketF({
     <ListView
       aria-label="Ticket CSKH"
       cot={COT_DS}
+      chon={{ moTa: (d) => `ticket ${d.ticket_code}`, nhan: 'ticket' }}
       dong={dong}
       khoa={(d) => d.ticket_code}
       onMo={(d) => bam(d.ticket_code)}
       dangMo={xem}
       moKhi="ten"
       menuDong={menuDong}
+      tron={dangXem === 'tron'}
     />
   )
 
@@ -741,13 +792,19 @@ export function TicketF({
           nhanVien,
           loai: mucLoai(tuyChonLoc.loai ?? []),
           luu: quyenSua ? (patch) => luuTicket(t.ticket_code, patch) : null,
-          lanViec,
-          moGanViec: () => setGanViec([t]),
           tab: tabXem,
           onTab: doiTab,
           moDuoc: (ma) => nguon.some((x) => x.ticket_code === ma),
           onMo: mo,
           ttDs: trangThai?.ds,
+          // Thuộc tính ở Xem nhanh xếp theo đúng thứ tự cột bảng đang xem (CEO 07/12).
+          thuTuCot: c.thuTu,
+          anCot: c.an,
+          // Ẩn/hiện + kéo đổi chỗ ở panel = đổi cột bảng (cùng đường với ⚙ Cột hiển thị).
+          quanLyCot: { onAn: (an) => COT.forEach((x) => c.anHien(x.id, !an.includes(x.id))), onDoiCho: c.doiCho },
+          // Tiêu đề = ô chọn / tạo loại lỗi (CEO 08/12) — cùng danh mục như ô bảng cũ.
+          dsLoi,
+          suaMay: quyenSua && t.customer_id ? { ds: mayKhach[t.customer_id] ?? [], doi: (serial) => doiMay(t, serial, 'xem') } : undefined,
         })
       }
       onDong={() => mo(null)}
@@ -776,7 +833,7 @@ export function TicketF({
                 onDoi={datLoc}
                 onXoaHet={() => dat(Object.fromEntries(thamSoLoc.map((k) => [k, null])))}
                 coCot={(id) =>
-                  dangXem !== 'kanban' && dangXem !== 'gon' && dong.length > 0 &&
+                  dangXem !== 'kanban' && dangXem !== 'gon' && dangXem !== 'tron' && dong.length > 0 &&
                   (rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU) &&
                   c.hien.some((x) => x.id === id)
                 }
@@ -864,7 +921,7 @@ export function TicketF({
               // (cột vừa thêm biến mất, mất focus: đo 26/11). Chỉ vùng chứa < 640 (điện thoại) mới dùng ListView 1–2 dòng.
               // Đo bằng ResizeObserver; mốc container cố định 952 cũ giấu Bảng ở 1440 (vùng 927).
               <div ref={khungRef} className="border-none border-current">
-                {dangXem !== 'gon' && (rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU) ? bang : ds}
+                {dangXem !== 'gon' && dangXem !== 'tron' && (rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU) ? bang : ds}
               </div>
             )}
             <ThanhDaChon nhan="ticket">
@@ -895,7 +952,6 @@ export function TicketF({
           nhanVien={nhanVien}
           open
           onOpenChange={(o) => !o && setGanViec(null)}
-          onXong={() => setLanViec((n) => n + 1)}
         />
       )}
     </XemNhanh>

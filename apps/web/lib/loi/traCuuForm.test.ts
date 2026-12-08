@@ -6,7 +6,7 @@ const S1 = 'A12345678ABC12345678'
 describe('ngayVN', () => {
   it('yyyy-mm-dd -> dd/mm/yyyy, rỗng -> —', () => {
     expect(ngayVN('2024-03-07')).toBe('07/03/24') // năm đã qua → dd/MM/yy (mặc định hienNgay)
-    expect(ngayVN(null)).toBe('—')
+    expect(ngayVN(null)).toBe('')
   })
 })
 describe('dòng máy', () => {

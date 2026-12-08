@@ -30,7 +30,9 @@ import { docNguoiTicket } from '@/app/ticket/nguoi-actions'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { DauTicket } from '@/components/ticket/DauTicket'
 import { GoiYDongTicket } from '@/components/ticket/HopDongTicket'
-import { goiYDong } from '@/lib/tuy-bien/trang-thai'
+import { goiYDong, laNhomTT } from '@/lib/tuy-bien/trang-thai'
+import { buocTicket } from '@/lib/loi/quyTrinhTicket'
+import { Flow, FlowNode } from '@/components/ui/flow'
 import { TicketList } from '@/components/TicketList'
 import { tomTatNhatKy } from '@/components/ticket/KhoiThuGon'
 import { ChuaCoSerial } from '@/components/ticket/ChuaCoSerial'
@@ -152,6 +154,25 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
         ttDs={ttDs} ttHienTai={t.trang_thai ?? null} anTieuDe={trongKhach}
       />
 
+      {/* Quy trình ticket (DS Flow, học Kumo — CEO 03/12 chọn đặt ở chi tiết ticket): suy từ dữ liệu, không bước mới. */}
+      {laNhomTT(t.state) && (
+        // Khung ≥ 480 (cần 473 cho 4 bước ngang) → ngang; hẹp hơn (điện thoại) → dọc, khỏi cuộn ngang cắt nửa bước.
+        <div className="@container">
+          {(['ngang', 'doc'] as const).map((huong) => (
+            <Flow
+              key={huong}
+              huong={huong}
+              aria-label={`Quy trình ticket ${t.ticket_code}`}
+              className={huong === 'ngang' ? 'hidden @min-[30rem]:block' : '@min-[30rem]:hidden'}
+            >
+              {buocTicket({ nhom: t.state, nguoi: t.ky_thuat_ten ?? t.cs_ten, ngayBao: ngayDau ? vnDate(ngayDau) : null, soLan }).map((b) => (
+                <FlowNode key={b.nhan} trangThai={b.trangThai} moTa={b.moTa}>{b.nhan}</FlowNode>
+              ))}
+            </Flow>
+          ))}
+        </div>
+      )}
+
       {/* Ticket không tự đóng (spec quyết định 9): mọi lần lỗi đã xử lý → gợi ý đóng, đóng vẫn qua kiểm xử lý. */}
       {md && ttDs && quyen.sua && mocMd?.ok && goiYDong(mocMd.lan, lyDoChuaDong(mocMd.lan, mocMd.moc), t.state) && <GoiYDongTicket ma={t.ticket_code} ds={ttDs} />}
       {canhBao && <Alert color="warning"><AlertDescription>{canhBao}</AlertDescription></Alert>}
@@ -191,7 +212,7 @@ export async function ChiTietTicket({ ma, canhBao = null, variant, trongKhach = 
         {!trongKhach && (
           <>
             <PropertyRow nhan="Khách">{khach}</PropertyRow>
-            <PropertyRow nhan="SĐT"><span className="tabular-nums">{t.primary_phone ?? '—'}</span></PropertyRow>
+            <PropertyRow nhan="SĐT">{t.primary_phone && <span className="tabular-nums">{t.primary_phone}</span>}</PropertyRow>
             <PropertyRow nhan="Tỉnh/TP">{t.province}</PropertyRow>
           </>
         )}

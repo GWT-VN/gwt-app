@@ -95,11 +95,14 @@ export const tenKhach = (t: Ticket) => t.customer_name ?? 'Chưa gắn khách'
 export const CHU_DO = 'text-(--color-text-danger)'
 
 /** Bảo hành dạng chữ cho bảng/danh sách; `ngan` (ô bảng hẹp): "Còn BH" / "Hết BH". */
-export function ChuBaoHanh({ t, ngan }: { t: Ticket; ngan?: boolean }) {
+export function ChuBaoHanh({ t, ngan, dam }: { t: Ticket; ngan?: boolean; dam?: boolean }) {
   if (!t.serial) return ngan ? null : <span className="text-muted-foreground">—</span>
-  if (!t.warranty_activated) return <span className="text-muted-foreground">Chưa kích hoạt</span>
+  // `dam`: chữ thường (không mờ) — Xem nhanh, CEO 08/12 "chữ đậm giống chỗ DN810 vì nó là trạng thái ko sửa được" (chữ mờ ở
+  // dòng thuộc tính = ô trống).
+  const mo = dam ? undefined : 'text-muted-foreground'
+  if (!t.warranty_activated) return <span className={mo}>Chưa kích hoạt</span>
   return t.con_han_may ? (
-    <span className="text-muted-foreground">{ngan ? 'Còn BH' : 'Còn bảo hành'}</span>
+    <span className={mo}>{ngan ? 'Còn BH' : 'Còn bảo hành'}</span>
   ) : (
     <span className={CHU_DO}>{ngan ? 'Hết BH' : 'Hết bảo hành'}</span>
   )
@@ -107,7 +110,7 @@ export function ChuBaoHanh({ t, ngan }: { t: Ticket; ngan?: boolean }) {
 
 /** Title khi ticket có > 1 dòng máy: mọi dòng "MÃ · lỗi" (ô chỉ hiện dòng đầu — CEO 30/11). */
 export const dsDong = (t: Ticket) => (soDongThem(t) ? t.dong_may!.map((d) => d.nhan).join(' · ') : undefined)
-const khongGach = (s: string) => (s === '—' ? null : s)
+const khongGach = (s: string) => (s === '—' || s === '' ? null : s)
 
 /**
  * SỔ TRƯỜNG ticket (CEO 30/11 "phải gom"): mỗi trường khai MỘT lần; Bảng (`COT_F`), ListView (`COT_DS`), thẻ Kanban, lọc
@@ -115,32 +118,38 @@ const khongGach = (s: string) => (s === '—' ? null : s)
  * từng dạng xem vẽ ở ds-f.tsx (theo id), chữ hiện vẫn lấy `hien` / `du` ở đây.
  */
 export const SO_TRUONG_F: TruongMan<Ticket>[] = [
-  // CEO 30/11 "cột chính của nội dung phải ở cột đầu": cột đầu (khoá, ghim, CHÍNH) = Khách; Mã ticket là cột phụ ngay sau.
-  // ListView: dòng tên "MÃ · Tên khách" — NGOẠI LỆ thứ tự của riêng ticket (CEO 26/11, xác nhận 30/11 "Mã trước như 26/11").
-  {
-    id: 'khach', ten: 'Khách', icon: AddressBook, vai: 'chinh', hien: tenKhach,
-    bang: { kieu: 'thuong', khoa: true, rongToiDa: 400 },
-    ds: { rong: 'minmax(0,2fr)', dienThoai: 'tren', gop: ['ma', 'khach'] },
-    loc: { kieu: 'chu', lay: (t) => t.customer_name },
-  },
-  { id: 'ma', ten: 'Mã ticket', icon: Hash, hien: (t) => t.ticket_code, bang: { kieu: 'thuong' }, loc: { kieu: 'chu', lay: (t) => t.ticket_code } },
+  // Bảng (CEO 08/12 "Mã ticket cho ở đầu… cột tên lỗi sau đó đến tên KH", rồi "cho cột mã máy lên trước cột lỗi" — thay
+  // 30/11 Khách cột đầu), 08/12 "mã máy lên trước" (như nhãn trên tiêu đề Xem nhanh): Máy (khoá, ghim) · Mã (khoá) · Loại lỗi =
+  // cột CHÍNH (tên ticket = tiêu đề Xem nhanh) · Khách.
+  // ListView giữ dòng tên "MÃ · Tên khách" (vai chính của sổ = Khách) — NGOẠI LỆ của riêng ticket (CEO 26/11, 30/11).
   // Máy · Loại lỗi = MỘT CẶP của dòng máy đầu (CEO 26/11). Máy = mã NGẮN "CTS20" ở MỌI dạng xem (CEO 30/11 "Tên ngắn");
   // tên đủ + serial (hoặc mọi dòng máy) ở title. Lọc: chọn NHIỀU mã máy có sẵn trong dữ liệu (CEO 27/11).
   {
     id: 'may', ten: 'Máy', icon: Cube, the: true,
     hien: (t) => khongGach(maMayDong(t)),
     du: (t) => dsDong(t) ?? ([t.product_name, t.source_serial].filter(Boolean).join(' · ') || undefined),
-    bang: { kieu: 'thuong', rongToiDa: 240 },
+    bang: { kieu: 'thuong', khoa: true, rongToiDa: 240 },
     ds: { rong: 'minmax(0,1.2fr)', anKhiHep: true, dienThoai: 'duoi', gop: ['may', 'loi'], noi: ' · ' },
     loc: { kieu: 'chon', lay: (t) => maMayNgan(t) },
+  },
+  {
+    id: 'ma', ten: 'Mã ticket', icon: Hash, hien: (t) => t.ticket_code,
+    bang: { kieu: 'thuong', khoa: true },
+    loc: { kieu: 'chu', lay: (t) => t.ticket_code },
   },
   // Chỉ TÊN lỗi, bỏ tiền tố máy (cột Máy đã có — CEO 30/11); lọc theo MÃ lỗi (DB: v_tickets_loi.loi_codes), `lay` chỉ cho Demo.
   {
     id: 'loi', ten: 'Loại lỗi', icon: Wrench, the: true,
     hien: (t) => (dongDau(t) ? tenLoiNgan(dongDau(t)!.loi_ten) : null),
     du: (t) => dsDong(t) ?? dongDau(t)?.loi_ten,
-    bang: { kieu: 'thuong', rongToiDa: 240 },
+    bang: { kieu: 'thuong', chinh: true, rongToiDa: 320 },
     loc: { kieu: 'chon', lay: (t) => t.dong_may?.[0]?.loi_code },
+  },
+  {
+    id: 'khach', ten: 'Khách', icon: AddressBook, vai: 'chinh', hien: tenKhach,
+    bang: { kieu: 'thuong', chinh: false, rongToiDa: 400 },
+    ds: { rong: 'minmax(0,2fr)', dienThoai: 'tren', gop: ['ma', 'khach'] },
+    loc: { kieu: 'chu', lay: (t) => t.customer_name },
   },
   {
     id: 'bh', ten: 'Bảo hành', icon: ShieldCheck, the: true,

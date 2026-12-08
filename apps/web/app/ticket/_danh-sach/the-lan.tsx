@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * Các lần lỗi = THẺ gập/mở (`TheGap`, CEO 27/11): đầu thẻ MỘT dòng căn giữa `Lần N · khách báo dd/MM · [trạng thái sửa
- * được]` + mũi tên; gập chỉ còn đầu thẻ (bỏ dòng tóm tắt). Trong thẻ: Khách báo +
+ * Các lần lỗi = THẺ gập/mở (`TheGap`, CEO 27/11): đầu thẻ MỘT dòng căn giữa `Lần N · khách báo dd/MM` + mũi tên (không chip
+ * trạng thái — CEO 07/12, trạng thái là của ticket); gập chỉ còn đầu thẻ (bỏ dòng tóm tắt). Trong thẻ: Khách báo +
  * Xử lý là ô chữ TRƠN gõ thẳng (như Mô tả bên Work — không nút "+ Ghi xử lý", không hộp), dưới Xử lý là "ai · lúc".
  * Thứ tự CŨ → MỚI, "+ Thêm lần lỗi" ngay DƯỚI thẻ cuối (CEO 27/11) → thẻ mới mở sẵn ở cuối, con trỏ ở ô Khách báo; lần
  * mới nhất mở sẵn.
@@ -13,9 +13,7 @@
 import { useState } from 'react'
 import { Plus } from '@phosphor-icons/react/ssr'
 import type { Lan } from '@/app/ticket/[code]/_prototype/chung'
-import type { TrangThaiLanMd } from '@/lib/loi/lanLoi'
 import { Button } from '@/components/ui/button'
-import { OSuaTrangThai, type MucTrangThai } from '@/components/ui/inline-edit'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Textarea } from '@/components/ui/textarea'
 import { TheGap } from '@/components/ui/the-gap'
@@ -29,7 +27,11 @@ const homNay = () => ngayVNHomNay()
 /** Ô gõ trong PropertyRow: đệm 6 trên/dưới = dòng chữ 20 nằm giữa hàng 32 như nhãn → chữ ô thẳng chữ nhãn. */
 const O_GO = 'py-1.5'
 
-/** `ds` cũ → mới. `nguoi` = người xử lý hiện dưới ô Xử lý. */
+/**
+ * `ds` cũ → mới. `nguoi` = người xử lý hiện dưới ô Xử lý.
+ * KHÔNG chip trạng thái từng lần (CEO 07/12 "các lần chỉ báo các hướng xử lý chứ vẫn chung 1 lỗi"): trạng thái là của TICKET,
+ * hiện ở thẻ/đầu chi tiết — như dòng thời gian MD (DongThoiGianLoi) vốn không có chip từng lần.
+ */
 export function DsTheLan({ ds: goc, nguoi }: { ds: LanThe[]; nguoi: string }) {
   const [moi, setMoi] = useState<LanThe[]>([])
   const ds = [...goc, ...moi]
@@ -43,7 +45,8 @@ export function DsTheLan({ ds: goc, nguoi }: { ds: LanThe[]; nguoi: string }) {
         <TheLan key={lan.so} lan={lan} nguoi={nguoi} moSan={i === ds.length - 1} vuaThem={moi.some((m) => m.so === lan.so)} />
       ))}
       <div className="border-none border-current">
-        <Button variant="ghost" size="sm" className="-ml-2.5" onClick={them}>
+        {/* Cùng khuôn nút "+ Ticket mới" ở thẻ Ticket gần đây (CEO 07/12 "nút vuông… giống ở ngoài"): viền, bo 8, cao 32. */}
+        <Button variant="outline" shape="rounded" size="xs" className="rounded-(--radius-md)" onClick={them}>
           <Plus aria-hidden="true" />
           Thêm lần lỗi
         </Button>
@@ -52,19 +55,9 @@ export function DsTheLan({ ds: goc, nguoi }: { ds: LanThe[]; nguoi: string }) {
   )
 }
 
-/** Trạng thái MỘT lần lỗi — chỉnh ở chip đầu thẻ (CEO 27/11 "trạng thái phải được chỉnh chứ"). */
-const TT_LAN: MucTrangThai[] = [
-  { gt: 'cho_xu_ly', nhan: 'Chờ xử lý', color: 'warning' },
-  { gt: 'dang_xu_ly', nhan: 'Đang xử lý', color: 'info' },
-  { gt: 'da_xu_ly', nhan: 'Đã xử lý', color: 'success' },
-  { gt: 'khong_loi', nhan: 'Không lỗi', color: 'secondary' },
-]
-
 function TheLan({ lan, nguoi, moSan, vuaThem }: { lan: LanThe; nguoi: string; moSan: boolean; vuaThem: boolean }) {
   const [khach, setKhach] = useState(lan.khach ?? '')
   const [xuLy, setXuLy] = useState(lan.xuLy ?? '')
-  // Không có trạng thái từ DB (ST) → suy từ có/không ghi xử lý như nhãn cũ.
-  const [tt, setTt] = useState<TrangThaiLanMd>(lan.xuLy ? 'da_xu_ly' : 'cho_xu_ly')
   const so = lan.so
   return (
     <TheGap
@@ -75,14 +68,6 @@ function TheLan({ lan, nguoi, moSan, vuaThem }: { lan: LanThe; nguoi: string; mo
           Lần {so}
           <span className="font-normal tabular-nums text-muted-foreground">· khách báo {ngayNgan(lan.ngay)}</span>
         </>
-      }
-      thaoTac={
-        <OSuaTrangThai
-          ma={`Lần ${so}`}
-          value={{ tt }}
-          muc={TT_LAN}
-          onLuu={async (v) => setTt(v.tt as TrangThaiLanMd)}
-        />
       }
     >
       {/* Dòng cách dòng ~40 (CEO 27/11, nhãn→nhãn): hàng 32 + khe 8; khách báo nhiều dòng thì khoảng trắng chữ→chữ = 20. */}

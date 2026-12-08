@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
 
@@ -108,15 +107,13 @@ test('MD không serial (Xem nhanh): Bắt đầu lần mới → themLanLoiMd kh
   expect((themLanLoiMd.mock.calls[0] as unknown[])[1]).not.toHaveProperty('serial')
 })
 
-test('ST (mặc định): thẻ cũ, đổi trạng thái / rời ô chỉ trên màn — không gọi lưu MD', async () => {
+test('ST (mặc định): thẻ cũ, rời ô chỉ trên màn — không gọi lưu MD; không chip trạng thái từng lần (CEO 07/12)', async () => {
   docLanLoi.mockResolvedValue({ md: false, ds: [] })
-  const user = userEvent.setup()
   mo()
   const o = await screen.findByRole('textbox', { name: 'Xử lý lần 1' })
   fireEvent.change(o, { target: { value: 'abc' } })
   fireEvent.blur(o)
-  await user.click(screen.getByRole('button', { name: 'Sửa trạng thái Lần 1' }))
-  await user.click(await screen.findByRole('menuitemradio', { name: 'Đang xử lý' }))
+  expect(screen.queryByRole('button', { name: 'Sửa trạng thái Lần 1' })).toBeNull()
   expect(suaLanLoiMd).not.toHaveBeenCalled()
   expect(themLanLoiMd).not.toHaveBeenCalled()
   expect(themMoc).not.toHaveBeenCalled()
