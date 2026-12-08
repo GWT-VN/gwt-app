@@ -239,6 +239,12 @@ describe("soanTuTra — nguồn của con số", () => {
       expect(r.chanTuGui).toEqual([]);
     }
   });
+  // Đo 2026-12-08 (chạy thật): model ghi câu mời SĐT làm căn cứ, chép lệch xưng hô → cả tin bị chuyển NV oan.
+  it("kiemCanCu: căn cứ là câu mời để lại SĐT (chép lệch) không chặn; khẳng định sai khác vẫn chặn", () => {
+    const moi = { y: "lời mời để lại SĐT ở cuối tin báo giá", trich: "Chị cần tư vấn thêm có thể để lại số điện thoại để chuyên gia liên hệ ạ" };
+    expect(kiemCanCu(`Dạ CTS20 có lõi RO ạ.\n\n${MOI_SDT}`, [moi], "nguồn không có câu mời", "")).toEqual([]);
+    expect(kiemCanCu("Dạ CTS20 có lõi RO ạ.", [moi, { y: "lõi", trich: "CTS20 dùng lõi UF" }], "CTS20 dùng lõi RO", "")).toEqual(["lõi"]);
+  });
   it("kiemCanCu: trích chữ (không số) từ lời dặn vẫn là căn cứ; trích mang số phải có trong nguonSo", () => {
     const he = "Khách hỏi mua ở đâu: mua trực tiếp với GWT qua Facebook. Ví dụ giá 22.950.000 đ.";
     expect(kiemCanCu("Dạ anh mua qua Facebook ạ.", [{ y: "kênh", trich: "mua trực tiếp với GWT qua Facebook" }], he, "")).toEqual([]);

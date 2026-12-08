@@ -192,7 +192,11 @@ function khopBoSot(p: string[], g: string[], toiDaSot = 4): boolean {
  * (33.957.500 đ…) và lời khách («giá 5.000.000 đúng không») không phải căn cứ cho số; riêng số hotline nơi gọi truyền vào thì qua.
  * Trả các ý không đạt (rỗng = đạt). Bot không đọc ảnh → trích "ảnh khách" không có trong nguồn, tự rớt.
  */
-export function kiemCanCu(traLoi: string, canCu: readonly CanCu[], nguon: string, nguonSo = nguon, hotline = ""): string[] {
+// Câu mời để lại SĐT (MOI_SDT) là câu cố định, không phải khẳng định sản phẩm: model hay ghi nó làm căn cứ rồi chép lệch xưng hô
+// → chặn oan (đo 2026-12-08). Bỏ các căn cứ đó trước khi kiểm; câu mời không có số nên không ảnh hưởng kiểm số.
+const LA_MOI_SDT = /để lại (?:sđt|số)/i;
+export function kiemCanCu(traLoi: string, canCuGoc: readonly CanCu[], nguon: string, nguonSo = nguon, hotline = ""): string[] {
+  const canCu = canCuGoc.filter((c) => !LA_MOI_SDT.test(c.trich.normalize("NFC")));
   const goc = chuanTrich(nguon);
   const gocSo = chuanTrich(nguonSo);
   const chu = new Map([[goc, tachChu(goc)], [gocSo, tachChu(gocSo)]]);
