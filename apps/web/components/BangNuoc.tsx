@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import type { DongNuoc, TabView } from '@/app/actions'
 import { TAB_NUOC, TRUONG_NUOC } from '@/app/nuoc/truong-nuoc'
+import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { ChiSoNuoc } from '@/components/ChiSoNuoc'
 import type { CotDanhSach } from '@/components/ui/list-view'
@@ -68,6 +69,7 @@ export function BangNuoc({
       cot={COT}
       cotDs={COT_DS}
       hrefDong={(r) => (r.customer_id ? `/khach/${r.customer_id}` : null)}
+      xemNhanh={{ tab: (r) => xemKhach(r.customer_id) }}
       // Lượt đo không có trang riêng, không có mã — chi tiết là hồ sơ khách.
       tenMo="Mở hồ sơ khách"
       tong={tong}

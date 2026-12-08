@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import type { DongSoatKenh, Kenh, TabView } from '@/app/actions'
 import { TAB_KENH } from '@/app/khach/kenh/truong-kenh'
+import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { SuaKenhNhanh } from '@/components/SuaKenhNhanh'
 import type { CotDanhSach } from '@/components/ui/list-view'
@@ -63,6 +64,7 @@ export function BangSoatKenh({
       cot={cot}
       cotDs={cotDs}
       hrefDong={href}
+      xemNhanh={{ tab: (r) => xemKhach(r.id) }}
       maDong={(r) => r.ma_kh}
       tenMa="mã KH"
       tong={tong}

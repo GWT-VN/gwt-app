@@ -97,7 +97,7 @@ export function BangDanhSachF<T>({
    * cột chính, thuộc tính = các cột còn lại theo thứ tự đang xem, ⤢ = `hrefDong`. `boQua` = cột đã ở nhãn (vd cột mã);
    * `tab` = nội dung liên quan của bản ghi. `false` = màn không có panel.
    */
-  xemNhanh?: { boQua?: string[]; tab?: (r: T) => { macDinh: string; ds: TabXemNhanh[] } } | false
+  xemNhanh?: { boQua?: string[]; tab?: (r: T) => { macDinh: string; ds: TabXemNhanh[] } | undefined } | false
   /** Thao tác GHI của màn ở cuối menu chuột phải (vd Duyệt · Từ chối · Xoá) — `ContextMenuItem`; null = dòng không có. */
   menuThem?: (r: T) => ReactNode
 }) {

@@ -138,3 +138,39 @@ export const tabXemNhanhKhach = (id: string): TabXemNhanh[] => [
   { gt: 'don-hang', nhan: 'Đơn hàng', icon: <Receipt aria-hidden="true" />, noiDung: <TabDon key={id} id={id} /> },
   { gt: 'insight', nhan: 'Insight', icon: <ChartPieSlice aria-hidden="true" />, noiDung: <TabInsight key={id} id={id} /> },
 ]
+
+/** Trang chi tiết một máy = khối máy trong hồ sơ khách (CEO 08/12 "máy đi theo phần KH"): tab Máy & ticket chọn sẵn máy. */
+export const duongMayTrongKhach = (khachId: string, serial: string) =>
+  `/khach/${encodeURIComponent(khachId)}?tab=ticket&may=${encodeURIComponent(serial)}`
+
+/**
+ * Nội dung chi tiết của panel Xem nhanh một MÁY (bảng Máy đã lắp, Lịch thay lõi): đúng khối máy của hồ sơ khách — thẻ máy +
+ * thao tác · ticket của máy · thẻ từng lõi (CEO 08/12 "áp hết": panel chứa đủ trang chi tiết). Máy chưa gắn khách → null.
+ */
+export function XemNhanhMay({ khachId, serial }: { khachId: string | null; serial: string }) {
+  const moTicket = useMoTicket(khachId ?? '')
+  if (!khachId) return null
+  return (
+    <TheoHoSo key={`${khachId}:${serial}`} id={khachId}>
+      {(hs) => (
+        <MayVaTicket
+          khachId={hs.khach.id}
+          tickets={hs.tickets}
+          dongLoi={hs.dongLoi ?? []}
+          may={hs.may}
+          baoTri={hs.baoTri}
+          loi={hs.chanDung?.loi ?? null}
+          ticketMo={null}
+          moTicket={moTicket}
+          sua={hs.suaTicket ?? null}
+          quyenMay={hs.quyenMay ?? null}
+          chiMay={serial}
+        />
+      )}
+    </TheoHoSo>
+  )
+}
+
+/** `xemNhanh.tab` của bảng có dòng = một khách (⤢ về /khach/[id]): đủ tab trang khách; dòng chưa gắn khách → chỉ thuộc tính. */
+export const xemKhach = (khachId: string | null | undefined) =>
+  khachId ? { macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(khachId) } : undefined

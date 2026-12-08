@@ -11,6 +11,11 @@ import { BangLoi } from './BangLoi'
 const { push, replace, sp } = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), sp: { v: new URLSearchParams({ q: 'an', tt: 'QUÁ HẠN', trang: '2' }).toString() },
 }))
+// Panel máy đọc hồ sơ khách (server action) — test bảng chỉ cần đường dẫn.
+vi.mock('@/components/khach/TabXemNhanhKhach', () => ({
+  XemNhanhMay: () => null,
+  duongMayTrongKhach: (k: string, s: string) => `/khach/${k}?tab=ticket&may=${s}`,
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => '/loi',
@@ -54,7 +59,7 @@ test('Lịch thay lõi dùng khuôn Ticket F: tìm ở đầu, tab tình trạng
   expect(screen.getByText('Đây KHÔNG phải danh sách gọi bán.')).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Lịch thay lõi' })
   expect(within(table).getByRole('columnheader', { name: /Khách/ }).hasAttribute('data-ghim')).toBe(true)
-  expect(within(table).getByRole('link', { name: 'SN-1' }).getAttribute('href')).toBe('/may/SN-1')
+  expect(within(table).getByRole('link', { name: 'SN-1' }).getAttribute('href')).toBe('/khach/k1?tab=ticket&may=SN-1')
   expect(within(table).getByText('Quá 26 ngày').closest('[data-color]')?.getAttribute('data-color')).toBe('danger')
   // Lọc Tình trạng (tt trên URL) hiện thành chip ở NHÃN CỘT với nhãn dễ đọc; không còn hàng chip dưới thanh công cụ.
   expect(within(table).getByRole('columnheader', { name: /Tình trạng là Quá hạn/ })).toBeTruthy()
@@ -86,7 +91,7 @@ test('chuột phải dòng lõi → Mở chi tiết máy / Sao chép serial / Sa
   expect(await screen.findByRole('menuitem', { name: 'Sao chép serial' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép đường dẫn' })).toBeTruthy()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mở chi tiết máy' }))
-  expect(push).toHaveBeenLastCalledWith('/may/SN-1')
+  expect(push).toHaveBeenLastCalledWith('/khach/k1?tab=ticket&may=SN-1')
 })
 test('cột ngày "Đến hạn" lọc ở nhãn cột: đang lọc → chip; bấm tiêu đề mở pop lọc có chân "Định dạng ngày"', async () => {
   const user = userEvent.setup()

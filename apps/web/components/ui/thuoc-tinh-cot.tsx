@@ -163,6 +163,8 @@ export type BanXemNhanh = {
   boQua?: readonly string[]
   moTrang?: string
   tab?: { macDinh: string; ds: TabXemNhanh[] }
+  /** Không tab: nội dung chi tiết dưới thuộc tính (vd máy = khối máy của hồ sơ khách — CEO 08/12 "panel chứa đủ trang chi tiết"). */
+  duoi?: ReactNode
 }
 
 /**
@@ -205,7 +207,7 @@ export function KhungXemNhanh<T>({
           // (link cũ, vd `may` trước khi panel khách theo tab trang khách 08/12) → tab mặc định, không để panel trống.
           ...(b.tab
             ? { thuocTinh: thuoc, tab: { value: b.tab.ds.some((t) => t.gt === xn.tab) ? xn.tab! : b.tab.macDinh, onDoi: xn.doiTab, ds: b.tab.ds } }
-            : { noiDung: thuoc }),
+            : { noiDung: b.duoi ? <div className="flex flex-col gap-4 border-none border-current">{thuoc}{b.duoi}</div> : thuoc }),
           thaoTac: <TuyChinhCot cot={cot} thuTu={cotBang.thuTu} an={cotBang.an} quanLyCot={quanLyCotTu(cot, cotBang)} />,
           moTrang: b.moTrang,
         }

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { kichHoatNhanh, type BHChoKichHoat, type TabView } from '@/app/actions'
 import type { MayChoSerial } from '@/app/may/chua-serial-actions'
 import { TAB_BH } from '@/app/bh-cho-kich-hoat/truong-bh'
+import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { SerialPicker } from '@/components/SerialPicker'
 import { Badge } from '@/components/ui/badge'
@@ -162,6 +163,7 @@ export function BHChoKichHoatList({ items, gioiHan, ...chung }: ChungBH & { item
       cot={cot}
       // Dòng chờ không có trang riêng — chi tiết là hồ sơ khách (dòng chưa có hồ sơ CSKH: không có mục mở).
       hrefDong={(r) => (r.customer_id ? `/khach/${r.customer_id}` : null)}
+      xemNhanh={{ tab: (r) => xemKhach(r.customer_id) }}
       tenMo="Mở hồ sơ khách"
       maDong={(r) => r.serial ?? r.ma_don}
       tenMa="serial / mã đơn"

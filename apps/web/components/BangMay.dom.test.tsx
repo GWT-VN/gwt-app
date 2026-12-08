@@ -10,6 +10,11 @@ import { ListView } from '@/components/ui/list-view'
 import { BangMay, COT_DS_MAY, COT_MAY, SO_MAY } from './BangMay'
 
 const { push, replace, sp } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), sp: { v: 'q=an&bh=chua_kich_hoat&trang=2' } }))
+// Panel máy đọc hồ sơ khách (server action) — test bảng chỉ cần đường dẫn.
+vi.mock('@/components/khach/TabXemNhanhKhach', () => ({
+  XemNhanhMay: () => null,
+  duongMayTrongKhach: (k: string, s: string) => `/khach/${k}?tab=ticket&may=${s}`,
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => '/',
@@ -56,11 +61,11 @@ test('Máy dùng khuôn Ticket F: tìm ở đầu, hàng tab, ⚙, cột Máy (c
   // CEO 30/11: cột chính (đầu, ghim) = Mã máy; Serial là cột phụ.
   expect(within(table).getByRole('columnheader', { name: /^Máy/ }).hasAttribute('data-ghim')).toBe(true)
   expect(within(table).getByRole('columnheader', { name: /Serial/ }).hasAttribute('data-ghim')).toBe(false)
-  expect(within(table).getByRole('link', { name: 'SN-MAU-1' }).getAttribute('href')).toBe('/may/SN-MAU-1')
+  expect(within(table).getByRole('link', { name: 'SN-MAU-1' }).getAttribute('href')).toBe('/khach/k1?tab=ticket&may=SN-MAU-1')
   // Cột chính Mã máy: chỉ mã ngắn ("Máy lọc GE GN610" → "GN610", tên đủ ở title), bấm mở máy; ô chính 14 foreground,
   // ô Serial + Khách là ô phụ (13 muted) — CEO 30/11.
   const oMay = within(table).getByRole('link', { name: 'GN610' })
-  expect(oMay.getAttribute('href')).toBe('/may/SN-MAU-1')
+  expect(oMay.getAttribute('href')).toBe('/khach/k1?tab=ticket&may=SN-MAU-1')
   const tdMay = oMay.closest('td')!
   expect(tdMay.getAttribute('data-vai')).toBe('chinh')
   expect(oMay.getAttribute('title')).toBe('Máy lọc GE GN610')
@@ -120,7 +125,7 @@ test('chuột phải dòng máy → Mở chi tiết / Sao chép serial / Sao ch�
   expect(await screen.findByRole('menuitem', { name: 'Sao chép serial' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép đường dẫn' })).toBeTruthy()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mở chi tiết' }))
-  expect(push).toHaveBeenLastCalledWith('/may/SN-MAU-1')
+  expect(push).toHaveBeenLastCalledWith('/khach/k1?tab=ticket&may=SN-MAU-1')
 })
 test('cột ngày "Ngày lắp" lọc ở nhãn cột: đang lọc → chip; bấm tiêu đề mở pop lọc có chân "Định dạng ngày"', async () => {
   const user = userEvent.setup()

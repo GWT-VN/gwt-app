@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation'
 import { datTrangThaiLichKT, xoaLichKyThuat, type LichKyThuatRow, type TabView } from '@/app/actions'
 import { MAU_TT_LICH, NHAN_TT_LICH, TAB_LICH_KT, TRUONG_LICH_KT } from '@/app/ky-thuat/lich/truong-lich-kt'
 import { useDaChon } from '@/bang'
+import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -234,7 +235,11 @@ export function LichKyThuatList({
       ghiChuLoc={ghiChuLoc}
       thanhDaChon={thanhDaChon}
       xemNhanh={{
-        tab: (r) => ({ macDinh: 'viec', ds: [{ gt: 'viec', nhan: `Việc (${r.viec.length})`, noiDung: <ViecChuyen r={r} /> }] }),
+        // Việc của chuyến + đủ tab trang khách (⤢ về /khach/[id] — CEO 08/12 "panel chứa đủ trang chi tiết").
+        tab: (r) => ({
+          macDinh: 'viec',
+          ds: [{ gt: 'viec', nhan: `Việc (${r.viec.length})`, noiDung: <ViecChuyen r={r} /> }, ...(r.customer_id ? tabXemNhanhKhach(r.customer_id) : [])],
+        }),
       }}
       rong={{ tieuDe: 'Chưa có chuyến nào trong khoảng này', moTa: 'Gán chuyến mới ở nút Gán lịch kỹ thuật.' }}
       rongLoc={{ tieuDe: 'Không có chuyến nào khớp bộ lọc', moTa: 'Thử đổi từ khoá, khoảng ngày hoặc bỏ bớt bộ lọc.' }}

@@ -25,6 +25,7 @@ import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khun
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
+import { duongMayTrongKhach, XemNhanhMay } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { maMayNgan } from '@/lib/may/ten-ngan'
@@ -56,7 +57,8 @@ const THEO_ID = new Map(COT.map((cot) => [cot.id, cot]))
 /** Cột bảng → trường lọc (TRUONG_LOI): bấm tiêu đề mở thẳng pop lọc (khuôn F; pop có chân "Định dạng ngày" cho cột ngày). */
 const LOC_COT: Record<string, string> = { tinh_trang: 'tt', han_som: 'han' }
 
-const duongDanMay = (r: CoreDue) => `/may/${encodeURIComponent(r.serial)}`
+// Chi tiết máy = khối máy trong hồ sơ khách (CEO 08/12 "máy đi theo phần KH"); máy chưa gắn khách → trang máy cũ.
+const duongDanMay = (r: CoreDue) => (r.customer_id ? duongMayTrongKhach(r.customer_id, r.serial) : `/may/${encodeURIComponent(r.serial)}`)
 
 /** Menu chuột phải một dòng lõi (bảng + ListView): chi tiết = trang máy của dòng. */
 function MenuLoi({ r, mo, xem }: { r: CoreDue; mo: (r: CoreDue) => void; xem: (r: CoreDue) => void }) {
@@ -226,6 +228,7 @@ export function BangLoi({
         o: (id) => O[id](r, cotBang.kieuNgay(id)).o,
         boQua: ['serial'],
         moTrang: duongDanMay(r),
+        duoi: <XemNhanhMay khachId={r.customer_id} serial={r.serial} />,
       })}
     >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}

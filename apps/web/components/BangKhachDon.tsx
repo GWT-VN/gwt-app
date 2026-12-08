@@ -5,6 +5,7 @@ import Link from 'next/link'
 import type { Customer, TabView } from '@/app/actions'
 import { TAB_KHACH_DON } from '@/app/khach/truong-khach-don'
 import type { SapXep } from '@/bang'
+import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Badge } from '@/components/ui/badge'
 import type { CotDanhSach } from '@/components/ui/list-view'
@@ -77,6 +78,7 @@ export function BangKhachDon({
       cot={COT}
       cotDs={COT_DS}
       hrefDong={href}
+      xemNhanh={{ tab: (c) => xemKhach(c.id) }}
       maDong={(c) => c.ma_kh}
       tenMa="mã KH"
       tong={tong}

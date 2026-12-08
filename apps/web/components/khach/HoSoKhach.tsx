@@ -594,6 +594,7 @@ export function MayVaTicket({
   sua,
   quyenMay,
   pillDau,
+  chiMay,
 }: {
   khachId: string
   tickets: Ticket[]
@@ -608,6 +609,8 @@ export function MayVaTicket({
   quyenMay: QuyenMay | null
   /** Pill chọn sẵn (`?may=<serial>`, bấm thẻ máy ở panel Xem nhanh khách — CEO 08/12). */
   pillDau?: string | null
+  /** Chỉ MỘT máy (serial), không hàng pill — panel Xem nhanh của bảng máy / lịch thay lõi (CEO 08/12 "áp hết"). */
+  chiMay?: string
 }) {
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, ticketMo)
   const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
@@ -622,6 +625,34 @@ export function MayVaTicket({
   const nhanPill = (n: NhomMay<Ticket>) =>
     nhom.filter((x) => maNgan(x) === maNgan(n)).length > 1 && n.serial ? `${maNgan(n)} · ${n.serial.slice(-4)}` : maNgan(n)
 
+  // Một máy: lưới thẻ máy + lõi (như khi chọn pill), bỏ hàng pill. Bảo trì vẫn chia theo TẤT CẢ máy của khách.
+  const oMay = (n: NhomMay<Ticket>) => {
+    const m = n.serial ? theoSerial.get(n.serial) : undefined
+    return (
+      <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
+          <TheMay n={n} may={m} ticketMo={ticketMo} moTicket={moTicket} sua={sua} thao={quyenMay && { khachId, quyen: quyenMay }} />
+        </div>
+        {m && (
+          // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
+          <CotLoiMay
+            m={m}
+            loi={loi === null ? null : sapLoi(loi).filter((l) => l.serial === m.serial)}
+            baoTri={baoTriCuaMay(baoTri, m, may.length)}
+            thayLoi={!!quyenMay?.thayLoi}
+          />
+        )}
+      </div>
+    )
+  }
+  if (chiMay !== undefined) {
+    const n = nhom.find((x) => x.serial === chiMay)
+    return n ? (
+      <div className="@container min-w-0 border-none border-current">{oMay(n)}</div>
+    ) : (
+      <EmptyState size="sm" tieuDe="Không thấy máy trong hồ sơ khách" moTa="Mở trang khách để xem." />
+    )
+  }
   if (nhom.length === 0)
     return (
       <TheGap coDinh tieuDe="Máy" data-module="may-ticket">
@@ -640,27 +671,11 @@ export function MayVaTicket({
           </TabsTrigger>
         ))}
       </TabsList>
-      {nhom.map((n) => {
-        const m = n.serial ? theoSerial.get(n.serial) : undefined
-        return (
-          <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
-            <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
-                <TheMay n={n} may={m} ticketMo={ticketMo} moTicket={moTicket} sua={sua} thao={quyenMay && { khachId, quyen: quyenMay }} />
-              </div>
-              {m && (
-                // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
-                <CotLoiMay
-                  m={m}
-                  loi={loi === null ? null : sapLoi(loi).filter((l) => l.serial === m.serial)}
-                  baoTri={baoTriCuaMay(baoTri, m, may.length)}
-                  thayLoi={!!quyenMay?.thayLoi}
-                />
-              )}
-            </div>
-          </TabsContent>
-        )
-      })}
+      {nhom.map((n) => (
+        <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
+          {oMay(n)}
+        </TabsContent>
+      ))}
     </Tabs>
   )
 }

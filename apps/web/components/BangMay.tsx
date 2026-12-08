@@ -28,6 +28,7 @@ import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
 import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import { Khe } from '@/components/ui/khe'
+import { duongMayTrongKhach, XemNhanhMay } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 
@@ -83,7 +84,8 @@ const THEO_ID = new Map(COT.map((cot) => [cot.id, cot]))
 /** Cột bảng → trường lọc (TRUONG_MAY): bấm tiêu đề mở thẳng pop lọc (khuôn F; pop có chân "Định dạng ngày" cho cột ngày). */
 const LOC_COT: Record<string, string> = { product_name: 'sp', install_date: 'lap', warranty_full_end: 'bh' }
 
-const duongDanMay = (m: Machine) => `/may/${encodeURIComponent(m.serial)}`
+// Chi tiết máy = khối máy trong hồ sơ khách (CEO 08/12 "máy đi theo phần KH"); máy chưa gắn khách → trang máy cũ.
+const duongDanMay = (m: Machine) => (m.customer_id ? duongMayTrongKhach(m.customer_id, m.serial) : `/may/${encodeURIComponent(m.serial)}`)
 
 /** Menu chuột phải một máy (bảng + ListView). */
 function MenuMay({ m, mo, xem }: { m: Machine; mo: (m: Machine) => void; xem: (m: Machine) => void }) {
@@ -243,6 +245,7 @@ export function BangMay({
         o: (id) => (O[id]?.(m, cotBang.kieuNgay(id)) ?? { o: giaTri(truong(SO_MAY, id), m) }).o,
         boQua: ['serial'],
         moTrang: duongDanMay(m),
+        duoi: <XemNhanhMay khachId={m.customer_id} serial={m.serial} />,
       })}
     >
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
