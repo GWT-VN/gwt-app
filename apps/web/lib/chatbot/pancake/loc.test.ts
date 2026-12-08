@@ -88,7 +88,7 @@ describe("kênh bật nvNgoaiPancake (pageNgoai = id page)", () => {
   });
   it("tinKhachDangCho: nhân viên nhắn từ app sau tin khách → không còn chờ khi bật", () => {
     const ds = [m(5, PAGE_KHONG_ADMIN, "dạ em gửi giá"), m(3, KHACH, "giá bao nhiêu")];
-    expect(tinKhachDangCho(ds, PAGE)?.text).toBe("giá bao nhiêu");
+    expect(tinKhachDangCho(ds, PAGE)).toBeNull(); // từ 2026-12-08: tin page không admin có chữ cũng là đã trả lời, kể cả khi không bật
     expect(tinKhachDangCho(ds, PAGE, PAGE)).toBeNull();
     // Tin tự động có nội dung sau tin khách = bot cũ đã trả lời (2026-12-08: không chen vào).
     expect(tinKhachDangCho([m(5, BOTCAKE, "chào"), m(3, KHACH, "giá bao nhiêu")], PAGE, PAGE)).toBeNull();
@@ -261,10 +261,17 @@ describe("tinKhachDangCho", () => {
     expect(tinKhachDangCho([m(2, BOTCAKE, "Dạ"), m(1, HE_THONG, "", { attachments: [{ type: "system_message" }] })], PAGE)).toBeNull();
     expect(tinKhachDangCho([m(1, BOTCAKE, "Dạ")], PAGE)).toBeNull();
   });
-  it("page trả lời từ app Facebook (from.id = pageId, không admin_id) KHÔNG phải nhân viên: bỏ qua và gom khách (ưu tiên báo thừa)", () => {
-    expect(tinKhachDangCho([m(2, PAGE_KHONG_ADMIN, "Dạ"), m(1, KHACH, "hỏi")], PAGE)).toMatchObject({ text: "hỏi", luc: "2026-10-14T03:01:00Z" });
+  it("tin page không admin có chữ (trả lời tự động của quảng cáo, trả từ app Facebook) = đã trả lời, cắt khối (đo 2026-12-08: bot trả lời chồng)", () => {
+    expect(tinKhachDangCho([m(2, PAGE_KHONG_ADMIN, "Dạ máy CTD50 có giá ưu đãi 16.957.500đ"), m(1, KHACH, "Máy lọc nước GE có giá bao nhiêu?")], PAGE)).toBeNull();
     expect(tinKhachDangCho([m(3, KHACH, "giá?"), m(2, PAGE_KHONG_ADMIN, "Dạ"), m(1, KHACH, "alo")], PAGE))
-      .toMatchObject({ text: "alo\ngiá?", luc: "2026-10-14T03:03:00Z" });
+      .toMatchObject({ text: "giá?", luc: "2026-10-14T03:03:00Z" });
+  });
+  it("lời chào quảng cáo / dòng Meta không phải câu trả lời: không cắt khối dù đứng sau tin khách", () => {
+    for (const chao of [
+      "Cảm ơn anh/chị Hà đã quan tâm đến Máy lọc nước GE. Anh chị vui lòng để lại thông tin hoặc số điện thoại để được tư vấn",
+      "Hà Nguyễn đã trả lời một quảng cáo.", "Hà Nguyễn replied to an ad.", "Đã đặt giai đoạn của khách hàng tiềm năng thành Đủ tiêu chuẩn",
+      "Lead stage set to Qualified", "Hi Hà! We wanted to follow up. Do you have any questions?",
+    ]) expect(tinKhachDangCho([m(2, PAGE_KHONG_ADMIN, chao), m(1, KHACH, "giá?")], PAGE)).toMatchObject({ text: "giá?" });
   });
   it("tin khách rỗng (không chữ, không đính kèm) → { text: \"\", luc }; bên gọi lùi về snippet", () => {
     expect(tinKhachDangCho([m(1, KHACH, "<div></div>")], PAGE)).toMatchObject({ text: "", luc: "2026-10-14T03:01:00Z" });

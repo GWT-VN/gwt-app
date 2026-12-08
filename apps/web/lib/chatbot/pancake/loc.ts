@@ -38,6 +38,9 @@ export const laTinBot = (t: TinPancake): boolean => {
 };
 
 const TEP_HE_THONG = new Set(["system_message", "ad_click", "template"]);
+// Dòng page không admin mà KHÔNG phải trả lời khách (đo 2026-12-08 trên FB Lọc tổng): lời chào quảng cáo, "… đã trả lời một quảng cáo",
+// nhật ký giai đoạn khách tiềm năng, tin nhắc theo dõi của Meta.
+const KHONG_PHAI_TRA_LOI = /đã quan tâm đến|đã trả lời một quảng cáo|replied to an ad|giai đoạn của khách hàng tiềm năng|Lead stage|We wanted to follow up/iu;
 // Zalo cá nhân (đo 2026-10-20): dòng kết bạn tới như tin khách thường, mang tên / lời chào người lạ — không phải câu hỏi, lọt PII.
 // NV kết bạn trước (Zalo Care, đo 2026-10-28): "Bạn vừa gửi lời mời kết bạn tới SĐT: …" + "<tên> đã đồng ý kết bạn".
 const CHU_HE_THONG = /^(?:Bạn vừa kết bạn với|Bạn nhận được lời mời kết bạn|Bạn vừa gửi lời mời kết bạn)|đã đồng ý kết bạn\.?$/u;
@@ -93,6 +96,10 @@ export function tinKhachDangCho(tin: TinPancake[], pageId?: string, pageNgoai?: 
     // Bot cũ (Botcake, Pancake AI, tin tự động) đã trả lời các tin khách TRƯỚC nó — anh Dũng 2026-12-08: «không chen vào».
     // Tin hệ thống (template chào, ad_click) không tính là trả lời.
     if (laTuDong(t.from) && !laTinHeThong(t, pageNgoai)) break;
+    // Tin page không admin, không dấu, có chữ = đã trả lời (đo 2026-12-08: quảng cáo tự trả lời câu hỏi soạn sẵn 1–2 giây sau khách,
+    // bot không nhận ra → trả lời chồng). Lời chào quảng cáo / dòng của Meta không phải câu trả lời.
+    if (pageId && t.from?.id === pageId && !laTinHeThong(t, pageNgoai) && !laKhach(t.from, pageId)
+      && (t.message ?? t.original_message ?? "").replace(/<[^>]*>/g, "").trim() && !KHONG_PHAI_TRA_LOI.test(chuTin(t).normalize("NFC"))) break;
     if (!laTinHeThong(t, pageNgoai) && laKhach(t.from, pageId) && Date.parse(t.inserted_at) > moc) cuaKhach.push(t);
   }
   if (cuaKhach.length === 0) return null;
