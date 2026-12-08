@@ -26,7 +26,7 @@ import { kiemTraGop, moTaGop, type KhachGon, type KhachDayDu } from '@/lib/gopKh
 import type { PChon } from '@/lib/gopKhachChon'
 import { capNghiTrung, type CapNghiTrung } from '@/lib/nghiTrung'
 import { hoatDongCuoi, laMoi, sapTheoHoatDong } from '@/lib/ticketHoatDong'
-import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
+import { danhMucLoi, dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { locLoiHopLe, viTriDongCoSerial } from '@/lib/loi/dongMay'
 import { chuanMaLoi, MA_LOI } from '@/lib/loi/kiemDauVao'
 import { apLoc, docTatCa, type DieuKienLoc } from '@/bang/locTruong'
@@ -2521,7 +2521,17 @@ export async function searchTickets(
   const dsTT = md && (sapTT || dkTT?.giaTri.some((g) => !laNhomTT(g))) ? await docOptionTT() : undefined
   const ngTT: NguCanhTT | undefined = dsTT && dkTT ? { ds: dsTT } : undefined
   const orTruong = dieuKienOrTicket(tuyChon.locTruong ?? [], { toiId: tuyChon.toiId, tt: ngTT })
-  const dungViLoi = !!maLoi || !!dkLoi
+  // Ô tìm khớp cả TÊN LỖI (CEO 08/12 "search ko ra loại lỗi trong bảng"): tên lỗi nằm ở dòng máy, không phải cột của
+  // v_tickets → tra danh mục (tên + tên gọi khác, không dấu, chứa CẢ cụm gõ) ra mã, rồi lọc mảng loi_codes. Danh mục
+  // không đọc được → bỏ qua phần này, tìm như cũ.
+  const tuTim = boDau(q.trim())
+  const maLoiTim = tuTim
+    ? (await danhMucLoi().catch(() => []))
+        .filter((d) => [d.ten, ...(d.aliases ?? [])].some((x) => boDau(x ?? '').includes(tuTim)))
+        .map((d) => d.code)
+        .filter((m) => MA_LOI.test(m))
+    : []
+  const dungViLoi = !!maLoi || !!dkLoi || maLoiTim.length > 0
   // View v_tickets_loi chưa có / lỗi (migration chưa áp) → không vỡ trang: log server, trả rỗng cho bộ lọc này.
   const rongVi = (e: { message: string }) => {
     console.error('[searchTickets] lọc theo loại lỗi (v_tickets_loi) lỗi — trả rỗng', e.message)
@@ -2549,13 +2559,15 @@ export async function searchTickets(
       // ten_kd khớp theo ĐẦU TỪ như trang Máy (mauDauTu). Các cột còn lại giữ ilike:
       // mô tả là văn xuôi, người dùng gõ mẩu giữa câu là chuyện thường.
       // Cắt theo TỪ để gõ "an bình lỗi" khớp được ticket của "Nguyễn An" mô tả "máy lỗi".
-      for (const dk of dieuKienTungTu(
+      const tungTu = dieuKienTungTu(
         q,
         ['ten_kd'],
         ['ticket_code', 'source_serial', 'primary_phone', 'description', 'ticket_type']
-      )) {
-        truyVan = truyVan.or(dk)
-      }
+      )
+      // Khớp tên lỗi → (mọi từ khớp các cột như cũ) HOẶC (có dòng máy mang một mã lỗi khớp).
+      const coLoi = `loi_codes.ov."{${maLoiTim.join(',')}}"`
+      if (maLoiTim.length) truyVan = truyVan.or(tungTu.length ? `and(${tungTu.map((g) => `or(${g})`).join(',')}),${coLoi}` : coLoi)
+      else for (const dk of tungTu) truyVan = truyVan.or(dk)
     }
     if (state) truyVan = truyVan.eq('state', state)
     if (onlyKhan) truyVan = truyVan.eq('khan', true)

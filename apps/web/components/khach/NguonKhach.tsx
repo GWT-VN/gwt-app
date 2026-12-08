@@ -1,9 +1,13 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ganKenh, type Kenh } from '@/app/actions'
-import { OSuaChon } from '@/components/ui/inline-edit'
+import { ChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
+import { ComboboxPanel } from '@/components/ui/combobox'
+import { menuContent } from '@/components/ui/menu-styles'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { thongBao } from '@/components/ui/sonner'
 import { Globe, Handshake, Megaphone, Phone, Ruler, Storefront } from '@phosphor-icons/react/ssr'
 
 /**
@@ -50,6 +54,9 @@ const ICON: { khop: RegExp; I: typeof Globe }[] = [
   { khop: /giới thiệu/, I: Handshake },
 ]
 
+/** Tên nền tảng ngắn ("Facebook") khi `ten` là tên trang cụ thể; null = không nhận ra. */
+export const tenNenTang = (ten: string) => BRAND.find((x) => x.khop.test(ten.toLowerCase()))?.ten ?? null
+
 /** Logo / icon (16px) cho tên nguồn; null = không nhận ra. */
 export function logoNguon(ten: string): ReactNode {
   const t = ten.toLowerCase()
@@ -71,10 +78,11 @@ export function logoNguon(ten: string): ReactNode {
   return i ? <i.I aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : null
 }
 
-export function NguonKhach({ ten }: { ten: string }) {
+/** `logo`: tên nền tảng để chọn logo khi `ten` là tên trang cụ thể ("GWT Máy lọc nước HN" + logo Facebook). */
+export function NguonKhach({ ten, logo }: { ten: string; logo?: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 border-none border-current">
-      {logoNguon(ten)}
+      {logoNguon(logo ?? ten)}
       <span className="truncate">{ten}</span>
     </span>
   )
@@ -85,27 +93,45 @@ export type KenhKhach = { ds: Kenh[]; id: number | null; tuDong: boolean }
 export const tenKenh = (k: Pick<Kenh, 'channel_l1' | 'channel_l2'>) => [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ')
 
 /**
- * Ô Kênh bán hàng — dropdown sửa tại chỗ (CEO 30/11), DS `OSuaChon` (26 kênh > 10 → gõ để tìm, CHUAN-FILTER), mỗi mục có
- * logo. Mặc định TỰ NHẬN: kênh do máy / bot điền (`channel_tu_dong`, vd theo đơn đầu tiên bên Sales) hiện kèm "· tự nhận";
- * CSKH chọn tay → `ganKenh` lưu và gỡ cờ tự nhận. Danh mục kênh rỗng (thiếu quyền `he_thong.kenh`) → null, ô hiện "Chưa có".
+ * Chip Kênh bán hàng (hàng chip thuộc tính dưới tên khách — CEO 02/12 học Linear): bấm → pop `ComboboxPanel` của DS (26 kênh
+ * > 10 → gõ để tìm, CHUAN-FILTER), mỗi mục có logo. Kênh do máy / bot điền (`tuDong`) hiện kèm "· tự nhận"; chọn tay →
+ * `ganKenh` lưu + gỡ cờ tự nhận (lạc quan, lỗi → trả lại + báo). Danh mục rỗng (thiếu quyền `he_thong.kenh`) → không chip.
  */
-export function OKenhBan({ khachId, ma, k }: { khachId: string; ma: string; k: KenhKhach }) {
+export function ChipKenh({ khachId, ma, k }: { khachId: string; ma: string; k: KenhKhach }) {
   const router = useRouter()
+  const [mo, setMo] = useState(false)
+  const [id, setId] = useState(k.id)
   if (!k.ds.length) return null
   const options = k.ds.map((x) => ({ gt: String(x.id), nhan: tenKenh(x), anMa: true, icon: logoNguon(tenKenh(x)) ?? undefined }))
+  const dang = k.ds.find((x) => x.id === id)
   return (
-    <OSuaChon
-      ma={ma}
-      truong="Kênh bán hàng"
-      value={k.id == null ? null : String(k.id)}
-      options={options}
-      chuaGiao="Chưa có"
-      hienNhan={k.tuDong ? (n) => `${n} · tự nhận` : undefined}
-      onLuu={async (v) => {
-        const r = await ganKenh(khachId, v ? Number(v) : null)
-        if (!r.ok) throw new Error(r.error)
-        router.refresh()
-      }}
-    />
+    <Popover open={mo} onOpenChange={setMo}>
+      <PopoverTrigger asChild>
+        <ChipThuocTinh
+          icon={(dang && logoNguon(tenKenh(dang))) ?? <Storefront aria-hidden="true" />}
+          nhan="Kênh bán hàng"
+          giaTri={dang && `${tenKenh(dang)}${k.tuDong && id === k.id ? ' · tự nhận' : ''}`}
+        />
+      </PopoverTrigger>
+      <PopoverContent aria-label="Chọn kênh bán hàng" align="start" collisionPadding={16} className={`${menuContent} w-auto min-w-[240px]`}>
+        <ComboboxPanel
+          value={id == null ? null : String(id)}
+          options={options}
+          searchPlaceholder="Gõ tên kênh…"
+          onSelect={async (m) => {
+            setMo(false)
+            const cu = id
+            setId(Number(m.gt))
+            const r = await ganKenh(khachId, Number(m.gt))
+            if (!r.ok) {
+              setId(cu)
+              thongBao.loi(`${ma}: chưa lưu được kênh bán hàng — ${r.error}`)
+              return
+            }
+            router.refresh()
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   )
 }

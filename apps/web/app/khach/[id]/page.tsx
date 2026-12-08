@@ -1,13 +1,11 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { HoSoKhach } from '@/components/khach/HoSoKhach'
+import { hoSoDemo, hoSoThat, ngayIso } from '@/lib/khach/ho-so'
 import { ChiTietTicket } from '@/components/ticket/ChiTietTicket'
 import { canhBaoTuQuery } from '@/lib/loi/canhBao'
-import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/app/ticket/_prototype/demo'
 import { notFound } from 'next/navigation'
-import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { dongLoiCuaTicket, gomTicketTheoMay } from '@/lib/khach/thong-ke-loi'
-import { GIOI_HAN } from '@/lib/loi/kiemDauVao'
 import { getCustomer, ticketsOfCustomer, machinesOfCustomer, kenhChon, baoTriCuaKhach, diaChiCuaKhach } from '@/app/actions'
 import { DiaChiKhachList } from '@/components/DiaChiKhachList'
 import { NuocCuaKhach } from '@/components/NuocCuaKhach'
@@ -18,10 +16,66 @@ import { KhachTabs } from '@/components/KhachTabs'
 import { TicketList } from '@/components/TicketList'
 import { WarrantyBadge, vnDate } from '@/components/Badge'
 import { NutQuayLai } from '@/components/NutQuayLai'
+import { chanDungThem } from './chan-dung-doc'
+import { chiTietDonCuaKhach, donHangCuaKhach } from './don-hang-doc'
+import { gomDon, tomTatDon } from '@/components/khach/don-hang'
+import type { DonChiTiet, DonLine } from '@/app/sales/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
+import { cskhNguon } from '@/lib/cskh/nguon'
+import { docAnToan } from '@/lib/loi/anToan'
+import type { SuaTicketKhach } from '@/components/khach/HoSoKhach'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { PageHeader } from '@/components/ui/page-header'
+
+/**
+ * Sửa nhanh TRẠNG THÁI ở thẻ Ticket gần đây (CEO 04/12 "chỉ cho chỉnh trạng thái"): như trang /ticket — quyền cs.ticket.tao_sua,
+ * option trạng thái kiểu Notion khi CSKH_NGUON=md (đọc lỗi → 3 trạng thái cũ). Không quyền → null (chip chỉ đọc).
+ */
+async function suaTicketKhach(): Promise<SuaTicketKhach | null> {
+  const [{ sua }, tt] = await Promise.all([
+    hoiQuyen({ sua: ['cs.ticket.tao_sua', 'NHANVIEN'] }),
+    cskhNguon() === 'md'
+      ? docAnToan('dsTrangThai', () => dsTrangThai().then((ds) => ({ ds })), undefined).then((r) => r.data)
+      : Promise.resolve(undefined),
+  ])
+  return sua ? { ttDs: tt?.ds } : null
+}
+
+/**
+ * Đơn MẪU của khách demo (tab Đơn hàng, chỉ trong bộ nhớ) — đúng hồ sơ Sales mẫu của tab Insight: 3 đơn bán + 1 đơn tặng
+ * (`customers.total_orders` không tính đơn tặng), đơn đầu −425 ngày, gần nhất −5 ngày; máy khớp máy demo (GN610 · GN620 · CTS10).
+ */
+function donDemo(): DonChiTiet[] {
+  const dong = (ma: string, ten: string, sl: number, gia: number | null, them: Partial<DonLine> = {}): DonLine => ({
+    key: `${ma}-${ten}`, product_name: ten, internal_code: ma, category_l1: null, category_l2: null, quantity: sl,
+    unit_price_vat: gia, amount_vat: gia == null ? null : gia * sl, unit_price_net: null, amount_net: null, vat_pct: 0.08, vat_loai: 'VAT',
+    gia_niem_yet: null, khuyen_mai: null, is_gift: false, note: null, ...them,
+  })
+  const don = (ma: string, lech: number, tab: string, lines: DonLine[], them: Partial<DonChiTiet> = {}): DonChiTiet => {
+    const tong = lines.reduce((s, l) => s + (l.amount_vat ?? 0), 0)
+    return {
+      order_code: ma, order_date: ngayIso(lech).slice(0, 10), source_tab: tab, customer_code: 'KA-0042', customer_name: 'Nguyễn Văn An',
+      province: 'Hà Nội', address: null, channel: null, channel_detail: null, fulfillment_status: null, payment_status: null, payment_method: null,
+      partner_order_code: null, shipping_code: null, install_date: null, total_vat: tong, total_net: Math.round(tong / 1.08),
+      total_vat_tien: tong - Math.round(tong / 1.08), note: null, created_by: null, is_app: false, theo_sheet: false, lines, oSheet: null, ...them,
+    }
+  }
+  return [
+    don('DEMO-D1', -425, 'DON_POU', [dong('GPUN-GN610', 'Máy lọc nước GE GN610', 1, 12_900_000, { khuyen_mai: 600_000 }), dong('LOI-GN610-N1', 'Bộ lõi thay năm đầu GN610', 1, 1_200_000)], {
+      channel: 'Online', channel_detail: 'Facebook', created_by: 'Trần Thị Lan', fulfillment_status: 'Hoàn thành', payment_status: 'Đã thu đủ', note: 'Lắp kèm vòi cổ ngỗng, bếp tầng 1.',
+    }),
+    don('DEMO-T1', -420, 'DON_TANG', [dong('GE-BINH-DB', 'Bình lọc nước để bàn GE', 1, null, { is_gift: true, vat_pct: null, vat_loai: null })], { created_by: 'Trần Thị Lan' }),
+    don('DEMO-D2', -200, 'DON_POE', [dong('GPUN-GN620', 'Máy lọc nước GE GN620', 1, 18_500_000)], {
+      channel: 'Đại lý', channel_detail: 'NPP Long Biên', created_by: 'Trần Thị Lan', fulfillment_status: 'Hoàn thành', payment_status: 'Đã thu đủ',
+    }),
+    don('DEMO-D3', -5, 'DON_POU', [dong('GPUN-CTS10W', 'Máy lọc nước GE CTS10 (màu trắng)', 1, 9_900_000), dong('LOI-PP-5', 'Lõi PP 5µm', 1, 0, { is_gift: true })], {
+      channel: 'Online', channel_detail: 'Zalo', created_by: 'Phạm Minh Đức', fulfillment_status: 'Chờ lắp', payment_status: 'Đã cọc',
+      oSheet: { qua_tang: 'CTKM tháng 11: tặng 1 lõi PP thay thế' }, is_app: true,
+    }),
+  ]
+}
 
 /**
  * /khach/[id] = HỒ SƠ KHÁCH v2 (2 cột, 3 tab cố định `?tab=` ticket / thong-tin / bao-tri — CEO 27/11). Màn cũ (tab Máy/Ticket/Bảo trì/Sửa thông tin)
@@ -38,45 +92,74 @@ export default async function CustomerPage({
   const sp = await searchParams
   if (sp.cu === '1') return <TrangKhachCu id={id} />
   if (process.env.NODE_ENV !== 'production' && id.startsWith('DEMO-KH-')) {
-    const tickets = TICKET_DEMO.filter((t) => t.customer_id === id)
-    if (!tickets.length) notFound()
-    const t = tickets[0]
-    const may = MAY_KHACH_DEMO[id] ?? []
+    // Hồ sơ demo đọc CHUNG đường với Xem nhanh ticket (lib/khach/ho-so.ts) — một nguồn.
+    const h = hoSoDemo(id)
+    if (!h) notFound()
+    const { may, tickets } = h
     const tenMay = (s: string) => may.find((m) => m.serial === s)?.product_name ?? null
+    const DON_DEMO = donDemo()
+    const dsDemo = gomDon(
+      DON_DEMO.flatMap((d) => d.lines.map((l) => ({ order_code: d.order_code, order_date: d.order_date, source_tab: d.source_tab, is_gift: l.is_gift, product_name: l.product_name }))),
+      DON_DEMO.flatMap((d) => d.lines.map((l) => ({ order_code: d.order_code, amount_vat: l.amount_vat, fulfillment_status: d.fulfillment_status }))),
+    )
     return (
       <ManV2>
         <Suspense>
           <HoSoKhach
             demo
-            khach={{ id, ten: t.customer_name ?? id, sdt: t.primary_phone, tinh: t.province, diaChi: null, nguon: 'Demo', maKh: id, maSales: null, phuTrach: null }}
+            suaTicket={await suaTicketKhach()}
+            khach={h.khach}
             may={may}
             tickets={tickets}
             dongLoi={tickets.flatMap((x) => dongLoiCuaTicket(x, x.dong_may ?? [], tenMay))}
-            baoTri={[]}
+            baoTri={h.baoTri}
+            ghiChu={h.ghiChu}
+            ghiChuTicket={h.ghiChuTicket}
+            lienHe={h.lienHe}
+            diaChiPhu={h.diaChiPhu}
+            thongTinKhac={h.thongTinKhac}
+            // Tab Insight: lõi lọc (dạng dòng v_core_forecast) + hồ sơ Sales MẪU của chính các máy demo trên.
+            chanDung={{
+              loi: may.slice(0, 1).flatMap((m) => [
+                { ...m, filter_code: 'L1', filter_name: 'Lõi PP 5µm', han_som: ngayIso(-12).slice(0, 10), han_muon: ngayIso(-12).slice(0, 10), tinh_trang: 'QUÁ HẠN' },
+                { ...m, filter_code: 'L4', filter_name: 'Màng RO', han_som: ngayIso(20).slice(0, 10), han_muon: ngayIso(50).slice(0, 10), tinh_trang: 'sắp đến hạn (≤30 ngày)' },
+                { ...m, filter_code: 'L5', filter_name: 'Lõi T33', han_som: ngayIso(160).slice(0, 10), han_muon: ngayIso(190).slice(0, 10), tinh_trang: 'còn hạn' },
+              ]),
+              // Mua hàng = tóm tắt của chính các đơn demo (tab Đơn hàng) → hai tab không lệch nhau: 3 đơn + 1 đơn tặng, đầu −425, cuối −5.
+              sales: tomTatDon(dsDemo),
+              taoLuc: ngayIso(-430),
+            }}
+            donHang={{ kieu: 'co', ds: dsDemo }}
+            donMo={DON_DEMO.find((d) => d.order_code === sp.don) ?? null}
           />
         </Suspense>
       </ManV2>
     )
   }
-  const { customer, contacts } = await getCustomer(id)
-  if (!customer) notFound()
-  const [tickets, machines, baoTri, diaChi, kenh] = await Promise.all([
-    ticketsOfCustomer(id), machinesOfCustomer(id), baoTriCuaKhach(id), diaChiCuaKhach(id),
+  // Hồ sơ đọc CHUNG đường với Xem nhanh ticket (lib/khach/ho-so.ts) — một nguồn cho trang khách và các tab ticket.
+  const h = await hoSoThat(id)
+  if (!h) notFound()
+  const { khach, may: machines, tickets, dongTheoMa } = h
+  const [kenh, chanDung, donHang, suaTicket] = await Promise.all([
     // Kênh cần quyền he_thong.kenh — thiếu quyền thì Kênh hiện "Chưa có", không hỏng cả hồ sơ.
     kenhChon().catch(() => []),
+    // Tab Insight: lõi lọc + đơn Sales (mỗi nguồn hỏng → null, ô hiện câu trống).
+    chanDungThem(id, khach.maSales, h.taoLuc),
+    // Tab Đơn hàng: đơn Sales theo mã khách Sales (cổng khu Sales; chưa mã / thiếu quyền / lỗi → trạng thái rỗng của tab).
+    donHangCuaKhach(khach.maSales),
+    suaTicketKhach(),
   ])
-  // ponytail: tra tối đa GIOI_HAN.soMaTicket (200) ticket mới nhất — khách vượt mức thì Máy & lỗi đếm thiếu ticket cũ.
-  // Dòng máy cần cs.ticket.xem — vai chỉ có cs.khach.xem thì Máy & lỗi rỗng, không hỏng cả hồ sơ (như kenhChon).
-  const dongTheoMa = tickets.length
-    ? await dongMayTheoTickets(tickets.slice(0, GIOI_HAN.soMaTicket).map((t) => t.ticket_code)).catch(() => ({}) as Record<string, never>)
-    : {}
+  // Đơn đang mở ở tab Đơn hàng (`?don=`, chỉ đơn của chính khách này) — như `?ticket=`: URL đổi → dựng chi tiết.
+  const donMo = await chiTietDonCuaKhach(sp.don, donHang)
   const tenMay = (s: string) => machines.find((m) => m.serial === s)?.product_name ?? null
   const dongLoi = tickets.flatMap((t) => dongLoiCuaTicket(t, dongTheoMa[t.ticket_code] ?? [], tenMay))
   // Ticket đang mở ở tab Ticket (CEO 30/11: chi tiết ticket nằm TRONG trang KH): `?ticket=` của khách này; tab Ticket mà chưa
   // chọn → ticket mặc định như HoSoKhach (thẻ máy đầu có ticket, ticket mới nhất). Chỉ dựng khi cần — tab khác không tốn truy vấn.
+  // M5 "Máy & ticket" là bản MẶC ĐỊNH (CEO 07/12 "cập nhật máy & ticket mặc định"); `?variant=` khác = phương án cũ.
+  const variant = sp.variant ?? 'gop-may'
   const maXem = sp.ticket && tickets.some((t) => t.ticket_code === sp.ticket)
     ? sp.ticket
-    : sp.tab === 'ticket' && sp.ticket === undefined && sp.variant !== 'vao' && sp.variant !== 'ben' && sp.variant !== 'tom-tat' ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
+    : sp.tab === 'ticket' && sp.ticket === undefined && variant !== 'vao' && variant !== 'ben' && variant !== 'tom-tat' && variant !== 'gop-may' ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
   // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `?variant=` đổi cách hiện chi tiết ticket.
   const BO = { tab: 'tab', ben: 'tab', 'tom-tat': 'tab', 'hop-thu': 'thuoc-tinh', 'cot-phai': 'chinh', dong: 'dong', 'toi-gian': 'toi-gian', 'moi-nhat': 'moi-nhat', 'viec-tiep': 'viec-tiep', 'van-ban': 'van-ban' } as const
   const bo = sp.variant && sp.variant in BO ? BO[sp.variant as keyof typeof BO] : undefined
@@ -85,27 +168,23 @@ export default async function CustomerPage({
       <Suspense>
         <HoSoKhach
           demo={false}
-          khach={{
-            id: customer.id,
-            ten: customer.full_name,
-            sdt: customer.primary_phone,
-            tinh: customer.province,
-            diaChi: customer.address,
-            nguon: customer.source,
-            maKh: customer.ma_kh ?? null,
-            maSales: customer.customer_code ?? null,
-            // ST chưa có "phụ trách" ở mức khách → để trống (đợt sau nối nguồn).
-            phuTrach: null,
-          }}
+          suaTicket={suaTicket}
+          khach={khach}
           may={machines}
+          // Dòng máy gắn vào ticket ĐÚNG như danh sách /ticket (lib/loi/anToan) → thẻ ticket đọc cùng trường với bảng (CEO 03/12).
           tickets={tickets}
           dongLoi={dongLoi}
           chiTietPhu={maXem && sp.variant === 'cot-phai' ? <ChiTietTicket ma={maXem} trongKhach bo="phu" /> : null}
           chiTiet={maXem ? { ma: maXem, node: <ChiTietTicket ma={maXem} canhBao={canhBaoTuQuery(sp.canhBao)} trongKhach bo={bo} /> } : null}
-          lienHe={contacts.map((c) => ({ id: c.id, sdt: c.phone, ten: c.contact_name, vaiTro: c.role, chinh: c.is_primary }))}
-          diaChiPhu={diaChi.map((d) => ({ id: d.id, diaChi: d.dia_chi, loai: d.loai, tinh: d.tinh }))}
-          kenh={{ ds: kenh, id: customer.channel_id ?? null, tuDong: !!customer.channel_tu_dong }}
-          baoTri={baoTri.map((v) => ({ id: v.visit_id, lan: v.lan_thu, ngay: v.due_date, xong: v.completed_at, boMay: v.bo_may }))}
+          lienHe={h.lienHe}
+          diaChiPhu={h.diaChiPhu}
+          thongTinKhac={h.thongTinKhac}
+          ghiChuTicket={h.ghiChuTicket}
+          chanDung={chanDung}
+          donHang={donHang}
+          donMo={donMo}
+          kenh={{ ds: kenh, ...h.kenhKhach }}
+          baoTri={h.baoTri}
         />
       </Suspense>
     </ManV2>
