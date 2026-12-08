@@ -241,6 +241,24 @@ describe("chayMotLuot", () => {
     expect(r.gui).toBe(0);
   });
 
+  it("kênh chỉ ghi nhận (không nằm trong trangGui, anh Dũng 08/12): phân loại + báo nhóm, KHÔNG soạn/gửi, chạy cả giờ làm", async () => {
+    const t = dung({ luc: "2026-11-25T02:57:00.000Z" }); // khách nhắn 09:57 VN
+    const ch = CH({ trangGui: new Set(["KHAC"]) });
+    const chay = (bayGio: Date) => chayMotLuot({
+      pageId: PAGE, tenKenh: "Zalo Care", pancake: { dsHoiThoai: async () => [hoiThoai], tinNhan: t.tinNhan } as never, gui: t.gui, kho: t.kho,
+      phanLoai: t.phanLoai, soan: t.soan, bao: t.bao as never, ch, dem: { doc: () => 0, tang() {} }, now: () => bayGio, nghi: async () => {},
+    });
+    const r = await chay(new Date("2026-11-25T03:00:00.000Z")); // 10:00 VN, giờ làm — kênh chỉ ghi vẫn chạy
+    expect(r.viec).toBe("xong");
+    expect(t.phanLoai).toHaveBeenCalled();
+    expect(t.soan).not.toHaveBeenCalled();
+    expect(t.gui).not.toHaveBeenCalled();
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ kenh: "Zalo Care", lyDo: expect.stringMatching(/chỉ ghi nhận/) }));
+    expect(r.chuyen).toBe(1);
+    await chay(new Date("2026-11-25T03:01:00.000Z"));
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledTimes(1); // báo một lần mỗi lượt tin khách
+  });
+
   it("tat → không đọc gì; ngoài khung giờ bot → ngoai_gio", async () => {
     const t = dung({ cheDo: "tat" });
     expect((await t.chay()).viec).toBe("tat");

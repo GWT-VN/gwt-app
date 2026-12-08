@@ -39,13 +39,14 @@ async function main(): Promise<number> {
 
   let coLoi = false;
   for (const t of ch.trang) {
+    const cheDo = ch.trangGui.has(t.id) ? ch.cheDo : "thu"; // kênh chỉ ghi nhận: không bao giờ dựng cửa gửi
     const kq = await chayMotLuot({
       pageId: t.id, tenKenh: t.ten,
       pancake: taoPancake(t.id, t.token),
       // cửa gửi chỉ dựng khi chế độ hiệu lực là bat (--kho đã ép thu)
-      gui: chonGui(ch.cheDo, t.id, t.token, taoGuiKhach),
+      gui: chonGui(cheDo, t.id, t.token, taoGuiKhach),
       // Gửi thẻ kèm ảnh (2026-11-30): cùng cửa gui-khach.ts, chỉ dựng khi chế độ hiệu lực là bat.
-      ...(ch.cheDo === "bat" ? (() => { const c = taoGuiKhach(t.id, t.token); return { guiAnh: { taiAnh: taoTaiAnh(), taiLenAnh: c.taiLenAnh, guiAnh: c.guiAnh } }; })() : {}),
+      ...(cheDo === "bat" ? (() => { const c = taoGuiKhach(t.id, t.token); return { guiAnh: { taiAnh: taoTaiAnh(), taiLenAnh: c.taiLenAnh, guiAnh: c.guiAnh } }; })() : {}),
       kho: khoPancake,
       phanLoai: (tin, coSdt, lichSu, tenKhach) => phanLoai(tin, coSdt, lichSu, goiPhanLoai, tenKhach),
       soan: (l) => soanTuTra(l, { congCu, hotline: ch.hotline, goi: goiTraLoi }),

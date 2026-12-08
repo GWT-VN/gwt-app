@@ -42,6 +42,7 @@ const PHUT = 60_000;
 const NGAY = 86_400_000;
 const YEN_MS = 30_000; // anh Dũng chốt 08/12: 2 phút → 30 giây (NV trả lời trong ~30s–2,5 phút, bot đợi 2 phút thì luôn đến sau)
 const YEN_TRAN_MS = 300_000;
+const CHI_GHI = "chỉ ghi nhận — kênh này bot không trả lời, NV xử lý";
 /** Câu dẫn trước tin thẻ (bot chọn thẻ mà không viết gì thêm vẫn cần một câu mở có xưng hô). */
 const CAU_DAN_THE = "Em gửi anh/chị thông tin ạ."; // có xưng hô (anh Dũng 2026-12-03); dungTinGui đổi "anh/chị" theo cách gọi đã biết
 const CU_MS = 30 * PHUT;
@@ -69,9 +70,11 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
   const kq: KetQua = { viec: "xong", phanLoai: 0, gui: 0, thu: 0, chuyen: 0, boQuaCu: 0 };
   const now = p.now();
   const nowMs = now.getTime();
-  if (p.ch.cheDo === "tat" || !p.ch.trangGui.has(p.pageId)) return { ...kq, viec: "tat" };
-  if (!trongGioBot(now, p.ch)) return { ...kq, viec: "ngoai_gio" };
-  if (p.ch.cheDo === "bat" && !p.gui) return { ...kq, viec: "loi", loi: "THIEU_CUA_GUI" };
+  // Kênh ngoài trangGui = chỉ ghi nhận (anh Dũng 08/12): phân loại + lưu ticket + báo nhóm, mọi giờ; KHÔNG bao giờ soạn/gửi khách.
+  const chiGhi = !p.ch.trangGui.has(p.pageId);
+  if (p.ch.cheDo === "tat") return { ...kq, viec: "tat" };
+  if (!chiGhi && !trongGioBot(now, p.ch)) return { ...kq, viec: "ngoai_gio" };
+  if (!chiGhi && p.ch.cheDo === "bat" && !p.gui) return { ...kq, viec: "loi", loi: "THIEU_CUA_GUI" };
 
   let giu = false;
   let loiDau: string | undefined;
@@ -198,6 +201,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         await ghiXong();
         return "khac" as const;
       };
+      if (chiGhi) return chuyen(CHI_GHI);
 
       const homNay = ngayVn(nowMs);
       const luotBot: number[] = [];
