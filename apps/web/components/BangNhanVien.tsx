@@ -1,35 +1,35 @@
 'use client'
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
-import { thGhim } from '@/components/ui/table-styles'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
-import { ContextMenuItem } from '@/components/ui/context-menu'
-import { DataViewToolbar } from '@/components/ui/data-view-toolbar'
-import { EmptyState } from '@/components/ui/empty-state'
-import { useHangTab } from '@/components/HangTab'
-import { KhungChon, OTimKiem, PhanTrang } from '@/bang'
-import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
+import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { Copy, IdentificationCard, ShieldWarning, Trash } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
 import { TAB_NV, TRANG_THAI_NV, TRUONG_NV } from '@/app/nhan-vien/truong-nhan-vien'
-import { cn } from '@/lib/utils'
-
-import { useRef, useState, useTransition, type ReactNode } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Copy, EnvelopeSimple } from '@phosphor-icons/react/ssr'
+import { tenViec } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
+import { KhungChon } from '@/bang'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { NhanMaTran } from '@/components/BangLechQuyen'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ContextMenuItem } from '@/components/ui/context-menu'
+import { OSuaChu, OSuaNhan } from '@/components/ui/inline-edit'
+import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { TableCell, TableRow } from '@/components/ui/table'
+import type { TabXemNhanh } from '@/components/ui/xem-nhanh'
+import type { DongLech } from '@/lib/nen-tang/ma-tran'
 import {
   capMatKhauMoi, demThamChieuNhanSu, doiTenNhanVien, guiLaiMatKhau, suaNhanVien, xoaNhanSu,
 } from '@/lib/nen-tang/nhan-su'
 import { moTaThamChieu } from '@/lib/nen-tang/nhan-su-luat'
-import { MatKhauVuaCap } from './MatKhauVuaCap'
 import {
-  HO_SO_VAI_TRO, NHAN_BO_PHAN, NHAN_VAI_TRO, VAI_TRO,
-  apDungLoaiTruCapBac, apDungLoaiTruKhiTick, type BoPhan, type VaiTro,
+  NHAN_VAI_TRO, TEN_NGAN_VAI_TRO, VAI_TRO, apDungLoaiTruCapBac, apDungLoaiTruKhiTick, type VaiTro,
 } from '@/lib/nen-tang/vai-tro'
 import { saoChep } from '@/lib/sao-chep'
-import { Khe } from '@/components/ui/khe'
+import { cn } from '@/lib/utils'
+import { MatKhauVuaCap } from './MatKhauVuaCap'
 
 export type DongNhanVien = {
   id: string
@@ -39,108 +39,201 @@ export type DongNhanVien = {
   hoat_dong: boolean
 }
 
-/** Tiêu đề cột phải ngắn — 13 cột mà viết đủ chữ thì bảng rộng gấp ba màn hình. */
-const TEN_COT: Record<VaiTro, string> = {
-  ceo: 'CEO',
-  admin: 'Toàn quyền',
-  quan_tri_ht: 'Hệ thống',
-  kt_giam_doc: 'GĐ',
-  ky_thuat: 'NV',
-  ctv_lap_dat: 'CTV',
-  cs_manager: 'Trưởng',
-  cs: 'NV',
-  sua_ds_nguoi: 'Sửa',
-  sales_manager: 'Trưởng',
-  sales: 'NV',
-  marketing: 'MKT',
-  kho: 'Kho',
-  ke_toan: 'KT',
-  tai_chinh: 'TC',
+type KQ = { ok: boolean; error?: string }
+type MkVuaCap = { id: string; email: string; matKhau: string }
+/** Hành vi dùng chung của ô bảng + thẻ Xem nhanh (cột khai ở module cho ổn định → đọc state của màn qua context). */
+type Api = {
+  toiId: string
+  choXoa: boolean
+  choMatKhau: boolean
+  vaiTroCua: (nv: DongNhanVien) => VaiTro[]
+  tick: (nv: DongNhanVien, v: VaiTro) => void
+  dangLuu: (id: string) => boolean
+  luu: (id: string, chay: () => Promise<KQ>) => void
+  datXong: (id: string, chu: string | null) => void
+  mkVuaCap: MkVuaCap | null
+  datMk: (m: MkVuaCap | null) => void
+  hoiXoa: (nv: DongNhanVien) => void
 }
+const Ctx = createContext<Api | null>(null)
+const useApi = () => useContext(Ctx)!
 
-/** Băng nhóm bộ phận ở hàng tiêu đề trên cùng. */
-const NHOM: { boPhan: BoPhan; vaiTro: VaiTro[] }[] = []
-for (const v of VAI_TRO) {
-  const bp = HO_SO_VAI_TRO[v].boPhan
-  const cuoi = NHOM[NHOM.length - 1]
-  if (cuoi && cuoi.boPhan === bp) cuoi.vaiTro.push(v)
-  else NHOM.push({ boPhan: bp, vaiTro: [v] })
+const ma = (nv: DongNhanVien) => nv.email ?? nv.ten
+/** Lưu một trường bằng server action: lỗi → ném để ô sửa tại chỗ (InlineEdit) về giá trị cũ + báo. */
+const hoac = (r: KQ) => {
+  if (!r.ok) throw new Error(r.error ?? 'Không lưu được.')
 }
+const bo =
+  <V,>(id: string) =>
+  (m: Record<string, V>) =>
+    Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))
 
-/** Lọc ▸ trường: giá trị chọn của Trạng thái / Vai trò. */
-const TRUONG_LOC: TruongLoc[] = TRUONG_NV.map((x) => ({
-  ...x,
-  tuyChon: x.id === 'tt' ? TRANG_THAI_NV : VAI_TRO.map((v) => ({ giaTri: v, nhan: NHAN_VAI_TRO[v] })),
-}))
-
-/** Menu chuột phải một người. Nhân viên KHÔNG có trang chi tiết → không "Mở chi tiết" / "Sao chép đường dẫn". Ô nhập tên
- *  trong dòng vẫn giữ menu chuột phải của trình duyệt (ContextMenu DS bỏ qua input). */
-function MenuNhanVien({ nv }: { nv: DongNhanVien }) {
+/** Ô chính: tên + "bạn" + cảnh báo chưa gán vai trò (chữ, không nhãn màu — khuôn A6). */
+function OTen({ nv }: { nv: DongNhanVien }) {
+  const api = useApi()
   return (
     <>
-      <ContextMenuItem onSelect={() => void saoChep(nv.ten)}>
-        <Copy aria-hidden="true" />
-        Sao chép tên
-      </ContextMenuItem>
-      {nv.email && (
-        <ContextMenuItem onSelect={() => void saoChep(nv.email!)}>
-          <EnvelopeSimple aria-hidden="true" />
-          Sao chép email
-        </ContextMenuItem>
-      )}
+      {nv.ten}
+      {nv.id === api.toiId && <span className="font-normal text-muted-foreground"> · bạn</span>}
+      {api.vaiTroCua(nv).length === 0 && <span className="font-normal text-(--color-text-warning)"> · chưa gán vai trò</span>}
     </>
   )
 }
 
+const MUC_TT = [
+  { gt: 'hoat-dong', nhan: <Badge variant="soft" color="success">Đang hoạt động</Badge>, chu: 'Đang hoạt động' },
+  { gt: 'khoa', nhan: <Badge variant="soft">Đã khoá</Badge>, chu: 'Đã khoá' },
+] as const
+
+/** Trạng thái = nhãn màu DUY NHẤT của dòng (A6), sửa tại ô (A5). Khoá = mất đường vào ngay lần tải trang kế tiếp. */
+function OTrangThai({ nv }: { nv: DongNhanVien }) {
+  return (
+    <OSuaNhan
+      ma={ma(nv)}
+      truong="trạng thái"
+      value={nv.hoat_dong ? 'hoat-dong' : 'khoa'}
+      muc={MUC_TT}
+      onLuu={async (gt) => hoac(await suaNhanVien(nv.id, { hoat_dong: gt === 'hoat-dong' }))}
+    />
+  )
+}
+
+/** Ô tick một vai trò — giữ thao tác tick tại ô của ma trận cũ (tick là lưu, không khoá ô khi đang lưu). */
+function OVaiTro({ nv, v }: { nv: DongNhanVien; v: VaiTro }) {
+  const api = useApi()
+  return (
+    <Checkbox
+      aria-label={`${ma(nv)} — ${NHAN_VAI_TRO[v]}`}
+      checked={api.vaiTroCua(nv).includes(v)}
+      onCheckedChange={() => api.tick(nv, v)}
+    />
+  )
+}
+
+/** Sổ cột: Tên (chính) · Email · Trạng thái · mỗi vai trò một cột tick. Thẻ Xem nhanh sinh thuộc tính từ đúng sổ này (B4). */
+const COT: CotF<DongNhanVien>[] = [
+  { id: 'ten', ten: 'Tên', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 260, title: (r) => r.ten, o: (r) => <OTen nv={r} /> },
+  {
+    id: 'email', ten: 'Email', kieu: 'thuong', rongToiDa: 260, title: (r) => r.email,
+    o: (r) => r.email ?? <span className="text-(--color-text-warning)">chưa có email</span>,
+  },
+  { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', o: (r) => <OTrangThai nv={r} /> },
+  ...VAI_TRO.map(
+    (v): CotF<DongNhanVien> => ({
+      id: `vt_${v}`, ten: TEN_NGAN_VAI_TRO[v], kieu: 'thuong', title: () => NHAN_VAI_TRO[v], o: (r) => <OVaiTro nv={r} v={v} />,
+    }),
+  ),
+]
+
+const COT_DS: CotDanhSach<DongNhanVien>[] = [
+  { id: 'ten', ten: 'Tên', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (r) => r.ten },
+  { id: 'trang_thai', ten: 'Trạng thái', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (r) => <OTrangThai nv={r} /> },
+  {
+    id: 'vai_tro', ten: 'Vai trò', rong: 'minmax(0,2fr)', dienThoai: 'duoi',
+    o: (r) => r.vai_tro.map((v) => NHAN_VAI_TRO[v as VaiTro] ?? v).join(', '),
+  },
+]
+
+/** Tab "Tài khoản" của thẻ: đổi tên, mật khẩu, xoá — các nút của cột Trạng thái ở ma trận cũ. */
+function TaiKhoan({ nv }: { nv: DongNhanVien }) {
+  const api = useApi()
+  const ban = api.dangLuu(nv.id)
+  return (
+    <div className="flex flex-col gap-3 border-none border-current">
+      <PropertyList>
+        <PropertyRow nhan="Tên">
+          <OSuaChu ma={ma(nv)} truong="tên" value={nv.ten} onLuu={async (t) => hoac(await doiTenNhanVien(nv.id, t))} />
+        </PropertyRow>
+      </PropertyList>
+      <div className="flex flex-wrap gap-2 border-none border-current">
+        <Button
+          type="button" variant="outline" size="sm" disabled={ban || !nv.email}
+          title={nv.email ? 'Gửi email đặt lại mật khẩu' : 'Chưa có email'}
+          onClick={() => {
+            api.datXong(nv.id, null)
+            api.luu(nv.id, async () => {
+              const r = await guiLaiMatKhau(nv.id)
+              if (r.ok) api.datXong(nv.id, 'Đã gửi email đặt lại mật khẩu.')
+              return r
+            })
+          }}
+        >
+          Gửi lại mật khẩu
+        </Button>
+        {api.choMatKhau && (
+          <Button
+            type="button" variant="outline" size="sm" disabled={ban || !nv.email}
+            title={nv.email ? 'Đặt mật khẩu ban đầu mới và bắt họ đổi ở lần đăng nhập tới' : 'Chưa có email'}
+            onClick={() => {
+              api.datXong(nv.id, null)
+              api.datMk(null)
+              api.luu(nv.id, async () => {
+                const r = await capMatKhauMoi(nv.id)
+                if (r.ok) api.datMk({ id: nv.id, email: r.email, matKhau: r.matKhau })
+                return r
+              })
+            }}
+          >
+            Cấp mật khẩu mới
+          </Button>
+        )}
+        {api.choXoa && nv.id !== api.toiId && (
+          <Button
+            type="button" variant="ghost" size="sm" className="text-(--color-text-danger-ghost)" disabled={ban}
+            title="Chỉ xoá được người chưa có dữ liệu gì trong hệ thống"
+            onClick={() => api.hoiXoa(nv)}
+          >
+            Xoá
+          </Button>
+        )}
+      </div>
+      {api.mkVuaCap?.id === nv.id && <MatKhauVuaCap email={api.mkVuaCap.email} matKhau={api.mkVuaCap.matKhau} />}
+    </div>
+  )
+}
+
+const COT_LECH: CotDanhSach<DongLech>[] = [
+  { id: 'viec', ten: 'Việc', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: tenViec },
+  { id: 'mt', ten: 'Ma trận nói', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (d) => <NhanMaTran d={d} /> },
+  { id: 'so_lan', ten: 'Số lần', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (d) => `${d.so_lan} lần` },
+]
+
+/** Tab "Lệch quyền": chỗ ma trận nói khác luật đang chạy của riêng người này — bấm dòng sang trang Phân quyền để chỉnh. */
+function LechCuaNguoi({ ds }: { ds: DongLech[] }) {
+  const router = useRouter()
+  if (!ds.length) return <p className="text-sm text-muted-foreground">Chưa ghi nhận lệch nào của người này.</p>
+  return (
+    <ListView
+      aria-label="Lệch quyền"
+      cot={COT_LECH}
+      dong={ds}
+      khoa={(d) => d.ma_quyen}
+      onMo={() => router.push('/nhan-vien/phan-quyen')}
+      tron
+    />
+  )
+}
+
 /**
- * Nhân viên — đầu + tab + Lọc theo khuôn Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md); THÂN là MA TRẬN
- * người × vai trò (tick là lưu) nên giữ bảng nhóm cột theo bộ phận, không cột co dãn / ẩn / đổi chỗ như bảng danh sách.
- * Lọc chạy ở server (app/nhan-vien/page.tsx), ở đây chỉ dựng nút Lọc. Ma trận không có tiêu đề cột `TieuDeCot` → điều
- * kiện lọc hiện chip cạnh nút "Xoá bộ lọc" (NutLoc `coCot` luôn false). Cột Người dính trái khi kéo ngang.
+ * Nhân viên — khuôn bảng 08/12 (docs/rework/2026-12-08-khuon-bang-panel.md) trên vỏ `BangDanhSachF`: cột chính = Tên, nhãn
+ * thẻ = email, mỗi vai trò một cột TICK ngay tại ô như ma trận cũ (CEO quen tick thẳng; chuyển vào thẻ là thêm một cú bấm mở
+ * thẻ cho mỗi lần gán). Bấm tên → thẻ Xem nhanh: thuộc tính = các cột (vai trò tick được ngay trong thẻ) + tab Tài khoản
+ * (đổi tên, mật khẩu, xoá) + tab Lệch quyền (khi người xem có quyền Phân quyền). Không có trang chi tiết → thẻ không ⤢.
+ * Lọc chạy ở server (app/nhan-vien/page.tsx).
  */
 export function BangNhanVien({
-  ds, toiId, choXoa = false, choMatKhau = false, tong, tabRieng = [], quyenTabChung = false, nutChinh, ghiChu,
+  ds, toiId, choXoa = false, choMatKhau = false, tabRieng = [], quyenTabChung = false, nutChinh, lech,
 }: {
-  ds: DongNhanVien[]; toiId: string; choXoa?: boolean; choMatKhau?: boolean
-  tong: number; tabRieng?: TabView[]; quyenTabChung?: boolean
-  nutChinh?: ReactNode; ghiChu?: ReactNode
+  ds: DongNhanVien[]
+  toiId: string
+  choXoa?: boolean
+  choMatKhau?: boolean
+  tabRieng?: TabView[]
+  quyenTabChung?: boolean
+  nutChinh?: ReactNode
+  /** Nhật ký lệch quyền (chỉ khi người xem có quyền Phân quyền) → tab "Lệch quyền" trong thẻ. */
+  lech?: DongLech[]
 }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-  const q = params.get('q')
-  const dk = docTatCa(params, TRUONG_LOC)
-  const { nut: refNutLoc } = useMoLoc()
-  const tenGt = (t: TruongLoc) => (g: string) => t.tuyChon?.find((x) => x.giaTri === g)?.nhan ?? g
-  const hangTab = useHangTab({
-    bang: 'nhan_vien_tab',
-    coDinh: TAB_NV,
-    tabRieng,
-    quyenTabChung,
-    nhan: 'nhân viên',
-    khu: 'Hệ thống',
-    viDuTen: 'VD: Kho + Kế toán',
-    dieuKien: [
-      ...(q ? [{ nhan: 'Tìm', giaTri: q }] : []),
-      ...dk.map((d) => {
-        const t = TRUONG_LOC.find((x) => x.id === d.truong)!
-        const n = nhanChip(d, t.ten, tenGt(t))
-        return { nhan: n.truoc.replace(/:$/, ''), giaTri: n.giaTri }
-      }),
-    ],
-  })
-  function doiUrl(thayDoi: Record<string, string | null>) {
-    const tiep = new URLSearchParams(params.toString())
-    for (const [id, gt] of Object.entries(thayDoi)) {
-      if (gt == null) tiep.delete(id)
-      else tiep.set(id, gt)
-    }
-    const s = tiep.toString()
-    router.push(s ? `${pathname}?${s}` : pathname, { scroll: false })
-  }
-  const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_LOC.find((x) => x.id === id)!.kieu) })
-  const dangLoc = !!q || dk.length > 0
-
   // KHÔNG khoá ô lúc lưu — dù chỉ khoá một dòng. Người dùng bấm 3-4 vai trò liên
   // tiếp cho cùng một người là chuyện thường; khoá là nuốt mất cú bấm thứ 2 trở đi
   // (đúng triệu chứng "tick loạn xạ"). Thay bằng: hiện ngay + gửi lưu ngay.
@@ -153,27 +246,23 @@ export function BangNhanVien({
   const [loi, setLoi] = useState<Record<string, string>>({})
   const [xong, setXong] = useState<Record<string, string>>({})
   const luot = useRef<Record<string, number>>({})
-  // Mật khẩu vừa cấp hiện Ở TRÊN BẢNG chứ không trong ô Trạng thái: ô đó rộng
-  // chưa tới 200px, nhét mật khẩu + hai nút chép vào là vỡ bảng.
-  const [mkVuaCap, setMkVuaCap] = useState<{ email: string; matKhau: string } | null>(null)
-  // id -> đang chờ admin bấm xác nhận xoá. Hỏi lại là bắt buộc: xoá không hoàn tác được.
-  const [hoiXoa, setHoiXoa] = useState<Record<string, boolean>>({})
+  // Mật khẩu vừa cấp hiện trong tab Tài khoản của thẻ (chỉ một lần — tải lại trang là mất).
+  const [mkVuaCap, setMkVuaCap] = useState<MkVuaCap | null>(null)
+  // Người đang chờ xác nhận xoá (đã đếm tham chiếu: xoá được). Hỏi lại là bắt buộc: xoá không hoàn tác được.
+  const [xoa, setXoa] = useState<DongNhanVien | null>(null)
+  const [loiXoa, setLoiXoa] = useState<string | null>(null)
   const [, batDau] = useTransition()
 
   const vaiTroCua = (nv: DongNhanVien) => ghiDe[nv.id] ?? (nv.vai_tro as VaiTro[])
 
-  function boGhiDe(id: string) {
-    setGhiDe((g) => Object.fromEntries(Object.entries(g).filter(([k]) => k !== id)))
-  }
-
-  /** Hiện NGAY trên giao diện, lưu ngầm; hỏng thì bật về cũ kèm lỗi ngay tại dòng. */
-  function luu(id: string, lacQuan: VaiTro[] | null, chay: () => Promise<{ ok: boolean; error?: string }>) {
+  /** Hiện NGAY trên giao diện, lưu ngầm; hỏng thì bật về cũ kèm lỗi ngay dưới dòng. */
+  function luu(id: string, lacQuan: VaiTro[] | null, chay: () => Promise<KQ>) {
     const cuaToi = (luot.current[id] ?? 0) + 1
     luot.current[id] = cuaToi
 
     if (lacQuan) setGhiDe((g) => ({ ...g, [id]: lacQuan }))
     setDangLuu((d) => ({ ...d, [id]: true }))
-    setLoi((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== id)))
+    setLoi(bo(id))
 
     batDau(async () => {
       const r = await chay()
@@ -181,7 +270,7 @@ export function BangNhanVien({
       if (luot.current[id] !== cuaToi) return
       setDangLuu((d) => ({ ...d, [id]: false }))
       if (!r.ok) setLoi((l) => ({ ...l, [id]: r.error ?? 'Không lưu được.' }))
-      boGhiDe(id)
+      setGhiDe(bo(id))
     })
   }
 
@@ -193,232 +282,130 @@ export function BangNhanVien({
     luu(nv.id, moi, () => suaNhanVien(nv.id, { vai_tro: moi }))
   }
 
+  const api: Api = {
+    toiId,
+    choXoa,
+    choMatKhau,
+    vaiTroCua,
+    tick,
+    dangLuu: (id) => dangLuu[id] ?? false,
+    luu: (id, chay) => luu(id, null, chay),
+    datXong: (id, chu) => setXong((x) => (chu ? { ...x, [id]: chu } : bo<string>(id)(x))),
+    mkVuaCap,
+    datMk: setMkVuaCap,
+    // Đếm TRƯỚC khi hỏi: hộp "Xoá hẳn?" chỉ mở khi thật sự xoá được, còn không thì nói luôn vì sao không.
+    hoiXoa: (nv) =>
+      luu(nv.id, null, async () => {
+        const r = await demThamChieuNhanSu(nv.id)
+        if (!r.ok) return r
+        if (r.chan.length > 0) return { ok: false, error: `Còn ${moTaThamChieu(r.chan)} — không xoá được, chỉ nên KHOÁ.` }
+        setLoiXoa(null)
+        setXoa(nv)
+        return { ok: true }
+      }),
+  }
+
+  const lechTheoEmail = new Map<string, DongLech[]>()
+  for (const d of lech ?? []) if (d.email) lechTheoEmail.set(d.email, [...(lechTheoEmail.get(d.email) ?? []), d])
+  const tabThe = (nv: DongNhanVien): { macDinh: string; ds: TabXemNhanh[] } => ({
+    macDinh: 'tai_khoan',
+    ds: [
+      { gt: 'tai_khoan', nhan: 'Tài khoản', icon: <IdentificationCard aria-hidden="true" />, noiDung: <TaiKhoan nv={nv} /> },
+      ...(lech
+        ? [{
+            gt: 'lech', nhan: 'Lệch quyền', icon: <ShieldWarning aria-hidden="true" />,
+            noiDung: <LechCuaNguoi ds={(nv.email && lechTheoEmail.get(nv.email)) || []} />,
+          }]
+        : []),
+    ],
+  })
+
   return (
-    <KhungChon khoaTrang={[]} tong={tong} bat={false} thamSo={{}}>
-      {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
-      <div className="border-none border-current">
-      <DataViewToolbar
-        tieuDe="Nhân viên"
-        timKiem={<OTimKiem placeholder="Tên, email…" aria-label="Tìm nhân viên" />}
-        nutChinh={nutChinh}
-        tabs={hangTab.tabs}
-        dangXem="bang"
-        loc={
-          // "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, tab).
-          <NutLoc
-            ref={refNutLoc}
-            truong={TRUONG_LOC}
-            dieuKien={dk}
-            onDoi={datLoc}
-            onXoaHet={() => doiUrl(Object.fromEntries(TRUONG_NV.map((x) => [x.id, null])))}
-            coCot={() => false}
-          />
-        }
+    <Ctx.Provider value={api}>
+      <KhungChon khoaTrang={[]} tong={ds.length} bat={false} thamSo={{}}>
+        <BangDanhSachF
+          tieuDe="Nhân viên"
+          nhan="nhân viên"
+          timKiem={{ placeholder: 'Tên, email…', nhan: 'Tìm nhân viên' }}
+          rows={ds}
+          khoa={(r) => r.id}
+          moTa={ma}
+          cot={COT}
+          cotDs={COT_DS}
+          maDong={(r) => r.email}
+          tenMa="email"
+          menuThem={(r) => (
+            <>
+              {r.ten && (
+                <ContextMenuItem onSelect={() => void saoChep(r.ten!)}>
+                  <Copy aria-hidden="true" />
+                  Sao chép tên
+                </ContextMenuItem>
+              )}
+              {choXoa && r.id !== toiId && (
+                <ContextMenuItem variant="destructive" disabled={dangLuu[r.id]} onSelect={() => api.hoiXoa(r)}>
+                  <Trash aria-hidden="true" />
+                  Xoá…
+                </ContextMenuItem>
+              )}
+            </>
+          )}
+          tong={ds.length}
+          tab={{
+            bang: 'nhan_vien_tab', coDinh: TAB_NV, rieng: tabRieng, quyenChung: quyenTabChung,
+            khu: 'Hệ thống', viDuTen: 'VD: Kho + Kế toán',
+          }}
+          truong={TRUONG_NV}
+          locCot={{ trang_thai: 'tt' }}
+          tuyChonLoc={{ tt: TRANG_THAI_NV, vt: VAI_TRO.map((v) => ({ giaTri: v, nhan: NHAN_VAI_TRO[v] })) }}
+          nutChinh={nutChinh}
+          lopDong={(r) => cn(!r.hoat_dong && '[&>td]:text-muted-foreground', dangLuu[r.id] && 'opacity-70') || undefined}
+          // Lỗi / kết quả của thao tác (tick, mật khẩu, xoá) hiện ngay dưới dòng — kể cả khi bấm từ thẻ.
+          sauDong={(r, soCot) =>
+            loi[r.id] || xong[r.id] ? (
+              <TableRow>
+                <TableCell colSpan={soCot} className={loi[r.id] ? 'text-(--color-text-danger)' : 'text-(--color-text-success)'}>
+                  {ma(r)}: {loi[r.id] ?? xong[r.id]}
+                </TableCell>
+              </TableRow>
+            ) : null
+          }
+          xemNhanh={{ boQua: ['email'], tab: tabThe }}
+          ghiChuLoc={
+            <>
+              Kéo ngang để thấy hết vai trò — cột tên luôn dính bên trái; rê lên ô để xem tên vai trò đầy đủ. Trong cùng một bộ
+              phận, ô bạn <b>vừa bấm</b> là ô thắng: đang Trưởng CS mà bấm NV CS thì thành nhân viên. Bấm tên để đổi tên, gửi
+              lại / cấp mật khẩu, xoá.
+            </>
+          }
+          rong={{ tieuDe: 'Chưa có nhân viên' }}
+          rongLoc={{ tieuDe: 'Không có nhân viên nào khớp', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
+        />
+      </KhungChon>
+      <ConfirmDialog
+        open={!!xoa}
+        onOpenChange={(mo) => {
+          if (!mo) setXoa(null)
+        }}
+        tieuDe={`Xoá hẳn ${xoa ? ma(xoa) : ''}?`}
+        moTa="Khoá là chặn đường vào, mọi ticket và việc còn nguyên — dùng cho người nghỉ việc. Xoá chỉ dành cho ca gõ nhầm email lúc mời."
+        hauQua={['Bỏ hẳn người này khỏi hệ thống — không hoàn tác được.', 'Mất luôn tài khoản đăng nhập của email đó.']}
+        color="danger"
+        pha
+        nutXacNhan="Xoá hẳn"
+        loi={loiXoa}
+        onXacNhan={async () => {
+          if (!xoa) return
+          setLoiXoa(null)
+          const r = await xoaNhanSu(xoa.id)
+          if (!r.ok) {
+            setLoiXoa(r.error)
+            throw new Error(r.error)
+          }
+          // Xoá người nào thì dọn luôn mật khẩu vừa cấp của người đó — không thì màn hình còn khoe mật khẩu của tài khoản đã xoá.
+          setMkVuaCap((m) => (m?.id === xoa.id ? null : m))
+        }}
       />
-      {mkVuaCap && <MatKhauVuaCap email={mkVuaCap.email} matKhau={mkVuaCap.matKhau} />}
-
-      <TableWrap tabIndex={0} role="region" aria-label="Vùng cuộn bảng nhân viên">
-        <Table variant="thuong" aria-label="Nhân viên theo bộ phận">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col" className={cn(thGhim, 'z-2')}>Người</TableHead>
-              {NHOM.map((n) => (
-                <TableHead key={n.boPhan} scope="colgroup" colSpan={n.vaiTro.length} className="text-center">
-                  {NHAN_BO_PHAN[n.boPhan]}
-                </TableHead>
-              ))}
-              <TableHead scope="col">Trạng thái</TableHead>
-            </TableRow>
-            <TableRow>
-              <TableHead className={cn(thGhim, 'z-2')} />
-              {VAI_TRO.map((v) => (
-                <TableHead key={v} scope="col" title={NHAN_VAI_TRO[v]} className="text-center font-normal">
-                  {TEN_COT[v]}
-                </TableHead>
-              ))}
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {ds.map((nv) => {
-              const vaiTro = vaiTroCua(nv)
-              const dangChay = dangLuu[nv.id] ?? false
-              return (
-                <TableRow
-                  key={nv.id}
-                  className={cn(!nv.hoat_dong && 'text-muted-foreground', dangChay && 'opacity-70')}
-                  menu={<MenuNhanVien nv={nv} />}
-                  tenMenu={`Thao tác ${nv.email ?? nv.ten}`}
-                >
-                  <TableCell ghim className="h-auto py-2 align-top">
-                    <Input
-                      aria-label={`Tên nhân viên ${nv.email ?? nv.ten}`}
-                      defaultValue={nv.ten}
-                      disabled={dangChay}
-                      onBlur={(e) => {
-                        const t = e.target.value.trim()
-                        if (t && t !== nv.ten) luu(nv.id, null, () => doiTenNhanVien(nv.id, t))
-                      }}
-                      className="w-44"
-                    />
-                    <div className="mt-0.5 max-w-44 truncate font-mono text-xs text-muted-foreground">
-                      {nv.email ?? <span className="text-(--color-text-warning)">chưa có email</span>}
-                      {nv.id === toiId && <span className="ml-1 text-muted-foreground">← bạn</span>}
-                    </div>
-                    {vaiTro.length === 0 && (
-                      <div className="text-xs text-(--color-text-warning)">chưa gán vai trò</div>
-                    )}
-                    {loi[nv.id] && (
-                      <div className="mt-0.5 max-w-44 whitespace-normal text-xs text-(--color-text-danger)">{loi[nv.id]}</div>
-                    )}
-                  </TableCell>
-
-                  {VAI_TRO.map((v) => (
-                    <TableCell key={v} className="text-center">
-                      <Checkbox
-                        aria-label={`${nv.email ?? nv.ten} — ${NHAN_VAI_TRO[v]}`}
-                        checked={vaiTro.includes(v)}
-                        onCheckedChange={() => tick(nv, v)}
-                      />
-                    </TableCell>
-                  ))}
-
-                  <TableCell className="h-auto space-y-1 py-2">
-                    <Button
-                      type="button" variant={nv.hoat_dong ? 'outline' : 'secondary'} size="sm"
-                      disabled={dangChay}
-                      onClick={() => luu(nv.id, null, () => suaNhanVien(nv.id, { hoat_dong: !nv.hoat_dong }))}
-                    >
-                      {nv.hoat_dong ? 'Đang hoạt động' : 'Đã khoá'}
-                    </Button>
-                    <div>
-                      <Button
-                        type="button" variant="ghost" size="xs"
-                        disabled={dangChay || !nv.email}
-                        title={nv.email ? 'Gửi email đặt lại mật khẩu' : 'Chưa có email'}
-                        onClick={() => {
-                          setXong((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== nv.id)))
-                          luu(nv.id, null, async () => {
-                            const r = await guiLaiMatKhau(nv.id)
-                            if (r.ok) setXong((x) => ({ ...x, [nv.id]: 'Đã gửi email đặt lại mật khẩu.' }))
-                            return r
-                          })
-                        }}
-                      >
-                        gửi lại mật khẩu
-                      </Button>
-                    </div>
-                    {choMatKhau && (
-                      <div>
-                        <Button
-                          type="button" variant="ghost" size="xs"
-                          disabled={dangChay || !nv.email}
-                          title={nv.email
-                            ? 'Đặt mật khẩu ban đầu mới và bắt họ đổi ở lần đăng nhập tới'
-                            : 'Chưa có email'}
-                          onClick={() => {
-                            setXong((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== nv.id)))
-                            setMkVuaCap(null)
-                            luu(nv.id, null, async () => {
-                              const r = await capMatKhauMoi(nv.id)
-                              if (r.ok) setMkVuaCap({ email: r.email, matKhau: r.matKhau })
-                              return r
-                            })
-                          }}
-                        >
-                          cấp mật khẩu mới
-                        </Button>
-                      </div>
-                    )}
-
-                    {choXoa && nv.id !== toiId && (
-                      <div>
-                        {hoiXoa[nv.id] ? (
-                          <span className="text-xs text-(--color-text-danger)">
-                            Xoá hẳn?{' '}
-                            <Button
-                              type="button" variant="destructive" size="xs" disabled={dangChay}
-                              onClick={() => {
-                                setHoiXoa((h) => ({ ...h, [nv.id]: false }))
-                                // Xoá người nào thì dọn luôn ô mật khẩu của người đó,
-                                // không thì màn hình còn khoe mật khẩu của một tài khoản
-                                // vừa bị xoá — nhìn là tưởng chưa xoá được.
-                                setMkVuaCap((m) => (m && m.email === nv.email ? null : m))
-                                luu(nv.id, null, () => xoaNhanSu(nv.id))
-                              }}
-                            >
-                              xoá
-                            </Button>{' '}
-                            <Button
-                              type="button" variant="ghost" size="xs"
-                              onClick={() => setHoiXoa((h) => ({ ...h, [nv.id]: false }))}
-                            >
-                              huỷ
-                            </Button>
-                          </span>
-                        ) : (
-                          <Button
-                            type="button" variant="ghost" size="xs" className="text-(--color-text-danger-ghost)"
-                            disabled={dangChay}
-                            title="Chỉ xoá được người chưa có dữ liệu gì trong hệ thống"
-                            onClick={() => {
-                              // Đếm TRƯỚC khi hỏi: câu "xoá hẳn?" chỉ nên hiện khi
-                              // thật sự xoá được, còn không thì nói luôn vì sao không.
-                              luu(nv.id, null, async () => {
-                                const r = await demThamChieuNhanSu(nv.id)
-                                if (!r.ok) return r
-                                if (r.chan.length > 0) {
-                                  return {
-                                    ok: false,
-                                    error: `Còn ${moTaThamChieu(r.chan)} — không xoá được, chỉ nên KHOÁ.`,
-                                  }
-                                }
-                                setHoiXoa((h) => ({ ...h, [nv.id]: true }))
-                                return { ok: true }
-                              })
-                            }}
-                          >
-                            xoá
-                          </Button>
-                        )}
-                      </div>
-                    )}
-
-                    {xong[nv.id] && (
-                      <div className="text-xs text-(--color-text-success)">{xong[nv.id]}</div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </TableWrap>
-      </div>
-      {!ds.length && (
-        <EmptyState size="sm" kieu={dangLoc ? 'loc' : 'that'}
-          tieuDe={dangLoc ? 'Không có nhân viên nào khớp' : 'Chưa có nhân viên'}
-          moTa={dangLoc ? 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' : undefined} />
-      )}
-      {/* Bộ đếm DUY NHẤT của màn (khuôn F): số người khớp lọc; không phân trang → 1 trang. */}
-      <PhanTrang trang={1} soTrang={1} tong={ds.length} nhan="nhân viên" />
-      <Khe>{ghiChu}</Khe>
-      <p className="text-xs text-muted-foreground">
-        Kéo ngang để thấy hết bộ phận — cột người luôn dính bên trái. Di chuột vào tên cột để xem
-        tên vai trò đầy đủ. Trong cùng một bộ phận, ô bạn <b>vừa bấm</b> là ô thắng: đang Trưởng CSKH
-        mà bấm NV CSKH thì thành nhân viên. Khoá một người là họ mất đường vào ngay lần tải trang kế
-        tiếp, kể cả email <code className="mx-1 text-xs">@gwt.vn</code>. Sửa tên xong bấm ra ngoài ô là lưu.
-      </p>
-
-      {choXoa && (
-        <p className="text-xs text-muted-foreground">
-          <b>Khoá</b> và <b>xoá</b> khác nhau: khoá là chặn đường vào, mọi ticket và việc của họ còn
-          nguyên — dùng cho người nghỉ việc. Xoá là bỏ hẳn khỏi hệ thống, <b>chỉ làm được khi họ chưa
-          có dữ liệu gì</b>, dành đúng cho ca gõ nhầm email lúc mời. Xoá thì mất luôn cả tài khoản
-          đăng nhập của email đó.
-        </p>
-      )}
-    </KhungChon>
+    </Ctx.Provider>
   )
 }

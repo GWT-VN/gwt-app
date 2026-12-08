@@ -1,6 +1,6 @@
 'use client'
 
-// Thẻ Nhật ký của hồ sơ khách (tab Tổng quan) = phương án B của prototype /prototype/nhat-ky-khach (CEO 03/12 chốt B):
+// Thẻ Nhật ký của hồ sơ khách (tab Tổng quan) = phương án B của prototype nhật ký khách (CEO 03/12 chốt B; prototype đã xoá 08/12, còn trong lịch sử git):
 // nhóm "Đã ghim" ở đầu · còn lại nhóm theo THÁNG, mới → cũ. Bỏ hàng segment lọc theo loại (CEO 03/12 "bỏ segment ở phần nhật ký").
 // Nguồn dữ liệu + cách ghép mốc giữ như `NhatKy`/`HoatDong` cũ của HoSoKhach: ghi chú + ticket tạo + máy lắp + bảo trì xong.
 // CEO 07/12 "Detail KH nên là khởi nguồn": ghi chú ticket (`ticket_note`) gộp vào đây, gắn mã; tab Nhật ký của chi tiết ticket

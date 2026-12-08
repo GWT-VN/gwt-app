@@ -1,0 +1,54 @@
+// Trường lọc + tab + dạng xem của Lịch kỹ thuật (khuôn 08/12 — docs/rework/2026-12-08-khuon-bang-panel.md). File THƯỜNG:
+// page (server) lọc bằng `apLoc` trên cùng định nghĩa, LichKyThuatList (client) dựng nút Lọc + tab.
+// Tham số URL giữ tên cũ (`kt`, `tinh`, `loai`) — lịch tuần / lịch tháng vẫn đọc chung, đổi dạng không mất lọc.
+import type { LichKyThuatRow } from '@/app/actions'
+import type { KieuTruong, TruongDuLieu } from '@/bang/locTruong'
+
+export const TRUONG_LICH_KT: { id: string; ten: string; kieu: KieuTruong }[] = [
+  { id: 'tt', ten: 'Trạng thái', kieu: 'chon' },
+  { id: 'kt', ten: 'Kỹ thuật', kieu: 'chon' },
+  { id: 'ngay', ten: 'Ngày', kieu: 'ngay' },
+  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon' },
+  { id: 'loai', ten: 'Loại việc', kieu: 'chon' },
+]
+
+/** Giá trị thô của từng trường (cho `apLoc`): loại việc = mọi việc của chuyến ("là" = có ít nhất một việc loại đó). */
+export const DU_LIEU_LICH_KT: TruongDuLieu<LichKyThuatRow>[] = [
+  { id: 'tt', kieu: 'chon', lay: (r) => r.trang_thai },
+  { id: 'kt', kieu: 'chon', lay: (r) => r.ky_thuat_id },
+  { id: 'ngay', kieu: 'ngay', lay: (r) => r.ngay },
+  { id: 'tinh', kieu: 'chon', lay: (r) => r.tinh?.trim() || null },
+  { id: 'loai', kieu: 'chon', lay: (r) => r.viec.map((v) => v.loai_viec) },
+]
+
+export const KHOA_LOC_LICH_KT = ['q', ...TRUONG_LICH_KT.map((x) => x.id)]
+
+export const NHAN_TT_LICH: Record<string, string> = { hen: 'Đã hẹn', xong: 'Xong', huy: 'Huỷ' }
+/** Màu Badge soft của trạng thái chuyến (bảng Danh sách + màn "Lịch của tôi" của KTV dùng chung). */
+export const MAU_TT_LICH: Record<string, 'info' | 'success' | 'secondary'> = { hen: 'info', xong: 'success', huy: 'secondary' }
+
+/** Tab cố định = trạng thái chuyến. */
+export const TAB_LICH_KT = [
+  { v: 'tat-ca', ten: 'Tất cả', loc: '' },
+  ...Object.entries(NHAN_TT_LICH).map(([v, ten]) => ({ v, ten, loc: `tt=${v}` })),
+]
+
+/**
+ * Dạng xem (`dang`): danh sách (mặc định, bảng khuôn) · điều phối tuần · lịch tháng. KHÔNG dùng `view` — tham số đó là
+ * tab cố định của `useHangTab`. `view=board|calendar` cũ vẫn đọc được.
+ */
+export type DangLich = 'danh-sach' | 'dieu-phoi' | 'lich-thang'
+export const DANG_LICH: { v: DangLich; ten: string }[] = [
+  { v: 'danh-sach', ten: 'Danh sách' },
+  { v: 'dieu-phoi', ten: 'Điều phối' },
+  { v: 'lich-thang', ten: 'Lịch tháng' },
+]
+export function docDang(dang: string | undefined, viewCu: string | undefined): DangLich {
+  if (dang === 'dieu-phoi' || viewCu === 'board') return 'dieu-phoi'
+  if (dang === 'lich-thang' || viewCu === 'calendar') return 'lich-thang'
+  return 'danh-sach'
+}
+
+/** Link sang Danh sách thu hẹp đúng MỘT ngày (chip ở cột Ngày, bỏ được) — từ ô điều phối / lịch tháng. */
+export const linkNgayDanhSach = (ngay: string, loc: Record<string, string> = {}) =>
+  `/ky-thuat/lich?${new URLSearchParams({ ...loc, ngay: `khoang~${ngay}..${ngay}` })}`

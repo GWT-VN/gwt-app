@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import type { MucDanhMuc } from '@/lib/kho/doc'
 import type { KetQuaKiemKe } from '@/lib/kho/ghi'
 import { chuanHoaKiemKe } from '@/lib/kho/sua'
+import { cn } from '@/lib/utils'
 import { kiemKeKho } from '../actions'
 
 type DongKiem = { ma: string; ten: string | null; don_vi: string | null; ton: number | null }
@@ -80,7 +81,7 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
             </div>
             <Button type="button" size="sm" variant="ghost" onClick={() => setKetQua(null)}>Đóng</Button>
           </div>
-          <TableWrap vien tabIndex={0} aria-label="Kết quả kiểm kê">
+          <TableWrap vien tabIndex={0} role="region" aria-label="Kết quả kiểm kê">
             <Table variant="thuong" className="min-w-[26rem]">
               <TableHeader>
                 <TableRow>
@@ -97,7 +98,7 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                       <div className="font-mono">{x.internal_code}</div>
                       <div className="text-muted-foreground">{tenCua(x.internal_code)}</div>
                     </TableCell>
-                    <TableCell phai className={`font-semibold ${x.chenh > 0 ? 'text-(--color-text-success)' : x.chenh < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    <TableCell phai className={cn('font-semibold', x.chenh > 0 ? 'text-(--color-text-success)' : x.chenh < 0 ? 'text-destructive' : 'text-muted-foreground')}>
                       {x.chenh === 0 ? 'Khớp' : (x.chenh > 0 ? '+' : '') + so(x.chenh)}
                     </TableCell>
                     <TableCell phai>{so(x.ton_truoc)}</TableCell>
@@ -132,8 +133,8 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
         onXacNhan={gui}
       />
 
-      <TableWrap vien>
-          <Table variant="thuong">
+      <TableWrap vien tabIndex={0} role="region" aria-label="Bảng nhập số đếm">
+          <Table variant="thuong" aria-label="Kiểm kê theo mã">
             <TableHeader>
               <TableRow><TableHead scope="col">Mã</TableHead><TableHead scope="col">Tên</TableHead><TableHead scope="col">ĐVT</TableHead>
                 <TableHead phai scope="col">Tồn sổ</TableHead><TableHead phai scope="col">SL đếm</TableHead><TableHead phai scope="col">Chênh (dự kiến)</TableHead></TableRow>
@@ -148,11 +149,11 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                     <TableCell className="font-mono">{d.ma}</TableCell>
                     <TableCell className="whitespace-normal">{d.ten ?? ''}</TableCell>
                     <TableCell className="text-muted-foreground">{d.don_vi ?? ''}</TableCell>
-                    <TableCell phai className={`${d.ton !== null && d.ton < 0 ? 'text-destructive' : ''}`}>{d.ton === null ? <span className="text-muted-foreground">0 (mới)</span> : so(d.ton)}</TableCell>
+                    <TableCell phai className={cn(d.ton !== null && d.ton < 0 && 'text-destructive')}>{d.ton === null ? <span className="text-muted-foreground">0 (mới)</span> : so(d.ton)}</TableCell>
                     <TableCell phai>
                       <Input inputMode="decimal" className="ml-auto w-24 text-right" value={v} onChange={(e) => setDem((x) => ({ ...x, [d.ma]: e.target.value }))} aria-label={`SL đếm ${d.ma}`} />
                     </TableCell>
-                    <TableCell phai className={`text-xs ${chenh ? (chenh > 0 ? 'text-(--color-text-success)' : 'text-destructive') : 'text-muted-foreground'}`}>
+                    <TableCell phai className={cn(chenh ? (chenh > 0 ? 'text-(--color-text-success)' : 'text-destructive') : 'text-muted-foreground')}>
                       {chenh === null ? '' : chenh === 0 ? 'khớp' : (chenh > 0 ? '+' : '') + so(chenh)}
                     </TableCell>
                   </TableRow>

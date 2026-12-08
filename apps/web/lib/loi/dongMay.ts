@@ -31,7 +31,7 @@ export const tenLoiDong = (d: { loi_code: string; loi_ten: string | null }) =>
   d.loi_ten?.trim() || (d.loi_code === CHUA_PHAN_LOAI ? 'Chưa phân loại' : d.loi_code)
 
 /**
- * Dòng máy rút gọn cho bảng ticket (giữ thứ tự dòng). `nhan` = "máy · lỗi" (màn cũ, BangTicket); F dùng các trường
+ * Dòng máy rút gọn cho bảng ticket (giữ thứ tự dòng). `nhan` = "máy · lỗi" (chữ gộp: mayLoi, các dòng thêm); F dùng thêm các trường
  * TÁCH RIÊNG (CEO 26/11 "tách loại lỗi ra khỏi mã máy"): `loi_ten` (cột Loại lỗi), `internal_code` (cột Máy cùng dòng),
  * `loi_code` (lọc / sửa tại ô), `id` (dòng máy để suaDongMay).
  */

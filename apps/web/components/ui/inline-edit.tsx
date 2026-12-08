@@ -503,6 +503,7 @@ export function OSuaChu({
   them,
   xuongDong,
   onMacDinh,
+  choXoa,
 }: {
   ma: string
   truong: string
@@ -511,6 +512,8 @@ export function OSuaChu({
   placeholder?: string
   them?: string
   xuongDong?: boolean
+  /** Trường không bắt buộc: xoá hết chữ rồi Lưu = lưu rỗng (mặc định ô rỗng bị bỏ qua, giữ giá trị cũ). */
+  choXoa?: boolean
   /**
    * Có → (chỉ ở `xuongDong`) thêm ô tick "Mặc định" bên phải hàng nút (CEO 02/12): Lưu khi đã tick gọi hàm này với giá trị
    * đang gõ (kể cả khi không đổi chữ) thay cho `onLuu` — bên gọi tự lưu chữ + đặt mặc định. Ném lỗi → báo lỗi; AbortError → im.
@@ -540,7 +543,7 @@ export function OSuaChu({
     setSua(false)
     const t = nhap.trim()
     if (luuLai && t && tick && onMacDinh) void datMacDinh(t)
-    else if (luuLai && t && t !== gt) luu(t)
+    else if (luuLai && (t || choXoa) && t !== gt) luu(t)
   }
   const datMacDinh = async (t: string) => {
     try {

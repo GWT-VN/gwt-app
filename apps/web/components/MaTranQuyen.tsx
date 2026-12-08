@@ -6,13 +6,14 @@ import { cn } from '@/lib/utils'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
+import { Check } from '@phosphor-icons/react/ssr'
 
 import { Fragment, useRef, useState, useTransition } from 'react'
 import { datLaiVaiTro, datQuyen } from '@/lib/nen-tang/ma-tran'
 import {
   HO_SO_QUYEN, NHAN_NHOM, QUYEN, type MaQuyen, type NhomQuyen,
 } from '@/lib/nen-tang/quyen'
-import { HO_SO_VAI_TRO, NHAN_BO_PHAN, NHAN_VAI_TRO, VAI_TRO, type VaiTro } from '@/lib/nen-tang/vai-tro'
+import { HO_SO_VAI_TRO, NHAN_BO_PHAN, NHAN_VAI_TRO, TEN_NGAN_VAI_TRO, VAI_TRO, type VaiTro } from '@/lib/nen-tang/vai-tro'
 
 /** Nhiều quyền (45) nhưng ít vai trò (13) -> quyền làm DÒNG, vai trò làm CỘT. */
 const NHOM_QUYEN: { nhom: NhomQuyen; ds: MaQuyen[] }[] = []
@@ -23,13 +24,6 @@ for (const q of QUYEN) {
   else NHOM_QUYEN.push({ nhom: n, ds: [q] })
 }
 
-const TEN_COT: Record<VaiTro, string> = {
-  ceo: 'CEO', admin: 'Toàn quyền', quan_tri_ht: 'QT Hệ thống',
-  kt_giam_doc: 'GĐ KT', ky_thuat: 'NV KT', ctv_lap_dat: 'CTV',
-  cs_manager: 'Trưởng CS', cs: 'NV CS', sua_ds_nguoi: 'Sửa DS người',
-  sales_manager: 'Trưởng SL', sales: 'NV SL',
-  marketing: 'MKT', kho: 'Kho', ke_toan: 'Kế toán', tai_chinh: 'Tài chính',
-}
 
 /** Ma trận quyền × vai trò — chỉ kiểu ô Table DS (không thanh công cụ): cột "Được làm gì" dính trái khi kéo ngang. */
 
@@ -87,7 +81,7 @@ export function MaTranQuyen({ maTran }: { maTran: Record<string, MaQuyen[]> }) {
                   title={`${NHAN_VAI_TRO[v]} · ${NHAN_BO_PHAN[HO_SO_VAI_TRO[v].boPhan]}`}
                   className="text-center"
                 >
-                  {TEN_COT[v]}
+                  {TEN_NGAN_VAI_TRO[v]}
                 </TableHead>
               ))}
             </TableRow>
@@ -117,7 +111,7 @@ export function MaTranQuyen({ maTran }: { maTran: Record<string, MaQuyen[]> }) {
                             title="Quản trị hệ thống luôn có toàn quyền"
                             className="text-center text-muted-foreground"
                           >
-                            ✓
+                            <Check aria-label="Có" className="inline size-(--control-icon-size-sm)" />
                           </TableCell>
                         ) : (
                           <TableCell key={v} className="text-center">

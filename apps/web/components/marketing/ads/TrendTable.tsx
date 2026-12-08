@@ -7,7 +7,7 @@ import {
   type Verdict,
 } from "@/lib/marketing/ads-analysis";
 import type { AdsWeek } from "@/lib/marketing/data/ads-results";
-import { TenMo, CprPill, DecisionBadge, OffBadge } from "./shared";
+import { TenMo, CprPill, DeXuat } from "./shared";
 
 function sdtTotal(periods: (PeriodStat | null)[]) {
   const t = periods.reduce((s, p) => s + (p?.sdt ?? 0), 0);
@@ -25,10 +25,8 @@ export default function TrendTable({
   verdicts: Map<string, Verdict | null>;
   onOpen: (key: string) => void;
 }) {
-  const badge = (c: Camp) => {
-    const v = verdicts.get(c.key);
-    return v ? <DecisionBadge decision={v.decision} /> : <OffBadge />;
-  };
+  // Đề xuất = chữ (A6): nhãn màu của hàng là các ô `CprPill` (bản đồ nhiệt theo kỳ).
+  const badge = (c: Camp) => <DeXuat decision={verdicts.get(c.key)?.decision ?? null} />;
 
   const cells = (periods: (PeriodStat | null)[], benchmark: number) =>
     periods.map((p, i) => (
@@ -48,7 +46,7 @@ export default function TrendTable({
             {badge(c)} <span className="ads-muted">lên {c.startDate}</span>
           </TableCell>
           {cells(c.periods, b)}
-          <TableCell phai>{sdtTotal(c.periods)}</TableCell>
+          <TableCell>{sdtTotal(c.periods)}</TableCell>
         </TableRow>
       );
     }
@@ -59,7 +57,7 @@ export default function TrendTable({
           <span className="ads-muted">{g.camps.length} camp</span>
         </TableCell>
         {cells(g.periods, b)}
-        <TableCell phai>{sdtTotal(g.periods)}</TableCell>
+        <TableCell>{sdtTotal(g.periods)}</TableCell>
       </TableRow>,
       ...g.camps.map((c) => (
         <TableRow key={c.key} className="cursor-pointer" onClick={() => onOpen(c.key)}>
@@ -73,7 +71,7 @@ export default function TrendTable({
             {badge(c)}
           </TableCell>
           {cells(c.periods, b)}
-          <TableCell phai>{sdtTotal(c.periods)}</TableCell>
+          <TableCell>{sdtTotal(c.periods)}</TableCell>
         </TableRow>
       )),
     ];
@@ -93,7 +91,7 @@ export default function TrendTable({
                 {weeks.map((w) => (
                   <TableHead key={w.id} phai>{w.label}</TableHead>
                 ))}
-                <TableHead phai>SĐT</TableHead>
+                <TableHead>SĐT</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>{list.map(rowsOf)}</TableBody>

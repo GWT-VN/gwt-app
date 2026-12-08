@@ -2,8 +2,9 @@
 // File THƯỜNG (không 'use client'): lib/tab-view.ts đọc khoá lọc, BangMkt (client) lọc trong bộ nhớ bằng `apLoc` — dữ liệu
 // marketing đọc qua REST riêng (lib/marketing/supabase-mkt, ≤ 500 dòng/bảng), không qua bang/locDb.
 import type { KieuTruong } from '@/bang/locTruong'
+import type { Camp, CreativeGroup, Decision, PeriodStat, Verdict } from '@/lib/marketing/ads-analysis'
 import { cat5a, platformLabel } from '@/lib/marketing/format'
-import type { AnalysisRow, HookItem, IdeaRow } from '@/lib/marketing/supabase-mkt'
+import type { AnalysisRow, DeepRow, HookItem, IdeaRow } from '@/lib/marketing/supabase-mkt'
 
 /** Trường lọc chạy trong bộ nhớ: `lay` = giá trị thô, `nhan` = chữ hiện của giá trị (mặc định chính nó). */
 export type TruongMkt<T> = { id: string; ten: string; kieu: KieuTruong; lay: (r: T) => string | null; nhan?: (g: string) => string }
@@ -45,3 +46,39 @@ export const TRUONG_Y_TUONG: TruongMkt<IdeaRow>[] = [
 export const KHOA_LOC_Y_TUONG = khoaLoc(TRUONG_Y_TUONG)
 /** Trạng thái lấy từ dữ liệu (không cố định) → nút lọc trạng thái cũ chuyển sang Lọc ▸ Trạng thái. */
 export const TAB_Y_TUONG = [{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]
+
+// ── Phân tích chuyên sâu (video_deep_analysis) ──
+export const TRUONG_SAU: TruongMkt<DeepRow>[] = [
+  { id: 'tuyen', ten: 'Tuyến', kieu: 'chon', lay: (r) => cat5a(r.content_category) },
+  { id: 'nen_tang', ten: 'Nền tảng', kieu: 'chon', lay: (r) => r.platform?.toLowerCase() ?? null, nhan: platformLabel },
+]
+export const KHOA_LOC_SAU = khoaLoc(TRUONG_SAU)
+/** Cùng tab tuyến 5A như Phân tích video. */
+export const TAB_SAU = TAB_VIDEO
+
+// ── Kết quả Ads: một dòng = một camp (lib/marketing/ads-analysis) ──
+/** `so` = số kỳ gần nhất camp có result (camp đang chạy = kỳ mới nhất, trừ camp "Thiếu số"); `hang` = hạng cost/result so
+ *  chuẩn trong các camp đang chạy có số kỳ mới nhất (rẻ nhất = 1). */
+export type DongCamp = {
+  camp: Camp
+  group: CreativeGroup
+  verdict: Verdict | null
+  hang: number | null
+  so: { ky: number; p: PeriodStat; ngay: number; cprTruoc: number | null } | null
+}
+export const TEN_DE_XUAT: Record<Decision, string> = {
+  off: 'Nên tắt', scale: 'Tăng budget', watch: 'Theo dõi kỹ', keep: 'Giữ nguyên', stale: 'Thiếu số',
+}
+export const TRUONG_ADS: TruongMkt<DongCamp>[] = [
+  { id: 'tinh_trang', ten: 'Tình trạng', kieu: 'chon', lay: (r) => (r.verdict ? 'dang_chay' : 'tat'),
+    nhan: (g) => (g === 'dang_chay' ? 'Đang chạy' : 'Đã tắt') },
+  { id: 'de_xuat', ten: 'Đề xuất', kieu: 'chon', lay: (r) => r.verdict?.decision ?? null, nhan: (g) => TEN_DE_XUAT[g as Decision] ?? g },
+  { id: 'nhom', ten: 'Nhóm SP', kieu: 'chon', lay: (r) => r.group.group.label },
+]
+export const KHOA_LOC_ADS = khoaLoc(TRUONG_ADS)
+/** Tab cố định thay 2 khối "Đang chạy" / "Đã tắt · Học hỏi" + bảng Xếp hạng cũ. */
+export const TAB_ADS = [
+  { v: 'tat-ca', ten: 'Tất cả', loc: '' },
+  { v: 'dang-chay', ten: 'Đang chạy', loc: 'tinh_trang=dang_chay' },
+  { v: 'da-tat', ten: 'Đã tắt', loc: 'tinh_trang=tat' },
+]

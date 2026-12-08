@@ -15,7 +15,7 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { TRUONG_KHACH } from './truong-khach'
-import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/app/ticket/_prototype/demo'
+import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/lib/ticket/demo'
 
 /** DEV: khách ảo đầu bảng (CEO 02/12 "để một khách ảo ngay ở đầu bảng KH để tôi click xem") — mở /khach/DEMO-KH-1 (dữ liệu mẫu, không đụng DB). */
 function khachAo() {

@@ -12,7 +12,6 @@
  */
 import { useState } from 'react'
 import { Plus } from '@phosphor-icons/react/ssr'
-import type { Lan } from '@/app/ticket/[code]/_prototype/chung'
 import { Button } from '@/components/ui/button'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Textarea } from '@/components/ui/textarea'
@@ -21,7 +20,17 @@ import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { ngayNgan } from './chung'
 
 /** Một lần trên thẻ. */
-export type LanThe = Lan
+export type LanThe = {
+  so: number
+  ngay: string | null
+  khach: string | null
+  xuLy: string | null
+  demo?: boolean
+  vatTu: string[]
+  /** Linh kiện tháo từ máy khác (CSKH 25/11): serial máy bị tháo + tên vật tư. Chưa có trong DB → chỉ Demo. */
+  thaoTu?: string
+  ketQua?: { nhan: string; color: 'warning' | 'success' | 'secondary' }
+}
 
 const homNay = () => ngayVNHomNay()
 /** Ô gõ trong PropertyRow: đệm 6 trên/dưới = dòng chữ 20 nằm giữa hàng 32 như nhãn → chữ ô thẳng chữ nhãn. */

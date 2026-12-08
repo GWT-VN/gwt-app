@@ -4,7 +4,7 @@
 // đầu thẻ mã + khách (+ Khẩn) · hàng tab line có icon (gom "+N Thêm") · Tổng quan = các nhóm trường gập/mở, dòng icon +
 // nhãn + giá trị, trống hiện tên trường mờ · thanh thao tác dính đáy (⋮ + Hẹn KTV). Học BỐ CỤC + HÀNH VI, giao diện là DS
 // (XemNhanh `tab`/`chan`/`co`, Tabs line `thuGon`, Accordion, PropertyList `trong`). Chưa gọi mutation — nối ở bước 4
-// (docs/rework/2026-11-26-ticket-f-dung-that.md). Lần lỗi mượn khối của prototype chi tiết (ct-gon) tới khi chi tiết dựng thật.
+// (docs/rework/2026-11-26-ticket-f-dung-that.md).
 import Link from 'next/link'
 import {
   ChatText,
@@ -17,7 +17,6 @@ import {
 } from '@phosphor-icons/react/ssr'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { TRUOC } from '@/app/ticket/[code]/_prototype/ct-gon'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { cat, nguoi } from '@/components/ui/inline-edit-styles'
@@ -252,9 +251,15 @@ function VatTu({ t }: { t: DongF }) {
   )
 }
 
+/** 3 ticket khác MẪU cho ticket Demo (DB local trống, serial/khách không trùng nhau) — để thấy dạng có dữ liệu. */
+const TRUOC = [
+  { ma: 'TK-DEMO-712', ngay: '2026-07-02', viec: 'Rò nước van cấp', vi: 'Cùng máy' },
+  { ma: 'TK-DEMO-640', ngay: '2026-03-12', viec: 'Thay lõi định kỳ', vi: 'Cùng máy' },
+  { ma: 'TK-DEMO-688', ngay: '2026-05-20', viec: 'Máy nóng lạnh kêu to', vi: 'Cùng khách · máy NL2-DEMO-0417' },
+]
+
 /**
- * Ticket khác cùng khách / cùng máy — trong dữ liệu đang tải (trang hiện tại). Ticket Demo (DB local trống, serial/khách
- * không trùng nhau) → mượn 3 ticket Demo của trang chi tiết (`TRUOC`) để thấy dạng có dữ liệu.
+ * Ticket khác cùng khách / cùng máy — trong dữ liệu đang tải (trang hiện tại). Ticket Demo → `TRUOC` (mẫu).
  */
 function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc: (ma: string) => boolean; onMo: (ma: string) => void }) {
   const ds = rows.filter(
@@ -266,7 +271,7 @@ function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc
         <ItemGroup className="gap-2">
           {TRUOC.map((x) => (
             <Item key={x.ma} size="sm" variant="outline" asChild>
-              <Link href={`/ticket/${encodeURIComponent(x.ma)}?variant=G`} prefetch={false}>
+              <Link href={`/ticket/${encodeURIComponent(x.ma)}`} prefetch={false}>
                 <ItemContent>
                   <ItemTitle>
                     <span className="tabular-nums">{x.ma}</span> · {x.viec}
@@ -314,7 +319,7 @@ function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc
                 {nd}
               </button>
             ) : (
-              <Link href={`/ticket/${encodeURIComponent(x.ticket_code)}?variant=G`}>{nd}</Link>
+              <Link href={`/ticket/${encodeURIComponent(x.ticket_code)}`}>{nd}</Link>
             )}
           </Item>
         )
@@ -428,7 +433,7 @@ export function theXemNhanhF({
   suaMay?: SuaMay
 }): The {
   const demo = laDemo(t.ticket_code)
-  const chiTiet = `/ticket/${encodeURIComponent(t.ticket_code)}${demo ? '?variant=G' : ''}`
+  const chiTiet = `/ticket/${encodeURIComponent(t.ticket_code)}`
   const sua = suaTT ?? !!luu
   const lanLoi = demo ? <LanLoi key={t.ticket_code} t={t} /> : <LanLoiThat key={t.ticket_code} t={t} />
   return {

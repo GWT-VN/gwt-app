@@ -1,26 +1,110 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { DuyetList } from './DuyetList'
-import { DsRoot } from './ui/ds-root'
+import type { YeuCauThayDoi } from '@/app/actions'
+import { TAB_DUYET } from '@/app/duyet/truong-duyet'
+import { KhungChon, ThanhDaChon } from '@/bang'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { DsRoot } from '@/components/ui/ds-root'
+import { DuyetExportList, DuyetHangLoat, DuyetKhachList, DuyetList } from './DuyetList'
+import { KhachChoDuyetList } from './KhachChoDuyetList'
 
-const { duyetNhieuYeuCau } = vi.hoisted(() => ({
-  duyetNhieuYeuCau: vi.fn().mockResolvedValue({ da_duyet: 1, loi: [] }),
+const h = vi.hoisted(() => ({
+  push: vi.fn(), replace: vi.fn(), refresh: vi.fn(),
+  duyetNhieuYeuCau: vi.fn().mockResolvedValue({ ok: true, da_duyet: 1, loi: [] }),
+  duyetYeuCau: vi.fn().mockResolvedValue({ ok: true }),
+  tuChoiYeuCau: vi.fn().mockResolvedValue({ ok: true }),
+  duyetKhach: vi.fn().mockResolvedValue({ ok: true }),
+  duyetExport: vi.fn().mockResolvedValue({ ok: true }),
+  tuChoiExport: vi.fn().mockResolvedValue({ ok: true }),
 }))
-vi.mock('@/app/actions', () => ({ duyetNhieuYeuCau }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: h.push, replace: h.replace, refresh: h.refresh }),
+  usePathname: () => '/duyet',
+  useSearchParams: () => new URLSearchParams(''),
+}))
+// Tab panel khách đọc hồ sơ (server action) — ngoài phạm vi bảng.
+vi.mock('@/components/khach/TabXemNhanhKhach', () => ({ tabXemNhanhKhach: () => [{ gt: 'may', nhan: 'Máy', noiDung: null }] }))
+vi.mock('@/app/actions', () => ({
+  luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(),
+  duyetNhieuYeuCau: h.duyetNhieuYeuCau, duyetYeuCau: h.duyetYeuCau, tuChoiYeuCau: h.tuChoiYeuCau,
+  duyetKhach: h.duyetKhach, duyetExport: h.duyetExport, tuChoiExport: h.tuChoiExport,
+}))
+
+const tab = { coDinh: TAB_DUYET, rieng: [], quyenChung: false }
+const yc: YeuCauThayDoi = {
+  id: 'yc1', doi_tuong: 'cs_customers', ban_ghi_id: 'kh1', loai: 'sua',
+  payload: { full_name: 'Khách mẫu', address: null }, ly_do: 'gõ nhầm', nguoi_gui: 'nv@vd.test', created_at: '2026-11-26T03:00:00Z',
+}
+const bao = (ui: ReactNode, chon = false, khoa: string[] = []) =>
+  render(<DsRoot><CauHinhBangDs><KhungChon khoaTrang={khoa} tong={khoa.length} bat={chon} thamSo={{}}>{ui}</KhungChon></CauHinhBangDs></DsRoot>)
+
+test('Sửa / xoá theo khuôn: tab ba hàng chờ, nội dung là cột chính (link bản ghi), không "—"; Duyệt / Từ chối ở dòng', async () => {
+  const user = userEvent.setup()
+  bao(<DuyetList items={[yc]} tab={tab} />)
+  const toolbar = screen.getByRole('heading', { name: 'Chờ duyệt' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
+  expect(within(toolbar).getByRole('textbox', { name: 'Tìm yêu cầu sửa/xoá' })).toBeTruthy()
+  expect(within(toolbar).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Sửa / xoá', 'Khách mới', 'Xuất có SĐT / địa chỉ'])
+  const table = screen.getByRole('table', { name: 'Chờ duyệt' })
+  const lk = within(table).getByRole('link', { name: 'Tên: Khách mẫu · Địa chỉ: (để trống)' })
+  expect(lk.getAttribute('href')).toBe('/khach/kh1')
+  expect(lk.closest('td')!.hasAttribute('data-ghim')).toBe(true)
+  expect(table.textContent).not.toContain('—')
+  expect(within(table).getByText('SỬA')).toBeTruthy()
+  await user.click(within(table).getByRole('button', { name: /^Từ chối yêu cầu/ }))
+  expect(h.tuChoiYeuCau).toHaveBeenCalledWith('yc1')
+  await user.click(within(table).getByRole('button', { name: /^Duyệt yêu cầu/ }))
+  expect(h.duyetYeuCau).toHaveBeenCalledWith('yc1')
+  expect(h.refresh).toHaveBeenCalled()
+})
+
+test('bấm nội dung → panel Xem nhanh (không sang trang), panel có ô Duyệt + ⤢ sang bản ghi', () => {
+  bao(<DuyetList items={[yc]} tab={tab} />)
+  fireEvent.click(screen.getByRole('link', { name: /^Tên: Khách mẫu/ }))
+  expect(h.push).not.toHaveBeenCalled()
+  expect(h.replace).toHaveBeenLastCalledWith('/duyet?xem=yc1', { scroll: false })
+  const the = screen.getByRole('complementary', { name: 'Xem nhanh Yêu cầu' })
+  expect(within(the).getByRole('link', { name: 'Mở toàn trang Yêu cầu' }).getAttribute('href')).toBe('/khach/kh1')
+  expect(within(the).getByText('Người gửi')).toBeTruthy()
+  expect(within(the).getByRole('button', { name: /^Duyệt yêu cầu/ })).toBeTruthy()
+})
 
 test('duyệt hàng loạt yêu cầu đã chọn sau xác nhận', async () => {
   const user = userEvent.setup()
-  render(<DsRoot><DuyetList items={[{
-    id: 'yc1', doi_tuong: 'cs_customers', ban_ghi_id: 'kh1', loai: 'sua',
-    payload: { full_name: 'Khách mẫu' }, ly_do: null, nguoi_gui: null, created_at: '2026-11-26',
-  }]} /></DsRoot>)
-  await user.click(screen.getByRole('checkbox', { name: /Chọn tất cả/ }))
-  await user.click(screen.getByRole('button', { name: 'Duyệt 1 mục đã chọn' }))
+  bao(
+    <DuyetList items={[yc]} tab={tab} choChon thanhDaChon={<ThanhDaChon nhan="yêu cầu"><DuyetHangLoat /></ThanhDaChon>} />,
+    true, ['yc1'],
+  )
+  await user.click(screen.getByRole('checkbox', { name: 'Chọn 1 yêu cầu trên trang này' }))
+  await user.click(screen.getByRole('button', { name: 'Duyệt 1 yêu cầu' }))
   const dialog = screen.getByRole('alertdialog', { name: 'Duyệt 1 yêu cầu đã chọn?' })
-  expect(duyetNhieuYeuCau).not.toHaveBeenCalled()
+  expect(h.duyetNhieuYeuCau).not.toHaveBeenCalled()
   await user.click(within(dialog).getByRole('button', { name: 'Duyệt yêu cầu' }))
-  expect(duyetNhieuYeuCau).toHaveBeenCalledWith(['yc1'])
+  expect(h.duyetNhieuYeuCau).toHaveBeenCalledWith(['yc1'])
+})
+
+test('Khách mới + Xuất: nút duyệt gọi đúng action; khách trên trang Đăng ký BH là ListView (nhóm B)', async () => {
+  const user = userEvent.setup()
+  const k = { id: 'k1', full_name: 'Khách An', primary_phone: '0900000000', trang_thai: 'cho_duyet' }
+  const { unmount } = bao(<DuyetKhachList items={[k]} tab={tab} />)
+  expect(screen.getByRole('link', { name: 'Khách An' }).getAttribute('href')).toBe('/khach/k1')
+  await user.click(screen.getByRole('button', { name: 'Duyệt khách Khách An' }))
+  expect(h.duyetKhach).toHaveBeenCalledWith('k1')
+  unmount()
+
+  const x = bao(<DuyetExportList items={[{ id: 'x1', tieu_chi: { q: 'hà nội' }, nguoi_gui: 'nv@vd.test', created_at: '2026-11-26', trang_thai: 'cho_duyet' }]} tab={tab} />)
+  await user.click(screen.getByRole('button', { name: 'Từ chối xuất Khách lọc “hà nội”' }))
+  expect(h.tuChoiExport).toHaveBeenCalledWith('x1')
+  x.unmount()
+
+  render(<DsRoot><KhachChoDuyetList items={[k]} /></DsRoot>)
+  const ds = screen.getByRole('table', { name: 'Khách chờ duyệt' })
+  expect(ds.tagName).not.toBe('TABLE')
+  await user.click(within(ds).getByRole('button', { name: 'Khách An' }))
+  expect(h.push).toHaveBeenLastCalledWith('/khach/k1')
+  h.duyetKhach.mockClear()
+  await user.click(within(ds).getByRole('button', { name: 'Duyệt khách Khách An' }))
+  expect(h.duyetKhach).toHaveBeenCalledWith('k1')
 })

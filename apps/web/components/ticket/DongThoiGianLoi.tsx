@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Dòng thời gian lần lỗi (phương án A CEO duyệt 30/11, prototype /prototype/dong-thoi-gian-loi?variant=a — commit 15e6dea):
+ * Dòng thời gian lần lỗi (phương án A CEO duyệt 30/11 — prototype đã xoá 08/12, xem commit 15e6dea):
  * trục = TỪNG LẦN, cũ → mới từ trên xuống (CEO 30/11; "Lần N", không ngày), lần cũ gập sau "Hiện N lần cũ hơn" ở đầu; dưới mỗi lần các mốc
  * "người · việc · ngày giờ" cũ → mới (khách = chip info "Khách", nội bộ = tên + chip CSKH/KT). Ô thêm mốc ở CUỐI lần mới
  * nhất, sau mốc mới nhất (CEO 30/11 "đọc từ trên xuống") + "Bắt đầu Lần N+1". Việc tiếp chưa xong ghim trên cùng, tick xong → vào dòng. KHÔNG có trạng thái nhỏ từng lần

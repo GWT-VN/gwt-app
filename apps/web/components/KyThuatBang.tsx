@@ -17,7 +17,8 @@ import { taoLichKyThuat, boiCanhKhach, capNhatDiaChiMay, lichTuanKyThuat, taoNgh
 import { LOAI_VIEC_KT, NHAN_LOAI_VIEC } from '@/lib/danhSach'
 import { ChonTinh } from '@/components/ChonTinh'
 import { KhachPicker } from '@/components/KhachPicker'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { CalendarBlank, Check, Moon, X } from '@phosphor-icons/react/ssr'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 
@@ -119,18 +120,18 @@ export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
         {tuan && ktId && (
           <div className="rounded-lg border bg-muted p-2 text-xs">
             <p className="text-muted-foreground mb-1">
-              Lịch tuần của kỹ thuật ({vnDate(tuan.tu)} – {vnDate(tuan.den)}): {tuan.chuyen.length} chuyến · {tuan.nghi.length} ngày nghỉ
-              <Button variant="ghost" size="xs" className="ml-2 text-(--color-text-warning-ghost)" onClick={baoNghi}>Báo nghỉ ngày {vnDate(ngay)}</Button>
+              Lịch tuần của kỹ thuật ({hienNgay(tuan.tu)} – {hienNgay(tuan.den)}): {tuan.chuyen.length} chuyến · {tuan.nghi.length} ngày nghỉ
+              <Button variant="ghost" size="xs" className="ml-2 text-(--color-text-warning-ghost)" onClick={baoNghi}>Báo nghỉ ngày {hienNgay(ngay)}</Button>
             </p>
             {tuan.chuyen.length === 0 && tuan.nghi.length === 0 ? (
               <p className="text-muted-foreground">Trống — rảnh cả tuần.</p>
             ) : (
               <ul className="space-y-0.5">
                 {tuan.nghi.map((n) => (
-                  <li key={n.id} className="text-(--color-text-warning)">🌙 {vnDate(n.ngay)}: nghỉ phép{n.ly_do ? ` (${n.ly_do})` : ''} <Button variant="ghost" size="xs" onClick={() => boNghi(n.id)}>bỏ</Button></li>
+                  <li key={n.id} className="flex items-center gap-1 text-(--color-text-warning)"><Moon aria-hidden="true" className="shrink-0" />{hienNgay(n.ngay)}: nghỉ phép{n.ly_do ? ` (${n.ly_do})` : ''} <Button variant="ghost" size="xs" onClick={() => boNghi(n.id)}>bỏ</Button></li>
                 ))}
                 {tuan.chuyen.map((c) => (
-                  <li key={c.id} className="text-muted-foreground">📅 {vnDate(c.ngay)}: {c.ten_khach ?? c.dia_chi ?? 'chuyến'} · {c.viec.map((v) => NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec).join(', ')}</li>
+                  <li key={c.id} className="flex items-center gap-1 text-muted-foreground"><CalendarBlank aria-hidden="true" className="shrink-0" />{hienNgay(c.ngay)}: {c.ten_khach ?? c.dia_chi ?? 'chuyến'} · {c.viec.map((v) => NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec).join(', ')}</li>
                 ))}
               </ul>
             )}
@@ -144,7 +145,7 @@ export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
         )}
         <div>
           <p className="text-xs text-muted-foreground mb-1">Khách (chọn để tự lấy địa chỉ + bộ/máy/ticket):</p>
-          {khachId ? <p className="text-xs text-(--color-text-success)">✓ đã chọn <Button variant="link" className="ml-1 text-xs" onClick={() => { setKhachId(''); setCtx(null) }}>bỏ</Button></p> : <KhachPicker onPick={(id) => chonKhach(id)} />}
+          {khachId ? <p className="flex items-center gap-1 text-xs text-(--color-text-success)"><Check aria-hidden="true" />Đã chọn khách <Button variant="link" className="ml-1 text-xs" onClick={() => { setKhachId(''); setCtx(null) }}>bỏ</Button></p> : <KhachPicker onPick={(id) => chonKhach(id)} />}
         </div>
 
         <div className="space-y-1.5">
@@ -195,7 +196,7 @@ export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
                 <Input value={v.mo_ta ?? ''} onChange={(e) => setViecAt(i, { mo_ta: e.target.value })}
                   aria-label={`Mô tả việc ${i + 1}`} placeholder={v.loai_viec === 'khac' ? 'Ghi cụ thể việc gì (bắt buộc)' : 'Mô tả (tuỳ chọn)'} className="flex-1 min-w-48" />
               )}
-              {viec.length > 1 && <Button onClick={() => setViec((vs) => vs.filter((_, j) => j !== i))} variant="ghost" size="icon-sm" aria-label={`Bỏ việc ${i + 1}`} className="text-destructive">✕</Button>}
+              {viec.length > 1 && <Button onClick={() => setViec((vs) => vs.filter((_, j) => j !== i))} variant="ghost" size="icon-sm" aria-label={`Bỏ việc ${i + 1}`} className="text-destructive"><X aria-hidden="true" /></Button>}
             </div>
           ))}
           <Button onClick={() => setViec((vs) => [...vs, { loai_viec: 'khac', mo_ta: '', ref: '' }])} variant="ghost" size="sm">+ thêm việc</Button>
@@ -232,7 +233,7 @@ export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
                   <TableRow key={k.id}>
                     <TableCell className="font-medium">{k.ten}</TableCell>
                     <TableCell>{k.la_ctv ? <Badge variant="soft" color="discovery">CTV</Badge> : 'Nhân viên'}</TableCell>
-                    <TableCell className="tabular-nums">{k.sdt ?? '—'}</TableCell>
+                    <TableCell className="tabular-nums">{k.sdt}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

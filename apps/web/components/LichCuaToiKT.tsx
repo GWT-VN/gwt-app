@@ -1,6 +1,11 @@
 'use client'
 
+import { Check } from '@phosphor-icons/react/ssr'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge, BadgeDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 
 import { useState } from 'react'
@@ -9,15 +14,12 @@ import Link from 'next/link'
 import { datTrangThaiLichKT, ghiKetQuaBaoTri, type KetQuaDo, type LichKyThuatRow, type LoaiMay } from '@/app/actions'
 import { NHAN_LOAI_VIEC } from '@/lib/danhSach'
 import { docBoSo } from '@/lib/so'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { MAU_TT_LICH, NHAN_TT_LICH } from '@/app/ky-thuat/lich/truong-lich-kt'
 import { AnhViec } from '@/components/AnhViec'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 
-const MAU_TT: Record<string, string> = {
-  hen: 'bg-(--color-background-info-surface) text-(--color-text-info)', xong: 'bg-(--color-background-success-surface) text-(--color-text-success-surface)', huy: 'bg-muted text-muted-foreground line-through',
-}
-const NHAN_TT: Record<string, string> = { hen: 'Đã hẹn', xong: 'Xong', huy: 'Huỷ' }
 
 // Các cột số của KetQuaDo (trước/sau lọc) — tách riêng để index động không bị suy về never.
 type SoField = 'tds_truoc' | 'tds_sau' | 'ph_truoc' | 'ph_sau' | 'do_cung_truoc' | 'do_cung_sau' | 'clo_truoc' | 'clo_sau'
@@ -103,7 +105,7 @@ function DoNuocViec({
   }
 
   return (
-    <div className="bg-card rounded-lg border p-2.5 space-y-1.5 text-xs">
+    <div className="space-y-1.5 rounded-(--radius-lg) border border-(--border) bg-(--card) p-2.5 text-xs">
       <label className="flex items-center gap-2 text-muted-foreground">Ngày làm thực tế
         <Input type="date" max={HOM_NAY()} value={ngay} onChange={(e) => setNgay(e.target.value)} className="w-40" />
       </label>
@@ -142,54 +144,56 @@ function TripCard({ r, busy, hoanThanh, moLai }: {
   const [truoc, setTruoc] = useState<SoMap>({})
 
   return (
-    <li className="bg-card rounded-xl border p-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {r.customer_id
-              ? <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium text-foreground underline">{r.ten_khach ?? 'khách'}</Link>
-              : <span className="font-medium text-foreground">{r.ten_khach ?? '—'}</span>}
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${MAU_TT[r.trang_thai] ?? ''}`}>{NHAN_TT[r.trang_thai] ?? r.trang_thai}</span>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            {r.tinh && <span>{r.tinh}</span>}
-            {r.dia_chi && <span>{r.tinh ? ' · ' : ''}{r.dia_chi}</span>}
-            {!r.tinh && !r.dia_chi && <span className="text-muted-foreground">chưa có địa chỉ</span>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-none">
-          {r.trang_thai !== 'xong'
-            ? <Button disabled={busy === r.id} onClick={() => hoanThanh(r.id)} size="sm">{busy === r.id ? '…' : '✓ Hoàn thành chuyến'}</Button>
-            : <Button disabled={busy === r.id} onClick={() => moLai(r.id)} variant="ghost" size="sm">mở lại</Button>}
-        </div>
-      </div>
-
-      <ul className="mt-2.5 space-y-2">
-        {r.viec.map((v, i) => (
-          <li key={i} className="rounded-lg bg-muted border px-3 py-2">
-            <div className="flex items-center gap-2 flex-wrap text-sm">
-              <span className={`px-1.5 py-0.5 rounded text-[11px] ${v.loai_viec === 'thu_tien' ? 'bg-(--color-background-warning-surface) text-(--color-text-warning-surface)' : 'bg-muted text-foreground'}`}>{NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec}</span>
-              {v.loai_viec === 'bao_tri' && v.mmloai && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-(--color-background-info-surface) text-(--color-text-info-surface)">{v.mmloai === 'POU' ? 'Máy uống (POU)' : 'Lọc tổng (POE)'}</span>}
-              {v.mo_ta && <span className="text-foreground">{v.mo_ta}</span>}
-              {v.so_tien ? <span className="text-(--color-text-warning) font-medium">{v.so_tien.toLocaleString('vi-VN')}đ</span> : null}
-              {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">máy {v.ref}</Link>}
-              {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">ticket {v.ref}</Link>}
+    <li>
+      <Card>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {r.customer_id
+                ? <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium text-foreground underline">{r.ten_khach ?? 'khách'}</Link>
+                : <span className="font-medium text-foreground">{r.ten_khach ?? 'Chuyến chưa gắn khách'}</span>}
+              <Badge variant="soft" color={MAU_TT_LICH[r.trang_thai] ?? 'secondary'}><BadgeDot />{NHAN_TT_LICH[r.trang_thai] ?? r.trang_thai}</Badge>
             </div>
-            {v.loai_viec === 'bao_tri' && v.ref && (
-              <div className="mt-1.5">
-                <DoNuocViec visitId={v.ref} mmloai={v.mmloai ?? null} truoc={truoc} setTruoc={setTruoc} doNuoc={v.do_nuoc} />
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {r.tinh && <span>{r.tinh}</span>}
+              {r.dia_chi && <span>{r.tinh ? ' · ' : ''}{r.dia_chi}</span>}
+              {!r.tinh && !r.dia_chi && <span className="text-muted-foreground">chưa có địa chỉ</span>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-none">
+            {r.trang_thai !== 'xong'
+              ? <Button disabled={busy === r.id} onClick={() => hoanThanh(r.id)} size="sm">{busy === r.id ? 'Đang cập nhật…' : <><Check aria-hidden="true" />Hoàn thành chuyến</>}</Button>
+              : <Button disabled={busy === r.id} onClick={() => moLai(r.id)} variant="ghost" size="sm">Mở lại</Button>}
+          </div>
+        </div>
+
+        <ul className="mt-2.5 space-y-2">
+          {r.viec.map((v, i) => (
+            <li key={i} className="rounded-(--radius-lg) border border-(--border) bg-muted px-3 py-2">
+              <div className="flex items-center gap-2 flex-wrap text-sm">
+                <Badge variant="soft" color={v.loai_viec === 'thu_tien' ? 'warning' : 'secondary'}>{NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec}</Badge>
+                {v.loai_viec === 'bao_tri' && v.mmloai && <Badge variant="outline">{v.mmloai === 'POU' ? 'Máy uống (POU)' : 'Lọc tổng (POE)'}</Badge>}
+                {v.mo_ta && <span className="text-foreground">{v.mo_ta}</span>}
+                {v.so_tien ? <span className="text-(--color-text-warning) font-medium">{v.so_tien.toLocaleString('vi-VN')}đ</span> : null}
+                {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">máy {v.ref}</Link>}
+                {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">ticket {v.ref}</Link>}
               </div>
-            )}
-          </li>
-        ))}
-        {r.viec.length === 0 && <li className="text-xs text-muted-foreground">Chuyến chưa gán việc cụ thể.</li>}
-      </ul>
+              {v.loai_viec === 'bao_tri' && v.ref && (
+                <div className="mt-1.5">
+                  <DoNuocViec visitId={v.ref} mmloai={v.mmloai ?? null} truoc={truoc} setTruoc={setTruoc} doNuoc={v.do_nuoc} />
+                </div>
+              )}
+            </li>
+          ))}
+          {r.viec.length === 0 && <li className="text-xs text-muted-foreground">Chuyến chưa gán việc cụ thể.</li>}
+        </ul>
 
-      <div className="mt-2.5">
-        <AnhViec chuyenId={r.id} />
-      </div>
+        <div className="mt-2.5">
+          <AnhViec chuyenId={r.id} />
+        </div>
 
-      {r.ghi_chu && <p className="text-[11px] text-muted-foreground mt-2">Ghi chú: {r.ghi_chu}</p>}
+        {r.ghi_chu && <p className="text-[11px] text-muted-foreground mt-2">Ghi chú: {r.ghi_chu}</p>}
+      </Card>
     </li>
   )
 }
@@ -223,18 +227,18 @@ export function LichCuaToiKT({ rows }: { rows: LichKyThuatRow[] }) {
     router.refresh()
   }
 
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Bạn chưa có chuyến nào trong khoảng này.</p>
+  if (rows.length === 0) return <EmptyState size="sm" tieuDe="Bạn chưa có chuyến nào trong khoảng này" />
 
   const theoNgay = new Map<string, LichKyThuatRow[]>()
   for (const r of rows) { const a = theoNgay.get(r.ngay) ?? []; a.push(r); theoNgay.set(r.ngay, a) }
 
   return (
     <div className="space-y-4">
-      {msg && <p className="text-sm text-(--color-text-success-surface) bg-(--color-background-success-surface) rounded-lg px-3 py-2">{msg}</p>}
-      {err && <p className="text-sm text-destructive bg-(--color-background-danger-surface) rounded-lg px-3 py-2">{err}</p>}
+      {msg && <Alert color="success"><AlertDescription>{msg}</AlertDescription></Alert>}
+      {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
       {[...theoNgay.entries()].map(([ngay, list]) => (
         <div key={ngay}>
-          <h3 className="text-sm font-medium text-foreground mb-1.5">{vnDate(ngay)} ({list.length} chuyến)</h3>
+          <h3 className="text-sm font-medium text-foreground mb-1.5">{hienNgay(ngay)} · {list.length} chuyến</h3>
           <ul className="space-y-3">
             {list.map((r) => (
               <TripCard key={r.id} r={r} busy={busy} hoanThanh={hoanThanh} moLai={moLai} />

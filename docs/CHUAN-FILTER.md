@@ -119,7 +119,7 @@ if (ngden) truyVan = truyVan.lte('order_date', ngden)
 ## Lọc theo trường (nút "Lọc" kiểu Twenty) — thêm 26/11/2026
 
 Dùng khi màn có **nhiều trường** muốn lọc mà không muốn một hàng ô lọc cố định (bản đầu: danh sách ticket
-prototype F, `/ticket?variant=F`). Người dùng bấm **Lọc** → tìm trường → chọn điều kiện theo kiểu → giá trị;
+ticket F, `/ticket`). Người dùng bấm **Lọc** → tìm trường → chọn điều kiện theo kiểu → giá trị;
 mỗi điều kiện thành **một chip** (bấm chip sửa, × gỡ; đóng khi chưa có giá trị → không để lại chip).
 
 | Phần | Ở đâu |

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import type { LichKyThuatRow } from '@/app/actions'
+import { linkNgayDanhSach } from '@/app/ky-thuat/lich/truong-lich-kt'
 
 const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
@@ -28,7 +29,12 @@ function tenThang(thang: string): string {
  * lọc kỹ thuật + loại việc đang chọn. Bấm chip → thấy đúng chuyến đó kèm đủ nút.
  */
 export function LichKyThuatCalendar(
-  { thang, rows, kt, loai, tinh }: { thang: string; rows: LichKyThuatRow[]; kt?: string; loai?: string; tinh?: string }
+  { thang, rows, loc: locVao = {} }: {
+    thang: string
+    rows: LichKyThuatRow[]
+    /** Bộ lọc đang dùng (`kt` / `tinh` / `loai`) — mang theo khi đổi tháng / sang Danh sách. */
+    loc?: Record<string, string | undefined>
+  }
 ) {
   const [y, m] = thang.split('-').map(Number)
   const soNgay = new Date(Date.UTC(y, m, 0)).getUTCDate()
@@ -44,15 +50,10 @@ export function LichKyThuatCalendar(
   for (let d = 1; d <= soNgay; d++) o.push(d)
   while (o.length % 7 !== 0) o.push(null)
 
-  const loc = { ...(kt ? { kt } : {}), ...(loai ? { loai } : {}), ...(tinh ? { tinh } : {}) }
-  const qs = (t: string) => new URLSearchParams({ view: 'calendar', thang: t, ...loc })
-  /** Về view Danh sách, thu hẹp đúng MỘT ngày — chỗ duy nhất có nút đổi trạng thái. */
-  const linkNgay = (d: number) => {
-    const ngay = `${thang}-${String(d).padStart(2, '0')}`
-    return `/ky-thuat/lich?${new URLSearchParams({
-      view: 'list', tu: ngay, den: ngay, ...loc,
-    })}`
-  }
+  const loc = Object.fromEntries(Object.entries(locVao).filter((e): e is [string, string] => !!e[1]))
+  const qs = (t: string) => new URLSearchParams({ ...loc, dang: 'lich-thang', thang: t })
+  /** Về Danh sách, thu hẹp đúng MỘT ngày (chip ở cột Ngày) — chỗ có thao tác đổi trạng thái. */
+  const linkNgay = (d: number) => linkNgayDanhSach(`${thang}-${String(d).padStart(2, '0')}`, loc)
 
   return (
     <div className="space-y-3">

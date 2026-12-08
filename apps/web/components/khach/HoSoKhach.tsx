@@ -10,31 +10,27 @@
  *   chỉ · Kênh + Sản phẩm đã mua) · Bảo trì & lõi (Bảo trì + Lõi lọc) · Ticket (một thẻ mỗi máy). Không có `?tab=` → Thông tin.
  * - CEO 02/12: MỘT cột — dưới tên: dòng liên hệ (meta) + thuộc tính khách (`ThuocTinhKhach`), rồi tab, nội dung rộng hết khổ
  *   (trước 02/12: 2 cột, thẻ Khách bên phải).
- * - Tab Ticket (CEO 27/11 "tên máy KH mua → mở detail ra có ticket riêng cho máy đó, trạng thái bảo hành luôn"): mỗi máy
- *   một `TheGap` — đầu thẻ tên · serial · BH · chip `Mã ×n` · số ticket; thân = bảo hành + ticket CỦA máy đó.
- * - `?ticket=`: thẻ máy chứa ticket đó mở (máy khác gập), ticket mở sẵn tới các lần lỗi. Không có → thẻ đầu + ticket mới nhất.
+ * - Tab "Máy & ticket" (M5, CEO 04/12 + 07/12 — tab Máy gộp vào Ticket): pill một máy → thẻ máy + thẻ từng ticket của máy +
+ *   Lõi lọc · Bảo trì của máy đó. `?ticket=` → pill máy chứa ticket đó + ticket mở ở panel Xem nhanh (khuôn Xem nhanh /ticket).
  * - Chỉ đọc ở đợt này; sửa tại chỗ (qua hàng chờ duyệt) để đợt 2.
  * Ảnh sản phẩm: app chưa có nguồn ảnh → ô vuông icon (ponytail: thay bằng ảnh catalog khi có cột ảnh).
  */
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Briefcase, Info, PencilSimple, DotsThree, LinkSimple, MapPin, CaretDown, CaretLeft, Buildings, Copy, Globe, ListDashes, Phone, Plus, EnvelopeSimple, Receipt, Ticket as TicketIcon, UserCircle } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Briefcase, Info, PencilSimple, DotsThree, LinkSimple, MapPin, Buildings, Copy, Globe, ListDashes, Phone, Plus, EnvelopeSimple, Receipt, Ticket as TicketIcon, UserCircle } from '@phosphor-icons/react/ssr'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
-import { DsTheLan } from '@/app/ticket/_danh-sach/the-lan'
 import { luuTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
-import { BH, baoTriCuaMay, ChoSerial, laHeLocTong, loaiBh, LoiBaoTriMay, sapLoi, TabMay } from './TabMay'
+import { BH, baoTriCuaMay, ChoSerial, laHeLocTong, loaiBh, LoiBaoTriMay, sapLoi } from './TabMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
 import { TooltipNhanh } from '@/components/ui/tooltip'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -44,7 +40,6 @@ import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
 import { XemNhanh } from '@/components/ui/xem-nhanh'
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { saoChep } from '@/lib/sao-chep'
 import { listStaff } from '@/lib/nen-tang/nhan-su'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
@@ -67,30 +62,7 @@ import { NhanCskh, useLuotBan } from './LoaiKhach'
 import { ChipThuocTinh, HangChipThuocTinh, coChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ThanhPhuongAn } from '@/app/prototype/_chung/ThanhPhuongAn'
 
-// PROTOTYPE vứt đi (01/12) — các bản chi tiết ticket trong tab Ticket (`?variant=`).
-const PA_CHI_TIET = [
-  { ma: 'hien-tai', ten: 'Cũ · tab Ticket + tab Máy riêng, mở tại chỗ' },
-  { ma: 'tab', ten: 'Mở tại chỗ · tab con' },
-  { ma: 'vao', ten: 'Vào hẳn ticket' },
-  { ma: 'ben', ten: 'Panel bên phải' },
-  { ma: 'toi-gian', ten: 'Tối giản · chỉ các lần lỗi' },
-  // Lần 2 (CEO 01/12 "thêm option khác, check Mobbin"):
-  { ma: 'hop-thu', ten: 'Hộp thư 3 khung (Plain/Zendesk)' },
-  { ma: 'cot-phai', ten: 'Cột phải theo ticket (Intercom)' },
-  { ma: 'dong', ten: 'Một dòng hoạt động (Attio/HubSpot)' },
-  { ma: 'tom-tat', ten: 'Thẻ tóm tắt + hộp thoại (Salesforce)' },
-  // Lần 4 (CEO 01/12 "thêm vài option tối giản"):
-  { ma: 'moi-nhat', ten: 'Tối giản · chỉ lần mới nhất' },
-  { ma: 'viec-tiep', ten: 'Tối giản · chỉ việc phải làm tiếp' },
-  { ma: 'van-ban', ten: 'Tối giản · các lần viết thành chữ' },
-  // Lần 5 (CEO 03/12 "chi tiết nhiều chữ" — nghiên cứu 2026-12-03)
-  ...PA_TICKET_LAN5,
-  // CEO 04/12 "tab máy & ticket gộp vào nhau, máy dạng tab pill theo mã":
-  { ma: 'gop-may', ten: 'M5 · Gộp Máy & Ticket · pill theo mã máy' },
-]
-import { laPaLan5, PA_TICKET_LAN5, TicketPhuongAn } from './TicketPhuongAn'
 import { NhatKyKhach } from './NhatKyKhach'
 import type { GhiChuTicket, HoSoNguon } from './ho-so-nguon'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
@@ -205,11 +177,10 @@ export type SuaTicketKhach = { ttDs?: OptionTT[] }
 export type GhiChuKH = { id: string; nguon: 'tay' | 'ai' | 'pancake'; ai: string; luc: string; noiDung: string; tuDau?: string }
 
 const TAB = [
-  // CEO 03/12 chốt: Tổng quan (Ticket + Nhật ký) · Ticket · Máy · Đơn hàng — bỏ tab Việc, Bảo trì, Nhật ký. Bảo trì định kỳ + lõi
-  // lọc đi theo MÁY (tab Máy); sửa chữa đi theo ticket.
+  // CEO 03/12 chốt: Tổng quan (Ticket + Nhật ký) · Ticket · Máy · Đơn hàng — bỏ tab Việc, Bảo trì, Nhật ký. CEO 07/12: tab Máy
+  // gộp vào Ticket thành "Máy & ticket" (M5 — pill theo mã máy; lõi lọc + bảo trì định kỳ đi theo máy đang chọn).
   { gt: 'thong-tin', nhan: 'Tổng quan' }, // CEO 03/12 "cho tab đầu thành tổng quan" (giữ ?tab=thong-tin cho link cũ)
-  { gt: 'ticket', nhan: 'Ticket' },
-  { gt: 'may', nhan: 'Máy' },
+  { gt: 'ticket', nhan: 'Máy & ticket' },
   { gt: 'don-hang', nhan: 'Đơn hàng' },
   { gt: 'insight', nhan: 'Insight' }, // CEO 03/12 "thêm tab insight ở cuối cùng" — chân dung khách dạng bento (ChanDungKhach)
 ] as const
@@ -228,8 +199,6 @@ export function HoSoKhach({
   kenh = null,
   demo,
   tab: tabDau,
-  chiTiet = null,
-  chiTietPhu = null,
   ghiChu = [],
   ghiChuTicket = [],
   chanDung = CHAN_DUNG_RONG,
@@ -248,8 +217,6 @@ export function HoSoKhach({
   ghiChuTicket?: GhiChuTicket[]
   /** Tab Insight: lõi lọc + đơn Sales + ngày tạo khách — page truy vấn thêm (trang chưa tải). */
   chanDung?: ChanDungThem
-  /** PROTOTYPE F (cot-phai): thuộc tính ticket đang mở — đặt đầu cột phải. */
-  chiTietPhu?: ReactNode
   khach: KhachHoSo
   may: MayHoSo[]
   tickets: Ticket[]
@@ -264,21 +231,14 @@ export function HoSoKhach({
   kenh?: KenhKhach | null
   demo: boolean
   tab?: TabHoSo
-  /** Chi tiết ĐỦ của ticket đang mở (server dựng — ChiTietTicket `trongKhach`); ticket khác mở ra → URL đổi → server dựng lại. */
-  chiTiet?: { ma: string; node: ReactNode } | null
 }) {
   const sp = useSearchParams()
   const router = useRouter()
   const duong = usePathname()
-  // M5 "Máy & ticket" là bản MẶC ĐỊNH (CEO 07/12); `?variant=hien-tai` … = phương án cũ (thanh phương án, chỉ dev).
-  const pa = sp.get('variant') ?? 'gop-may'
   const [tab, setTab] = useState<TabHoSo>(() => {
-    // Link cũ: ?tab=bao-tri → Máy (bảo trì ở đó); ?tab=nhat-ky / viec → rơi về Tổng quan (Nhật ký nằm ở Tổng quan).
-    const q0 = sp.get('tab') === 'bao-tri' ? 'may' : sp.get('tab')
-    // M5 gop-may: tab Máy gộp vào Ticket → link ?tab=may / bao-tri rơi về tab "Máy & ticket".
-    const gop = (t: string | null | undefined) => (pa === 'gop-may' && t === 'may' ? 'ticket' : t)
-    const q = gop(q0) ?? null
-    return (gop(tabDau) as TabHoSo | undefined) ?? (laTab(q) ? q : 'thong-tin')
+    // Link cũ: ?tab=may / bao-tri → "Máy & ticket" (tab Máy đã gộp vào); ?tab=nhat-ky / viec → Tổng quan (Nhật ký ở đó).
+    const q = ['may', 'bao-tri'].includes(sp.get('tab') ?? '') ? 'ticket' : sp.get('tab')
+    return tabDau ?? (laTab(q) ? q : 'thong-tin')
   })
   const doiTab = (v: string) => {
     if (!laTab(v)) return
@@ -289,9 +249,8 @@ export function HoSoKhach({
     router.replace(`${duong}?${q}`, { scroll: false })
   }
 
-  // Ticket đang xem: `?ticket=` nếu là của khách này → thẻ máy chứa nó mở; không thì ticket mặc định (dưới).
-  // Giữ ở state: bấm ticket ở Tổng quan → tab Ticket mở ngay đúng ticket (URL cập nhật sau).
-  // '' = người dùng gập hết (không mở ticket mặc định).
+  // Ticket đang xem (panel Xem nhanh): `?ticket=` nếu là của khách này. Giữ ở state: bấm ticket → panel mở ngay (URL cập
+  // nhật sau); '' = đóng panel.
   const [q, setQ] = useState(() => sp.get('ticket'))
   const moTicket = (ma?: string) => {
     setQ(ma ?? null)
@@ -314,20 +273,15 @@ export function HoSoKhach({
   }
   const xem = q && tickets.some((t) => t.ticket_code === q) ? q : null
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
-  // PROTOTYPE vứt đi (01/12): `?variant=` vao = vào hẳn ticket (thay danh sách máy) · ben = panel Xem nhanh bên phải.
-  // Hai bản này không tự mở ticket mặc định — hiện danh sách trước, bấm mới vào.
-  // M5 gop-may: ticket mở ở panel Xem nhanh như `ben` (CEO 04/12 "click vào thì ra chi tiết").
-  const tuMo = pa !== 'vao' && pa !== 'ben' && pa !== 'tom-tat' && pa !== 'gop-may'
-  const goi = pa === 'ben' || pa === 'tom-tat' || pa === 'gop-may' // ticket KHÔNG mở tại chỗ trong thẻ máy
-  // Mặc định = ticket mới nhất của thẻ máy ĐẦU TIÊN CÓ ticket (thẻ đầu có thể là máy chưa có ticket nào).
-  const ticketMo = q === '' ? null : (xem ?? (tuMo ? nhom.find((n) => n.tickets.length)?.tickets[0]?.ticket_code ?? null : null))
+  // Ticket mở ở panel Xem nhanh (CEO 04/12 "click vào thì ra chi tiết") — chỉ khi URL chọn; không tự mở ticket mặc định.
+  const ticketMo = xem
   const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
   const theoSerial = new Map(may.map((m) => [m.serial, m]))
   const thuTu = nhom.flatMap((n) => n.tickets)
   const iMo = thuTu.findIndex((t) => t.ticket_code === ticketMo)
   const tMo = iMo >= 0 ? thuTu[iMo] : null
-  // Panel ticket PHỦ (khuôn panel Chỉnh sửa): tab Tổng quan (chỉ khi bấm thẻ — `xem`) · tab Ticket bản M5 gop-may.
-  const thePhu = (tab === 'thong-tin' && !!xem) || (tab === 'ticket' && pa === 'gop-may')
+  // Panel ticket PHỦ (khuôn panel Chỉnh sửa): tab Tổng quan (chỉ khi bấm thẻ — `xem`) · tab "Máy & ticket".
+  const thePhu = (tab === 'thong-tin' && !!xem) || tab === 'ticket'
   // Thẻ panel ticket. Tiêu đề = "Lỗi · máy" như thẻ ticket; mở toàn trang (⤢) → thanh trên "← Khách hàng / tên khách / mã" (khuôn
   // panel Chỉnh sửa — CEO 04/12 "không có nút back, không có tiêu đề"); bấm tên khách = đóng về hồ sơ.
   // Tab của panel ticket — cùng bộ tab Xem nhanh /ticket (Tổng quan · Lần lỗi · Nhật ký · Vật tư · Ticket khác).
@@ -390,7 +344,7 @@ export function HoSoKhach({
     }
   }
   const moTicketPanel = (ma: string) => (tab === 'thong-tin' ? moXem(ma) : moTicket(ma))
-  // M5 `gop-may`: pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
+  // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
   const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
   const [pillMay, setPillMay] = useState<string | null>(null)
   const pillChon = pillMay ?? (nhom[theMo] ? khoaMay(nhom[theMo]) : '')
@@ -399,172 +353,66 @@ export function HoSoKhach({
   // Hai máy cùng mã (2 × CTS20) → thêm 4 số cuối serial cho khỏi nhầm.
   const nhanPill = (n: NhomMay<Ticket>) =>
     nhom.filter((x) => maNgan(x) === maNgan(n)).length > 1 && n.serial ? `${maNgan(n)} · ${n.serial.slice(-4)}` : maNgan(n)
-  const tDemo = (ma: string) => (demo ? tickets.find((t) => t.ticket_code === ma) : undefined)
-  const choChiTiet = (ma: string) => (chiTiet?.ma === ma ? chiTiet.node : tDemo(ma) ? (
-    // Khách demo không có chi tiết từ server → thẻ lần lỗi mẫu như DongTicket.
-    <DsTheLan
-      ds={[{ so: 1, ngay: tDemo(ma)!.created_at.slice(0, 10), khach: tDemo(ma)!.description, xuLy: tDemo(ma)!.last_note, vatTu: [] }]}
-      nguoi={tDemo(ma)!.ky_thuat_ten ?? tDemo(ma)!.cs_ten ?? 'CSKH'}
-    />
-  ) : (
-    <div className="flex flex-col gap-3 border-none border-current" aria-busy="true" aria-label={`Đang tải ${ma}`}>
-      <Skeleton className="h-8 w-2/3" />
-      <Skeleton className="h-24 w-full" />
-    </div>
-  ))
 
-  const dsMay = (
-    <>
-      {nhom.map((n, i) => (
-        <TheMay
-          key={n.serial ?? ''}
-          n={n}
-          may={n.serial ? theoSerial.get(n.serial) : undefined}
-          moSan={goi || i === theMo}
-          ticketMo={goi ? null : ticketMo}
-          chiTiet={!goi && i === theMo ? chiTiet : null}
-          moTicket={moTicket}
-          demo={demo}
-          tomTat={pa === 'tom-tat'}
-        />
-      ))}
-      {nhom.length === 0 && (
+  const noiDung: Record<TabHoSo, ReactNode> = {
+    ticket: (
+      // M5 · Máy & ticket (tab Máy gộp vào Ticket): hàng pill DS (một pill một máy, số = ticket của máy) → thẻ máy + thẻ từng
+      // ticket (bấm → panel Xem nhanh) + thẻ Lõi lọc · Bảo trì của máy đó.
+      nhom.length === 0 ? (
         <TheGap coDinh tieuDe="Máy" data-module="may-ticket">
           <EmptyState size="sm" tieuDe="Chưa có máy nào" />
         </TheGap>
-      )}
-    </>
-  )
-
-
-  const noiDung: Record<TabHoSo, ReactNode> = {
-    ticket:
-      laPaLan5(pa) ? (
-        <TicketPhuongAn pa={pa} tickets={tickets} dongLoi={dongLoi} may={may} baoTri={baoTri} demo={demo} mo={q} moTicket={moTicket} />
-      ) : pa === 'vao' && tMo ? (
-        // C · Vào hẳn ticket: thay cả danh sách máy, nút ← về danh sách.
-        <div className="flex min-w-0 flex-col gap-3 border-none border-current" data-pa="vao">
-          <Button variant="ghost" size="sm" className="-ml-[calc(var(--control-gutter-sm)*1.33)] self-start" onClick={() => moTicket('')}>
-            <CaretLeft aria-hidden="true" />
-            Tất cả máy &amp; ticket
-          </Button>
-          <TheGap coDinh
-            tieuDe={
-              <span>
-                {tMo.ticket_code}
-                <span className="font-normal text-muted-foreground"> · {tMo.ticket_type ?? 'Ticket'}{tMo.product_name ? ` · ${maMayNgan(tMo)}` : ''}</span>
-              </span>
-            }
-            khit
-          >
-            <div className="border-none border-current px-4 pt-3 pb-4">{choChiTiet(tMo.ticket_code)}</div>
-          </TheGap>
-        </div>
-      ) : pa === 'gop-may' ? (
-        // M5 · Gộp tab Máy vào Ticket: hàng pill DS (một pill một máy, số = ticket của máy) → thẻ máy cố định (thuộc tính +
-        // ticket mở tại chỗ) + thẻ Lõi lọc · Bảo trì của máy đó (khối của tab Máy).
-        nhom.length === 0 ? (
-          dsMay
-        ) : (
-          // CEO 04/12: hàng pill máy ở NGOÀI thẻ; dưới là lưới 3 phần — 2 phần trái = thẻ máy + thẻ Ticket, 1 phần phải = Lõi lọc ·
-          // Bảo trì của máy đang chọn (hẹp hơn 680 → xếp dọc, như lưới tab Tổng quan).
-          <Tabs value={pillChon} onValueChange={setPillMay} className="flex min-w-0 flex-col gap-3" data-pa="gop-may">
-            <TabsList variant="pill" aria-label="Máy của khách">
-              {nhom.map((n) => (
-                <TabsTrigger key={khoaMay(n)} value={khoaMay(n)} title={n.ten ?? undefined}>
-                  {nhanPill(n)}
-                  {n.tickets.length > 0 && <> <TabsCount>{n.tickets.length}</TabsCount></>}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            {nhom.map((n) => {
-              const m = n.serial ? theoSerial.get(n.serial) : undefined
-              return (
-                <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
-                  <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
-                    <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
-                      {/* Bấm thẻ ticket dưới thẻ máy → panel mở ở tab LẦN LỖI (CEO 07/12 "phải sang đúng tab ticket"): thông tin máy
-                          đã nằm ngay thẻ trên, Tổng quan của panel chỉ lặp lại. */}
-                      <TheMay
-                        coDinh
-                        n={n}
-                        may={m}
-                        moSan
-                        ticketMo={ticketMo}
-                        chiTiet={chiTiet}
-                        moTicket={(ma) => {
-                          setTabXem('lan')
-                          moTicket(ma)
-                        }}
-                        demo={demo}
-                        sua={suaTicket}
-                      />
-                    </div>
-                    {m && (
-                      <TheGap coDinh tieuDe={laHeLocTong(m) ? 'Lõi lọc · Bảo trì' : 'Lõi lọc'} data-module="loi-bao-tri-may" className="min-w-0">
-                        {/* @container: cột phụ của bảng (Lần thay, Bộ máy) tự ẩn khi thẻ hẹp (AN_HEP) — cột 1/3 chỉ ~270px. */}
-                        <div className="@container flex flex-col gap-5 border-none border-current">
-                          <LoiBaoTriMay
-                            m={m}
-                            loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
-                            baoTri={baoTriCuaMay(baoTri, m, may.length)}
-                            danhSach
-                          />
-                        </div>
-                      </TheGap>
-                    )}
-                  </div>
-                </TabsContent>
-              )
-            })}
-          </Tabs>
-        )
-      ) : pa === 'hop-thu' ? (
-        // E · Hộp thư (Plain / Zendesk / Gorgias): danh sách ticket | ticket đang chọn (nội dung | thuộc tính). Cột khách ẩn.
-        <div className="grid min-w-0 items-start gap-3 border-none border-current md:grid-cols-[260px_minmax(0,1fr)]" data-pa="hop-thu">
-          <TheGap coDinh tieuDe={`Ticket · ${thuTu.length}`} khit>
-            <nav aria-label="Ticket của khách" className="flex flex-col border-none border-current pb-2">
-              {nhom.filter((n) => n.tickets.length).map((n) => (
-                <div key={n.serial ?? ''} className="flex flex-col border-none border-current">
-                  <span className="truncate px-4 pt-3 pb-1 ds-text-sm text-muted-foreground" title={n.ten ?? undefined}>
-                    {n.serial === null ? 'Chưa rõ máy' : `${n.ten ? maMayNgan({ product_name: n.ten, internal_code: theoSerial.get(n.serial)?.internal_code ?? null }) : 'Máy'} · ${n.serial}`}
-                  </span>
-                  {n.tickets.map((t) => (
-                    <button
-                      key={t.ticket_code}
-                      type="button"
-                      aria-current={t.ticket_code === ticketMo || undefined}
-                      onClick={() => moTicket(t.ticket_code)}
-                      className={cn(
-                        'mx-2 flex cursor-pointer flex-col gap-1 rounded-(--radius-md) border-none bg-transparent px-2 py-2 text-left [font:inherit] text-inherit',
-                        'hover:bg-(--alpha-04) aria-[current]:bg-(--alpha-06) [outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring)',
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2 border-none border-current">
-                        <span className="font-semibold tabular-nums">{t.ticket_code}</span>
-                        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
-                      </span>
-                      <span className="flex min-w-0 items-center gap-2 border-none border-current">
-                        <span className="min-w-0 truncate text-muted-foreground">{t.ticket_type ?? 'Ticket'}</span>
-                        <ChipTT t={t} className="ml-auto shrink-0" />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </nav>
-          </TheGap>
-          {tMo ? (
-            <TheGap coDinh tieuDe={<span>{tMo.ticket_code}<span className="font-normal text-muted-foreground"> · {tMo.ticket_type ?? 'Ticket'}</span></span>} khit>
-              <div className="border-none border-current px-4 pt-3 pb-4">{choChiTiet(tMo.ticket_code)}</div>
-            </TheGap>
-          ) : (
-            <TheGap coDinh tieuDe="Ticket"><EmptyState size="sm" tieuDe="Chọn một ticket bên trái" /></TheGap>
-          )}
-        </div>
       ) : (
-        dsMay
-      ),
+        // CEO 04/12: hàng pill máy ở NGOÀI thẻ; dưới là lưới 3 phần — 2 phần trái = thẻ máy + thẻ Ticket, 1 phần phải = Lõi lọc ·
+        // Bảo trì của máy đang chọn (hẹp hơn 680 → xếp dọc, như lưới tab Tổng quan).
+        <Tabs value={pillChon} onValueChange={setPillMay} className="flex min-w-0 flex-col gap-3">
+          <TabsList variant="pill" aria-label="Máy của khách">
+            {nhom.map((n) => (
+              <TabsTrigger key={khoaMay(n)} value={khoaMay(n)} title={n.ten ?? undefined}>
+                {nhanPill(n)}
+                {n.tickets.length > 0 && <> <TabsCount>{n.tickets.length}</TabsCount></>}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {nhom.map((n) => {
+            const m = n.serial ? theoSerial.get(n.serial) : undefined
+            return (
+              <TabsContent key={khoaMay(n)} value={khoaMay(n)} className="@container min-w-0 pt-0">
+                <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
+                  <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
+                    {/* Bấm thẻ ticket dưới thẻ máy → panel mở ở tab LẦN LỖI (CEO 07/12 "phải sang đúng tab ticket"): thông tin máy
+                        đã nằm ngay thẻ trên, Tổng quan của panel chỉ lặp lại. */}
+                    <TheMay
+                      n={n}
+                      may={m}
+                      ticketMo={ticketMo}
+                      moTicket={(ma) => {
+                        setTabXem('lan')
+                        moTicket(ma)
+                      }}
+                      sua={suaTicket}
+                    />
+                  </div>
+                  {m && (
+                    <TheGap coDinh tieuDe={laHeLocTong(m) ? 'Lõi lọc · Bảo trì' : 'Lõi lọc'} data-module="loi-bao-tri-may" className="min-w-0">
+                      {/* @container: cột phụ của bảng (Lần thay, Bộ máy) tự ẩn khi thẻ hẹp (AN_HEP) — cột 1/3 chỉ ~270px. */}
+                      <div className="@container flex flex-col gap-5 border-none border-current">
+                        <LoiBaoTriMay
+                          m={m}
+                          loi={chanDung.loi === null ? null : sapLoi(chanDung.loi).filter((l) => l.serial === m.serial)}
+                          baoTri={baoTriCuaMay(baoTri, m, may.length)}
+                          danhSach
+                        />
+                      </div>
+                    </TheGap>
+                  )}
+                </div>
+              </TabsContent>
+            )
+          })}
+        </Tabs>
+      )
+    ),
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
     'thong-tin': (
       <>
@@ -572,8 +420,6 @@ export function HoSoKhach({
         <NhatKyKhach tickets={tickets} may={may} baoTri={baoTri} ghiChu={ghiChu} ghiChuTicket={ghiChuTicket} demo={demo} />
       </>
     ),
-    // Sản phẩm đã mua (bấm máy → chi tiết tại chỗ, `?may=`) · Bảo trì · Lõi lọc (dữ liệu lõi của tab Insight) — TabMay.tsx.
-    may: <TabMay may={may} baoTri={baoTri} tickets={tickets} dongLoi={dongLoi} loi={chanDung.loi} demo={demo} moTicket={moTicket} />,
     'don-hang': <TabDonHang don={donHang} chiTiet={donMo} demo={demo} />,
     insight: (
       <ChanDungKhach demo={demo} khach={khach} kenh={kenh} may={may} tickets={tickets} dongLoi={dongLoi} baoTri={baoTri} lienHe={lienHe} ghiChu={ghiChu} them={chanDung} />
@@ -721,10 +567,9 @@ export function HoSoKhach({
       <ThuocTinhKhach khach={khach} kenh={kenh} may={may} demo={demo} />
       <Tabs value={tab} onValueChange={doiTab} className="mt-4">
         <TabsList variant="line" thuGon aria-label="Phần hồ sơ khách">
-          {/* M5 gop-may: tab Máy gộp vào Ticket → ẩn tab Máy, Ticket đổi tên. */}
-          {TAB.filter((t) => pa !== 'gop-may' || t.gt !== 'may').map((t) => (
+          {TAB.map((t) => (
             <TabsTrigger key={t.gt} value={t.gt} className={TAB_TRANG}>
-              {pa === 'gop-may' && t.gt === 'ticket' ? 'Máy & ticket' : t.nhan}
+              {t.nhan}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -732,12 +577,12 @@ export function HoSoKhach({
             (vạch nằm −5px dưới nút tab, cao 2; hàng tab đệm dưới 2) → mt-0.5; vạch tab là phần tử định vị nên vẽ đè lên kẻ. */}
         <Separator className="mt-0.5" />
         {/* CEO 01/12 "spacing giữa các thẻ… 12px": mọi khoảng giữa thẻ (lưới 2 cột, cột khách, cột tab) = 12, bằng hàng ô số liệu. */}
-        {/* PROTOTYPE D (01/12): panel Xem nhanh bọc CẢ lưới — trang nhường chỗ cho panel; panel mở thì ẩn cột khách. */}
+        {/* Panel Xem nhanh bọc CẢ lưới (ticket đang mở / Chỉnh sửa thông tin khách). */}
         <XemNhanh
           coDinh
-          // M5 gop-may: chi tiết ticket PHỦ lên trang (không nhường chỗ) — khung nội dung 832 mà nhường 576 thì trang còn 224.
+          // Chi tiết ticket PHỦ lên trang (không nhường chỗ) — khung nội dung 832 mà nhường 576 thì trang còn 224.
           phu={!!theSua || (thePhu && !!tMo)}
-          the={theSua ?? (((tab === 'ticket' && pa === 'ben') || thePhu) && tMo ? theTicket(tMo) : null)}
+          the={theSua ?? (thePhu && tMo ? theTicket(tMo) : null)}
           onDong={() => (theSua ? setMoSua(false) : moTicketPanel(''))}
           onTruoc={!theSua && iMo > 0 ? () => moTicketPanel(thuTu[iMo - 1].ticket_code) : undefined}
           onSau={!theSua && iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicketPanel(thuTu[iMo + 1].ticket_code) : undefined}
@@ -747,12 +592,6 @@ export function HoSoKhach({
             dọc (thẻ KH xuống dưới). Khoảng giữa thẻ 12. */}
         <div className={cn('mt-4 grid grid-cols-1 items-start gap-3', coTheKH && '@[680px]:grid-cols-3')}>
         <div className={cn('flex min-w-0 flex-col gap-3 border-none border-current', coTheKH && '@[680px]:col-span-2')}>
-          {tab === 'ticket' && pa === 'cot-phai' && tMo && (
-            // F · thuộc tính ticket đang mở (Intercom "Details") — trước nằm đầu cột phải, nay đứng đầu nội dung tab.
-            <TheGap coDinh tieuDe={`Ticket ${tMo.ticket_code}`} khit data-pa="cot-phai">
-              <div className="border-none border-current px-4 pt-3 pb-4">{chiTietPhu ?? <Skeleton className="h-24 w-full" />}</div>
-            </TheGap>
-          )}
           {TAB.map((t) => (
             <TabsContent key={t.gt} value={t.gt} className="flex min-w-0 flex-col gap-3 pt-0">
               {noiDung[t.gt]}
@@ -769,18 +608,6 @@ export function HoSoKhach({
         </div>
         </XemNhanh>
       </Tabs>
-      {pa === 'tom-tat' && (
-        // H · Thẻ tóm tắt + hộp thoại (Salesforce related list): bấm "Mở" ở thẻ → chi tiết trong hộp thoại lớn.
-        <Dialog open={tab === 'ticket' && !!tMo} onOpenChange={(v) => { if (!v) moTicket('') }}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[880px]">
-            <DialogHeader>
-              <DialogTitle>{tMo ? `${tMo.ticket_code} · ${tMo.ticket_type ?? 'Ticket'}` : 'Ticket'}</DialogTitle>
-            </DialogHeader>
-            <DialogBody>{tMo && choChiTiet(tMo.ticket_code)}</DialogBody>
-          </DialogContent>
-        </Dialog>
-      )}
-      {process.env.NODE_ENV === 'development' && tab === 'ticket' && <ThanhPhuongAn ds={PA_CHI_TIET} hienTai={pa ?? 'hien-tai'} />}
     </TrangDuLieu>
     </div>
     </>
@@ -788,147 +615,39 @@ export function HoSoKhach({
 }
 
 /**
- * Một máy của khách: đầu thẻ tên + serial mờ (khổ hẹp cắt "…") · `thaoTac` chip BH + số ticket (không cắt); thân = Bảo hành
- * đến · Ngày lắp (máy của khách) · Lỗi đã báo (chip `Mã ×n`) + ticket của máy, mới → cũ (dòng ticket không lặp tên máy).
+ * Một máy ở tab "Máy & ticket" (M5, CEO 04/12): thẻ thông tin máy (TheThongTinMay) + mỗi ticket của máy = MỘT THẺ RIÊNG
+ * (khuôn thẻ "Ticket gần đây" ở Tổng quan), bấm → chi tiết ở panel Xem nhanh. Bỏ "Lỗi đã báo" (mã lỗi đã nằm ở từng ticket).
  */
 function TheMay({
   n,
   may,
-  moSan,
   ticketMo,
-  chiTiet,
   moTicket,
-  demo,
-  tomTat = false,
-  coDinh,
   sua,
 }: {
-  /** M5 gop-may: quyền sửa trạng thái trên thẻ ticket (null = chip chỉ đọc). */
-  sua?: SuaTicketKhach | null
-  /** M5 gop-may: thẻ cố định (không gập) — pill đã chọn máy. */
-  coDinh?: boolean
   n: NhomMay<Ticket>
   may: MayHoSo | undefined
-  moSan: boolean
   ticketMo: string | null
-  chiTiet: { ma: string; node: ReactNode } | null
   moTicket: (ma?: string) => void
-  demo: boolean
-  /** PROTOTYPE H: mỗi ticket = thẻ tóm tắt + nút Mở (hộp thoại), không gập/mở tại chỗ. */
-  tomTat?: boolean
+  /** Quyền sửa trạng thái trên thẻ ticket (null = chip chỉ đọc). */
+  sua?: SuaTicketKhach | null
 }) {
-  // Mã máy NGẮN "CTS20" như bảng / thẻ ticket (CEO 30/11 "Tên ngắn") — tên đủ ở title.
-  const ten = n.ten && (
-    <span className="truncate" title={n.ten}>
-      {maMayNgan({ product_name: n.ten, internal_code: may?.internal_code ?? null })}
-    </span>
-  )
-  const dsTicket =
-    n.tickets.length === 0 ? (
-      <div className="border-none border-current px-4 pt-3 pb-4">
-        <EmptyState size="sm" tieuDe="Chưa có ticket" />
-      </div>
-    ) : tomTat ? (
-      n.tickets.map((t, i) => <TheTomTat key={t.ticket_code} t={t} cuoi={i === n.tickets.length - 1} mo={() => moTicket(t.ticket_code)} />)
-    ) : (
-      n.tickets.map((t, i) => (
-        <DongTicket
-          key={t.ticket_code}
-          t={t}
-          mo={t.ticket_code === ticketMo}
-          doiMo={(v) => moTicket(v ? t.ticket_code : '')}
-          chiTiet={chiTiet?.ma === t.ticket_code ? chiTiet.node : null}
-          cuoi={i === n.tickets.length - 1}
-          anMay={n.serial !== null}
-          demo={demo}
-        />
-      ))
-    )
-  // M5 gop-may (CEO 04/12): thẻ máy = mã máy + serial nhỏ dưới · còn BH + số ticket; thân Ngày lắp | Bảo hành 2 cột (nhãn trên
-  // giá trị). Ticket thành THẺ RIÊNG ngay dưới. Bỏ "Lỗi đã báo" (mã lỗi đã nằm ở từng ticket).
-  if (coDinh)
-    return (
-      <>
-        <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
-        {/* CEO 04/12: mỗi ticket = MỘT THẺ RIÊNG (khuôn thẻ "Ticket gần đây" ở Tổng quan), bấm → chi tiết ở panel Xem nhanh. */}
-        {n.tickets.length > 0 && (
-          <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3">
-            {n.tickets.map((t) => (
-              <TheTicket key={t.ticket_code} t={t} mo={() => moTicket(t.ticket_code)} sua={sua ?? null} dangMo={t.ticket_code === ticketMo} />
-            ))}
-          </ItemGroup>
-        )}
-      </>
-    )
-  // Thẻ máy tab Ticket GIỮ gập (mở máy có ticket đang xem, các máy khác đóng) — khác thẻ cố định ở Thông tin (CEO 02/12).
   return (
-    <TheGap
-      data-module="may-ticket"
-      data-may={n.serial ?? ''}
-      moSan={moSan}
-      khit
-      tieuDe={
-        may?.cho_serial ? (
-          // Máy chờ serial: nhãn thay mã tạm (mã tạm ở thân, dòng Serial). Tên cắt "…", nhãn giữ nguyên.
-          <span className="flex min-w-0 items-center gap-2 border-none border-current">
-            {ten || <span className="truncate">Chưa rõ tên máy</span>}
-            <ChoSerial />
-          </span>
-        ) : (
-          <span>
-            {n.serial === null ? 'Chưa rõ máy' : (ten || 'Chưa rõ tên máy')}
-            {n.serial && <span className="font-normal tabular-nums text-muted-foreground"> {n.serial}</span>}
-          </span>
-        )
-      }
-      thaoTac={
-        <span className="flex items-center gap-2 border-none border-current">
-          {may && (
-            <Badge variant="soft" color={BH[loaiBh(may)].color}>
-              {BH[loaiBh(may)].nhan}
-            </Badge>
-          )}
-          <span className="whitespace-nowrap tabular-nums text-muted-foreground">{n.tickets.length} ticket</span>
-        </span>
-      }
-    >
-      <div className="mx-4 border-0 border-b border-solid border-(--border) py-3">
-        <PropertyList>
-          {may?.cho_serial && (
-            <PropertyRow nhan="Serial">
-              <span>
-                Chưa có <span className="tabular-nums text-muted-foreground">· mã tạm {may.serial}</span>
-              </span>
-            </PropertyRow>
-          )}
-          {may && (
-            <>
-              <PropertyRow nhan="Bảo hành đến">
-                {may.warranty_full_end && <span className="tabular-nums">{hienNgay(may.warranty_full_end)}</span>}
-              </PropertyRow>
-              <PropertyRow nhan="Ngày lắp">{may.install_date && <span className="tabular-nums">{hienNgay(may.install_date)}</span>}</PropertyRow>
-            </>
-          )}
-          <PropertyRow nhan="Lỗi đã báo">
-            {n.loi.length > 0 && (
-              <span className="flex min-w-0 flex-wrap gap-1 border-none border-current">
-                {n.loi.map((l) => (
-                  <Badge key={l.code} variant="soft" color="secondary" title={l.ten} className="tabular-nums">
-                    {`${l.ten === 'Chưa phân loại' ? l.ten : l.code} ×${l.so_lan}`}
-                  </Badge>
-                ))}
-              </span>
-            )}
-          </PropertyRow>
-        </PropertyList>
-      </div>
-      {dsTicket}
-    </TheGap>
+    <>
+      <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
+      {n.tickets.length > 0 && (
+        <ItemGroup aria-label={`Ticket của ${n.serial ?? 'máy chưa rõ'}`} data-module="ticket-may" className="flex flex-col gap-3">
+          {n.tickets.map((t) => (
+            <TheTicket key={t.ticket_code} t={t} mo={() => moTicket(t.ticket_code)} sua={sua ?? null} dangMo={t.ticket_code === ticketMo} />
+          ))}
+        </ItemGroup>
+      )}
+    </>
   )
 }
 
 /**
- * Thẻ THÔNG TIN MÁY (M5 gop-may, CEO 04/12): mã máy + serial nhỏ dưới · còn BH + số ticket; thân Ngày lắp | Bảo hành 2 cột (nhãn
+ * Thẻ THÔNG TIN MÁY (M5, CEO 04/12): mã máy + serial nhỏ dưới · còn BH + số ticket; thân Ngày lắp | Bảo hành 2 cột (nhãn
  * trên giá trị). DÙNG CHUNG thẻ máy tab "Máy & ticket" và tab Tổng quan của chi tiết ticket (hồ sơ khách là nguồn — CEO 07/12).
  */
 export function TheThongTinMay({
@@ -981,85 +700,6 @@ export function TheThongTinMay({
         </div>
       )}
     </Card>
-  )
-}
-
-/**
- * Một ticket gập/mở. Mở = ticket đang xem (một ticket một lúc, theo URL `?ticket=`) → chi tiết ĐỦ (`chiTiet`, server dựng);
- * đang chờ server (vừa bấm) → khung chờ; Demo → thẻ lần lỗi mẫu. `anMay` = đang nằm trong thẻ máy → không lặp tên máy.
- */
-function DongTicket({ t, mo, doiMo, chiTiet, cuoi, anMay, demo }: {
-  t: Ticket; mo: boolean; doiMo: (mo: boolean) => void; chiTiet: ReactNode; cuoi: boolean; anMay: boolean; demo: boolean
-}) {
-  return (
-    <Collapsible open={mo} onOpenChange={doiMo} data-ticket={t.ticket_code}>
-      <div className={cn('border-none border-current', !cuoi && 'border-0 border-b border-solid border-(--border)')}>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              'flex min-h-12 w-full cursor-pointer items-center gap-2 border-none bg-transparent px-4 py-2 text-left [font:inherit] text-inherit',
-              'hover:bg-(--alpha-05) [outline:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ring)',
-            )}
-          >
-            <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{t.ticket_code}</span>
-            <span className="min-w-0 truncate text-muted-foreground">
-              · {t.ticket_type ?? 'Ticket'}
-              {/* Mã máy NGẮN (CTS20) như mọi bảng / thẻ — tên đủ ở title (Ruling T1.5-b). */}
-              {!anMay && (
-                <>
-                  {' · '}
-                  {t.product_name ? <span title={t.product_name}>{maMayNgan(t)}</span> : 'chưa có máy'}
-                </>
-              )}
-            </span>
-            {/* md: option kiểu Notion (ticketsOfCustomer gắn trang_thai); st: 3 trạng thái cũ. */}
-            <ChipTT t={t} className="shrink-0" />
-            <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
-            <CaretDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform', mo && 'rotate-180')} />
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="border-none border-current px-4 pb-4">
-            {chiTiet ?? (demo ? (
-              <DsTheLan
-                ds={[{ so: 1, ngay: t.created_at.slice(0, 10), khach: t.description, xuLy: t.last_note, vatTu: [] }]}
-                nguoi={t.ky_thuat_ten ?? t.cs_ten ?? 'CSKH'}
-              />
-            ) : (
-              // Chờ server dựng chi tiết (URL vừa đổi). KHÔNG dựng phần tạm gọi server action (LanLoiThat): action đang bay làm Next
-              // bỏ lượt chuyển trang (router.replace) → tab Ticket treo, chi tiết không bao giờ tới.
-              <div className="flex flex-col gap-3 border-none border-current" aria-busy="true" aria-label={`Đang tải ${t.ticket_code}`}>
-                <Skeleton className="h-8 w-2/3" />
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ))}
-          </div>
-        </CollapsibleContent>
-      </div>
-    </Collapsible>
-  )
-}
-
-/** PROTOTYPE H (Salesforce related list): thẻ tóm tắt một ticket — đọc được việc chính không cần mở. */
-function TheTomTat({ t, cuoi, mo }: { t: Ticket; cuoi: boolean; mo: () => void }) {
-  return (
-    <div data-ticket={t.ticket_code} className={cn('flex flex-col gap-2 border-none border-current px-4 py-3', !cuoi && 'border-0 border-b border-solid border-(--border)')}>
-      <div className="flex min-w-0 items-center gap-2 border-none border-current">
-        <span className="font-semibold tabular-nums">{t.ticket_code}</span>
-        <span className="min-w-0 truncate text-muted-foreground">· {t.ticket_type ?? 'Ticket'}</span>
-        <ChipTT t={t} className="shrink-0" />
-        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{hienNgay(t.created_at)}</span>
-      </div>
-      <PropertyList>
-        <PropertyRow nhan="Khách báo">{t.description && <span className="line-clamp-2">{t.description}</span>}</PropertyRow>
-        <PropertyRow nhan="Xử lý gần nhất">{t.last_note && <span className="line-clamp-2">{t.last_note}</span>}</PropertyRow>
-        <PropertyRow nhan="Người làm">{[t.cs_ten, t.ky_thuat_ten].filter(Boolean).join(' · ') || null}</PropertyRow>
-      </PropertyList>
-      <Button variant="outline" size="sm" className="self-start" onClick={mo}>
-        Mở chi tiết
-      </Button>
-    </div>
   )
 }
 
@@ -1212,7 +852,7 @@ const O_SUA_THE = 'relative z-1 flex h-5 shrink-0 items-center border-none borde
 const truongBang = (id: string) => SO_TRUONG_F.find((x) => x.id === id)!.hien
 /**
  * Thẻ MỘT ticket (DS Item outline, nền trắng + bóng nhẹ): icon tròn · "Lỗi · máy" + chip trạng thái sửa được · "mã · CS · ngày".
- * Bấm thẻ → `mo` (Tổng quan: sang tab Ticket mở ticket · M5 gop-may: mở panel Xem nhanh). `dangMo` = ticket đang xem ở panel.
+ * Bấm thẻ → `mo` (Tổng quan / "Máy & ticket": mở panel Xem nhanh). `dangMo` = ticket đang xem ở panel.
  */
 export function TheTicket({ t, mo, sua, dangMo }: { t: Ticket; mo: () => void; sua: SuaTicketKhach | null; dangMo?: boolean }) {
   const loi = truongBang('loi')(t)

@@ -2,10 +2,8 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { HoSoKhach } from '@/components/khach/HoSoKhach'
 import { hoSoDemo, hoSoThat, ngayIso } from '@/lib/khach/ho-so'
-import { ChiTietTicket } from '@/components/ticket/ChiTietTicket'
-import { canhBaoTuQuery } from '@/lib/loi/canhBao'
 import { notFound } from 'next/navigation'
-import { dongLoiCuaTicket, gomTicketTheoMay } from '@/lib/khach/thong-ke-loi'
+import { dongLoiCuaTicket } from '@/lib/khach/thong-ke-loi'
 import { getCustomer, ticketsOfCustomer, machinesOfCustomer, kenhChon, baoTriCuaKhach, diaChiCuaKhach } from '@/app/actions'
 import { DiaChiKhachList } from '@/components/DiaChiKhachList'
 import { NuocCuaKhach } from '@/components/NuocCuaKhach'
@@ -153,16 +151,6 @@ export default async function CustomerPage({
   const donMo = await chiTietDonCuaKhach(sp.don, donHang)
   const tenMay = (s: string) => machines.find((m) => m.serial === s)?.product_name ?? null
   const dongLoi = tickets.flatMap((t) => dongLoiCuaTicket(t, dongTheoMa[t.ticket_code] ?? [], tenMay))
-  // Ticket đang mở ở tab Ticket (CEO 30/11: chi tiết ticket nằm TRONG trang KH): `?ticket=` của khách này; tab Ticket mà chưa
-  // chọn → ticket mặc định như HoSoKhach (thẻ máy đầu có ticket, ticket mới nhất). Chỉ dựng khi cần — tab khác không tốn truy vấn.
-  // M5 "Máy & ticket" là bản MẶC ĐỊNH (CEO 07/12 "cập nhật máy & ticket mặc định"); `?variant=` khác = phương án cũ.
-  const variant = sp.variant ?? 'gop-may'
-  const maXem = sp.ticket && tickets.some((t) => t.ticket_code === sp.ticket)
-    ? sp.ticket
-    : sp.tab === 'ticket' && sp.ticket === undefined && variant !== 'vao' && variant !== 'ben' && variant !== 'tom-tat' && variant !== 'gop-may' ? gomTicketTheoMay(tickets, dongLoi, machines, null).find((n) => n.tickets.length)?.tickets[0]?.ticket_code : undefined
-  // PROTOTYPE vứt đi (CEO 01/12 "prototype các version detail của tab ticket"): `?variant=` đổi cách hiện chi tiết ticket.
-  const BO = { tab: 'tab', ben: 'tab', 'tom-tat': 'tab', 'hop-thu': 'thuoc-tinh', 'cot-phai': 'chinh', dong: 'dong', 'toi-gian': 'toi-gian', 'moi-nhat': 'moi-nhat', 'viec-tiep': 'viec-tiep', 'van-ban': 'van-ban' } as const
-  const bo = sp.variant && sp.variant in BO ? BO[sp.variant as keyof typeof BO] : undefined
   return (
     <ManV2>
       <Suspense>
@@ -174,8 +162,6 @@ export default async function CustomerPage({
           // Dòng máy gắn vào ticket ĐÚNG như danh sách /ticket (lib/loi/anToan) → thẻ ticket đọc cùng trường với bảng (CEO 03/12).
           tickets={tickets}
           dongLoi={dongLoi}
-          chiTietPhu={maXem && sp.variant === 'cot-phai' ? <ChiTietTicket ma={maXem} trongKhach bo="phu" /> : null}
-          chiTiet={maXem ? { ma: maXem, node: <ChiTietTicket ma={maXem} canhBao={canhBaoTuQuery(sp.canhBao)} trongKhach bo={bo} /> } : null}
           lienHe={h.lienHe}
           diaChiPhu={h.diaChiPhu}
           thongTinKhac={h.thongTinKhac}

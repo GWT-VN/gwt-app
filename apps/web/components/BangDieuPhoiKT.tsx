@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import { thGhim } from '@/components/ui/table-styles'
 import { cn } from '@/lib/utils'
 import type { KyThuat, LichKyThuatRow } from '@/app/actions'
+import { linkNgayDanhSach } from '@/app/ky-thuat/lich/truong-lich-kt'
 
 const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 const MAU_TT: Record<string, string> = {
@@ -54,7 +55,7 @@ export function BangDieuPhoiKT({ kts, rows, days }: { kts: KyThuat[]; rows: Lich
                 <TableCell key={d} className="align-top">
                   <div className="flex flex-col gap-1 py-1">
                     {o(h.id, d).map((r) => (
-                      <Link key={r.id} href={`/ky-thuat/lich?view=list&tu=${d}&den=${d}`}
+                      <Link key={r.id} href={linkNgayDanhSach(d)}
                         className={cn('block rounded-sm border px-1.5 py-1 text-xs', MAU_TT[r.trang_thai])}>
                         <span className="font-medium">{r.ten_khach ?? 'khách'}</span>
                         {r.viec.length > 0 && <span className="text-muted-foreground"> · {r.viec.length} việc</span>}

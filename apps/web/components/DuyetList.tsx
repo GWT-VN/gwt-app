@@ -1,177 +1,296 @@
 'use client'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { EmptyState } from '@/components/ui/empty-state'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
-
-import { useMemo, useState } from 'react'
+// Ba hàng chờ của màn "Chờ duyệt" /duyet — khuôn bảng 08/12 (docs/rework/2026-12-08-khuon-bang-panel.md) trên vỏ chung
+// BangDanhSachF: mỗi hàng chờ là một TAB cố định (`hang`, app/duyet/truong-duyet.ts) với bảng riêng cột — như tab "chờ
+// serial" của BH chờ kích hoạt. Bấm cột chính → panel Xem nhanh; ô "Duyệt" (Duyệt / Từ chối) hiện cả ở dòng lẫn ở panel;
+// yêu cầu sửa/xoá còn duyệt hàng loạt ở thanh khi chọn dòng (`DuyetHangLoat` cắm vào ThanhDaChon).
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { duyetYeuCau, duyetNhieuYeuCau, tuChoiYeuCau, type YeuCauThayDoi } from '@/app/actions'
+import {
+  duyetExport, duyetKhach, duyetNhieuYeuCau, duyetYeuCau, tuChoiExport, tuChoiYeuCau,
+  type KhachTom, type TabView, type YeuCauExport, type YeuCauThayDoi,
+} from '@/app/actions'
+import { dongThayDoi, NHAN_BANG, NHAN_LOAI, tomTat } from '@/app/duyet/truong-duyet'
+import type { TabCoDinh } from '@/components/HangTab'
+import { useDaChon } from '@/bang'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ContextMenuItem } from '@/components/ui/context-menu'
+import { CheckCircle, ListBullets, XCircle } from '@phosphor-icons/react/ssr'
+import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { thongBao } from '@/components/ui/sonner'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 
-const NHAN_BANG: Record<string, string> = {
-  cs_customers: 'Khách',
-  customer_contacts: 'SĐT phụ',
-  filter_replacement: 'Lịch thay lõi',
-  installed_base: 'Máy đã lắp',
-}
-const NHAN_COT: Record<string, string> = {
-  full_name: 'Tên', primary_phone: 'SĐT', address: 'Địa chỉ', province: 'Tỉnh/TP', notes: 'Ghi chú',
-  filter_code: 'Mã lõi', replaced_at: 'Ngày thay', note: 'Ghi chú',
-  phone: 'SĐT', contact_name: 'Tên', role: 'Vai trò', zalo_ok: 'Zalo',
-  customer_id: 'Khách (id)', install_date: 'Ngày lắp', install_address: 'Địa chỉ lắp', serial_moi: 'Serial mới',
-}
-const NHAN_LOAI: Record<string, string> = { xoa: 'XOÁ', sua: 'SỬA', doi_serial: 'ĐỔI SERIAL', gop: 'GỘP' }
+/** Trang của bản ghi bị yêu cầu đụng tới (⤢ / "Mở bản ghi") — chỉ khách và máy có trang; SĐT phụ / lịch thay lõi thì không. */
+const hrefYeuCau = (y: YeuCauThayDoi) =>
+  y.doi_tuong === 'cs_customers' ? `/khach/${y.ban_ghi_id}`
+    : y.doi_tuong === 'installed_base' ? `/may/${encodeURIComponent(y.ban_ghi_id)}`
+      : null
 
-function tomTat(y: YeuCauThayDoi): string {
-  if (y.loai === 'xoa') return 'Xoá'
-  // Gộp khách: payload chỉ có gop_id (uuid) — hiện UUID thô cho người duyệt là vô nghĩa.
-  // ly_do đã là câu tiếng Việt mô tả đúng việc sắp làm (xem moTaGop() ở lib/gopKhach.ts),
-  // dùng lại thay vì bịa tóm tắt khác từ payload.
-  if (y.loai === 'gop') return y.ly_do || 'Gộp 2 hồ sơ khách trùng thành một.'
-  const p = y.payload ?? {}
-  return Object.entries(p)
-    .filter(([k]) => k !== 'needs_phone' && k !== 'notes')
-    .map(([k, v]) => `${NHAN_COT[k] ?? k}: ${v ?? '—'}`).join(' · ')
-}
+type KetQua = { ok: true } | { ok: false; error: string }
 
 /**
- * Hàng chờ duyệt yêu cầu SỬA/XOÁ (admin). Duyệt -> áp thật; Từ chối -> bỏ. Một khối trong trang /duyet (cùng khách chờ
- * duyệt + yêu cầu xuất) nên chỉ theo kiểu ô Table DS, không thanh công cụ riêng (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md).
+ * Ô "Duyệt" của một dòng (bảng + panel Xem nhanh dùng chung ô này): Duyệt (+ Từ chối nếu hàng chờ có). Lỗi server → thông
+ * báo lỗi; xong → làm mới, dòng tự rời hàng chờ. `ten` = tên đọc của dòng ("Duyệt khách An").
  */
-export function DuyetList({ items }: { items: YeuCauThayDoi[] }) {
+// Một yêu cầu có tới 3 chỗ bấm (ô dòng, panel Xem nhanh, menu chuột phải) → trạng thái "đang chạy" CHUNG theo id: một chỗ
+// đang chạy thì mọi chỗ khác của cùng id khoá (như bản cũ khoá mọi nút khi một nút chạy). Server không khoá giữa đọc và áp
+// (`duyetYeuCau`), nên chặn bấm trùng ở đây là lớp chặn duy nhất.
+const dangChay = new Map<string, 'duyet' | 'tu-choi'>()
+const nghe = new Set<() => void>()
+const bao = () => nghe.forEach((f) => f())
+const dangKy = (f: () => void) => {
+  nghe.add(f)
+  return () => void nghe.delete(f)
+}
+
+/** Duyệt / Từ chối một dòng: lỗi server → thông báo lỗi; xong → làm mới, dòng tự rời hàng chờ. */
+function useDuyet(id: string) {
   const router = useRouter()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  // kind quyết định màu: thành công toàn bộ (emerald), có phần lỗi (amber),
-  // thất bại toàn bộ (red) — để người dùng nhận ra kết quả mà không cần đọc số.
-  const [msg, setMsg] = useState<{ text: string; kind: 'ok' | 'partial' | 'fail' } | null>(null)
-  const [xacNhan, setXacNhan] = useState(false)
-  const [chon, setChon] = useState<Set<string>>(new Set())
-
-  // Danh sách items đổi sau mỗi lần duyệt (đơn lẻ hoặc hàng loạt), có thể còn id
-  // đã biến mất khỏi `chon` từ trước đó — lọc lại ngay khi render thay vì set
-  // state trong effect, để "Chọn tất cả" luôn khớp thực tế và duyệt hàng loạt
-  // lần sau không gửi id đã duyệt/không còn tồn tại.
-  const chonHopLe = useMemo(() => {
-    const idsConLai = new Set(items.map((x) => x.id))
-    return new Set([...chon].filter((id) => idsConLai.has(id)))
-  }, [chon, items])
-
-  const doiChon = (id: string) => setChon((c) => {
-    const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n
-  })
-
-  async function lam(id: string, duyet: boolean) {
-    setBusy(id); setErr(null); setMsg(null)
-    const r = duyet ? await duyetYeuCau(id) : await tuChoiYeuCau(id)
-    setBusy(null)
-    if (!r.ok) setErr(r.error)
-    else router.refresh()
+  const dang = useSyncExternalStore(dangKy, () => dangChay.get(id) ?? null, () => null)
+  async function lam(kieu: 'duyet' | 'tu-choi', f: () => Promise<KetQua>) {
+    if (dangChay.has(id)) return
+    dangChay.set(id, kieu)
+    bao()
+    try {
+      const r = await f()
+      if (!r.ok) thongBao.loi(r.error)
+      else router.refresh()
+    } finally {
+      dangChay.delete(id)
+      bao()
+    }
   }
+  return { dang, lam }
+}
 
-  async function duyetHangLoat() {
-    const ids = [...chonHopLe]
-    const r = await duyetNhieuYeuCau(ids)
-    setErr(null)
-    setMsg(null)
-    // Không xoá lựa chọn ở đây: duyetNhieuYeuCau chỉ trả số lượng + thông điệp lỗi,
-    // không trả id nào lỗi, nên không thể biết chính xác mục nào vẫn còn "cho_duyet".
-    // Cứ để nguyên `chon` — mục đã duyệt xong sẽ tự rớt khỏi `items` sau router.refresh(),
-    // và chonHopLe (useMemo phía trên) tự lọc theo items mới nên mục lỗi vẫn giữ được chọn
-    // để bấm duyệt lại ngay, mục đã xong thì không còn trong danh sách để mà chọn nhầm.
-    const kind: 'ok' | 'partial' | 'fail' =
-      r.loi.length === 0 ? 'ok' : r.da_duyet === 0 ? 'fail' : 'partial'
-    setMsg({ text: `Đã duyệt ${r.da_duyet}/${ids.length} yêu cầu.`, kind })
-    if (r.loi.length) setErr(`${r.loi.length} yêu cầu lỗi: ${r.loi.join(' · ')}`)
-    router.refresh()
-  }
+type ThaoTacDuyet = { id: string; ten: string; duyet: () => Promise<KetQua>; tuChoi?: () => Promise<KetQua> }
 
-  if (!items.length) return <EmptyState size="sm" capTieuDe={2} tieuDe="Không có yêu cầu sửa/xoá nào chờ duyệt." />
+/** Ô "Duyệt" của một dòng (bảng + panel Xem nhanh dùng chung ô này). `ten` = tên đọc của dòng ("Duyệt khách An"). */
+export function NutDuyet({ id, ten, duyet, tuChoi }: ThaoTacDuyet) {
+  const { dang, lam } = useDuyet(id)
   return (
-    <div className="space-y-2">
-      {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
-      {msg && (
-        <Alert color={msg.kind === 'ok' ? 'success' : msg.kind === 'fail' ? 'danger' : 'warning'}>
-          <AlertDescription>{msg.text}</AlertDescription>
-        </Alert>
+    <span className="inline-flex gap-2">
+      <Button size="sm" loading={dang === 'duyet'} disabled={dang !== null} aria-label={`Duyệt ${ten}`} onClick={() => lam('duyet', duyet)}>
+        Duyệt
+      </Button>
+      {tuChoi && (
+        <Button size="sm" variant="outline" loading={dang === 'tu-choi'} disabled={dang !== null} aria-label={`Từ chối ${ten}`} onClick={() => lam('tu-choi', tuChoi)}>
+          Từ chối
+        </Button>
       )}
-      {items.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap text-sm">
-          <label className="flex items-center gap-1.5 text-muted-foreground">
-            <Checkbox
-              checked={chonHopLe.size === items.length}
-              onCheckedChange={(checked) => setChon(checked ? new Set(items.map((x) => x.id)) : new Set())} />
-            Chọn tất cả ({items.length})
-          </label>
-          {chonHopLe.size > 0 && (
-            <Button size="sm" disabled={busy !== null} onClick={() => setXacNhan(true)}>
-              Duyệt {chonHopLe.size} mục đã chọn
-            </Button>
-          )}
-        </div>
+    </span>
+  )
+}
+
+/** Cùng thao tác ở menu chuột phải dòng (`menuThem` của vỏ). */
+function MenuDuyet({ id, duyet, tuChoi }: ThaoTacDuyet) {
+  const { dang, lam } = useDuyet(id)
+  return (
+    <>
+      <ContextMenuItem disabled={dang !== null} onSelect={() => void lam('duyet', duyet)}>
+        <CheckCircle aria-hidden="true" />
+        Duyệt
+      </ContextMenuItem>
+      {tuChoi && (
+        <ContextMenuItem disabled={dang !== null} onSelect={() => void lam('tu-choi', tuChoi)}>
+          <XCircle aria-hidden="true" />
+          Từ chối
+        </ContextMenuItem>
       )}
-      <TableWrap vien tabIndex={0} role="region" aria-label="Vùng cuộn yêu cầu sửa/xoá">
-        <Table variant="thuong" aria-label="Yêu cầu sửa/xoá chờ duyệt">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col"><span className="sr-only">Chọn</span></TableHead>
-              <TableHead scope="col">Loại</TableHead>
-              <TableHead scope="col">Đối tượng</TableHead>
-              <TableHead scope="col">Nội dung</TableHead>
-              <TableHead scope="col">Người gửi</TableHead>
-              <TableHead scope="col">Lúc</TableHead>
-              <TableHead scope="col"><span className="sr-only">Thao tác</span></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((y) => (
-              <TableRow key={y.id} chon={chonHopLe.has(y.id)}>
-                <TableCell>
-                  <Checkbox checked={chonHopLe.has(y.id)} onCheckedChange={() => doiChon(y.id)}
-                    aria-label={`Chọn yêu cầu ${NHAN_BANG[y.doi_tuong] ?? y.doi_tuong} của ${y.nguoi_gui ?? 'người gửi không rõ'}`} />
-                </TableCell>
-                <TableCell>
-                  <Badge variant="soft" color={y.loai === 'xoa' || y.loai === 'gop' ? 'danger' : y.loai === 'doi_serial' ? 'warning' : 'info'}>
-                    {NHAN_LOAI[y.loai] ?? y.loai}
-                  </Badge>
-                </TableCell>
-                <TableCell>{NHAN_BANG[y.doi_tuong] ?? y.doi_tuong}</TableCell>
-                <TableCell className="h-auto min-w-64 whitespace-normal py-2">
-                  <div className="break-words">{tomTat(y)}</div>
-                  {/* Với gop, ly_do đã hiện làm dòng tóm tắt chính ở trên — không lặp lại nhỏ xám bên dưới. */}
-                  {y.ly_do && y.loai !== 'gop' && <div className="text-xs text-muted-foreground">{y.ly_do}</div>}
-                </TableCell>
-                <TableCell className="text-muted-foreground">{y.nguoi_gui}</TableCell>
-                <TableCell className="text-muted-foreground">{hienNgay(y.created_at, 'gio')}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" onClick={() => lam(y.id, true)} disabled={busy !== null}>
-                      {busy === y.id ? '…' : 'Duyệt'}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => lam(y.id, false)} disabled={busy !== null}>
-                      Từ chối
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableWrap>
+    </>
+  )
+}
+
+/** Tab chung của ba bảng (một màn, một bộ tab tự lưu `duyet_tab`). Tab cố định đã lọc theo quyền ở page. */
+export type TabDuyet = { coDinh: readonly TabCoDinh[]; rieng: TabView[]; quyenChung: boolean }
+const tabCua = (t: TabDuyet) => ({
+  bang: 'duyet_tab' as const, coDinh: t.coDinh, rieng: t.rieng, quyenChung: t.quyenChung, khu: 'CSKH', viDuTen: 'VD: Yêu cầu của Lan',
+})
+
+const COT_NGAY = { id: 'luc', ten: 'Gửi lúc', kieu: 'thuong', ngay: true, ngayMacDinh: 'gio' } as const
+
+// ---- Sửa / xoá
+const mauLoai = (loai: string) => (loai === 'xoa' || loai === 'gop' ? 'danger' : loai === 'doi_serial' ? 'warning' : 'info')
+
+const tieuDeYeuCau = (y: YeuCauThayDoi) => {
+  const loai = (NHAN_LOAI[y.loai] ?? y.loai).toLocaleLowerCase('vi')
+  return `${loai.charAt(0).toLocaleUpperCase('vi')}${loai.slice(1)} ${(NHAN_BANG[y.doi_tuong] ?? y.doi_tuong).toLocaleLowerCase('vi')}`
+}
+
+/** Tên đọc của nút (aria-label): ngắn — loại + đối tượng + người gửi, không đọc cả payload. */
+const tenDoc = (y: YeuCauThayDoi) => `yêu cầu ${tieuDeYeuCau(y).toLocaleLowerCase('vi')}${y.nguoi_gui ? ` của ${y.nguoi_gui}` : ''}`
+
+/** Tab "Thay đổi" của panel: mỗi trường một dòng (gộp / xoá không có trường → câu tóm tắt). */
+function ThayDoi({ y }: { y: YeuCauThayDoi }) {
+  const ds = y.loai === 'sua' || y.loai === 'doi_serial' ? dongThayDoi(y) : []
+  if (!ds.length) return <p className="text-sm">{tomTat(y)}</p>
+  return (
+    <PropertyList>
+      {ds.map(([k, v], i) => (
+        <PropertyRow key={i} nhan={k}>{v}</PropertyRow>
+      ))}
+    </PropertyList>
+  )
+}
+
+const COT_SUA_XOA: CotF<YeuCauThayDoi>[] = [
+  {
+    // Cột chính = nội dung yêu cầu (thứ người duyệt cần đọc); có trang bản ghi → link (bấm thường mở panel, ⤢ mở trang).
+    // `title` (= tiêu đề panel) ngắn "Sửa khách"; từng trường đổi nằm ở tab "Thay đổi" của panel, mỗi trường một dòng.
+    id: 'noi_dung', ten: 'Nội dung', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 200, rongToiDa: 420, title: tieuDeYeuCau,
+    o: (y) => {
+      const h = hrefYeuCau(y)
+      return h ? <Link href={h} prefetch={false} className="hover:underline">{tomTat(y)}</Link> : tomTat(y)
+    },
+  },
+  { id: 'loai', ten: 'Loại', kieu: 'thuong', o: (y) => <Badge variant="soft" color={mauLoai(y.loai)}>{NHAN_LOAI[y.loai] ?? y.loai}</Badge> },
+  { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'thuong', o: (y) => NHAN_BANG[y.doi_tuong] ?? y.doi_tuong },
+  // Gộp: ly_do đã là nội dung (cột chính) — không lặp.
+  {
+    id: 'ly_do', ten: 'Lý do', kieu: 'thuong', rongToiDa: 280,
+    title: (y) => (y.loai === 'gop' ? null : y.ly_do), o: (y) => (y.loai === 'gop' ? null : y.ly_do),
+  },
+  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'thuong', o: (y) => y.nguoi_gui },
+  { ...COT_NGAY, o: (y, kieu) => <span className="tabular-nums">{hienNgay(y.created_at, kieu)}</span> },
+  {
+    id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true,
+    o: (y) => <NutDuyet id={y.id} ten={tenDoc(y)} duyet={() => duyetYeuCau(y.id)} tuChoi={() => tuChoiYeuCau(y.id)} />,
+  },
+]
+
+/** Yêu cầu SỬA/XOÁ do CS gửi (khách · SĐT phụ · lịch thay lõi · máy đã lắp) — duyệt là áp thật. */
+export function DuyetList({
+  items, tab, choChon = false, thanhDaChon,
+}: {
+  items: YeuCauThayDoi[]
+  tab: TabDuyet
+  choChon?: boolean
+  thanhDaChon?: ReactNode
+}) {
+  return (
+    <BangDanhSachF
+      tieuDe="Chờ duyệt"
+      nhan="yêu cầu"
+      timKiem={{ placeholder: 'Nội dung, lý do, người gửi…', nhan: 'Tìm yêu cầu sửa/xoá' }}
+      rows={items}
+      khoa={(y) => y.id}
+      moTa={(y) => `yêu cầu ${NHAN_LOAI[y.loai] ?? y.loai} ${NHAN_BANG[y.doi_tuong] ?? y.doi_tuong} của ${y.nguoi_gui ?? 'người gửi không rõ'}`}
+      cot={COT_SUA_XOA}
+      menuThem={(y) => <MenuDuyet id={y.id} ten={tenDoc(y)} duyet={() => duyetYeuCau(y.id)} tuChoi={() => tuChoiYeuCau(y.id)} />}
+      hrefDong={hrefYeuCau}
+      xemNhanh={{ boQua: ['loai', 'doi_tuong'], tab: (y) => ({ macDinh: 'thay_doi', ds: [{ gt: 'thay_doi', nhan: 'Thay đổi', icon: <ListBullets aria-hidden="true" />, noiDung: <ThayDoi y={y} /> }] }) }}
+      tenMo="Mở bản ghi"
+      tong={items.length}
+      choChon={choChon}
+      tab={tabCua(tab)}
+      thanhDaChon={thanhDaChon}
+      ghiChuLoc="CS đề xuất sửa/xoá khách · SĐT phụ · lịch thay lõi · máy đã lắp. Duyệt là áp thật lên dữ liệu."
+      rong={{ tieuDe: 'Không có yêu cầu sửa/xoá nào chờ duyệt' }}
+    />
+  )
+}
+
+/** Thanh hàng loạt của tab Sửa / xoá: duyệt mọi yêu cầu đã chọn sau một hộp xác nhận ghi rõ số dòng. */
+export function DuyetHangLoat() {
+  const { daChon, soDong, boChonHet } = useDaChon()
+  const router = useRouter()
+  const [hoi, setHoi] = useState(false)
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => setHoi(true)}>
+        Duyệt {soDong} yêu cầu
+      </Button>
       <ConfirmDialog
-        open={xacNhan}
-        onOpenChange={setXacNhan}
-        tieuDe={`Duyệt ${chonHopLe.size} yêu cầu đã chọn?`}
+        open={hoi}
+        onOpenChange={setHoi}
+        tieuDe={`Duyệt ${soDong} yêu cầu đã chọn?`}
         moTa="Thao tác này áp thay đổi thật lên dữ liệu."
         nutXacNhan="Duyệt yêu cầu"
-        khoaXacNhan={chonHopLe.size === 0}
-        onXacNhan={duyetHangLoat}
+        khoaXacNhan={soDong === 0}
+        onXacNhan={async () => {
+          const ids = [...daChon]
+          const r = await duyetNhieuYeuCau(ids)
+          // Server không trả id nào lỗi → bỏ hết lựa chọn: mục xong rời bảng, mục lỗi còn ở bảng để duyệt lẻ / chọn lại.
+          boChonHet()
+          router.refresh()
+          const cau = `Đã duyệt ${r.da_duyet}/${ids.length} yêu cầu.`
+          if (r.loi.length) thongBao.loi(`${cau} ${r.loi.length} yêu cầu lỗi: ${r.loi.join(' · ')}`)
+          else thongBao.xong(cau)
+        }}
       />
-    </div>
+    </>
+  )
+}
+
+// ---- Khách mới
+const hrefKhach = (k: KhachTom) => `/khach/${k.id}`
+
+const COT_KHACH: CotF<KhachTom>[] = [
+  {
+    id: 'full_name', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 280, title: (k) => k.full_name,
+    o: (k) => <Link href={hrefKhach(k)} prefetch={false} className="font-medium hover:underline">{k.full_name}</Link>,
+  },
+  { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', o: (k) => <span className="tabular-nums">{k.primary_phone}</span> },
+  { id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true, o: (k) => <NutDuyet id={k.id} ten={`khách ${k.full_name}`} duyet={() => duyetKhach(k.id)} /> },
+]
+
+/** Khách do CS tạo, chờ duyệt để chính thức (quyền `cs.khach.duyet_cho` — server cũng chặn). */
+export function DuyetKhachList({ items, tab }: { items: KhachTom[]; tab: TabDuyet }) {
+  return (
+    <BangDanhSachF
+      tieuDe="Chờ duyệt"
+      nhan="khách"
+      timKiem={{ placeholder: 'Tên khách, SĐT…', nhan: 'Tìm khách chờ duyệt' }}
+      rows={items}
+      khoa={(k) => k.id}
+      moTa={(k) => `khách ${k.full_name}`}
+      cot={COT_KHACH}
+      menuThem={(k) => <MenuDuyet id={k.id} ten={`khách ${k.full_name}`} duyet={() => duyetKhach(k.id)} />}
+      hrefDong={hrefKhach}
+      tenMo="Mở hồ sơ khách"
+      tong={items.length}
+      tab={tabCua(tab)}
+      xemNhanh={{ tab: (k) => ({ macDinh: 'may', ds: tabXemNhanhKhach(k.id) }) }}
+      ghiChuLoc="Khách do CS tạo, chờ duyệt để thành khách chính thức."
+      rong={{ tieuDe: 'Không có khách nào chờ duyệt' }}
+    />
+  )
+}
+
+// ---- Xuất có PII
+const phamVi = (y: YeuCauExport) => (y.tieu_chi?.q ? `Khách lọc “${String(y.tieu_chi.q)}”` : 'Toàn bộ khách')
+
+const COT_XUAT: CotF<YeuCauExport>[] = [
+  { id: 'pham_vi', ten: 'Phạm vi xuất', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 320, title: phamVi, o: phamVi },
+  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'thuong', o: (y) => y.nguoi_gui },
+  { ...COT_NGAY, o: (y, kieu) => <span className="tabular-nums">{hienNgay(y.created_at, kieu)}</span> },
+  {
+    id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true,
+    o: (y) => <NutDuyet id={y.id} ten={`xuất ${phamVi(y)}`} duyet={() => duyetExport(y.id)} tuChoi={() => tuChoiExport(y.id)} />,
+  },
+]
+
+/** Yêu cầu xuất danh sách khách CÓ SĐT / địa chỉ (PII) — duyệt xong người gửi mới tải được bản có PII. */
+export function DuyetExportList({ items, tab }: { items: YeuCauExport[]; tab: TabDuyet }) {
+  return (
+    <BangDanhSachF
+      tieuDe="Chờ duyệt"
+      nhan="yêu cầu xuất"
+      timKiem={{ placeholder: 'Người gửi, từ khoá lọc…', nhan: 'Tìm yêu cầu xuất' }}
+      rows={items}
+      khoa={(y) => y.id}
+      moTa={(y) => `yêu cầu xuất ${phamVi(y)} của ${y.nguoi_gui ?? 'người gửi không rõ'}`}
+      cot={COT_XUAT}
+      menuThem={(y) => <MenuDuyet id={y.id} ten={`xuất ${phamVi(y)}`} duyet={() => duyetExport(y.id)} tuChoi={() => tuChoiExport(y.id)} />}
+      tong={items.length}
+      tab={tabCua(tab)}
+      ghiChuLoc="Xuất danh sách khách có SĐT / địa chỉ. Duyệt xong người gửi mới tải được bản có PII."
+      rong={{ tieuDe: 'Không có yêu cầu xuất nào chờ duyệt' }}
+    />
   )
 }

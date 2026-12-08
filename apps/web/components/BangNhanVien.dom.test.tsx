@@ -6,8 +6,9 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
 import { BangNhanVien } from './BangNhanVien'
 
-const { push, replace, suaNhanVien, sp } = vi.hoisted(() => ({
-  push: vi.fn(), replace: vi.fn(), suaNhanVien: vi.fn(async () => ({ ok: true })), sp: { v: 'q=an' },
+const { push, replace, suaNhanVien, demThamChieuNhanSu, sp } = vi.hoisted(() => ({
+  push: vi.fn(), replace: vi.fn(), suaNhanVien: vi.fn(async () => ({ ok: true })),
+  demThamChieuNhanSu: vi.fn(async () => ({ ok: true, chan: [] as string[] })), sp: { v: 'q=an' },
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
@@ -18,23 +19,33 @@ vi.mock('@/app/actions', () => ({
   luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(),
 }))
 vi.mock('@/lib/nen-tang/nhan-su', () => ({
-  suaNhanVien, capMatKhauMoi: vi.fn(), demThamChieuNhanSu: vi.fn(), doiTenNhanVien: vi.fn(), guiLaiMatKhau: vi.fn(), xoaNhanSu: vi.fn(),
+  suaNhanVien, capMatKhauMoi: vi.fn(), demThamChieuNhanSu, doiTenNhanVien: vi.fn(), guiLaiMatKhau: vi.fn(), xoaNhanSu: vi.fn(),
 }))
+vi.mock('@/lib/nen-tang/ma-tran', () => ({ xoaLech: vi.fn() }))
 
 const nv = { id: 'n1', ten: 'An', vai_tro: ['cs'], email: 'an@gwt.vn', hoat_dong: true }
 
-function mo(ds = [nv]) {
+function mo(ds = [nv], them: Partial<Parameters<typeof BangNhanVien>[0]> = {}) {
   render(
     <DsRoot>
       <CauHinhBangDs>
-        <BangNhanVien ds={ds} tong={3} toiId=""
-          nutChinh={<a href="/nhan-vien/phan-quyen">Phân quyền theo vai trò</a>} />
+        <BangNhanVien ds={ds} toiId="" choXoa
+          nutChinh={<a href="/nhan-vien/phan-quyen">Phân quyền theo vai trò</a>} {...them} />
       </CauHinhBangDs>
     </DsRoot>,
   )
 }
+async function voiUrl(v: string, f: () => Promise<void>) {
+  const cu = sp.v
+  sp.v = v
+  try {
+    await f()
+  } finally {
+    sp.v = cu
+  }
+}
 
-test('Nhân viên: đầu khuôn F (tìm, tab, Lọc) + ma trận vai trò với cột Người ghim', async () => {
+test('Nhân viên: đầu khuôn F (tìm, tab, Lọc) + bảng có cột Tên ghim, mỗi vai trò một cột tick', async () => {
   const user = userEvent.setup()
   mo()
   const toolbar = screen.getByRole('heading', { name: 'Nhân viên' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
@@ -47,9 +58,12 @@ test('Nhân viên: đầu khuôn F (tìm, tab, Lọc) + ma trận vai trò với
   // Bấm tab cố định → bộ lọc của tab thay bộ lọc đang có (bỏ q).
   await user.click(screen.getByRole('tab', { name: /Đã khoá/ }))
   expect(replace).toHaveBeenLastCalledWith('/nhan-vien?tt=khoa&view=khoa', { scroll: false })
-  const bang = screen.getByRole('table', { name: 'Nhân viên theo bộ phận' })
-  expect(within(bang).getByRole('textbox', { name: 'Tên nhân viên an@gwt.vn' }).closest('td')!.hasAttribute('data-ghim')).toBe(true)
-  // Tick vẫn lưu ngay như cũ.
+  const bang = screen.getByRole('table', { name: 'Nhân viên' })
+  // Cột chính = Tên, đứng đầu + ghim; ô trống không "—".
+  expect(within(bang).getByRole('button', { name: 'An' }).closest('td')!.hasAttribute('data-ghim')).toBe(true)
+  expect(bang.textContent).not.toContain('—')
+  expect(within(bang).getByRole('columnheader', { name: /Trưởng CS/ })).toBeTruthy()
+  // Tick vẫn lưu ngay tại ô như ma trận cũ.
   await user.click(within(bang).getByRole('checkbox', { name: /an@gwt\.vn — .*Kho/ }))
   expect(suaNhanVien).toHaveBeenCalledWith('n1', { vai_tro: expect.arrayContaining(['cs', 'kho']) })
 })
@@ -59,25 +73,47 @@ test('không ai khớp bộ lọc → EmptyState', () => {
   expect(screen.getByRole('heading', { name: 'Không có nhân viên nào khớp' })).toBeTruthy()
 })
 
-test('ma trận không có tiêu đề cột lọc → điều kiện hiện chip cạnh "Xoá bộ lọc"; Xoá bỏ điều kiện trường, giữ tìm', async () => {
+test('lọc Trạng thái → chip ở nhãn cột; Vai trò (không có cột) → chip cạnh "Xoá bộ lọc"; Xoá giữ tìm', async () => {
   const user = userEvent.setup()
-  sp.v = 'q=an&tt=khoa'
-  try {
+  await voiUrl('q=an&tt=khoa&vt=kho', async () => {
     mo()
-    expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
+    const bang = screen.getByRole('table', { name: 'Nhân viên' })
+    expect(within(bang).getAllByRole('button', { name: /Trạng thái/ }).length).toBeGreaterThan(0)
     const toolbar = screen.getByRole('heading', { name: 'Nhân viên' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
-    expect(within(toolbar).getAllByRole('button', { name: /Trạng thái.*Đã khoá/ }).length).toBeGreaterThan(0)
+    expect(within(toolbar).getAllByRole('button', { name: /Vai trò.*Kho/ }).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
     expect(push).toHaveBeenLastCalledWith('/nhan-vien?q=an', { scroll: false })
-  } finally {
-    sp.v = 'q=an'
-  }
+  })
 })
 
-test('chuột phải dòng → Sao chép tên / email (không có trang chi tiết)', async () => {
+test('chuột phải dòng → Xem nhanh + Sao chép email (không có trang chi tiết)', async () => {
   mo()
-  const bang = screen.getByRole('table', { name: 'Nhân viên theo bộ phận' })
+  const bang = screen.getByRole('table', { name: 'Nhân viên' })
   fireEvent.contextMenu(within(bang).getByRole('checkbox', { name: /an@gwt\.vn — .*Kho/ }).closest('tr')!)
-  expect(await screen.findByRole('menuitem', { name: 'Sao chép tên' })).toBeTruthy()
+  expect(await screen.findByRole('menuitem', { name: 'Xem nhanh' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép email' })).toBeTruthy()
+  expect(screen.queryByRole('menuitem', { name: /Mở chi tiết/ })).toBeNull()
+})
+
+test('bấm tên → thẻ Xem nhanh: nhãn email, vai trò tick trong thẻ, tab Tài khoản (xoá hỏi lại) + Lệch quyền, không ⤢', async () => {
+  const user = userEvent.setup()
+  mo([nv], {
+    lech: [{ email: 'an@gwt.vn', ma_quyen: 'khong_ro', luat_cu: true, ma_tran: false, so_lan: 3, lan_cuoi: '2026-12-01T00:00:00Z' }],
+  })
+  fireEvent.click(within(screen.getByRole('table', { name: 'Nhân viên' })).getByRole('button', { name: 'An' }))
+  expect(replace).toHaveBeenLastCalledWith('/nhan-vien?q=an&xem=n1', { scroll: false })
+  const the = screen.getByRole('complementary', { name: 'Xem nhanh an@gwt.vn' })
+  expect(within(the).queryByRole('link', { name: /Mở toàn trang/ })).toBeNull()
+  // Vai trò = thuộc tính của thẻ (cột bảng), tick trong thẻ cũng lưu.
+  await user.click(within(the).getByRole('checkbox', { name: /an@gwt\.vn — .*Kế toán/ }))
+  expect(suaNhanVien).toHaveBeenLastCalledWith('n1', { vai_tro: expect.arrayContaining(['cs', 'ke_toan']) })
+  expect(within(the).getByRole('button', { name: 'Gửi lại mật khẩu' })).toBeTruthy()
+  // Xoá: đếm tham chiếu trước, xoá được mới mở hộp hỏi lại.
+  await user.click(within(the).getByRole('button', { name: 'Xoá' }))
+  expect(demThamChieuNhanSu).toHaveBeenCalledWith('n1')
+  expect(await screen.findByRole('alertdialog', { name: 'Xoá hẳn an@gwt.vn?' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Huỷ' }))
+  await user.click(within(the).getByRole('tab', { name: /Lệch quyền/ }))
+  expect(within(the).getByText('CHẶN')).toBeTruthy()
+  expect(within(the).getByText('3 lần')).toBeTruthy()
 })

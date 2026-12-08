@@ -5,17 +5,38 @@ import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { PageHeader } from '@/components/ui/page-header'
 import { chanNeuThieuQuyen } from '@/lib/nen-tang/kiem-quyen'
 import Link from 'next/link'
+import { Suspense } from 'react'
+import { listTabView } from '@/app/actions'
+import { KhungChon, boDau } from '@/bang'
+import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangLechQuyen } from '@/components/BangLechQuyen'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { MaTranQuyen } from '@/components/MaTranQuyen'
 import { docLech, docMaTran } from '@/lib/nen-tang/ma-tran'
-import { maTranDangLamLuat } from '@/lib/nen-tang/kiem-quyen'
+import { hoiQuyen, maTranDangLamLuat } from '@/lib/nen-tang/kiem-quyen'
+import type { DongLech } from '@/lib/nen-tang/ma-tran'
 import { QUYEN } from '@/lib/nen-tang/quyen'
+import { TRUONG_LECH, maTranNoi, tenViec } from './truong-lech-quyen'
 
-export default async function PhanQuyenPage() {
+/** Lọc trong bộ nhớ: `docLech` trả tối đa 300 dòng. */
+const DU_LIEU: TruongDuLieu<DongLech>[] = [{ id: 'mt', kieu: 'chon', lay: maTranNoi }]
+
+export default async function PhanQuyenPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // Rào THẬT của trang này.
   await chanNeuThieuQuyen('he_thong.phan_quyen', 'ADMIN')
-  const [maTran, lech] = await Promise.all([docMaTran(), docLech()])
+  const sp = await searchParams
+  const [maTran, lech, tabRieng, quyen] = await Promise.all([
+    docMaTran(), docLech(), listTabView('lech_quyen_tab'), hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+  ])
   const lamLuat = maTranDangLamLuat()
+  const q = boDau((sp.q ?? '').trim()).toLowerCase()
+  const dsLech = apLoc(
+    lech.filter((d) => !q || boDau(`${d.email ?? ''} ${d.ma_quyen} ${tenViec(d)}`).toLowerCase().includes(q)),
+    docTatCa(sp, TRUONG_LECH),
+    DU_LIEU,
+  )
 
   return (
     <ManV2>
@@ -50,10 +71,13 @@ export default async function PhanQuyenPage() {
           cột việc luôn dính bên trái. Di chuột vào tên cột để xem tên vai trò đầy đủ.
         </p>
 
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-foreground">Lệch — ma trận nói khác luật đang chạy</h2>
-          <BangLechQuyen ds={lech} />
-        </section>
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
+          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
+            <Suspense>
+              <BangLechQuyen ds={dsLech} tong={lech.length} tabRieng={tabRieng} quyenTabChung={quyen.viewChung} />
+            </Suspense>
+          </KhungChon>
+        </CauHinhBangDs>
 
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">Ma trận</h2>

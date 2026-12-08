@@ -1,7 +1,7 @@
 'use client'
 
 // Danh sách ticket F — màn thật /ticket (docs/rework/2026-11-26-ticket-f-dung-that.md; gốc: PA F
-// docs/rework/2026-11-25-nghien-cuu-cskh-ho-so-may.md mục 4b). Prototype /ticket?variant=F dựng CHÍNH component này (+ `dau`).
+// docs/rework/2026-11-25-nghien-cuu-cskh-ho-so-may.md mục 4b).
 // L1 Bảng + thẻ Xem nhanh (bố cục Twenty, xem-nhanh-f.tsx) · L3 tab view có số đếm · L2 Kanban là dạng xem phụ.
 // Dữ liệu: server (page.tsx → searchTickets) đã lọc theo tab + trường + tìm, sắp, cắt trang; số tab đếm ở DB.
 // Sửa tại chỗ (Xem nhanh, kéo thẻ, hàng loạt) CHƯA nối mutation — chỉ đổi state trên màn (bước 4 của kế hoạch).
@@ -406,8 +406,7 @@ export function TicketF({
   nhanVien = [],
   mayKhach = {},
   trangThai,
-  dau,
-}: DuLieuTicket & { dau?: ReactNode }) {
+}: DuLieuTicket) {
   const spRo = useSearchParams()
   const sp = new URLSearchParams(spRo.toString())
   const dat = useDatUrl()
@@ -424,9 +423,8 @@ export function TicketF({
   // "giữ 2 dạng": chỉ Bảng + Kanban cho chọn; `bo_cuc=danh-sach` cũ → Bảng. Danh sách (ListView) chỉ còn là cách hiện tự
   // động khi khung < RONG_BANG_TOI_THIEU (điện thoại).
   const dangXem: DangXem = XEM_F.find((x) => x === sp.get('bo_cuc')) ?? 'danh-sach'
-  // `?bang=luoi` cũ = dạng Bảng.
-  const luoi = dangXem === 'bang' || sp.get('bang') === 'luoi'
-  const doiXem = (v: DangXem) => dat({ bo_cuc: v === 'danh-sach' ? null : v, bang: null }, true)
+  const luoi = dangXem === 'bang'
+  const doiXem = (v: DangXem) => dat({ bo_cuc: v === 'danh-sach' ? null : v }, true)
 
   // ── Lọc theo trường (bang/locTruong, URL = tham số mang tên trường): server lọc ở DB (searchTickets) — ở đây chỉ đọc
   // điều kiện để dựng chip. Sửa tại chỗ (chưa lưu) đè lên dòng server gửi.
@@ -724,7 +722,7 @@ export function TicketF({
   const tongRong = RONG_O_CHON + c.tongRong + RONG_THEM_COT
   const [khungRef, rongKhung] = useRongKhung()
   const bang = (
-    // `?bang=luoi`: bản thử bảng có viền cột, bo 24 (CEO 27/11) — mặc định giữ bảng dạng dòng.
+    // Dạng Bảng (`bo_cuc=bang`): bảng có viền cột, bo 24 (CEO 27/11) — mặc định giữ bảng dạng dòng.
     <TableWrap luoi={luoi}>
       <KeoCot cot={c.hien} doiCho={c.doiCho}>
         <Table ref={refBang} layout="fixed" cotChinh={c.chinh} style={{ minWidth: tongRong }}>
@@ -812,7 +810,6 @@ export function TicketF({
       onSau={i >= 0 && i < nguon.length - 1 ? () => mo(nguon[i + 1].ticket_code) : undefined}
     >
       <TrangDuLieu>
-        {dau}
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM, ...(luoi ? { phanTrang_khung: phanTrangLuoi } : {}) }} thanhHangLoat="surface" tenCot={TEN_COT} nghiaSapXep={NGHIA}>
           <DataViewToolbar
             tieuDe="Ticket CSKH"

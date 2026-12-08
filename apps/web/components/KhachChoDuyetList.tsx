@@ -1,43 +1,31 @@
 'use client'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-
-import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { duyetKhach, type KhachTom } from '@/app/actions'
+import { NutDuyet } from '@/components/DuyetList'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 
-/** Khách chờ duyệt (tạo từ CS). Duyệt CHỈ admin (server cũng chặn). */
+const COT: CotDanhSach<KhachTom>[] = [
+  { id: 'ten', ten: 'Khách', rong: 'minmax(0,2fr)', dienThoai: 'tren', chinh: true, o: (k) => <NutMoTen ten={k.full_name} /> },
+  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => <span className="tabular-nums">{k.primary_phone}</span> },
+  { id: 'duyet', ten: 'Duyệt', rong: 'auto', dienThoai: 'trenPhai', o: (k) => <NutDuyet id={k.id} ten={`khách ${k.full_name}`} duyet={() => duyetKhach(k.id)} /> },
+]
+
+/**
+ * Khách chờ duyệt (tạo từ CS) đặt trên trang FORM Đăng ký BH — nhóm B (bảng phụ, docs/rework/2026-12-08-khuon-bang-panel.md):
+ * DS ListView, không thanh công cụ / panel; bấm tên → hồ sơ khách. Màn hàng chờ đầy đủ (tìm, tab, panel) là /duyet tab "Khách
+ * mới". Duyệt CHỈ người có `cs.khach.duyet_cho` (server cũng chặn).
+ */
 export function KhachChoDuyetList({ items }: { items: KhachTom[] }) {
   const router = useRouter()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-
-  async function duyet(id: string) {
-    setBusy(id); setErr(null)
-    const r = await duyetKhach(id)
-    setBusy(null)
-    if (!r.ok) setErr(r.error)
-    else router.refresh()
-  }
-
-  if (!items.length) return <p className="text-sm text-muted-foreground">Không có khách nào chờ duyệt.</p>
   return (
-    <div className="space-y-2">
-      {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
-      <ul className="divide-y border rounded-lg">
-        {items.map((k) => (
-          <li key={k.id} className="px-3 py-2.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm text-foreground">{k.full_name}</div>
-              {k.primary_phone && <div className="font-mono text-xs text-muted-foreground">{k.primary_phone}</div>}
-            </div>
-            <Button size="sm" onClick={() => duyet(k.id)} loading={busy === k.id} className="flex-none">
-              Duyệt
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ListView
+      aria-label="Khách chờ duyệt"
+      cot={COT}
+      dong={items}
+      khoa={(k) => k.id}
+      moKhi="ten"
+      onMo={(k) => router.push(`/khach/${k.id}`)}
+    />
   )
 }

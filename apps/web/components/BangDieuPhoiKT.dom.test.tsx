@@ -18,6 +18,8 @@ test('điều phối = lưới người × ngày bằng Table DS: cột Kỹ thu
   expect(within(table).getAllByRole('columnheader')).toHaveLength(8)
   const hang = within(table).getAllByRole('row')
   expect(within(hang[1]).getByRole('cell', { name: 'Anh Ánh' }).hasAttribute('data-ghim')).toBe(true)
-  expect(within(hang[1]).getByRole('link', { name: /Khách A/ }).getAttribute('href')).toBe('/ky-thuat/lich?view=list&tu=2026-11-24&den=2026-11-24')
+  expect(within(hang[1]).getByRole('link', { name: /Khách A/ }).getAttribute('href')).toBe('/ky-thuat/lich?ngay=khoang%7E2026-11-24..2026-11-24')
+  // Bấm chuyến → Danh sách thu hẹp đúng ngày đó bằng điều kiện cột Ngày (chip bỏ được), không còn `view=list&tu&den`.
+  expect(new URLSearchParams('ngay=khoang%7E2026-11-24..2026-11-24').get('ngay')).toBe('khoang~2026-11-24..2026-11-24')
   expect(within(hang[2]).getByRole('cell', { name: 'Chưa gán KT' })).toBeTruthy()
 })

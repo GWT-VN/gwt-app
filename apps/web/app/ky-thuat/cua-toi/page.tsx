@@ -1,3 +1,6 @@
+import { CaretDown } from '@phosphor-icons/react/ssr'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
@@ -32,11 +35,19 @@ export default async function LichCuaToiPage() {
           <LichCuaToiKT rows={rows} />
         )}
 
-        <details className="bg-card rounded-xl border p-4">
-          <summary className="text-sm font-medium text-foreground cursor-pointer">Đổi mật khẩu</summary>
-          <p className="text-xs text-muted-foreground mt-1 mb-2">Nên đổi mật khẩu tạm được cấp sang mật khẩu của riêng bạn.</p>
-          <DoiMatKhau />
-        </details>
+        {/* Khung gập DS (như "Bộ lọc chuyến" của /ky-thuat/lich) — thay <details> tự vẽ. */}
+        <Collapsible className="rounded-xl border border-border bg-card">
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" className="h-auto w-full justify-start gap-2 rounded-xl px-3 py-2.5 text-left">
+              <CaretDown aria-hidden className="shrink-0" />
+              Đổi mật khẩu
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-2 border-t border-border p-3">
+            <p className="text-xs text-muted-foreground">Nên đổi mật khẩu tạm được cấp sang mật khẩu của riêng bạn.</p>
+            <DoiMatKhau />
+          </CollapsibleContent>
+        </Collapsible>
       </TrangDuLieu>
     </ManV2>
   )

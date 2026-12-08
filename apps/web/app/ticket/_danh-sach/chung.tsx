@@ -1,6 +1,6 @@
 'use client'
 
-// Phần chung của danh sách ticket (/ticket, ds-f.tsx + xem-nhanh-f.tsx). Prototype ?variant= dùng lại qua _prototype/chung.tsx.
+// Phần chung của danh sách ticket (/ticket, ds-f.tsx + xem-nhanh-f.tsx).
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ChatsCircle, Funnel, ShieldCheck, Tag, Toolbox, Wrench } from '@phosphor-icons/react/ssr'

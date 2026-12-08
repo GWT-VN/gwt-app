@@ -164,3 +164,25 @@ Lý do chọn: nó đã là vỏ generic dùng nhiều nhất (7 màn), có sẵ
   sẽ lệch khi phiên đó commit; vỏ chung đề xuất ở Bảng 2 nên dùng lại 2 file `use-xem-nhanh.ts` + `thuoc-tinh-cot.tsx` đó.
 - Chưa mở app: chưa rê ô, chưa đo tâm dọc, chưa xem quyền từng màn; số dòng ở trên đúng với nhánh lúc đọc (08/12).
 - Chưa soát: `/tim`, `/tong-quan`, các trang `[id]` (ngoài việc liệt kê tab), `components/bh/*`, Wiki khác ngoài `du-lieu`.
+
+## Kết quả đợt đồng bộ 08/12 (cập nhật sau khi làm)
+
+Bảng trên là ảnh chụp TRƯỚC khi làm. Sau đợt 08/12:
+
+| Nhóm | Màn | Cách xử |
+|---|---|---|
+| Panel chung (commit d51687e) | Ticket, Khách, Máy, Lõi, Bảo trì, 7 màn BangDanhSachF, 5 màn BangDungSan, 4 màn Sales, 3 màn Việc | `KhungXemNhanh` + `?xem=`; thuộc tính = cột bảng; Tuỳ chỉnh = `CotHienThi` |
+| Marketing | phan-tich-video, kho-hook, video-ideas | BangMkt bỏ Drawer → panel chung, nội dung ngăn cũ = tab "Chi tiết" |
+| Marketing | ads-results, phan-tich-sau | BangMkt + panel; Xu hướng / Chi tiết kỳ = nhóm B; tab "Xếp hạng" + "Theo camp" gộp vào bảng Chiến dịch |
+| CSKH | /duyet (3 tab hàng chờ), /can-don (2 tab) | BangDanhSachF + panel; Duyệt / Từ chối ở ô, panel, menu chuột phải |
+| CSKH | /dang-ky-bh, /kenh | nhóm B (form / danh mục) — ListView, Alert DS |
+| Quản trị | /nhan-vien, /nhan-vien/phan-quyen, /danh-sach-nguoi | BangDanhSachF + panel; tick vai trò giữ ở ô; MaTranQuyen nhóm B |
+| Kỹ thuật | /ky-thuat/lich (Danh sách) | BangDanhSachF + panel (tab Việc); Điều phối / Lịch tháng giữ dạng, chuyển dạng = Tabs DS (`?dang=`) |
+| Kỹ thuật / Kho | /ky-thuat, /ky-thuat/cua-toi, /kho/kiem-ke | nhóm B |
+| Prototype | `/prototype/*`, `/ticket?variant=`, `/ticket/[code]?variant=`, `/khach/[id]?variant=`, `/ticket?cu=1`, `?bang=luoi` | đã xoá; mặc định mọi route giữ nguyên. `/khach/[id]?cu=1` GIỮ (v2 chưa đủ phần sửa) |
+
+Vỏ chung thêm: `BangDanhSachF menuThem` (thao tác ghi ở menu chuột phải), `OSuaChu choXoa` (trường không bắt buộc được xoá trắng),
+tiêu đề panel là `<h2>`.
+
+Còn mở: sổ trường `TruongMan` (A1) mới có ở Ticket; Bố cục ⚙ (A11) các vỏ vẫn cố định "Bảng"; xuất Excel ticket chỉ màn cũ có
+(đã xoá) — chưa gắn vào Ticket F vì bộ lọc khác nhau.

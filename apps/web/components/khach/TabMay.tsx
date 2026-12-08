@@ -497,7 +497,7 @@ const COT_LOI: CotDanhSach<LoiCD>[] = [
 /** Bảo trì định kỳ chỉ có ở HỆ LỌC TỔNG WH15A / WH30A (±ECO) — CEO 04/12. */
 export const laHeLocTong = (m: MayHoSo) => macDinhTheoBoMay(`${m.internal_code ?? ''} ${m.product_name ?? ''}`) !== null
 
-/** Lõi lọc + Bảo trì của MỘT máy — dùng ở chi tiết máy (tab Máy) và bản gộp Máy & Ticket (`?variant=gop-may`, `danhSach`). */
+/** Lõi lọc + Bảo trì của MỘT máy — dùng ở chi tiết máy (TabMay) và tab "Máy & ticket" của hồ sơ khách (`danhSach`). */
 export function LoiBaoTriMay({ m, loi, baoTri, danhSach }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[]; danhSach?: boolean }) {
   const ten = tenMay(m)
   return (

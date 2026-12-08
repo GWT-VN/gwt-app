@@ -30,7 +30,7 @@ export const tableWrapVien = cn('border border-solid border-(--border) rounded-(
 /**
  * Bảng LƯỚI (CEO 27/11 "làm thêm một version ở dạng table… thêm border cho trái phải và các cột. Bo góc 24px"): khung viền
  * như `vien` (bo 12 — CEO 27/11 "cho radius về 12", trước 24) + vạch dọc giữa các cột; nhãn/đệm/chip giữ nguyên khuôn F. Bỏ kẻ trên hàng tiêu đề và kẻ dưới
- * dòng cuối (khung đã có viền). Thử trên /ticket?bang=luoi — chờ CEO chốt.
+ * dòng cuối (khung đã có viền). Ticket F bật bằng ⚙ Bố cục `bo_cuc=bang`.
  */
 export const tableWrapLuoi = cn(
   tableWrapVien,

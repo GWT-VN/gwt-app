@@ -43,7 +43,7 @@ export type TruongF = { id: string; ten: string; kieu: KieuTruong }
 export function BangDanhSachF<T>({
   tieuDe, nhan, timKiem, rows, khoa, moTa, cot, cotDs, hrefDong, tenMo = 'Mở chi tiết', maDong, tenMa = 'mã', tong, trang = 1,
   soTrang = 1, sapXep, choChon = false, tab, truong = [], locCot = {}, tuyChonLoc = {}, nutChinh, congCu, thanhDaChon, rong,
-  rongLoc, ghiChuLoc, lopDong, sauDong, xemNhanh = {},
+  rongLoc, ghiChuLoc, lopDong, sauDong, xemNhanh = {}, menuThem,
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "serial", "khách"… (bộ đếm, ô chọn, xác nhận xoá tab). */
@@ -98,6 +98,8 @@ export function BangDanhSachF<T>({
    * `tab` = nội dung liên quan của bản ghi. `false` = màn không có panel.
    */
   xemNhanh?: { boQua?: string[]; tab?: (r: T) => { macDinh: string; ds: TabXemNhanh[] } } | false
+  /** Thao tác GHI của màn ở cuối menu chuột phải (vd Duyệt · Từ chối · Xoá) — `ContextMenuItem`; null = dòng không có. */
+  menuThem?: (r: T) => ReactNode
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -159,11 +161,12 @@ export function BangDanhSachF<T>({
   const dangLoc = !!q || dk.length > 0
   const rongHien = dangLoc ? (rongLoc ?? { tieuDe: `Không tìm thấy ${nhan} nào`, moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }) : rong
 
-  // Chuột phải dòng (TableRow menu / ListView menuDong) — chỉ mục ĐỌC, không thao tác ghi mới. Dòng không có gì → null.
+  // Chuột phải dòng (TableRow menu / ListView menuDong): mục đọc của vỏ + thao tác ghi của màn (`menuThem`). Dòng không có gì → null.
   const menuDong = (r: T) => {
     const h = hrefDong?.(r)
     const m = maDong?.(r)
-    if (!h && !m && !coXem) return null
+    const them = menuThem?.(r)
+    if (!h && !m && !coXem && !them) return null
     return (
       <>
         {h && (
@@ -191,10 +194,12 @@ export function BangDanhSachF<T>({
             Sao chép đường dẫn
           </ContextMenuItem>
         )}
+        {them && (h || coXem || m) && <ContextMenuSeparator />}
+        {them}
       </>
     )
   }
-  const coMenu = !!hrefDong || !!maDong || coXem
+  const coMenu = !!hrefDong || !!maDong || coXem || !!menuThem
 
   return (
     <KhungXemNhanh

@@ -1,81 +1,100 @@
 'use client'
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-
 import { useTransition } from 'react'
-import { xoaLech, type DongLech } from '@/lib/nen-tang/ma-tran'
-import { HO_SO_QUYEN, laMaQuyenHopLe } from '@/lib/nen-tang/quyen'
+import type { TabView } from '@/app/actions'
+import { MA_TRAN_NOI, TAB_LECH, TRUONG_LECH, tenViec } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import type { CotDanhSach } from '@/components/ui/list-view'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { xoaLech, type DongLech } from '@/lib/nen-tang/ma-tran'
 
-export function BangLechQuyen({ ds }: { ds: DongLech[] }) {
-  const [dangChay, batDau] = useTransition()
+/** Một dòng nhật ký = (người, việc) — `docLech` đã gộp theo cặp này. */
+const khoaLech = (d: DongLech) => `${d.email ?? ''}|${d.ma_quyen}`
 
-  if (ds.length === 0) {
-    return (
-      <Alert color="success">
-        <AlertTitle>Chưa ghi nhận lệch nào.</AlertTitle>
-        <AlertDescription>
-          Nghĩa là mọi thao tác có người dùng thật đi qua từ lúc đo tới giờ, ma trận đều
-          nói giống luật cũ. Bảng này chỉ có nghĩa khi <b>đã có người dùng app một thời gian</b> —
-          trống ngay sau khi bật thì chỉ là chưa ai chạm tới, không phải đã an toàn.
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
+/** Nhãn màu DUY NHẤT của dòng (khuôn A6): CHẶN đỏ = sẽ mất việc hôm nay làm được · cho làm hổ phách = sẽ mở thêm việc mới. */
+export function NhanMaTran({ d }: { d: Pick<DongLech, 'ma_tran'> }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          <b>{ds.length}</b> chỗ ma trận nói khác luật cũ. Nhãn <b>CHẶN</b> (đỏ) = ma trận sẽ chặn việc mà hôm nay họ vẫn
-          làm được; nhãn <b>cho làm</b> (hổ phách) = ma trận sẽ <b>MỞ</b> thêm việc mới.
-        </p>
-        <Button variant="outline" size="sm" className="shrink-0"
-          type="button"
-          disabled={dangChay}
-          onClick={() => batDau(async () => { await xoaLech() })}
-        >
-          Xoá nhật ký, đo lại
-        </Button>
-      </div>
+    <Badge variant="soft" color={d.ma_tran ? 'warning' : 'danger'}>
+      {d.ma_tran ? 'cho làm' : 'CHẶN'}
+    </Badge>
+  )
+}
 
-      <TableWrap vien tabIndex={0} role="region" aria-label="Vùng cuộn nhật ký lệch quyền">
-        <Table variant="thuong" aria-label="Nhật ký lệch quyền">
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Người</TableHead>
-              <TableHead scope="col">Việc</TableHead>
-              <TableHead scope="col">Hôm nay</TableHead>
-              <TableHead scope="col">Ma trận nói</TableHead>
-              <TableHead scope="col" phai>Số lần</TableHead>
-              <TableHead scope="col">Gần nhất</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ds.map((d, i) => {
-              const seChan = d.luat_cu && !d.ma_tran
-              return (
-                <TableRow key={i}>
-                  <TableCell className="font-mono text-xs">{d.email ?? '—'}</TableCell>
-                  <TableCell className="h-auto py-2">
-                    {laMaQuyenHopLe(d.ma_quyen) ? HO_SO_QUYEN[d.ma_quyen].nhan : d.ma_quyen}
-                    <div className="font-mono text-xs text-muted-foreground">{d.ma_quyen}</div>
-                  </TableCell>
-                  <TableCell>{d.luat_cu ? 'làm được' : 'bị chặn'}</TableCell>
-                  <TableCell>
-                    <Badge variant="soft" color={seChan ? 'danger' : 'warning'}>{d.ma_tran ? 'cho làm' : 'CHẶN'}</Badge>
-                  </TableCell>
-                  <TableCell phai className="tabular-nums">{d.so_lan}</TableCell>
-                  <TableCell className="text-muted-foreground">{hienNgay(d.lan_cuoi, 'gio')}</TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </TableWrap>
-    </div>
+const COT: CotF<DongLech>[] = [
+  { id: 'viec', ten: 'Việc', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 320, title: tenViec, o: tenViec },
+  { id: 'email', ten: 'Người', kieu: 'thuong', rongToiDa: 260, title: (d) => d.email, o: (d) => d.email },
+  { id: 'hom_nay', ten: 'Hôm nay', kieu: 'thuong', o: (d) => (d.luat_cu ? 'làm được' : 'bị chặn') },
+  { id: 'mt', ten: 'Ma trận nói', kieu: 'thuong', o: (d) => <NhanMaTran d={d} /> },
+  { id: 'so_lan', ten: 'Số lần', kieu: 'thuong', o: (d) => <span className="tabular-nums">{d.so_lan}</span> },
+  {
+    id: 'lan_cuoi', ten: 'Gần nhất', kieu: 'thuong', ngay: true, ngayMacDinh: 'gio',
+    o: (d, kieu) => <span className="tabular-nums">{hienNgay(d.lan_cuoi, kieu)}</span>,
+  },
+]
+
+const COT_DS: CotDanhSach<DongLech>[] = [
+  { id: 'viec', ten: 'Việc', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: tenViec },
+  { id: 'mt', ten: 'Ma trận nói', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (d) => <NhanMaTran d={d} /> },
+  { id: 'email', ten: 'Người', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (d) => d.email },
+]
+
+/**
+ * Nhật ký lệch quyền — chỗ ma trận nói KHÁC luật đang chạy (khuôn bảng 08/12, docs/rework/2026-12-08-khuon-bang-panel.md).
+ * Mỗi dòng = (người, việc); cột chính = Việc, nhãn panel = mã quyền. Không có trang chi tiết → panel không ⤢.
+ * Thứ tự = số lần giảm dần (server). "Xoá nhật ký, đo lại" là nút chính.
+ */
+export function BangLechQuyen({
+  ds, tong, tabRieng, quyenTabChung,
+}: {
+  ds: DongLech[]
+  /** Số dòng nhật ký trước lọc: 0 = chưa ghi nhận lệch nào (không nút xoá, không ghi chú nhãn). */
+  tong: number
+  tabRieng: TabView[]
+  quyenTabChung: boolean
+}) {
+  const [dangChay, batDau] = useTransition()
+  return (
+    <BangDanhSachF
+      tieuDe="Lệch — ma trận nói khác luật đang chạy"
+      nhan="chỗ lệch"
+      timKiem={{ placeholder: 'Email, việc, mã quyền…', nhan: 'Tìm chỗ lệch' }}
+      rows={ds}
+      khoa={khoaLech}
+      moTa={(d) => `${tenViec(d)} của ${d.email ?? 'người chưa rõ email'}`}
+      cot={COT}
+      cotDs={COT_DS}
+      maDong={(d) => d.ma_quyen}
+      tenMa="mã quyền"
+      tong={ds.length}
+      tab={{
+        bang: 'lech_quyen_tab', coDinh: TAB_LECH, rieng: tabRieng, quyenChung: quyenTabChung,
+        khu: 'Hệ thống', viDuTen: 'VD: Kho bị chặn',
+      }}
+      truong={TRUONG_LECH}
+      tuyChonLoc={{ mt: MA_TRAN_NOI }}
+      nutChinh={
+        tong > 0 && (
+          <Button variant="outline" type="button" disabled={dangChay} onClick={() => batDau(async () => { await xoaLech() })}>
+            Xoá nhật ký, đo lại
+          </Button>
+        )
+      }
+      ghiChuLoc={
+        tong > 0 && (
+          <>
+            Nhãn <b>CHẶN</b> (đỏ) = ma trận sẽ chặn việc mà hôm nay họ vẫn làm được; <b>cho làm</b> (hổ phách) = ma trận sẽ
+            <b> mở</b> thêm việc mới.
+          </>
+        )
+      }
+      rong={{
+        tieuDe: 'Chưa ghi nhận lệch nào',
+        moTa:
+          'Mọi thao tác có người dùng thật đi qua từ lúc đo tới giờ, ma trận đều nói giống luật cũ. Bảng chỉ có nghĩa khi đã có người dùng app một thời gian — trống ngay sau khi bật là chưa ai chạm tới, không phải đã an toàn.',
+      }}
+      rongLoc={{ tieuDe: 'Không có chỗ lệch nào khớp', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
+    />
   )
 }

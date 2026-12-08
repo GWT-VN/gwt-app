@@ -74,12 +74,12 @@ export default function PeriodDetail({
   ) => {
     const perSdt = costPerSdt(p);
     return (
-      <TableRow key={key} className={`ads-row${sub ? " ads-sub" : ""}`} onClick={() => onOpen(key)}>
+      <TableRow key={key} className={`cursor-pointer${sub ? " ads-sub" : ""}`} onClick={() => onOpen(key)}>
         <TableCell className={`ad-name-col${sub ? "" : " td-title"}`}>
           <TenMo onOpen={() => onOpen(key)} ngu={ngu}>{name}</TenMo>
           {note && <small className="ads-note">{note}</small>}
         </TableCell>
-        <TableCell className="num-cell">
+        <TableCell phai className="num-cell">
           {p ? (
             <>
               {money(p.cost * 1000)}
@@ -110,8 +110,8 @@ export default function PeriodDetail({
           )}
         </TableCell>
         <TableCell className="num-cell">{p?.sdt ?? null}</TableCell>
-        <TableCell className="num-cell"><CprPill cpr={costPerResult(p)} benchmark={benchmark} /></TableCell>
-        <TableCell className="num-cell">{perSdt != null ? money(perSdt) : null}</TableCell>
+        <TableCell phai className="num-cell"><CprPill cpr={costPerResult(p)} benchmark={benchmark} /></TableCell>
+        <TableCell phai className="num-cell">{perSdt != null ? money(perSdt) : null}</TableCell>
         <TableCell className="num-cell">{p?.orders ? <span className="sdt-val">{p.orders}</span> : null}</TableCell>
         <TableCell className="num-cell"><VsBenchmark p={p} benchmark={benchmark} small={sub} /></TableCell>
       </TableRow>
@@ -126,7 +126,7 @@ export default function PeriodDetail({
         campKey(a),
         <>
           {b.creative} <span className="ads-muted">lên {a.startDate}</span>
-          {a.status === "new" && <span className="badge-new">Mới</span>}
+          {a.status === "new" && <span className="ads-muted"> · Mới</span>}
         </>,
         statOf(a),
         dayOf(a),
@@ -152,8 +152,9 @@ export default function PeriodDetail({
           <>
             <span aria-hidden="true">↳</span> lên {a.startDate}
             {a.name !== b.creative && ` · ${a.name}`}
-            {a.status === "new" && <span className="badge-new">Mới</span>}
-            {(a.status === "off" || a.status === "expensive") && <span className="badge-off">Tắt</span>}
+            {/* Chữ, không nhãn màu (A6 — nhãn màu của hàng là CprPill). */}
+            {a.status === "new" && <span className="ads-muted"> · Mới</span>}
+            {(a.status === "off" || a.status === "expensive") && <span className="ads-muted"> · Tắt</span>}
           </>,
           statOf(a),
           dayOf(a),
@@ -177,12 +178,12 @@ export default function PeriodDetail({
             <TableHeader>
               <TableRow>
                 <TableHead>Creative / camp</TableHead>
-                <TableHead>Chi</TableHead>
+                <TableHead phai>Chi</TableHead>
                 <TableHead>Result</TableHead>
                 <TableHead>New mess</TableHead>
                 <TableHead>SĐT</TableHead>
-                <TableHead>Cost/result</TableHead>
-                <TableHead>Cost/SĐT</TableHead>
+                <TableHead phai>Cost/result</TableHead>
+                <TableHead phai>Cost/SĐT</TableHead>
                 <TableHead>Khách mua</TableHead>
                 <TableHead>So chuẩn</TableHead>
               </TableRow>

@@ -13,6 +13,7 @@ import { boDau } from '@/bang'
 import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangNhanVien, type DongNhanVien } from '@/components/BangNhanVien'
 import { MoiNhanSu } from '@/components/MoiNhanSu'
+import { docLech } from '@/lib/nen-tang/ma-tran'
 import { listAllStaff } from '@/lib/nen-tang/nhan-su'
 import { layNhanVien } from '@/lib/nen-tang/phien'
 import { laQuyenAdmin } from '@/lib/nen-tang/vai-tro'
@@ -38,8 +39,10 @@ export default async function NhanVienPage({ searchParams }: { searchParams: Pro
     coQuyen('he_thong.nhan_su.xoa', 'ADMIN'),
     coQuyen('he_thong.nhan_su.mat_khau', 'ADMIN'),
     listTabView('nhan_vien_tab'),
-    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], phanQuyen: ['he_thong.phan_quyen', 'ADMIN'] }),
   ])
+  // Tab "Lệch quyền" trong thẻ nhân viên — chỉ người được xem trang Phân quyền (docLech gác cùng mã quyền).
+  const lech = quyen.phanQuyen ? await docLech() : undefined
   const soAdmin = tatCa.filter((n) => n.hoat_dong && laQuyenAdmin(n.vai_tro)).length
   const q = boDau((sp.q ?? '').trim()).toLowerCase()
   const ds = apLoc(
@@ -52,45 +55,43 @@ export default async function NhanVienPage({ searchParams }: { searchParams: Pro
     <ManV2>
       <TrangDuLieu>
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
-          <Suspense>
-            <BangNhanVien
-              ds={ds}
-              tong={tatCa.length}
-              toiId={toi?.id ?? ''}
-              choXoa={choXoa}
-              choMatKhau={choMatKhau}
-              tabRieng={tabRieng}
-              quyenTabChung={quyen.viewChung}
-              nutChinh={<Button asChild variant="outline"><Link href="/nhan-vien/phan-quyen">Phân quyền theo vai trò</Link></Button>}
-              ghiChu={
-                <>
-                  <p className="text-sm text-muted-foreground">
-                    {tatCa.length} người · {soAdmin} quản trị đang hoạt động. Ai đăng nhập bằng email
-                    <code className="mx-1 text-xs">@gwt.vn</code> lần đầu sẽ tự xuất hiện ở đây (đang khoá, chưa
-                    gán vai trò — tab <b>Chưa gán vai trò</b>) — bật hoạt động và tích vai trò cho họ. Một người có thể giữ nhiều vai trò.
-                  </p>
+          <div className="min-w-0 space-y-4">
+            <Suspense>
+              <BangNhanVien
+                ds={ds}
+                toiId={toi?.id ?? ''}
+                choXoa={choXoa}
+                choMatKhau={choMatKhau}
+                tabRieng={tabRieng}
+                quyenTabChung={quyen.viewChung}
+                lech={lech}
+                nutChinh={<Button asChild variant="outline"><Link href="/nhan-vien/phan-quyen">Phân quyền theo vai trò</Link></Button>}
+              />
+            </Suspense>
+            <p className="text-sm text-muted-foreground">
+              {tatCa.length} người · {soAdmin} quản trị đang hoạt động. Ai đăng nhập bằng email
+              <code className="mx-1 text-xs">@gwt.vn</code> lần đầu sẽ tự xuất hiện ở đây (đang khoá, chưa
+              gán vai trò — tab <b>Chưa gán vai trò</b>) — bật hoạt động và tích vai trò cho họ. Một người có thể giữ nhiều vai trò.
+            </p>
 
-                  <MoiNhanSu />
+            <MoiNhanSu />
 
-                  <Card className="space-y-1 text-sm text-muted-foreground">
-                    <p className="font-medium text-foreground">Cách gán vai trò</p>
-                    <p>· Một người <b>kiêm nhiều bộ phận</b> thoải mái — CSKH + Sales, Trưởng CSKH + Trưởng Sales,
-                      hay nhân viên mảng này kiêm trưởng mảng kia đều được.</p>
-                    <p>· Trong <b>cùng một bộ phận</b> thì trưởng và nhân viên loại trừ nhau: tích Trưởng CSKH
-                      là tự bỏ tích Nhân viên CSKH.</p>
-                    <p>· <b>Trưởng CSKH</b> thêm quyền <i>duyệt</i> (serial, yêu cầu sửa, export, khách chờ) + nghiệp
-                      vụ nâng cao (ghi chi phí ticket, lắp/thu hồi/đổi máy, kho serial, nhóm lỗi, xuất báo cáo).</p>
-                    <p>· <b>Quản trị hệ thống</b>: toàn quyền — quản lý nhân viên, đồng bộ catalog, nhật ký, và
-                      <b> xoá thông tin khách</b>.</p>
-                    <p className="text-muted-foreground pt-1">
-                      CEO, Giám đốc Kỹ thuật, CTV lắp đặt, Marketing, Kho, Kế toán, Tài chính mới được thêm vào
-                      danh sách và <b>chưa có quyền riêng</b> trong app — sẽ cấp ở bước ma trận phân quyền.
-                    </p>
-                  </Card>
-                </>
-              }
-            />
-          </Suspense>
+            <Card className="space-y-1 text-sm text-muted-foreground">
+              <p className="font-medium text-foreground">Cách gán vai trò</p>
+              <p>· Một người <b>kiêm nhiều bộ phận</b> thoải mái — CSKH + Sales, Trưởng CSKH + Trưởng Sales,
+                hay nhân viên mảng này kiêm trưởng mảng kia đều được.</p>
+              <p>· Trong <b>cùng một bộ phận</b> thì trưởng và nhân viên loại trừ nhau: tích Trưởng CSKH
+                là tự bỏ tích Nhân viên CSKH.</p>
+              <p>· <b>Trưởng CSKH</b> thêm quyền <i>duyệt</i> (serial, yêu cầu sửa, export, khách chờ) + nghiệp
+                vụ nâng cao (ghi chi phí ticket, lắp/thu hồi/đổi máy, kho serial, nhóm lỗi, xuất báo cáo).</p>
+              <p>· <b>Quản trị hệ thống</b>: toàn quyền — quản lý nhân viên, đồng bộ catalog, nhật ký, và
+                <b> xoá thông tin khách</b>.</p>
+              <p className="text-muted-foreground pt-1">
+                CEO, Giám đốc Kỹ thuật, CTV lắp đặt, Marketing, Kho, Kế toán, Tài chính mới được thêm vào
+                danh sách và <b>chưa có quyền riêng</b> trong app — sẽ cấp ở bước ma trận phân quyền.
+              </p>
+            </Card>
+          </div>
         </CauHinhBangDs>
       </TrangDuLieu>
     </ManV2>
