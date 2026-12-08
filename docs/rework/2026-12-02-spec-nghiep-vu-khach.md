@@ -92,6 +92,14 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 4. **Chuyến KTV "lắp máy" / "thu tiền"** xong có tự kích hoạt BH / ghi tiền không.
 5. **Trạng thái ticket** theo spec 17/11 (5 bước) hay giữ Mở/Xong/Huỷ (+ trạng thái kiểu Notion đang làm ở Masterdata).
 
+## Đã chốt 02/12 — Loại khách + lượt bán (làm cùng đợt 2 gộp khách về Masterdata)
+
+- **Một hồ sơ khách.** Loại khách tự suy: có máy hoặc có đơn → **CSKH** (xanh, chỉ đọc, không đổi về Sales); chưa mua → **Sales** (tím).
+- **Lượt bán** = mỗi lần Sales chăm khách để bán (như deal CRM): mở → đổi trạng thái (Mới · Quan tâm · Đã gửi báo giá…) → đóng "Đã mua" (thêm 1 đơn) hoặc "Không mua". Khách đã mua mua lại = lượt "Bán lần n" (n = số đơn + 1), không tạo khách mới.
+- **Không tự mở lượt cho mọi khách đã mua.** Mở theo tín hiệu thật: bot thấy khách nhắn hỏi mua (Pancake) → mở; có đơn mới (Sheet Sales / đơn hàng) → đóng "Đã mua"; quá X ngày im → nhắc Sales hoặc đóng "Không mua". Sales vẫn mở tay được (chip "＋ Bán thêm").
+- **Lưu:** bảng lượt bán trên Masterdata (schema module GWT-App, khoá ngoại về `customers`) để bot đọc/ghi được. Hiện bản demo trên trang `/khach/<mã>` chỉ giữ trên trang, F5 là mất (`components/khach/LoaiKhach.tsx`).
+- Còn mở: X ngày bao nhiêu; bot đóng "Không mua" tự động hay chỉ nhắc.
+
 ## Lệch giữa code và tài liệu (để biết, chưa sửa)
 
 - Khách mới tạo thẳng "đã duyệt" nhưng màn `/dang-ky-bh` vẫn ghi "chờ admin duyệt".
