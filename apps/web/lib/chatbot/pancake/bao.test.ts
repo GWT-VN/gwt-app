@@ -21,6 +21,16 @@ describe("taoBao", () => {
     expect(goi[0].body.content).not.toContain(DAU_BOT);
     expect(goi[0].body.allowed_mentions).toEqual({ parse: [], roles: [] });
   });
+  it("daGui kèm câu khách (che PII) + tag gợi ý demo; chuyenNguoi / sdt kèm tag", async () => {
+    const { goi, f } = gia();
+    const b = taoBao("w", f);
+    await b.daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: ["Dạ"], thu: false, khach: "giá CTS20? sđt 0912345678", tag: "POU - Tư vấn" }); // pii-ok: số bịa để thử che SĐT
+    expect(goi[0].body.content).toBe("✉️ K · n · t · 🏷 POU - Tư vấn (gợi ý, chưa gắn)\n💬 giá CTS20? sđt {SĐT}\n> Dạ");
+    await b.chuyenNguoi({ kenh: "K", nhom: "n", lyDo: "l", tomTat: "t", khieuNai: false, tag: "POE - Tư vấn" });
+    expect(goi[1].body.content).toBe("🙋 K · n · l · t · 🏷 POE - Tư vấn (gợi ý, chưa gắn)");
+    await b.sdt({ kenh: "K", nhom: "n", tomTat: "t", tag: "POE - Tư vấn" });
+    expect(goi[2].body.content).toContain("🏷 POE - Tư vấn (gợi ý, chưa gắn)");
+  });
   it("daGui thử", async () => {
     const { goi, f } = gia();
     await taoBao("w", f).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: [], thu: true });
@@ -59,10 +69,17 @@ describe("taoBao", () => {
     await taoBao("w", f).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: ["Dạ, giá:\n\n\n\n•  A: 1đ\n# B"], thu: true });
     expect(goi[0].body.content).toBe("✉️ THỬ — chưa gửi · K · n · t\n> Dạ, giá:\n> \u200b\n> • A: 1đ\n> \\# B");
   });
-  it("cắt 2000, không xẻ surrogate", async () => {
+  it("dài quá 2000 → chia nhiều tin theo dòng, không mất chữ, không xẻ surrogate", async () => {
     const { goi, f } = gia();
     await taoBao("w", f).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: ["😀".repeat(3000)], thu: false });
-    expect(goi[0].body.content.length).toBeLessThanOrEqual(2000);
+    expect(goi.length).toBeGreaterThan(1);
+    expect(goi.every((g) => g.body.content.length <= 2000)).toBe(true);
+    expect(goi.map((g) => g.body.content).join("").match(/😀/gu)).toHaveLength(3000);
+    const dai = Array.from({ length: 60 }, (_, i) => `dòng ${i} ${"x".repeat(50)}`);
+    const { goi: g2, f: f2 } = gia();
+    await taoBao("w", f2).daGui({ kenh: "K", nhom: "n", tomTat: "t", tin: [dai.join("\n")], thu: false });
+    expect(g2.length).toBe(2);
+    expect(g2[1].body.content.startsWith("> dòng")).toBe(true);
   });
   it("kênh Forum: có threadId → đăng vào bài đó (?thread_id=)", async () => {
     const { goi, f } = gia();

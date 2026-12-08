@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chanSauSoan, chanTruocSoan, laTuVanLocTong } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, goiYTag, laTuVanLocTong } from "./cong.ts";
 
 describe("tranLuot (đợt thử)", () => {
   it("mặc định 3 lượt; đặt tranLuot thì theo đó", () => {
@@ -94,6 +94,18 @@ describe("chanSauSoan", () => {
     expect(sau({ traLoi: `${MUA_O_DAU} Trên Shopee đang có voucher ạ.` })).toBe("tra_loi_nhac_shopee");
     expect(sau({ traLoi: "Dạ anh/chị mua qua Shopee Mall cũng được ạ." })).toBe("tra_loi_nhac_shopee");
   });
+});
+
+// anh Dũng 2026-12-08: tag gợi ý (demo, chưa gắn thật) theo cách NV gắn trên page Lọc tổng — POE = lọc tổng, POU = máy lọc uống.
+describe("goiYTag", () => {
+  it.each([
+    [{ maMay: "WH15A", tinKhach: "giá bao nhiêu" }, "POE - Tư vấn"],
+    [{ maMay: null, tinKhach: "tư vấn lọc tổng cho nhà 4 người" }, "POE - Tư vấn"],
+    [{ maMay: null, tinKhach: "giá?", quangCao: { ten: "Lọc tổng đầu nguồn WH30A" } }, "POE - Tư vấn"],
+    [{ maMay: "CTS20", tinKhach: "CTS20 giá bao nhiêu?" }, "POU - Tư vấn"],
+    [{ maMay: null, tinKhach: "máy ctd50 có nóng không" }, "POU - Tư vấn"],
+    [{ maMay: null, tinKhach: "alo" }, null],
+  ])("%o → %s", (o, tag) => expect(goiYTag(o)).toBe(tag));
 });
 
 describe("laTuVanLocTong — tư vấn lọc tổng: bot xin SĐT, báo NV (2026-11-30)", () => {

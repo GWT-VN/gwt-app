@@ -1,6 +1,6 @@
 /** Một lượt bot Pancake cho một page (spec §5 bước 0–10). Hai pha như bot cũ: A đọc + phân loại, B soạn + gửi. KHÔNG ném. */
 import type { taoBao } from "./bao.ts";
-import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, XIN_SO_LOC_TONG } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, XIN_SO_LOC_TONG, goiYTag } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
@@ -141,7 +141,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         });
         // SĐT trong khối tin này → báo NV một lần mỗi khối (khối lớn dần thì lượt trước đã ghi mảnh có số → không báo lại).
         const daBaoSdt = dong && Date.parse(dong.tinKhachLuc) >= Date.parse(kh.dau) && coSdt(dong.tinKhach ?? "");
-        if (coSdt(text) && !daBaoSdt) await p.bao.sdt({ kenh: p.tenKenh, nhom: pl.nhom ?? "chua_phan_loai", tomTat: pl.tomTat ?? "" }).catch(ghiLoi);
+        if (coSdt(text) && !daBaoSdt) await p.bao.sdt({ kenh: p.tenKenh, nhom: pl.nhom ?? "chua_phan_loai", tomTat: pl.tomTat ?? "", tag: goiYTag({ maMay: pl.maMay, tinKhach: text }) }).catch(ghiLoi);
       } catch (e) { ghiLoi(e); }
     }
     if (xong.length) await p.kho.danhDauXuLy(p.pageId, xong);
@@ -182,9 +182,10 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const moi = (t: TinPancake) => Date.parse(t.inserted_at) > Date.parse(kh.luc) && (laTinBot(t) || laNhanVien(t.from));
       if (tin.some(moi)) { await ghiXong(); return "khac"; } // bot/NV đã nói sau tin khách: không soạn
 
+      let tag: string | null = null; // tag gợi ý (demo, chưa gắn thật) — gán sau khi biết quảng cáo
       const chuyen = async (lyDo: string) => {
         await p.bao.chuyenNguoi({
-          kenh: p.tenKenh, nhom: d.nhom ?? "chua_phan_loai", lyDo, tomTat: d.tomTat ?? "", khieuNai: d.nhom === "khieu_nai",
+          kenh: p.tenKenh, nhom: d.nhom ?? "chua_phan_loai", lyDo, tomTat: d.tomTat ?? "", khieuNai: d.nhom === "khieu_nai", tag,
           ...(p.ch.pingKhieuNai ? { ping: p.ch.pingKhieuNai } : {}),
         });
         kq.chuyen += 1;
@@ -205,6 +206,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text, ...(p.ch.tranLuot ? { tranLuot: p.ch.tranLuot } : {}),
       });
       const qc = await quangCaoCua(tin, Date.parse(kh.luc));
+      tag = goiYTag({ maMay: d.maMay, tinKhach: kh.text, quangCao: qc });
       const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }); // tư vấn lọc tổng: xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp"
       if (chanTruoc && !(tvlt && chanTruoc === "gap")) return chuyen(chanTruoc);
 
@@ -254,8 +256,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 
       const baoDaGui = async (tinDa: string[], thu: boolean) => {
-        await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu });
-        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: k.traLoi ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false });
+        await p.bao.daGui({ kenh: p.tenKenh, nhom: d.nhom ?? "", tomTat: d.tomTat ?? "", tin: tinDa, thu, khach: kh.text, tag });
+        if (tvlt) await p.bao.chuyenNguoi({ kenh: p.tenKenh, nhom: d.nhom ?? "tu_van", lyDo: k.traLoi ? "tư vấn lọc tổng — bot đã gửi thẻ 4 bộ + xin SĐT, NV theo dõi" : "tư vấn lọc tổng — khách đã để số, bot đã gửi thẻ 4 bộ, NV gọi", tomTat: d.tomTat ?? "", khieuNai: false, tag });
       };
       if (p.ch.cheDo === "thu") {
         kq.thu += 1;

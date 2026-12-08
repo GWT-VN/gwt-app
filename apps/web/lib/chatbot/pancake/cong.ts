@@ -41,6 +41,15 @@ export function chanTruocSoan(o: {
 const KHACH_NHAC_LOC_TONG = /loc ?tong|(?<![a-z])wh ?\d|wholehouse|dau nguon/;
 export const laTuVanLocTong = (o: { nhom: Nhom | null; tinKhach: string; quangCao?: QuangCao | null }): boolean =>
   o.nhom === "tu_van" && (KHACH_NHAC_LOC_TONG.test(boDau(o.tinKhach)) || (o.quangCao ? mangQuangCao(o.quangCao)?.mang === "loc_tong" : false));
+// Tag gợi ý (demo 2026-12-08, chưa gắn thật): theo cách NV gắn trên page Lọc tổng (audit 90 ngày) — POE = lọc tổng, POU = máy lọc
+// uống. Tiềm năng / Không tiềm năng / Chưa gọi được NV gắn sau khi gọi → bot không đoán.
+const MAY_UONG = /(?<![a-z])(?:cts|ctd|gn|ush|dn|gpun|gtun) ?-?\d/;
+export function goiYTag(o: { maMay: string | null; tinKhach: string; quangCao?: QuangCao | null }): string | null {
+  const may = boDau(o.maMay ?? ""), tin = boDau(o.tinKhach), mang = o.quangCao ? mangQuangCao(o.quangCao)?.mang : undefined;
+  if (/^wh/.test(may) || KHACH_NHAC_LOC_TONG.test(tin) || mang === "loc_tong") return "POE - Tư vấn";
+  if (MAY_UONG.test(may) || MAY_UONG.test(tin) || mang === "loc_uong") return "POU - Tư vấn";
+  return null;
+}
 // anh Dũng chốt 2026-12-03 ("không phải cứ mặc định là xin số"): gửi thẻ THE_LOC_TONG (4 bộ, ảnh có giá) TRƯỚC, câu xin số SAU.
 export const THE_LOC_TONG = "sosanhwh2";
 export const XIN_SO_LOC_TONG = "Để chọn đúng bộ, chuyên gia lọc tổng bên em sẽ tư vấn theo nguồn nước, số người và số điểm dùng nước của nhà mình ạ. "

@@ -213,7 +213,7 @@ describe("chayMotLuot", () => {
     expect(r).toMatchObject({ gui: 0, thu: 1 });
     expect(t.gui).not.toHaveBeenCalled();
     expect(t.bao.daGui).toHaveBeenCalledTimes(1);
-    expect(t.bao.daGui.mock.calls[0]).toMatchObject([{ thu: true }]);
+    expect(t.bao.daGui.mock.calls[0]).toMatchObject([{ thu: true, khach: "CTS20 giá bao nhiêu?", tag: "POU - Tư vấn" }]);
   });
 
   it("(f) tin khách 45 phút trước → boQuaCu=1, không báo, không gửi", async () => {
