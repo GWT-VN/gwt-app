@@ -19,6 +19,7 @@ import {
   xnHangTab,
   xnHangTabDinh,
   xnHangTabPill,
+  xnNoiDungTabPill,
   xnHangTabRong,
   xnKhung,
   xnMa,
@@ -348,7 +349,7 @@ export function XemNhanh({
                     ))}
                   </TabsList>
                 </div>
-                <div className={xnNoiDungTab}>
+                <div className={cn(xnNoiDungTab, the.tab.kieu === 'pill' && xnNoiDungTabPill)}>
                   {the.tab.ds.map((x) => (
                     <TabsContent key={x.gt} value={x.gt}>
                       {x.noiDung}
@@ -369,7 +370,7 @@ export function XemNhanh({
                   ))}
                 </TabsList>
               </div>
-              <div className={cn(xnCuon, rongThat && xnCuonRong)}>
+              <div className={cn(xnCuon, rongThat && xnCuonRong, the.tab.kieu === 'pill' && xnNoiDungTabPill)}>
                 {the.tab.ds.map((x) => (
                   <TabsContent key={x.gt} value={x.gt}>
                     {x.noiDung}
