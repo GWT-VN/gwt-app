@@ -7,7 +7,7 @@ import { chanNeuThieuQuyen } from '@/lib/nen-tang/kiem-quyen'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { listTabView } from '@/app/actions'
-import { KhungChon, boDau } from '@/bang'
+import { KhungChon, boDau, sapXepHopLe } from '@/bang'
 import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangLechQuyen } from '@/components/BangLechQuyen'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
@@ -18,10 +18,15 @@ import { docLech, docMaTran } from '@/lib/nen-tang/ma-tran'
 import { hoiQuyen, maTranDangLamLuat } from '@/lib/nen-tang/kiem-quyen'
 import type { DongLech } from '@/lib/nen-tang/ma-tran'
 import { QUYEN } from '@/lib/nen-tang/quyen'
+import { soSanh } from '@/app/sales/_trang'
 import { TRUONG_LECH, maTranNoi, tenViec } from './truong-lech-quyen'
 
 /** Lọc trong bộ nhớ: `docLech` trả tối đa 300 dòng. */
 const DU_LIEU: TruongDuLieu<DongLech>[] = [{ id: 'mt', kieu: 'chon', lay: maTranNoi }]
+/** Cột sắp được (⇅ như Khách hàng — sắp phía server qua `?cot=&chieu=`); mặc định = thứ tự `docLech` (nhiều lần trước). */
+const SAP: Record<string, (d: DongLech) => string | number | null> = {
+  viec: tenViec, email: (d) => d.email, so_lan: (d) => d.so_lan, lan_cuoi: (d) => d.lan_cuoi,
+}
 
 export default async function PhanQuyenPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // Rào THẬT của trang này.
@@ -32,11 +37,12 @@ export default async function PhanQuyenPage({ searchParams }: { searchParams: Pr
   ])
   const lamLuat = maTranDangLamLuat()
   const q = boDau((sp.q ?? '').trim()).toLowerCase()
+  const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'so_lan', tang: false })
   const dsLech = apLoc(
     lech.filter((d) => !q || boDau(`${d.email ?? ''} ${d.ma_quyen} ${tenViec(d)}`).toLowerCase().includes(q)),
     docTatCa(sp, TRUONG_LECH),
     DU_LIEU,
-  )
+  ).sort(soSanh(SAP[sapXep.cot], sapXep.tang))
 
   return (
     <ManV2>
@@ -74,7 +80,7 @@ export default async function PhanQuyenPage({ searchParams }: { searchParams: Pr
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
           <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
             <Suspense>
-              <BangLechQuyen ds={dsLech} tong={lech.length} tabRieng={tabRieng} quyenTabChung={quyen.viewChung} />
+              <BangLechQuyen ds={dsLech} sapXep={sapXep} tong={lech.length} tabRieng={tabRieng} quyenTabChung={quyen.viewChung} />
             </Suspense>
           </KhungChon>
         </CauHinhBangDs>

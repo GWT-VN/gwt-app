@@ -42,6 +42,7 @@ import { Input } from './input'
 import { Textarea } from './textarea'
 import { Button } from './button'
 import { Checkbox, ChoiceLabel } from './checkbox'
+import { Switch } from './switch'
 import {
   cat,
   chipPhu,
@@ -1182,4 +1183,40 @@ export function OSuaTieuDe({ ma, truong, value, onLuu }: { ma: string; truong: s
       }}
     />
   )
+}
+
+// ======================= Tick / công tắc =======================
+
+type PropsBat = {
+  ma: string
+  truong: string
+  value: boolean
+  onLuu: Luu<boolean>
+  disabled?: boolean
+}
+
+function OSuaBat({ congTac, ma, truong, value, onLuu, disabled }: PropsBat & { congTac?: boolean }) {
+  const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma}: ${truong} → ${congTac ? (v ? 'bật' : 'tắt') : v ? 'có' : 'không'}`)
+  const O = congTac ? Switch : Checkbox
+  return (
+    <NeoO>
+      <O aria-label={`Sửa ${truong} ${ma}`} checked={gt} disabled={disabled} onCheckedChange={(v) => luu(v === true)} />
+    </NeoO>
+  )
+}
+
+/**
+ * Ô tick sửa tại chỗ (`Checkbox` DS) — cùng cơ chế mọi ô OSua* (CEO 09/12): trong dòng bảng / ListView / panel Xem nhanh
+ * (`KhungLuuDong`) bấm chỉ là NHÁP, dòng hiện [Huỷ] [Lưu], Lưu mới gọi `onLuu`; bấm lại về giá trị gốc = bỏ nháp. Ngoài các
+ * vỏ đó lưu ngay + toast Hoàn tác. Lỗi → ô về giá trị cũ + Thử lại. `aria-label` = "Sửa <trường> <mã>".
+ * Nhiều ô của CÙNG một bản ghi trong một dòng được lưu LẦN LƯỢT theo thứ tự bấm — `onLuu` nào tính giá trị từ các ô khác
+ * (vd tập vai trò) phải đọc bản mới nhất (ref), không đọc closure của lượt render lúc bấm.
+ */
+export function OSuaTick(props: PropsBat) {
+  return <OSuaBat {...props} />
+}
+
+/** Ô công tắc sửa tại chỗ (`Switch` DS) — y hệt `OSuaTick`, chỉ khác hình (bật/tắt). */
+export function OSuaCongTac(props: PropsBat) {
+  return <OSuaBat {...props} congTac />
 }

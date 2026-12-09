@@ -63,9 +63,15 @@ test('Nhân viên: đầu khuôn F (tìm, tab, Lọc) + bảng có cột Tên gh
   expect(within(bang).getByRole('button', { name: 'An' }).closest('td')!.hasAttribute('data-ghim')).toBe(true)
   expect(bang.textContent).not.toContain('—')
   expect(within(bang).getByRole('columnheader', { name: /Trưởng CS/ })).toBeTruthy()
-  // Tick vẫn lưu ngay tại ô như ma trận cũ.
-  await user.click(within(bang).getByRole('checkbox', { name: /an@gwt\.vn — .*Kho/ }))
-  expect(suaNhanVien).toHaveBeenCalledWith('n1', { vai_tro: expect.arrayContaining(['cs', 'kho']) })
+  // Tick vai trò = ô OSuaTick DS (CEO 09/12, thay hành vi cũ "tick là lưu ngay"): tick chỉ là nháp, [Lưu] của dòng mới ghi.
+  // Hai ô cùng dòng ghi lần lượt — ô sau tính trên kết quả ô trước (không ghi đè mất Kho).
+  suaNhanVien.mockClear()
+  await user.click(within(bang).getByRole('checkbox', { name: /Sửa .*Kho an@gwt\.vn/ }))
+  await user.click(within(bang).getByRole('checkbox', { name: /Sửa .*Kế toán an@gwt\.vn/ }))
+  expect(suaNhanVien).not.toHaveBeenCalled()
+  await user.click(within(bang).getByRole('button', { name: 'Lưu' }))
+  expect(suaNhanVien).toHaveBeenNthCalledWith(1, 'n1', { vai_tro: expect.arrayContaining(['cs', 'kho']) })
+  expect(suaNhanVien).toHaveBeenNthCalledWith(2, 'n1', { vai_tro: expect.arrayContaining(['cs', 'kho', 'ke_toan']) })
 })
 
 test('không ai khớp bộ lọc → EmptyState', () => {
@@ -90,7 +96,7 @@ test('lọc Trạng thái → chip ở nhãn cột; Vai trò (không có cột) 
 test('chuột phải dòng → Xem nhanh + Sao chép email (không có trang chi tiết)', async () => {
   mo()
   const bang = screen.getByRole('table', { name: 'Nhân viên' })
-  fireEvent.contextMenu(within(bang).getByRole('checkbox', { name: /an@gwt\.vn — .*Kho/ }).closest('tr')!)
+  fireEvent.contextMenu(within(bang).getByRole('checkbox', { name: /Sửa .*Kho an@gwt\.vn/ }).closest('tr')!)
   expect(await screen.findByRole('menuitem', { name: 'Xem nhanh' })).toBeTruthy()
   expect(screen.getByRole('menuitem', { name: 'Sao chép email' })).toBeTruthy()
   expect(screen.queryByRole('menuitem', { name: /Mở chi tiết/ })).toBeNull()
@@ -105,8 +111,9 @@ test('bấm tên → thẻ Xem nhanh: nhãn email, vai trò tick trong thẻ, ta
   expect(replace).toHaveBeenLastCalledWith('/nhan-vien?q=an&xem=n1', { scroll: false })
   const the = screen.getByRole('complementary', { name: 'Xem nhanh an@gwt.vn' })
   expect(within(the).queryByRole('link', { name: /Mở toàn trang/ })).toBeNull()
-  // Vai trò = thuộc tính của thẻ (cột bảng), tick trong thẻ cũng lưu.
-  await user.click(within(the).getByRole('checkbox', { name: /an@gwt\.vn — .*Kế toán/ }))
+  // Vai trò = thuộc tính của thẻ (cột bảng); thẻ cũng là một "dòng": tick là nháp, [Lưu] ở đáy thẻ mới ghi.
+  await user.click(within(the).getByRole('checkbox', { name: /Sửa .*Kế toán an@gwt\.vn/ }))
+  await user.click(within(the).getByRole('button', { name: 'Lưu' }))
   expect(suaNhanVien).toHaveBeenLastCalledWith('n1', { vai_tro: expect.arrayContaining(['cs', 'ke_toan']) })
   expect(within(the).getByRole('button', { name: 'Gửi lại mật khẩu' })).toBeTruthy()
   // Xoá: đếm tham chiếu trước, xoá được mới mở hộp hỏi lại.
@@ -117,4 +124,14 @@ test('bấm tên → thẻ Xem nhanh: nhãn email, vai trò tick trong thẻ, ta
   await user.click(within(the).getByRole('tab', { name: /Lệch quyền/ }))
   expect(within(the).getByText('CHẶN')).toBeTruthy()
   expect(within(the).getByText('3 lần')).toBeTruthy()
+})
+
+test('⇅ Sắp xếp: Tên / Email sắp được (đổi ghi ?cot=&chieu= lên URL), cột vai trò không', async () => {
+  const user = userEvent.setup()
+  mo([nv], { sapXep: { cot: 'ten', tang: true, macDinh: true } })
+  await user.click(screen.getByRole('button', { name: 'Sắp xếp' }))
+  const pop = await screen.findByRole('dialog', { name: 'Sắp xếp' })
+  expect(within(pop).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Tên', 'Email'])
+  await user.click(within(pop).getByRole('button', { name: 'Email từ Z đến A' }))
+  expect(push).toHaveBeenLastCalledWith(expect.stringMatching(/cot=email&chieu=desc/), { scroll: false })
 })

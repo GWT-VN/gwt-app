@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { KhungChon } from '@/bang'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
 import { BangLechQuyen } from './BangLechQuyen'
 
-const { replace, sp } = vi.hoisted(() => ({ replace: vi.fn(), sp: { v: '' } }))
+const { push, replace, sp } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), sp: { v: '' } }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace, refresh: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
   usePathname: () => '/nhan-vien/phan-quyen',
   useSearchParams: () => new URLSearchParams(sp.v),
 }))
@@ -19,7 +20,7 @@ const d = { email: null, ma_quyen: 'quyen_la', luat_cu: true, ma_tran: false, so
 const mo = (ds = [d], tong = ds.length) =>
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
-      <BangLechQuyen ds={ds} tong={tong} tabRieng={[]} quyenTabChung={false} />
+      <BangLechQuyen ds={ds} tong={tong} sapXep={{ cot: 'so_lan', tang: false, macDinh: true }} tabRieng={[]} quyenTabChung={false} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
 
@@ -39,4 +40,14 @@ test('chưa ghi nhận lệch → EmptyState giải thích, không nút xoá', (
   mo([], 0)
   expect(screen.getByRole('heading', { name: 'Chưa ghi nhận lệch nào' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Xoá nhật ký, đo lại' })).toBeNull()
+})
+
+test('⇅ Sắp xếp: Việc / Người / Số lần / Gần nhất, lựa chọn nói nghĩa → ghi ?cot=&chieu=', async () => {
+  const user = userEvent.setup()
+  mo()
+  await user.click(screen.getByRole('button', { name: 'Sắp xếp' }))
+  const pop = await screen.findByRole('dialog', { name: 'Sắp xếp' })
+  expect(within(pop).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Việc', 'Người', 'Số lần', 'Gần nhất'])
+  await user.click(within(pop).getByRole('button', { name: 'Mới nhất trước' }))
+  expect(push).toHaveBeenLastCalledWith('/nhan-vien/phan-quyen?cot=lan_cuoi&chieu=desc', { scroll: false })
 })

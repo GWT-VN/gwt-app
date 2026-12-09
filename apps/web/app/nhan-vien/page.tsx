@@ -9,7 +9,7 @@ import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { chanNeuThieuQuyen, coQuyen, hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { listTabView } from '@/app/actions'
-import { boDau } from '@/bang'
+import { boDau, sapXepHopLe } from '@/bang'
 import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangNhanVien, type DongNhanVien } from '@/components/BangNhanVien'
 import { MoiNhanSu } from '@/components/MoiNhanSu'
@@ -17,6 +17,7 @@ import { docLech } from '@/lib/nen-tang/ma-tran'
 import { listAllStaff } from '@/lib/nen-tang/nhan-su'
 import { layNhanVien } from '@/lib/nen-tang/phien'
 import { laQuyenAdmin } from '@/lib/nen-tang/vai-tro'
+import { soSanh } from '@/app/sales/_trang'
 import { TRUONG_NV } from './truong-nhan-vien'
 
 /** Lọc trong bộ nhớ: danh sách nhân sự chỉ vài chục người, `listAllStaff` đã trả đủ. */
@@ -24,6 +25,8 @@ const DU_LIEU: TruongDuLieu<DongNhanVien>[] = [
   { id: 'tt', kieu: 'chon', lay: (n) => (n.hoat_dong ? 'hoat-dong' : 'khoa') },
   { id: 'vt', kieu: 'chon', lay: (n) => n.vai_tro },
 ]
+/** Cột sắp được (⇅ như Khách hàng — sắp phía server qua `?cot=&chieu=`; cột lạ trong URL → về mặc định Tên A→Z). */
+const SAP: Record<string, (n: DongNhanVien) => string | null> = { ten: (n) => n.ten, email: (n) => n.email }
 
 export default async function NhanVienPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // Rào THẬT của trang này. Ẩn mục menu chỉ là cho gọn mắt.
@@ -45,11 +48,12 @@ export default async function NhanVienPage({ searchParams }: { searchParams: Pro
   const lech = quyen.phanQuyen ? await docLech() : undefined
   const soAdmin = tatCa.filter((n) => n.hoat_dong && laQuyenAdmin(n.vai_tro)).length
   const q = boDau((sp.q ?? '').trim()).toLowerCase()
+  const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'ten', tang: true })
   const ds = apLoc(
     tatCa.filter((n) => !q || boDau(`${n.ten} ${n.email ?? ''}`).toLowerCase().includes(q)),
     docTatCa(sp, TRUONG_NV),
     DU_LIEU,
-  )
+  ).sort(soSanh(SAP[sapXep.cot], sapXep.tang))
 
   return (
     <ManV2>
@@ -59,6 +63,7 @@ export default async function NhanVienPage({ searchParams }: { searchParams: Pro
             <Suspense>
               <BangNhanVien
                 ds={ds}
+                sapXep={sapXep}
                 toiId={toi?.id ?? ''}
                 choXoa={choXoa}
                 choMatKhau={choMatKhau}

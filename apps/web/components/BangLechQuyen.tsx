@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react'
 import type { TabView } from '@/app/actions'
+import type { SapXep } from '@/bang'
 import { MA_TRAN_NOI, TAB_LECH, TRUONG_LECH, tenViec } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Badge } from '@/components/ui/badge'
@@ -23,13 +24,22 @@ export function NhanMaTran({ d }: { d: Pick<DongLech, 'ma_tran'> }) {
 }
 
 const COT: CotF<DongLech>[] = [
-  { id: 'viec', ten: 'Việc', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 320, title: tenViec, o: tenViec },
-  { id: 'email', ten: 'Người', kieu: 'thuong', rongToiDa: 260, title: (d) => d.email, o: (d) => d.email },
+  {
+    id: 'viec', ten: 'Việc', kieu: 'sap', nghia: { tang: 'Việc từ A đến Z', giam: 'Việc từ Z đến A' }, khoa: true, chinh: true,
+    rongToiDa: 320, title: tenViec, o: tenViec,
+  },
+  {
+    id: 'email', ten: 'Người', kieu: 'sap', nghia: { tang: 'Email từ A đến Z', giam: 'Email từ Z đến A' }, rongToiDa: 260,
+    title: (d) => d.email, o: (d) => d.email,
+  },
   { id: 'hom_nay', ten: 'Hôm nay', kieu: 'thuong', o: (d) => (d.luat_cu ? 'làm được' : 'bị chặn') },
   { id: 'mt', ten: 'Ma trận nói', kieu: 'thuong', o: (d) => <NhanMaTran d={d} /> },
-  { id: 'so_lan', ten: 'Số lần', kieu: 'thuong', o: (d) => <span className="tabular-nums">{d.so_lan}</span> },
   {
-    id: 'lan_cuoi', ten: 'Gần nhất', kieu: 'thuong', ngay: true, ngayMacDinh: 'gio',
+    id: 'so_lan', ten: 'Số lần', kieu: 'sap', nghia: { tang: 'Ít lần trước', giam: 'Nhiều lần trước' },
+    o: (d) => <span className="tabular-nums">{d.so_lan}</span>,
+  },
+  {
+    id: 'lan_cuoi', ten: 'Gần nhất', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' }, ngay: true, ngayMacDinh: 'gio',
     o: (d, kieu) => <span className="tabular-nums">{hienNgay(d.lan_cuoi, kieu)}</span>,
   },
 ]
@@ -43,12 +53,13 @@ const COT_DS: CotDanhSach<DongLech>[] = [
 /**
  * Nhật ký lệch quyền — chỗ ma trận nói KHÁC luật đang chạy (khuôn bảng 08/12, docs/rework/2026-12-08-khuon-bang-panel.md).
  * Mỗi dòng = (người, việc); cột chính = Việc, nhãn panel = mã quyền. Không có trang chi tiết → panel không ⤢.
- * Thứ tự = số lần giảm dần (server). "Xoá nhật ký, đo lại" là nút chính.
+ * Thứ tự mặc định = nhiều lần trước; ⇅ sắp theo Việc / Người / Số lần / Gần nhất (page sắp qua `?cot=&chieu=`). "Xoá nhật ký, đo lại" là nút chính.
  */
 export function BangLechQuyen({
-  ds, tong, tabRieng, quyenTabChung,
+  ds, sapXep, tong, tabRieng, quyenTabChung,
 }: {
   ds: DongLech[]
+  sapXep?: SapXep
   /** Số dòng nhật ký trước lọc: 0 = chưa ghi nhận lệch nào (không nút xoá, không ghi chú nhãn). */
   tong: number
   tabRieng: TabView[]
@@ -68,6 +79,7 @@ export function BangLechQuyen({
       maDong={(d) => d.ma_quyen}
       tenMa="mã quyền"
       tong={ds.length}
+      sapXep={sapXep}
       tab={{
         bang: 'lech_quyen_tab', coDinh: TAB_LECH, rieng: tabRieng, quyenChung: quyenTabChung,
         khu: 'Hệ thống', viDuTen: 'VD: Kho bị chặn',

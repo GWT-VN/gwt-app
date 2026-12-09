@@ -1,20 +1,19 @@
 'use client'
 
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Copy, IdentificationCard, ShieldWarning, Trash } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
 import { TAB_NV, TRANG_THAI_NV, TRUONG_NV } from '@/app/nhan-vien/truong-nhan-vien'
 import { tenViec } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
-import { KhungChon } from '@/bang'
+import { KhungChon, type SapXep } from '@/bang'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { NhanMaTran } from '@/components/BangLechQuyen'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ContextMenuItem } from '@/components/ui/context-menu'
-import { OSuaChu, OSuaNhan } from '@/components/ui/inline-edit'
+import { OSuaChu, OSuaNhan, OSuaTick } from '@/components/ui/inline-edit'
 import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { TableCell, TableRow } from '@/components/ui/table'
@@ -46,8 +45,8 @@ type Api = {
   toiId: string
   choXoa: boolean
   choMatKhau: boolean
-  vaiTroCua: (nv: DongNhanVien) => VaiTro[]
-  tick: (nv: DongNhanVien, v: VaiTro) => void
+  /** Ghi một vai trò (bật/tắt) — áp luật loại trừ trên bản vai trò MỚI NHẤT; lỗi → ném (ô tick về cũ + báo). */
+  datVaiTro: (nv: DongNhanVien, v: VaiTro, bat: boolean) => Promise<void>
   dangLuu: (id: string) => boolean
   luu: (id: string, chay: () => Promise<KQ>) => void
   datXong: (id: string, chu: string | null) => void
@@ -75,7 +74,7 @@ function OTen({ nv }: { nv: DongNhanVien }) {
     <>
       {nv.ten}
       {nv.id === api.toiId && <span className="font-normal text-muted-foreground"> · bạn</span>}
-      {api.vaiTroCua(nv).length === 0 && <span className="font-normal text-(--color-text-warning)"> · chưa gán vai trò</span>}
+      {nv.vai_tro.length === 0 && <span className="font-normal text-(--color-text-warning)"> · chưa gán vai trò</span>}
     </>
   )
 }
@@ -98,23 +97,26 @@ function OTrangThai({ nv }: { nv: DongNhanVien }) {
   )
 }
 
-/** Ô tick một vai trò — giữ thao tác tick tại ô của ma trận cũ (tick là lưu, không khoá ô khi đang lưu). */
+/**
+ * Ô tick một vai trò = `OSuaTick` DS (CEO 09/12): trong dòng / thẻ Xem nhanh tick chỉ là nháp, bấm [Lưu] của dòng mới ghi.
+ * Luật loại trừ trong bộ phận áp lúc ghi — ô bị loại (vd NV CS khi tick Trưởng CS) tự bỏ tick khi dữ liệu tải lại.
+ */
 function OVaiTro({ nv, v }: { nv: DongNhanVien; v: VaiTro }) {
   const api = useApi()
   return (
-    <Checkbox
-      aria-label={`${ma(nv)} — ${NHAN_VAI_TRO[v]}`}
-      checked={api.vaiTroCua(nv).includes(v)}
-      onCheckedChange={() => api.tick(nv, v)}
-    />
+    <OSuaTick ma={ma(nv)} truong={NHAN_VAI_TRO[v]} value={nv.vai_tro.includes(v)} onLuu={(bat) => api.datVaiTro(nv, v, bat)} />
   )
 }
 
 /** Sổ cột: Tên (chính) · Email · Trạng thái · mỗi vai trò một cột tick. Thẻ Xem nhanh sinh thuộc tính từ đúng sổ này (B4). */
 const COT: CotF<DongNhanVien>[] = [
-  { id: 'ten', ten: 'Tên', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 260, title: (r) => r.ten, o: (r) => <OTen nv={r} /> },
   {
-    id: 'email', ten: 'Email', kieu: 'thuong', rongToiDa: 260, title: (r) => r.email,
+    id: 'ten', ten: 'Tên', kieu: 'sap', nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' }, khoa: true, chinh: true,
+    rongToiDa: 260, title: (r) => r.ten, o: (r) => <OTen nv={r} />,
+  },
+  {
+    id: 'email', ten: 'Email', kieu: 'sap', nghia: { tang: 'Email từ A đến Z', giam: 'Email từ Z đến A' }, rongToiDa: 260,
+    title: (r) => r.email,
     o: (r) => r.email ?? <span className="text-(--color-text-warning)">chưa có email</span>,
   },
   { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', o: (r) => <OTrangThai nv={r} /> },
@@ -222,9 +224,11 @@ function LechCuaNguoi({ ds }: { ds: DongLech[] }) {
  * Lọc chạy ở server (app/nhan-vien/page.tsx).
  */
 export function BangNhanVien({
-  ds, toiId, choXoa = false, choMatKhau = false, tabRieng = [], quyenTabChung = false, nutChinh, lech,
+  ds, sapXep, toiId, choXoa = false, choMatKhau = false, tabRieng = [], quyenTabChung = false, nutChinh, lech,
 }: {
   ds: DongNhanVien[]
+  /** Thứ tự đang sắp (page sắp trong bộ nhớ theo `?cot=&chieu=`) — ⇅ ở thanh công cụ + menu nhãn cột Tên / Email. */
+  sapXep?: SapXep
   toiId: string
   choXoa?: boolean
   choMatKhau?: boolean
@@ -234,14 +238,8 @@ export function BangNhanVien({
   /** Nhật ký lệch quyền (chỉ khi người xem có quyền Phân quyền) → tab "Lệch quyền" trong thẻ. */
   lech?: DongLech[]
 }) {
-  // KHÔNG khoá ô lúc lưu — dù chỉ khoá một dòng. Người dùng bấm 3-4 vai trò liên
-  // tiếp cho cùng một người là chuyện thường; khoá là nuốt mất cú bấm thứ 2 trở đi
-  // (đúng triệu chứng "tick loạn xạ"). Thay bằng: hiện ngay + gửi lưu ngay.
-  //
-  // Bấm nhanh sinh nhiều lượt lưu chồng nhau, phản hồi có thể về không đúng thứ
-  // tự. luot.current đánh số từng lượt theo dòng: phản hồi của lượt CŨ về muộn sẽ
+  // Thao tác tài khoản (mật khẩu, xoá) chạy nền; luot.current đánh số từng lượt theo dòng: phản hồi của lượt CŨ về muộn
   // bị bỏ qua, chỉ lượt MỚI NHẤT được quyền xoá trạng thái tạm hoặc báo lỗi.
-  const [ghiDe, setGhiDe] = useState<Record<string, VaiTro[]>>({})
   const [dangLuu, setDangLuu] = useState<Record<string, boolean>>({})
   const [loi, setLoi] = useState<Record<string, string>>({})
   const [xong, setXong] = useState<Record<string, string>>({})
@@ -253,14 +251,29 @@ export function BangNhanVien({
   const [loiXoa, setLoiXoa] = useState<string | null>(null)
   const [, batDau] = useTransition()
 
-  const vaiTroCua = (nv: DongNhanVien) => ghiDe[nv.id] ?? (nv.vai_tro as VaiTro[])
+  // Vai trò vừa ghi xong mà dữ liệu trang chưa tải lại. [Lưu] của dòng ghi các ô tick LẦN LƯỢT, mỗi ô giữ closure của lượt
+  // render lúc bấm (`nv` cũ) — ô sau phải tính trên kết quả ô trước, không thì ô sau ghi đè mất ô trước. `truoc` = bản của
+  // server lúc ghi: server đã tải lại (khác `truoc`) thì tin server.
+  const dsMoi = useRef(ds)
+  useEffect(() => {
+    dsMoi.current = ds
+  }, [ds])
+  const vuaGhi = useRef<Record<string, { truoc: string; sau: VaiTro[] }>>({})
 
-  /** Hiện NGAY trên giao diện, lưu ngầm; hỏng thì bật về cũ kèm lỗi ngay dưới dòng. */
-  function luu(id: string, lacQuan: VaiTro[] | null, chay: () => Promise<KQ>) {
+  async function datVaiTro(nv: DongNhanVien, v: VaiTro, bat: boolean) {
+    const sv = (dsMoi.current.find((x) => x.id === nv.id) ?? nv).vai_tro as VaiTro[]
+    const g = vuaGhi.current[nv.id]
+    const cu = g && g.truoc === sv.join() ? g.sau : sv
+    const moi = bat ? apDungLoaiTruKhiTick(cu, v) : apDungLoaiTruCapBac(cu.filter((x) => x !== v))
+    hoac(await suaNhanVien(nv.id, { vai_tro: moi }))
+    vuaGhi.current[nv.id] = { truoc: sv.join(), sau: moi }
+  }
+
+  /** Thao tác chạy nền của dòng; hỏng thì báo lỗi ngay dưới dòng. */
+  function luu(id: string, chay: () => Promise<KQ>) {
     const cuaToi = (luot.current[id] ?? 0) + 1
     luot.current[id] = cuaToi
 
-    if (lacQuan) setGhiDe((g) => ({ ...g, [id]: lacQuan }))
     setDangLuu((d) => ({ ...d, [id]: true }))
     setLoi(bo(id))
 
@@ -270,32 +283,22 @@ export function BangNhanVien({
       if (luot.current[id] !== cuaToi) return
       setDangLuu((d) => ({ ...d, [id]: false }))
       if (!r.ok) setLoi((l) => ({ ...l, [id]: r.error ?? 'Không lưu được.' }))
-      setGhiDe(bo(id))
     })
-  }
-
-  function tick(nv: DongNhanVien, v: VaiTro) {
-    const hienTai = vaiTroCua(nv)
-    const moi = hienTai.includes(v)
-      ? apDungLoaiTruCapBac(hienTai.filter((x) => x !== v))
-      : apDungLoaiTruKhiTick(hienTai, v)
-    luu(nv.id, moi, () => suaNhanVien(nv.id, { vai_tro: moi }))
   }
 
   const api: Api = {
     toiId,
     choXoa,
     choMatKhau,
-    vaiTroCua,
-    tick,
+    datVaiTro,
     dangLuu: (id) => dangLuu[id] ?? false,
-    luu: (id, chay) => luu(id, null, chay),
+    luu,
     datXong: (id, chu) => setXong((x) => (chu ? { ...x, [id]: chu } : bo<string>(id)(x))),
     mkVuaCap,
     datMk: setMkVuaCap,
     // Đếm TRƯỚC khi hỏi: hộp "Xoá hẳn?" chỉ mở khi thật sự xoá được, còn không thì nói luôn vì sao không.
     hoiXoa: (nv) =>
-      luu(nv.id, null, async () => {
+      luu(nv.id, async () => {
         const r = await demThamChieuNhanSu(nv.id)
         if (!r.ok) return r
         if (r.chan.length > 0) return { ok: false, error: `Còn ${moTaThamChieu(r.chan)} — không xoá được, chỉ nên KHOÁ.` }
@@ -351,6 +354,7 @@ export function BangNhanVien({
             </>
           )}
           tong={ds.length}
+          sapXep={sapXep}
           tab={{
             bang: 'nhan_vien_tab', coDinh: TAB_NV, rieng: tabRieng, quyenChung: quyenTabChung,
             khu: 'Hệ thống', viDuTen: 'VD: Kho + Kế toán',
@@ -360,7 +364,7 @@ export function BangNhanVien({
           tuyChonLoc={{ tt: TRANG_THAI_NV, vt: VAI_TRO.map((v) => ({ giaTri: v, nhan: NHAN_VAI_TRO[v] })) }}
           nutChinh={nutChinh}
           lopDong={(r) => cn(!r.hoat_dong && '[&>td]:text-muted-foreground', dangLuu[r.id] && 'opacity-70') || undefined}
-          // Lỗi / kết quả của thao tác (tick, mật khẩu, xoá) hiện ngay dưới dòng — kể cả khi bấm từ thẻ.
+          // Lỗi / kết quả của thao tác tài khoản (mật khẩu, xoá) hiện ngay dưới dòng — kể cả khi bấm từ thẻ.
           sauDong={(r, soCot) =>
             loi[r.id] || xong[r.id] ? (
               <TableRow>
