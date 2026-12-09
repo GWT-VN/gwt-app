@@ -160,10 +160,11 @@ export function BangDanhSachF<T>({
   // Dạng xem chung (CEO 09/12): Danh sách / Trơn = cột bảng đang hiện (`cotDsTuBang`); `cotDs` chỉ cho khung hẹp. Màn có dòng
   // sửa tại chỗ (`sauDong`) chỉ có Bảng — ListView không chứa được dòng phụ.
   const boCuc = useBoCuc()
-  const coDs = !!cotDs || !sauDong
+  // Chọn dạng xem chỉ khi KHÔNG có dòng phụ (`sauDong` không vào được ListView); khung hẹp vẫn ListView nếu màn có `cotDs`.
+  const coDs = !sauDong
   const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
   const dsCot = rongDu || !cotDs ? cotDsTuBang<T>(cotBang.hien, (r, id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id))) : cotDs
-  const hep = coDs && ((!!cotDs && !rongDu) || boCuc.dangXem !== 'bang')
+  const hep = (!!cotDs && !rongDu) || (coDs && boCuc.dangXem !== 'bang')
   const dangLoc = !!q || dk.length > 0
   const rongHien = dangLoc ? (rongLoc ?? { tieuDe: `Không tìm thấy ${nhan} nào`, moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }) : rong
 
