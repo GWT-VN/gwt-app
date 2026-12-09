@@ -286,7 +286,7 @@ export function BangKhach({
         caiDat={
           <CaiDatHienThi
             ref={caiDat}
-            {...boCuc.xem}
+            {...boCuc.xem} cotCaDanhSach
             cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
             cotAn={cotBang.an}
             onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}

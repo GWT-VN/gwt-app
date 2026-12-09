@@ -154,13 +154,17 @@ test('⚙ Cột hiển thị: nhóm Đang hiện / Đang ẩn, nút mắt ẩn/h
   expect(onCotAn).toHaveBeenLastCalledWith(['khach', 'han'])
 })
 
-test('⚙ Sắp xếp: chỉ cột kieu "sap", mỗi cột hai lựa chọn nói NGHĨA bằng lời (không "tăng dần/giảm dần")', async () => {
+test('⇅ Sắp xếp là nút riêng (không trong ⚙): bấm ra thẳng các trường kieu "sap", có kẻ ngăn, lựa chọn nói NGHĨA', async () => {
   const user = userEvent.setup()
   const onSapXep = vi.fn()
   render(<Man onSapXep={onSapXep} />)
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
-  const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
-  await user.click(within(pop).getByRole('button', { name: /Sắp xếp/ }))
+  const cd = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
+  expect(within(cd).queryByRole('button', { name: /Sắp xếp/ })).toBeNull()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Sắp xếp' }))
+  const pop = await screen.findByRole('dialog', { name: 'Sắp xếp' })
+  expect(pop.querySelectorAll('[role=group] > [aria-hidden="true"]:first-child:not(:only-child)').length).toBeGreaterThan(0)
   const nhom = within(pop).getAllByRole('group')
   expect(nhom.map((g) => g.getAttribute('aria-label'))).toEqual(['Ưu tiên', 'Mã', 'Hạn'])
   const uu = within(nhom[0])

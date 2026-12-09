@@ -208,7 +208,7 @@ export function BangMkt<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              {...boCuc.xem}
+              {...boCuc.xem} cotCaDanhSach
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}

@@ -251,7 +251,7 @@ export function BangDanhSachF<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })}
+              {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })} cotCaDanhSach
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}

@@ -257,7 +257,7 @@ export function TrangDuLieu({ className, children, ...p }: ComponentProps<'main'
 
 // ======================= ⚙ Cài đặt hiển thị =======================
 
-type Trang = '' | 'bocuc' | 'cot' | 'loc' | 'sap' | 'nhom' | 'nhomAn'
+type Trang = '' | 'bocuc' | 'cot' | 'loc' | 'nhom' | 'nhomAn'
 /** Mở ⚙ từ ngoài (vd "Tuỳ chỉnh cột…" của `ThemCot`): `mo('cot')` mở thẳng trang Cột hiển thị. */
 export type CaiDatRef = { mo: (trang?: Exclude<Trang, ''>) => void }
 
@@ -312,11 +312,11 @@ function MucChon({ chon, onClick, children, dau }: { chon: boolean; onClick: () 
  * - Cột hiển thị = `CotHienThi`: nhóm Đang hiện (kéo đổi thứ tự khi có `onDoiChoCot`, mắt ẩn) / Đang ẩn (mắt hiện).
  * - Kanban (học Twenty): `nhom.kanban` → "Nhóm theo" chỉ ở Kanban, không có "Không nhóm" (Kanban luôn phải nhóm);
  *   `nhomAn` → "Nhóm đang ẩn" (số) → danh sách + nút mắt "Hiện <nhóm>"; hiện xong focus sang mục còn lại, hết → về gốc.
- * - Trang gốc: Bố cục · Cột hiển thị (chỉ dạng Bảng) · Lọc · Sắp xếp · Nhóm theo (không ở Kanban) — mỗi dòng giá trị
+ * - Trang gốc: Bố cục · Cột hiển thị (Bảng; cả Danh sách/Trơn khi `cotCaDanhSach`) · Lọc · Nhóm theo (không ở Kanban) — mỗi dòng giá trị
  *   hiện tại + ›; dưới: Sao chép link view · Lưu view của tôi · Lưu view chung · Xuất Excel. Mục không có hàm thì ẩn.
  * - Trang con có ← "Quay lại": vào trang con → focus ←; ← → về gốc, focus về đúng mục đã mở. State trang nằm trong
  *   Popover (không lồng DropdownMenu sâu). Đóng (Esc / ✕ / bấm ngoài / chọn hành động) → về gốc, focus về ⚙ (Radix).
- * - "Sắp xếp" chỉ liệt kê cột `kieu: 'sap'`, mỗi cột hai lựa chọn nói nghĩa bằng lời (`nghia.tang` / `nghia.giam`).
+ * - Sắp xếp KHÔNG nằm trong ⚙ (CEO 09/12): `sapXep`/`onSapXep` dựng nút ⇅ `NutSapXep` ngay trước ⚙.
  * - ≤ 767 khung nhìn: sheet đáy cách mép 8, trần 70vh, z 60.
  * - Không phải `role="menu"`: Popover = hộp thoại không modal (Tab đi qua từng mục), mục chọn một là nút `aria-pressed`.
  */
@@ -337,9 +337,12 @@ export function CaiDatHienThi({
   luuChung,
   onXuatExcel,
   onDoiChoCot,
+  cotCaDanhSach,
   ref,
 }: {
   dangXem: DangXem
+  /** Danh sách / Trơn của màn dùng ĐÚNG cột Bảng (`cotDsTuBang`) → "Cột hiển thị" có cả ở hai dạng đó, không chỉ Bảng. */
+  cotCaDanhSach?: boolean
   onDoiXem?: (v: DangXem) => void
   /** Như `DataViewToolbar dangXemCo`: trang "Bố cục" chỉ liệt kê các dạng này. */
   dangXemCo?: readonly DangXem[]
@@ -353,7 +356,7 @@ export function CaiDatHienThi({
   onCotAn?: (an: string[]) => void
   /** Trang con "Lọc": số điều kiện đang bật + nội dung (ô lọc của màn — bang/). */
   loc?: { so: number; noiDung: ReactNode }
-  sapXep?: { cot: string; tang: boolean }
+  sapXep?: { cot: string; tang: boolean; macDinh?: boolean }
   onSapXep?: (s: { cot: string; tang: boolean }) => void
   /**
    * `giaTri` '' = không nhóm. `tuyChon` không cần mục "Không nhóm" — tự thêm. `kanban: true` = nhóm CỘT Kanban: chỉ hiện
@@ -417,7 +420,6 @@ export function CaiDatHienThi({
   }
 
   const hien = cot.filter((c) => !cotAn.includes(c.id))
-  const cotSap = cot.filter((c): c is Extract<CotBang, { kieu: 'sap' }> => c.kieu === 'sap')
   const tenXem = DANG_XEM.find((x) => x.id === dangXem)?.ten
   const IXem = ICON_XEM[dangXem]
 
@@ -431,8 +433,10 @@ export function CaiDatHienThi({
   )
 
   return (
+    <>
+    <NutSapXep cot={cot} sapXep={sapXep} onSapXep={onSapXep} />
     <Popover open={mo} onOpenChange={doiMo}>
-      <TooltipNhanh content="Cột, lọc, sắp xếp, nhóm">
+      <TooltipNhanh content="Dạng xem, cột">
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Cài đặt hiển thị" className="[&_svg]:size-[18px]">
             <GearSix aria-hidden="true" />
@@ -473,20 +477,10 @@ export function CaiDatHienThi({
               </PopoverPrimitive.Close>
             </div>
             {onDoiXem && <MucCd I={IXem} ten="Bố cục" gt={tenXem} mui trang="bocuc" onClick={() => vao('bocuc')} />}
-            {dangXem === 'bang' && cot.length > 0 && (
+            {(dangXem === 'bang' || (cotCaDanhSach && dangXem !== 'kanban')) && cot.length > 0 && (
               <MucCd I={Eye} ten="Cột hiển thị" gt={hien.length} mui trang="cot" onClick={() => vao('cot')} />
             )}
             {loc && <MucCd I={SlidersHorizontal} ten="Lọc" gt={loc.so || undefined} mui trang="loc" onClick={() => vao('loc')} />}
-            {onSapXep && cotSap.length > 0 && (
-              <MucCd
-                I={SortAscending}
-                ten="Sắp xếp"
-                gt={cot.find((c) => c.id === sapXep?.cot)?.ten}
-                mui
-                trang="sap"
-                onClick={() => vao('sap')}
-              />
-            )}
             {nhom && (nhom.kanban ? dangXem === 'kanban' : dangXem !== 'kanban') && (
               <MucCd
                 I={Stack}
@@ -574,29 +568,6 @@ export function CaiDatHienThi({
             {loc.noiDung}
           </>
         )}
-        {trang === 'sap' && (
-          <>
-            {dau('Sắp xếp')}
-            {/* Như menu TieuDeCot: mỗi cột có thứ tự hai lựa chọn nói NGHĨA (`nghia.tang` / `nghia.giam`) — spec §5.3, không
-                ghi "Tăng dần/Giảm dần". Tên cột là nhãn nhóm. */}
-            {cotSap.map((c) => (
-              <div key={c.id} role="group" aria-label={c.ten} className="border-none border-current">
-                <div aria-hidden="true" className={menuLabel}>
-                  {c.ten}
-                </div>
-                {(['tang', 'giam'] as const).map((ch) => (
-                  <MucChon
-                    key={ch}
-                    chon={sapXep?.cot === c.id && sapXep.tang === (ch === 'tang')}
-                    onClick={() => onSapXep?.({ cot: c.id, tang: ch === 'tang' })}
-                  >
-                    {c.nghia[ch]}
-                  </MucChon>
-                ))}
-              </div>
-            ))}
-          </>
-        )}
         {trang === 'nhom' && nhom && (
           <>
             {dau('Nhóm theo')}
@@ -639,6 +610,65 @@ export function CaiDatHienThi({
             ))}
           </>
         )}
+      </PopoverContent>
+    </Popover>
+    </>
+  )
+}
+
+/**
+ * NutSapXep — nút ⇅ riêng trên thanh công cụ, đứng ngay trước ⚙ (CEO 09/12 "sort tách riêng ra một icon"; ⚙ chỉ còn
+ * dạng xem + cột). Danh sách = cột `kieu: 'sap'`, tên cột là nhãn nhóm, mỗi cột hai lựa chọn nói NGHĨA (`nghia.tang` /
+ * `nghia.giam`, spec §5.3). Icon đặc khi đang sắp khác thứ tự mặc định của trang (như nút bật khác của thanh).
+ */
+export function NutSapXep({
+  cot,
+  sapXep,
+  onSapXep,
+}: {
+  cot: CotBang[]
+  sapXep?: { cot: string; tang: boolean; macDinh?: boolean }
+  onSapXep?: (s: { cot: string; tang: boolean }) => void
+}) {
+  const cotSap = cot.filter((c): c is Extract<CotBang, { kieu: 'sap' }> => c.kieu === 'sap')
+  if (!onSapXep || !cotSap.length) return null
+  const doi = !!sapXep && sapXep.macDinh === false
+  return (
+    <Popover>
+      <TooltipNhanh content="Sắp xếp">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Sắp xếp" className="[&_svg]:size-[18px]">
+            <SortAscending weight={doi ? 'fill' : 'regular'} aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      </TooltipNhanh>
+      <PopoverContent aria-label="Sắp xếp" data-slot="sap-xep" align="end" sideOffset={4} className={cdKhung}>
+        <div className={cdTieuDe}>
+          Sắp xếp
+          <PopoverPrimitive.Close asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Đóng">
+              <X aria-hidden="true" />
+            </Button>
+          </PopoverPrimitive.Close>
+        </div>
+        {cotSap.map((c, i) => (
+          <div key={c.id} role="group" aria-label={c.ten} className="border-none border-current">
+            {/* Vạch ngăn giữa các trường (CEO 09/12) — kẻ menu của DS. */}
+            {i > 0 && <div aria-hidden="true" className={menuSeparator} />}
+            <div aria-hidden="true" className={menuLabel}>
+              {c.ten}
+            </div>
+            {(['tang', 'giam'] as const).map((ch) => (
+              <MucChon
+                key={ch}
+                chon={sapXep?.cot === c.id && sapXep.tang === (ch === 'tang')}
+                onClick={() => onSapXep({ cot: c.id, tang: ch === 'tang' })}
+              >
+                {c.nghia[ch]}
+              </MucChon>
+            ))}
+          </div>
+        ))}
       </PopoverContent>
     </Popover>
   )
