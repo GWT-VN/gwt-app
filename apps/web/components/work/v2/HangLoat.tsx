@@ -16,8 +16,10 @@ import {
   ArrowsClockwise,
   CalendarBlank,
   CheckCircle,
+  Copy,
   DotsThree,
   Flag,
+  LinkSimple,
   SidebarSimple,
   Trash,
   UserMinus,
@@ -64,6 +66,7 @@ import { TuFocusMenuCon } from '@/components/ui/menu-them'
 import { menuContent } from '@/components/ui/menu-styles'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { thongBao } from '@/components/ui/sonner'
+import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import { hanLuu, TT, UU, VAI } from './chung'
 
@@ -548,10 +551,12 @@ function MenuConPhai({
 
 /**
  * Menu chuột phải của MỘT dòng việc (CEO 27/11 "menu trạng thái cho chuột phải là hiện ra hết ở đây" — đủ thao tác của
- * thanh hàng loạt; bỏ "Sao chép mã / đường dẫn"). Đối tượng: dòng đang bấm NẰM TRONG lựa chọn (≥ 2 dòng) → cả lựa chọn
- * (như Notion/Linear), không thì chỉ dòng đó. Ngoài `KhungThaoTacViec` → chỉ còn "Xem nhanh".
+ * thanh hàng loạt). Đầu menu như dòng ticket (CEO 09/12 Ticket là chuẩn gốc — thay quyết định bỏ Sao chép 27/11): Xem
+ * nhanh · Sao chép mã việc · Sao chép đường dẫn (`?xem=<id>` của màn đang đứng — mở lại đúng thẻ). Đối tượng thao tác ghi:
+ * dòng đang bấm NẰM TRONG lựa chọn (≥ 2 dòng) → cả lựa chọn (như Notion/Linear), không thì chỉ dòng đó. Ngoài
+ * `KhungThaoTacViec` → chỉ còn Xem nhanh + Sao chép.
  */
-export function MenuThaoTacViec({ id, moViec }: { id: number; moViec: (id: number) => void }) {
+export function MenuThaoTacViec({ id, ma, moViec }: { id: number; ma: string; moViec: (id: number) => void }) {
   const ctx = useContext(ThaoTacCtx)
   const { daChon, boChonHet } = useDaChon()
   const { chay } = useChayHangLoat()
@@ -561,7 +566,21 @@ export function MenuThaoTacViec({ id, moViec }: { id: number; moViec: (id: numbe
       Xem nhanh
     </ContextMenuItem>
   )
-  if (!ctx) return xem
+  const dau = (
+    <>
+      {xem}
+      <ContextMenuSeparator />
+      <ContextMenuItem onSelect={() => void saoChep(ma)}>
+        <Copy aria-hidden="true" />
+        Sao chép mã việc
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => void saoChep(`${location.origin}${location.pathname}?xem=${id}`)}>
+        <LinkSimple aria-hidden="true" />
+        Sao chép đường dẫn
+      </ContextMenuItem>
+    </>
+  )
+  if (!ctx) return dau
   const theoChon = daChon.includes(String(id)) && daChon.length > 1
   const ids = theoChon ? daChon.map(Number) : [id]
   const sau = () => {
@@ -578,7 +597,7 @@ export function MenuThaoTacViec({ id, moViec }: { id: number; moViec: (id: numbe
   }
   return (
     <>
-      {xem}
+      {dau}
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => lam({ status: 'done' }, 'Đã đánh dấu xong')}>
         <CheckCircle aria-hidden="true" />

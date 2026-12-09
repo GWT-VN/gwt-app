@@ -76,18 +76,18 @@ beforeEach(() => {
 })
 afterEach(() => thongBao.dong())
 
-test('tắt một luật gọi batTatLuat(key, false), báo xong, không mở hộp Sửa', async () => {
+test('tắt một luật: công tắc là nháp, bấm Lưu mới gọi batTatLuat(key, false); không mở hộp Sửa', async () => {
   m.batTatLuat.mockResolvedValue({ ok: true, duLieu: undefined })
-  const xong = vi.spyOn(thongBao, 'xong')
   const user = userEvent.setup()
   man()
-  const cong = screen.getByRole('switch', { name: 'Bật luật Ticket chưa ai nhận' })
+  const cong = screen.getByRole('switch', { name: 'Sửa bật luật Ticket chưa ai nhận' })
   expect(cong.getAttribute('aria-checked')).toBe('true')
   await user.click(cong)
-  expect(m.batTatLuat).toHaveBeenCalledWith('ticket_khong_nguoi', false)
-  await vi.waitFor(() => expect(xong).toHaveBeenCalledWith('Ticket chưa ai nhận: đã tắt'))
+  // Ô sửa trong dòng chờ Lưu/Huỷ (chuẩn Ticket, CEO 09/12) — chưa gọi server.
+  expect(m.batTatLuat).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  await vi.waitFor(() => expect(m.batTatLuat).toHaveBeenCalledWith('ticket_khong_nguoi', false))
   expect(screen.queryByRole('dialog')).toBeNull()
-  xong.mockRestore()
 })
 
 test('Xem trước gọi thuLuat và hiện đúng danh sách se_sinh — không chạy bộ quét', async () => {

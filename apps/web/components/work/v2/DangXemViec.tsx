@@ -8,8 +8,11 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { useRouter } from 'next/navigation'
 import { MenuThaoTacViec } from './HangLoat'
 import { OChonDong, OChonTatCa, useDaChon } from '@/bang'
+import { apLoc, canGiaTri, docTatCa, ghiDieuKien, TOI, type DieuKienLoc, type TruongDuLieu } from '@/bang/locTruong'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { doiTrangThai, keoTha, suaViec, type NenTang, type ViecTeamRow } from '@/app/work/actions'
+import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
+import type { DangXem } from '@/components/ui/data-view-toolbar'
 import { DongThem, type DongThemRef } from '@/components/ui/dong-them'
 import { OSuaHan, OSuaNguoi, OSuaNhan, OSuaNhap, OSuaTrangThai } from '@/components/ui/inline-edit'
 import { KanbanBoard, NoiDungThe, type TheKanban } from '@/components/ui/kanban-board'
@@ -26,7 +29,15 @@ import { chac, doiNguoiChinh, GOI_Y_THEM_NGAN, HanChu, hanLuu, hanO, TT, UU, typ
 export type ViecXem = Pick<
   ViecTeamRow,
   'id' | 'ref' | 'title' | 'status' | 'priority' | 'due_at' | 'team_id' | 'team_name' | 'sub_n' | 'assignees' | 'links'
-> & { sort_order?: number; touched_at?: string | null }
+> & { sort_order?: number; touched_at?: string | null; created_at?: string }
+
+/**
+ * Dạng xem của màn Việc — ĐÚNG bộ của Ticket (CEO 09/12 chuẩn gốc, `ds-f.tsx` XEM_F): Danh sách (mặc định, bảng kẻ ngang) ·
+ * Gọn / Trơn (ListView, bộ cột gọn của màn) · Bảng (kẻ đủ ô) · Kanban (nhóm theo trạng thái). Ghi `?bo_cuc=` (mặc định không
+ * ghi) — F5 / gửi link mở lại đúng dạng.
+ */
+export const XEM_VIEC = ['danh-sach', 'gon', 'tron', 'bang', 'kanban'] as const satisfies readonly DangXem[]
+export const docXem = (sp: URLSearchParams): DangXem => XEM_VIEC.find((x) => x === sp.get('bo_cuc')) ?? 'danh-sach'
 
 export const COT_VIEC: CotBang[] = [
   // Mọi cột tự vừa nội dung (CEO 26/11 "chiều rộng cột = chiều dài content dài nhất"): số khai cũ 76 làm tiêu đề
@@ -64,12 +75,103 @@ export const COT_TEAM: CotBang[] = [
     nghia: { tang: 'Lâu nhất trước', giam: 'Mới nhất trước' },
   },
 ]
-export const TEN_COT = { uu: 'Ưu tiên', ma: 'Mã', han: 'Hạn', cn: 'Cập nhật' }
+export const TEN_COT = { uu: 'Ưu tiên', ma: 'Mã', han: 'Hạn', cn: 'Cập nhật', sinh: 'Sinh lúc' }
 export const NGHIA = {
   uu: { asc: 'gấp trước', desc: 'thấp trước' },
   ma: { asc: 'cũ nhất trước', desc: 'mới tạo trước' },
   han: { asc: 'gần hạn nhất trước', desc: 'xa hạn nhất trước' },
   cn: { asc: 'cũ nhất trước', desc: 'mới nhất trước' },
+  sinh: { asc: 'cũ nhất trước', desc: 'mới nhất trước' },
+}
+
+/** Giá trị "Chưa giao" của Người làm (mã người là uuid, không bao giờ là "-"). */
+export const CHUA_GIAO = '-'
+/**
+ * Trường lọc của mọi màn Việc (CEO 26/11 "Thay bằng nút Lọc" — cùng bộ lọc theo trường của ticket F). `id` = tham số URL.
+ * `nguoi` · `team` · `tt` giữ đúng tên + dạng giá trị của bộ lọc cũ (staff id / team id / mã trạng thái, phẩy) → link cũ
+ * `?nguoi=<id>`, `?team=<id>`, `?tt=…` ra đúng điều kiện. Người làm = MỌI vai của việc, việc chưa giao = "Chưa giao".
+ * `cn` chỉ màn có mốc cập nhật (Bảng team — work_bang_team trả `touched_at`).
+ */
+export const TRUONG_VIEC: (TruongDuLieu<ViecXem> & { ten: string })[] = [
+  { id: 'nguoi', ten: 'Người làm', kieu: 'nguoi', lay: (v) => (v.assignees.length ? v.assignees.map((a) => a.staff_id) : [CHUA_GIAO]) },
+  { id: 'team', ten: 'Team', kieu: 'chon', lay: (v) => (v.team_id == null ? null : String(v.team_id)) },
+  { id: 'tt', ten: 'Trạng thái', kieu: 'chon', lay: (v) => v.status },
+  { id: 'uu', ten: 'Ưu tiên', kieu: 'chon', lay: (v) => String(v.priority) },
+  { id: 'han', ten: 'Hạn', kieu: 'ngay', lay: (v) => v.due_at },
+  { id: 'cn', ten: 'Cập nhật', kieu: 'ngay', lay: (v) => v.touched_at },
+  { id: 'ten', ten: 'Tiêu đề', kieu: 'chu', lay: (v) => v.title },
+]
+/** Cột bảng → trường lọc ("Lọc…" trong menu tiêu đề cột; đang lọc → nhãn cột thành chip). */
+export const LOC_COT: Record<string, string> = { uu: 'uu', viec: 'ten', tt: 'tt', nguoi: 'nguoi', han: 'han', cn: 'cn' }
+
+/**
+ * Lọc theo trường của màn Việc — URL ↔ điều kiện, giá trị chọn lấy từ dữ liệu CHƯA lọc (danh sách không co lại theo chính
+ * bộ lọc đang bật), nút Lọc (`NutLoc`) + mở pop từ nhãn cột (`moLocCot`) như Ticket.
+ * ponytail: lọc trên `rows` client đã nạp (RPC trả hết việc được xem); danh sách lớn thì đẩy điều kiện xuống RPC.
+ */
+export function useLocViec<T extends ViecXem>({
+  rows,
+  nenTang,
+  sp,
+  datUrl,
+  coCapNhat = false,
+}: {
+  rows: T[]
+  nenTang: NenTang
+  sp: URLSearchParams
+  datUrl: (sua: Record<string, string | null>) => void
+  /** Có trường "Cập nhật" (chỉ khi dữ liệu có `touched_at`). */
+  coCapNhat?: boolean
+}) {
+  const { tenCua } = chonNhanSu(nenTang.nhan_su)
+  const truong = coCapNhat ? TRUONG_VIEC : TRUONG_VIEC.filter((x) => x.id !== 'cn')
+  const khoa = truong.map((x) => x.id)
+  const boHet = Object.fromEntries(khoa.map((k) => [k, null]))
+  // Mã lạ trên URL (team đã xoá, trạng thái gõ tay…) bị bỏ — link hỏng không lọc rỗng cả bảng.
+  const hop: Record<string, (g: string) => boolean> = {
+    team: (g) => nenTang.teams.some((t) => String(t.id) === g),
+    tt: (g) => TT.some((x) => x.gt === g),
+    uu: (g) => UU.some((x) => x.gt === g),
+  }
+  const dk = docTatCa(sp, truong).flatMap((d) => {
+    const h = hop[d.truong]
+    if (!h || !canGiaTri(d.phep)) return [d]
+    const giaTri = d.giaTri.filter(h)
+    return giaTri.length ? [{ ...d, giaTri }] : []
+  })
+  const dangChon = (id: string) => dk.find((d) => d.truong === id)?.giaTri ?? []
+  const idNguoi = [...new Set([...rows.flatMap((v) => v.assignees.map((a) => a.staff_id)), ...dangChon('nguoi')])]
+    .filter((id) => id !== CHUA_GIAO && id !== TOI)
+    .sort((a, b) => tenCua(a).localeCompare(tenCua(b), 'vi'))
+  const idTeam = [...new Set([...rows.flatMap((v) => (v.team_id == null ? [] : [String(v.team_id)])), ...dangChon('team')])]
+  const tenTeam = (id: string) =>
+    nenTang.teams.find((t) => String(t.id) === id)?.name ?? rows.find((v) => String(v.team_id) === id)?.team_name ?? id
+  const tuyChon: Record<string, TruongLoc['tuyChon']> = {
+    nguoi: [
+      ...idNguoi.map((id) => ({ giaTri: id, nhan: tenCua(id) })),
+      // "Chưa giao" cuối danh sách, chỉ khi có việc chưa giao (hoặc đang lọc theo nó).
+      ...(rows.some((v) => !v.assignees.length) || dangChon('nguoi').includes(CHUA_GIAO) ? [{ giaTri: CHUA_GIAO, nhan: 'Chưa giao' }] : []),
+    ],
+    team: idTeam.map((id) => ({ giaTri: id, nhan: tenTeam(id) })).sort((a, b) => a.nhan.localeCompare(b.nhan, 'vi')),
+    tt: TT.filter((t) => rows.some((v) => v.status === t.gt)).map((t) => ({ giaTri: t.gt, nhan: t.nhan })),
+    uu: UU.filter((u) => rows.some((v) => String(v.priority) === u.gt)).map((u) => ({ giaTri: u.gt, nhan: u.chu ?? u.gt })),
+  }
+  const truongLoc: TruongLoc[] = truong.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: tuyChon[x.id] }))
+  const datLoc = (id: string, d: DieuKienLoc | null) => datUrl({ [id]: ghiDieuKien(d, truong.find((x) => x.id === id)!.kieu) })
+  const { nut, mo } = useMoLoc()
+  return {
+    dk,
+    /** Tham số URL của các trường lọc (giữ khi chọn dòng / xoá khi bấm "Xoá bộ lọc"). */
+    khoa,
+    boHet,
+    loc: (ds: T[]) => apLoc<T>(ds, dk, truong, { toi: nenTang.me?.id }),
+    /** `BangViec moLoc`: bấm tiêu đề cột → pop lọc của đúng trường. */
+    moLoc: (cot: string) => (LOC_COT[cot] ? moLocCot(LOC_COT[cot], dk, truongLoc, mo) : undefined),
+    /** Nút Lọc của thanh công cụ. `coCot(id)` = trường đang có cột trên bảng (chip hiện ở nhãn cột thay vì pop riêng). */
+    nut: (coCot: (truongId: string) => boolean) => (
+      <NutLoc ref={nut} truong={truongLoc} dieuKien={dk} onDoi={datLoc} onXoaHet={() => datUrl(boHet)} coCot={coCot} />
+    ),
+  }
 }
 
 /** Số ngày (lịch) từ lần đụng cuối tới nay; không có mốc → null. */
@@ -93,7 +195,7 @@ function ChuCapNhat({ v, kieu = KIEU_NGAY_MAC_DINH }: { v: ViecXem; kieu?: KieuN
 export type Sap = { cot: string; tang: boolean }
 /** URL `cot`/`chieu` → sắp; cột lạ = không sắp theo URL (`cotUrl` null). */
 export function docSap(sp: URLSearchParams, macDinh: Sap) {
-  const cotUrl = ['uu', 'ma', 'han', 'cn'].includes(sp.get('cot') ?? '') ? sp.get('cot')! : null
+  const cotUrl = ['uu', 'ma', 'han', 'cn', 'sinh'].includes(sp.get('cot') ?? '') ? sp.get('cot')! : null
   const sap: Sap = cotUrl ? { cot: cotUrl, tang: sp.get('chieu') !== 'desc' } : macDinh
   return { cotUrl, sap }
 }
@@ -110,6 +212,8 @@ export function soSanh(s: Sap) {
           ? Date.parse(a.due_at) - Date.parse(b.due_at)
           : s.cot === 'cn' && a.touched_at && b.touched_at
             ? Date.parse(a.touched_at) - Date.parse(b.touched_at)
+            : s.cot === 'sinh' && a.created_at && b.created_at
+            ? Date.parse(a.created_at) - Date.parse(b.created_at)
             : s.cot === 'ma'
               ? a.id - b.id
               : 0
@@ -292,16 +396,16 @@ export function useViecNhap(nenTang: NenTang) {
 }
 
 /**
- * Mục menu chuột phải của một việc (khuôn F — như dòng ticket): Xem nhanh, sao chép mã, sao chép đường dẫn (`?xem=<id>`
- * của màn đang đứng — mở lại đúng thẻ xem nhanh). Dùng cho `BangViec menu` và `ListView menuDong`.
+ * Menu chuột phải của dòng việc = `MenuThaoTacViec`: Xem nhanh · Sao chép mã việc · Sao chép đường dẫn (như dòng ticket —
+ * CEO 09/12 Ticket là chuẩn, thay quyết định bỏ Sao chép 27/11) · đủ thao tác hàng loạt (CEO 27/11). Việc chưa có trang chi
+ * tiết riêng → không có "Mở chi tiết". Dùng cho `BangViec menu` và `ListView menuDong`.
  */
-/** Menu chuột phải của dòng việc = `MenuThaoTacViec` (đủ thao tác hàng loạt — CEO 27/11). Giữ tên cho chỗ gọi cũ. */
 export function MenuViec({ v, moViec }: { v: Pick<ViecXem, 'id' | 'ref'>; moViec: (id: number) => void }) {
-  return <MenuThaoTacViec id={v.id} moViec={moViec} />
+  return <MenuThaoTacViec id={v.id} ma={v.ref} moViec={moViec} />
 }
 
 /** Dòng bảng: ô chọn của bang/ + nền chọn + menu chuột phải (nếu có). */
-function DongBang({ v, menu, children }: { v: ViecXem; menu?: ReactNode; children: ReactNode }) {
+function DongBang({ v, menu, children }: { v: Pick<ViecXem, 'id' | 'ref'>; menu?: ReactNode; children: ReactNode }) {
   const { daChon } = useDaChon()
   return (
     <TableRow chon={daChon.includes(String(v.id))} menu={menu} tenMenu={`Thao tác ${v.ref}`}>
@@ -312,7 +416,7 @@ function DongBang({ v, menu, children }: { v: ViecXem; menu?: ReactNode; childre
 }
 
 /** Table DS: ô chọn dòng (bang/ — phải nằm trong `KhungChon`), tiêu đề cột sắp / lọc / co dãn, ô qua `o`. */
-export function BangViec({
+export function BangViec<T extends ViecXem>({
   dong,
   c,
   sap,
@@ -324,17 +428,17 @@ export function BangViec({
   sapMacDinh,
   luoi,
 }: {
-  dong: ViecXem[]
+  dong: T[]
   c: ReturnType<typeof useCotBang>
   sap: Sap
   onSap: (s: Sap | null) => void
   /** Bấm tiêu đề cột → pop lọc của trường đó (`moLocCot` của bo-loc-truong; đang lọc → nhãn thành chip); undefined = không lọc. */
   moLoc?: (cotId: string) => PropsTieuDeCot['moLoc']
-  o: (v: ViecXem, id: string, kieu?: KieuNgay) => ReactNode
+  o: (v: T, id: string, kieu?: KieuNgay) => ReactNode
   /** Hàng nháp "+ Việc mới": nội dung từng ô theo cột (`useViecNhap().o` + ô gõ tên ở cột Việc) — CEO 25/11. */
   dongNhap?: (cotId: string) => ReactNode
   /** Mục menu chuột phải của dòng (`MenuViec`). */
-  menu?: (v: ViecXem) => ReactNode
+  menu?: (v: T) => ReactNode
   /** Sắp đang là mặc định của màn (URL chưa có `cot`) → tiêu đề không hiện mũi tên. */
   sapMacDinh?: boolean
   /**

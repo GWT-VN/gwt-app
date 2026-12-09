@@ -52,7 +52,7 @@ afterEach(() => thongBao.dong())
 test('đổi dạng xem: Danh sách (mặc định, bảng dòng) → Gọn (ListView) → Bảng (kẻ viền) → Kanban', async () => {
   m.hangLoat.mockResolvedValue({ ok: true, duLieu: { da_sua: 1, bo_qua: 0 } })
   const user = userEvent.setup()
-  man()
+  const r = man()
   expect(screen.getByRole('radio', { name: 'Danh sách' }).getAttribute('aria-checked')).toBe('true')
   // Danh sách = bảng dạng dòng khuôn F (CEO 27/11): sắp mặc định theo hạn gần nhất — VIEC-2 (mai) trước VIEC-1.
   const bang = screen.getByRole('table')
@@ -66,18 +66,36 @@ test('đổi dạng xem: Danh sách (mặc định, bảng dòng) → Gọn (Lis
   await user.click(within(thanh).getByRole('button', { name: 'Đánh dấu xong' }))
   expect(m.hangLoat).toHaveBeenCalledWith([1], { status: 'done' })
 
-  // Gọn = ListView (role table, tên "Việc của tôi"), không nhóm theo hạn (phân loại ở tab).
+  // Dạng xem ghi lên URL `?bo_cuc=` như Ticket (CEO 09/12 chuẩn gốc; trước đây useState — F5 mất). Router giả không vẽ
+  // lại → đặt URL rồi vẽ lại để xem từng dạng.
   await user.click(screen.getByRole('radio', { name: 'Gọn' }))
+  expect(m.replace).toHaveBeenLastCalledWith('/work?bo_cuc=gon', { scroll: false })
+  const xemDang = (v: string) => {
+    m.sp = new URLSearchParams(`bo_cuc=${v}`)
+    r.rerender(<DsRoot><ViecCuaToi rows={ROWS} xongTuanNay={[]} nenTang={NEN} /></DsRoot>)
+  }
+  // Gọn = ListView (role table, tên "Việc của tôi"), không nhóm theo hạn (phân loại ở tab).
+  xemDang('gon')
   expect(screen.getByRole('table', { name: 'Việc của tôi' })).toBeTruthy()
   expect(document.querySelector('[data-nhom]')).toBeNull()
 
   // Bảng = bảng kẻ viền (`TableWrap luoi`).
-  await user.click(screen.getByRole('radio', { name: 'Bảng' }))
+  xemDang('bang')
   expect(screen.queryByRole('table', { name: 'Việc của tôi' })).toBeNull()
   expect(screen.getByRole('table').closest('[data-luoi]')).not.toBeNull()
 
-  await user.click(screen.getByRole('radio', { name: 'Kanban' }))
+  xemDang('kanban')
   expect(screen.queryAllByRole('table')).toHaveLength(0)
   expect(within(screen.getByRole('region', { name: 'Cần làm' })).getByText('Việc demo 1')).toBeTruthy()
   expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText('Việc demo 2')).toBeTruthy()
+})
+
+test('thanh công cụ như Ticket: Lọc · Sắp xếp · Cài đặt hiển thị; lọc từ URL chỉ còn việc khớp', async () => {
+  m.sp = new URLSearchParams('tt=doing')
+  man()
+  expect(screen.getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cài đặt hiển thị' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Lọc' })).toBeTruthy()
+  const bang = screen.getByRole('table')
+  expect(within(bang).getAllByRole('button', { name: /^Mở VIEC-/ }).map((b) => b.textContent)).toEqual(['VIEC-2'])
 })

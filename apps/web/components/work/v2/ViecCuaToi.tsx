@@ -5,10 +5,11 @@
  * tab Đang mở · Quá hạn · Tôi giao · Đã xong, dạng xem) + ba dạng xem (tab Đang mở có dòng "+ Việc mới" tạo tại chỗ —
  * CEO 25/11 bỏ hộp Tạo việc; nút chính thanh công cụ mở dòng đó): Danh sách (ListView nhóm
  * theo hạn, sửa tại chỗ) · Bảng (Table DS, chọn dòng + thanh hàng loạt) · Kanban (theo trạng thái, kéo thả).
- * Bảng / Kanban / ô sửa dùng chung với Bảng team (DangXemViec). URL: `tab`, `q`, `cot`/`chieu`. Dữ liệu + quyền qua
+ * Bảng / Kanban / ô sửa / Lọc dùng chung với Bảng team (DangXemViec). Thanh công cụ như Ticket (chuẩn gốc 09/12): Lọc ·
+ * ⇅ · ⚙ (Bố cục + Cột hiển thị) · dạng xem. URL: `tab`, `q`, trường lọc, `cot`/`chieu`, `bo_cuc`. Dữ liệu + quyền qua
  * server action (app/work/actions.ts).
  */
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Plus } from '@phosphor-icons/react/ssr'
 import { KhungChon, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
@@ -17,17 +18,33 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
 import { khungNutThem, useDongMoi, type DongThemRef } from '@/components/ui/dong-them'
-import { DataViewToolbar, TrangDuLieu, type DangXem } from '@/components/ui/data-view-toolbar'
+import { CaiDatHienThi, DataViewToolbar, TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ListView, NhanDau, NutMoMa, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { CHON_BANG, phanTrangLuoi } from '@/components/ui/table-styles'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
+import { useCotBang } from '@/components/ui/use-cot-bang'
 import { nhanChip, nhomTheoHan } from '@/lib/work'
 import { KhungXemViec, useXemViec } from './KhungXemViec'
 import { quanLyCotTu } from '@/components/ui/thuoc-tinh-cot'
 import { GOI_Y_THEM, NguoiChinh, taoNhanhViec, VAI, type GiaTriNhap } from './chung'
-import { BangViec, COT_VIEC, docSap, KanbanViec, MenuViec, NGHIA, soSanh, TEN_COT, useOViec, useViecNhap, type Sap } from './DangXemViec'
+import {
+  BangViec,
+  COT_VIEC as COT,
+  docSap,
+  docXem,
+  KanbanViec,
+  LOC_COT,
+  MenuViec,
+  NGHIA,
+  soSanh,
+  TEN_COT,
+  useLocViec,
+  useOViec,
+  useViecNhap,
+  XEM_VIEC,
+  type Sap,
+} from './DangXemViec'
 import { KhungThaoTacViec, ThanhHangLoatViec } from './HangLoat'
 
 type Tab = 'mo' | 'qua-han' | 'toi-giao' | 'xong'
@@ -37,9 +54,6 @@ const TAB: { v: Tab; ten: string }[] = [
   { v: 'toi-giao', ten: 'Tôi giao' },
   { v: 'xong', ten: 'Đã xong' },
 ]
-
-/** Cột Bảng: như Bảng team, trừ lọc Trạng thái ở tiêu đề — màn này không có FilterBar để hiện chip lọc đó. */
-const COT: CotBang[] = COT_VIEC.map((x) => (x.id === 'tt' ? { ...x, kieu: 'thuong', nghia: undefined } : x))
 
 /** Trạng thái rỗng theo tab: nói thứ gì sẽ hiện ở đây (EmptyState `that`). */
 const RONG: Record<Tab, { tieuDe: string; moTa: string }> = {
@@ -85,13 +99,25 @@ export function ViecCuaToi({
   const sp = useSearchParams()
   const tab = (TAB.some((t) => t.v === sp.get('tab')) ? sp.get('tab') : 'mo') as Tab
   const q = sp.get('q') ?? ''
-  const [dangXem, setDangXem] = useState<DangXem>('danh-sach')
+  const spUrl = new URLSearchParams(sp.toString())
+  const dangXem = docXem(spUrl)
   const xem = useXemViec()
   const c = useCotBang(COT, { url: true })
   const { lamMoi, o } = useOViec(nenTang, xem.mo, c.doRong.nguoi)
-  // Dòng "+ Việc mới" chỉ ở tab Đang mở, không từ khoá: việc vừa tạo (mình là Chính, chưa hạn) chỉ hiện ở đó — tạo ở tab
-  // khác / khi đang tìm thì dòng mới biến mất ngay khỏi mắt.
-  const choThem = tab === 'mo' && !q
+  const datUrl = (sua: Record<string, string | null>) => {
+    const p = new URLSearchParams(sp.toString())
+    for (const [k, gt] of Object.entries(sua)) {
+      if (gt) p.set(k, gt)
+      else p.delete(k)
+    }
+    router.replace(`${pathname}${p.size ? `?${p}` : ''}`, { scroll: false })
+  }
+  const doiXem = (v: typeof dangXem) => datUrl({ bo_cuc: v === 'danh-sach' ? null : v })
+  const nguonLoc = [...rows, ...xongTuanNay]
+  const lv = useLocViec({ rows: nguonLoc, nenTang, sp: spUrl, datUrl })
+  // Dòng "+ Việc mới" chỉ ở tab Đang mở, không từ khoá / lọc: việc vừa tạo (mình là Chính, chưa hạn) chỉ hiện ở đó — tạo ở
+  // tab khác / khi đang tìm, lọc thì dòng mới biến mất ngay khỏi mắt.
+  const choThem = tab === 'mo' && !q && !lv.dk.length
   const themRef = useRef<DongThemRef>(null)
   // Bấm nút chính khi đang ở tab khác: đổi tab trước, dòng thêm dựng xong mới mở (ref, không setState trong effect).
   const moSau = useRef(false)
@@ -131,7 +157,7 @@ export function ViecCuaToi({
     ) : (
       vn.o(id)
     )
-  const { cotUrl, sap } = docSap(new URLSearchParams(sp.toString()), { cot: 'han', tang: true })
+  const { cotUrl, sap } = docSap(spUrl, { cot: 'han', tang: true })
 
   const cuaToi = rows.filter((v) => v.my_role)
   const nguon: Record<Tab, ViecRow[]> = {
@@ -140,19 +166,11 @@ export function ViecCuaToi({
     'toi-giao': rows.filter((v) => !v.my_role),
     xong: xongTuanNay,
   }
-  const loc = nguon[tab].filter((v) => khop(v, q))
+  const loc = lv.loc(nguon[tab]).filter((v) => khop(v, q))
   // Danh sách + Kanban giữ thứ tự riêng (nhóm theo hạn / thứ tự cột); Bảng sắp theo `cot`/`chieu`, mặc định hạn gần.
   // Danh sách · Gọn · Bảng đều sắp theo cột (Gọn hết nhóm theo hạn từ 27/11); Kanban giữ thứ tự gốc trong cột.
   const dong = dangXem !== 'kanban' ? [...loc].sort(soSanh(sap)) : loc
 
-  const datUrl = (sua: Record<string, string | null>) => {
-    const p = new URLSearchParams(sp.toString())
-    for (const [k, gt] of Object.entries(sua)) {
-      if (gt) p.set(k, gt)
-      else p.delete(k)
-    }
-    router.replace(`${pathname}${p.size ? `?${p}` : ''}`, { scroll: false })
-  }
   const chieu = cotUrl ? (sap.tang ? 'asc' : 'desc') : undefined
   const datSap = (s: Sap | null) => datUrl({ cot: s?.cot ?? null, chieu: s ? (s.tang ? 'asc' : 'desc') : null })
 
@@ -183,12 +201,13 @@ export function ViecCuaToi({
     { id: 'chinh', ten: 'Chính', rong: '40px', anKhiHep: true, o: (v) => <NguoiChinh nguoi={v.assignees} /> },
   ]
 
+  const dangLoc = !!q || lv.dk.length > 0
   const rong = !dong.length && (
     <EmptyState
       size="sm"
-      kieu={q ? 'loc' : 'that'}
-      tieuDe={q ? `Không có việc nào khớp “${q}”` : RONG[tab].tieuDe}
-      moTa={q ? 'Thử từ khoá khác — tìm theo tiêu đề hoặc mã việc.' : RONG[tab].moTa}
+      kieu={dangLoc ? 'loc' : 'that'}
+      tieuDe={dangLoc ? (q && !lv.dk.length ? `Không có việc nào khớp “${q}”` : 'Không có việc nào khớp bộ lọc') : RONG[tab].tieuDe}
+      moTa={dangLoc ? 'Thử bỏ bớt từ khoá hoặc điều kiện lọc.' : RONG[tab].moTa}
     />
   )
 
@@ -213,7 +232,7 @@ export function ViecCuaToi({
                 onClick={() => {
                   if (choThem) return themRef.current?.mo()
                   moSau.current = true
-                  datUrl({ tab: null, q: null })
+                  datUrl({ tab: null, q: null, ...lv.boHet })
                 }}
               >
                 <Plus aria-hidden="true" />
@@ -231,8 +250,25 @@ export function ViecCuaToi({
                 </TabsList>
               </Tabs>
             }
+            loc={lv.nut(
+              (id) => (dangXem === 'bang' || dangXem === 'danh-sach') && dong.length > 0 && c.hien.some((x) => LOC_COT[x.id] === id),
+            )}
+            caiDat={
+              <CaiDatHienThi
+                dangXem={dangXem}
+                onDoiXem={doiXem}
+                dangXemCo={XEM_VIEC}
+                cot={c.thuTu.map((id) => COT.find((x) => x.id === id)!)}
+                onDoiChoCot={c.doiCho}
+                cotAn={c.an}
+                onCotAn={(an) => COT.forEach((x) => c.anHien(x.id, !an.includes(x.id)))}
+                sapXep={{ ...sap, macDinh: !cotUrl }}
+                onSapXep={datSap}
+              />
+            }
             dangXem={dangXem}
-            onDoiXem={setDangXem}
+            onDoiXem={doiXem}
+            dangXemCo={XEM_VIEC}
             xemNhanh={xem.id != null}
             onXemNhanh={(bat) => (bat ? dong[0] && xem.mo(dong[0].id) : xem.dong())}
           />
@@ -243,7 +279,14 @@ export function ViecCuaToi({
             khoaTrang={dong.map((v) => String(v.id))}
             tong={dong.length}
             bat={dangXem !== 'kanban'}
-            thamSo={{ tab, q: q || undefined, cot: cotUrl ?? undefined, chieu, hien: dong.map((v) => v.id).join(',') }}
+            thamSo={{
+              tab,
+              q: q || undefined,
+              ...Object.fromEntries(lv.khoa.map((k) => [k, sp.get(k) ?? undefined])),
+              cot: cotUrl ?? undefined,
+              chieu,
+              hien: dong.map((v) => v.id).join(','),
+            }}
           >
             {dangXem === 'gon' || dangXem === 'tron' ? (
               // Rỗng → chỉ EmptyState, không vẽ hàng tiêu đề cột trơ trọi bên dưới (CEO 25/11: "thừa").
@@ -290,6 +333,7 @@ export function ViecCuaToi({
                     sap={sap}
                     sapMacDinh={!cotUrl}
                     onSap={datSap}
+                    moLoc={lv.moLoc}
                     o={o}
                     dongNhap={nhap ? (id) => (id === 'viec' ? moi.oGo : vn.o(id)) : undefined}
                     menu={(v) => <MenuViec v={v} moViec={xem.mo} />}
