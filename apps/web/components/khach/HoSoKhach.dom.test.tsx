@@ -180,7 +180,7 @@ test('tab "Máy & ticket" (M5, CEO 07/12): tab Máy gộp vào — ?tab=may / ba
     expect(the).toBeTruthy();
     expect(container.querySelector('[data-slot="xem-nhanh-phu"]')).toBeNull();
     fireEvent.click(the.querySelector("button[data-mo]") as HTMLElement);
-    expect(replace).toHaveBeenLastCalledWith("/khach/K1?tab=ticket&ticket=T1", { scroll: false });
+    expect(location.pathname + location.search).toBe("/khach/K1?tab=ticket&ticket=T1"); // history.replaceState — không dựng lại trang
     expect(container.querySelector('[data-slot="xem-nhanh-phu"]')).toBeTruthy();
     unmount();
   }
@@ -291,7 +291,7 @@ test("Tổng quan: bấm ticket gần đây → panel Xem nhanh phủ (giữ tab
   expect(the.querySelector('[aria-label^="Sửa người phụ trách"]')).toBeNull();
   // CEO 04/12 "hành vi giống bấm Chỉnh sửa": bấm thẻ → ?ticket= (GIỮ tab Tổng quan) → panel Xem nhanh PHỦ có nút mở toàn màn.
   fireEvent.click(the.querySelector("button[data-mo]") as HTMLElement);
-  expect(replace).toHaveBeenLastCalledWith("/khach/K1?tab=thong-tin&ticket=T1", { scroll: false });
+  expect(location.pathname + location.search).toBe("/khach/K1?tab=thong-tin&ticket=T1");
   // Tab trang đứng trước; panel có bộ tab riêng của ticket (cũng có "Tổng quan" — cùng khuôn Xem nhanh /ticket, CEO 07/12).
   expect(screen.getAllByRole("tab", { name: "Tổng quan" })[0].getAttribute("aria-selected")).toBe("true");
   expect(container.querySelector('[data-slot="xem-nhanh-phu"]')).toBeTruthy();

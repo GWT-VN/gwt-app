@@ -261,14 +261,25 @@ export function DsVuaMo({
   tieuDe,
   mo,
   onDoi,
+  ds: dsRieng,
+  dangXem,
+  onChon,
   className,
 }: {
   tieuDe: string
   mo: boolean
   onDoi(mo: boolean): void
+  /** Danh sách truyền thẳng thay "danh sách vừa mở" (vd ticket của khách ở panel toàn trang — CEO 09/12). */
+  ds?: BanGhi[]
+  /** href mục đang xem khi không phải trang hiện tại (panel đổi `?ticket=`). */
+  dangXem?: string
+  /** Bấm mục → bên gọi tự chuyển (panel giữ bản ghi ở state, không đổi trang). */
+  onChon?(b: BanGhi): void
   className?: string
 }) {
-  const { path, ds } = useContext(Ctx)
+  const ctx = useContext(Ctx)
+  const ds = dsRieng ?? ctx.ds
+  const path = dangXem ?? ctx.path
   const navRef = useRef<HTMLElement>(null)
   // Cuộn RIÊNG cột tới bản ghi đang xem (không scrollIntoView — nó kéo cả cửa sổ).
   useEffect(() => {
@@ -297,11 +308,17 @@ export function DsVuaMo({
       {mo && (
         <nav
           ref={navRef}
-          aria-label="Danh sách vừa mở"
+          aria-label={dsRieng ? tieuDe : 'Danh sách vừa mở'}
           className="mt-1 ml-(--ray) min-h-0 overflow-y-auto border-l border-solid border-(--border) [--ray:round(calc(var(--control-gutter-sm)*1.33+var(--control-icon-size-md)/2-0.5px),1px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {ds.map((b) => (
-            <Link key={b.href} href={b.href} aria-current={b.href === path ? 'page' : undefined} className={cn(mucLuc, '-ml-[2px] aria-[current=page]:before:w-[3px]')}>
+            <Link
+              key={b.href}
+              href={b.href}
+              aria-current={b.href === path ? 'page' : undefined}
+              onClick={onChon && ((e) => { e.preventDefault(); onChon(b) })}
+              className={cn(mucLuc, '-ml-[2px] aria-[current=page]:before:w-[3px]')}
+            >
               <span className="min-w-0 truncate">{b.ten}</span>
             </Link>
           ))}

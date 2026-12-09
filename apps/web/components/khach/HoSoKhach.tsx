@@ -35,7 +35,8 @@ import { Button } from '@/components/ui/button'
 import { TooltipNhanh } from '@/components/ui/tooltip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
-import { DuongVe, MaBanGhi, MucGiua } from '@/components/khung/DuongVe'
+import { DsVuaMo, DuongVe, MaBanGhi, MucGiua } from '@/components/khung/DuongVe'
+import { duongHoSoKhach } from '@/lib/khach/duong'
 import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
 import { Card } from '@/components/ui/card'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
@@ -265,6 +266,9 @@ export function HoSoKhach({
   // Ticket đang xem (panel Xem nhanh): `?ticket=` nếu là của khách này. Giữ ở state: bấm ticket → panel mở ngay (URL cập
   // nhật sau); '' = đóng panel.
   const [q, setQ] = useState(() => sp.get('ticket'))
+  // Đổi `?ticket=` bằng history (Next đồng bộ useSearchParams), KHÔNG router.replace: đổi search params = Next dựng lại cả trang →
+  // panel mất trạng thái toàn màn khi chuyển ticket (↑ ↓, cột "Ticket khác" — CEO 09/12). Ticket đã nạp sẵn, không cần server.
+  const doiUrl = (u: URLSearchParams) => window.history.replaceState(null, '', `${duong}?${u}`)
   const moTicket = (ma?: string) => {
     setQ(ma ?? null)
     setTab('ticket')
@@ -273,7 +277,7 @@ export function HoSoKhach({
     if (ma) u.set('ticket', ma)
     else u.delete('ticket')
     u.delete('view')
-    router.replace(`${duong}?${u}`, { scroll: false })
+    doiUrl(u)
   }
   // Mở ticket ở panel Xem nhanh mà GIỮ tab đang đứng (thẻ ticket tab Tổng quan — CEO 04/12 "hành vi giống bấm Chỉnh sửa":
   // panel phủ + ⤢ mở toàn trang).
@@ -282,13 +286,15 @@ export function HoSoKhach({
     const u = new URLSearchParams(sp.toString())
     if (ma) u.set('ticket', ma)
     else u.delete('ticket')
-    router.replace(`${duong}?${u}`, { scroll: false })
+    doiUrl(u)
   }
   const xem = q && tickets.some((t) => t.ticket_code === q) ? q : null
   const nhom = gomTicketTheoMay(tickets, dongLoi, may, xem)
   // Ticket mở ở panel Xem nhanh (CEO 04/12 "click vào thì ra chi tiết") — chỉ khi URL chọn; không tự mở ticket mặc định.
   const ticketMo = xem
   const thuTu = nhom.flatMap((n) => n.tickets)
+  // Cột "Ticket khác" (panel toàn trang): thứ tự ĐỨNG YÊN khi chuyển ticket (nhóm không ưu tiên máy đang xem), mỗi mã một lần.
+  const dsKhac = [...new Map(gomTicketTheoMay(tickets, dongLoi, may, null).flatMap((n) => n.tickets).map((x) => [x.ticket_code, x])).values()]
   const iMo = thuTu.findIndex((t) => t.ticket_code === ticketMo)
   const tMo = iMo >= 0 ? thuTu[iMo] : null
   // Panel ticket PHỦ (khuôn panel Chỉnh sửa): tab Tổng quan (chỉ khi bấm thẻ — `xem`) · tab "Máy & ticket".
@@ -298,6 +304,7 @@ export function HoSoKhach({
   // Tab của panel ticket — cùng bộ tab Xem nhanh /ticket (Tổng quan · Lần lỗi · Nhật ký · Vật tư · Ticket khác).
   // Panel trong hồ sơ khách không có tab Tổng quan → mở mặc định ở Lần lỗi.
   const [tabXem, setTabXem] = useState<TabXem>('lan')
+  const [hienDsTk, setHienDsTk] = useState(true)
   // Danh sách nhân viên cho ô Phụ trách / Kỹ thuật của panel — nạp một lần khi có quyền sửa (như /ticket: gt = staff.id).
   const [nhanVien, setNhanVien] = useState<{ gt: string; nhan: string; anMa: boolean }[] | null>(null)
   // Thuộc tính panel ticket: trang khách không có bảng ticket → bộ cột riêng của trang (mất khi tải lại).
@@ -346,6 +353,18 @@ export function HoSoKhach({
       // Thanh "Gắn việc" của /ticket chưa nối ở trang khách → không hiện.
       chan: undefined,
       moTrang: undefined,
+      // Toàn trang: cột trái "Ticket khác" = mọi ticket của khách (cùng thứ tự ↑ ↓), chỉ tên lỗi cho gọn (chưa phân loại → mã); bấm = chuyển panel (CEO 09/12).
+      cotTrai: (
+        <DsVuaMo
+          tieuDe="Ticket khác"
+          mo={hienDsTk}
+          onDoi={setHienDsTk}
+          ds={dsKhac.map((x) => ({ href: duongHoSoKhach(khach.id, x.ticket_code), ten: (truongBang('loi')(x) as string | null) || x.ticket_code }))}
+          dangXem={duongHoSoKhach(khach.id, t.ticket_code)}
+          onChon={(b) => moTicketPanel(new URL(b.href, 'http://x').searchParams.get('ticket') ?? '')}
+          className="min-h-0 w-full"
+        />
+      ),
       dauTrang: (
         <DuongVe phang macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }} hienTai={t.ticket_code}>
           <MucGiua href={`/khach/${khach.id}`} onClick={() => moTicketPanel('')}>

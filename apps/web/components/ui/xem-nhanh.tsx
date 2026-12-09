@@ -11,6 +11,7 @@ import {
   xnCuon,
   xnCuonCa,
   xnCuonRong,
+  xnTieuDeToanTrang,
   xnDau,
   xnDauTrang,
   xnHangTab,
@@ -118,6 +119,11 @@ export function XemNhanh({
      * "← Danh sách / tên bản ghi" — CEO 03/12), nút "Thu về" ở phải.
      */
     dauTrang?: ReactNode
+    /**
+     * Cột ở LỀ TRÁI khi toàn trang (vd danh sách ticket của khách — CEO 09/12 "để tiện chuyển sang các ticket khác"), như cột
+     * danh sách của trang chi tiết (`KhungTrangChiTiet`): mép phải cách mép chữ 48, chỉ hiện khi lề đủ rộng.
+     */
+    cotTrai?: ReactNode
   } | null
   onDong: () => void
   /** Không truyền = đang ở bản ghi đầu (nút ‹ tắt). */
@@ -215,8 +221,15 @@ export function XemNhanh({
           aria-label={the.nhan ?? `Xem nhanh ${the.ma}`}
           // Phủ: thẻ PHẢI trên lớp phủ (z-70, cùng tầng, đứng sau trong DOM) ở MỌI khổ — `xnThe` có `max-md:z-50` thắng `z-70` trần → ≤768
           // lớp phủ đè thẻ, bấm vào thẻ là đóng (đo 07/12 khổ 493).
-          className={cn(xnThe, coDinh && xnTheCoDinh, rongThat && (phu ? xnTheToanTrang : xnTheRong), phu && cn(xnThePhu, 'z-70 max-md:z-70'))}
+          className={cn(xnThe, coDinh && xnTheCoDinh, rongThat && (phu ? xnTheToanTrang : xnTheRong), phu && cn(xnThePhu, 'z-70 max-md:z-70'), toanTrang && the.cotTrai && '@container')}
         >
+          {toanTrang && the.cotTrai && (
+            // Chữ nội dung bắt đầu ở 50% − 384 (cột 768 giữa thẻ) → cột 208 kết thúc cách 48: trái = 50% − 640. Lề < 651 → ẩn.
+            // Đỉnh 115: tâm chữ nút đầu cột (28) = tâm hàng nhãn "máy · mã" trên tiêu đề (đỉnh 120 — xnTieuDeToanTrang, đo 09/12).
+            <div className="absolute top-[115px] left-[calc(50%-640px)] z-[5] hidden max-h-[calc(100%-131px)] w-52 border-none border-current @min-[1302px]:flex">
+              {the.cotTrai}
+            </div>
+          )}
           {toanTrang ? (
             <div className={xnDauTrang}>
               <div className="flex min-w-0 items-center gap-2 border-none border-current">{the.dauTrang ?? <span className={xnMa}>{the.ma}</span>}</div>
@@ -303,7 +316,7 @@ export function XemNhanh({
           </div>
           )}
           {the.tieuDe && !(the.tab && the.thuocTinh) && (
-            <div data-slot="xem-nhanh-tieu-de" className={cn(xnTieuDe, rongThat && xnChanRong)}>
+            <div data-slot="xem-nhanh-tieu-de" className={cn(xnTieuDe, rongThat && xnChanRong, toanTrang && xnTieuDeToanTrang)}>
               {tieuDe}
             </div>
           )}
@@ -311,7 +324,7 @@ export function XemNhanh({
             <Tabs value={the.tab.value} onValueChange={the.tab.onDoi} className={xnTabs}>
               <div className={cn(xnCuonCa, rongThat && xnCuonRong)}>
                 {the.tieuDe && (
-                  <div data-slot="xem-nhanh-tieu-de" className={xnTieuDe}>
+                  <div data-slot="xem-nhanh-tieu-de" className={cn(xnTieuDe, toanTrang && xnTieuDeToanTrang)}>
                     {tieuDe}
                   </div>
                 )}

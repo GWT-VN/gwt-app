@@ -11,7 +11,8 @@ import { DsVuaMo, DuongVe, useSoDsVuaMo } from './DuongVe'
 /**
  * Khung TRANG CHI TIẾT một bản ghi (trang khách 02/12 → dùng chung trang ticket 09/12, CEO "dựng theo panel"): thanh trên dính
  * đỉnh (trái "← Danh sách" + nút bật/tắt cột danh sách; phải `thaoTac`) · cột "danh sách vừa mở" ở lề trái · cột nội dung giữa
- * rộng tối đa 896, đệm ngang 32, đỉnh 48. `children` = đầu trang (PageHeader) + thuộc tính + tab của bản ghi.
+ * rộng tối đa 896, đệm ngang 32; hàng đầu nội dung cách đỉnh khung nội dung 120 (thanh trên 50 + 1 viền + đệm 69 — CEO 09/12
+ * "160px từ đỉnh container content" rồi "gần lại 40px nữa", đồng bộ panel toàn trang). `children` = đầu trang (PageHeader) + thuộc tính + tab của bản ghi.
  */
 export function KhungTrangChiTiet({
   ve,
@@ -90,13 +91,13 @@ export function KhungTrangChiTiet({
         {/* ≥ 1680 cột luôn có (dòng đầu thu gọn / mở rộng); hẹp hơn chỉ hiện khi bật bằng nút ở thanh trên. */}
         <div
           className={cn(
-            'absolute inset-y-0 left-[max(11px,round(down,calc(50%-672px),1px))] z-[5] w-52 border-none border-current pt-11', // tâm dòng đầu (nút 28) = tâm hàng mã (cao 20, đỉnh 48): 44 + 14 = 48 + 10
+            'absolute inset-y-0 left-[max(11px,round(down,calc(50%-672px),1px))] z-[5] w-52 border-none border-current pt-[65px]', // tâm dòng đầu (nút 28) = tâm hàng mã (cao 20, đỉnh 69): 65 + 14 = 69 + 10
             !hienDs && 'hidden min-[1680px]:block',
           )}
         >
           <DsVuaMo tieuDe={tenDs ?? ve.nhan} mo={hienDs} onDoi={doiHienDs} className="sticky top-15.5 max-h-[calc(100dvh-80px)] bg-(--nen-mat)" />
         </div>
-        <TrangDuLieu className="max-w-4xl px-8 pt-12">{children}</TrangDuLieu>
+        <TrangDuLieu className="max-w-4xl px-8 pt-[69px]">{children}</TrangDuLieu>
       </div>
     </>
   )

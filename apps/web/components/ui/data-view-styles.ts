@@ -183,6 +183,8 @@ export const xnThePhu = cn(
 export const xnDauTrang = cn(kv, 'flex shrink-0 items-center justify-between gap-3 p-2.75')
 /** Chân thẻ toàn trang: nút dồn phải thẳng mép phải cột nội dung 816 giữa thẻ (`xnCuonRong`), tối thiểu 24. */
 export const xnChanRong = 'md:px-[max(24px,calc((100%-816px)/2))]'
+/** Tiêu đề thẻ TOÀN TRANG: hàng đầu cách đỉnh khung 120 (tâm chữ hàng đầu = trang chi tiết 137,5 ở viewport, đo 09/12) = trang chi tiết (`KhungTrangChiTiet`) — CEO 09/12 "đồng bộ container… 160px từ đỉnh container content" → "gần lại 40px nữa". */
+export const xnTieuDeToanTrang = 'md:pt-[69px]'
 /**
  * `.b-ct-dau`: cao 52, cách 4, không xuống dòng, gạch dưới 1px alpha-05. Nút thao tác đứng TRÁI (kiểu Notion, CEO 27/11):
  * đệm trái 19 → icon 18 trong nút 28 (lề 5) thẳng mép nội dung 24 (đo 27/11); đệm phải 24.
