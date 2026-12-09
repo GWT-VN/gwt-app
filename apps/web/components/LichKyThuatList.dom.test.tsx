@@ -74,6 +74,9 @@ test('ô Trạng thái sửa tại chỗ (thay nút ✓ xong / huỷ / mở lạ
   mo()
   await user.click(within(screen.getByRole('table', { name: 'Lịch kỹ thuật' })).getByRole('button', { name: 'Sửa trạng thái Khách A' }))
   await user.click(await screen.findByRole('menuitemradio', { name: 'Huỷ' }))
+  // Lưu theo dòng (CEO 09/12): chọn xong chưa gọi server — bấm Lưu ở mép phải dòng mới ghi.
+  expect(datTrangThaiLichKT).not.toHaveBeenCalled()
+  await user.click(await screen.findByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(datTrangThaiLichKT).toHaveBeenCalledWith('c1', 'huy'))
 })
 

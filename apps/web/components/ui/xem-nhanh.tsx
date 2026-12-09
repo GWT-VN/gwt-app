@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowsInSimple, ArrowsOutSimple, CaretDoubleRight, CaretDown, CaretUp } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
+import { KhungLuuDong } from './luu-dong'
 import { Button } from './button'
 import {
   xnChan,
   xnChanRong,
+  xnLuuNoi,
   xnCuon,
   xnCuonCa,
   xnCuonRong,
@@ -215,6 +217,9 @@ export function XemNhanh({
       {/* Toàn trang thì không phủ: thẻ đã thay chỗ tấm nội dung, cột trái dùng như mọi trang. */}
       {the && phu && !toanTrang && <div data-slot="xem-nhanh-phu" aria-hidden="true" className={overlay} onClick={onDong} />}
       {the && (
+        // Ô sửa trong panel chọn xong chưa lưu → [Huỷ] [Lưu] ở đáy (CEO 09/12). `key` = bản ghi: sang bản ghi khác là nháp mới.
+        <KhungLuuDong key={the.ma} lon>
+        {(nut) => (
         <aside
           data-slot="xem-nhanh"
           data-rong={rongThat || undefined}
@@ -384,7 +389,14 @@ export function XemNhanh({
               {the.chan}
             </div>
           )}
+          {nut && !the.chan && (
+            <div data-slot="xem-nhanh-luu" className={cn(xnLuuNoi, rongThat && xnChanRong)}>
+              {nut}
+            </div>
+          )}
         </aside>
+        )}
+        </KhungLuuDong>
       )}
     </div>
   )

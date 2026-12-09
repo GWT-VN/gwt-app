@@ -73,6 +73,7 @@ import { menuCheck, menuContent } from './menu-styles'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { RecordPicker, type BanGhi } from './record-picker'
 import { thongBao } from './sonner'
+import { LuuDongCtx } from './luu-dong'
 import type { VariantProps } from 'class-variance-authority'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { laChiNgay, MUI_VN, tachIso } from '@/lib/gio'
@@ -86,6 +87,9 @@ import { laChiNgay, MUI_VN, tachIso } from '@/lib/gio'
  *   trong nút). Nút mở menu/pop mang `aria-haspopup` + `aria-expanded` (Radix).
  * - Chặn nổi bọt lên dòng: bấm ô / mục menu (portal vẫn nổi bọt theo cây React) và Enter/Space không tới `onClick` /
  *   `onKeyDown` của dòng → không mở bản ghi.
+ * - Trong dòng bảng / danh sách / panel Xem nhanh (`KhungLuuDong`, CEO 09/12 chọn A): chọn xong CHƯA lưu — ô hiện giá trị
+ *   mới, dòng / panel hiện [Huỷ] [Lưu]; Lưu mới gọi `onLuu`, toast "đã lưu" không kèm Hoàn tác. Ngoài các vỏ đó (trang chi
+ *   tiết…) giữ kiểu dưới.
  * - Lưu lạc quan: ô hiện giá trị mới ngay, gọi `onLuu(moi)`; xong → `thongBao.xong("<mã>: <trường> → <giá trị>")` có
  *   Hoàn tác (gọi `onLuu(cũ)`, ô về giá trị cũ); `onLuu` ném lỗi / reject → ô trả giá trị cũ + `thongBao.loi` có Thử lại;
  *   ném `DOMException` AbortError (người dùng huỷ hộp hỏi thêm) → ô trả giá trị cũ, không báo.
@@ -117,6 +121,8 @@ export function OSuaNhap({ children }: { children: ReactNode }) {
 
 function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong: (v: T) => string) {
   const nhap = useContext(NhapCtx)
+  const dong = useContext(LuuDongCtx)
+  const id = useId()
   const [gt, setGt] = useState(value)
   const [goc, setGoc] = useState(value)
   if (!bang(value, goc)) {
@@ -124,7 +130,8 @@ function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong
     setGt(value)
   }
   // `chu` = câu toast tính LÚC CHỌN (closure của lượt render đó) — `null` khi hoàn tác (không báo lại).
-  async function ghi(moi: T, cu: T, chu: string | null): Promise<void> {
+  // `coHoanTac` false = lưu từ nút Lưu của dòng (người dùng đã xác nhận) → toast "đã lưu" không kèm Hoàn tác.
+  async function ghi(moi: T, cu: T, chu: string | null, coHoanTac = true): Promise<void> {
     setGt(moi)
     try {
       // Hoàn tác (`chu` null) báo thêm cờ thứ hai; lưu thường gọi đúng một đối số như cũ.
@@ -132,16 +139,25 @@ function useLacQuan<T>(value: T, onLuu: Luu<T>, ma: string, truong: string, xong
     } catch (e) {
       setGt(cu)
       if (daHuy(e)) return
-      thongBao.loi(`${ma}: chưa lưu được ${truong} — ${chuLoi(e)}`, { thuLai: () => void ghi(moi, cu, chu) })
+      thongBao.loi(`${ma}: chưa lưu được ${truong} — ${chuLoi(e)}`, { thuLai: () => void ghi(moi, cu, chu, coHoanTac) })
       return
     }
-    if (chu !== null && !nhap) thongBao.xong(chu, { hoanTac: () => ghi(cu, moi, null) })
+    if (chu !== null && !nhap) thongBao.xong(chu, coHoanTac ? { hoanTac: () => ghi(cu, moi, null) } : undefined)
   }
   return {
     gt,
     /** `chu` — câu toast khi bên gọi biết tên mà state chưa kịp có (vd mục vừa chọn từ `tim`); mặc định `xong(moi)`. */
     luu: (moi: T, chu?: string) => {
-      if (!bang(moi, gt)) void ghi(moi, gt, chu ?? xong(moi))
+      if (bang(moi, gt)) return
+      // Trong dòng bảng / danh sách (CEO 09/12): chưa lưu — hiện giá trị mới, đăng ký nháp; dòng hiện [Huỷ] [Lưu].
+      // Chọn lại đúng giá trị gốc = bỏ nháp của ô.
+      if (dong && !nhap) {
+        setGt(moi)
+        const cau = chu ?? xong(moi)
+        dong.dat(id, bang(moi, goc) ? null : { luu: () => ghi(moi, goc, cau, false), huy: () => setGt(goc) })
+        return
+      }
+      void ghi(moi, gt, chu ?? xong(moi))
     },
   }
 }

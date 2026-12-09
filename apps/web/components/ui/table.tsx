@@ -7,6 +7,7 @@ import { Alert, AlertActions, AlertDescription, AlertTitle } from './alert'
 import { Button } from './button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './context-menu'
 import { EmptyState } from './empty-state'
+import { KhungLuuDong, viTriLuuDong } from './luu-dong'
 import { Skeleton, VungDoc } from './skeleton'
 import * as s from './table-styles'
 import type { BenTha } from './use-cot-bang'
@@ -123,23 +124,36 @@ export function TableRow({
   tenMenu,
   className,
   'data-state': dataState,
+  children,
   ...props
 }: ComponentProps<'tr'> & { chon?: boolean; conTro?: boolean; 'data-state'?: string; menu?: ReactNode; tenMenu?: string }) {
-  const tr = (
-    <tr
-      data-slot="table-row"
-      data-con-tro={conTro ? '' : undefined}
-      className={cn('border-none border-current', useContext(VeCtx) === 'thuong' ? s.trThuong : s.tr, className)}
-      {...props}
-      data-state={chon ? 'selected' : dataState}
-    />
-  )
-  if (!menu) return tr
+  const ve = useContext(VeCtx)
+  // Ô sửa tại chỗ trong dòng chọn xong chưa lưu → mép phải dòng hiện [Huỷ] [Lưu] (`KhungLuuDong`, CEO 09/12).
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{tr}</ContextMenuTrigger>
-      <ContextMenuContent aria-label={tenMenu ?? 'Thao tác dòng'}>{menu}</ContextMenuContent>
-    </ContextMenu>
+    <KhungLuuDong>
+      {(nut) => {
+        const tr = (
+          <tr
+            data-slot="table-row"
+            data-con-tro={conTro ? '' : undefined}
+            data-cho-luu={nut ? '' : undefined}
+            className={cn('border-none border-current', ve === 'thuong' ? s.trThuong : s.tr, nut && 'relative', className)}
+            {...props}
+            data-state={chon ? 'selected' : dataState}
+          >
+            {children}
+            {nut && <td className={viTriLuuDong}>{nut}</td>}
+          </tr>
+        )
+        if (!menu) return tr
+        return (
+          <ContextMenu>
+            <ContextMenuTrigger asChild>{tr}</ContextMenuTrigger>
+            <ContextMenuContent aria-label={tenMenu ?? 'Thao tác dòng'}>{menu}</ContextMenuContent>
+          </ContextMenu>
+        )
+      }}
+    </KhungLuuDong>
   )
 }
 

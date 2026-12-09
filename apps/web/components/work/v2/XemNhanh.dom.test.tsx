@@ -199,6 +199,8 @@ test('đổi người chính: bước hạ người cũ lỗi → trả người
   await daTai()
   await userEvent.click(screen.getByRole('button', { name: 'Sửa người chính VIEC-7' }))
   await userEvent.click(await screen.findByRole('option', { name: /Demo Hai/ }))
+  // Panel lưu theo nháp (CEO 09/12): chọn xong bấm Lưu ở đáy panel mới ghi.
+  await userEvent.click(await screen.findByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(actions.boNguoi).toHaveBeenCalledWith(7, 'u2'))
   expect(actions.ganNguoi).toHaveBeenNthCalledWith(1, 7, 'u2', 'owner')
   expect(actions.ganNguoi).toHaveBeenNthCalledWith(2, 7, 'u1', 'doer')

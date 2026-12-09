@@ -4,6 +4,7 @@ import { Fragment, useLayoutEffect, useRef, type CSSProperties, type KeyboardEve
 import { ArrowDown, ArrowUp, SlidersHorizontal } from '@phosphor-icons/react/ssr'
 import { OChonO, OChonTatCa } from '@/bang'
 import { cn } from '@/lib/utils'
+import { KhungLuuDong, viTriLuuDong } from './luu-dong'
 import { Badge, BadgeDot } from './badge'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './context-menu'
 import {
@@ -129,6 +130,10 @@ export function ListView<T>({
   useThangCotMa(vo)
   const veDong = (d: T) => {
     const k = khoa(d)
+    // Ô sửa tại chỗ trong hàng chọn xong chưa lưu → mép phải hàng hiện [Huỷ] [Lưu] (`KhungLuuDong`, CEO 09/12).
+    return <KhungLuuDong key={k}>{(nut) => veHang(d, k, nut)}</KhungLuuDong>
+  }
+  const veHang = (d: T, k: string, nut: ReactNode) => {
     const hang = (
       <div
         role="row"
@@ -159,11 +164,12 @@ export function ListView<T>({
             {c.o(d)}
           </div>
         ))}
+        {nut && <div className={viTriLuuDong}>{nut}</div>}
       </div>
     )
-    if (!menuDong) return <Fragment key={k}>{hang}</Fragment>
+    if (!menuDong) return hang
     return (
-      <ContextMenu key={k}>
+      <ContextMenu>
         <ContextMenuTrigger asChild>{hang}</ContextMenuTrigger>
         <ContextMenuContent aria-label={`Thao tác ${k}`}>{menuDong(d)}</ContextMenuContent>
       </ContextMenu>

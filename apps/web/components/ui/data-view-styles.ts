@@ -234,6 +234,14 @@ export const xnCuon = cn(kv, 'min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-6 [scr
  * Thanh thao tác dính đáy thẻ: đệm 16 trên/dưới · 24 hai bên, nút cỡ chuẩn 32 (CEO 27/11 "padding trên dưới 16px. CTA size
  * to hơn" — trước cao 52 với nút sm 28), dồn phải, cách 8, gạch trên 1px alpha-05.
  */
+/**
+ * Chân [Huỷ] [Lưu] khi panel có ô sửa đang chờ (`KhungLuuDong`, CEO 09/12): nổi trên nội dung ở đáy thẻ, lớp gradient nền
+ * 100% (đáy) → 0% (trên) để chữ cuộn dưới mờ dần; chỉ nút nhận chuột.
+ */
+export const xnLuuNoi = cn(
+  'pointer-events-none absolute inset-x-0 bottom-0 z-[6] flex justify-end px-6 pt-12 pb-4',
+  'bg-linear-to-t from-(--nen-mat,var(--background)) to-transparent border-none border-current [&>*]:pointer-events-auto',
+)
 export const xnChan = cn(
   'flex shrink-0 items-center justify-end gap-2 px-6 py-4',
   'border-none border-current [border-top:1px_solid_var(--alpha-05)]',
