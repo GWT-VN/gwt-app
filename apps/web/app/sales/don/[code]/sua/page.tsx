@@ -1,6 +1,7 @@
 import { SalesScreen } from '@/app/sales/_ui'
 import { PageHeader } from '@/components/ui/page-header'
-import Link from 'next/link'
+import { MucGiua } from '@/components/khung/DuongVe'
+import { NutQuayLai } from '@/components/NutQuayLai'
 import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
@@ -24,7 +25,13 @@ export default async function SuaDonPage({ params }: { params: Promise<{ code: s
 
   return (
     <SalesScreen className="max-w-[1100px] space-y-5">
-      <div className="text-sm"><Link href={`/sales/don/${encodeURIComponent(orderCode)}`} className="text-(--color-text-info) hover:underline">← Chi tiết đơn</Link></div>
+      {/* Đường dẫn phẳng "‹ Đơn hàng / mã đơn / Sửa" như mọi trang chi tiết (CEO 09/12 — thay link "← Chi tiết đơn" tự vẽ). */}
+      <NutQuayLai
+        macDinh="/sales"
+        nhan="Đơn hàng"
+        giua={<MucGiua href={`/sales/don/${encodeURIComponent(orderCode)}`}>{orderCode}</MucGiua>}
+        hienTai="Sửa"
+      />
       <div>
         <PageHeader tieuDe={<> Sửa đơn <span className="font-mono">{orderCode}</span></>} />
         <p className="text-sm text-muted-foreground">Lưu sẽ thay toàn bộ dòng sản phẩm bằng nội dung bên dưới.</p>

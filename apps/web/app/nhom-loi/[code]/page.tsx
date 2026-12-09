@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { NutQuayLai } from '@/components/NutQuayLai'
+import { MaBanGhi } from '@/components/khung/DuongVe'
 import { notFound } from 'next/navigation'
 import { issueReport, ticketsInGroup, nhomLoiChiTiet } from '@/app/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
@@ -44,8 +45,10 @@ export default async function NhomLoiDetail({
   return (
     <ManV2>
       <main className="mx-auto w-full max-w-[1584px] space-y-5 px-4 py-5 sm:px-6">
+        {/* Đường dẫn phẳng "‹ Nhóm lỗi / tên" ở trên; mã nhóm thành nhãn trên tiêu đề — như trang khách / ticket (CEO 09/12). */}
+        <NutQuayLai macDinh="/nhom-loi" nhan="Nhóm lỗi" hienTai={nhom.ten} />
         <PageHeader
-          duongDan={<NutQuayLai macDinh="/nhom-loi" nhan="Nhóm lỗi" hienTai={code} />}
+          duongDan={<MaBanGhi hienTai={<span className="font-medium tabular-nums">{code}</span>} />}
           tieuDe={nhom.ten}
           meta={[
             <MucDoBadge key="muc-do" muc_do={nhom.muc_do} />,

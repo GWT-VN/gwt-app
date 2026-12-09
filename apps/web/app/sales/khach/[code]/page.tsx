@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PropertyList } from '@/components/ui/property-list'
 import { Table, TableWrap, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { PageHeader } from '@/components/ui/page-header'
+import { MaBanGhi } from '@/components/khung/DuongVe'
+import { NutQuayLai } from '@/components/NutQuayLai'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
@@ -14,18 +16,10 @@ import { chiTietKhach } from '../../actions'
 import { isAppCustomer } from '../../_db'
 import { CustomerActions } from '../../CustomerActions'
 import { Field, SalesScreen, TabBadge, fmtDate, fmtPhone, fmtQty } from '../../_ui'
+import { TabHoSo } from './tab-ho-so'
 
 export const metadata = { title: 'Hồ sơ khách · GWT Sales' }
 export const dynamic = 'force-dynamic'
-
-function SectionTitle({ children, count }: { children: React.ReactNode; count?: number }) {
-  return (
-    <div className="mb-2 flex items-center gap-2">
-      <h2 className="text-base font-semibold text-foreground">{children}</h2>
-      {count != null && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{count}</span>}
-    </div>
-  )
-}
 
 export default async function ChiTietKhachPage({
   params, searchParams,
@@ -45,13 +39,99 @@ export default async function ChiTietKhachPage({
   const dangXem = tab === 'don' ? 'don' : 'hoso'
   const nen = `/sales/khach/${encodeURIComponent(c.customer_code)}`
 
+  // Bảng dòng mua: viền DS (`TableWrap vien`), rỗng = EmptyState — số dòng nằm ở nhãn tab (TabsCount), không lặp tiêu đề khối.
+  const bangDon =
+    purchases.length === 0 ? (
+      <EmptyState tieuDe="Chưa có dòng mua nào." />
+    ) : (
+      <TableWrap vien>
+        <Table variant="thuong" aria-label="Sản phẩm đã mua">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Ngày</TableHead>
+              <TableHead>Đơn</TableHead>
+              <TableHead>Sản phẩm</TableHead>
+              <TableHead>Mã nội bộ</TableHead>
+              <TableHead>Danh mục</TableHead>
+              <TableHead phai>SL</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {purchases.map((p) => (
+              <TableRow key={p.key}>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDate(p.order_date)}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {p.order_code ? (
+                    <Link href={`/sales/don/${encodeURIComponent(p.order_code)}`} className="inline-flex items-center gap-1.5 text-(--color-text-info) hover:underline">
+                      <TabBadge tab={p.source_tab} />
+                      <span className="text-xs">{p.order_code}</span>
+                    </Link>
+                  ) : (
+                    <TabBadge tab={p.source_tab} />
+                  )}
+                </TableCell>
+                <TableCell className="text-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    {p.product_name}
+                    {p.is_gift && <Badge variant="soft" color="warning">Tặng</Badge>}
+                  </span>
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{p.internal_code}</TableCell>
+                <TableCell className="text-muted-foreground">{[p.category_l1, p.category_l2].filter(Boolean).join(' / ')}</TableCell>
+                <TableCell phai className="text-foreground">{fmtQty(p.quantity)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableWrap>
+    )
+
+  const hoSo = (
+    <DetailLayout
+      benKhiHep="duoi"
+      nhanBen="Thông tin bán hàng"
+      chinh={
+        <Card>
+          <PropertyList tieuDe="Thông tin liên hệ">
+            {/* Trống → null: PropertyRow hiện "Chưa có" mờ (fmtPhone trả "—" khi trống). */}
+            <Field label="SĐT" value={c.phone ? fmtPhone(c.phone) : null} />
+            <Field label="Tỉnh/TP" value={c.province} />
+            <Field label="Địa chỉ" value={c.address} />
+            <Field label="Email" value={c.email} />
+            <Field label="Công ty (HĐ)" value={c.company_invoice} />
+            <Field label="MST" value={c.tax_code} />
+            <Field label="Địa chỉ công ty" value={c.dia_chi_cty} />
+            <Field label="SĐT công ty" value={c.sdt_cty} />
+            <Field label="Người đại diện" value={c.nguoi_dai_dien} />
+            <Field label="Chức danh" value={c.chuc_vu_dai_dien} />
+            {c.note && <Field label="Ghi chú" value={<span className="whitespace-pre-wrap">{c.note}</span>} />}
+          </PropertyList>
+        </Card>
+      }
+      ben={
+        <Card>
+          <PropertyList tieuDe="Thông tin bán hàng">
+            <Field label="Số đơn" value={`${c.total_orders ?? 0}${c.total_gift_orders ? ` (+${c.total_gift_orders} tặng)` : ''}`} />
+            <Field label="Mua lần đầu" value={fmtDate(c.first_order_date)} />
+            <Field label="Mua gần nhất" value={fmtDate(c.last_order_date)} />
+            <Field label="Kênh" value={c.kenh} />
+            <Field label="Sales phụ trách" value={c.sales_owner} />
+            <Field label="Mã khách (hệ mới)" value={c.ma_kh} />
+          </PropertyList>
+        </Card>
+      }
+    />
+  )
+
   return (
     <SalesScreen className="max-w-[1100px] space-y-6">
+      {/* Đường dẫn phẳng "‹ Khách hàng / tên" như mọi trang chi tiết (CEO 09/12 — thay link "← Khách hàng" tự vẽ). */}
+      <NutQuayLai macDinh="/sales/khach" nhan="Khách hàng" hienTai={c.name || c.customer_code} />
+      {/* Đầu trang như trang khách CSKH: mã trên tên, không lặp mã ở meta. */}
       <PageHeader
-        duongDan={<Link href="/sales/khach" className="text-(--color-text-info) hover:underline">← Khách hàng</Link>}
+        duongDan={<MaBanGhi hienTai={<span className="font-medium tabular-nums">{c.customer_code}</span>} />}
         tieuDe={c.name || '(chưa có tên)'}
         meta={[
-          <span key="ma" className="font-mono">{c.customer_code}</span>,
           <Badge key="lien-ket" variant="soft" color={daNoiCS ? 'success' : 'secondary'}>
             {daNoiCS ? 'Đã nối hồ sơ CS' : 'Chưa nối CS'}
           </Badge>,
@@ -62,111 +142,15 @@ export default async function ChiTietKhachPage({
           : <Button variant="outline" asChild><Link href={nen + '/sua'}>Sửa hồ sơ</Link></Button>}
       />
 
-      <div className="flex gap-1 border-b border-border">
-        {([
-          { ma: 'hoso', nhan: 'Hồ sơ', href: nen },
-          { ma: 'don', nhan: 'Đơn đã mua', href: `${nen}?tab=don`, dem: purchases.length },
-        ] as const).map((t) => (
-          <Link key={t.ma} href={t.href}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-              dangXem === t.ma
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}`}>
-            {t.nhan}
-            {'dem' in t && t.dem != null && (
-              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{t.dem}</span>
-            )}
-          </Link>
-        ))}
-      </div>
-
-      {dangXem === 'hoso' && (
-        <DetailLayout
-          benKhiHep="duoi"
-          nhanBen="Thông tin bán hàng"
-          chinh={
-            <Card>
-              <PropertyList tieuDe="Thông tin liên hệ">
-                <Field label="SĐT" value={fmtPhone(c.phone)} />
-                <Field label="Tỉnh/TP" value={c.province} />
-                <Field label="Địa chỉ" value={c.address} />
-                <Field label="Email" value={c.email} />
-                <Field label="Công ty (HĐ)" value={c.company_invoice} />
-                <Field label="MST" value={c.tax_code} />
-                <Field label="Địa chỉ công ty" value={c.dia_chi_cty} />
-                <Field label="SĐT công ty" value={c.sdt_cty} />
-                <Field label="Người đại diện" value={c.nguoi_dai_dien} />
-                <Field label="Chức danh" value={c.chuc_vu_dai_dien} />
-              </PropertyList>
-              {c.note && <p className="mt-4 rounded-(--radius-lg) bg-muted px-3 py-2 text-muted-foreground">📝 {c.note}</p>}
-            </Card>
-          }
-          ben={
-            <Card>
-              <PropertyList tieuDe="Thông tin bán hàng">
-                <Field label="Số đơn" value={`${c.total_orders ?? 0}${c.total_gift_orders ? ` (+${c.total_gift_orders} tặng)` : ''}`} />
-                <Field label="Mua lần đầu" value={fmtDate(c.first_order_date)} />
-                <Field label="Mua gần nhất" value={fmtDate(c.last_order_date)} />
-                <Field label="Kênh" value={c.kenh} />
-                <Field label="Sales phụ trách" value={c.sales_owner} />
-                <Field label="Mã khách (hệ mới)" value={c.ma_kh} />
-              </PropertyList>
-            </Card>
-          }
-        />
-      )}
-
-      {dangXem === 'don' && (
-      <section>
-        <SectionTitle count={purchases.length}>Sản phẩm đã mua</SectionTitle>
-        {purchases.length === 0 ? (
-          <EmptyState tieuDe="Chưa có dòng mua nào." />
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <TableWrap>
-              <Table variant="thuong">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Ngày</TableHead>
-                    <TableHead>Đơn</TableHead>
-                    <TableHead>Sản phẩm</TableHead>
-                    <TableHead>Mã nội bộ</TableHead>
-                    <TableHead>Danh mục</TableHead>
-                    <TableHead phai>SL</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {purchases.map((p) => (
-                    <TableRow key={p.key}>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDate(p.order_date)}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {p.order_code ? (
-                          <Link href={`/sales/don/${encodeURIComponent(p.order_code)}`} className="inline-flex items-center gap-1.5 text-(--color-text-info) hover:underline">
-                            <TabBadge tab={p.source_tab} />
-                            <span className="text-xs">{p.order_code}</span>
-                          </Link>
-                        ) : (
-                          <TabBadge tab={p.source_tab} />
-                        )}
-                      </TableCell>
-                      <TableCell className="text-foreground">
-                        <span className="inline-flex items-center gap-2">
-                          {p.product_name}
-                          {p.is_gift && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Tặng</span>}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{p.internal_code}</TableCell>
-                      <TableCell className="text-muted-foreground">{[p.category_l1, p.category_l2].filter(Boolean).join(' / ')}</TableCell>
-                      <TableCell phai className="text-foreground">{fmtQty(p.quantity)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableWrap>
-          </div>
-        )}
-      </section>
-      )}
+      {/* Hàng tab DS (Tabs line + kẻ mờ, như trang khách CSKH) thay hàng link gạch chân tự vẽ; `?tab=don` vẫn mở tab Đơn. */}
+      <TabHoSo
+        dau={dangXem}
+        aria="Phần hồ sơ khách"
+        tabs={[
+          { gt: 'hoso', nhan: 'Hồ sơ', noiDung: hoSo },
+          { gt: 'don', nhan: 'Đơn đã mua', dem: purchases.length, noiDung: bangDon },
+        ]}
+      />
     </SalesScreen>
   )
 }

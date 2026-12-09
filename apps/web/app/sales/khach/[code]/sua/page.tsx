@@ -1,6 +1,7 @@
 import { SalesScreen } from '@/app/sales/_ui'
 import { PageHeader } from '@/components/ui/page-header'
-import Link from 'next/link'
+import { MucGiua } from '@/components/khung/DuongVe'
+import { NutQuayLai } from '@/components/NutQuayLai'
 import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
@@ -24,7 +25,13 @@ export default async function SuaKhachPage({ params }: { params: Promise<{ code:
 
   return (
     <SalesScreen className="max-w-[1100px] space-y-5">
-      <div className="text-sm"><Link href={`/sales/khach/${encodeURIComponent(customerCode)}`} className="text-(--color-text-info) hover:underline">← Hồ sơ khách</Link></div>
+      {/* Đường dẫn phẳng "‹ Khách hàng / mã khách / Sửa" như mọi trang chi tiết (CEO 09/12 — thay link "← Hồ sơ khách" tự vẽ). */}
+      <NutQuayLai
+        macDinh="/sales/khach"
+        nhan="Khách hàng"
+        giua={<MucGiua href={`/sales/khach/${encodeURIComponent(customerCode)}`}>{customerCode}</MucGiua>}
+        hienTai="Sửa"
+      />
       <div>
         <PageHeader tieuDe={<> Sửa khách <span className="font-mono">{customerCode}</span></>} />
       </div>

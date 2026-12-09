@@ -1,9 +1,11 @@
 import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
-import { DetailLayout } from '@/components/ui/detail-layout'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DetailHeading, DetailLayout } from '@/components/ui/detail-layout'
 import { PropertyList } from '@/components/ui/property-list'
 import { Table, TableWrap, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { PageHeader } from '@/components/ui/page-header'
+import { MaBanGhi } from '@/components/khung/DuongVe'
+import { NutQuayLai } from '@/components/NutQuayLai'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
@@ -31,9 +33,12 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
 
   return (
     <SalesScreen className="max-w-[1100px] space-y-5">
+      {/* Đường dẫn phẳng "‹ Đơn hàng / mã" như mọi trang chi tiết (CEO 09/12 — thay link "← Đơn hàng" tự vẽ). */}
+      <NutQuayLai macDinh="/sales" nhan="Đơn hàng" hienTai={don.order_code} />
+      {/* Đầu trang như trang khách / ticket: mã trên tiêu đề; tiêu đề = khách = tiêu đề panel Xem nhanh đơn (CEO 30/11). */}
       <PageHeader
-        duongDan={<Link href="/sales" className="text-(--color-text-info) hover:underline">← Đơn hàng</Link>}
-        tieuDe={don.order_code}
+        duongDan={<MaBanGhi hienTai={<span className="font-medium tabular-nums">{don.order_code}</span>} />}
+        tieuDe={don.customer_name || don.order_code}
         meta={[
           <TabBadge key="loai" tab={don.source_tab} />,
           <Badge key="nguon" variant="soft" color={don.is_app ? 'info' : 'secondary'}>
@@ -54,9 +59,9 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
         nhanBen="Thông tin đơn"
         chinh={
           <>
-            <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="border-b border-border px-4 py-2.5 text-sm font-medium text-foreground">Sản phẩm trong đơn</div>
-              <TableWrap>
+            {/* Tiêu đề khối + bảng viền DS (như "Ticket trong nhóm" của nhóm lỗi) — thay section + kẻ dưới tự vẽ. */}
+            <DetailHeading>Sản phẩm trong đơn</DetailHeading>
+              <TableWrap vien>
                 <Table variant="thuong">
                   <TableHeader>
                     <TableRow>
@@ -78,7 +83,7 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                           <span className="inline-flex items-center gap-2">
                             {l.product_name}
                             {l.is_gift && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Tặng</span>
+                              <Badge variant="soft" color="warning">Tặng</Badge>
                             )}
                           </span>
                         </TableCell>
@@ -96,9 +101,9 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                             {l.khuyen_mai == null ? (
                               null
                             ) : l.khuyen_mai > 0 ? (
-                              <span className="font-medium text-emerald-700">{fmtVnd(l.khuyen_mai)}</span>
+                              <span className="font-medium text-(--color-text-success)">{fmtVnd(l.khuyen_mai)}</span>
                             ) : l.khuyen_mai < 0 ? (
-                              <span className="text-amber-700" title="Bán CAO hơn giá niêm yết">+{fmtVnd(-l.khuyen_mai)}</span>
+                              <span className="text-(--color-text-warning)" title="Bán CAO hơn giá niêm yết">+{fmtVnd(-l.khuyen_mai)}</span>
                             ) : (
                               <span className="text-muted-foreground" title="Bán đúng giá niêm yết">0 ₫</span>
                             )}
@@ -116,7 +121,7 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                   {/* colSpan=8 vì bảng có 9 cột: SP · Mã · Danh mục · SL · Đơn giá · Niêm yết ·
                       Khuyến mãi · VAT · Thành tiền. Thêm/bớt cột thì PHẢI sửa số này. */}
                   {!laDonTang && (
-                  <TableFooter className="border-t border-border bg-muted">
+                  <TableFooter>
                     <TableRow>
                       <TableCell phai colSpan={8} className="text-muted-foreground">Tổng trước VAT</TableCell>
                       <TableCell phai className="text-foreground">{fmtVnd(don.total_net)}</TableCell>
@@ -125,7 +130,7 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                       <TableCell phai colSpan={8} className="text-muted-foreground">Tiền VAT</TableCell>
                       <TableCell phai className="text-foreground">{fmtVnd(don.total_vat_tien)}</TableCell>
                     </TableRow>
-                    <TableRow className="border-t border-border">
+                    <TableRow>
                       <TableCell phai colSpan={8} className="font-medium text-foreground">Tổng sau VAT</TableCell>
                       <TableCell phai className="text-base font-semibold text-foreground">{fmtVnd(don.total_vat)}</TableCell>
                     </TableRow>
@@ -133,7 +138,6 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
                   )}
                 </Table>
               </TableWrap>
-            </section>
 
             {laDonTang && (
               <p className="text-xs text-muted-foreground">
@@ -150,15 +154,19 @@ export default async function ChiTietDonPage({ params }: { params: Promise<{ cod
             {don.oSheet && <OSheet o={don.oSheet} />}
 
             {(don.note || don.lines.some((l) => l.note)) && (
-              <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Ghi chú</div>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-foreground">
-                  {don.note && <li>{don.note}</li>}
-                  {don.lines.filter((l) => l.note).map((l) => (
-                    <li key={l.key}>{l.note}</li>
-                  ))}
-                </ul>
-              </section>
+              <Card>
+                <CardHeader>
+                  <CardTitle role="heading" aria-level={2}>Ghi chú</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">
+                    {don.note && <li>{don.note}</li>}
+                    {don.lines.filter((l) => l.note).map((l) => (
+                      <li key={l.key}>{l.note}</li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             )}
           </>
         }
@@ -224,7 +232,7 @@ function coGiaTri(v: unknown): boolean {
 }
 
 function hienGiaTri(khoa: string, v: unknown) {
-  if (O_TICK.has(khoa)) return <span className="text-emerald-700">✓ có</span>
+  if (O_TICK.has(khoa)) return <span className="text-(--color-text-success)">✓ có</span>
   if (O_TIEN.has(khoa)) return fmtVnd(Number(v) || 0)
   if (O_NGAY.has(khoa)) return fmtDate(String(v))
   const chu = String(v)
@@ -245,23 +253,25 @@ function OSheet({ o }: { o: Record<string, unknown> }) {
     .filter((k) => k.o.length > 0)
   if (khoi.length === 0) return null
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
-      <div className="mb-3 text-sm font-semibold text-foreground">Thông tin thêm</div>
-      <div className="space-y-4">
+    // Card DS + tiêu đề nhóm của PropertyList (`tieuDe` → h3) — thay section + nhãn chữ hoa tự vẽ.
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>Thông tin thêm</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
         {khoi.map((k) => (
           <div key={k.ten}>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{k.ten}</div>
-            <PropertyList>
+            <PropertyList tieuDe={k.ten}>
               {k.o.map((x) => (
                 <Field key={x} label={NHAN_O_SHEET[x] ?? x} value={hienGiaTri(x, o[x])} />
               ))}
             </PropertyList>
           </div>
         ))}
-      </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">
+      </CardContent>
+      <p className="mt-3 text-xs text-muted-foreground">
         Chỉ hiện ô đã điền. Ô để trống không hiện — bấm <b>Sửa</b> để xem và điền đủ danh sách.
       </p>
-    </section>
+    </Card>
   )
 }
