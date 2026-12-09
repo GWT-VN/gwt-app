@@ -10,7 +10,7 @@ import Link from "next/link";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import { TenMo } from "./ads/shared";
 import { Chips, Field } from "./DetailBits";
-import { fmt, platformLabel } from "@/lib/marketing/format";
+import { fmt, fmtO, platformO } from "@/lib/marketing/format";
 import type { IdeaRow } from "@/lib/marketing/supabase-mkt";
 import { Icon } from "@/lib/marketing/icons";
 import Highlights from "./Highlights";
@@ -35,8 +35,8 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
       } },
     { id: "so", ten: "#", kieu: "sap", phai: true, sap: (r) => r.idea_no, nghia: { tang: "Số nhỏ trước", giam: "Số lớn trước" },
       o: (r) => (r.idea_no != null ? `#${r.idea_no}` : null) },
-    { id: "nguon", ten: "Nguồn", kieu: "sap", sap: (r) => platformLabel(r.source_platform), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
-      o: (r) => platformLabel(r.source_platform) },
+    { id: "nguon", ten: "Nguồn", kieu: "sap", sap: (r) => platformO(r.source_platform), nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
+      o: (r) => platformO(r.source_platform) },
     { id: "sp", ten: "SP phù hợp", kieu: "thuong", rongToiDa: 220, chu: (r) => r.gwt_product_fit?.replace(/,/g, ", "),
       o: (r) => r.gwt_product_fit?.replace(/,/g, ", ") || null },
     { id: "transcript", ten: "Transcript", kieu: "thuong",
@@ -44,12 +44,12 @@ export default function IdeasView({ rows, tabRieng = [], coTab = false, quyenTab
     { id: "trang_thai", ten: "Trạng thái", kieu: "sap", sap: (r) => r.status || "idea", nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" },
       o: (r) => <Badge variant="soft" color="warning">{r.status || "idea"}</Badge> },
     { id: "view", ten: "View gốc", kieu: "sap", phai: true, sap: (r) => r.view_count, nghia: { tang: "Ít trước", giam: "Nhiều trước" },
-      o: (r) => fmt(r.view_count) },
+      o: (r) => fmtO(r.view_count) },
   ];
   const cotDs: CotDanhSach<IdeaRow>[] = [
     { id: "y_tuong", ten: "Ý tưởng GWT", rong: "minmax(0,2fr)", dienThoai: "tren", o: yTuong },
     { id: "trang_thai", ten: "Trạng thái", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => r.status || "idea" },
-    { id: "view", ten: "View gốc", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmt(r.view_count) },
+    { id: "view", ten: "View gốc", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmtO(r.view_count) },
   ];
 
   return (

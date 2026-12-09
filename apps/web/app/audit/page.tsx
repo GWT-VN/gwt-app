@@ -35,7 +35,8 @@ function nhanHanhDong(hd: string): string {
 
 function chiTiet(o: Record<string, unknown> | null): string {
   if (!o) return '' // ô trống không "—" (luật bảng Ticket/KH)
-  return Object.entries(o).map(([k, v]) => `${k}=${v ?? '—'}`).join(' · ')
+  // Giá trị null trong chi tiết (vd xoá một trường) ghi rõ "trống" — không "—" (luật ô bảng Ticket/KH).
+  return Object.entries(o).map(([k, v]) => `${k}=${v ?? 'trống'}`).join(' · ')
 }
 
 const COT: CotBang[] = [

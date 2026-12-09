@@ -94,3 +94,19 @@ test('Ý tưởng video: cột "Nguồn" ↔ trường lọc nen_tang — chip �
   render(<DsRoot><IdeasView rows={[idea('a', 'Quay test TDS', 'done')]} /></DsRoot>)
   expect(screen.getByRole('columnheader', { name: /Nguồn là YouTube/i })).toBeTruthy()
 })
+
+test('chỉ ô chính mở Xem nhanh (như Ticket) — bấm ô khác trong dòng không mở; ô trống không "—"', async () => {
+  localStorage.setItem('gwt:xem-nhanh', '1')
+  const user = userEvent.setup()
+  // Panel Xem nhanh vẽ tab Chi tiết (Highlights) → extract đủ trường.
+  const du = (r: AnalysisRow) => ({ ...r, extract: { ...extract, hook: [], hookOnScreen: [], ending: [] } }) as unknown as AnalysisRow
+  const trong = { ...video(4, 'Video không nền tảng', 'A3', 0), platform: null, metrics: null } as unknown as AnalysisRow
+  render(<DsRoot><AnalysesView rows={[...videos, trong].map(du)} /></DsRoot>)
+  const bang = screen.getByRole('table', { name: 'Video đã phân tích' })
+  replace.mockClear()
+  await user.click(within(bang).getAllByText('Kênh mẫu')[0])
+  expect(replace).not.toHaveBeenCalledWith(expect.stringContaining('xem='), expect.anything())
+  await user.click(within(bang).getByRole('button', { name: 'Lọc nước giếng' }))
+  expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=1'), { scroll: false })
+  expect(within(bang).queryByText('—')).toBeNull()
+})

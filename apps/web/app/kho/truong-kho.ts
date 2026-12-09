@@ -39,7 +39,7 @@ export const TRANG_THAI_SO = [
 
 // ---- Chờ duyệt mã /kho/cho-duyet (RPC trả đủ → lọc trong bộ nhớ)
 export const TRUONG_CHO_DUYET: Truong[] = [{ id: 'loai', ten: 'Loại', kieu: 'chon' }]
-export const KHOA_LOC_CHO_DUYET = ['q', 'loai']
+export const KHOA_LOC_CHO_DUYET = ['q', 'loai', 'cot', 'chieu']
 export const TAB_CHO_DUYET = [
   { v: 'tat-ca', ten: 'Tất cả', loc: '' },
   { v: 'nhap', ten: 'Nhập', loc: 'loai=Nhập' },

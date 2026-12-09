@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
 import type { TabView } from '@/app/actions'
-import { KhungChon, OTimKiem, PhanTrang } from '@/bang'
+import { KhungChon, OTimKiem, PhanTrang, type SapXep } from '@/bang'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
 import { useHangTab, type TabCoDinh } from '@/components/HangTab'
 import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
@@ -34,12 +34,13 @@ export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: s
  * Bảng danh sách CHỈ ĐỌC theo khuôn Ticket F bản chốt 27/11 (docs/rework/2026-11-27-khuon-f-huong-dan-agent.md) cho màn mà
  * server đã có sẵn dữ liệu + lọc (Kho đọc DB riêng qua RPC, Nhật ký thao tác): DataViewToolbar (tìm, tab không số, Lọc +
  * Xoá bộ lọc, ⚙) → Table ghim + cột co dãn / ẩn / đổi chỗ (URL), bộ lọc ở NHÃN CỘT, chuột phải dòng → menu → ListView khi
- * khung < 640 → EmptyState → PhanTrang (bộ đếm duy nhất). Không sắp theo cột, không chọn dòng (màn dùng nó chưa có hai
- * thứ đó). Lọc chạy ở SERVER theo tham số URL; ở đây chỉ dựng nút Lọc + chip.
+ * khung < 640 → EmptyState → PhanTrang (bộ đếm duy nhất). Không chọn dòng. Lọc + sắp chạy ở SERVER theo tham số URL
+ * (`cot`/`chieu` như Khách hàng); ở đây chỉ dựng nút Lọc, ⇅ (khi màn truyền `sapXep`) và nhãn cột.
+ * Rỗng / lỗi nguồn vẫn giữ nguyên thanh công cụ (EmptyState dưới thanh, như Khách hàng).
  */
 export function BangDungSan({
   tieuDe, nhan, bang, tabCoDinh, tabRieng, quyenTabChung, viDuTen, khu,
-  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, rong, ghiChu,
+  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, rong, ghiChu, sapXep,
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "mã hàng", "dòng sổ"… */
@@ -67,10 +68,15 @@ export function BangDungSan({
   /** Số dòng mỗi trang của nguồn (cho "1–100 trên N"); mặc định của PhanTrang (50). */
   moiTrang?: number
   nutChinh?: ReactNode
-  /** Câu rỗng riêng (vd lọc mà nguồn dữ liệu chưa làm được). */
-  rong?: { tieuDe: string; moTa?: string }
+  /** Câu rỗng riêng (vd lọc mà nguồn dữ liệu chưa làm được · `kieu: 'loi'` = nguồn lỗi / chưa cấu hình). */
+  rong?: { tieuDe: string; moTa?: ReactNode; kieu?: 'loc' | 'loi' }
   /** Ghi chú của màn, dưới bảng. */
   ghiChu?: ReactNode
+  /**
+   * Thứ tự đang áp (server đã sắp theo `?cot=&chieu=`) → nút ⇅ + menu sắp ở nhãn cột `kieu: 'sap'`. `cot: ''` = thứ tự gốc
+   * của nguồn (chưa chọn). Bỏ trống = nguồn không sắp được (RPC phân trang thứ tự cố định) → không có ⇅.
+   */
+  sapXep?: SapXep
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -119,6 +125,17 @@ export function BangDungSan({
     const gt = ghiDieuKien(d, truong.find((x) => x.id === id)!.kieu)
     if (gt == null) tiep.delete(id)
     else tiep.set(id, gt)
+    diTiep(tiep)
+  }
+  function doiSapXep(s: { cot: string; tang: boolean } | null) {
+    const tiep = new URLSearchParams(params.toString())
+    if (s) {
+      tiep.set('cot', s.cot)
+      tiep.set('chieu', s.tang ? 'asc' : 'desc')
+    } else {
+      tiep.delete('cot')
+      tiep.delete('chieu')
+    }
     diTiep(tiep)
   }
   // "Xoá bộ lọc": bỏ mọi điều kiện trường; giữ từ khoá (ô tìm có nút xoá riêng), cột, kho — như ticket F.
@@ -201,6 +218,8 @@ export function BangDungSan({
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
               onDoiChoCot={cotBang.doiCho}
+              sapXep={sapXep?.cot ? sapXep : undefined}
+              onSapXep={sapXep ? doiSapXep : undefined}
             />
           }
         />
@@ -235,6 +254,11 @@ export function BangDungSan({
                             menuCot={cotBang.menuCot(c.id)}
                             moLoc={t ? moLocCot(t, dk, truong, moLocTruong) : undefined}
                             coDan={{ rong: cotBang.doRong[c.id], onDoi: (px) => cotBang.coDan(c.id, px) }}
+                            sap={c.kieu === 'sap' && sapXep ? {
+                              chieu: sapXep.cot === c.id ? (sapXep.tang ? 'tang' : 'giam') : null,
+                              macDinh: sapXep.macDinh,
+                              onDoi: (chieu) => doiSapXep(chieu ? { cot: c.id, tang: chieu === 'tang' } : null),
+                            } : undefined}
                           />
                         )
                       })}
@@ -275,7 +299,7 @@ export function BangDungSan({
       {!dong.length && (
         <EmptyState
           size="sm"
-          kieu={rong || dangLoc ? 'loc' : 'that'}
+          kieu={rong?.kieu ?? (rong || dangLoc ? 'loc' : 'that')}
           tieuDe={rong?.tieuDe ?? (dangLoc ? `Không có ${nhan} nào khớp bộ lọc` : `Chưa có ${nhan} nào`)}
           moTa={rong?.moTa ?? (dangLoc ? 'Đổi hoặc bỏ bớt điều kiện lọc để xem thêm.' : undefined)}
         />

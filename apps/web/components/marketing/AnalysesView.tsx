@@ -9,7 +9,7 @@ import Link from "next/link";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import { TenMo } from "./ads/shared";
 import { CatBadge, Chips, Field, MetricGrid } from "./DetailBits";
-import { cat5a, fmt, headlineMetric, platformLabel } from "@/lib/marketing/format";
+import { cat5a, fmtO, headlineMetric, platformO } from "@/lib/marketing/format";
 import type { AnalysisRow } from "@/lib/marketing/supabase-mkt";
 import { Icon } from "@/lib/marketing/icons";
 import Highlights from "./Highlights";
@@ -31,8 +31,8 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
       o: (r, mo) => <TenMo onOpen={mo}>{ten(r)}</TenMo> },
     { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,
       nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || null },
-    { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformLabel(r.platform),
-      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformLabel(r.platform) },
+    { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformO(r.platform),
+      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformO(r.platform) },
     { id: "tuyen", ten: "Tuyến", kieu: "sap", sap: (r) => cat5a(r.content_category),
       nghia: { tang: "A1 trước", giam: "A5 trước" }, o: (r) => <CatBadge cat={cat5a(r.content_category)} /> },
     { id: "hook", ten: "Hook", kieu: "thuong", rongToiDa: 220, chu: (r) => r.hook_type, o: (r) => r.hook_type || null },
@@ -43,12 +43,12 @@ export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyen
         ? <Badge variant="soft" color="success">Viral</Badge>
         : <Badge variant="soft" color="secondary">Chưa</Badge>) },
     { id: "chi_so", ten: "Chỉ số", kieu: "sap", phai: true, sap: (r) => headlineMetric(r.metrics),
-      nghia: { tang: "Nhỏ trước", giam: "Lớn trước" }, o: (r) => fmt(headlineMetric(r.metrics)) },
+      nghia: { tang: "Nhỏ trước", giam: "Lớn trước" }, o: (r) => fmtO(headlineMetric(r.metrics)) },
   ];
   const cotDs: CotDanhSach<AnalysisRow>[] = [
     { id: "video", ten: "Video", rong: "minmax(0,2fr)", dienThoai: "tren", o: ten },
     { id: "kenh", ten: "Kênh", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => r.channel_name || null },
-    { id: "chi_so", ten: "Chỉ số", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmt(headlineMetric(r.metrics)) },
+    { id: "chi_so", ten: "Chỉ số", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmtO(headlineMetric(r.metrics)) },
   ];
 
   return (

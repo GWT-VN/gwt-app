@@ -153,3 +153,38 @@ test('bấm ô chính → panel Xem nhanh (khuôn 08/12 A3): link thường mở
   expect(within(the).getByText('Cột Y')).toBeTruthy()
   expect(within(the).queryByText('Cột X')).toBeNull()
 })
+
+test('⇅ chỉ hiện khi màn truyền `sapXep` (nguồn sắp được); chọn thứ tự → URL `cot`/`chieu`, bỏ trang', async () => {
+  const user = userEvent.setup()
+  const cot = [
+    { id: 'x', ten: 'Cột X', kieu: 'sap' as const, khoa: true, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+    { id: 'y', ten: 'Cột Y', kieu: 'thuong' as const },
+  ]
+  const ve = (sapXep?: { cot: string; tang: boolean; macDinh: boolean }) => (
+    <DsRoot><CauHinhBangDs>
+      <BangDungSan tieuDe="Chờ duyệt mã" nhan="dòng" bang="kho_cho_duyet_tab" tabCoDinh={TAB_CHO_DUYET} tabRieng={[]} quyenTabChung={false}
+        viDuTen="VD" khu="Kho" truong={[]} cot={cot} dienThoai={{ tren: 'x' }} dong={[{ khoa: 'a', o: { x: 'A' } }]} tong={1} sapXep={sapXep} />
+    </CauHinhBangDs></DsRoot>
+  )
+  duongDan.v = '/kho/cho-duyet'
+  const { rerender } = render(ve())
+  expect(screen.queryByRole('button', { name: 'Sắp xếp' })).toBeNull()
+  rerender(ve({ cot: '', tang: true, macDinh: true }))
+  await user.click(screen.getByRole('button', { name: 'Sắp xếp' }))
+  await user.click(await screen.findByText('Tên từ Z đến A'))
+  expect(push).toHaveBeenLastCalledWith('/kho/cho-duyet?kho=HCM&cot=x&chieu=desc', { scroll: false })
+})
+
+test('nguồn lỗi / chưa cấu hình → EmptyState lỗi DƯỚI thanh công cụ (thanh vẫn đứng)', () => {
+  duongDan.v = '/kho/lich-su-sua'
+  render(
+    <DsRoot><CauHinhBangDs>
+      <BangDungSan tieuDe="Lịch sử sửa" nhan="lần sửa" bang="kho_lich_su_tab" tabCoDinh={TAB_LICH_SU} tabRieng={[]} quyenTabChung={false}
+        viDuTen="VD" khu="Kho" truong={TRUONG_LICH_SU as never} cot={[{ id: 'x', ten: 'Cột X', kieu: 'thuong', khoa: true }]}
+        dienThoai={{ tren: 'x' }} dong={[]} tong={0} rong={{ kieu: 'loi', tieuDe: 'Kho chưa được cấu hình kết nối' }} />
+    </CauHinhBangDs></DsRoot>,
+  )
+  expect(screen.getByRole('heading', { name: 'Lịch sử sửa' }).closest('[data-slot="data-view-toolbar"]')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cài đặt hiển thị' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Kho chưa được cấu hình kết nối' })).toBeTruthy()
+})

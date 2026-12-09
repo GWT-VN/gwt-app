@@ -147,7 +147,8 @@ export default function AdsResultsView({ weeks, tabRieng = [], coTab = false, qu
     { id: "nhom", ten: "Nhóm SP", kieu: "loc", anMacDinh: true, o: (r) => r.group.group.label },
     { id: "ngay_len", ten: "Ngày lên", kieu: "sap", anMacDinh: true, sap: (r) => ngayLen(r.camp.startDate),
       nghia: { tang: "Lên sớm trước", giam: "Lên muộn trước" }, o: (r) => r.camp.startDate },
-    { id: "budget", ten: "Budget/ngày", kieu: "thuong", phai: true, anMacDinh: true, o: (r) => r.camp.budgetDaily || null },
+    // Dữ liệu chép từ Sheet ghi "—" = chưa đặt budget → ô trống (luật ô bảng Ticket/KH: không "—").
+    { id: "budget", ten: "Budget/ngày", kieu: "thuong", phai: true, anMacDinh: true, o: (r) => (r.camp.budgetDaily && r.camp.budgetDaily !== "—" ? r.camp.budgetDaily : null) },
     { id: "ghi_chu", ten: "Ghi chú", kieu: "thuong", anMacDinh: true, rongToiDa: 260, chu: (r) => r.camp.note, o: (r) => r.camp.note || null },
   ];
   const cotDs: CotDanhSach<DongCamp>[] = [

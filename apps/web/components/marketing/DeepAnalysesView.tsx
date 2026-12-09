@@ -10,7 +10,7 @@ import Link from "next/link";
 import { BangMkt, type CotMkt } from "./BangMkt";
 import { TenMo } from "./ads/shared";
 import { CatBadge, Field } from "./DetailBits";
-import { cat5a, platformLabel } from "@/lib/marketing/format";
+import { cat5a, platformO } from "@/lib/marketing/format";
 import type { DeepRow } from "@/lib/marketing/supabase-mkt";
 
 const ten = (r: DeepRow) => r.video_title || "(chưa đặt tiêu đề)";
@@ -28,8 +28,8 @@ export default function DeepAnalysesView({ rows, tabRieng = [], coTab = false, q
       o: (r, mo) => <TenMo onOpen={mo}>{ten(r)}</TenMo> },
     { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,
       nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || null },
-    { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformLabel(r.platform),
-      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformLabel(r.platform) },
+    { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformO(r.platform),
+      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformO(r.platform) },
     { id: "tuyen", ten: "Tuyến", kieu: "sap", sap: (r) => cat5a(r.content_category),
       nghia: { tang: "A1 trước", giam: "A5 trước" }, o: (r) => <CatBadge cat={cat5a(r.content_category)} /> },
     { id: "loi_khuyen", ten: "Lời khuyên", kieu: "sap", sap: (r) => r.useful_advice?.length || null,

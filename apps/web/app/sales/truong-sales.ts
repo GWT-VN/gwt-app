@@ -36,8 +36,8 @@ export const TAB_KHACH_SALES = [
   { v: 'trung-sdt', ten: 'Trùng SĐT', loc: 'trung_sdt=1&cot=phone&chieu=asc', nguy: true },
 ]
 
-/** Bảng giá niêm yết: chỉ tìm (màn cũ không có bộ lọc khác). */
-export const KHOA_LOC_GIA = ['q', 'cot', 'chieu']
+/** Bảng giá niêm yết: tìm + lọc Thuế (`thue`). */
+export const KHOA_LOC_GIA = ['q', 'thue', 'cot', 'chieu']
 export const TAB_GIA = [{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]
 
 /** Chương trình khuyến mãi. `ngay` = thời gian chạy (giao nhau hai khoảng), thay `ngtu`/`ngden`. */

@@ -69,7 +69,7 @@ export default function HookLibraryView({ rows, tabRieng = [], coTab = false, qu
                 <span style={{ width: 15, height: 15, flex: "none" }}><Icon.link /></span>
                 {current.source_channel || "Mở video gốc"}
               </a>
-            ) : (current.source_channel || "—")}
+            ) : current.source_channel}
             {current.added_by && (
               <div style={{ marginTop: 6, fontSize: ".78rem", color: "var(--ink-3)" }}>
                 Thêm bởi {current.added_by}

@@ -3,7 +3,7 @@
 // Bảng dữ liệu Wiki › Marketing (Phân tích video · Kho hook · Ý tưởng) theo khuôn Ticket F
 // (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md; mẫu components/BangKhach.tsx). Khác Khách hàng: dữ liệu đã nạp đủ
 // (≤ 500 dòng, REST riêng lib/marketing) → tìm / lọc / sắp chạy TRONG BỘ NHỚ theo URL (`apLoc`), không phân trang, không chọn
-// hàng loạt. Bấm tên / dòng = panel Xem nhanh chuẩn (thuộc tính theo cột + tab Chi tiết của màn `chiTiet`). Khuôn F bản chốt 27/11: không số trên tab, lọc hiện ở nhãn
+// hàng loạt. Bấm tên (ô chính, như Ticket) = panel Xem nhanh chuẩn (thuộc tính theo cột + tab Chi tiết của màn `chiTiet`). Khuôn F bản chốt 27/11: không số trên tab, lọc hiện ở nhãn
 // cột (`moLocCot`), bộ đếm duy nhất = PhanTrang, chuột phải dòng → Mở chi tiết · Xem nhanh · Sao chép mã · Sao chép đường dẫn.
 import { useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -18,7 +18,7 @@ import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-l
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ListView, type CotDanhSach } from '@/components/ui/list-view'
+import { cotChinhDs, ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { ThemCot } from '@/components/ui/them-cot'
@@ -119,11 +119,14 @@ export function BangMkt<T>({
   const boCuc = useBoCuc()
   const rongDu = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
   const laBang = boCuc.laBang && rongDu
-  // Bấm dòng / tên → panel Xem nhanh chuẩn (khuôn 08/12 A3) thay ngăn Sheet riêng; trang đầy đủ qua ⤢.
+  // Bấm tên (ô chính) → panel Xem nhanh chuẩn (khuôn 08/12 A3) thay ngăn Sheet riêng; trang đầy đủ qua ⤢.
   const xn = useXemNhanh(shown, khoa)
   const chinh = cot.find((c) => c.chinh) ?? cot[0]
   const tenNhan = nhan.charAt(0).toLocaleUpperCase('vi') + nhan.slice(1)
   const onMo = (r: T) => xn.mo(khoa(r))
+  // ListView chỉ mở khi bấm TÊN (`moKhi="ten"` như Ticket) → cột chính của dạng danh sách bọc NutMoTen (data-slot list-view-ten).
+  const idTenDs = cotChinhDs(cotDs)
+  const cotDsMo = cotDs.map((c) => (c.id === idTenDs ? { ...c, o: (r: T) => <NutMoTen>{c.o(r)}</NutMoTen> } : c))
 
   function doiUrl(thayDoi: Record<string, string | null>) {
     const tiep = new URLSearchParams(params.toString())
@@ -220,7 +223,7 @@ export function BangMkt<T>({
         />
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
-            shown.length > 0 && <ListView tron={boCuc.dangXem === 'tron'} aria-label={tieuDe} cot={cotDs} dong={shown} khoa={khoa} onMo={onMo} dangMo={xn.xem} menuDong={menuDong} />
+            shown.length > 0 && <ListView tron={boCuc.dangXem === 'tron'} aria-label={tieuDe} cot={cotDsMo} dong={shown} khoa={khoa} onMo={onMo} dangMo={xn.xem} moKhi="ten" menuDong={menuDong} />
           ) : (
             <TableWrap luoi={boCuc.luoi} tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
@@ -249,13 +252,8 @@ export function BangMkt<T>({
                   </TableHeader>
                   <TableBody>
                     {shown.map((r) => (
-                      <TableRow
-                        key={khoa(r)}
-                        className="cursor-pointer"
-                        onClick={() => onMo(r)}
-                        menu={menuDong(r)}
-                        tenMenu={`Thao tác ${ma?.(r) ?? khoa(r)}`}
-                      >
+                      // Chỉ ô chính mở panel (nút tên `TenMo` trong `o`) — dòng không bấm được, như Ticket / Khách hàng.
+                      <TableRow key={khoa(r)} menu={menuDong(r)} tenMenu={`Thao tác ${ma?.(r) ?? khoa(r)}`}>
                         {cotBang.hien.map((c, i) => {
                           const d = theoId.get(c.id)!
                           return (

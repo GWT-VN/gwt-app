@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import type { TabView } from '@/app/actions'
 import type { SapXep } from '@/bang'
 import { Badge } from '@/components/ui/badge'
-import type { CotDanhSach } from '@/components/ui/list-view'
+import type { TruongLoc } from '@/components/ui/bo-loc-truong'
+import { NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { BangF } from '../_bang-f'
 import { fmtVnd } from '../_ui'
@@ -28,7 +29,8 @@ function Thue({ x }: { x: DongGia }) {
 }
 
 const COT_DS: CotDanhSach<DongGia>[] = [
-  { id: 'ten', ten: 'Sản phẩm', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (x) => <span className="min-w-0 truncate font-medium">{x.ten}</span> },
+  // ListView `moKhi="ten"` (vỏ BangF) chỉ mở khi bấm NutMoTen — span trần thì bấm tên không mở gì (như BangKhach).
+  { id: 'ten', ten: 'Sản phẩm', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (x) => <NutMoTen ten={x.ten} /> },
   { id: 'gia', ten: 'Giá', rong: 'minmax(0,1fr)', phai: true, dienThoai: 'trenPhai', o: (x) => fmtVnd(x.gia_vat) },
   { id: 'ma', ten: 'Mã', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (x) => x.ma },
   { id: 'thue', ten: 'Thuế', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (x) => <Thue x={x} /> },
@@ -41,6 +43,8 @@ export function BangGia(p: {
   trang: number
   soTrang: number
   sapXep: SapXep
+  /** Lọc ▸ trường (đã kèm giá trị) — server lọc theo cùng tham số URL. */
+  truong?: TruongLoc[]
   tabRieng: TabView[]
   quyenTabChung: boolean
   lienKet: ReactNode

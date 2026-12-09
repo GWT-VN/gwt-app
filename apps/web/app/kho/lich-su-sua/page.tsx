@@ -9,7 +9,7 @@ import { mauLoai } from '@/lib/kho/nhan'
 import { HANH_DONG_SUA, NGUON_SUA, moTaDoi, nhanHanhDong, nhanNguon } from '@/lib/kho/sua'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { chanKho } from '../_gac'
-import { GhiChuKho, KhungBangKho, KhungKho, LinkMa, LinkTin, LoiKho, NutDauKho, ngayVN, thu } from '../_ui'
+import { GhiChuKho, KhungBangKho, LinkMa, LinkTin, NutDauKho, ngayVN, rongLoiKho, thu } from '../_ui'
 import { motGiaTri, TAB_LICH_SU, TRUONG_LICH_SU } from '../truong-kho'
 
 export const metadata = { title: 'Lịch sử sửa · GWT Kho' }
@@ -36,7 +36,6 @@ const KHONG_HO_TRO = {
 export default async function KhoLichSuSuaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await chanKho()
   const sp = await searchParams
-  if (!daCauHinhKho()) return <KhungKho tieuDe="Lịch sử sửa"><LoiKho /></KhungKho>
   const trang = Math.max(1, Number(sp.trang) || 1)
   const dk = docTatCa(sp, TRUONG_LICH_SU)
   // RPC wh_app_lich_su_sua lọc ở DB, mỗi trường MỘT giá trị (truong-kho `motGiaTri`).
@@ -44,15 +43,16 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
   const hd = motGiaTri(dk.find((d) => d.truong === 'hd'), HANH_DONG_SUA.map((x) => x.giaTri))
   const khongLoc = nguon === 'nhieu' || hd === 'nhieu'
   const gt = (x: typeof nguon) => (typeof x === 'object' ? x.gt : undefined)
+  // Chưa cấu hình / lỗi đọc: vẫn dựng bảng (thanh công cụ đứng) với câu rỗng báo lỗi — không đổi sang khung khác.
   const [r, tabRieng, quyen] = await Promise.all([
-    khongLoc || nguon === 'rong' || hd === 'rong'
+    !daCauHinhKho() ? ({ ok: false, loi: '' } as const)
+    : khongLoc || nguon === 'rong' || hd === 'rong'
       ? ({ ok: true, v: { tong: 0, dong: [] } } as const)
       : thu(() => kho().lichSuSua({ nguon: gt(nguon), hanhDong: gt(hd), trang })),
     listTabView('kho_lich_su_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
   ])
-  if (!r.ok) return <KhungKho tieuDe="Lịch sử sửa"><LoiKho loi={r.loi} /></KhungKho>
-  const { tong, dong } = r.v
+  const { tong, dong } = r.ok ? r.v : { tong: 0, dong: [] }
 
   return (
     <KhungBangKho>
@@ -75,7 +75,7 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
           soTrang={Math.max(1, Math.ceil(tong / MOI_TRANG))}
           moiTrang={MOI_TRANG}
           nutChinh={<NutDauKho />}
-          rong={khongLoc ? KHONG_HO_TRO : undefined}
+          rong={!r.ok ? rongLoiKho(r.loi) : khongLoc ? KHONG_HO_TRO : undefined}
           dong={dong.map((d) => {
             const doi = moTaDoi(d.truoc, d.sau)
             return {
@@ -84,7 +84,8 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
               o: {
                 luc: <span className="text-muted-foreground">{ngayVN(d.luc)}</span>,
                 hanh_dong: <Badge variant="soft" color={MAU_HANH_DONG[d.hanh_dong] ?? 'secondary'}>{nhanHanhDong(d.hanh_dong)}</Badge>,
-                nguon: nhanNguon(d.nguon),
+                // Ô trống không "—" (luật bảng Ticket/KH): `nhanNguon(null)` trả "—" (lib/kho/sua.ts — chưa sửa ở gốc).
+                nguon: d.nguon ? nhanNguon(d.nguon) : null,
                 nguoi: <span title={d.nguoi ?? ''}>{(d.nguoi ?? '').split('@')[0]}</span>,
                 dong: (
                   <>
