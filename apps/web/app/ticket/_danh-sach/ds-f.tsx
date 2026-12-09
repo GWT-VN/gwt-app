@@ -6,6 +6,7 @@
 // Dữ liệu: server (page.tsx → searchTickets) đã lọc theo tab + trường + tìm, sắp, cắt trang; số tab đếm ở DB.
 // Sửa tại chỗ (Xem nhanh, kéo thẻ, hàng loạt) CHƯA nối mutation — chỉ đổi state trên màn (bước 4 của kế hoạch).
 import { useCheDoXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { ghiDsVuaMo } from '@/components/khung/DuongVe'
 import { Suspense, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -581,7 +582,12 @@ export function TicketF({
   const router = useRouter()
   // Công tắc Xem nhanh (CEO 08/12, chung mọi bảng — use-xem-nhanh): tắt (mặc định) → bấm ticket sang trang chi tiết; bật → panel.
   const [cheDo, datCheDo] = useCheDoXemNhanh()
-  const bam = (ma: string) => (cheDo ? mo(ma) : router.push(duongDan(ma)))
+  // Tắt: ghi các ticket đang hiện làm "danh sách vừa mở" (cột bên lề trang chi tiết ticket — như bảng khách).
+  const bam = (ma: string) => {
+    if (cheDo) return mo(ma)
+    ghiDsVuaMo(nguon.map((x) => ({ href: duongDan(x.ticket_code), ten: [x.ticket_code, tenKhach(x)].filter(Boolean).join(' · ') })))
+    router.push(duongDan(ma))
+  }
   const tabXem: TabXem = tabTam ?? TAB_XEM.find((x) => x === sp.get('xem_tab')) ?? 'tong'
   const doiTab = (v: TabXem) => {
     setTabTam(v)

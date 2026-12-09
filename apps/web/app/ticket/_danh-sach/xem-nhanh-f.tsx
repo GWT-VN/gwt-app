@@ -490,9 +490,8 @@ export function theXemNhanhF({
         },
       ],
     },
-    // ⤢ Mở toàn trang = HỒ SƠ KHÁCH, ticket này mở sẵn tới lần lỗi (CEO 27/11 "view full ở đây là coi như view full một KH
-    // luôn"). Ticket chưa gắn khách → trang chi tiết ticket như cũ.
-    moTrang: t.customer_id ? duongHoSoKhach(t.customer_id, t.ticket_code) : chiTiet,
+    // ⤢ Mở toàn trang = TRANG CHI TIẾT ticket (CEO 09/12 "cho vào trang chi tiết của ticket" — thay hồ sơ khách của 27/11).
+    moTrang: chiTiet,
     // Bỏ khối "Việc đã gắn" + nút "Gắn việc" ở thẻ (CEO 08/12 gạch) — việc sẽ nối qua Phụ trách / Kỹ thuật (chờ chốt).
   }
 }

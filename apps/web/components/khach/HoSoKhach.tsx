@@ -17,7 +17,7 @@
  */
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, Briefcase, Info, PencilSimple, DotsThree, LinkSimple, MapPin, Buildings, Copy, Globe, ListDashes, Phone, Plus, EnvelopeSimple, Receipt, Ticket as TicketIcon, UserCircle } from '@phosphor-icons/react/ssr'
+import { ArrowSquareOut, Briefcase, Info, PencilSimple, DotsThree, LinkSimple, MapPin, Buildings, Copy, Globe, Phone, Plus, EnvelopeSimple, Receipt, Ticket as TicketIcon, UserCircle } from '@phosphor-icons/react/ssr'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
@@ -32,10 +32,10 @@ import { ThuocTinhMay, useThaoTacMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
 import { TooltipNhanh } from '@/components/ui/tooltip'
-import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
-import { DsVuaMo, DuongVe, MaBanGhi, MucGiua, useSoDsVuaMo } from '@/components/khung/DuongVe'
+import { DuongVe, MaBanGhi, MucGiua } from '@/components/khung/DuongVe'
+import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
 import { Card } from '@/components/ui/card'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -394,51 +394,13 @@ export function HoSoKhach({
   const [moSua, setMoSua] = useState(false)
   const theSua = useTheSuaKhach({ mo: moSua, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo })
   const duongDanKhach = () => `${location.origin}/khach/${khach.id}`
-  const soDs = useSoDsVuaMo()
-  // Cột danh sách khách: nhớ lựa chọn bật/tắt (localStorage); chưa chọn → bật khi màn đủ rộng cho lề (≥ 1680).
-  const [hienDs, setHienDs] = useState(false)
-  useEffect(() => {
-    let v: string | null = null
-    try { v = localStorage.getItem('gwt:hien-ds-khach') } catch {}
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc lựa chọn sau hydrate (server không biết localStorage)
-    setHienDs(v ? v === '1' : typeof matchMedia === 'function' && matchMedia('(min-width: 1680px)').matches)
-  }, [])
-  const doiHienDs = (v: boolean) => {
-    setHienDs(v)
-    try { localStorage.setItem('gwt:hien-ds-khach', v ? '1' : '0') } catch {}
-  }
   return (
-    <>
-      {/* Thanh trên của trang (CEO 02/12, tham chiếu ChatGPT "các action ở trên góc trái phải"): rộng hết vùng nội dung, dính
-          đỉnh khi cuộn. Trái = đường dẫn (chip), phải = thao tác. Đệm ĐỀU 11 bốn phía (CEO 02/12 "đều spacing trái và bên
-          trên") + hàng cao 28 → cao 50 → tâm 9 (đỉnh tấm nội dung 8 + viền 1) + 25 = 34 = tâm tiêu đề khu "CSKH" của panel
-          trái (luật căn hàng ngang). */}
-      <div
-        data-slot="thanh-tren"
-        className="sticky top-0 z-10 flex items-center justify-between gap-3 border-none border-current bg-(--nen-mat) p-2.75"
-      >
-        {/* Chỉ viên "← Khách hàng"; mã KH lên trên tiêu đề (CEO 02/12). */}
-        <div className="flex min-w-0 items-center gap-2 border-none border-current">
-          <DuongVe macDinh={{ nhan: 'Khách hàng', href: '/khach-hang' }} />
-          {/* Bật / tắt cột danh sách khách bên lề (CEO 02/12 "bật tắt được"). */}
-          {/* Màn đủ rộng: nút thu gọn nằm ở dòng đầu cột danh sách; chỉ màn hẹp (cột không vừa lề) mới về đây (CEO 02/12). */}
-          {soDs > 1 && (
-            <TooltipNhanh content={hienDs ? 'Ẩn danh sách khách' : 'Hiện danh sách khách'}>
-              <Button
-                variant="chip"
-                size="icon-sm"
-                aria-label="Danh sách khách"
-                aria-pressed={hienDs}
-                onClick={() => doiHienDs(!hienDs)}
-                className="min-[1680px]:hidden"
-              >
-                <ListDashes aria-hidden="true" />
-              </Button>
-            </TooltipNhanh>
-          )}
-        </div>
-        {/* Nút tròn viền (outline pill) như các nút góc phải của tham chiếu ChatGPT, cách nhau 8. */}
-        <div className="flex items-center gap-2 border-none border-current">
+    // Khung trang chi tiết dùng chung (thanh trên + cột danh sách vừa mở + cột nội dung) — trang ticket cũng dùng (CEO 09/12).
+    <KhungTrangChiTiet
+      ve={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+      nhanDs="khách"
+      thaoTac={
+        <>
           <TooltipNhanh content="Sao chép đường dẫn">
             <Button variant="chip" size="icon-sm" aria-label="Sao chép đường dẫn" onClick={() => void saoChep(duongDanKhach())}>
               <LinkSimple aria-hidden="true" />
@@ -471,29 +433,9 @@ export function HoSoKhach({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </div>
-    {/* Container nội dung (CEO 02/12 "container cho content"): cột giữa rộng tối đa 896 (max-w-4xl), đệm ngang 32 → chữ rộng 832, như trang tài liệu
-        thay vì giãn hết 1584 của trang danh sách. Đỉnh 24 (thanh trên đã chiếm phần đầu). */}
-    {/* CEO 02/12 (tham chiếu danh sách tab Claude Docs): cột nhỏ liệt kê khách của danh sách vừa mở, nằm ở LỀ TRÁI của
-        cột nội dung — nội dung vẫn căn giữa, cột bám theo nó: mép phải cột cách mép chữ nội dung 48 (50% − 416 − 48 − 208 =
-        50% − 672), đỉnh ngang đỉnh nội dung (pt-12). Màn hẹp không đủ lề → cột đè lên nội dung, nền mặt trang che. */}
-    <div className="relative border-none border-current">
-    {/* ≥ 1680 cột luôn có (dòng đầu thu gọn / mở rộng); hẹp hơn chỉ hiện khi bật bằng nút ở thanh trên. */}
-    <div
-      className={cn(
-        'absolute inset-y-0 left-[max(11px,round(down,calc(50%-672px),1px))] z-[5] w-52 border-none border-current pt-11', // tâm dòng đầu (nút 28) = tâm hàng mã KH (cao 20, đỉnh 48): 44 + 14 = 48 + 10
-        !hienDs && 'hidden min-[1680px]:block',
-      )}
+        </>
+      }
     >
-      <DsVuaMo
-        tieuDe="Khách hàng"
-        mo={hienDs}
-        onDoi={doiHienDs}
-        className="sticky top-15.5 max-h-[calc(100dvh-80px)] bg-(--nen-mat)"
-      />
-    </div>
-    <TrangDuLieu className="max-w-4xl px-8 pt-12">
       {/* Mã KH nằm trên tên khách (CEO 02/12), vẫn là viên mở menu chuyển khách cùng danh sách. Mã → tên cách 12, tên → hàng
           chip cách 16 (CEO 02/12): hàng mã bỏ cao tối thiểu 32 của PageHeader (chỉ trang này) để đo chữ-tới-chữ. */}
       <div className="contents [&_[data-slot=page-header-top]]:min-h-0">
@@ -571,9 +513,7 @@ export function HoSoKhach({
         </div>
         </XemNhanh>
       </Tabs>
-    </TrangDuLieu>
-    </div>
-    </>
+    </KhungTrangChiTiet>
   )
 }
 

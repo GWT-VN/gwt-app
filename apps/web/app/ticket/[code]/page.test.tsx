@@ -37,6 +37,8 @@ vi.mock('@/app/ticket/loi-actions', () => ({
         mo_ta: 'Khách báo lại (MD)', huong_xu_ly: null, huong_xu_ly_nguon: null, trang_thai: 'cho_xu_ly', nguon: 'app', created_at: '2026-11-25T02:00:00Z' }]
     : [],
   danhMucLoi: async () => [],
+  dongMayTheoTickets: async () => ({}),
+  mayCuaCacKhach: async () => ({}),
 }))
 vi.mock('@/app/ticket/lan-loi-md-actions', () => ({
   listLanLoiMd: async () => lanMdThay.v?.map((l) => ({ id: `r${l.report_no}`, serial: 'TEST-001', issue_code: 'E3', issue_name: 'Lỗi E3',
@@ -187,17 +189,20 @@ describe('Chi tiết ticket khi CSKH_NGUON=md', () => {
   })
 })
 
-describe('/ticket/[mã] → trang KH (CEO 30/11 "quy về 1 trang KH")', () => {
+describe('/ticket/[mã] = trang chi tiết ticket (CEO 09/12 "vào trang chi tiết của ticket thay vì sideview", dựng theo panel)', () => {
   const vao = (sp: Record<string, string> = {}) => TicketPage({ params: Promise.resolve({ code: ticket.ticket_code }), searchParams: Promise.resolve(sp) })
-  it('ticket có khách + quyền xem khách → chuyển /khach/<id>?tab=ticket&ticket=<mã>', async () => {
-    await expect(vao()).rejects.toThrow(`REDIRECT /khach/khach-mau?tab=ticket&ticket=${ticket.ticket_code}`)
+  const trang = async (sp: Record<string, string> = {}) => ((await vao(sp)).props as { children: { props: Record<string, unknown> } }).children.props
+  it('ticket CÓ khách → không chuyển sang trang khách; trang ticket nhận đúng ticket + tab mở sẵn + quyền sửa', async () => {
+    const p = await trang({ xem_tab: 'vt' })
+    expect(p).toMatchObject({ t: { ticket_code: ticket.ticket_code, customer_id: 'khach-mau' }, quyenSua: true, tabDau: 'vt' })
   })
-  it('không có quyền xem khách → chi tiết đứng riêng như trước', async () => {
-    quyen.xemKhach = false
+  it('có quyền chi phí → tab Vật tư ghi được (đọc vật tư + danh mục); không quyền → không đọc', async () => {
+    expect((await trang()).vatTu).toEqual({ items: [], catalog: [] })
+    quyen.chiPhi = false
     try {
-      await expect(vao()).resolves.toBeTruthy() // không ném REDIRECT; thân = ChiTietTicket (test trên)
+      expect((await trang()).vatTu).toBeNull()
     } finally {
-      quyen.xemKhach = true
+      quyen.chiPhi = true
     }
   })
 })

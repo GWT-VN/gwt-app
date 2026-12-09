@@ -171,7 +171,7 @@ export function VatTuThat({ t }: { t: Ticket }) {
   const kq = useDoc(t.ticket_code, () => listTicketItems(t.ticket_code))
   const nut = (
     <Button variant="outline" size="sm" asChild>
-      <Link href={`/ticket/${encodeURIComponent(t.ticket_code)}`} prefetch={false}>
+      <Link href={`/ticket/${encodeURIComponent(t.ticket_code)}?xem_tab=vt`} prefetch={false}>
         <ArrowSquareOut aria-hidden="true" />
         Ghi vật tư ở trang chi tiết
       </Link>

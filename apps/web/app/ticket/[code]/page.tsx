@@ -1,31 +1,64 @@
-import { notFound, redirect } from 'next/navigation'
-import { getTicket } from '@/app/actions'
+import { notFound } from 'next/navigation'
+import { getTicket, listCatalogItems, listTicketItems } from '@/app/actions'
+import { danhMucLoi, dongMayTheoTickets, mayCuaCacKhach, type MayKhach } from '@/app/ticket/loi-actions'
+import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { listStaff } from '@/lib/nen-tang/nhan-su'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { canhBaoTuQuery } from '@/lib/loi/canhBao'
-import { duongHoSoKhach } from '@/lib/khach/duong'
-import { ChiTietTicket } from '@/components/ticket/ChiTietTicket'
+import { docAnToan, kemDongMayAnToan } from '@/lib/loi/anToan'
 import { ManV2 } from '@/components/khung/ManV2'
-import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { TrangTicket } from './trang-ticket'
 
 /**
- * /ticket/[mã]: ticket có khách (và người xem có quyền xem khách) → trang KH, tab Ticket, ticket mở sẵn — CEO 30/11 "quy về
- * 1 trang KH có đầy đủ các tab liên quan". Mọi link /ticket/[mã] cũ (bảng, Xem nhanh, nhóm lỗi, lịch KT…) đi qua đây.
- * Ticket chưa gắn khách / không có quyền xem khách → chi tiết đứng riêng như trước.
+ * /ticket/[mã] = TRANG CHI TIẾT ticket (CEO 09/12 "bấm ticket thì vào trang chi tiết của ticket luôn thay vì sideview" — chọn
+ * "dựng theo panel"): cùng nội dung panel Xem nhanh ticket, khung trang chi tiết như trang khách. Mọi link /ticket/[mã] (bảng
+ * ticket khi công tắc Xem nhanh tắt, ⤢ của panel, nhóm lỗi, tìm, lịch KT, sau khi tạo ticket…) vào đây. Panel chỉ còn khi
+ * đang ở trang khách bấm ticket. (Thay cho chuyển sang trang khách ?tab=ticket của CEO 30/11; `ChiTietTicket` cũ không còn route.)
  */
-export default async function TicketPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ canhBao?: string | string[] }> }) {
+export default async function TicketPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>
+  searchParams: Promise<{ xem_tab?: string | string[]; canhBao?: string | string[] }>
+}) {
   const { code } = await params
   const sp = await searchParams
-  const canhBao = canhBaoTuQuery(sp.canhBao)
   const ma = decodeURIComponent(code)
-  // ponytail: getTicket gọi 2 lần (đây + ChiTietTicket) khi không chuyển trang — một truy vấn nhỏ.
-  const [t, quyen] = await Promise.all([getTicket(ma), hoiQuyen({ xemKhach: ['cs.khach.xem', 'NHANVIEN'] })])
-  if (!t) notFound()
-  if (t.customer_id && quyen.xemKhach) redirect(`${duongHoSoKhach(t.customer_id, ma)}${canhBao ? `&canhBao=${encodeURIComponent(canhBao)}` : ''}`)
+  const md = cskhNguon() === 'md'
+  const [t0, quyen, nhanVien, { data: dsLoi }, { data: trangThai }] = await Promise.all([
+    getTicket(ma),
+    hoiQuyen({ sua: ['cs.ticket.tao_sua', 'NHANVIEN'], chiPhi: ['cs.ticket.chi_phi', 'QUANLY'] }),
+    listStaff(),
+    docAnToan('danhMucLoi', () => danhMucLoi(), []),
+    // CSKH_NGUON=md: option trạng thái kiểu Notion (như /ticket). Đọc lỗi → 3 trạng thái cũ.
+    md ? docAnToan('dsTrangThai', () => dsTrangThai().then((ds) => ({ ds })), undefined) : Promise.resolve({ data: undefined }),
+  ])
+  if (!t0) notFound()
+  // Dòng máy (tên lỗi ở tiêu đề, máy ở nhãn) như hàng của bảng /ticket; máy của khách cho ô đổi máy.
+  const khachId = t0.customer_id
+  const [[t], { data: mayKhach }, { data: vatTu }] = await Promise.all([
+    kemDongMayAnToan([t0], dongMayTheoTickets),
+    khachId ? docAnToan('mayCuaCacKhach', () => mayCuaCacKhach([khachId]), {}) : Promise.resolve({ data: {} as Record<string, MayKhach[]> }),
+    // Tab Vật tư ghi được vật tư / chi phí (khối của trang chi tiết cũ) — chỉ người có quyền chi phí; đọc lỗi → tab như panel.
+    quyen.chiPhi
+      ? docAnToan('vatTuTicket', () => Promise.all([listTicketItems(ma), listCatalogItems()]).then(([items, catalog]) => ({ items, catalog })), null)
+      : Promise.resolve({ data: null }),
+  ])
   return (
     <ManV2>
-      <TrangDuLieu className="max-w-5xl">
-        <ChiTietTicket ma={ma} canhBao={canhBao} />
-      </TrangDuLieu>
+      <TrangTicket
+        t={t}
+        nhanVien={nhanVien.map((n) => ({ gt: n.id, nhan: n.ten, anMa: true }))}
+        quyenSua={quyen.sua}
+        ttDs={trangThai?.ds}
+        dsLoi={dsLoi.map((d) => ({ code: d.code, ten: d.ten, ma_may: d.ma_may, ngung: d.trang_thai === 'ngung', choDuyet: d.trang_thai === 'cho_duyet' }))}
+        mayKhach={(khachId && mayKhach[khachId]) || []}
+        tabDau={Array.isArray(sp.xem_tab) ? sp.xem_tab[0] : sp.xem_tab}
+        canhBao={canhBaoTuQuery(sp.canhBao)}
+        vatTu={vatTu}
+      />
     </ManV2>
   )
 }
