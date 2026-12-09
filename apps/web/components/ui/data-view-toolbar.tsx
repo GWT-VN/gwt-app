@@ -170,7 +170,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
             return (
               <TooltipNhanh key={id} content={tip}>
                 <ToggleGroupItem value={id} aria-label={ten} className="[&_svg]:size-[18px]">
-                  <I aria-hidden="true" />
+                  <I weight={id === dangXem ? 'fill' : 'regular'} aria-hidden="true" />
                 </ToggleGroupItem>
               </TooltipNhanh>
             )
