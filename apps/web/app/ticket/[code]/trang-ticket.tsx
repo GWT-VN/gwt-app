@@ -6,7 +6,6 @@ import { LinkSimple } from '@phosphor-icons/react/ssr'
 import type { CatalogItem, Ticket, TicketMuc } from '@/app/actions'
 import type { MayKhach } from '@/app/ticket/loi-actions'
 import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
-import { TicketItems } from '@/components/TicketItems'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { xnNhanMa } from '@/components/ui/data-view-styles'
@@ -23,6 +22,7 @@ import { luuTicket } from '../_danh-sach/luu-ticket'
 import { luuMay } from '../_danh-sach/sua-ticket'
 import { COT_F } from '../_danh-sach/truong-f'
 import { TAB_XEM, theXemNhanhF, type TabXem } from '../_danh-sach/xem-nhanh-f'
+import { VatTuTicket } from './vat-tu'
 
 /**
  * TRANG CHI TIẾT một ticket (CEO 09/12 "bấm ticket vào trang chi tiết thay vì sideview", chọn "dựng theo panel"): ĐÚNG nội dung
@@ -51,7 +51,7 @@ export function TrangTicket({
   tabDau?: string
   /** Cảnh báo sau khi tạo ticket (`?canhBao=` — form tạo ticket chuyển sang đây). */
   canhBao?: string | null
-  /** Có quyền chi phí → tab Vật tư là khối ghi vật tư / chi phí (`TicketItems`); null → tab như panel (chỉ xem). */
+  /** Có quyền chi phí → tab Vật tư là khối ghi vật tư / chi phí (`VatTuTicket`); null → tab như panel (chỉ xem). */
   vatTu?: { items: TicketMuc[]; catalog: CatalogItem[] } | null
 }) {
   const router = useRouter()
@@ -92,7 +92,7 @@ export function TrangTicket({
         : undefined,
   })
   const tabDs = the.tab!.ds.map((x) =>
-    x.gt === 'vt' && vatTu ? { ...x, noiDung: <TicketItems code={ma} items={vatTu.items} catalog={vatTu.catalog} choPhepSua /> } : x,
+    x.gt === 'vt' && vatTu ? { ...x, noiDung: <VatTuTicket ma={ma} serial={t.serial} items={vatTu.items} catalog={vatTu.catalog} mayKhach={mayKhach} /> } : x,
   )
   return (
     <KhungTrangChiTiet
