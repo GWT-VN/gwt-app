@@ -187,7 +187,8 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
             aria-label="Thẻ xem nhanh bên phải"
             className="[&_svg]:size-[18px]"
           >
-            <SidebarSimple mirrored aria-hidden="true" />
+            {/* Đang bật → icon đặc (CEO 09/12 "active cho thành dạng icon solid"). */}
+            <SidebarSimple mirrored weight={xemNhanh ? 'fill' : 'regular'} aria-hidden="true" />
           </Toggle>
         </TooltipNhanh>
       )}
