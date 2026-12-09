@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { kichHoatNhanh, type BHChoKichHoat, type TabView } from '@/app/actions'
 import type { MayChoSerial } from '@/app/may/chua-serial-actions'
-import { TAB_BH } from '@/app/bh-cho-kich-hoat/truong-bh'
+import { TAB_BH, TRUONG_BH, TRUONG_BH_SERIAL } from '@/app/bh-cho-kich-hoat/truong-bh'
+import type { SapXep } from '@/bang'
 import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { SerialPicker } from '@/components/SerialPicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { TableCell, TableRow } from '@/components/ui/table'
+import { thongBao } from '@/components/ui/sonner'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 
@@ -32,7 +33,8 @@ type ODong = {
 function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
   return [
     {
-      id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
+      id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
+      nghia: { tang: 'Tên khách từ A đến Z', giam: 'Tên khách từ Z đến A' },
       o: (r) => r.customer_id ? (
         <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">{r.ten_khach}</Link>
       ) : (
@@ -58,7 +60,7 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
     { id: 'ma_don', ten: 'Đơn', kieu: 'thuong', o: (r) => (r.serial ? null : r.ma_don) },
     // Dòng đã lắp: ngày lắp; dòng đơn bán: ngày đặt hàng (mốc BH khi kích hoạt).
     {
-      id: 'ngay', ten: 'Ngày lắp / đặt', kieu: 'thuong', ngay: true,
+      id: 'ngay', ten: 'Ngày lắp / đặt', kieu: 'sap', ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' },
       o: (r, kieu) => <span className="tabular-nums text-muted-foreground">{hienNgay(r.serial ? r.ngay_lap : r.ngay_dat_hang, kieu)}</span>,
     },
     {
@@ -97,17 +99,19 @@ const COT_SERIAL: CotF<MayChoSerial>[] = [
   { id: 'internal_code', ten: 'Máy', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.internal_code}</span> },
   { id: 'parent_serial', ten: 'Thuộc bộ', kieu: 'thuong', o: (m) => <span className="tabular-nums">{m.parent_serial}</span> },
   {
-    id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 260, title: (m) => m.ten_khach,
+    id: 'khach', ten: 'Khách', kieu: 'sap', rongToiDa: 260, title: (m) => m.ten_khach,
+    nghia: { tang: 'Tên khách từ A đến Z', giam: 'Tên khách từ Z đến A' },
     o: (m) => (m.customer_id ? <Link href={`/khach/${m.customer_id}`} prefetch={false} className="hover:underline">{m.ten_khach ?? 'Khách'}</Link> : null),
   },
   {
-    id: 'install_date', ten: 'Ngày lắp', kieu: 'thuong', ngay: true,
+    id: 'install_date', ten: 'Ngày lắp', kieu: 'sap', ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' },
     o: (m, kieu) => <span className="tabular-nums text-muted-foreground">{hienNgay(m.install_date, kieu)}</span>,
   },
 ]
 
-type ChungBH = { tabRieng: TabView[]; quyenTabChung: boolean }
-const tabBH = (c: ChungBH) => ({
+/** Lọc + sắp: page (server) đã áp lên `items`; bảng chỉ dựng nút Lọc / ⇅ từ đây. */
+type ChungBH = { tabRieng: TabView[]; quyenTabChung: boolean; sapXep: SapXep; tuyChonLoc: Record<string, { giaTri: string; nhan: string }[]> }
+const tabBH = (c: Pick<ChungBH, 'tabRieng' | 'quyenTabChung'>) => ({
   bang: 'bh_cho_tab' as const, coDinh: TAB_BH, rieng: c.tabRieng, quyenChung: c.quyenTabChung,
   khu: 'CSKH', viDuTen: 'VD: Đơn bán Hà Nội',
 })
@@ -122,19 +126,20 @@ const TIM = { placeholder: 'Tên/SĐT khách, serial, mã máy, mã đơn…', n
  *
  * Dòng nào chưa nối được sang khách CSKH thì không kích hoạt tại chỗ được
  * (thiếu customer_id) — đẩy sang /dang-ky-bh để chọn/tạo khách.
- * Bảng có ô sửa tại dòng (ô serial, nút) nên không đổi sang ListView trên điện thoại — bảng cuộn ngang.
+ * Lỗi kích hoạt báo bằng thông báo (không dòng phụ `sauDong`) → bảng có đủ dạng xem như Ticket.
  */
-export function BHChoKichHoatList({ items, gioiHan, ...chung }: ChungBH & { items: BHChoKichHoat[]; gioiHan: number }) {
+export function BHChoKichHoatList({
+  items, catBot, sapXep, tuyChonLoc, ...chung
+}: ChungBH & { items: BHChoKichHoat[]; /** Có = DB đã cắt ở N dòng (gõ cụ thể hơn). */ catBot?: number }) {
   const [serial, setSerial] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
-  const [loi, setLoi] = useState<Record<string, string>>({})
   const router = useRouter()
 
   const chay = useCallback(async (r: BHChoKichHoat) => {
     const k = khoa(r)
     const sn = (r.serial ?? serial[k] ?? '').trim()
     if (!sn || !r.customer_id) return
-    setBusy(k); setLoi((c) => ({ ...c, [k]: '' }))
+    setBusy(k)
     const kq = await kichHoatNhanh({
       serial: sn,
       customer_id: r.customer_id,
@@ -143,7 +148,7 @@ export function BHChoKichHoatList({ items, gioiHan, ...chung }: ChungBH & { item
       install_address: r.dia_chi ?? undefined,
     })
     setBusy(null)
-    if (!kq.ok) setLoi((c) => ({ ...c, [k]: kq.error }))
+    if (!kq.ok) thongBao.loi(`${r.ten_khach ?? 'Khách'} · ${sn}: ${kq.error}`)
     else router.refresh()   // kích hoạt xong -> view bỏ dòng này ra
   }, [serial, router])
 
@@ -168,18 +173,18 @@ export function BHChoKichHoatList({ items, gioiHan, ...chung }: ChungBH & { item
       maDong={(r) => r.serial ?? r.ma_don}
       tenMa="serial / mã đơn"
       tong={items.length}
+      sapXep={sapXep}
+      truong={TRUONG_BH}
+      tuyChonLoc={tuyChonLoc}
       tab={tabBH(chung)}
-      ghiChuLoc={items.length >= gioiHan ? `Giới hạn ${gioiHan} dòng — gõ cụ thể hơn` : undefined}
+      ghiChuLoc={catBot ? `Giới hạn ${catBot} dòng — gõ cụ thể hơn` : undefined}
       rong={{ tieuDe: 'Không còn máy nào chờ kích hoạt bảo hành', moTa: 'Kích hoạt xong dòng tự biến mất khỏi bảng.' }}
-      sauDong={(r, soCot) => loi[khoa(r)] ? (
-        <TableRow><TableCell colSpan={soCot} className="text-(--color-text-danger)">{loi[khoa(r)]}</TableCell></TableRow>
-      ) : null}
     />
   )
 }
 
 /** Tab "Đã kích hoạt — chờ bổ sung serial": máy kích hoạt BH bằng mã tạm (TAM…), mở máy để bổ sung serial thật. */
-export function BangBHChoSerial({ items, ...chung }: ChungBH & { items: MayChoSerial[] }) {
+export function BangBHChoSerial({ items, sapXep, tuyChonLoc, ...chung }: ChungBH & { items: MayChoSerial[] }) {
   return (
     <BangDanhSachF
       tieuDe="Chờ kích hoạt BH"
@@ -201,6 +206,10 @@ export function BangBHChoSerial({ items, ...chung }: ChungBH & { items: MayChoSe
       maDong={(m) => m.serial}
       tenMa="mã tạm"
       tong={items.length}
+      sapXep={sapXep}
+      truong={TRUONG_BH_SERIAL}
+      locCot={{ internal_code: 'may', install_date: 'ngay' }}
+      tuyChonLoc={tuyChonLoc}
       tab={tabBH(chung)}
       ghiChuLoc={items.length ? 'Mở máy, bấm "Bổ sung serial".' : undefined}
       rong={{ tieuDe: 'Không có máy nào chờ bổ sung serial' }}

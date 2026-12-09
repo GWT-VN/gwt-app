@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import type { Customer, TabView } from '@/app/actions'
-import { TAB_KHACH_DON } from '@/app/khach/truong-khach-don'
+import { TAB_KHACH_DON, TRUONG_KHACH_DON } from '@/app/khach/truong-khach-don'
 import type { SapXep } from '@/bang'
 import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
@@ -36,6 +36,11 @@ const COT: CotF<Khach>[] = [
     id: 'address', ten: 'Địa chỉ', kieu: 'thuong', batBuoc: true, rongToiDa: 320, title: (c) => c.address,
     o: (c) => (c.address ? <span className="text-muted-foreground">{c.address}</span> : <Badge variant="soft" color="warning">thiếu</Badge>),
   },
+  // Ẩn mặc định — bật ở ⚙ để xem / sắp theo tỉnh; nhãn cột mở thẳng Lọc ▸ Tỉnh/TP.
+  {
+    id: 'province', ten: 'Tỉnh/TP', kieu: 'sap', anMacDinh: true, toiThieu: 92, title: (c) => c.province, o: (c) => c.province,
+    nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' },
+  },
 ]
 
 const COT_DS: CotDanhSach<Khach>[] = [
@@ -52,7 +57,7 @@ const COT_DS: CotDanhSach<Khach>[] = [
 
 /** Khách cần dọn dữ liệu (thiếu/lỗi SĐT hoặc thiếu địa chỉ) — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangKhachDon({
-  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, thanhDaChon,
+  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, tuyChonLoc, thanhDaChon,
 }: {
   rows: Khach[]
   tong: number
@@ -62,6 +67,8 @@ export function BangKhachDon({
   choChon: boolean
   tabRieng: TabView[]
   quyenTabChung: boolean
+  /** Giá trị Lọc ▸ trường (`thieu`, `tinh`) — page (server) lọc ở DB. */
+  tuyChonLoc: Record<string, { giaTri: string; nhan: string }[]>
   thanhDaChon?: ReactNode
 }) {
   // Chỉ tính trên trang hiện tại — `tong` mới là tổng số khách cần dọn thật.
@@ -85,6 +92,9 @@ export function BangKhachDon({
       trang={trang}
       soTrang={soTrang}
       sapXep={sapXep}
+      truong={TRUONG_KHACH_DON}
+      locCot={{ province: 'tinh' }}
+      tuyChonLoc={tuyChonLoc}
       choChon={choChon}
       tab={{
         bang: 'khach_don_tab', coDinh: TAB_KHACH_DON, rieng: tabRieng, quyenChung: quyenTabChung,

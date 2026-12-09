@@ -1,13 +1,16 @@
 import { Suspense } from 'react'
 import { KhungChon } from '@/bang'
-import { soatKenhKhach, kenhChon, listTabView, type NhomKenh } from '@/app/actions'
+import { kenhChon, listTabView, type NhomKenh } from '@/app/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { TINH_VN } from '@/lib/tinh'
 import { BangSoatKenh } from '@/components/BangSoatKenh'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
+import { soatKenh } from './loc-kenh'
+import { KHOA_LOC_KENH, TRUONG_KENH } from './truong-kenh'
 
 /**
  * Soát KÊNH của khách CSKH — CEO yêu cầu 31/08/2026.
@@ -30,14 +33,16 @@ const MO_TA: Record<NhomKenh, string> = {
 export default async function SoatKenhPage({
   searchParams,
 }: {
-  searchParams: Promise<{ nhom?: string; q?: string; trang?: string }>
+  searchParams: Promise<Record<string, string | undefined>>
 }) {
-  const { nhom: nhomRaw, q = '', trang: trangRaw } = await searchParams
+  const sp = await searchParams
+  const { nhom: nhomRaw, q = '', trang: trangRaw, cot, chieu } = sp
   const nhom: NhomKenh = nhomRaw === 'nguoi' || nhomRaw === 'trong' ? nhomRaw : 'may'
   const trang = Math.max(1, Number(trangRaw) || 1)
   // `dem` (3 lượt count head của soatKenhKhach) không còn hiện — tab không số đếm (khuôn F 27/11).
-  const [{ rows, tong, soTrang }, kenh, tabRieng, quyen] = await Promise.all([
-    soatKenhKhach(nhom, q, trang),
+  // Tìm / Lọc ▸ trường / ⇅ / trang: lọc ở DB (./loc-kenh.ts).
+  const [{ rows, tong, soTrang, sapXep }, kenh, tabRieng, quyen] = await Promise.all([
+    soatKenh(nhom, q, { trang, cot, chieu, loc: Object.fromEntries(TRUONG_KENH.map((x) => [x.id, sp[x.id]])) }),
     kenhChon(),
     listTabView('kenh_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
@@ -47,13 +52,18 @@ export default async function SoatKenhPage({
     <ManV2>
       <TrangDuLieu>
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
-          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, nhom }}>
+          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ ...Object.fromEntries(KHOA_LOC_KENH.map((k) => [k, sp[k]])), nhom }}>
             <Suspense>
               <BangSoatKenh
                 rows={rows}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
+                sapXep={sapXep}
+                tuyChonLoc={{
+                  kenh: kenh.map((k) => ({ giaTri: String(k.id), nhan: [k.channel_l1, k.channel_l2].filter(Boolean).join(' › ') })),
+                  tinh: TINH_VN.map((t) => ({ giaTri: t, nhan: t })),
+                }}
                 kenh={kenh}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}

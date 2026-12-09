@@ -3,7 +3,8 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import type { DongSoatKenh, Kenh, TabView } from '@/app/actions'
-import { TAB_KENH } from '@/app/khach/kenh/truong-kenh'
+import { TAB_KENH, TRUONG_KENH } from '@/app/khach/kenh/truong-kenh'
+import type { SapXep } from '@/bang'
 import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { SuaKenhNhanh } from '@/components/SuaKenhNhanh'
@@ -20,10 +21,16 @@ const Sua = ({ r, kenh }: { r: DongSoatKenh; kenh: Kenh[] }) => (
 
 function cotKenh(kenh: Kenh[]): CotF<DongSoatKenh>[] {
   return [
-    { id: 'ten', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, title: (r) => r.ten, o: (r) => <Ten r={r} /> },
+    {
+      id: 'ten', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, title: (r) => r.ten, o: (r) => <Ten r={r} />,
+      nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
+    },
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt}</span> },
-    { id: 'ma_kh', ten: 'Mã KH', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.ma_kh}</span> },
-    { id: 'tinh', ten: 'Tỉnh', kieu: 'thuong', o: (r) => r.tinh },
+    {
+      id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', o: (r) => <span className="tabular-nums">{r.ma_kh}</span>,
+      nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' },
+    },
+    { id: 'tinh', ten: 'Tỉnh', kieu: 'sap', o: (r) => r.tinh, nghia: { tang: 'Tỉnh từ A đến Z', giam: 'Tỉnh từ Z đến A' } },
     { id: 'so_may', ten: 'Máy', kieu: 'thuong', o: (r) => r.so_may || null },
     // Sửa được NGAY TẠI DÒNG: mở 113 hồ sơ để đổi một ô chọn là sai cách dùng.
     { id: 'kenh', ten: 'Kênh', kieu: 'thuong', batBuoc: true, o: (r) => <Sua r={r} kenh={kenh} /> },
@@ -35,12 +42,15 @@ function cotKenh(kenh: Kenh[]): CotF<DongSoatKenh>[] {
  * đúng ba mức tin cậy khác nhau (máy điền cần duyệt · người điền · còn trống), sửa kênh ngay tại dòng.
  */
 export function BangSoatKenh({
-  rows, tong, trang, soTrang, kenh, tabRieng, quyenTabChung, moTaNhom,
+  rows, tong, trang, soTrang, sapXep, tuyChonLoc, kenh, tabRieng, quyenTabChung, moTaNhom,
 }: {
   rows: DongSoatKenh[]
   tong: number
   trang: number
   soTrang: number
+  sapXep: SapXep
+  /** Giá trị Lọc ▸ trường (`kenh` = id kênh, `tinh`) — page (server) lọc ở DB. */
+  tuyChonLoc: Record<string, { giaTri: string; nhan: string }[]>
   kenh: Kenh[]
   tabRieng: TabView[]
   quyenTabChung: boolean
@@ -70,6 +80,9 @@ export function BangSoatKenh({
       tong={tong}
       trang={trang}
       soTrang={soTrang}
+      sapXep={sapXep}
+      truong={TRUONG_KENH}
+      tuyChonLoc={tuyChonLoc}
       tab={{
         bang: 'kenh_tab', coDinh: TAB_KENH, rieng: tabRieng, quyenChung: quyenTabChung,
         khu: 'CSKH', viDuTen: 'VD: Máy điền Hà Nội',

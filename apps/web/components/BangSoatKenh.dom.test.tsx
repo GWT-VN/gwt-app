@@ -27,6 +27,7 @@ test('Soát kênh theo khuôn F: ba tab (không số — bộ đếm ở phân t
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
       <BangSoatKenh rows={[dong]} tong={113} trang={1} soTrang={3} kenh={[]} tabRieng={[]} quyenTabChung={false}
+        sapXep={{ cot: 'ten', tang: true, macDinh: true }} tuyChonLoc={{ tinh: [{ giaTri: 'HN', nhan: 'HN' }] }}
         moTaNhom="Hệ tự suy từ đơn/khách — cần anh duyệt" />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
@@ -36,6 +37,9 @@ test('Soát kênh theo khuôn F: ba tab (không số — bộ đếm ở phân t
   expect(tabs).toHaveLength(3)
   expect(tabs[0].textContent).toContain('Máy điền')
   expect(tabs[0].textContent).not.toMatch(/\d/)
+  // Đủ cụm như Khách hàng (09/12): Lọc + ⇅.
+  expect(within(toolbar).getByRole('button', { name: 'Lọc' })).toBeTruthy()
+  expect(within(toolbar).getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
   expect(screen.getByText('1–50 trên 113 khách')).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Soát kênh khách' })
   expect(within(table).getByText('máy điền')).toBeTruthy()

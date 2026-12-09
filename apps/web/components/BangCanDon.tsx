@@ -6,13 +6,18 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import type { BoThieuCon, TabView, TicketThieu } from '@/app/actions'
-import { TAB_CAN_DON } from '@/app/can-don/truong-can-don'
+import { TAB_CAN_DON, TRUONG_BO_THIEU, TRUONG_TICKET_THIEU } from '@/app/can-don/truong-can-don'
+import type { SapXep } from '@/bang'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Badge } from '@/components/ui/badge'
 import type { CotDanhSach } from '@/components/ui/list-view'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 
-type Chung = { tabRieng: TabView[]; quyenTabChung: boolean; ghiChu?: ReactNode }
+/** Lọc + sắp: page (server) đã áp lên `rows`; bảng chỉ dựng nút Lọc / ⇅ từ đây. */
+type Chung = {
+  tabRieng: TabView[]; quyenTabChung: boolean; ghiChu?: ReactNode
+  sapXep: SapXep; tuyChonLoc: Record<string, { giaTri: string; nhan: string }[]>
+}
 const tabCua = (c: Chung) => ({
   bang: 'can_don_tab' as const, coDinh: TAB_CAN_DON, rieng: c.tabRieng, quyenChung: c.quyenTabChung, khu: 'CSKH', viDuTen: 'VD: Thiếu khách',
 })
@@ -28,10 +33,13 @@ const Khach = ({ t }: { t: TicketThieu }) =>
 const COT_TICKET: CotF<TicketThieu>[] = [
   { id: 'ticket_code', ten: 'Ticket', kieu: 'thuong', khoa: true, chinh: true, title: (t) => t.ticket_code, o: (t) => <MaTicket t={t} /> },
   { id: 'thieu', ten: 'Thiếu', kieu: 'thuong', o: (t) => <Badge variant="soft" color="warning">thiếu {t.thieu}</Badge> },
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 260, title: (t) => t.customer_name, o: (t) => <Khach t={t} /> },
+  {
+    id: 'khach', ten: 'Khách', kieu: 'sap', rongToiDa: 260, title: (t) => t.customer_name, o: (t) => <Khach t={t} />,
+    nghia: { tang: 'Tên khách từ A đến Z', giam: 'Tên khách từ Z đến A' },
+  },
   { id: 'source_serial', ten: 'Serial ghi trên ticket', kieu: 'thuong', o: (t) => <span className="tabular-nums">{t.source_serial}</span> },
   {
-    id: 'created_at', ten: 'Ngày tạo', kieu: 'thuong', ngay: true,
+    id: 'created_at', ten: 'Ngày tạo', kieu: 'sap', ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' },
     o: (t, kieu) => <span className="tabular-nums">{hienNgay(t.created_at, kieu)}</span>,
   },
 ]
@@ -58,6 +66,9 @@ export function BangTicketThieu({ rows, nutChinh, ...c }: Chung & { rows: Ticket
       tenMa="mã ticket"
       tong={rows.length}
       tab={tabCua(c)}
+      sapXep={c.sapXep}
+      truong={TRUONG_TICKET_THIEU}
+      tuyChonLoc={c.tuyChonLoc}
       nutChinh={nutChinh}
       ghiChuLoc={c.ghiChu}
       rong={{ tieuDe: 'Không có ticket nào thiếu dữ liệu' }}
@@ -73,10 +84,16 @@ const MaBo = ({ b }: { b: BoThieuCon }) => (
 const SoCon = ({ b }: { b: BoThieuCon }) => <Badge variant="soft" color="danger">{b.so_con}/3 thiết bị</Badge>
 
 const COT_BO: CotF<BoThieuCon>[] = [
-  { id: 'ma_bo', ten: 'Mã bộ', kieu: 'thuong', khoa: true, chinh: true, title: (b) => b.ma_bo, o: (b) => <MaBo b={b} /> },
-  { id: 'so_con', ten: 'Đã có', kieu: 'thuong', o: (b) => <SoCon b={b} /> },
+  {
+    id: 'ma_bo', ten: 'Mã bộ', kieu: 'sap', khoa: true, chinh: true, title: (b) => b.ma_bo, o: (b) => <MaBo b={b} />,
+    nghia: { tang: 'Mã bộ từ A đến Z', giam: 'Mã bộ từ Z đến A' },
+  },
+  { id: 'so_con', ten: 'Đã có', kieu: 'sap', o: (b) => <SoCon b={b} />, nghia: { tang: 'Ít thiết bị trước', giam: 'Nhiều thiết bị trước' } },
   { id: 'combo', ten: 'Combo', kieu: 'thuong', o: (b) => <span className="tabular-nums">{b.combo}</span> },
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', rongToiDa: 260, title: (b) => b.customer_name, o: (b) => b.customer_name },
+  {
+    id: 'khach', ten: 'Khách', kieu: 'sap', rongToiDa: 260, title: (b) => b.customer_name, o: (b) => b.customer_name,
+    nghia: { tang: 'Tên khách từ A đến Z', giam: 'Tên khách từ Z đến A' },
+  },
 ]
 const COT_BO_DS: CotDanhSach<BoThieuCon>[] = [
   { id: 'ma', ten: 'Mã bộ', rong: 'minmax(0,1fr)', dienThoai: 'tren', chinh: true, o: (b) => <MaBo b={b} /> },
@@ -101,6 +118,9 @@ export function BangBoThieuCon({ rows, ...c }: Chung & { rows: BoThieuCon[] }) {
       tenMa="mã bộ"
       tong={rows.length}
       tab={tabCua(c)}
+      sapXep={c.sapXep}
+      truong={TRUONG_BO_THIEU}
+      tuyChonLoc={c.tuyChonLoc}
       ghiChuLoc={c.ghiChu}
       rong={{ tieuDe: 'Không có bộ nào thiếu thiết bị' }}
     />

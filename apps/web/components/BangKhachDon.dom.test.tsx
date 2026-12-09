@@ -25,12 +25,14 @@ test('Khách cần dọn theo khuôn F: tìm ở đầu, hàng tab, ô thiếu S
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={['k1']} tong={1} bat thamSo={{}}>
       <BangKhachDon rows={[khach]} tong={1} trang={1} soTrang={1} sapXep={{ cot: 'full_name', tang: true, macDinh: true }}
-        choChon tabRieng={[]} quyenTabChung={false} />
+        choChon tabRieng={[]} quyenTabChung={false} tuyChonLoc={{ thieu: [{ giaTri: 'sdt', nhan: 'SĐT' }] }} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
   const toolbar = screen.getByRole('heading', { name: 'Khách cần dọn dữ liệu' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
   expect(within(toolbar).getByRole('textbox', { name: 'Tìm khách cần dọn' })).toBeTruthy()
   expect(within(toolbar).getByRole('tablist', { name: 'Tab khách' })).toBeTruthy()
+  // Đủ cụm như Khách hàng (09/12): Lọc (trước chỉ có ⇅).
+  expect(within(toolbar).getByRole('button', { name: 'Lọc' })).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Khách cần dọn dữ liệu' })
   expect(within(table).getByRole('link', { name: 'Khách mẫu' }).getAttribute('href')).toBe('/khach/k1')
   expect(within(table).getAllByText('thiếu')).toHaveLength(2)

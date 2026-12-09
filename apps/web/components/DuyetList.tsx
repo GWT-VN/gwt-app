@@ -11,9 +11,9 @@ import {
   duyetExport, duyetKhach, duyetNhieuYeuCau, duyetYeuCau, tuChoiExport, tuChoiYeuCau,
   type KhachTom, type TabView, type YeuCauExport, type YeuCauThayDoi,
 } from '@/app/actions'
-import { dongThayDoi, NHAN_BANG, NHAN_LOAI, tomTat } from '@/app/duyet/truong-duyet'
+import { dongThayDoi, NHAN_BANG, NHAN_LOAI, tomTat, TRUONG_DUYET_SUA, TRUONG_DUYET_XUAT } from '@/app/duyet/truong-duyet'
 import type { TabCoDinh } from '@/components/HangTab'
-import { useDaChon } from '@/bang'
+import { useDaChon, type SapXep } from '@/bang'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { Badge } from '@/components/ui/badge'
@@ -112,7 +112,15 @@ const tabCua = (t: TabDuyet) => ({
   bang: 'duyet_tab' as const, coDinh: t.coDinh, rieng: t.rieng, quyenChung: t.quyenChung, khu: 'CSKH', viDuTen: 'VD: Yêu cầu của Lan',
 })
 
-const COT_NGAY = { id: 'luc', ten: 'Gửi lúc', kieu: 'thuong', ngay: true, ngayMacDinh: 'gio' } as const
+/** Lọc + sắp: page (server) đã áp lên `items`; bảng chỉ dựng nút Lọc / ⇅ từ đây. */
+export type LocDuyet = { sapXep: SapXep; tuyChonLoc?: Record<string, { giaTri: string; nhan: string }[]> }
+
+const COT_NGAY = {
+  id: 'luc', ten: 'Gửi lúc', kieu: 'sap', ngay: true, ngayMacDinh: 'gio', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' },
+} as const
+const COT_NGUOI_GUI = {
+  id: 'nguoi_gui', ten: 'Người gửi', kieu: 'sap', nghia: { tang: 'Người gửi từ A đến Z', giam: 'Người gửi từ Z đến A' },
+} as const
 
 // ---- Sửa / xoá
 const mauLoai = (loai: string) => (loai === 'xoa' || loai === 'gop' ? 'danger' : loai === 'doi_serial' ? 'warning' : 'info')
@@ -155,7 +163,7 @@ const COT_SUA_XOA: CotF<YeuCauThayDoi>[] = [
     id: 'ly_do', ten: 'Lý do', kieu: 'thuong', rongToiDa: 280,
     title: (y) => (y.loai === 'gop' ? null : y.ly_do), o: (y) => (y.loai === 'gop' ? null : y.ly_do),
   },
-  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'thuong', o: (y) => y.nguoi_gui },
+  { ...COT_NGUOI_GUI, o: (y) => y.nguoi_gui },
   { ...COT_NGAY, o: (y, kieu) => <span className="tabular-nums">{hienNgay(y.created_at, kieu)}</span> },
   {
     id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true,
@@ -165,8 +173,8 @@ const COT_SUA_XOA: CotF<YeuCauThayDoi>[] = [
 
 /** Yêu cầu SỬA/XOÁ do CS gửi (khách · SĐT phụ · lịch thay lõi · máy đã lắp) — duyệt là áp thật. */
 export function DuyetList({
-  items, tab, choChon = false, thanhDaChon,
-}: {
+  items, tab, choChon = false, thanhDaChon, sapXep, tuyChonLoc,
+}: LocDuyet & {
   items: YeuCauThayDoi[]
   tab: TabDuyet
   choChon?: boolean
@@ -186,6 +194,9 @@ export function DuyetList({
       xemNhanh={{ boQua: ['loai', 'doi_tuong'], tab: (y) => ({ macDinh: 'thay_doi', ds: [{ gt: 'thay_doi', nhan: 'Thay đổi', icon: <ListBullets aria-hidden="true" />, noiDung: <ThayDoi y={y} /> }] }) }}
       tenMo="Mở bản ghi"
       tong={items.length}
+      sapXep={sapXep}
+      truong={TRUONG_DUYET_SUA}
+      tuyChonLoc={tuyChonLoc}
       choChon={choChon}
       tab={tabCua(tab)}
       thanhDaChon={thanhDaChon}
@@ -232,18 +243,24 @@ const hrefKhach = (k: KhachTom) => `/khach/${k.id}`
 
 const COT_KHACH: CotF<KhachTom>[] = [
   {
-    id: 'full_name', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 280, title: (k) => k.full_name,
+    id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 280, title: (k) => k.full_name,
+    nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
     o: (k) => <Link href={hrefKhach(k)} prefetch={false} className="font-medium hover:underline">{k.full_name}</Link>,
   },
   { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', o: (k) => <span className="tabular-nums">{k.primary_phone}</span> },
   { id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true, o: (k) => <NutDuyet id={k.id} ten={`khách ${k.full_name}`} duyet={() => duyetKhach(k.id)} /> },
 ]
 
-/** Khách do CS tạo, chờ duyệt để chính thức (quyền `cs.khach.duyet_cho` — server cũng chặn). */
-export function DuyetKhachList({ items, tab }: { items: KhachTom[]; tab: TabDuyet }) {
+/**
+ * Khách do CS tạo, chờ duyệt để chính thức (quyền `cs.khach.duyet_cho` — server cũng chặn). Dùng ở /duyet tab Khách mới và
+ * trên trang Đăng ký BH (`tieuDe` riêng).
+ */
+export function DuyetKhachList({
+  items, tab, sapXep, tieuDe = 'Chờ duyệt',
+}: LocDuyet & { items: KhachTom[]; tab: TabDuyet; tieuDe?: string }) {
   return (
     <BangDanhSachF
-      tieuDe="Chờ duyệt"
+      tieuDe={tieuDe}
       nhan="khách"
       timKiem={{ placeholder: 'Tên khách, SĐT…', nhan: 'Tìm khách chờ duyệt' }}
       rows={items}
@@ -254,6 +271,7 @@ export function DuyetKhachList({ items, tab }: { items: KhachTom[]; tab: TabDuye
       hrefDong={hrefKhach}
       tenMo="Mở hồ sơ khách"
       tong={items.length}
+      sapXep={sapXep}
       tab={tabCua(tab)}
       xemNhanh={{ tab: (k) => ({ macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(k.id) }) }}
       ghiChuLoc="Khách do CS tạo, chờ duyệt để thành khách chính thức."
@@ -267,7 +285,7 @@ const phamVi = (y: YeuCauExport) => (y.tieu_chi?.q ? `Khách lọc “${String(y
 
 const COT_XUAT: CotF<YeuCauExport>[] = [
   { id: 'pham_vi', ten: 'Phạm vi xuất', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 320, title: phamVi, o: phamVi },
-  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'thuong', o: (y) => y.nguoi_gui },
+  { ...COT_NGUOI_GUI, o: (y) => y.nguoi_gui },
   { ...COT_NGAY, o: (y, kieu) => <span className="tabular-nums">{hienNgay(y.created_at, kieu)}</span> },
   {
     id: 'duyet', ten: 'Duyệt', kieu: 'thuong', batBuoc: true,
@@ -276,7 +294,7 @@ const COT_XUAT: CotF<YeuCauExport>[] = [
 ]
 
 /** Yêu cầu xuất danh sách khách CÓ SĐT / địa chỉ (PII) — duyệt xong người gửi mới tải được bản có PII. */
-export function DuyetExportList({ items, tab }: { items: YeuCauExport[]; tab: TabDuyet }) {
+export function DuyetExportList({ items, tab, sapXep, tuyChonLoc }: LocDuyet & { items: YeuCauExport[]; tab: TabDuyet }) {
   return (
     <BangDanhSachF
       tieuDe="Chờ duyệt"
@@ -288,6 +306,9 @@ export function DuyetExportList({ items, tab }: { items: YeuCauExport[]; tab: Ta
       cot={COT_XUAT}
       menuThem={(y) => <MenuDuyet id={y.id} ten={`xuất ${phamVi(y)}`} duyet={() => duyetExport(y.id)} tuChoi={() => tuChoiExport(y.id)} />}
       tong={items.length}
+      sapXep={sapXep}
+      truong={TRUONG_DUYET_XUAT}
+      tuyChonLoc={tuyChonLoc}
       tab={tabCua(tab)}
       ghiChuLoc="Xuất danh sách khách có SĐT / địa chỉ. Duyệt xong người gửi mới tải được bản có PII."
       rong={{ tieuDe: 'Không có yêu cầu xuất nào chờ duyệt' }}

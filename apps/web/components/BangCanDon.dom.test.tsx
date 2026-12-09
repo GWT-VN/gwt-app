@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/app/actions', () => ({ luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn() }))
 
-const chung = { tabRieng: [], quyenTabChung: false, ghiChu: 'ghi chú khách' }
+const chung = { tabRieng: [], quyenTabChung: false, ghiChu: 'ghi chú khách', sapXep: { cot: 'created_at', tang: false, macDinh: true }, tuyChonLoc: {} }
 const bao = (ui: React.ReactNode) =>
   render(<DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>{ui}</KhungChon></CauHinhBangDs></DsRoot>)
 
@@ -32,6 +32,9 @@ test('Ticket thiếu dữ liệu theo khuôn: hai tab, mã ticket là cột chí
   expect(table.textContent).not.toContain('—')
   expect(within(table).getByText('thiếu khách + máy')).toBeTruthy()
   expect(screen.getByText('ghi chú khách')).toBeTruthy()
+  // Đủ cụm như Ticket (09/12): Lọc + ⇅.
+  expect(screen.getByRole('button', { name: 'Lọc' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
   fireEvent.click(within(table).getByRole('link', { name: 'T-1' }))
   expect(replace).toHaveBeenLastCalledWith('/can-don?xem=T-1', { scroll: false })
   const the = screen.getByRole('complementary', { name: 'Xem nhanh Ticket' })

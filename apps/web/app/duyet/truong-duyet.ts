@@ -1,7 +1,24 @@
 // Tab của màn "Chờ duyệt" /duyet (khuôn bảng 08/12 — docs/rework/2026-12-08-khuon-bang-panel.md). File THƯỜNG (server + client).
 
-/** Tham số URL thuộc "bộ lọc" của tab: tìm + hàng chờ đang xem (`hang`). */
-export const KHOA_LOC_DUYET = ['q', 'hang']
+import type { KieuTruong } from '@/bang/locTruong'
+
+/**
+ * Lọc ▸ trường (khuôn F) — page lọc trong bộ nhớ (hàng chờ tải trọn). Cùng id ở mọi tab có cột đó: `nguoi_gui`, `luc`
+ * (ngày gửi). Tab Khách mới chỉ có tên + SĐT (ô tìm đã đủ) → không trường lọc.
+ */
+export const TRUONG_DUYET_SUA: { id: string; ten: string; kieu: KieuTruong }[] = [
+  { id: 'loai', ten: 'Loại', kieu: 'chon' },
+  { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'chon' },
+  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'chon' },
+  { id: 'luc', ten: 'Gửi lúc', kieu: 'ngay' },
+]
+export const TRUONG_DUYET_XUAT: { id: string; ten: string; kieu: KieuTruong }[] = [
+  { id: 'nguoi_gui', ten: 'Người gửi', kieu: 'chon' },
+  { id: 'luc', ten: 'Gửi lúc', kieu: 'ngay' },
+]
+
+/** Tham số URL thuộc "bộ lọc" của tab: tìm + hàng chờ đang xem (`hang`) + lọc + sắp. */
+export const KHOA_LOC_DUYET = ['q', 'hang', ...TRUONG_DUYET_SUA.map((x) => x.id), 'cot', 'chieu']
 
 /**
  * Tab cố định = BA hàng chờ (trước là ba khối xếp chồng): mỗi tab một bảng khác cột, như tab "chờ serial" của BH chờ kích
