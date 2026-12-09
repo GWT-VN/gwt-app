@@ -106,14 +106,13 @@ test('chọn 2 dòng → Đánh dấu xong gọi hangLoat một lượt, báo s�
   xong.mockRestore()
 })
 
-test('lọc team từ URL (link cũ `?team=`): chỉ việc thuộc team đó, chip Team bỏ được; nút Lọc → Team → tick thêm', async () => {
+test('lọc team từ URL (link cũ `?team=`): chỉ việc thuộc team đó, Xoá bộ lọc gỡ được; nút Lọc → Team → tick thêm', async () => {
   m.sp = new URLSearchParams('team=10')
   const user = userEvent.setup()
   man()
   expect(ma()).toEqual(['VIEC-1'])
-  // Team không có cột → chip ở thanh công cụ cạnh nút Xoá bộ lọc (khuôn F `NutLoc coCot`).
-  // Chip chỉ nhãn trường (CEO 30/11) → tên team nằm ở aria-label.
-  expect(screen.getByRole('button', { name: /Sửa lọc Team là Team A/ })).toBeTruthy()
+  // CEO 09/12: không còn chip trên thanh công cụ — trường không có cột đang hiện chỉ báo bằng icon Lọc đặc + Xoá bộ lọc.
+  expect(screen.queryByRole('button', { name: /Sửa lọc Team là Team A/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
   expect(m.replace).toHaveBeenLastCalledWith('/work/team', { scroll: false })
   // Nút Lọc (phễu) thay "Thêm team" · "Thêm người" (CEO 26/11 "Thay bằng nút Lọc").

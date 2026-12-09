@@ -73,14 +73,15 @@ test('không ai khớp bộ lọc → EmptyState', () => {
   expect(screen.getByRole('heading', { name: 'Không có nhân viên nào khớp' })).toBeTruthy()
 })
 
-test('lọc Trạng thái → chip ở nhãn cột; Vai trò (không có cột) → chip cạnh "Xoá bộ lọc"; Xoá giữ tìm', async () => {
+test('lọc Trạng thái → chip ở nhãn cột; Vai trò (không có cột) → không chip trên thanh; Xoá giữ tìm', async () => {
   const user = userEvent.setup()
   await voiUrl('q=an&tt=khoa&vt=kho', async () => {
     mo()
     const bang = screen.getByRole('table', { name: 'Nhân viên' })
     expect(within(bang).getAllByRole('button', { name: /Trạng thái/ }).length).toBeGreaterThan(0)
     const toolbar = screen.getByRole('heading', { name: 'Nhân viên' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
-    expect(within(toolbar).getAllByRole('button', { name: /Vai trò.*Kho/ }).length).toBeGreaterThan(0)
+    // CEO 09/12: không còn chip trên thanh công cụ — trường không có cột đang hiện chỉ báo bằng icon Lọc đặc + Xoá bộ lọc.
+    expect(within(toolbar).queryAllByRole('button', { name: /Vai trò.*Kho/ })).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
     expect(push).toHaveBeenLastCalledWith('/nhan-vien?q=an', { scroll: false })
   })

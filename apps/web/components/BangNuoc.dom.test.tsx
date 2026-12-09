@@ -45,16 +45,15 @@ test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo 
   expect(within(toolbar).getByRole('button', { name: /Lọc/ })).toBeTruthy()
 })
 
-test('"Xoá bộ lọc" gỡ mọi điều kiện trường khỏi URL; trường có cột ẩn / bảng rỗng → chip cạnh nút Xoá', () => {
+test('"Xoá bộ lọc" gỡ mọi điều kiện trường khỏi URL; bảng rỗng → không chip trên thanh công cụ', () => {
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
       <BangNuoc rows={[]} tong={0} trang={1} soTrang={1} dsTinh={['Hà Nội']} tabRieng={[]} quyenTabChung={false} locTrongTrang={false} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
   const toolbar = screen.getByRole('heading', { name: 'Hồ sơ chất lượng nước' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
-  // Bảng rỗng → không có nhãn cột để mang chip: điều kiện hiện thành chip trong thanh công cụ.
-  // Chip chỉ nhãn trường (CEO 30/11) → giá trị nằm ở aria-label.
-  expect(within(toolbar).getByRole('button', { name: /Sửa lọc Tỉnh\/TP là Hà Nội/ })).toBeTruthy()
+  // CEO 09/12: không còn chip trên thanh công cụ — trường không có cột đang hiện chỉ báo bằng icon Lọc đặc + Xoá bộ lọc.
+  expect(within(toolbar).queryByRole('button', { name: /Sửa lọc Tỉnh\/TP là Hà Nội/ })).toBeNull()
   fireEvent.click(within(toolbar).getByRole('button', { name: 'Xoá bộ lọc' }))
   expect(push).toHaveBeenLastCalledWith('/nuoc', { scroll: false })
 })

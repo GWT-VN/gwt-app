@@ -113,9 +113,8 @@ test('lọc ở nhãn cột: chip "TÊN: GIÁ TRỊ" ở tiêu đề (cả cột
     // Không còn hàng chip cũ dưới thanh công cụ.
     expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
     const toolbar = screen.getByRole('heading', { name: 'Nhật ký nhập / xuất' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
-    const chip = toolbar.querySelectorAll('[data-slot="chip-loc"]')
-    expect(chip.length).toBe(1)
-    expect(chip[0].textContent).toContain('Ngày nghiệp vụ')
+    // CEO 09/12: không còn chip trên thanh công cụ — trường không có cột đang hiện chỉ báo bằng icon Lọc đặc + Xoá bộ lọc.
+    expect(toolbar.querySelectorAll('[data-slot="chip-loc"]').length).toBe(0)
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
     expect(push).toHaveBeenLastCalledWith('/kho/nhat-ky?kho=HCM&q=loi', { scroll: false })
   } finally {
