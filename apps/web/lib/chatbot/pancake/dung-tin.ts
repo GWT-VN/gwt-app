@@ -29,8 +29,9 @@ export function tenGoi(ten: string | null | undefined): string | null {
   return /\p{L}/u.test(sach) && [...sach].length <= 30 ? sach : null;
 }
 
+// Khách chưa để số: chỉ xin SĐT để NV gọi lại, không kèm hotline (anh Dũng 09/12). Đã có số: nhắc hotline như cũ.
 export const CAU_HO_TRO = (hotline: string, hoiSo: boolean, goi = "anh/chị") => (hoiSo
-  ? `Nếu ${goi} cần tư vấn kỹ hơn có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ. Hoặc nếu cần hỗ trợ nhanh hơn ${goi} có thể gọi hotline ${hotline} ạ.`
+  ? `${goi[0].toUpperCase()}${goi.slice(1)} để lại SĐT để chuyên gia bên em gọi lại tư vấn thêm và báo giá sớm nhất ạ.`
   : `Nếu cần hỗ trợ nhanh hơn ${goi} có thể gọi hotline ${hotline} ạ.`);
 
 /** Mỗi đoạn (cách nhau dòng trống) một tin như NV nhắn; dòng liền nhau (gạch đầu dòng "•") ở chung một tin. */
