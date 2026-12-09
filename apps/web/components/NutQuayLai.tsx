@@ -1,30 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import type { ReactNode } from 'react'
+import { DuongVe } from '@/components/khung/DuongVe'
 
 /**
- * Nút lui đi theo LỊCH SỬ THẬT, không đoán trang cha.
- *
- * Vì sao không dùng link cứng: trang chi tiết vào được từ nhiều nhánh. Chi tiết
- * khách vào được từ Máy đã lắp, Khách cần dọn, Ticket, Lịch lõi, Nhóm lỗi — link
- * cứng về '/' thì ai đi từ "Khách cần dọn" sẽ bị ném sang "Máy đã lắp".
- *
- * `macDinh` chỉ dùng khi KHÔNG có lịch sử để lui: người dùng mở thẳng link được
- * gửi, hoặc mở tab mới. Lúc đó lui về đâu là đoán, nên chọn nơi hợp lý nhất.
+ * Đường về của trang chưa dựng khung chi tiết: CÙNG kiểu đường dẫn phẳng "‹ Danh sách / bản ghi" với trang chi tiết v2 (CEO
+ * 09/12 "quy về dạng này hết cho thống nhất" — thay nút "← Quay lại" gạch chân cũ). Vẫn không đoán trang cha: "‹ Danh sách" =
+ * trang vừa rời nếu thuộc menu (giữ lọc / sắp — `DuongVe`); mở thẳng link / tab mới → `macDinh` (tên theo menu, không có → `nhan`).
  */
-export function NutQuayLai({ macDinh }: { macDinh: string }) {
-  const router = useRouter()
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        if (window.history.length > 1) router.back()
-        else router.push(macDinh)
-      }}
-      className="text-sm text-slate-600 underline hover:text-slate-900"
-    >
-      ← Quay lại
-    </button>
-  )
+export function NutQuayLai({ macDinh, nhan = 'Trang chủ', hienTai }: { macDinh: string; nhan?: string; hienTai?: ReactNode }) {
+  return <DuongVe phang macDinh={{ nhan, href: macDinh }} hienTai={hienTai} />
 }

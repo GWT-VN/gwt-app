@@ -22,6 +22,7 @@ import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
+import type { DuLieuTicket } from '@/app/ticket/_danh-sach/chung'
 import { luuTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
@@ -182,7 +183,7 @@ export type DiaChiHoSo = { id: string; diaChi: string; loai: string; tinh: strin
  * Ghi chú của khách (CEO 02/12 — "làm sẵn UI phần note" trước khi có dữ liệu). `nguon`: `tay` nhân viên gõ · `ai` trợ lý
  * tóm tắt hội thoại Pancake · `pancake` mốc từ Pancake/CRM (lead mới, để lại SĐT…). `luc` = ISO có múi giờ.
  */
-export type SuaTicketKhach = { ttDs?: OptionTT[] }
+export type SuaTicketKhach = { ttDs?: OptionTT[]; dsLoi?: DuLieuTicket['dsLoi'] }
 export type GhiChuKH = { id: string; nguon: 'tay' | 'ai' | 'pancake'; ai: string; luc: string; noiDung: string; tuDau?: string }
 
 const TAB = [
@@ -332,6 +333,7 @@ export function HoSoKhach({
         moDuoc: (ma) => tickets.some((x) => x.ticket_code === ma),
         onMo: (ma) => moTicketPanel(ma),
         ttDs: suaTicket?.ttDs,
+        dsLoi: suaTicket?.dsLoi,
         hoSo,
         suaTT: !!suaTicket,
         thuTuCot: cotTk.thuTu,
@@ -399,6 +401,7 @@ export function HoSoKhach({
     <KhungTrangChiTiet
       ve={{ nhan: 'Khách hàng', href: '/khach-hang' }}
       nhanDs="khách"
+      hienTai={khach.ten}
       thaoTac={
         <>
           <TooltipNhanh content="Sao chép đường dẫn">

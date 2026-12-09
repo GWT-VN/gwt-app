@@ -124,7 +124,7 @@ export async function ChiTietTicket({ ma, canhBao = null }: { ma: string; canhBa
         choSua={quyen.sua} choCs={quyen.sua && !thieuCotMoi} coCotMoi={!thieuCotMoi}
         dsCs={thieuNguoi ? null : nguoi?.cs ?? null} dsKt={thieuNguoi ? null : nguoi?.kt ?? null}
         ktHoSo={nguoi?.kt_ho_so ?? null} quanTri={suaDs}
-        duongDan={<NutQuayLai macDinh="/ticket" />}
+        duongDan={<NutQuayLai macDinh="/ticket" nhan="Ticket" hienTai={ma} />}
         meta={[may, t.source_serial, baoHanh, khach, t.province].filter(Boolean)}
         ttDs={ttDs} ttHienTai={t.trang_thai ?? null}
       />

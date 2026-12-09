@@ -16,6 +16,8 @@ import { DsVuaMo, DuongVe, useSoDsVuaMo } from './DuongVe'
 export function KhungTrangChiTiet({
   ve,
   nhanDs,
+  giua,
+  hienTai,
   thaoTac,
   children,
 }: {
@@ -23,6 +25,10 @@ export function KhungTrangChiTiet({
   ve: { nhan: string; href: string }
   /** Tên bản ghi trong nhãn nút bật/tắt cột ("khách" → "Hiện danh sách khách") + khoá nhớ lựa chọn. */
   nhanDs: string
+  /** Mục giữa đường dẫn (`MucGiua`, vd tên khách của ticket). */
+  giua?: ReactNode
+  /** Mục cuối = bản ghi đang xem (chữ mờ). */
+  hienTai?: ReactNode
   thaoTac?: ReactNode
   children: ReactNode
 }) {
@@ -51,7 +57,11 @@ export function KhungTrangChiTiet({
         className="sticky top-0 z-10 flex items-center justify-between gap-3 border-none border-current bg-(--nen-mat) p-2.75"
       >
         <div className="flex min-w-0 items-center gap-2 border-none border-current">
-          <DuongVe macDinh={ve} />
+          {/* Đường dẫn phẳng "‹ Danh sách / cha / bản ghi" — MỘT kiểu cho mọi trang chi tiết + panel toàn màn (CEO 09/12 "quy về
+              dạng này hết cho thống nhất"). */}
+          <DuongVe phang macDinh={ve} hienTai={hienTai}>
+            {giua}
+          </DuongVe>
           {/* Màn đủ rộng: nút thu gọn nằm ở dòng đầu cột danh sách; chỉ màn hẹp (cột không vừa lề) mới về đây (CEO 02/12). */}
           {soDs > 1 && (
             <TooltipNhanh content={hienDs ? `Ẩn danh sách ${nhanDs}` : `Hiện danh sách ${nhanDs}`}>

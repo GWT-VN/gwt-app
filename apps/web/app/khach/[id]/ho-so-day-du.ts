@@ -5,6 +5,7 @@ import 'server-only'
 import type { ComponentProps } from 'react'
 import { kenhChon } from '@/app/actions'
 import type { DonChiTiet, DonLine } from '@/app/sales/actions'
+import { danhMucLoi } from '@/app/ticket/loi-actions'
 import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
 import type { HoSoKhach, SuaTicketKhach } from '@/components/khach/HoSoKhach'
 import { gomDon, tomTatDon } from '@/components/khach/don-hang'
@@ -23,13 +24,17 @@ export type HoSoDayDu = Omit<ComponentProps<typeof HoSoKhach>, 'tab'>
  * option trạng thái kiểu Notion khi CSKH_NGUON=md (đọc lỗi → 3 trạng thái cũ). Không quyền → null (chip chỉ đọc).
  */
 async function suaTicketKhach(): Promise<SuaTicketKhach | null> {
-  const [{ sua }, tt] = await Promise.all([
+  const [{ sua }, tt, loi] = await Promise.all([
     hoiQuyen({ sua: ['cs.ticket.tao_sua', 'NHANVIEN'] }),
     cskhNguon() === 'md'
       ? docAnToan('dsTrangThai', () => dsTrangThai().then((ds) => ({ ds })), undefined).then((r) => r.data)
       : Promise.resolve(undefined),
+    // Danh mục lỗi cho tiêu đề panel ticket (đổi loại lỗi — CEO 09/12 "không được thay loại lỗi nếu chọn sai"), như /ticket.
+    docAnToan('danhMucLoi', () => danhMucLoi(), []).then((r) => r.data),
   ])
-  return sua ? { ttDs: tt?.ds } : null
+  if (!sua) return null
+  const dsLoi = loi.map((d) => ({ code: d.code, ten: d.ten, ma_may: d.ma_may, ngung: d.trang_thai === 'ngung', choDuyet: d.trang_thai === 'cho_duyet' }))
+  return { ttDs: tt?.ds, dsLoi }
 }
 
 /** Quyền thao tác máy ở thẻ máy tab "Máy & ticket" — cặp (mã, luật cũ) KHỚP trang máy cũ / server action tương ứng. */

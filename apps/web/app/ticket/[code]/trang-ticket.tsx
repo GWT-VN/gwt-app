@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation'
 import { LinkSimple } from '@phosphor-icons/react/ssr'
 import type { CatalogItem, Ticket, TicketMuc } from '@/app/actions'
 import type { MayKhach } from '@/app/ticket/loi-actions'
+import { MucGiua } from '@/components/khung/DuongVe'
 import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
+import { duongHoSoKhach } from '@/components/khach/HoSoKhach'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { xnNhanMa } from '@/components/ui/data-view-styles'
@@ -17,7 +19,7 @@ import { useCotBang } from '@/components/ui/use-cot-bang'
 import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
-import type { DuLieuTicket } from '../_danh-sach/chung'
+import { tenKhach, type DuLieuTicket } from '../_danh-sach/chung'
 import { luuTicket } from '../_danh-sach/luu-ticket'
 import { luuMay } from '../_danh-sach/sua-ticket'
 import { COT_F } from '../_danh-sach/truong-f'
@@ -98,6 +100,8 @@ export function TrangTicket({
     <KhungTrangChiTiet
       ve={{ nhan: 'Ticket', href: '/ticket' }}
       nhanDs="ticket"
+      giua={t.customer_id ? <MucGiua href={duongHoSoKhach(t.customer_id)}>{tenKhach(t) || 'Khách'}</MucGiua> : null}
+      hienTai={ma}
       thaoTac={
         <>
           {the.thaoTac}

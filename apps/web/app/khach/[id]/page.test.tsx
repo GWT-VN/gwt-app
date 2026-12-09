@@ -27,7 +27,7 @@ const client = (nguon: 'st' | 'md') => ({
 
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('Not found') }, useRouter: () => ({}) }))
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('Not found') }, useRouter: () => ({}), unstable_rethrow: () => {} }))
 vi.mock('@/lib/nen-tang/db', () => ({ dataClient: () => client('st'), mdClient: () => client('md') }))
 vi.mock('@/lib/nen-tang/phien', () => ({ requireStaff: vi.fn(async () => ({})), layNhanVien: vi.fn(async () => ({ id: 'nv1' })) }))
 vi.mock('@/lib/nen-tang/kiem-quyen', () => ({

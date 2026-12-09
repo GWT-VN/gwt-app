@@ -15,6 +15,7 @@ import {
   xnDauTrang,
   xnHangTab,
   xnHangTabDinh,
+  xnHangTabRong,
   xnKhung,
   xnMa,
   xnNhanMa,
@@ -317,7 +318,7 @@ export function XemNhanh({
                 <div data-slot="xem-nhanh-thuoc-tinh" className={xnThuocTinh}>
                   {the.thuocTinh}
                 </div>
-                <div className={cn(xnHangTab, xnHangTabDinh)}>
+                <div className={cn(xnHangTab, xnHangTabDinh, rongThat && xnHangTabRong)}>
                   <TabsList variant="line" aria-label={`Thông tin ${the.ma}`}>
                     {the.tab.ds.map((x) => (
                       <TabsTrigger key={x.gt} value={x.gt}>
@@ -338,7 +339,7 @@ export function XemNhanh({
             </Tabs>
           ) : the.tab ? (
             <Tabs value={the.tab.value} onValueChange={the.tab.onDoi} className={xnTabs}>
-              <div className={xnHangTab}>
+              <div className={cn(xnHangTab, rongThat && xnHangTabRong)}>
                 <TabsList variant="line" aria-label={`Thông tin ${the.ma}`}>
                   {the.tab.ds.map((x) => (
                     <TabsTrigger key={x.gt} value={x.gt}>

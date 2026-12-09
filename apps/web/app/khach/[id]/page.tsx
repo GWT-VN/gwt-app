@@ -155,7 +155,7 @@ async function TrangKhachCu({ id }: { id: string }) {
     <ManV2>
       <TrangDuLieu className="max-w-4xl">
         <div className="min-w-0 space-y-4">
-          <NutQuayLai macDinh="/" />
+          <NutQuayLai macDinh="/khach-hang" nhan="Khách hàng" hienTai={customer.full_name} />
 
           {/* Đầu trang: ai — gọi số nào — ở đâu — bao nhiêu máy/ticket/bảo trì.
               Trước đây phải cuộn qua 5 khối dọc mới ráp đủ chừng đó thông tin. */}

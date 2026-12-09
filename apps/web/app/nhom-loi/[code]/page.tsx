@@ -45,7 +45,7 @@ export default async function NhomLoiDetail({
     <ManV2>
       <main className="mx-auto w-full max-w-[1584px] space-y-5 px-4 py-5 sm:px-6">
         <PageHeader
-          duongDan={<NutQuayLai macDinh="/nhom-loi" />}
+          duongDan={<NutQuayLai macDinh="/nhom-loi" nhan="Nhóm lỗi" hienTai={code} />}
           tieuDe={nhom.ten}
           meta={[
             <MucDoBadge key="muc-do" muc_do={nhom.muc_do} />,

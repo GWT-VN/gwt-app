@@ -82,7 +82,7 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
       <TrangDuLieu className="max-w-3xl">
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <NutQuayLai macDinh="/" />
+            <NutQuayLai macDinh="/" hienTai={m.serial} />
           </div>
 
           <PageHeader tieuDe={m.product_name} meta={[<WarrantyBadge key="bh" m={m} />]} />
@@ -219,7 +219,7 @@ async function MayKhoView({ serial }: { serial: string }) {
       <TrangDuLieu className="max-w-3xl">
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <NutQuayLai macDinh="/serial" />
+            <NutQuayLai macDinh="/serial" nhan="Serial" hienTai={kho.serial} />
           </div>
 
           <PageHeader

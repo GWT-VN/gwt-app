@@ -17,7 +17,7 @@ export default async function TaoNhomLoiPage({
   return (
     <ManV2>
       <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-5 sm:px-6">
-        <PageHeader duongDan={<NutQuayLai macDinh="/nhom-loi" />} tieuDe="Tạo nhóm lỗi" />
+        <PageHeader duongDan={<NutQuayLai macDinh="/nhom-loi" nhan="Nhóm lỗi" hienTai="Tạo nhóm lỗi" />} tieuDe="Tạo nhóm lỗi" />
         <Card>
           <NhomLoiForm goiYMau={goi_y} goiYTen={ten} goiYTickets={dsTicket} />
         </Card>

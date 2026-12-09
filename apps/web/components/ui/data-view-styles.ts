@@ -220,6 +220,9 @@ export const xnThuocTinh = cn(kv, 'px-6 pb-3')
 /** Hàng tab dính trong vùng cuộn chung: nền thẻ che nội dung cuộn dưới nó. */
 // Nền theo thẻ (`--nen-mat`), không trắng cứng — thẻ `phu` nền lùi thì hàng tab dính trắng lệch nền (CEO 07/12 "dính nền trắng").
 export const xnHangTabDinh = 'sticky top-0 z-2 bg-(--nen-mat,var(--background))'
+/** Toàn màn: hàng tab + kẻ đáy chỉ rộng bằng cột chữ 768 (không thò 24 mỗi bên như thẻ hẹp) — như hàng tab trang chi tiết
+ * ticket/khách (CEO 09/12 "layout tab lệch ra ngoài"). `!` đè `[&>*]:max-w` của `xnCuonRong`. */
+export const xnHangTabRong = 'mx-auto w-full max-w-[768px]! px-0!'
 /** Nội dung tab trong vùng cuộn chung: đệm 8 24 24 (như `xnCuon`, không tự cuộn). */
 export const xnNoiDungTab = cn(kv, 'px-6 pt-2 pb-6')
 /** Vùng cuộn dưới hàng tab: đệm 8 24 24 (+ đệm trên 12 của TabsContent = 20 như `xnThan`), ẩn thanh cuộn. */
