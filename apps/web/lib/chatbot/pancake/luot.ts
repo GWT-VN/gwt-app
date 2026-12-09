@@ -103,9 +103,38 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       truocId = trang.at(-1)!.id;
     }
     // Đợt thử chỉ một vài khách (PANCAKE_CHI_KHACH): hội thoại khác bỏ hẳn — không phân loại, không báo Discord, không gửi.
-    const ungVien = [...ds.values()].filter((h) => dangCho(h) && (h.customers?.length ?? 0) < 2
+    const motKhach = [...ds.values()].filter((h) => h.type === "INBOX" && (h.customers?.length ?? 0) < 2
       && (!p.ch.chiKhach || p.ch.chiKhach.has(String(h.from?.id ?? ""))));
-    const cu = await p.kho.docHoiThoai(p.pageId, ungVien.map((h) => h.id));
+    const ungVien = motKhach.filter((h) => dangCho(h));
+    const cu = await p.kho.docHoiThoai(p.pageId, motKhach.map((h) => h.id));
+    // Khiếu nại mà NV / Botcake đã trả lời trước khi bot kịp xem (anh Dũng 09/12: trang GE 27 hội thoại / 3 ngày, bot chưa phân loại
+    // tin nào) → vẫn phân loại tin khách mới, khieu_nai thì báo 🔴; không soạn, không gửi khách, không báo SĐT.
+    // ponytail: hội thoại vừa cập nhật bị đọc tin lại mỗi lượt (~6 lần); DB chặn phân loại lặp. Lưu updated_at nếu Pancake kêu tải.
+    const canhKhieuNai = async (h: (typeof motKhach)[number], tin: TinPancake[]) => {
+      const dong = cu.get(h.id);
+      const i = tin.findIndex((t) => laKhach(t.from, p.pageId));
+      if (i < 0) return;
+      const moc = Math.max(nowMs - NGAY, p.ch.batDauMs ?? -Infinity, dong ? Date.parse(dong.tinKhachLuc) : -Infinity);
+      const kh = tinKhachDangCho(tin.slice(i), p.pageId, undefined, iso(moc));
+      if (!kh) return;
+      const { lichSu } = lichSuHoiThoai(tin.slice(i), p.pageId, undefined, Math.max(1, kh.text.split("\n").length));
+      const pl = await p.phanLoai(kh.text, coSdt(kh.text), lichSu, h.from?.name ?? null);
+      kq.phanLoai += 1;
+      await p.kho.luuHoiThoai({
+        pageId: p.pageId, conversationId: h.id, tenKhach: h.from?.name ?? null, tinKhach: kh.text, tinKhachLuc: iso(Date.parse(kh.luc)),
+        coSdt: coSdt(kh.text), nhom: pl.nhom, gap: pl.gap, tomTat: pl.tomTat, maMay: pl.maMay, phanLoaiLuc: iso(nowMs),
+        trangThai: dong?.trangThai === "cho" ? "cho" : "da_xu_ly", // dòng đang chờ: để pha B soạn câu MẪU như cũ
+      });
+      if (pl.nhom !== "khieu_nai") return;
+      const lyDo = "đã có người/bot cũ trả lời — báo để theo dõi khiếu nại";
+      await p.bao.chuyenNguoi({
+        kenh: p.tenKenh, nhom: pl.nhom, lyDo, tomTat: pl.tomTat ?? "", khieuNai: true, tag: goiYTag({ maMay: pl.maMay, tinKhach: kh.text }),
+        ...(p.ch.pingKhieuNai ? { ping: p.ch.pingKhieuNai } : {}),
+      });
+      kq.chuyen += 1;
+      (kq.lyDoChuyen ??= []).push(lyDo);
+      (kq.chiTiet ??= []).push({ cid: h.id, loai: "chuyen", khach: anPii(kh.text).slice(0, 500), lyDo });
+    };
     const xong: string[] = [];
     // Tên quảng cáo theo ad_id, nhớ trong lượt (nhiều khách cùng một quảng cáo). Tra hỏng → soạn thiếu tên, lượt sau thử lại.
     // Đợt thử PANCAKE_QUEN_TRUOC: tin trước mốc coi như không có — bot gặp lại khách thử như khách mới.
@@ -125,12 +154,15 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       return { ...qc, ...tenQc.get(qc.adId) };
     }
     const doanTen = new Map<string, { gioi?: Gioi; tenGoi?: string | null }>(); // conversationId → đoán giới/tên gọi từ tên Facebook (chỉ trong lượt chạy này)
+    for (const h of motKhach.filter((x) => !dangCho(x))) {
+      try { await canhKhieuNai(h, await docTin(h.id)); } catch (e) { ghiLoi(e); }
+    }
     for (const h of ungVien) {
       try {
         const tin = await docTin(h.id);
         const dong = cu.get(h.id);
         const kh = khoiCho(tin, p.pageId, dong?.discordBaoLuc, p.ch.batDauMs);
-        if (!kh) { xong.push(h.id); continue; }
+        if (!kh) { xong.push(h.id); await canhKhieuNai(h, tin); continue; } // Botcake / page tự trả lời rồi
         if (dong && Date.parse(kh.luc) <= Date.parse(dong.tinKhachLuc)) continue; // không có tin khách mới hơn lần đã phân loại
         // Mốc cũ chỉ là "lần khách nhắn trước" khi nó nằm trước khối này; còn không là mảnh của chính khối (lượt trước ghi) → dùng tin đã tải.
         if (dong && Date.parse(dong.tinKhachLuc) < Date.parse(kh.dau)) truocDo.set(h.id, Date.parse(dong.tinKhachLuc));

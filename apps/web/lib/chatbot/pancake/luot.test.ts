@@ -51,7 +51,7 @@ function khoGia(): KhoPancake & { hang: Map<string, DongHoiThoai>; khoa: Set<str
   };
 }
 
-function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number; batDauMs?: number; choNvMs?: number } = {}) {
+function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?: CauHinh["cheDo"]; nhom?: string; pl?: object; gui?: () => Promise<string>; kho?: ReturnType<typeof khoGia>; dsQuangCao?: unknown; chiKhach?: string[]; convId?: string; tra?: KetQuaTra; guiAnh?: unknown; boQuaNv24h?: boolean; quenTruocMs?: number; batDauMs?: number; choNvMs?: number; hoi?: Partial<HoiThoaiPancake> } = {}) {
   const luc = o.luc ?? lui(180);
   let n = 0;
   const tinNhan = vi.fn(async () => { n += 1; return (o.tinLanGet ? o.tinLanGet(n) : [tinKhach(luc)]); });
@@ -63,7 +63,7 @@ function dung(o: { luc?: string; tinLanGet?: (n: number) => TinPancake[]; cheDo?
   const phanLoai = vi.fn(async () => ({ nhom: (o.nhom ?? "hoi_gia") as never, gap: khieu, tomTat: "hỏi giá CTS20", maMay: "CTS20", ...(o.pl ?? {}) }));
   let dem = 0;
   const chay = (bayGio: Date = NOW) => chayMotLuot({
-    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [o.convId ? { ...hoiThoai, id: o.convId } : hoiThoai], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
+    pageId: PAGE, tenKenh: "Lọc nhỏ", pancake: { dsHoiThoai: async () => [{ ...hoiThoai, ...(o.convId ? { id: o.convId } : {}), ...o.hoi }], tinNhan, ...(o.dsQuangCao ? { dsQuangCao: o.dsQuangCao } : {}) } as never, gui, kho, ...(o.guiAnh ? { guiAnh: o.guiAnh as never } : {}), phanLoai, soan, bao: bao as never,
     ch: CH({ cheDo: o.cheDo ?? "bat", ...(o.chiKhach ? { chiKhach: new Set(o.chiKhach) } : {}), ...(o.boQuaNv24h ? { boQuaNv24h: true as const } : {}), ...(o.quenTruocMs ? { quenTruocMs: o.quenTruocMs } : {}), ...(o.batDauMs ? { batDauMs: o.batDauMs } : {}), ...(o.choNvMs ? { choNvMs: o.choNvMs } : {}) }), dem: { doc: () => dem, tang: () => { dem += 1; } }, now: () => bayGio, nghi: async () => {},
   });
   return { chay, tinNhan, gui, bao, soan, kho, phanLoai };
@@ -211,6 +211,31 @@ describe("chayMotLuot", () => {
     expect(t.bao.chuyenNguoi).toHaveBeenCalledTimes(1);
     expect(t.soan).not.toHaveBeenCalled();
     expect(t.gui).not.toHaveBeenCalled();
+  });
+
+  it("NV đã trả lời mà khách khiếu nại → vẫn báo 🔴 một lần, không soạn/gửi (anh Dũng 09/12)", async () => {
+    const t = dung({ nhom: "khieu_nai", hoi: { last_sent_by: { id: "a1", admin_id: "ad1", name: "NV" } }, tinLanGet: () => [tinNv(lui(30)), tinKhach(lui(120))] });
+    const r1 = await t.chay();
+    expect(r1.chuyen).toBe(1);
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ khieuNai: true, lyDo: expect.stringMatching(/trả lời — báo để theo dõi khiếu nại/) }));
+    expect(t.kho.hang.get("c1")!.trangThai).toBe("da_xu_ly");
+    expect((await t.chay()).chuyen).toBe(0); // cùng tin khách: không báo lại
+    expect(t.phanLoai).toHaveBeenCalledTimes(1);
+    expect(t.soan).not.toHaveBeenCalled();
+    expect(t.gui).not.toHaveBeenCalled();
+  });
+
+  it("NV đã trả lời, khách chỉ hỏi giá → phân loại nhưng không báo", async () => {
+    const t = dung({ hoi: { last_sent_by: { id: "a1", admin_id: "ad1", name: "NV" } }, tinLanGet: () => [tinNv(lui(30)), tinKhach(lui(120))] });
+    const r = await t.chay();
+    expect(r).toMatchObject({ phanLoai: 1, chuyen: 0, gui: 0 });
+    expect(t.bao.chuyenNguoi).not.toHaveBeenCalled();
+  });
+
+  it("NV đã trả lời tin khách hơn 1 ngày trước → không phân loại lại", async () => {
+    const t = dung({ nhom: "khieu_nai", hoi: { last_sent_by: { id: "a1", admin_id: "ad1", name: "NV" } }, tinLanGet: () => [tinNv(lui(30)), tinKhach(lui(2 * 86400))] });
+    expect((await t.chay()).phanLoai).toBe(0);
+    expect(t.bao.chuyenNguoi).not.toHaveBeenCalled();
   });
 
   it("(e) thu → không gửi khách, bao.daGui({thu:true}) 1 lần", async () => {
