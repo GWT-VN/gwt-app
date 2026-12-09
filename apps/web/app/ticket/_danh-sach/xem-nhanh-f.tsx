@@ -451,6 +451,8 @@ export function theXemNhanhF({
     coTruoc: true,
     thaoTac: quanLyCot && <TuyChinhThuocTinh thuTuCot={thuTuCot} anCot={anCot} quanLyCot={quanLyCot} />,
     tab: {
+      // Tab con dạng pill (CEO 10/12 "phân tách với detail KH chính") — cả panel lẫn trang ticket.
+      kieu: 'pill',
       // Bỏ tab Tổng quan (CEO 07/12 ở trang khách, 08/12 ở /ticket) — URL cũ `xem_tab=tong` → Lần lỗi.
       value: tab === 'tong' ? 'lan' : tab,
       onDoi: (v) => onTab(v as TabXem),

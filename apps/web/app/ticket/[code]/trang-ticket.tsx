@@ -93,6 +93,7 @@ export function TrangTicket({
           }
         : undefined,
   })
+  const pill = the.tab!.kieu === 'pill'
   const tabDs = the.tab!.ds.map((x) =>
     x.gt === 'vt' && vatTu ? { ...x, noiDung: <VatTuTicket ma={ma} serial={t.serial} items={vatTu.items} catalog={vatTu.catalog} mayKhach={mayKhach} /> } : x,
   )
@@ -140,17 +141,17 @@ export function TrangTicket({
         {the.thuocTinh}
       </div>
       <Tabs value={the.tab!.value} onValueChange={the.tab!.onDoi} className="mt-4">
-        <TabsList variant="line" thuGon aria-label={`Thông tin ${ma}`}>
+        <TabsList variant={pill ? 'pill' : 'line'} thuGon aria-label={`Thông tin ${ma}`}>
           {tabDs.map((x) => (
-            <TabsTrigger key={x.gt} value={x.gt} className="text-[13px]">
+            <TabsTrigger key={x.gt} value={x.gt} className={pill ? undefined : 'text-[13px]'}>
               {x.icon}
               {x.nhan}
             </TabsTrigger>
           ))}
         </TabsList>
-        <Separator className="mt-0.5" />
+        {!pill && <Separator className="mt-0.5" />}
         {tabDs.map((x) => (
-          <TabsContent key={x.gt} value={x.gt} className="pt-4">
+          <TabsContent key={x.gt} value={x.gt} className={pill ? 'pt-3' : 'pt-4'}>
             {x.noiDung}
           </TabsContent>
         ))}

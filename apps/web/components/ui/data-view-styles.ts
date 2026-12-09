@@ -223,6 +223,8 @@ export const xnThuocTinh = cn(kv, 'px-6 pb-3')
 /** Hàng tab dính trong vùng cuộn chung: nền thẻ che nội dung cuộn dưới nó. */
 // Nền theo thẻ (`--nen-mat`), không trắng cứng — thẻ `phu` nền lùi thì hàng tab dính trắng lệch nền (CEO 07/12 "dính nền trắng").
 export const xnHangTabDinh = 'sticky top-0 z-2 bg-(--nen-mat,var(--background))'
+/** Hàng tab `kieu: 'pill'` (CEO 10/12 ticket): không kẻ đáy — pill tự đủ nền đang chọn; đệm dưới 8 trước nội dung. */
+export const xnHangTabPill = 'pb-2 [border-bottom:none]!'
 /** Toàn màn: hàng tab + kẻ đáy chỉ rộng bằng cột chữ 768 (không thò 24 mỗi bên như thẻ hẹp) — như hàng tab trang chi tiết
  * ticket/khách (CEO 09/12 "layout tab lệch ra ngoài"). `!` đè `[&>*]:max-w` của `xnCuonRong`. */
 export const xnHangTabRong = 'mx-auto w-full max-w-[768px]! px-0!'

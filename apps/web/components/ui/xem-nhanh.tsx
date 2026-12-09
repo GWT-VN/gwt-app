@@ -18,6 +18,7 @@ import {
   xnDauTrang,
   xnHangTab,
   xnHangTabDinh,
+  xnHangTabPill,
   xnHangTabRong,
   xnKhung,
   xnMa,
@@ -99,7 +100,8 @@ export function XemNhanh({
     /** Nhãn trên tiêu đề: `co` đứng TRƯỚC mã (ticket: "DN810 ▾ · TK-…" — CEO 08/12 "mã máy lên trước"). */
     coTruoc?: boolean
     noiDung?: ReactNode
-    tab?: { value: string; onDoi: (v: string) => void; ds: TabXemNhanh[] }
+    /** `kieu: 'pill'` (CEO 10/12, ticket): tab con dạng pill, không kẻ đáy — tách khỏi hàng tab line của trang khách chính. */
+    tab?: { value: string; onDoi: (v: string) => void; ds: TabXemNhanh[]; kieu?: 'line' | 'pill' }
     chan?: ReactNode
     /** Tiêu đề lớn dưới đầu thẻ, trên hàng tab (thường là tên bản ghi, có thể là ô sửa). Có `tieuDe` → đầu thẻ chỉ còn mã. */
     tieuDe?: ReactNode
@@ -336,8 +338,8 @@ export function XemNhanh({
                 <div data-slot="xem-nhanh-thuoc-tinh" className={xnThuocTinh}>
                   {the.thuocTinh}
                 </div>
-                <div className={cn(xnHangTab, xnHangTabDinh, rongThat && xnHangTabRong)}>
-                  <TabsList variant="line" aria-label={`Thông tin ${the.ma}`}>
+                <div className={cn(xnHangTab, xnHangTabDinh, rongThat && xnHangTabRong, the.tab.kieu === 'pill' && xnHangTabPill)}>
+                  <TabsList variant={the.tab.kieu ?? 'line'} aria-label={`Thông tin ${the.ma}`}>
                     {the.tab.ds.map((x) => (
                       <TabsTrigger key={x.gt} value={x.gt}>
                         {x.icon}
@@ -357,8 +359,8 @@ export function XemNhanh({
             </Tabs>
           ) : the.tab ? (
             <Tabs value={the.tab.value} onValueChange={the.tab.onDoi} className={xnTabs}>
-              <div className={cn(xnHangTab, rongThat && xnHangTabRong)}>
-                <TabsList variant="line" aria-label={`Thông tin ${the.ma}`}>
+              <div className={cn(xnHangTab, rongThat && xnHangTabRong, the.tab.kieu === 'pill' && xnHangTabPill)}>
+                <TabsList variant={the.tab.kieu ?? 'line'} aria-label={`Thông tin ${the.ma}`}>
                   {the.tab.ds.map((x) => (
                     <TabsTrigger key={x.gt} value={x.gt}>
                       {x.icon}
