@@ -30,6 +30,7 @@ import { OLoaiKhach } from '@/components/khach/LoaiKhach'
 import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 const TINH_OPT = TINH_VN.map((t) => ({ gt: t, nhan: t }))
 
@@ -198,7 +199,10 @@ export function BangKhach({
     }
     router.refresh()
   }
-  const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   // Bấm tên khách → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, (k) => k.id)
 
@@ -262,7 +266,7 @@ export function BangKhach({
         timKiem={<OTimKiem placeholder="Tên, SĐT, mã khách…" aria-label="Tìm khách hàng" />}
         nutChinh={taoKhach}
         tabs={hangTab.tabs}
-        dangXem="bang"
+        {...boCuc.xem}
         xemNhanh={xn.cheDo}
         onXemNhanh={xn.doiCheDo}
         loc={
@@ -282,7 +286,7 @@ export function BangKhach({
         caiDat={
           <CaiDatHienThi
             ref={caiDat}
-            dangXem="bang"
+            {...boCuc.xem}
             cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
             cotAn={cotBang.an}
             onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}
@@ -296,9 +300,9 @@ export function BangKhach({
       <div ref={khungRef} className="border-none border-current">
       {!laBang ? (
         rows.length > 0 && (
-          <ListView
+          <ListView tron={boCuc.dangXem === 'tron'}
             aria-label="Khách hàng"
-            cot={COT_DS}
+            cot={rongDu ? cotDsTuBang(cotBang.hien, (k: (typeof rows)[number], id) => veO(k, id)) : COT_DS}
             dong={rows}
             khoa={(k) => k.id}
             onMo={(k) => xn.mo(k.id)}

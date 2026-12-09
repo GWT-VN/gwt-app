@@ -30,6 +30,7 @@ import type { BangTab } from '@/lib/tab-view'
 import { saoChep } from '@/lib/sao-chep'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /** Cột: `o` = nội dung ô (`mo` = mở panel Xem nhanh của dòng — cho nút tên ở cột chính), `chu` = chữ đầy đủ (title khi bị cắt), `sap` = khoá sắp (cột `kieu: 'sap'`). */
 export type CotMkt<T> = CotBang & { o: (r: T, mo: () => void) => ReactNode; chu?: (r: T) => string | null | undefined; sap?: (r: T) => string | number | null }
@@ -114,7 +115,10 @@ export function BangMkt<T>({
     }),
   ]
   const hangTab = useHangTab({ bang, coDinh: tabCoDinh, tabRieng, quyenTabChung, nhan, khu: 'Marketing', viDuTen, dieuKien: dieuKienTat })
-  const laBang = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   // Bấm dòng / tên → panel Xem nhanh chuẩn (khuôn 08/12 A3) thay ngăn Sheet riêng; trang đầy đủ qua ⤢.
   const xn = useXemNhanh(shown, khoa)
   const chinh = cot.find((c) => c.chinh) ?? cot[0]
@@ -188,7 +192,7 @@ export function BangMkt<T>({
           capTieuDe="h2"
           timKiem={<OTimKiem placeholder={timGoiY} aria-label={`Tìm ${nhan}`} />}
           tabs={coTab ? hangTab.tabs : undefined}
-          dangXem="bang"
+          {...boCuc.xem}
           xemNhanh={xn.cheDo}
           onXemNhanh={xn.doiCheDo}
           loc={
@@ -204,7 +208,7 @@ export function BangMkt<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              dangXem="bang"
+              {...boCuc.xem}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -216,7 +220,7 @@ export function BangMkt<T>({
         />
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
-            shown.length > 0 && <ListView aria-label={tieuDe} cot={cotDs} dong={shown} khoa={khoa} onMo={onMo} dangMo={xn.xem} menuDong={menuDong} />
+            shown.length > 0 && <ListView tron={boCuc.dangXem === 'tron'} aria-label={tieuDe} cot={rongDu ? cotDsTuBang(cotBang.hien, (r: T, id) => theoId.get(id)!.o(r, () => onMo(r))) : cotDs} dong={shown} khoa={khoa} onMo={onMo} dangMo={xn.xem} menuDong={menuDong} />
           ) : (
             <TableWrap tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>

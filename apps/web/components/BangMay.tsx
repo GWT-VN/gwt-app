@@ -31,6 +31,7 @@ import { Khe } from '@/components/ui/khe'
 import { duongMayTrongKhach, XemNhanhMay } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /** Bảo hành — cùng nhánh WarrantyBadge (components/Badge.tsx), kiểu Badge DS soft. */
 function BaoHanhMay({ m }: { m: Machine }) {
@@ -231,7 +232,10 @@ export function BangMay({
 
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_MAY.find((x) => x.id === id)!.kieu) })
   const moMay = (m: Machine) => router.push(duongDanMay(m))
-  const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, (m) => m.serial)
 
@@ -255,7 +259,7 @@ export function BangMay({
         tieuDe="Máy đã lắp"
         timKiem={<OTimKiem placeholder="Serial, tên khách, SĐT…" aria-label="Tìm máy" />}
         tabs={hangTab.tabs}
-        dangXem="bang"
+        {...boCuc.xem}
         xemNhanh={xn.cheDo}
         onXemNhanh={xn.doiCheDo}
         loc={
@@ -275,7 +279,7 @@ export function BangMay({
         caiDat={
           <CaiDatHienThi
             ref={caiDat}
-            dangXem="bang"
+            {...boCuc.xem}
             cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
             cotAn={cotBang.an}
             onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}
@@ -289,9 +293,9 @@ export function BangMay({
       <div ref={khungRef} className="border-none border-current">
       {!laBang ? (
         rows.length > 0 && (
-          <ListView
+          <ListView tron={boCuc.dangXem === 'tron'}
             aria-label="Máy đã lắp"
-            cot={COT_DS}
+            cot={rongDu ? cotDsTuBang(cotBang.hien, (m: (typeof rows)[number], id) => (O[id]?.(m, cotBang.kieuNgay(id)) ?? { o: giaTri(truong(SO_MAY, id), m) }).o) : COT_DS}
             dong={rows}
             khoa={(m) => m.serial}
             onMo={(m) => xn.mo(m.serial)}

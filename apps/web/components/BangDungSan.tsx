@@ -22,6 +22,7 @@ import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /**
  * Một dòng: ô ĐÃ DỰNG ở server theo id cột (Server Component không truyền được hàm vẽ ô sang client). `href` = trang chi
@@ -78,7 +79,10 @@ export function BangDungSan({
   const { refBang } = cotBang
   const caiDat = useRef<CaiDatRef>(null)
   const [khungRef, rongKhung] = useRongKhung()
-  const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   const theoId = new Map(cot.map((c) => [c.id, c]))
 
   const q = timKiem ? params.get('q') : null
@@ -174,7 +178,7 @@ export function BangDungSan({
           timKiem={timKiem ? <OTimKiem placeholder={timKiem} aria-label={`Tìm ${nhan}`} /> : undefined}
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
-          dangXem="bang"
+          {...boCuc.xem}
           xemNhanh={xn.cheDo}
           onXemNhanh={xn.doiCheDo}
           loc={
@@ -192,7 +196,7 @@ export function BangDungSan({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              dangXem="bang"
+              {...boCuc.xem}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -203,9 +207,9 @@ export function BangDungSan({
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
             dong.length > 0 && (
-              <ListView
+              <ListView tron={boCuc.dangXem === 'tron'}
                 aria-label={tieuDe}
-                cot={cotDs}
+                cot={rongDu ? cotDsTuBang(cotBang.hien, (d: (typeof dong)[number], id) => d.o[id]) : cotDs}
                 dong={dong}
                 khoa={(d) => d.khoa}
                 onMo={(d) => xn.mo(d.khoa)}

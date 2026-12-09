@@ -28,6 +28,7 @@ import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /** Cờ lọc bật/tắt (`?<id>=1`, tab cố định đặt) — tab đang chọn đã nói (khuôn F: không chip); vẫn vào tóm tắt khi lưu tab. */
 export type CoLoc = { id: string; nhan: string; giaTri: string }
@@ -109,7 +110,10 @@ export function BangF<T>({
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, truong.find((x) => x.id === id)!.kieu) })
 
   const dangLoc = dieuKienTat.length > 0
-  const laBang = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, khoa)
   const chinh = cot.find((c) => c.chinh) ?? cot[0]
@@ -174,7 +178,7 @@ export function BangF<T>({
           timKiem={<OTimKiem placeholder={timKiem.placeholder} aria-label={timKiem.nhan} />}
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
-          dangXem="bang"
+          {...boCuc.xem}
           xemNhanh={xn.cheDo}
           onXemNhanh={xn.doiCheDo}
           loc={
@@ -192,7 +196,7 @@ export function BangF<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              dangXem="bang"
+              {...boCuc.xem}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -206,9 +210,9 @@ export function BangF<T>({
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
             rows.length > 0 && (
-              <ListView
+              <ListView tron={boCuc.dangXem === 'tron'}
                 aria-label={tieuDe}
-                cot={cotDs}
+                cot={rongDu ? cotDsTuBang(cotBang.hien, (r: T, id) => o(r, id, cotBang.kieuNgay)) : cotDs}
                 dong={rows}
                 khoa={khoa}
                 onMo={(r) => xn.mo(khoa(r))}

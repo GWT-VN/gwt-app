@@ -29,6 +29,7 @@ import { duongMayTrongKhach, XemNhanhMay } from '@/components/khach/TabXemNhanhK
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { maMayNgan } from '@/lib/may/ten-ngan'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 
 function HanBadge({ tt, ngay }: { tt: string; ngay: number | null }) {
   if (tt === 'QUÁ HẠN') return <Badge variant="soft" color="danger">Quá {Math.abs(ngay ?? 0)} ngày</Badge>
@@ -210,7 +211,10 @@ export function BangLoi({
 
   const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_LOI.find((x) => x.id === id)!.kieu) })
   const moMay = (r: CoreDue) => router.push(duongDanMay(r))
-  const laBang = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const laBang = boCuc.dangXem === 'bang' && rongDu
   // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, (r) => khoaDong(r))
 
@@ -234,7 +238,7 @@ export function BangLoi({
         tieuDe="Lịch thay lõi"
         timKiem={<OTimKiem placeholder="Serial, khách, SĐT, mã lõi…" aria-label="Tìm lịch thay lõi" />}
         tabs={hangTab.tabs}
-        dangXem="bang"
+        {...boCuc.xem}
         xemNhanh={xn.cheDo}
         onXemNhanh={xn.doiCheDo}
         loc={
@@ -254,7 +258,7 @@ export function BangLoi({
         caiDat={
           <CaiDatHienThi
             ref={caiDat}
-            dangXem="bang"
+            {...boCuc.xem}
             cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
             cotAn={cotBang.an}
             onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}
@@ -269,9 +273,9 @@ export function BangLoi({
       <div ref={khungRef} className="border-none border-current">
       {!laBang ? (
         rows.length > 0 && (
-          <ListView
+          <ListView tron={boCuc.dangXem === 'tron'}
             aria-label="Lịch thay lõi"
-            cot={COT_DS}
+            cot={rongDu ? cotDsTuBang(cotBang.hien, (r: (typeof rows)[number], id) => O[id](r, cotBang.kieuNgay(id)).o) : COT_DS}
             dong={rows}
             khoa={khoaDong}
             onMo={(r) => xn.mo(khoaDong(r))}

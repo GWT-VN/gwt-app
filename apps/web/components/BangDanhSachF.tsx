@@ -30,6 +30,7 @@ import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
 import type { TabXemNhanh } from '@/components/ui/xem-nhanh'
 
 /** Cột: khai báo `CotBang` + cách vẽ ô (`kieuNgay` của cột `ngay` để gọi `hienNgay(v, kieu)`) + `title` khi ô bị cắt. */
@@ -53,7 +54,7 @@ export function BangDanhSachF<T>({
   khoa: (r: T) => string
   moTa: (r: T) => string
   cot: CotF<T>[]
-  /** Màn hẹp (< 640) → ListView. Không truyền = luôn là bảng (cuộn ngang) — màn có ô sửa tại dòng. */
+  /** Cột ListView (dạng Danh sách / màn hẹp < 640). Không truyền = suy từ cột bảng; màn có `sauDong` thì chỉ có Bảng. */
   cotDs?: CotDanhSach<T>[]
   /** Trang chi tiết của dòng: ListView bấm tên để mở + menu chuột phải "Mở chi tiết" / "Sao chép đường dẫn". */
   hrefDong?: (r: T) => string | null
@@ -156,7 +157,13 @@ export function BangDanhSachF<T>({
   const tenNhan = nhan.charAt(0).toLocaleUpperCase('vi') + nhan.slice(1)
 
   const soCot = cotBang.hien.length + (choChon ? 1 : 0) + 1
-  const hep = !!cotDs && rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn = cột bảng đang hiện (`cotDsTuBang`); `cotDs` chỉ cho khung hẹp. Màn có dòng
+  // sửa tại chỗ (`sauDong`) chỉ có Bảng — ListView không chứa được dòng phụ.
+  const boCuc = useBoCuc()
+  const coDs = !!cotDs || !sauDong
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const dsCot = rongDu || !cotDs ? cotDsTuBang<T>(cotBang.hien, (r, id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id))) : cotDs
+  const hep = coDs && ((!!cotDs && !rongDu) || boCuc.dangXem !== 'bang')
   const dangLoc = !!q || dk.length > 0
   const rongHien = dangLoc ? (rongLoc ?? { tieuDe: `Không tìm thấy ${nhan} nào`, moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }) : rong
 
@@ -222,7 +229,7 @@ export function BangDanhSachF<T>({
           timKiem={<OTimKiem placeholder={timKiem.placeholder} aria-label={timKiem.nhan} />}
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
-          dangXem="bang"
+          {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })}
           {...(coXem ? { xemNhanh: xn.cheDo, onXemNhanh: xn.doiCheDo } : {})}
           loc={
             <>
@@ -244,7 +251,7 @@ export function BangDanhSachF<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              dangXem="bang"
+              {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -259,7 +266,8 @@ export function BangDanhSachF<T>({
             rows.length > 0 && (
               <ListView
                 aria-label={tieuDe}
-                cot={cotDs!}
+                cot={dsCot}
+                tron={boCuc.dangXem === 'tron'}
                 dong={rows}
                 khoa={khoa}
                 onMo={(r) => {
