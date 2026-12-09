@@ -6,11 +6,12 @@ import { anPii, coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
 import { dungTinGui, kieuMo } from "./dung-tin.ts";
 import type { DongHoiThoai, KhoPancake } from "./kho.ts";
-import { dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho, TRAN_DUNG_SO } from "./loc.ts";
+import { anhCua, dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho, TOI_DA_ANH, TRAN_DUNG_SO } from "./loc.ts";
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 import { theKem } from "./the-tra-loi.ts";
+import { NGUON as LINK_PANCAKE } from "./tai-anh.ts";
 import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
@@ -249,7 +250,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         else luotBot[luotBot.length - 1] = t;
       }
       const chanTruoc = chanTruocSoan({
-        nhom: d.nhom, gap: d.gap, coAnh: kh.anh.length > 0,
+        nhom: d.nhom, gap: d.gap, coAnh: !mau && kh.anh.length > 0, // câu MẪU: bot xem ảnh khách (anh Dũng 09/12), không gửi
         // Ca NV: tới đây là tin đã chờ quá choNvMs không ai trả lời → bot được trả lời dù NV từng nhắn trong 24 giờ.
         nvTrong24h: !p.ch.boQuaNv24h && !mau && !gioNv && tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
         botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text, ...(p.ch.tranLuot ? { tranLuot: p.ch.tranLuot } : {}),
@@ -274,10 +275,19 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       }
       const soXh = so?.xung_ho?.goi === "anh/chị" ? undefined : so?.xung_ho; // "anh/chị" không phải xưng hô đã học
       const doanGoi: XungHo | null = soXh ? null : doan?.gioi === "nam" ? { goi: "anh", xung: "em" } : doan?.gioi === "nu" ? { goi: "chị", xung: "em" } : null;
+      // Bot xem ảnh (anh Dũng 09/12, ca «giá còn 12tr5» — giá nằm trong ảnh sale NV gửi): ảnh NV/page gửi ≤ 24 giờ trước tin khách
+      // (ảnh thẻ của bot đã có tên thẻ trong lịch sử → bỏ), tối đa TOI_DA_ANH mới nhất, rồi ảnh khách. Chỉ link CDN Pancake.
+      const lucKh = Date.parse(kh.luc);
+      const anh = [
+        ...tin.filter((t) => !laTinBot(t) && !laKhach(t.from, p.pageId) && Date.parse(t.inserted_at) <= lucKh && lucKh - Date.parse(t.inserted_at) <= NGAY)
+          .flatMap((t) => anhCua(t).reverse()).filter((u) => LINK_PANCAKE.test(u)).slice(0, TOI_DA_ANH).reverse()
+          .map((url) => ({ nguoi: "GWT" as const, url })),
+        ...kh.anh.filter((u) => LINK_PANCAKE.test(u)).map((url) => ({ nguoi: "Khách" as const, url })),
+      ];
       // Tư vấn lọc tổng: thẻ 4 bộ, rồi câu chốt (khách đã để số thì chỉ xin bản vẽ — NV gọi, bot không xin lại số).
       const k: KetQuaTra = tvlt
         ? { traLoi: xinSoLocTong(p.ch.hotline, ls.daCoSdt || d.coSdt), the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
-        : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc });
+        : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc, ...(anh.length ? { anh } : {}) });
       const chanSau = chanSauSoan(k);
       if (chanSau) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanSau); }
 

@@ -35,6 +35,13 @@ describe("goiClaudeCongCu — soạn trả lời bằng Claude, cùng giao diệ
     { role: "tool", tool_call_id: "a", content: "x" }, { role: "tool", tool_call_id: "b", content: "y" },
   ];
   const cu = [{ type: "function", function: { name: "tra_may", description: "D", parameters: { type: "object" }, strict: true } }];
+  it("tin user có ảnh (mảng OpenAI) → khối text + image url của Claude", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn" })));
+    const m = [{ role: "user", content: [{ type: "text", text: "U" }, { type: "image_url", image_url: { url: "https://content.pancake.vn/a.jpg" } }] }];
+    await goiClaudeCongCu({ apiKey: "k", model: "claude-haiku-5-5", messages: m, tools: cu, fetchImpl: f as never });
+    const b = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(b.messages).toEqual([{ role: "user", content: [{ type: "text", text: "U" }, { type: "image", source: { type: "url", url: "https://content.pancake.vn/a.jpg" } }] }]);
+  });
   it("chuyển tin: system tách riêng, tool_calls → tool_use, nhiều tin tool gộp MỘT tin user tool_result", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn" })));
     await goiClaudeCongCu({ apiKey: "k", model: "claude-haiku-5-5", messages: tin, tools: cu, fetchImpl: f as never });

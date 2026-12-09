@@ -83,6 +83,9 @@ export function ganAnhBot(tin: TinPancake[]): TinPancake[] {
 /** `tin` xếp mới nhất trước. Dừng ở nhân viên thật; tin hệ thống / tự động / page không admin bỏ qua; chỉ tin khách được gom. */
 const LOAI_ANH = new Set(["photo", "image"]);
 export const TOI_DA_ANH = 4;
+/** Link ảnh của một tin, theo thứ tự đính kèm. */
+export const anhCua = (t: TinPancake): string[] =>
+  (t.attachments ?? []).filter((a) => LOAI_ANH.has(a.type)).map((a) => a.url ?? a.origin_url ?? "").filter(Boolean);
 
 /** `anh` = link ảnh trong các tin khách chưa được trả lời, theo thứ tự thời gian, tối đa TOI_DA_ANH ảnh gần nhất (anh.ts tải).
  *  `sau` (ISO): chỉ gom tin gửi SAU mốc đó — 💬 chỉ đăng tin chưa lên thread (2026-10-16: lặp tin cũ làm thread khó đọc).
@@ -110,8 +113,7 @@ export function tinKhachDangCho(tin: TinPancake[], pageId?: string, pageNgoai?: 
   const dong = cuaKhach.reverse().map(chuTin).filter(Boolean);
   while (dong.length > 1 && [...dong.join("\n")].length > TRAN_TIN) dong.shift();
   const text = [...dong.join("\n")].slice(0, TRAN_TIN).join("");
-  const anh = cuaKhach.flatMap((t) => (t.attachments ?? []).filter((a) => LOAI_ANH.has(a.type)).map((a) => a.url ?? a.origin_url ?? ""))
-    .filter(Boolean).slice(-TOI_DA_ANH);
+  const anh = cuaKhach.flatMap(anhCua).slice(-TOI_DA_ANH);
   return { text, luc, dau, anh };
 }
 

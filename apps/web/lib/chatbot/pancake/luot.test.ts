@@ -318,6 +318,20 @@ describe("chayMotLuot", () => {
     expect(t.kho.hang.get("c1")?.trangThai).toBe("da_xu_ly");
   });
 
+  it("bot xem ảnh (anh Dũng 09/12): ảnh GWT gửi ≤ 24 giờ trước tin khách + ảnh khách → soạn nhận ảnh; MẪU vẫn soạn khi khách gửi ảnh", async () => {
+    const anh = (id: string, url: string) => ({ type: "photo", url, id });
+    const kh: TinPancake = { ...tinKhach(lui(180)), attachments: [anh("k", "https://content.pancake.vn/kh.jpg")] };
+    const nvAnh: TinPancake = { ...tinNv(lui(3000)), id: "m3", message: "", original_message: "", attachments: [anh("g", "https://content.pancake.vn/sale.jpg"), anh("x", "https://la.example/x.jpg")] };
+    const nvCu: TinPancake = { ...tinNv(lui(2 * 86_400)), id: "m4", message: "", original_message: "", attachments: [anh("c", "https://content.pancake.vn/cu.jpg")] };
+    const t = dung({ tinLanGet: (n) => (n === 1 ? [kh, nvAnh, nvCu] : [tinNv(lui(100)), kh, nvAnh, nvCu]) });
+    const r = await t.chay();
+    expect(t.soan).toHaveBeenCalledTimes(1);
+    expect(t.soan.mock.calls[0][0].anh).toEqual([
+      { nguoi: "GWT", url: "https://content.pancake.vn/sale.jpg" }, { nguoi: "Khách", url: "https://content.pancake.vn/kh.jpg" },
+    ]);
+    expect(r.chiTiet?.[0].loai).toBe("mau");
+  });
+
   it("ca NV (giờ làm + choNvMs): vẫn phân loại; tin chờ < choNvMs bot im; quá choNvMs không NV trả lời → bot trả lời dù NV nhắn trong 24 giờ", async () => {
     const sang = new Date("2026-11-25T03:00:00.000Z"); // 10:00 VN, giờ làm
     const truoc = (phut: number) => new Date(sang.getTime() - phut * 60_000).toISOString();

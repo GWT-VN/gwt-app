@@ -32,6 +32,30 @@ const chot = (v: Partial<typeof CHOT> | Record<string, unknown>) => goiCu([["c",
 const chay = (goi: Goi, l: LuongTra = L, c: CongCuTra = congCu(), hotline = "") => soanTuTra(l, { congCu: c, goi, hotline });
 const msgs = (goi: ReturnType<typeof vi.fn<Goi>>, lan: number) => goi.mock.calls[lan][0] as Msg[];
 
+describe("soanTuTra — xem ảnh (anh Dũng 09/12)", () => {
+  const LA = { ...L, anh: [{ nguoi: "GWT" as const, url: "https://content.pancake.vn/sale.jpg" }] };
+  it("có ảnh → tin đầu là mảng: chữ + nhãn + image_url", async () => {
+    const goi = vi.fn<Goi>().mockResolvedValueOnce(chot({ tra_loi: "Dạ em gửi anh thông tin ạ." }));
+    await chay(goi, LA);
+    const c = msgs(goi, 0)[1].content as { type: string; text?: string; image_url?: { url: string } }[];
+    expect(Array.isArray(c)).toBe(true);
+    expect(c[0].text).toContain("TIN KHÁCH ĐANG CHỜ");
+    expect(c.at(-1)).toEqual({ type: "image_url", image_url: { url: "https://content.pancake.vn/sale.jpg" } });
+    expect(c.some((k) => k.text?.includes("Ảnh 1 — GWT gửi"))).toBe(true);
+  });
+  it("gọi kèm ảnh hỏng (vd không tải được ảnh) → gọi lại không ảnh", async () => {
+    const goi = vi.fn<Goi>().mockRejectedValueOnce(new Error("CLAUDE_HTTP_400")).mockResolvedValueOnce(chot({ tra_loi: "Dạ em gửi anh thông tin ạ." }));
+    const k = await chay(goi, LA);
+    expect(k.traLoi).toContain("thông tin");
+    expect(typeof msgs(goi, 1)[1].content).toBe("string");
+  });
+  it("không ảnh → tin đầu vẫn là chuỗi; lỗi gọi không ảnh thì ném ra", async () => {
+    const goi = vi.fn<Goi>().mockRejectedValueOnce(new Error("CLAUDE_MANG"));
+    await expect(chay(goi)).rejects.toThrow("CLAUDE_MANG");
+    expect(typeof msgs(goi, 0)[1].content).toBe("string");
+  });
+});
+
 describe("soanTuTra — thẻ trả lời nhanh (2026-11-30)", () => {
   it("chọn thẻ một tin, tra_loi rỗng → the + theTin [1], không chặn", async () => {
     const goi = vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "GN610product", the_tin: 1, tra_loi: "" }));

@@ -53,6 +53,9 @@ type KhoiRa = { type: string; text?: string; id?: string; name?: string; input?:
 
 // ponytail: Map chung cả tiến trình, chặn 500 mục (một lượt soạn ≤ 5 vòng); tiến trình chạy 1 lượt / phút rồi thoát.
 const KHOI_GOC = new Map<string, KhoiRa[]>();
+// Tin user dạng mảng OpenAI (chữ + image_url) → khối Claude; ảnh theo link (Anthropic tự tải).
+type KhoiVao = { type: string; text?: string; image_url?: { url: string } };
+const khoiClaude = (k: KhoiVao) => (k.type === "image_url" ? { type: "image", source: { type: "url", url: k.image_url?.url ?? "" } } : { type: "text", text: k.text ?? "" });
 const docJson = (s: string): unknown => { try { return JSON.parse(s); } catch { return {}; } };
 
 function sangClaude(messages: unknown[]): { system: string; messages: { role: string; content: unknown[] }[] } {
@@ -66,7 +69,7 @@ function sangClaude(messages: unknown[]): { system: string; messages: { role: st
   for (const t of messages as TinOA[]) {
     const chu = typeof t.content === "string" ? t.content : "";
     if (t.role === "system") system.push(chu);
-    else if (t.role === "user") them("user", [{ type: "text", text: chu }]);
+    else if (t.role === "user") them("user", Array.isArray(t.content) ? (t.content as KhoiVao[]).map(khoiClaude) : [{ type: "text", text: chu }]);
     else if (t.role === "assistant" && t.tool_calls?.[0] && KHOI_GOC.has(t.tool_calls[0].id)) them("assistant", KHOI_GOC.get(t.tool_calls[0].id)!);
     else if (t.role === "assistant") them("assistant", [
       ...(chu.trim() ? [{ type: "text", text: chu }] : []),

@@ -8,7 +8,7 @@
 export interface TepGui { ten: string; kieu: string; du: Uint8Array<ArrayBuffer> }
 
 export const TRAN_ANH = 8 * 1024 * 1024;
-const NGUON = /^https:\/\/([a-z0-9-]+\.)*pancake\.vn\//i;
+export const NGUON = /^https:\/\/([a-z0-9-]+\.)*pancake\.vn\//i;
 const KIEU = /^image\/(jpeg|png|gif|webp)$/;
 
 export function taoTaiAnh(fetchImpl: typeof fetch = fetch) {
