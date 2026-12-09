@@ -22,7 +22,9 @@ const COT: CotBang[] = [
 /** Hàng hoá không chịu / không kê khai thuế (KCT/KAD) → nhãn cảnh báo; còn lại hiện %. */
 function Thue({ x }: { x: DongGia }) {
   if (x.vat_loai === 'KCT' || x.vat_loai === 'KAD') return <Badge variant="soft" color="warning">{x.vat_loai}</Badge>
-  return <span className="text-muted-foreground">{x.vat_pct == null ? '—' : `${Math.round(x.vat_pct * 100)}%`}</span>
+  // Ô trống không "—" (luật bảng chốt ở Ticket/KH).
+  if (x.vat_pct == null) return null
+  return <span className="text-muted-foreground">{`${Math.round(x.vat_pct * 100)}%`}</span>
 }
 
 const COT_DS: CotDanhSach<DongGia>[] = [

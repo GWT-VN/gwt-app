@@ -312,7 +312,7 @@ function MucChon({ chon, onClick, children, dau }: { chon: boolean; onClick: () 
  * - Cột hiển thị = `CotHienThi`: nhóm Đang hiện (kéo đổi thứ tự khi có `onDoiChoCot`, mắt ẩn) / Đang ẩn (mắt hiện).
  * - Kanban (học Twenty): `nhom.kanban` → "Nhóm theo" chỉ ở Kanban, không có "Không nhóm" (Kanban luôn phải nhóm);
  *   `nhomAn` → "Nhóm đang ẩn" (số) → danh sách + nút mắt "Hiện <nhóm>"; hiện xong focus sang mục còn lại, hết → về gốc.
- * - Trang gốc: Bố cục · Cột hiển thị (Bảng; cả Danh sách/Trơn khi `cotCaDanhSach`) · Lọc · Nhóm theo (không ở Kanban) — mỗi dòng giá trị
+ * - Trang gốc: Bố cục · Cột hiển thị (Danh sách + Bảng) · Lọc · Nhóm theo (không ở Kanban) — mỗi dòng giá trị
  *   hiện tại + ›; dưới: Sao chép link view · Lưu view của tôi · Lưu view chung · Xuất Excel. Mục không có hàm thì ẩn.
  * - Trang con có ← "Quay lại": vào trang con → focus ←; ← → về gốc, focus về đúng mục đã mở. State trang nằm trong
  *   Popover (không lồng DropdownMenu sâu). Đóng (Esc / ✕ / bấm ngoài / chọn hành động) → về gốc, focus về ⚙ (Radix).
@@ -337,12 +337,9 @@ export function CaiDatHienThi({
   luuChung,
   onXuatExcel,
   onDoiChoCot,
-  cotCaDanhSach,
   ref,
 }: {
   dangXem: DangXem
-  /** Danh sách / Trơn của màn dùng ĐÚNG cột Bảng (`cotDsTuBang`) → "Cột hiển thị" có cả ở hai dạng đó, không chỉ Bảng. */
-  cotCaDanhSach?: boolean
   onDoiXem?: (v: DangXem) => void
   /** Như `DataViewToolbar dangXemCo`: trang "Bố cục" chỉ liệt kê các dạng này. */
   dangXemCo?: readonly DangXem[]
@@ -477,7 +474,8 @@ export function CaiDatHienThi({
               </PopoverPrimitive.Close>
             </div>
             {onDoiXem && <MucCd I={IXem} ten="Bố cục" gt={tenXem} mui trang="bocuc" onClick={() => vao('bocuc')} />}
-            {(dangXem === 'bang' || (cotCaDanhSach && dangXem !== 'kanban')) && cot.length > 0 && (
+            {/* Danh sách + Bảng đều vẽ bằng Table (như Ticket) → cả hai có "Cột hiển thị"; Gọn / Trơn / Kanban có bộ cột riêng. */}
+            {(dangXem === 'bang' || dangXem === 'danh-sach') && cot.length > 0 && (
               <MucCd I={Eye} ten="Cột hiển thị" gt={hien.length} mui trang="cot" onClick={() => vao('cot')} />
             )}
             {loc && <MucCd I={SlidersHorizontal} ten="Lọc" gt={loc.so || undefined} mui trang="loc" onClick={() => vao('loc')} />}

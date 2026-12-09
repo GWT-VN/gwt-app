@@ -29,7 +29,7 @@ import { duongMayTrongKhach, XemNhanhMay } from '@/components/khach/TabXemNhanhK
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { maMayNgan } from '@/lib/may/ten-ngan'
-import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
+import { useBoCuc } from '@/components/ui/use-bo-cuc'
 
 function HanBadge({ tt, ngay }: { tt: string; ngay: number | null }) {
   if (tt === 'QUÁ HẠN') return <Badge variant="soft" color="danger">Quá {Math.abs(ngay ?? 0)} ngày</Badge>
@@ -214,7 +214,7 @@ export function BangLoi({
   // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
   const boCuc = useBoCuc()
   const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
-  const laBang = boCuc.dangXem === 'bang' && rongDu
+  const laBang = boCuc.laBang && rongDu
   // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, (r) => khoaDong(r))
 
@@ -258,7 +258,7 @@ export function BangLoi({
         caiDat={
           <CaiDatHienThi
             ref={caiDat}
-            {...boCuc.xem} cotCaDanhSach
+            {...boCuc.xem}
             cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
             cotAn={cotBang.an}
             onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}
@@ -275,7 +275,7 @@ export function BangLoi({
         rows.length > 0 && (
           <ListView tron={boCuc.dangXem === 'tron'}
             aria-label="Lịch thay lõi"
-            cot={rongDu ? cotDsTuBang(cotBang.hien, (r: (typeof rows)[number], id) => O[id](r, cotBang.kieuNgay(id)).o) : COT_DS}
+            cot={COT_DS}
             dong={rows}
             khoa={khoaDong}
             onMo={(r) => xn.mo(khoaDong(r))}
@@ -285,7 +285,7 @@ export function BangLoi({
           />
         )
       ) : (
-      <TableWrap tabIndex={0} role="region" aria-label="Vùng cuộn bảng lịch thay lõi">
+      <TableWrap luoi={boCuc.luoi} tabIndex={0} role="region" aria-label="Vùng cuộn bảng lịch thay lõi">
         <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
           <Table
             ref={refBang}

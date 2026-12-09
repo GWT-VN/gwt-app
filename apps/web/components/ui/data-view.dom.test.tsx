@@ -183,9 +183,9 @@ test('⚙ Bố cục: chọn dạng → đổi dạng xem, về trang gốc', as
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
   const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
   await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
-  await user.click(within(pop).getByRole('button', { name: 'Danh sách' }))
-  expect(screen.getByRole('radio', { name: 'Danh sách' }).getAttribute('aria-checked')).toBe('true')
-  // về gốc: "Cột hiển thị" chỉ có ở dạng Bảng → không còn
+  await user.click(within(pop).getByRole('button', { name: 'Gọn' }))
+  expect(screen.getByRole('radio', { name: 'Gọn' }).getAttribute('aria-checked')).toBe('true')
+  // về gốc: "Cột hiển thị" chỉ ở Danh sách + Bảng (vẽ bằng Table, như Ticket) → Gọn không có
   await waitFor(() => expect(within(pop).queryByRole('button', { name: 'Quay lại' })).toBeNull())
   expect(within(pop).queryByRole('button', { name: /Cột hiển thị/ })).toBeNull()
 })

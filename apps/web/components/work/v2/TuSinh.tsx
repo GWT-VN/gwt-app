@@ -513,7 +513,6 @@ export function TuSinh({
               </Tabs>
             }
             dangXem={tab === 'viec' ? 'bang' : 'danh-sach'}
-            onDoiXem={() => {}}
             xemNhanh={xem.id != null}
             onXemNhanh={(bat) => (bat ? viec[0] && xem.mo(viec[0].id) : xem.dong())}
           />

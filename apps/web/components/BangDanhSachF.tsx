@@ -163,8 +163,8 @@ export function BangDanhSachF<T>({
   // Chọn dạng xem chỉ khi KHÔNG có dòng phụ (`sauDong` không vào được ListView); khung hẹp vẫn ListView nếu màn có `cotDs`.
   const coDs = !sauDong
   const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
-  const dsCot = rongDu || !cotDs ? cotDsTuBang<T>(cotBang.hien, (r, id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id))) : cotDs
-  const hep = (!!cotDs && !rongDu) || (coDs && boCuc.dangXem !== 'bang')
+  const dsCot = cotDs ?? cotDsTuBang<T>(cotBang.hien, (r, id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id)))
+  const hep = (!!cotDs && !rongDu) || (coDs && !boCuc.laBang)
   const dangLoc = !!q || dk.length > 0
   const rongHien = dangLoc ? (rongLoc ?? { tieuDe: `Không tìm thấy ${nhan} nào`, moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }) : rong
 
@@ -230,7 +230,7 @@ export function BangDanhSachF<T>({
           timKiem={<OTimKiem placeholder={timKiem.placeholder} aria-label={timKiem.nhan} />}
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
-          {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })}
+          {...(coDs ? boCuc.xem : { dangXem: 'danh-sach' as const })}
           {...(coXem ? { xemNhanh: xn.cheDo, onXemNhanh: xn.doiCheDo } : {})}
           loc={
             <>
@@ -252,7 +252,7 @@ export function BangDanhSachF<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              {...(coDs ? boCuc.xem : { dangXem: 'bang' as const })} cotCaDanhSach
+              {...(coDs ? boCuc.xem : { dangXem: 'danh-sach' as const })}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -282,7 +282,7 @@ export function BangDanhSachF<T>({
               />
             )
           ) : (
-            <TableWrap tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLocaleLowerCase('vi')}`}>
+            <TableWrap luoi={coDs && boCuc.luoi} tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLocaleLowerCase('vi')}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
                 <Table
                   ref={refBang}

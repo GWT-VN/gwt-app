@@ -34,7 +34,7 @@ function nhanHanhDong(hd: string): string {
 }
 
 function chiTiet(o: Record<string, unknown> | null): string {
-  if (!o) return '—'
+  if (!o) return '' // ô trống không "—" (luật bảng Ticket/KH)
   return Object.entries(o).map(([k, v]) => `${k}=${v ?? '—'}`).join(' · ')
 }
 

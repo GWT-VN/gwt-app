@@ -28,7 +28,7 @@ import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
-import { cotDsTuBang, useBoCuc } from '@/components/ui/use-bo-cuc'
+import { useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /** Cờ lọc bật/tắt (`?<id>=1`, tab cố định đặt) — tab đang chọn đã nói (khuôn F: không chip); vẫn vào tóm tắt khi lưu tab. */
 export type CoLoc = { id: string; nhan: string; giaTri: string }
@@ -113,7 +113,7 @@ export function BangF<T>({
   // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
   const boCuc = useBoCuc()
   const rongDu = !(rongKhung !== null && rongKhung < RONG_BANG_TOI_THIEU)
-  const laBang = boCuc.dangXem === 'bang' && rongDu
+  const laBang = boCuc.laBang && rongDu
   // Bấm ô chính → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
   const xn = useXemNhanh(rows, khoa)
   const chinh = cot.find((c) => c.chinh) ?? cot[0]
@@ -196,7 +196,7 @@ export function BangF<T>({
           caiDat={
             <CaiDatHienThi
               ref={caiDat}
-              {...boCuc.xem} cotCaDanhSach
+              {...boCuc.xem}
               cot={cotBang.thuTu.map((id) => theoId.get(id)!)}
               cotAn={cotBang.an}
               onCotAn={(an) => cot.forEach((c) => cotBang.anHien(c.id, !an.includes(c.id)))}
@@ -212,7 +212,7 @@ export function BangF<T>({
             rows.length > 0 && (
               <ListView tron={boCuc.dangXem === 'tron'}
                 aria-label={tieuDe}
-                cot={rongDu ? cotDsTuBang(cotBang.hien, (r: T, id) => o(r, id, cotBang.kieuNgay)) : cotDs}
+                cot={cotDs}
                 dong={rows}
                 khoa={khoa}
                 onMo={(r) => xn.mo(khoa(r))}
@@ -222,7 +222,7 @@ export function BangF<T>({
               />
             )
           ) : (
-            <TableWrap tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
+            <TableWrap luoi={boCuc.luoi} tabIndex={0} role="region" aria-label={`Vùng cuộn bảng ${tieuDe.toLowerCase()}`}>
               <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
                 <Table ref={refBang} aria-label={tieuDe} layout="fixed" cotChinh={cotBang.chinh} style={{ minWidth: cotBang.tongRong + RONG_THEM_COT }}>
                   {/* Sales không có ô chọn dòng → không chừa cột 36 (thiếu `chon={false}` làm mọi cột lệch một nấc). */}
