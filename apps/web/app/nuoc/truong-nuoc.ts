@@ -11,6 +11,9 @@ export const TRUONG_NUOC: { id: string; ten: string; kieu: KieuTruong }[] = [
   { id: 'ngay', ten: 'Ngày đo', kieu: 'ngay' },
 ]
 
-export const KHOA_LOC_NUOC = ['q', ...TRUONG_NUOC.map((x) => x.id)]
+/** ⇅ — id cột bảng (BangNuoc) → cột maintenance_visit (whitelist của hoSoNuoc). */
+export const SAP_NUOC: Record<string, string> = { ngay: 'completed_at', lan_thu: 'lan_thu' }
+
+export const KHOA_LOC_NUOC = ['q', ...TRUONG_NUOC.map((x) => x.id), 'cot', 'chieu']
 
 export const TAB_NUOC = [{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]

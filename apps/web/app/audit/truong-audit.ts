@@ -10,7 +10,9 @@ export const KET_QUA_AUDIT = [
   { giaTri: 'ok', nhan: 'ok' },
   { giaTri: 'loi', nhan: 'loi' },
 ]
-export const KHOA_LOC_AUDIT = ['q', ...TRUONG_AUDIT.map((x) => x.id)]
+/** ⇅ — id cột bảng → cột audit_log (whitelist của listNhatKyThaoTac). Hành động không sắp: mã thô khác nhãn hiển thị. */
+export const SAP_AUDIT: Record<string, string> = { luc: 'luc', actor: 'actor', doi_tuong: 'doi_tuong' }
+export const KHOA_LOC_AUDIT = ['q', ...TRUONG_AUDIT.map((x) => x.id), 'cot', 'chieu']
 export const TAB_AUDIT = [
   { v: 'tat-ca', ten: 'Tất cả', loc: '' },
   { v: 'loi', ten: 'Lỗi', loc: 'kq=loi', nguy: true },

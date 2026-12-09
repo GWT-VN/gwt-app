@@ -84,7 +84,7 @@ export function BangSerial({
   tong: number
   trang: number
   soTrang: number
-  /** Thứ tự server THẬT SỰ dùng — chỉ truyền khi `searchSerialsTrang` nhận `cot`/`chieu` (chưa: xem docs/rework/2026-12-09-dong-bo-cskh-2.md). */
+  /** Thứ tự server THẬT SỰ dùng (`searchSerialsTrang` trả về, sắp ở DB theo `?cot=&chieu=`). Không truyền = không có ⇅. */
   sapXep?: SapXep
   choChon: boolean
   /** cs.serial.kho — đổi trạng thái tại dòng. */

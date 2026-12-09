@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { listTabView } from '@/app/actions'
+import { khoaTatCaKhach, listTabView, listToFix } from '@/app/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { TINH_VN } from '@/lib/tinh'
 import { KhungChon, ThanhDaChon } from '@/bang'
@@ -9,7 +9,6 @@ import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
-import { khoaTatCaKhachDon, listKhachDon } from './loc-khach-don'
 import { KHOA_LOC_KHACH_DON, THIEU_KHACH_DON, TRUONG_KHACH_DON } from './truong-khach-don'
 
 // Khách cần dọn dữ liệu — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Trang danh sách cấp
@@ -24,7 +23,7 @@ export default async function ToFixPage({
   const loc = Object.fromEntries(TRUONG_KHACH_DON.map((x) => [x.id, sp[x.id]]))
   const trang = Math.max(1, Number(trangRaw) || 1)
   const [{ rows, tong, soTrang, sapXep }, quyen, tabRieng] = await Promise.all([
-    listKhachDon(q, { trang, cot, chieu, loc }),
+    listToFix(q, { trang, cot, chieu, loc }),
     hoiQuyen({ hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'], viewChung: ['he_thong.view_chung', 'QUANLY'] }),
     listTabView('khach_don_tab'),
   ])
@@ -38,7 +37,7 @@ export default async function ToFixPage({
             tong={tong}
             bat={quyen.hangLoat}
             thamSo={Object.fromEntries(KHOA_LOC_KHACH_DON.map((k) => [k, sp[k]]))}
-            layTatCaKhoa={khoaTatCaKhachDon}
+            layTatCaKhoa={khoaTatCaKhach}
           >
             <Suspense>
               <BangKhachDon

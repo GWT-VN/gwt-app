@@ -52,7 +52,7 @@ export function BangNuoc({
   tong: number
   trang: number
   soTrang: number
-  /** Thứ tự server THẬT SỰ dùng — chỉ truyền khi `hoSoNuoc` nhận `cot`/`chieu` (chưa: xem docs/rework/2026-12-09-dong-bo-cskh-2.md). */
+  /** Thứ tự server THẬT SỰ dùng (`hoSoNuoc` trả về, sắp ở DB theo `?cot=&chieu=`). Không truyền = không có ⇅. */
   sapXep?: SapXep
   /** Tỉnh có trong dữ liệu đang xem — không liệt kê tỉnh chưa có lượt đo nào (bấm vào chỉ ra bảng rỗng). */
   dsTinh: string[]

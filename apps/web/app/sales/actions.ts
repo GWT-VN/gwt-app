@@ -1,10 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, type SapXep } from '@/bang'
+import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
 import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
 import type { DieuKienLoc } from '@/bang/locTruong'
-import { catTrang, MOI_TRANG, soSanh } from './_trang'
+import { catTrang, MOI_TRANG } from './_trang'
 import { traKhachTheoSdt } from '@/lib/tra-khach'
 import type { KetQuaTraKhach } from '@/lib/tra-khach-chung'
 import type { Kenh } from '@/app/actions'

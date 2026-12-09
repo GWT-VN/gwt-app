@@ -2,8 +2,7 @@ import { Suspense } from 'react'
 import {
   listKhachChoDuyet, listTabView, listYeuCauExport, listYeuCauThayDoi, type KhachTom, type YeuCauExport, type YeuCauThayDoi,
 } from '@/app/actions'
-import { soSanh } from '@/app/sales/_trang'
-import { boDau, KhungChon, sapXepHopLe, ThanhDaChon } from '@/bang'
+import { boDau, KhungChon, sapXepHopLe, ThanhDaChon, soSanh } from '@/bang'
 import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { DuyetExportList, DuyetHangLoat, DuyetKhachList, DuyetList } from '@/components/DuyetList'
 import { ManV2 } from '@/components/khung/ManV2'

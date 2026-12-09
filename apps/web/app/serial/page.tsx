@@ -27,9 +27,9 @@ const TRANG_CON: Record<string, string> = { nhap: 'Nhập kho serial', cho: 'Ser
 export default async function SerialPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string; trang?: string; tt?: string }>
+  searchParams: Promise<{ q?: string; tab?: string; trang?: string; tt?: string; cot?: string; chieu?: string }>
 }) {
-  const { q = '', tab = '', trang: trangRaw, tt } = await searchParams
+  const { q = '', tab = '', trang: trangRaw, tt, cot, chieu } = await searchParams
   const trang = Math.max(1, Number(trangRaw) || 1)
   const con = Object.hasOwn(TRANG_CON, tab) ? tab : null
   // Hỏi quyền TRƯỚC. listSerialPending() tự gác bằng cs.serial.duyet và ĐÁ VỀ
@@ -86,8 +86,8 @@ export default async function SerialPage({
     )
   }
 
-  const [{ rows, tong, soTrang }, tabRieng] = await Promise.all([
-    searchSerialsTrang(q, { trang }, tt),
+  const [{ rows, tong, soTrang, sapXep }, tabRieng] = await Promise.all([
+    searchSerialsTrang(q, { trang, cot, chieu }, tt),
     listTabView('serial_tab'),
   ])
 
@@ -99,7 +99,7 @@ export default async function SerialPage({
             khoaTrang={rows.map((s) => s.serial)}
             tong={tong}
             bat={quyen.hangLoat}
-            thamSo={{ q, tt }}
+            thamSo={{ q, tt, cot, chieu }}
             layTatCaKhoa={khoaTatCaSerial}
           >
             <Suspense>
@@ -108,6 +108,7 @@ export default async function SerialPage({
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
+                sapXep={sapXep}
                 choChon={quyen.hangLoat}
                 choDoiTrangThai={quyen.kho}
                 dsTrangThai={dsTT}

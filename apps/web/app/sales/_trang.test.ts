@@ -1,13 +1,6 @@
 import { expect, test } from 'vitest'
-import { catTrang, soSanh } from './_trang'
+import { catTrang } from './_trang'
 import { ngayTuLinkCu } from './truong-sales'
-
-test('sắp: trống luôn xuống cuối dù tăng hay giảm; chuỗi theo tiếng Việt', () => {
-  const ds = [{ v: null }, { v: 'b' }, { v: 'Ă' }, { v: 'a' }] as { v: string | null }[]
-  expect([...ds].sort(soSanh((r) => r.v, true)).map((r) => r.v)).toEqual(['a', 'Ă', 'b', null])
-  expect([...ds].sort(soSanh((r) => r.v, false)).map((r) => r.v)).toEqual(['b', 'Ă', 'a', null])
-  expect([{ n: 2 }, { n: 10 }].sort(soSanh((r) => r.n, true)).map((r) => r.n)).toEqual([2, 10])
-})
 
 test('cắt trang 50 dòng; trang quá số trang → trang cuối', () => {
   const ds = Array.from({ length: 120 }, (_, i) => i)

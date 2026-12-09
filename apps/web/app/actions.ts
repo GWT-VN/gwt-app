@@ -17,7 +17,7 @@ import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import { themSdtPhu, themDiaChiPhu, xoaDiaChiPhu, suaDiaChiPhu, suaSdtPhu, locVeTinh, maKhCuaKhachCS } from '@/lib/khach-lien-he'
 import { coQuyen, coQuyenHienNut, doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { antoanChoOr, chuanHoaTuKhoa, mauDauTu, sapXepHopLe, gomKhoa, dieuKienTungTu } from '@/bang'
-import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc } from '@/bang'
+import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc, SapXep } from '@/bang'
 import { goiYGomTu, type CumGoiY } from '@/lib/goiYNhom'
 import { sinhLichBaoTri, suyChuKyTuMoc, vungTheoTinh, type Vung } from '@/lib/lichBaoTri'
 import { traKhachTheoSdt, type KetQuaTraKhach } from '@/lib/tra-khach'
@@ -41,7 +41,11 @@ import { laNhomTT, sapTheoTrangThai, type OptionTT } from '@/lib/tuy-bien/trang-
 import { KHOA_COT, locCua } from '@/bang/tabView'
 import { laBangTab, TAB_VIEW, type BangTab } from '@/lib/tab-view'
 import { homNayVN, ngay as locNgay } from '@/bang/locDb'
-import { TRUONG_AUDIT } from '@/app/audit/truong-audit'
+import { SAP_AUDIT, TRUONG_AUDIT } from '@/app/audit/truong-audit'
+import { dieuKienKhachDon, TRUONG_KHACH_DON } from '@/app/khach/truong-khach-don'
+import { dieuKienKenh, SAP_KENH, TRUONG_KENH } from '@/app/khach/kenh/truong-kenh'
+import { SAP_NUOC } from '@/app/nuoc/truong-nuoc'
+import { SAP_SERIAL } from '@/app/serial/truong-serial'
 import { kemDongMayAnToan } from '@/lib/loi/anToan'
 import type { MaCanhBao } from '@/lib/loi/canhBao'
 import { ganDongMayChoTicketMoi, chuanBiCacDong, coBangDongMay, giaiSerial } from '@/lib/loi/ganDongMayServer'
@@ -2899,7 +2903,11 @@ export type SerialPending = {
  * rồi lệch nhau (xem chú thích ở TuyChonDanhSach.moiTrang).
  * Không export nên không bị luật "'use server' chỉ export async function" đụng tới.
  */
-async function truyVanSerial(q: string, limit: number, tu = 0, tt?: string) {
+async function truyVanSerial(
+  q: string, limit: number, tu = 0, tt?: string,
+  /** Đã qua whitelist (`sapXepHopLe` + SAP_SERIAL) — không đưa thẳng ?cot= vào đây. */
+  sap: { cot: string; tang: boolean } = { cot: 'serial', tang: true },
+) {
   await requireStaff()
   await doQuyen('cs.may.xem')
   let query = dataClient()
@@ -2917,7 +2925,11 @@ async function truyVanSerial(q: string, limit: number, tu = 0, tt?: string) {
   for (const d of docTatCa({ tt: tt?.trim() }, [{ id: 'tt', kieu: 'chon' }])) {
     for (const g of locChon('trang_thai', d)) query = query.or(g)
   }
-  const { data, error, count } = await query.order('serial').range(tu, tu + limit - 1)
+  // serial (duy nhất) làm khoá phụ → .range() không nhảy/lặp dòng giữa các trang khi sắp theo mã/model.
+  const { data, error, count } = await query
+    .order(SAP_SERIAL[sap.cot] ?? 'serial', { ascending: sap.tang, nullsFirst: false })
+    .order('serial')
+    .range(tu, tu + limit - 1)
   if (error) throw new Error(error.message)
   return { rows: (data ?? []) as SerialRow[], tong: count ?? 0 }
 }
@@ -2967,14 +2979,15 @@ export async function searchSerialsTrang(
 ): Promise<KetQuaTrang<SerialRow>> {
   const trang = Math.max(1, tuyChon.trang ?? 1)
   const moi = tuyChon.moiTrang ?? MOI_TRANG
-  const { rows, tong } = await truyVanSerial(q, moi, (trang - 1) * moi, tt)
+  // ⇅ Serial · Mã nội bộ · Model (cột `kieu:'sap'` của BangSerial); mặc định Serial A→Z như trước.
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_SERIAL), { cot: 'serial', tang: true })
+  const { rows, tong } = await truyVanSerial(q, moi, (trang - 1) * moi, tt, sx)
   return {
     rows: await ganTrangThaiLuc(rows),
     tong,
     trang,
     soTrang: Math.max(1, Math.ceil(tong / moi)),
-    // Kho serial luôn sắp theo serial tăng dần, chưa cho bấm đổi cột.
-    sapXep: { cot: 'serial', tang: true, macDinh: true },
+    sapXep: sx,
   }
 }
 
@@ -4540,7 +4553,10 @@ export async function boComboThieuCon(): Promise<BoThieuCon[]> {
 /** Khách cần dọn: thiếu/lỗi SĐT HOẶC thiếu địa chỉ. Di trú Odoo không lấp được, phải sửa tay. */
 export async function listToFix(
   q = '',
-  tuyChon: TuyChonDanhSach = {}
+  tuyChon: TuyChonDanhSach & {
+    /** Tham số URL của Lọc ▸ trường (`thieu`, `tinh` — TRUONG_KHACH_DON). */
+    loc?: Record<string, string | undefined>
+  } = {}
 ): Promise<KetQuaTrang<Customer & { machines: number }>> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
@@ -4564,6 +4580,10 @@ export async function listToFix(
   // Mỗi TỪ một lệnh .or() -> các .or() AND với nhau. Xem `dieuKienTungTu()`: bản cũ nhét
   // nguyên câu vào một mẫu nên gõ đảo thứ tự hoặc gõ chữ giữa tên là ra rỗng.
   for (const dk of dieuKienTungTu(q, ['ten_kd'], ['primary_phone'])) truyVan = truyVan.or(dk)
+  // Lọc ▸ trường (khuôn Ticket F): mỗi điều kiện một nhóm `.or()`, nhiều nhóm = VÀ.
+  for (const d of docTatCa(tuyChon.loc ?? {}, TRUONG_KHACH_DON)) {
+    for (const g of dieuKienKhachDon(d)) truyVan = truyVan.or(g)
+  }
 
   // id (khoá chính, duy nhất) làm khoá phụ -> .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await truyVan
@@ -5258,9 +5278,13 @@ export async function khoaTatCaLoi(t: ThamSoLoc): Promise<string[]> {
   )
 }
 
+/** "Chọn tất cả khớp bộ lọc" của Khách cần dọn — gọi lại ĐÚNG listToFix (cùng tìm + lọc + sắp). */
 export async function khoaTatCaKhach(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => listToFix(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }),
+    (trang, moiTrang) => listToFix(t.q ?? '', {
+      trang, moiTrang, cot: t.cot, chieu: t.chieu,
+      loc: Object.fromEntries(TRUONG_KHACH_DON.map((x) => [x.id, t[x.id]])),
+    }),
     (r) => r.id,
     TOI_DA_CHON
   )
@@ -5276,7 +5300,7 @@ export async function khoaTatCaBaoTri(t: ThamSoLoc): Promise<string[]> {
 
 export async function khoaTatCaSerial(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => searchSerialsTrang(t.q ?? '', { trang, moiTrang }, t.tt),
+    (trang, moiTrang) => searchSerialsTrang(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }, t.tt),
     (r) => r.serial,
     TOI_DA_CHON
   )
@@ -5328,15 +5352,16 @@ const AUDIT_MOI_TRANG = 50
 
 /**
  * Vết thao tác nhạy cảm (CHỈ ADMIN xem) — trang /audit theo khuôn Ticket F: tìm (người / hành động / đối tượng) + Lọc ▸
- * trường (`app/audit/truong-audit`) lọc ở DB, mới nhất trước, phân trang 50.
+ * trường (`app/audit/truong-audit`) lọc ở DB, ⇅ Lúc · Người · Đối tượng (SAP_AUDIT, mặc định mới nhất trước), phân trang 50.
  */
 export async function listNhatKyThaoTac(
   q = '',
-  opts: { trang?: number; loc?: Record<string, string | undefined> } = {},
-): Promise<{ rows: AuditRow[]; tong: number; soTrang: number }> {
+  opts: { trang?: number; loc?: Record<string, string | undefined>; cot?: string; chieu?: string } = {},
+): Promise<{ rows: AuditRow[]; tong: number; soTrang: number; sapXep: SapXep }> {
   await requireStaff()
   if (!(await coQuyen('he_thong.nhat_ky', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
   const trang = Math.max(1, opts.trang ?? 1)
+  const sx = sapXepHopLe(opts.cot, opts.chieu, Object.keys(SAP_AUDIT), { cot: 'luc', tang: false })
   let tv = dataClient()
     .from('audit_log').select('id, luc, actor, hanh_dong, doi_tuong, chi_tiet, ket_qua', { count: 'exact' })
   const kw = antoanChoOr(q.trim())
@@ -5345,12 +5370,14 @@ export async function listNhatKyThaoTac(
     const t = TRUONG_AUDIT.find((x) => x.id === d.truong)!
     for (const nhom of t.kieu === 'ngay' ? locNgay(t.cot, d, homNayVN()) : locChon(t.cot, d)) tv = tv.or(nhom)
   }
+  // id (khoá chính) làm khoá phụ, mới trước → .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await tv
+    .order(SAP_AUDIT[sx.cot], { ascending: sx.tang, nullsFirst: false })
     .order('id', { ascending: false })
     .range((trang - 1) * AUDIT_MOI_TRANG, trang * AUDIT_MOI_TRANG - 1)
   if (error) throw new Error(error.message)
   const tong = count ?? 0
-  return { rows: (data ?? []) as AuditRow[], tong, soTrang: Math.max(1, Math.ceil(tong / AUDIT_MOI_TRANG)) }
+  return { rows: (data ?? []) as AuditRow[], tong, soTrang: Math.max(1, Math.ceil(tong / AUDIT_MOI_TRANG)), sapXep: sx }
 }
 
 // ── Nối máy đã lắp với ĐƠN CỦA ĐẠI LÝ (CEO dump 22/08/2026) ────────────────
@@ -5533,6 +5560,8 @@ export async function hoSoNuoc(
     /** `ngtu`/`ngden` của link cũ (LocNgay). */
     tu?: string; den?: string
     trang?: number; moiTrang?: number
+    /** ⇅ (`?cot=&chieu=`) — whitelist SAP_NUOC: Ngày đo · Lần. */
+    cot?: string; chieu?: string
   } = {}
 ): Promise<KetQuaTrang<DongNuoc>> {
   await requireStaff()
@@ -5540,6 +5569,7 @@ export async function hoSoNuoc(
   const db = dataClient()
   const trang = Math.max(1, tuyChon.trang ?? 1)
   const moi = tuyChon.moiTrang ?? MOI_TRANG
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_NUOC), { cot: 'ngay', tang: false })
 
   let truyVan = db.from('maintenance_visit')
     .select(`id, lan_thu, due_date, completed_at, plan_id, ${COT_DO_NUOC.replace('id, ', '')}`, { count: 'exact' })
@@ -5556,7 +5586,7 @@ export async function hoSoNuoc(
   }
 
   const { data, error, count } = await truyVan
-    .order('completed_at', { ascending: false, nullsFirst: false })
+    .order(SAP_NUOC[sx.cot], { ascending: sx.tang, nullsFirst: false })
     .order('id', { ascending: true })
     .range((trang - 1) * moi, (trang - 1) * moi + moi - 1)
   if (error) throw new Error(error.message)
@@ -5610,7 +5640,7 @@ export async function hoSoNuoc(
   rows = apLoc(rows, docTatCa({ tinh: tuyChon.tinh }, [{ id: 'tinh', kieu: 'chon' }]), [{ id: 'tinh', kieu: 'chon', lay: (r) => r.tinh }])
 
   const tong = count ?? 0
-  return { rows, tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: { cot: 'ngay', tang: false, macDinh: true } }
+  return { rows, tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: sx }
 }
 
 /** Lịch sử nước của MỘT khách — mỗi lần kiểm tra một dòng, mới nhất trước. */
@@ -5660,12 +5690,19 @@ export type DongSoatKenh = {
 }
 
 export async function soatKenhKhach(
-  nhom: NhomKenh, q = '', trang = 1
+  nhom: NhomKenh, q = '',
+  tuyChon: TuyChonDanhSach & {
+    /** Tham số URL của Lọc ▸ trường (`kenh`, `tinh` — TRUONG_KENH). */
+    loc?: Record<string, string | undefined>
+  } = {},
 ): Promise<KetQuaTrang<DongSoatKenh>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
   const db = dataClient()
   const moi = MOI_TRANG
+  const trang = Math.max(1, tuyChon.trang ?? 1)
+  // ⇅ Khách · Mã KH · Tỉnh (SAP_KENH: id cột bảng → cột cs_customers); mặc định tên A→Z như trước.
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_KENH), { cot: 'ten', tang: true })
 
   let truyVan = db.from('cs_customers')
     .select('id, full_name, primary_phone, ma_kh, province, channel_id, channel_tu_dong', { count: 'exact' })
@@ -5676,9 +5713,15 @@ export async function soatKenhKhach(
 
   const kw = antoanChoOr(chuanHoaTuKhoa(q))
   if (kw) truyVan = truyVan.or(`ten_kd.imatch.${mauDauTu(kw)},primary_phone.ilike.%${kw}%,ma_kh.ilike.%${kw}%`)
+  // Lọc ▸ trường: mỗi điều kiện một nhóm `.or()`, nhiều nhóm = VÀ (như listKhachHang).
+  for (const d of docTatCa(tuyChon.loc ?? {}, TRUONG_KENH)) {
+    for (const g of dieuKienKenh(d)) truyVan = truyVan.or(g)
+  }
 
+  // id (khoá chính) làm khoá phụ → .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await truyVan
-    .order('full_name', { ascending: true, nullsFirst: false })
+    .order(SAP_KENH[sx.cot], { ascending: sx.tang, nullsFirst: false })
+    .order('id', { ascending: true })
     .range((trang - 1) * moi, (trang - 1) * moi + moi - 1)
   if (error) throw new Error(error.message)
 
@@ -5710,7 +5753,6 @@ export async function soatKenhKhach(
       channel_id: r.channel_id, kenh: r.channel_id != null ? tenKenh.get(r.channel_id) ?? null : null,
       tu_dong: Boolean(r.channel_tu_dong), so_may: soMay.get(r.id) ?? 0,
     })),
-    tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)),
-    sapXep: { cot: 'full_name', tang: true, macDinh: true },
-      }
+    tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: sx,
+  }
 }

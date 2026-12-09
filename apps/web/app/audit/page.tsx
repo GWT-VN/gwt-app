@@ -42,9 +42,10 @@ function chiTiet(o: Record<string, unknown> | null): string {
 const COT: CotBang[] = [
   // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Hành động (bản ghi nhật ký); Lúc thành cột phụ (chữ phụ).
   { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 240 },
-  { id: 'luc', ten: 'Lúc', kieu: 'thuong' },
-  { id: 'actor', ten: 'Người', kieu: 'thuong', rongToiDa: 240 },
-  { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'thuong', rongToiDa: 280 },
+  // ⇅ Lúc · Người · Đối tượng — sắp ở DB (listNhatKyThaoTac, whitelist SAP_AUDIT). Hành động không sắp: mã thô ≠ nhãn.
+  { id: 'luc', ten: 'Lúc', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
+  { id: 'actor', ten: 'Người', kieu: 'sap', rongToiDa: 240, nghia: { tang: 'Người từ A đến Z', giam: 'Người từ Z đến A' } },
+  { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'sap', rongToiDa: 280, nghia: { tang: 'Đối tượng từ A đến Z', giam: 'Đối tượng từ Z đến A' } },
   { id: 'chi_tiet', ten: 'Chi tiết', kieu: 'thuong', rongToiDa: 420 },
   { id: 'ket_qua', ten: 'Kết quả', kieu: 'thuong' },
 ]
@@ -55,8 +56,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams
   const trang = Math.max(1, Number(sp.trang) || 1)
   const loc = Object.fromEntries(TRUONG_AUDIT.map((x) => [x.id, sp[x.id]]))
-  const [{ rows, tong, soTrang }, tabRieng, quyen] = await Promise.all([
-    listNhatKyThaoTac(sp.q ?? '', { trang, loc }),
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen] = await Promise.all([
+    listNhatKyThaoTac(sp.q ?? '', { trang, loc, cot: sp.cot, chieu: sp.chieu }),
     listTabView('audit_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
   ])
@@ -83,6 +84,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               tong={tong}
               trang={trang}
               soTrang={soTrang}
+              sapXep={sapXep}
               dong={rows.map((r) => ({
                 khoa: String(r.id),
                 o: {

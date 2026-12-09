@@ -23,13 +23,13 @@ import { TRUONG_NUOC } from './truong-nuoc'
 export default async function NuocPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tinh?: string; ngay?: string; ngtu?: string; ngden?: string; trang?: string }>
+  searchParams: Promise<{ q?: string; tinh?: string; ngay?: string; ngtu?: string; ngden?: string; trang?: string; cot?: string; chieu?: string }>
 }) {
   const sp = await searchParams
-  const { q = '', tinh, ngay, ngtu, ngden, trang: trangRaw } = sp
+  const { q = '', tinh, ngay, ngtu, ngden, trang: trangRaw, cot, chieu } = sp
   const trang = Math.max(1, Number(trangRaw) || 1)
-  const [{ rows, tong, soTrang }, tabRieng, quyen] = await Promise.all([
-    hoSoNuoc(q, { tinh, ngay, tu: ngtu, den: ngden, trang }),
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen] = await Promise.all([
+    hoSoNuoc(q, { tinh, ngay, tu: ngtu, den: ngden, trang, cot, chieu }),
     listTabView('nuoc_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
   ])
@@ -41,13 +41,14 @@ export default async function NuocPage({
     <ManV2>
       <TrangDuLieu>
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
-          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tinh, ngay }}>
+          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tinh, ngay, cot, chieu }}>
             <Suspense>
               <BangNuoc
                 rows={rows}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
+                sapXep={sapXep}
                 dsTinh={dsTinh}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}

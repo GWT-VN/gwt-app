@@ -7,8 +7,11 @@ export const TRUONG_SERIAL: { id: string; ten: string; kieu: KieuTruong; cot: st
   { id: 'tt', ten: 'Trạng thái', kieu: 'chon', cot: 'trang_thai' },
 ]
 
-/** Tham số URL thuộc "bộ lọc" của tab (kho serial luôn sắp theo serial — không có cot/chieu). */
-export const KHOA_LOC_SERIAL = ['q', ...TRUONG_SERIAL.map((x) => x.id)]
+/** ⇅ — id cột bảng (BangSerial) → cột serial_registry (whitelist của searchSerialsTrang). */
+export const SAP_SERIAL: Record<string, string> = { serial: 'serial', internal_code: 'internal_code', model: 'model' }
+
+/** Tham số URL thuộc "bộ lọc" của tab: tìm + lọc + sắp. */
+export const KHOA_LOC_SERIAL = ['q', ...TRUONG_SERIAL.map((x) => x.id), 'cot', 'chieu']
 
 /** Tab cố định = hàng chip trạng thái cũ: "Tất cả" + mỗi trạng thái trong danh mục serial_trang_thai. */
 export const tabSerial = (ds: { code: string; nhan: string }[]) => [

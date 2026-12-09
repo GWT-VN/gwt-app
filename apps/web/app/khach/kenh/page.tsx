@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { KhungChon } from '@/bang'
-import { kenhChon, listTabView, type NhomKenh } from '@/app/actions'
+import { kenhChon, listTabView, soatKenhKhach, type NhomKenh } from '@/app/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { TINH_VN } from '@/lib/tinh'
 import { BangSoatKenh } from '@/components/BangSoatKenh'
@@ -9,7 +9,6 @@ import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
-import { soatKenh } from './loc-kenh'
 import { KHOA_LOC_KENH, TRUONG_KENH } from './truong-kenh'
 
 /**
@@ -39,10 +38,9 @@ export default async function SoatKenhPage({
   const { nhom: nhomRaw, q = '', trang: trangRaw, cot, chieu } = sp
   const nhom: NhomKenh = nhomRaw === 'nguoi' || nhomRaw === 'trong' ? nhomRaw : 'may'
   const trang = Math.max(1, Number(trangRaw) || 1)
-  // `dem` (3 lượt count head của soatKenhKhach) không còn hiện — tab không số đếm (khuôn F 27/11).
-  // Tìm / Lọc ▸ trường / ⇅ / trang: lọc ở DB (./loc-kenh.ts).
+  // Tab không số đếm (khuôn F 27/11). Tìm / Lọc ▸ trường / ⇅ / trang: lọc ở DB (soatKenhKhach).
   const [{ rows, tong, soTrang, sapXep }, kenh, tabRieng, quyen] = await Promise.all([
-    soatKenh(nhom, q, { trang, cot, chieu, loc: Object.fromEntries(TRUONG_KENH.map((x) => [x.id, sp[x.id]])) }),
+    soatKenhKhach(nhom, q, { trang, cot, chieu, loc: Object.fromEntries(TRUONG_KENH.map((x) => [x.id, sp[x.id]])) }),
     kenhChon(),
     listTabView('kenh_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
