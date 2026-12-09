@@ -8,6 +8,8 @@
 import { useCheDoXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { ghiDsVuaMo } from '@/components/khung/DuongVe'
 import { Suspense, useRef, useState, type ReactNode } from 'react'
+import { thongBao } from '@/components/ui/sonner'
+import { useTheTaoTicket } from '@/components/ticket/TaoTicketPanel'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowSquareOut,
@@ -583,6 +585,19 @@ export function TicketF({
   // Công tắc Xem nhanh (CEO 08/12, chung mọi bảng — use-xem-nhanh): tắt (mặc định) → bấm ticket sang trang chi tiết; bật → panel.
   const [cheDo, datCheDo] = useCheDoXemNhanh()
   // Tắt: ghi các ticket đang hiện làm "danh sách vừa mở" (cột bên lề trang chi tiết ticket — như bảng khách).
+  // Panel Tạo ticket (CEO 09/12, khuôn panel Chỉnh sửa khách): phủ bên phải, ⤢ toàn trang; ô khách để trống.
+  const [moTao, setMoTao] = useState(false)
+  const theTao = useTheTaoTicket({
+    mo: moTao,
+    dong: () => setMoTao(false),
+    ve: { nhan: 'Ticket', href: '/ticket' },
+    onTao: (ma) => {
+      setMoTao(false)
+      thongBao.xong(`Đã tạo ${ma}`)
+      router.refresh()
+      bam(ma)
+    },
+  })
   const bam = (ma: string) => {
     if (cheDo) return mo(ma)
     ghiDsVuaMo(nguon.map((x) => ({ href: duongDan(x.ticket_code), ten: [x.ticket_code, tenKhach(x)].filter(Boolean).join(' · ') })))
@@ -791,8 +806,10 @@ export function TicketF({
   return (
     <XemNhanh
       coDinh
+      phu={!!theTao}
       the={
-        t &&
+        theTao ??
+        (t &&
         theXemNhanhF({
           t,
           rows,
@@ -812,11 +829,11 @@ export function TicketF({
           // Tiêu đề = ô chọn / tạo loại lỗi (CEO 08/12) — cùng danh mục như ô bảng cũ.
           dsLoi,
           suaMay: quyenSua && t.customer_id ? { ds: mayKhach[t.customer_id] ?? [], doi: (serial) => doiMay(t, serial, 'xem') } : undefined,
-        })
+        }))
       }
-      onDong={() => mo(null)}
-      onTruoc={i > 0 ? () => mo(nguon[i - 1].ticket_code) : undefined}
-      onSau={i >= 0 && i < nguon.length - 1 ? () => mo(nguon[i + 1].ticket_code) : undefined}
+      onDong={() => (theTao ? setMoTao(false) : mo(null))}
+      onTruoc={!theTao && i > 0 ? () => mo(nguon[i - 1].ticket_code) : undefined}
+      onSau={!theTao && i >= 0 && i < nguon.length - 1 ? () => mo(nguon[i + 1].ticket_code) : undefined}
     >
       <TrangDuLieu>
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM, ...(luoi ? { phanTrang_khung: phanTrangLuoi } : {}) }} thanhHangLoat="surface" tenCot={TEN_COT} nghiaSapXep={NGHIA}>
@@ -827,7 +844,7 @@ export function TicketF({
                 <OTimKiem placeholder="Mã ticket, serial, khách, SĐT…" aria-label="Tìm ticket" />
               </Suspense>
             }
-            nutChinh={<NutTaoTicket />}
+            nutChinh={<NutTaoTicket onClick={quyenSua ? () => setMoTao(true) : undefined} />}
             // Hàng tab (Tất cả · Khẩn · Đã xong…) giữ ở MỌI dạng xem, kể cả Kanban (CEO 27/11).
             tabs={hangTab.tabs}
             loc={

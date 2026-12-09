@@ -36,6 +36,7 @@ import { TooltipNhanh } from '@/components/ui/tooltip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { DsVuaMo, DuongVe, MaBanGhi, MucGiua } from '@/components/khung/DuongVe'
+import { useTheTaoTicket } from '@/components/ticket/TaoTicketPanel'
 import { duongHoSoKhach } from '@/lib/khach/duong'
 import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
 import { Card } from '@/components/ui/card'
@@ -374,6 +375,7 @@ export function HoSoKhach({
       ),
     }
   }
+  const [moTao, setMoTao] = useState(false)
   const moTicketPanel = (ma: string) => (tab === 'thong-tin' ? moXem(ma) : moTicket(ma))
 
   const noiDung: Record<TabHoSo, ReactNode> = {
@@ -400,7 +402,7 @@ export function HoSoKhach({
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
     'thong-tin': (
       <>
-        <TongQuan tickets={tickets} moTicket={moXem} sua={suaTicket} xem={tab === 'thong-tin' ? xem : null} />
+        <TongQuan tickets={tickets} moTicket={moXem} sua={suaTicket} xem={tab === 'thong-tin' ? xem : null} onTao={suaTicket ? () => setMoTao(true) : undefined} />
         <NhatKyKhach tickets={tickets} may={may} baoTri={baoTri} ghiChu={ghiChu} ghiChuTicket={ghiChuTicket} demo={demo} />
       </>
     ),
@@ -414,6 +416,25 @@ export function HoSoKhach({
   // Panel Chỉnh sửa thông tin khách mở bằng chính khung Xem nhanh của trang (như xem nhanh ticket — CEO 03/12).
   const [moSua, setMoSua] = useState(false)
   const theSua = useTheSuaKhach({ mo: moSua, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo })
+  // Panel Tạo ticket (CEO 09/12): cùng khuôn panel Chỉnh sửa (phủ, ⤢ toàn trang); ô khách điền sẵn khách đang xem.
+  const theTao = useTheTaoTicket({
+    mo: moTao,
+    dong: () => setMoTao(false),
+    nguCanh: { khach: { id: khach.id, ten: khach.ten } },
+    ve: { nhan: 'Khách hàng', href: '/khach-hang' },
+    giua: (
+      <MucGiua href={`/khach/${khach.id}`} onClick={() => setMoTao(false)}>
+        {khach.ten}
+      </MucGiua>
+    ),
+    onTao: (ma) => {
+      setMoTao(false)
+      thongBao.xong(`Đã tạo ${ma}`)
+      router.refresh()
+      moXem(ma)
+    },
+  })
+  const theMo = theSua ?? theTao
   const duongDanKhach = () => `${location.origin}/khach/${khach.id}`
   return (
     // Khung trang chi tiết dùng chung (thanh trên + cột danh sách vừa mở + cột nội dung) — trang ticket cũng dùng (CEO 09/12).
@@ -508,11 +529,11 @@ export function HoSoKhach({
         <XemNhanh
           coDinh
           // Chi tiết ticket PHỦ lên trang (không nhường chỗ) — khung nội dung 832 mà nhường 576 thì trang còn 224.
-          phu={!!theSua || (thePhu && !!tMo)}
-          the={theSua ?? (thePhu && tMo ? theTicket(tMo) : null)}
-          onDong={() => (theSua ? setMoSua(false) : moTicketPanel(''))}
-          onTruoc={!theSua && iMo > 0 ? () => moTicketPanel(thuTu[iMo - 1].ticket_code) : undefined}
-          onSau={!theSua && iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicketPanel(thuTu[iMo + 1].ticket_code) : undefined}
+          phu={!!theMo || (thePhu && !!tMo)}
+          the={theMo ?? (thePhu && tMo ? theTicket(tMo) : null)}
+          onDong={() => (theSua ? setMoSua(false) : theTao ? setMoTao(false) : moTicketPanel(''))}
+          onTruoc={!theMo && iMo > 0 ? () => moTicketPanel(thuTu[iMo - 1].ticket_code) : undefined}
+          onSau={!theMo && iMo >= 0 && iMo < thuTu.length - 1 ? () => moTicketPanel(thuTu[iMo + 1].ticket_code) : undefined}
         >
         {/* Tab Tổng quan chia 3 phần: 2 phần trái = nội dung; 1 phần phải = thẻ thông tin KH, dính khi cuộn. Tab khác rộng hết
             khổ, không thẻ KH (CEO 03/12 "thông tin KH chỉ cho ở màn tổng quan" — đè "hiện ở mọi tab" trước đó). Hẹp hơn 680 → xếp
@@ -1021,7 +1042,20 @@ function DongPhuTicket({ t, className }: { t: Ticket; className?: string }) {
   )
 }
 
-export function TongQuan({ tickets, moTicket, sua, xem }: { tickets: Ticket[]; moTicket: (ma: string) => void; sua: SuaTicketKhach | null; xem: string | null }) {
+export function TongQuan({
+  tickets,
+  moTicket,
+  sua,
+  xem,
+  onTao,
+}: {
+  tickets: Ticket[]
+  moTicket: (ma: string) => void
+  sua: SuaTicketKhach | null
+  xem: string | null
+  /** Mở panel Tạo ticket (điền sẵn khách — CEO 09/12). Không có → nút sang trang /tao-ticket. */
+  onTao?: () => void
+}) {
   const moiTruoc = [...tickets].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return (
     <>
@@ -1034,13 +1068,19 @@ export function TongQuan({ tickets, moTicket, sua, xem }: { tickets: Ticket[]; m
           data-module="ticket-gan-day"
           thaoTac={
             // Nút góc phải (CEO 03/12) — CÙNG khuôn nút "Thêm nhật ký": outline, bo 8, cao 32 (không primary: "không phù hợp").
-            // ponytail: /tao-ticket chưa nhận khách sẵn — chọn khách trong form; truyền ?khach= khi form đọc được.
-            <Button asChild variant="outline" shape="rounded" size="xs" className="rounded-(--radius-md)">
-              <Link href="/tao-ticket">
+            onTao ? (
+              <Button variant="outline" shape="rounded" size="xs" className="rounded-(--radius-md)" onClick={onTao}>
                 <Plus aria-hidden="true" />
                 Ticket mới
-              </Link>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild variant="outline" shape="rounded" size="xs" className="rounded-(--radius-md)">
+                <Link href="/tao-ticket">
+                  <Plus aria-hidden="true" />
+                  Ticket mới
+                </Link>
+              </Button>
+            )
           }
         >
           {tickets.length === 0 ? (

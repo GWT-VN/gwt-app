@@ -65,7 +65,9 @@ export function useDatUrl() {
   }
 }
 
-export function NutTaoTicket() {
+/** Nút "Tạo ticket": có `onClick` → mở panel Tạo ticket (CEO 09/12); không → sang trang /tao-ticket (màn chưa có panel). */
+export function NutTaoTicket({ onClick }: { onClick?: () => void } = {}) {
+  if (onClick) return <Button onClick={onClick}>Tạo ticket</Button>
   return (
     <Button asChild>
       <Link href="/tao-ticket">Tạo ticket</Link>

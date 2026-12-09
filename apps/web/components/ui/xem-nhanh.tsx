@@ -371,7 +371,7 @@ export function XemNhanh({
               </div>
             </Tabs>
           ) : (
-            <div className={cn(xnThan, rongThat && xnCuonRong)}>
+            <div className={cn(xnThan, rongThat && xnCuonRong, toanTrang && xnTieuDeToanTrang)}>
               {the.noiDung ?? (
                 <p className="m-0 border-none border-current text-[12px] leading-[18px] text-muted-foreground">
                   Nội dung thẻ xem nhanh chưa chốt — màn tự dựng từ DS (Alert · PropertyList · Timeline).
