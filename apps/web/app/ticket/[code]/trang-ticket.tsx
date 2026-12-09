@@ -98,7 +98,9 @@ export function TrangTicket({
   )
   return (
     <KhungTrangChiTiet
-      ve={{ nhan: 'Ticket', href: '/ticket' }}
+      // Ticket thuộc khách → "‹ Khách hàng / tên khách / mã" dù mở từ đâu (CEO 09/12); chưa gắn khách → "‹ Ticket / mã".
+      ve={t.customer_id ? { nhan: 'Khách hàng', href: '/khach-hang' } : { nhan: 'Ticket', href: '/ticket' }}
+      tenDs="Ticket"
       nhanDs="ticket"
       giua={t.customer_id ? <MucGiua href={duongHoSoKhach(t.customer_id)}>{tenKhach(t) || 'Khách'}</MucGiua> : null}
       hienTai={ma}

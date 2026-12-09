@@ -165,13 +165,16 @@ function MucHienTai({ hienTai, tenDs, phang }: { hienTai: ReactNode; tenDs: stri
   )
 }
 
-/** Tên danh sách + url "về": danh sách vừa rời (giữ lọc / sắp) nếu thuộc menu, không thì `macDinh`. */
+/**
+ * Tên danh sách + url "về": danh sách CỐ ĐỊNH theo bản ghi (`macDinh` — CEO 09/12 "nên cố định theo KH", ticket thuộc khách;
+ * bảng ticket chỉ là lối tắt vào ticket), KHÔNG theo trang vừa rời. Vừa rời đúng danh sách đó → về url có lọc / sắp của nó.
+ */
 function useNoiVe(macDinh: { nhan: string; href: string }) {
   const { khu, truoc, path } = useContext(Ctx)
-  // Trang trước không thuộc menu nào → coi như chưa có trang trước (về macDinh).
+  const goc = capCua(macDinh.href, khu)
   const capTruoc = truoc && truoc.path !== path ? capCua(truoc.path, khu) : null
-  const goc = capTruoc ?? capCua(macDinh.href, khu)
-  return { url: capTruoc && truoc ? truoc.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
+  const cungDs = !!goc && capTruoc?.muc.href === goc.muc.href
+  return { url: cungDs && truoc ? truoc.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
 }
 
 /**

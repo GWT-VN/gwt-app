@@ -16,6 +16,7 @@ import { DsVuaMo, DuongVe, useSoDsVuaMo } from './DuongVe'
 export function KhungTrangChiTiet({
   ve,
   nhanDs,
+  tenDs,
   giua,
   hienTai,
   thaoTac,
@@ -25,6 +26,8 @@ export function KhungTrangChiTiet({
   ve: { nhan: string; href: string }
   /** Tên bản ghi trong nhãn nút bật/tắt cột ("khách" → "Hiện danh sách khách") + khoá nhớ lựa chọn. */
   nhanDs: string
+  /** Tiêu đề cột danh sách vừa mở — mặc định `ve.nhan` (trang ticket: về "Khách hàng" nhưng cột là danh sách ticket). */
+  tenDs?: string
   /** Mục giữa đường dẫn (`MucGiua`, vd tên khách của ticket). */
   giua?: ReactNode
   /** Mục cuối = bản ghi đang xem (chữ mờ). */
@@ -91,7 +94,7 @@ export function KhungTrangChiTiet({
             !hienDs && 'hidden min-[1680px]:block',
           )}
         >
-          <DsVuaMo tieuDe={ve.nhan} mo={hienDs} onDoi={doiHienDs} className="sticky top-15.5 max-h-[calc(100dvh-80px)] bg-(--nen-mat)" />
+          <DsVuaMo tieuDe={tenDs ?? ve.nhan} mo={hienDs} onDoi={doiHienDs} className="sticky top-15.5 max-h-[calc(100dvh-80px)] bg-(--nen-mat)" />
         </div>
         <TrangDuLieu className="max-w-4xl px-8 pt-12">{children}</TrangDuLieu>
       </div>
