@@ -13,7 +13,7 @@ export const TRUONG_DANH_MUC_LOI: { id: string; ten: string; kieu: KieuTruong }[
   { id: 'tt', ten: 'Trạng thái', kieu: 'chon' },
 ]
 
-export const KHOA_LOC_DANH_MUC_LOI = ['q', ...TRUONG_DANH_MUC_LOI.map((x) => x.id)]
+export const KHOA_LOC_DANH_MUC_LOI = ['q', ...TRUONG_DANH_MUC_LOI.map((x) => x.id), 'cot', 'chieu']
 
 /** Tab cố định: "Tất cả" + từng trạng thái (bộ lọc chọn sẵn của ô Trạng thái cũ). */
 export const TAB_DANH_MUC_LOI = [

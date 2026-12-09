@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { issueReport, ticketsChuaPhanNhom, goiYGomNhom, listTabView } from '@/app/actions'
+import { issueReport, ticketsChuaPhanNhom, goiYGomNhom, listTabView, type IssueReport } from '@/app/actions'
+import { soSanh } from '@/app/sales/_trang'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { KhungChon } from '@/bang'
+import { KhungChon, sapXepHopLe } from '@/bang'
+import { apLoc, docTatCa } from '@/bang/locTruong'
 import { BangNhomLoi } from '@/components/BangNhomLoi'
 import { ManV2 } from '@/components/khung/ManV2'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -13,15 +15,30 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
+import { MUC_DO_LOI, TRUONG_NHOM_LOI } from './truong-nhom-loi'
+
+/** Mức nặng → số lớn (an toàn cao nhất) — "Nặng nhất trước" = giảm dần. */
+const NANG = Object.fromEntries(MUC_DO_LOI.map((m, i) => [m.giaTri, MUC_DO_LOI.length - i]))
+/** Cột sắp được (⇅) — khoá = id cột `kieu: 'sap'` của BangNhomLoi. */
+const SAP: Record<string, (r: IssueReport) => string | number> = {
+  ten: (r) => r.ten,
+  muc_do: (r) => NANG[r.muc_do] ?? 0,
+  so_ticket: (r) => r.so_ticket,
+  dang_mo: (r) => r.dang_mo,
+  trong_90_ngay: (r) => r.trong_90_ngay,
+  so_khach: (r) => r.so_khach,
+  so_may: (r) => r.so_may,
+}
 
 // Danh sách nhóm lỗi — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Cảnh báo an toàn đứng trên
 // bảng (phải đập vào mắt); ghi chú cách gom + gợi ý gom nhóm + ticket chưa vào nhóm nằm dưới bảng.
 export default async function NhomLoiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bh?: string; q?: string; nguong?: string }>
+  searchParams: Promise<Record<string, string | undefined>>
 }) {
-  const { bh, q = '', nguong } = await searchParams
+  const sp = await searchParams
+  const { bh, q = '', nguong, cot, chieu } = sp
   const baoHangOnly = bh === '1'
   const nguongGom = Math.min(5, Math.max(2, Number(nguong) || 3))
   const [rows, chuaPhanNhom, goiY, quyen, tabRieng] = await Promise.all([
@@ -32,6 +49,13 @@ export default async function NhomLoiPage({
     listTabView('nhom_loi_tab'),
   ])
 
+  // Lọc ▸ Mức + ⇅ trong bộ nhớ (nhóm tải trọn). Sắp ổn định → cùng giá trị giữ thứ tự server (nặng trước, nhiều ticket trước).
+  const sapXep = sapXepHopLe(cot, chieu, Object.keys(SAP), { cot: 'muc_do', tang: false })
+  const hien = apLoc(rows, docTatCa(sp, TRUONG_NHOM_LOI), [{ id: 'muc_do', kieu: 'chon', lay: (r) => r.muc_do }])
+    .sort(soSanh(SAP[sapXep.cot], sapXep.tang))
+  // Đổi ngưỡng gợi ý giữ nguyên tìm / tab / lọc / sắp của bảng.
+  const giuUrl = Object.fromEntries(Object.entries(sp).filter((x): x is [string, string] => !!x[1] && x[0] !== 'nguong'))
+  // Cảnh báo an toàn tính trên MỌI nhóm (không theo lọc Mức) — phải đập vào mắt.
   const anToan = rows.filter((r) => r.muc_do === 'an_toan')
   const thieuMoTa = chuaPhanNhom.filter((t) => t.ly_do.startsWith('thiếu mô tả')).length
 
@@ -50,10 +74,11 @@ export default async function NhomLoiPage({
             </Alert>
           )}
 
-          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, bh }}>
+          <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, bh, muc_do: sp.muc_do, cot, chieu }}>
             <Suspense>
               <BangNhomLoi
-                rows={rows}
+                rows={hien}
+                sapXep={sapXep}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 nutChinh={quyen.cauHinh && <Button asChild><Link href="/nhom-loi/moi">Tạo nhóm lỗi</Link></Button>}
@@ -82,7 +107,7 @@ export default async function NhomLoiPage({
                 <span className="text-muted-foreground">Ngưỡng</span>
                 {[2, 3, 4].map((n) => (
                   <Button key={n} asChild size="sm" variant={nguongGom === n ? 'default' : 'outline'}>
-                    <Link href={`/nhom-loi?${new URLSearchParams({ ...(q && { q }), ...(baoHangOnly && { bh: '1' }), nguong: String(n) })}`}
+                    <Link href={`/nhom-loi?${new URLSearchParams({ ...giuUrl, nguong: String(n) })}`}
                       aria-current={nguongGom === n ? 'true' : undefined}>≥{n}</Link>
                   </Button>
                 ))}

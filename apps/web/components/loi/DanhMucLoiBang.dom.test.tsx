@@ -7,7 +7,7 @@ import { KhungChon } from '@/bang'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
 import type { LoiDanhMuc } from '@/lib/loi/kieu'
-import { DanhMucLoiBang } from './DanhMucLoiBang'
+import { CongCuDanhMuc, DanhMucLoiBang } from './DanhMucLoiBang'
 
 const luuLoi = vi.hoisted(() => vi.fn(async () => ({ ok: true })))
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }))
@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('q=x'),
 }))
 vi.mock('@/app/ticket/loi-actions', () => ({ luuLoi, datTrangThaiLoi: vi.fn() }))
+vi.mock('@/app/ticket/xuat-chuyen-gia-actions', () => ({ nhapPhuongAnDuyet: vi.fn(), xuatFileChuyenGia: vi.fn() }))
 vi.mock('@/app/actions', () => ({ luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn() }))
 
 const bao = (ui: ReactNode) => (
@@ -50,4 +51,17 @@ it('selects a searched group from a named popup outside the catalog table', asyn
   await user.keyboard('{Enter}')
   await user.click(screen.getByRole('button', { name: 'Lưu' }))
   expect(luuLoi).toHaveBeenCalledWith(expect.objectContaining({ nhom: 'RO-RI' }))
+})
+
+it('chuẩn gốc: công cụ danh mục là nút icon ở cụm phải của thanh, có ⇅ và chọn dạng xem (không còn dòng phụ dưới bảng)', async () => {
+  const user = userEvent.setup()
+  render(bao(<DanhMucLoiBang rows={[]} choSua sapXep={{ cot: 'thu_tu', tang: true, macDinh: true }} congCu={<CongCuDanhMuc />} />))
+  const toolbar = screen.getByRole('heading', { name: 'Danh mục lỗi' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
+  expect(within(toolbar).getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
+  expect(within(toolbar).getByLabelText('Dạng xem')).toBeTruthy()
+  await user.click(within(toolbar).getByRole('button', { name: 'Công cụ danh mục' }))
+  const hop = await screen.findByRole('dialog', { name: 'Công cụ danh mục lỗi' })
+  expect(within(hop).getByRole('button', { name: 'Nhập từ Sheet' })).toBeTruthy()
+  expect(within(hop).getByRole('button', { name: 'Xuất cho chuyên gia' })).toBeTruthy()
+  expect(within(hop).getByRole('button', { name: 'Chạy thử phân loại lại' })).toBeTruthy()
 })

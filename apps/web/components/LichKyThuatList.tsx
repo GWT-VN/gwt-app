@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { datTrangThaiLichKT, xoaLichKyThuat, type LichKyThuatRow, type TabView } from '@/app/actions'
 import { MAU_TT_LICH, NHAN_TT_LICH, TAB_LICH_KT, TRUONG_LICH_KT } from '@/app/ky-thuat/lich/truong-lich-kt'
-import { useDaChon } from '@/bang'
+import { useDaChon, type SapXep } from '@/bang'
 import { tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Button } from '@/components/ui/button'
@@ -71,8 +71,14 @@ const Khach = ({ r }: { r: Chuyen }) => {
 }
 
 const COT: CotF<Chuyen>[] = [
-  { id: 'khach', ten: 'Khách', kieu: 'thuong', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: tenChuyen, o: (r) => <Khach r={r} /> },
-  { id: 'ngay', ten: 'Ngày', kieu: 'thuong', ngay: true, o: (r, kieu) => <span className="tabular-nums">{hienNgay(r.ngay, kieu)}</span> },
+  {
+    id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
+    title: tenChuyen, o: (r) => <Khach r={r} />,
+  },
+  {
+    id: 'ngay', ten: 'Ngày', kieu: 'sap', ngay: true, nghia: { tang: 'Sớm nhất trước', giam: 'Muộn nhất trước' },
+    o: (r, kieu) => <span className="tabular-nums">{hienNgay(r.ngay, kieu)}</span>,
+  },
   {
     // Chưa gán người = trạng thái điều phối cần thấy (hàng "Chưa gán KT" của lịch tuần) → chữ mờ, không để trống.
     id: 'kt', ten: 'Kỹ thuật', kieu: 'thuong', rongToiDa: 200, title: (r) => r.ten_ky_thuat,
@@ -85,7 +91,7 @@ const COT: CotF<Chuyen>[] = [
     title: (r) => r.viec.map(nhanViec).join(', '),
     o: (r) => (r.viec[0] ? nhanViec(r.viec[0]) : null),
   },
-  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'thuong', o: (r) => r.tinh },
+  { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'sap', nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' }, o: (r) => r.tinh },
   { id: 'dia_chi', ten: 'Địa chỉ', kieu: 'thuong', rongToiDa: 320, title: (r) => r.dia_chi, o: (r) => r.dia_chi },
   { id: 'ghi_chu', ten: 'Ghi chú', kieu: 'thuong', anMacDinh: true, rongToiDa: 320, title: (r) => r.ghi_chu, o: (r) => r.ghi_chu },
 ]
@@ -187,11 +193,13 @@ export function ThaoTacLichKT() {
   )
 }
 
-/** Danh sách chuyến (bảng khuôn). Lọc / tìm / tab chạy ở server (page) — bảng chỉ hiện. */
+/** Danh sách chuyến (bảng khuôn). Lọc / tìm / sắp / tab chạy ở server (page) — bảng chỉ hiện. */
 export function LichKyThuatList({
-  rows, tabRieng, quyenTabChung, tuyChonLoc, nutChinh, ghiChuLoc, thanhDaChon,
+  rows, sapXep, tabRieng, quyenTabChung, tuyChonLoc, nutChinh, ghiChuLoc, thanhDaChon,
 }: {
   rows: Chuyen[]
+  /** Thứ tự page THẬT SỰ dùng (`sapXepHopLe`) — dựng nút ⇅. */
+  sapXep?: SapXep
   tabRieng: TabView[]
   quyenTabChung: boolean
   tuyChonLoc: Record<string, { giaTri: string; nhan: string }[]>
@@ -218,6 +226,7 @@ export function LichKyThuatList({
       hrefDong={hrefKhach}
       tenMo="Mở hồ sơ khách"
       tong={rows.length}
+      sapXep={sapXep}
       choChon={!!thanhDaChon}
       menuThem={thanhDaChon ? (r) => (
         <ContextMenuItem variant="destructive" onSelect={() => { setLoiXoa(null); setXoaMot(r) }}>

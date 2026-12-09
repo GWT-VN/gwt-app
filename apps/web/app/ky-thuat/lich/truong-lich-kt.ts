@@ -21,7 +21,7 @@ export const DU_LIEU_LICH_KT: TruongDuLieu<LichKyThuatRow>[] = [
   { id: 'loai', kieu: 'chon', lay: (r) => r.viec.map((v) => v.loai_viec) },
 ]
 
-export const KHOA_LOC_LICH_KT = ['q', ...TRUONG_LICH_KT.map((x) => x.id)]
+export const KHOA_LOC_LICH_KT = ['q', ...TRUONG_LICH_KT.map((x) => x.id), 'cot', 'chieu']
 
 export const NHAN_TT_LICH: Record<string, string> = { hen: 'Đã hẹn', xong: 'Xong', huy: 'Huỷ' }
 /** Màu Badge soft của trạng thái chuyến (bảng Danh sách + màn "Lịch của tôi" của KTV dùng chung). */

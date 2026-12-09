@@ -26,12 +26,15 @@ test('Nhóm lỗi theo khuôn F: tìm ở đầu, tab báo hãng, dòng an toàn
   const user = userEvent.setup()
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
-      <BangNhomLoi rows={[nhom]} tabRieng={[]} quyenTabChung={false} />
+      <BangNhomLoi rows={[nhom]} sapXep={{ cot: 'muc_do', tang: false, macDinh: true }} tabRieng={[]} quyenTabChung={false} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
   const toolbar = screen.getByRole('heading', { name: 'Nhóm lỗi' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
   expect(within(toolbar).getByRole('textbox', { name: 'Tìm nhóm lỗi' })).toBeTruthy()
   expect(within(toolbar).getByRole('tablist', { name: 'Tab nhóm lỗi' })).toBeTruthy()
+  // Chuẩn gốc (Khách hàng/Ticket): cụm phải có Lọc (▸ Mức) và ⇅ Sắp xếp.
+  expect(within(toolbar).getByRole('button', { name: /Lọc/ })).toBeTruthy()
+  expect(within(toolbar).getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Nhóm lỗi' })
   expect(within(table).getByRole('link', { name: 'Bốc khói' }).getAttribute('href')).toBe('/nhom-loi/KHOI')
   expect(within(table).getByText('AN TOÀN')).toBeTruthy()

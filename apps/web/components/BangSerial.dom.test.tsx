@@ -6,7 +6,7 @@ import type { SerialRow, TrangThai } from '@/app/actions'
 import { KhungChon } from '@/bang'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
-import { BangSerial } from './BangSerial'
+import { BangSerial, MenuKhoSerial } from './BangSerial'
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -33,6 +33,7 @@ function mo() {
             rows={[row]} tong={1} trang={1} soTrang={1} choChon choDoiTrangThai={false}
             dsTrangThai={[tt('ton_kho', 'Tồn kho'), tt('loi', 'Lỗi')]} tabRieng={[]} quyenTabChung={false}
             nutChinh={<button>Nhập kho</button>}
+            congCu={<MenuKhoSerial cauHinh />}
           />
         </KhungChon>
       </CauHinhBangDs>
@@ -71,4 +72,16 @@ test('tab trạng thái = bộ lọc tt chọn sẵn (cùng tham số chip cũ)'
   mo()
   await user.click(screen.getByRole('tab', { name: /Lỗi/ }))
   expect(replace).toHaveBeenLastCalledWith('/serial?tt=loi&view=loi', { scroll: false })
+})
+
+test('một nút chính; Chờ duyệt · Cấu hình trạng thái ở menu ⋯ của cụm công cụ, không số đếm', async () => {
+  const user = userEvent.setup()
+  mo()
+  const toolbar = screen.getByRole('heading', { name: 'Kho serial' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
+  expect(within(toolbar).queryByRole('link', { name: /Chờ duyệt/ })).toBeNull()
+  await user.click(within(toolbar).getByRole('button', { name: 'Thêm thao tác kho serial' }))
+  const cho = await screen.findByRole('menuitem', { name: 'Serial chờ duyệt' })
+  expect(cho.getAttribute('href')).toBe('/serial?tab=cho')
+  expect(cho.textContent).not.toMatch(/\d/)
+  expect(screen.getByRole('menuitem', { name: 'Cấu hình trạng thái' }).getAttribute('href')).toBe('/serial?tab=cauhinh')
 })

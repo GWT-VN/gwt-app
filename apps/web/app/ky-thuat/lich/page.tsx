@@ -1,8 +1,9 @@
 import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { CaretDown } from '@phosphor-icons/react/ssr'
-import { dsKyThuat, dsLichKyThuat, listTabView } from '@/app/actions'
-import { boDau, KhungChon, ThanhDaChon } from '@/bang'
+import { dsKyThuat, dsLichKyThuat, listTabView, type LichKyThuatRow } from '@/app/actions'
+import { boDau, KhungChon, sapXepHopLe, ThanhDaChon } from '@/bang'
+import { soSanh } from '@/app/sales/_trang'
 import { apLoc, docTatCa, nhanChip } from '@/bang/locTruong'
 import { BangDieuPhoiKT } from '@/components/BangDieuPhoiKT'
 import { LichKyThuatCalendar } from '@/components/LichKyThuatCalendar'
@@ -36,6 +37,13 @@ function thuHai(d: Date): Date {
 
 /** Bộ lọc mang theo khi đổi dạng / đổi tuần / bấm chip — chung cả 3 dạng (tham số tên cũ). */
 const KHOA_GIU = ['kt', 'tinh', 'loai']
+
+/** Cột sắp được (⇅, dạng Danh sách) — khoá = id cột `kieu: 'sap'` của LichKyThuatList. Mặc định = thứ tự server (ngày tăng). */
+const SAP: Record<string, (r: LichKyThuatRow) => string | null> = {
+  khach: (r) => r.ten_khach ?? r.dia_chi,
+  ngay: (r) => r.ngay,
+  tinh: (r) => r.tinh?.trim() || null,
+}
 
 type SP = Record<string, string | undefined>
 
@@ -92,6 +100,9 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
   // Lọc tỉnh = tỉnh CỦA CHUYẾN (nơi phải đến làm), không phải tỉnh của kỹ thuật — CEO bắt 31/08: anh Ánh ở Hà Tĩnh mà
   // chuyến gán cho KT ở Hà Nội thì lọc "Hà Nội" phải ra chuyến đó. Loại việc: chuyến có ÍT NHẤT 1 việc loại đó.
   const rows = apLoc(laList && q ? rowsAll.filter(timThay) : rowsAll, dk, DU_LIEU_LICH_KT)
+  // ⇅ chỉ ở Danh sách (sắp ổn định — cùng giá trị giữ thứ tự server); điều phối / lịch tháng xếp theo ô ngày.
+  const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'ngay', tang: true })
+  if (laList) rows.sort(soSanh(SAP[sapXep.cot], sapXep.tang))
 
   // Tỉnh lấy từ TỈNH CỦA CHUYẾN đang xem (+ tỉnh đang chọn để chip còn tên) — không bày 64 tỉnh rỗng (CEO 24/08, 31/08).
   const tinhChon = dkCua('tinh')?.giaTri ?? []
@@ -132,11 +143,12 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
               khoaTrang={rows.map((r) => r.id)}
               tong={rows.length}
               bat
-              thamSo={{ q: sp.q, tt: sp.tt, kt: sp.kt, tinh: sp.tinh, loai: sp.loai, ngay: sp.ngay }}
+              thamSo={{ q: sp.q, tt: sp.tt, kt: sp.kt, tinh: sp.tinh, loai: sp.loai, ngay: sp.ngay, cot: sp.cot, chieu: sp.chieu }}
             >
               <Suspense>
                 <LichKyThuatList
                   rows={rows}
+                  sapXep={sapXep}
                   tabRieng={tabRieng}
                   quyenTabChung={quyen.viewChung}
                   tuyChonLoc={tuyChonLoc}

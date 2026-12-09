@@ -13,20 +13,20 @@ import { PageHeader } from '@/components/ui/page-header'
 import { danhMucLoi } from '@/app/ticket/loi-actions'
 import { listTabView, nhomLoiChon } from '@/app/actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { KhungChon, boDau } from '@/bang'
+import { KhungChon, boDau, sapXepHopLe } from '@/bang'
+import { soSanh } from '@/app/sales/_trang'
 import { apLoc, docTatCa } from '@/bang/locTruong'
-import { DanhMucLoiBang } from '@/components/loi/DanhMucLoiBang'
-import { NhapDanhMuc } from '@/components/loi/NhapDanhMuc'
-import { PhanLoaiLai } from '@/components/loi/PhanLoaiLai'
-import { NutXuatChuyenGia } from '@/components/loi/NutXuatChuyenGia'
+import { CongCuDanhMuc, DanhMucLoiBang } from '@/components/loi/DanhMucLoiBang'
 import type { LoiDanhMuc } from '@/lib/loi/kieu'
 import { TRUONG_DANH_MUC_LOI } from './truong-danh-muc-loi'
 
 const LAY: Record<string, (d: LoiDanhMuc) => string> = { tt: (d) => d.trang_thai }
+/** Cột sắp được (⇅) — khoá = id cột `kieu: 'sap'` của DanhMucLoiBang. Mặc định = thứ tự server (thu_tu rồi mã). */
+const SAP: Record<string, (d: LoiDanhMuc) => string | number> = { thu_tu: (d) => d.thu_tu, ten: (d) => d.ten, code: (d) => d.code }
 
 // Danh mục lỗi — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Danh mục tải trọn rồi lọc trong
-// bộ nhớ (vài trăm mã). Công cụ quản trị danh mục (nhập Sheet, xuất cho chuyên gia, chạy thử phân loại) mở khung kết
-// quả ngay tại chỗ nên đứng trên bảng, không vào thanh công cụ.
+// bộ nhớ (vài trăm mã) — tìm / lọc / sắp đều ở đây. Công cụ quản trị danh mục (nhập Sheet, xuất cho chuyên gia, chạy thử
+// phân loại) = một nút icon ở cụm công cụ của thanh (như Xuất Excel ở Khách hàng), mở hộp thoại chứa cả ba.
 export default async function DanhMucLoiPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
   const q = typeof sp.q === 'string' ? sp.q : ''
@@ -40,11 +40,12 @@ export default async function DanhMucLoiPage({ searchParams }: { searchParams: P
   const choSua = quyen.sua && !loiNhom
   const taiLai = '/danh-muc-loi?' + new URLSearchParams(Object.entries(sp).filter((x): x is [string, string] => !!x[1]))
   const k = boDau(q).toLowerCase()
+  const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'thu_tu', tang: true })
   const rows = apLoc(
     tatCa.filter((d) => !k || boDau([d.code, d.ten, ...d.aliases, ...d.ma_may].join(' ')).toLowerCase().includes(k)),
     docTatCa(sp, TRUONG_DANH_MUC_LOI),
     TRUONG_DANH_MUC_LOI.map((x) => ({ id: x.id, kieu: x.kieu, lay: LAY[x.id] })),
-  )
+  ).sort(soSanh(SAP[sapXep.cot], sapXep.tang))
   const nutChinh = <Button asChild variant="outline"><Link href="/bao-cao-loi">Báo cáo lỗi</Link></Button>
 
   return (
@@ -69,12 +70,13 @@ export default async function DanhMucLoiPage({ searchParams }: { searchParams: P
                   </AlertDescription>
                 </Alert>
               )}
-              {choSua && <div className="flex flex-wrap items-start gap-2"><NhapDanhMuc /><NutXuatChuyenGia /><PhanLoaiLai /></div>}
-              <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tt: sp.tt }}>
+              <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tt: sp.tt, cot: sp.cot, chieu: sp.chieu }}>
                 <Suspense>
                   <DanhMucLoiBang
                     rows={rows}
+                    sapXep={sapXep}
                     choSua={choSua}
+                    congCu={choSua && <CongCuDanhMuc />}
                     nhomTuyChon={nhom.map((n) => ({ gt: n.code, nhan: n.ten, phu: n.code }))}
                     tabRieng={tabRieng}
                     quyenTabChung={quyen.viewChung}

@@ -6,7 +6,7 @@ import {
   type CatalogChon, type SerialPending,
 } from '@/app/actions'
 import { KhungChon, ThanhDaChon } from '@/bang'
-import { BangSerial } from '@/components/BangSerial'
+import { BangSerial, MenuKhoSerial } from '@/components/BangSerial'
 import { SerialTao } from '@/components/SerialTao'
 import { SerialPendingList } from '@/components/SerialPendingList'
 import { NhapKhoSerial } from '@/components/NhapKhoSerial'
@@ -22,8 +22,8 @@ import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 /** Trang con (không phải danh sách): `?tab=` giữ đúng giá trị cũ để link cũ (vd /kho/ma "Chờ duyệt") không gãy. */
 const TRANG_CON: Record<string, string> = { nhap: 'Nhập kho serial', cho: 'Serial chờ duyệt', cauhinh: 'Cấu hình trạng thái' }
 
-// Kho serial — danh sách theo khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md); Nhập kho / Chờ duyệt /
-// Cấu hình trạng thái là trang con mở từ nút ở đầu bảng.
+// Kho serial — danh sách theo khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md); Nhập kho (nút chính) /
+// Chờ duyệt · Cấu hình trạng thái (menu ⋯ ở cụm công cụ) là trang con.
 export default async function SerialPage({
   searchParams,
 }: {
@@ -43,7 +43,8 @@ export default async function SerialPage({
     viewChung: ['he_thong.view_chung', 'QUANLY'],
   })
   const [pending, catalog, dsTT] = await Promise.all([
-    quyen.duyet ? listSerialPending('cho_duyet') : Promise.resolve<SerialPending[]>([]),
+    // Danh sách chờ duyệt chỉ đọc ở trang con — nút không còn số đếm (bộ đếm duy nhất là PhanTrang).
+    con === 'cho' && quyen.duyet ? listSerialPending('cho_duyet') : Promise.resolve<SerialPending[]>([]),
     con === 'nhap' ? catalogChon() : Promise.resolve<CatalogChon[]>([]),
     dsTrangThai(),
   ])
@@ -112,17 +113,8 @@ export default async function SerialPage({
                 dsTrangThai={dsTT}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
-                nutChinh={
-                  <>
-                    {quyen.trangThai && (
-                      <Button asChild variant="ghost"><Link href="/serial?tab=cauhinh">Cấu hình trạng thái</Link></Button>
-                    )}
-                    <Button asChild variant="outline">
-                      <Link href="/serial?tab=cho">Chờ duyệt{quyen.duyet ? ` (${pending.length})` : ''}</Link>
-                    </Button>
-                    {quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
-                  </>
-                }
+                nutChinh={quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
+                congCu={<MenuKhoSerial cauHinh={quyen.trangThai} />}
                 thanhDaChon={<ThanhDaChon nhan="serial" />}
               />
             </Suspense>
