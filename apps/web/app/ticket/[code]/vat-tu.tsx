@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { OTien } from '@/components/ui/input-group'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { thongBao } from '@/components/ui/sonner'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TooltipNhanh } from '@/components/ui/tooltip'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
@@ -170,18 +170,17 @@ export function VatTuTicket({
         }
       >
         <FieldGroup>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={loai}
-            onValueChange={(v) => v && setLoai(v as Loai)}
-            aria-label="Loại mục"
-            className="self-start"
-          >
-            <ToggleGroupItem value="hang_muc">Hạng mục</ToggleGroupItem>
-            <ToggleGroupItem value="doi_may">Đổi máy</ToggleGroupItem>
-          </ToggleGroup>
+          {/* Tab segment rect full ngang — cùng khuôn "Cá nhân · Công ty" ở panel Sửa khách (CEO 09/12 "dùng tab segment"). */}
+          <Tabs value={loai} onValueChange={(v) => setLoai(v as Loai)}>
+            <TabsList variant="rect" aria-label="Loại mục" className="flex w-full">
+              <TabsTrigger value="hang_muc" className="flex-1 justify-center">
+                Hạng mục
+              </TabsTrigger>
+              <TabsTrigger value="doi_may" className="flex-1 justify-center">
+                Đổi máy
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
           {loai === 'hang_muc' ? (
             <>
               <Field>
@@ -209,7 +208,8 @@ export function VatTuTicket({
               )}
             </>
           ) : (
-            <FormGrid>
+            // Một cột: serial 20 ký tự không bị cắt (chia đôi hàng chỉ còn ~120px chữ).
+            <>
               <Field>
                 <FieldLabel>Máy cũ (thu hồi)</FieldLabel>
                 <Combobox aria-label="Máy cũ (thu hồi)" options={mayCu} value={cu} onValueChange={setCu} placeholder="Chọn serial…" />
@@ -225,7 +225,7 @@ export function VatTuTicket({
                   placeholder="Tìm serial trong kho…"
                 />
               </Field>
-            </FormGrid>
+            </>
           )}
           <Field>
             <FieldLabel htmlFor="vt-ghi-chu">Ghi chú</FieldLabel>
