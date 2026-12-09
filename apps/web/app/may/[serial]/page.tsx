@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { NutQuayLai } from '@/components/NutQuayLai'
+import { MucGiua } from '@/components/khung/DuongVe'
+import { duongHoSoKhach } from '@/lib/khach/duong'
 import { notFound } from 'next/navigation'
 import { getMachine, mayKhoInfo, ticketsOfSerial, lichSuSerial, dsTrangThai, daiLyCuaMay, donDaiLyChon, doiTacChon } from '@/app/actions'
 import { NHAN_DO_CHAC } from '@/lib/danhSach'
@@ -82,7 +84,17 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
       <TrangDuLieu className="max-w-3xl">
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <NutQuayLai macDinh="/" hienTai={m.serial} />
+            {/* Máy thuộc khách → "‹ Khách hàng / tên khách / serial" như ticket (CEO 09/12); chưa lắp cho ai → "‹ Máy đã lắp / serial". */}
+            {m.customer_id ? (
+              <NutQuayLai
+                macDinh="/khach-hang"
+                nhan="Khách hàng"
+                giua={<MucGiua href={duongHoSoKhach(m.customer_id)}>{m.customer_name ?? 'Khách'}</MucGiua>}
+                hienTai={m.serial}
+              />
+            ) : (
+              <NutQuayLai macDinh="/" hienTai={m.serial} />
+            )}
           </div>
 
           <PageHeader tieuDe={m.product_name} meta={[<WarrantyBadge key="bh" m={m} />]} />

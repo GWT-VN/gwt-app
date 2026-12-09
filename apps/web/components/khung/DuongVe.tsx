@@ -172,9 +172,10 @@ function MucHienTai({ hienTai, tenDs, phang }: { hienTai: ReactNode; tenDs: stri
 function useNoiVe(macDinh: { nhan: string; href: string }) {
   const { khu, truoc, path } = useContext(Ctx)
   const goc = capCua(macDinh.href, khu)
-  const capTruoc = truoc && truoc.path !== path ? capCua(truoc.path, khu) : null
-  const cungDs = !!goc && capTruoc?.muc.href === goc.muc.href
-  return { url: cungDs && truoc ? truoc.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
+  // Chỉ khi trang vừa rời CHÍNH LÀ trang danh sách (không phải bản ghi khác cùng mục menu, vd /khach/<id> cùng mục "Khách hàng").
+  const dsHref = goc?.muc.href ?? macDinh.href
+  const cungDs = !!truoc && truoc.path !== path && (truoc.path === dsHref || truoc.path === macDinh.href)
+  return { url: cungDs ? truoc!.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
 }
 
 /**
