@@ -755,16 +755,15 @@ export function moLocCot(
 /**
  * Nút "Lọc" (thanh công cụ DataViewToolbar, khe `loc`) + pop chọn trường → sửa điều kiện. `onXoaHet` → khi đang có điều
  * kiện, nút "✕ Xoá bộ lọc" (ghost, có chữ) đứng TRƯỚC nút Lọc (CEO 27/11 "Thêm nút reset filter… label rõ ràng") — thay
- * "Xoá lọc" của hàng chip cũ. `coCot` (khuôn F): trường nào đang hiện thành chip ở nhãn cột (`moLocCot`) → `true`; điều
- * kiện của trường KHÔNG có cột đang hiện (cột ẩn, trường không có cột, chế độ Danh sách/Kanban) hiện `ChipLoc` ngay trước
- * nút Xoá — bộ lọc đang bật luôn thấy được ở đâu đó.
+ * "Xoá lọc" của hàng chip cũ. Chip lọc CHỈ ở nhãn cột (`moLocCot`) — CEO 09/12 "sao vẫn có chip filter hiển thị trên
+ * này": không còn chip trên thanh công cụ (kể cả khi bảng rỗng / Danh sách / cột ẩn); đang lọc thì icon Lọc đặc + nút
+ * Xoá bộ lọc. `coCot` giữ trong props để màn cũ không phải đổi (không còn dùng).
  */
 export function NutLoc({
   truong,
   dieuKien,
   onDoi,
   onXoaHet,
-  coCot,
   ref,
 }: {
   truong: TruongLoc[]
@@ -809,11 +808,6 @@ export function NutLoc({
   }
   return (
     <>
-    {coCot &&
-      dieuKien.map((d) => {
-        const x = !coCot(d.truong) && truong.find((y) => y.id === d.truong)
-        return x && <ChipLoc key={d.truong} truong={x} dieuKien={d} onDoi={onDoi} />
-      })}
     {onXoaHet && dieuKien.length > 0 && (
       <Button variant="ghost" size="sm" onClick={onXoaHet}>
         <X aria-hidden="true" />
@@ -826,7 +820,8 @@ export function NutLoc({
       <TooltipNhanh content="Lọc theo trường">
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Lọc" data-slot="nut-loc" className="[&_svg]:size-[18px]">
-            <SlidersHorizontal aria-hidden="true" />
+            {/* Đang lọc → icon đặc (như ⇅ / Xem nhanh): trường không có cột đang hiện vẫn báo là đang lọc. */}
+            <SlidersHorizontal weight={dieuKien.length ? 'fill' : 'regular'} aria-hidden="true" />
           </Button>
         </PopoverTrigger>
       </TooltipNhanh>
