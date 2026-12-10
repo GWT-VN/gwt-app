@@ -70,7 +70,7 @@ test('bấm thẻ đơn → mở chi tiết trong thẻ + URL ?don=; bấm đơn
   expect(within(ct).getByText('Zalo')).toBeTruthy() // kênh con (CEO 07/12)
   expect(within(ct).getByText('Lan')).toBeTruthy()
   expect(within(ct).getByText('Ghi chú đơn')).toBeTruthy()
-  expect(within(ct).getByRole('link', { name: 'Mở trang đơn ở khu Sales' }).getAttribute('href')).toBe('/sales/don/D3')
+  expect(within(ct).getByRole('link', { name: 'Mở trang đơn ở khu Sales' }).getAttribute('href')).toBe('/sales/don/D3?nguon=sales')
 
   await u.click(nut('D3'))
   expect(replace).toHaveBeenLastCalledWith('/khach/K1?tab=don-hang', { scroll: false })

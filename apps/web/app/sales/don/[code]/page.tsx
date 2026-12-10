@@ -8,7 +8,8 @@ import { MaBanGhi } from '@/components/khung/DuongVe'
 import { NutQuayLai } from '@/components/NutQuayLai'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
+import { dataClient } from '@/lib/nen-tang/db'
+import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chiTietDon } from '../../actions'
 import { OrderActions } from '../../OrderActions'
@@ -20,13 +21,26 @@ import {
 export const metadata = { title: 'Chi tiết đơn · GWT Sales' }
 export const dynamic = 'force-dynamic'
 
-export default async function ChiTietDonPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function ChiTietDonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>
+  searchParams: Promise<{ nguon?: string }>
+}) {
   await requireNhanSu()
   if (!(await coTheVaoSales())) redirect('/?loi=khong_du_quyen')
   const { code } = await params
   const orderCode = decodeURIComponent(code)
   const don = await chiTietDon(orderCode)
   if (!don) notFound()
+  // CEO 10/12 (phương án B): "mở đầy đủ" một đơn = tab Đơn hàng ở trang khách, đơn mở sẵn — khi khách đã nối hồ sơ CS và
+  // người xem vào được CSKH. Chỉ vai Sales / khách chưa nối → ở lại trang này. `?nguon=sales` = ở lại (nút trong tab Đơn hàng).
+  if ((await searchParams).nguon !== 'sales' && don.customer_code && (await coTheVaoCS())) {
+    const { data: cs } = await dataClient().from('cs_customers').select('id').eq('customer_code', don.customer_code).maybeSingle()
+    const id = (cs as { id?: string } | null)?.id
+    if (id) redirect(`/khach/${id}?tab=don-hang&don=${encodeURIComponent(don.order_code)}`)
+  }
   // Đơn TẶNG chỉ có ở customer_purchases — bảng đó KHÔNG có cột tiền. Ẩn hẳn các cột
   // tiền thay vì hiện '0 ₫', vì 0 đ trông như "đã bán giá 0" chứ không phải "không có dữ liệu".
   const laDonTang = don.source_tab === 'DON_TANG'

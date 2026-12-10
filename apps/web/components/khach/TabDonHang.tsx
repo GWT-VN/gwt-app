@@ -277,7 +277,7 @@ function ChiTietDon({ don, demo }: { don: DonChiTiet; demo: boolean }) {
 
       {!demo && (
         <Button variant="outline" size="sm" className="self-start" asChild>
-          <Link href={`/sales/don/${encodeURIComponent(don.order_code)}`} prefetch={false}>
+          <Link href={`/sales/don/${encodeURIComponent(don.order_code)}?nguon=sales`} prefetch={false}>
             Mở trang đơn ở khu Sales
           </Link>
         </Button>

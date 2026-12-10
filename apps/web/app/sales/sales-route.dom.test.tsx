@@ -19,8 +19,14 @@ const { push, traSdtSales, taoKhach, xoaDon, luuNhap } = vi.hoisted(() => ({
   taoKhach: vi.fn(async () => ({ ok: true, customer_code: 'KA001' })),
 }))
 
-vi.mock('next/navigation', () => ({ redirect: vi.fn(), notFound: vi.fn(), useRouter: () => ({ push, refresh: vi.fn() }) }))
-vi.mock('@/lib/nen-tang/gac-cong', () => ({ coTheVaoSales: async () => true }))
+const dh = vi.hoisted(() => ({ redirect: vi.fn(), cs: false, csId: null as string | null }))
+vi.mock('next/navigation', () => ({ redirect: dh.redirect, notFound: vi.fn(), useRouter: () => ({ push, refresh: vi.fn() }) }))
+vi.mock('@/lib/nen-tang/gac-cong', () => ({ coTheVaoSales: async () => true, coTheVaoCS: async () => dh.cs }))
+vi.mock('@/lib/nen-tang/db', () => ({
+  dataClient: () => ({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: dh.csId ? { id: dh.csId } : null }) }) }) }),
+  }),
+}))
 vi.mock('@/lib/nen-tang/phien', () => ({ requireNhanSu: vi.fn() }))
 vi.mock('./ctkm/actions', () => ({ luuNhap, banHanh: vi.fn(), timKhachChoCtkm: vi.fn() }))
 vi.mock('./actions', () => ({
@@ -28,6 +34,7 @@ vi.mock('./actions', () => ({
   taoKhach, traSdtSales, xoaDon, suaKhach: vi.fn(),
   chiTietDon: async () => ({
     order_code: 'ORD-002',
+    customer_code: 'KH001',
     source_tab: 'DON_POE',
     fulfillment_status: 'Đã giao',
     total_net: 200,
@@ -83,7 +90,7 @@ test('deleting an order waits for confirmation and returns to the order list', a
 
 test('order detail shows the line quantities and VAT totals in the v2 layout', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  const { container } = render(await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }) }))
+  const { container } = render(await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }), searchParams: Promise.resolve({}) }))
 
   expect(container.querySelector('[data-ds="v2"] [data-slot="detail-layout"]')).not.toBeNull()
   expect(screen.getByRole('heading', { name: 'ORD-002' })).toBeTruthy()
@@ -117,4 +124,20 @@ test('campaign channel search preserves specific and whole-group selections', as
   await user.click(screen.getByRole('button', { name: /Thêm kênh/ }))
   await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))
   expect(luuNhap).toHaveBeenCalledWith(expect.objectContaining({ kenh: [12, 30] }))
+})
+
+test('mở đầy đủ đơn (CEO 10/12 phương án B): người vào được CSKH + khách đã nối CS → tab Đơn hàng trang khách; ?nguon=sales ở lại', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  dh.cs = true
+  dh.csId = 'cs-1'
+  try {
+    await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }), searchParams: Promise.resolve({}) })
+    expect(dh.redirect).toHaveBeenLastCalledWith('/khach/cs-1?tab=don-hang&don=ORD-002')
+    dh.redirect.mockClear()
+    await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }), searchParams: Promise.resolve({ nguon: 'sales' }) })
+    expect(dh.redirect).not.toHaveBeenCalled()
+  } finally {
+    dh.cs = false
+    dh.csId = null
+  }
 })
