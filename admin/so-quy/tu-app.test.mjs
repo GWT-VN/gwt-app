@@ -75,13 +75,14 @@ test('nháp: dựng preview → xem_truoc (có điều kiện dang_ghi + claimed
   assert.deepEqual(g.logs, [])
 })
 
-test('thật: tải tệp → archive → commit(app-<id>) → da_ghi + voucher_url → xoá ảnh → mirror MỘT lần', async () => {
+test('thật: tải tệp → archive → commit(app-<id>) từng khoản → mirror MỘT lần → RỒI MỚI da_ghi + voucher_url → xoá ảnh', async () => {
   const r2 = { ...REQ, id: 'r2', description: 'Ship hàng', amount: 30000, claimed_at: 'c2' }
   const g = gia({ reqs: [REQ, r2] })
   const r = await runOnce({ ...g.deps, cheDo: 'that' })
   assert.deepEqual(r, { done: 2, failed: 0, previewed: 0 })
   const viec = g.ten().filter((k) => k !== 'download' && k !== 'readBook')
-  assert.deepEqual(viec, ['list', 'claim', 'archive', 'commit', 'update', 'remove', 'archive', 'commit', 'update', 'remove', 'mirror'])
+  // Portal thấy da_ghi là tải lại bảng sổ → bảng phải có dòng trước (mirror trước da_ghi).
+  assert.deepEqual(viec, ['list', 'claim', 'archive', 'commit', 'archive', 'commit', 'mirror', 'update', 'remove', 'update', 'remove'])
   const [, driveApi, root, o] = g.goi.find((x) => x[0] === 'archive')
   assert.equal(driveApi, 'DRIVE'); assert.equal(root, CHANS._books.hien.folderId)
   assert.equal(o.quy, 'tamung'); assert.equal(o.loai, 'chi'); assert.equal(o.dmy, '09/12/2026'); assert.equal(o.msgId, 'app-r1'); assert.equal(o.desc, 'Mua mực in')
@@ -101,8 +102,19 @@ test('_state đã có app-<id> (lượt trước chết sau commit) → không D
   const r = await runOnce({ ...g.deps, cheDo: 'that' })
   assert.equal(r.done, 1)
   assert.ok(!g.ten().includes('archive')); assert.ok(!g.ten().includes('commit'))
+  assert.deepEqual(g.ten(), ['list', 'claim', 'mirror', 'update', 'remove'], 'sổ có dòng nhưng bảng có thể chưa → mirror trước da_ghi')
   const [[, , patch, khop]] = g.updates()
   assert.equal(patch.status, 'da_ghi'); assert.equal(patch.processed_at, '2026-12-10T04:00:00.000Z'); assert.deepEqual(khop, KHOP)
+})
+
+test('mirror ném → vẫn da_ghi (Sheet là sự thật) + xoá tệp; ✗ mirror trong log, ID dài bị che', async () => {
+  const g = gia()
+  g.deps.mirror = async () => { g.goi.push(['mirror']); throw new Error('mirror 500 sheet 1voWwLTu0rRnCrbbgUikf_kX48ic1f053oijrKEMbJpk') }
+  const r = await runOnce({ ...g.deps, cheDo: 'that' })
+  assert.deepEqual(r, { done: 1, failed: 0, previewed: 0 })
+  assert.deepEqual(g.ten().filter((k) => !['download', 'readBook'].includes(k)), ['list', 'claim', 'archive', 'commit', 'mirror', 'update', 'remove'])
+  assert.equal(g.updates()[0][2].status, 'da_ghi')
+  assert.equal(g.logs.length, 1); assert.match(g.logs[0], /✗ mirror lỗi/); assert.ok(!g.logs[0].includes('1voWwLTu0rRnCrbbgUikf'), g.logs[0])
 })
 
 test('đọc sổ hỏng → loi "Không đọc được sổ…", không Drive/commit; ✗ trong log, ID dài bị che', async () => {
@@ -136,7 +148,7 @@ test('hai yêu cầu y hệt trong CÙNG lượt → cái sau nghi trùng (dòng
   const g = gia({ reqs: [REQ, { ...REQ, id: 'r2' }] })
   const r = await runOnce({ ...g.deps, cheDo: 'that' })
   assert.deepEqual(r, { done: 1, failed: 1, previewed: 0 })
-  assert.ok(g.updates()[1][2].error.startsWith('nghi trùng'))
+  assert.ok(g.updates().find((x) => x[1] === 'r2')[2].error.startsWith('nghi trùng'))
 })
 
 test('Drive ném / trả "" → loi "Lưu Drive lỗi…", không commit, không xoá ảnh, không mirror', async () => {

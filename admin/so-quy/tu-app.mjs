@@ -2,7 +2,8 @@
 // ~/Bots/.khoa/admin-ghi cho mọi job, nên file này KHÔNG gọi voiKhoa: tự lấy lại là tự khoá chết).
 // Khoản chị Hiền nhập trên Portal (bảng cashbook.requests + ảnh/PDF trong bucket cashbook-uploads) → ghi y hệt đường Discord:
 // chặn trùng (chanTrung) → folder Drive (archiveTransaction, msgId giả app-<id>) → dòng sổ (buildFundRow) → commit + _state
-// → mirror. Dòng dựng từ các ô đã chọn trên app — KHÔNG đọc chữ diễn giải để đổi quỹ. Mọi luật lấy từ bộ máy, không chép.
+// → mirror MỘT lần → da_ghi (Portal thấy da_ghi là tải lại bảng sổ, nên bảng phải có dòng trước).
+// Dòng dựng từ các ô đã chọn trên app — KHÔNG đọc chữ diễn giải để đổi quỹ. Mọi luật lấy từ bộ máy, không chép.
 // Chế độ (tu-app.json, đọc mỗi lượt — đổi chỉ cần git pull): nhap = đọc sổ thật, dựng preview → xem_truoc, KHÔNG ghi gì;
 // that = ghi thật (đầu lượt mọi xem_truoc → huy, không bao giờ được ghi). Thứ khác → nhap.
 // spec: GWT-Admin-Portal docs/superpowers/specs/2026-12-10-so-tien-nhap-tren-app-design.md
@@ -50,7 +51,8 @@ export async function runOnce({ sb, books, drive, mirror, readBook, loadProcesse
   }
   const reqs = await sb.claimRequests(5)
   if (!reqs.length) return kq
-  let seen, dongSo, ghiSo = false // đọc lười một lần mỗi lượt; đọc hỏng thì yêu cầu sau đọc lại
+  let seen, dongSo // đọc lười một lần mỗi lượt; đọc hỏng thì yêu cầu sau đọc lại
+  const daVaoSo = [] // [req, patch, khop] đã vào Sheet — chờ mirror rồi mới báo da_ghi
 
   // Tệp chỉ xoá khỏi bucket sau da_ghi; hỏng chỉ ghi log (không ✗ — sổ đã đúng).
   async function xoaTep(req) {
@@ -60,8 +62,8 @@ export async function runOnce({ sb, books, drive, mirror, readBook, loadProcesse
     const msgId = `app-${req.id}`, processed_at = now().toISOString()
     try { seen ??= await loadProcessed(b.sheetId) } catch (err) { throw loi('Không đọc được sổ để kiểm trùng — thử lại sau', err) }
     if (seen.has(msgId)) { // lượt trước chết sau commit → sổ đã có dòng (Drive có tệp từ trước commit)
-      ghiSo = true
-      return daGhi(req, { status: 'da_ghi', processed_at }, khop)
+      daVaoSo.push([req, { status: 'da_ghi', processed_at }, khop])
+      return null
     }
     if (req.attempts > THU_TOI_DA) throw loi('Bot thử ghi 3 lần không được — báo anh Dũng')
     try { dongSo ??= await readBook(b.sheetId, Object.values(b.tabs || {})) } catch (e) { throw loi('Không đọc được sổ để kiểm trùng — thử lại sau', e) }
@@ -86,9 +88,9 @@ export async function runOnce({ sb, books, drive, mirror, readBook, loadProcesse
     if (!link) throw loi('Lưu Drive lỗi — chưa ghi sổ, ảnh vẫn giữ')
     const { row } = buildEntry(req, { books, link })
     try { await books.commit({ sheetId: b.sheetId, tab: e.tab, rows: [row], msgIds: [msgId] }) } catch (err) { throw loi(`Ghi sổ lỗi — có thể đã vào sổ một phần, kiểm sổ trước khi bấm Vẫn ghi (${che(err).message})`) }
-    ghiSo = true
     dongSo.push(dongCuaKhoan({ p: e.p, rt: e }))
-    return daGhi(req, { status: 'da_ghi', voucher_url: link, processed_at, error: null }, khop)
+    daVaoSo.push([req, { status: 'da_ghi', voucher_url: link, processed_at, error: null }, khop])
+    return null
   }
   // Sổ đã ghi → báo da_ghi rồi mới xoá tệp. Cập nhật hỏng KHÔNG được thành loi — để dang_ghi, quá 10 phút được nhận lại →
   // thấy _state → da_ghi. Khớp 0 dòng = lượt này đã cũ (dòng bị nhận lại/đổi) → không xoá tệp, không đè gì, ✗ để soi.
@@ -103,7 +105,7 @@ export async function runOnce({ sb, books, drive, mirror, readBook, loadProcesse
 
   for (const req of reqs) {
     const khop = { status: 'dang_ghi', claimed_at: req.claimed_at }
-    try { kq[await xuLy(req, khop)]++ } catch (e) {
+    try { const x = await xuLy(req, khop); if (x) kq[x]++ } catch (e) {
       kq.failed++
       const error = che(e.error ?? `Bot lỗi: ${e.message}`).message
       log(`${e.nghiepVu ? '•' : '✗'} khoản ${req.id}: ${error}${e.chiTiet ? ` (${e.chiTiet})` : ''}`)
@@ -111,7 +113,9 @@ export async function runOnce({ sb, books, drive, mirror, readBook, loadProcesse
       catch (e2) { log(`✗ khoản ${req.id}: không ghi được trạng thái lỗi — ${che(e2).message}`) } // để dang_ghi → nhận lại sau 10 phút
     }
   }
-  if (ghiSo) { try { await mirror() } catch (e) { log(`✗ mirror lỗi — ${che(e).message}`) } }
+  // Mirror hỏng vẫn báo da_ghi: Sheet là sự thật, bảng bắt kịp ở lần mirror sau (mirror còn xoá-rồi-chèn, không giao dịch).
+  if (daVaoSo.length) { try { await mirror() } catch (e) { log(`✗ mirror lỗi — ${che(e).message}`) } }
+  for (const [req, patch, khop] of daVaoSo) kq[await daGhi(req, patch, khop)]++
   return kq
 }
 

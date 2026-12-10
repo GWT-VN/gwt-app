@@ -345,7 +345,15 @@ Plan/spec: GWT-ERP `docs/superpowers/{specs,plans}/2026-10-05-wiki-ban-chuan-tri
 
 ## Phiên Admin — sổ quỹ + chấm công (từ 2026-10-12) — spec `docs/superpowers/specs/2026-10-12-bot-admin-so-quy-cham-cong-design.md`
 
-Lịch launchd: `zsh admin/mac/cai-launchd.sh` (4 nhãn `com.gwt.admin.*`: watchdog + 3 job sổ quỹ 20:30 / mỗi giờ / chấm công 00:30).
+Lịch launchd: `zsh admin/mac/cai-launchd.sh` (5 nhãn `com.gwt.admin.*`: watchdog + 3 job sổ quỹ 20:30 / mỗi giờ / chấm công 00:30
++ `com.gwt.admin.soquy-app` mỗi 60 giây). `admin/mac/mac.test.mjs` cần zsh + `plutil` → chạy TRÊN MAC MINI; trên Windows các ca đó đỏ là bình thường.
+
+- **`soquy-app` — khoản chị Hiền nhập trên Portal → sổ (từ 2026-12)** — spec `GWT-Admin-Portal/docs/superpowers/specs/2026-12-10-so-tien-nhap-tren-app-design.md`.
+  `chay-dinh-ky.sh soquy-app` → `node so-quy/tu-app.mjs`, giữ CHUNG khoá ghi `~/Bots/.khoa/admin-ghi` với 3 job kia + phiên MCP
+  (tu-app không tự lấy khoá). Chế độ ở `admin/so-quy/tu-app.json` (đọc mỗi lượt): `{"che_do":"nhap"}` = chỉ dựng xem trước, không ghi
+  gì; `"that"` = ghi sổ thật. Đổi chế độ = sửa file trong repo + `git pull` trên Mac mini — KHÔNG cần cài lại launchd.
+  Thứ tự một lượt thật: commit sổ → mirror MỘT lần → rồi mới báo `da_ghi` + xoá tệp trong bucket (app thấy "Đã ghi" là bảng đã có dòng).
+  Log: mỗi lượt ~3 dòng kể cả khi hàng chờ rỗng → ~1.440 lượt/ngày ≈ 4.300 dòng/ngày vào `admin/logs/com.gwt.admin.soquy-app.log`.
 
 **Thêm người vào chấm công (chuẩn từ 04/11/2026)** — MỘT lệnh, từ `admin/bo-may`:
 `node cham-cong/them-nguoi.mjs --id <Discord user id> --ten "<Tên tab>" --loai official|intern [--tu YYYY-MM] [--chay-thu]`
@@ -356,7 +364,7 @@ ngày trong tin nhiều dòng) — sửa tay các ô đó trên Sheet. Lấy Dis
 Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 
 - **Nháp = chỉ phiên.** Giai đoạn `admin.che-do` = `nhap` (hoặc không có file): `zsh admin/mac/cai-launchd.sh --chi-phien` —
-  chỉ cài watchdog, gỡ 3 job nếu lỡ cài. GitHub vẫn chạy job như cũ. Lý do: job trên Mac ghi sổ THẬT (không theo `che_do`),
+  chỉ cài watchdog, gỡ mọi job định kỳ nếu lỡ cài. GitHub vẫn chạy job như cũ. Lý do: job trên Mac ghi sổ THẬT (không theo `che_do`),
   chạy song song GitHub là hai bên cùng quét-ghi, không chung khoá → nhân đôi dòng, hai báo cáo cuối ngày.
 - **Dựng lần đầu trên Mac mini** (bí mật do anh Dũng dán bằng `read -rs`, file `chmod 600`, không qua chat):
   1. `cd ~/Bots/GWT-Agent-Team/admin && npm ci && npm test`.
@@ -370,8 +378,8 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
   4. Múi giờ máy phải là `Asia/Ho_Chi_Minh` (`sudo systemsetup -gettimezone`) — launchd hẹn giờ theo giờ máy.
   5. `zsh admin/mac/cai-launchd.sh --chi-phien`, rồi `tmux attach -t admin` → trust thư mục `admin/bot` → Ctrl+B D.
      Kiểm `admin/logs/watchdog.log` và phiên đã nhận "Quét bù".
-  6. Log `admin/logs/*.log` chưa xoay vòng (`soquy-bu` 13 lượt/ngày) — xem dung lượng sau tuần đầu.
-- **ĐÃ CHUYỂN HẲN 2026-10-14 08:14** (`admin.che-do`=`that`, đủ 4 nhãn). Bot cũ trên GitHub đã XOÁ hẳn: 4 workflow
+  6. Log `admin/logs/*.log` chưa xoay vòng (`soquy-bu` 13 lượt/ngày; `soquy-app` ~1.440 lượt/ngày — file lớn nhất) — xem dung lượng sau tuần đầu.
+- **ĐÃ CHUYỂN HẲN 2026-10-14 08:14** (`admin.che-do`=`that`, đủ 4 nhãn lúc đó; `soquy-app` thêm sau, 2026-12). Bot cũ trên GitHub đã XOÁ hẳn: 4 workflow
   sổ quỹ/chấm công, `bots/cham-cong` + `bots/xet-duyet-chi-phi`, 3 Edge Function `chay-*` (repo GWT-Admin-Portal,
   handoff §6). Không còn bên ghi nào ngoài Mac mini → không còn chuyện hai bên ghi chồng.
 - **Lùi khi Mac mini hỏng:**
