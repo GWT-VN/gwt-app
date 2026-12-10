@@ -1,10 +1,12 @@
 #!/bin/zsh
-# launchd gọi: zsh admin/mac/chay-dinh-ky.sh soquy|soquy-bu|chamcong — thay 2 workflow GitHub của GWT-Admin-Portal:
+# launchd gọi: zsh admin/mac/chay-dinh-ky.sh soquy|soquy-bu|chamcong|soquy-app — thay 2 workflow GitHub của GWT-Admin-Portal:
 #   soquy    (20:30)          → node xet-duyet-chi-phi/scanner.mjs --days=7              (bots-so-tien.yml lịch "30 13 * * *")
 #   soquy-bu (mỗi giờ 8..20)  → node xet-duyet-chi-phi/scanner.mjs --days=7 --no-report  (bots-so-tien.yml các lịch còn lại)
 #                               (cả hai chạy chung/kiem-quyen.mjs trước: kênh mất quyền đọc → ✗)
 #   chamcong (00:30)          → chamcong.mjs run → fill-absent → sort → totals → sync-supabase → nhac (bots-cham-cong.yml:32-44;
 #                               sync-supabase lỗi KHÔNG chặn nhac, như continue-on-error cũ — nhưng vẫn báo lỗi)
+#   soquy-app (mỗi 60 giây)   → node so-quy/tu-app.mjs — khoản chị Hiền nhập trên Portal (cashbook.requests) → sổ; chế độ
+#                               nháp/thật ở so-quy/tu-app.json. Cũng trong khoá chung bên dưới (tu-app.mjs KHÔNG tự lấy khoá).
 # Bí mật: admin.env đọc ĐÚNG luật napBiMat (KHÔNG `source`: shell bỏ nháy, vỡ JSON, chạy chữ sau dấu cách) + CHỈ khoá
 # DISCORD_BOT_TOKEN của discord-admin/.env. Không in env/token ra log.
 # Lỗi = mã thoát ≠ 0, HOẶC đoạn log của lượt NÀY có ✗ / LỖI (scanner luôn thoát 0, chỉ log "✗ …") → DM anh Dũng 1 dòng
@@ -24,8 +26,8 @@ ADMIN="${0:A:h:h}"
 source "$ADMIN/mac/env.sh"
 job=$1
 case $job in
-  soquy|soquy-bu|chamcong) ;;
-  *) echo "dùng: chay-dinh-ky.sh soquy|soquy-bu|chamcong" >&2; exit 2 ;;
+  soquy|soquy-bu|chamcong|soquy-app) ;;
+  *) echo "dùng: chay-dinh-ky.sh soquy|soquy-bu|chamcong|soquy-app" >&2; exit 2 ;;
 esac
 mkdir -p "$ADMIN/logs"
 LOG="$ADMIN/logs/com.gwt.admin.$job.log"
@@ -100,6 +102,7 @@ else
     soquy)    buoc ../chung/kiem-quyen.mjs; buoc xet-duyet-chi-phi/scanner.mjs --days=7 ;;
     soquy-bu) buoc ../chung/kiem-quyen.mjs; buoc xet-duyet-chi-phi/scanner.mjs --days=7 --no-report ;;
     chamcong) chamcong ;;
+    soquy-app) buoc ../so-quy/tu-app.mjs ;;
   esac
   ma=$?
   rmdir "$KHOA" 2>/dev/null; trap - EXIT   # nhả khoá NGAY sau thân job: DM (mạng, không timeout) không được giữ khoá
