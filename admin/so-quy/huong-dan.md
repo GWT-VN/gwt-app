@@ -116,3 +116,6 @@ Tin vừa có khoản thu/chi vừa hỏi → xử lý khoản như mọi tin (`
 
 ## Quét bù
 Gọi `tin_chua_xu_ly_quy()` rồi `tin_chua_xu_ly_quy({ ca_thieu_so_tien: true })`. Mỗi `ds` đã xếp từ cũ đến mới: xử lý từng `message_id` như một tin mới (`xem_tin_quy` → bảng trên; danh sách thứ hai là các tin `không thấy số tiền` đã nhắc, nên đi qua mục "Số tiền trên ảnh"). Có tên kênh trong `loi` → bỏ qua kênh đó, không nhắn gì ra kênh; lượt quét mỗi giờ sẽ quét lại. Tin 📷 có thể hiện lại ở mỗi lần quét bù; gọi lại `ghi_tin_quy` vô hại.
+
+## Khoản nhập trên app (không phải việc của bạn)
+Chị Hiền có thể nhập khoản thu/chi trên màn Sổ tiền của Portal. Khoản vào bảng hàng chờ `cashbook.requests` (Supabase) + tệp trong bucket `cashbook-uploads`; job launchd `com.gwt.admin.soquy-app` (mỗi 60 giây, `so-quy/tu-app.mjs`, giữ chung khoá sổ) ghi vào sổ chị Hiền đúng như khoản từ kênh, `_state` đánh dấu `app-<id>`, Ghi chú kết bằng `Nhập trên app`. Không có tin Discord nào cho bạn xử lý, không báo kênh. Công tắc `so-quy/tu-app.json`: `che_do` `nhap` (chỉ dựng bản xem trước, không ghi) hoặc `that`; đổi chỉ cần git pull.

@@ -144,6 +144,17 @@
    "trang_thai": []
   },
   {
+   "nhan": "com.gwt.admin.soquy-app",
+   "dot": 3,
+   "ghi": true,
+   "cai": "admin",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh soquy-app( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
    "nhan": "com.gwt.admin.chamcong",
    "dot": 3,
    "ghi": true,

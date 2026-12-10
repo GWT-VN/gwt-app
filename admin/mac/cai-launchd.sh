@@ -1,19 +1,20 @@
 #!/bin/zsh
-# Cài (hoặc cài lại) 4 lịch launchd của phiên Admin cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
+# Cài (hoặc cài lại) 5 lịch launchd của phiên Admin cho user đang đăng nhập. Chạy lại nhiều lần vô hại.
 #   com.gwt.admin.watchdog — lúc đăng nhập + mỗi 10 phút: giữ tmux "admin" sống (admin/mac/watchdog.sh)
 #   com.gwt.admin.soquy    — 20:30: quét sổ quỹ 7 ngày + báo cáo cuối ngày
 #   com.gwt.admin.soquy-bu — mỗi giờ 08:00..20:00: quét sổ quỹ 7 ngày, không báo cáo (lưới an toàn cho phiên)
 #   com.gwt.admin.chamcong — 00:30: chuỗi chấm công run → … → nhac
+#   com.gwt.admin.soquy-app — mỗi 60 giây: khoản chị Hiền nhập trên Portal → sổ (so-quy/tu-app.mjs; nháp/thật ở tu-app.json)
 # Danh sách nhãn RIÊNG (không đụng danh sách bootout cứng của Bắp/NP). LaunchAgent chạy TRONG phiên đăng nhập màn hình →
 # mở được Keychain (claude). Máy phải tự đăng nhập user này.
 #   Gỡ hết: zsh admin/mac/cai-launchd.sh go
-#   Xem trước: zsh admin/mac/cai-launchd.sh --in   (in 4 plist ra stdout; không ghi file, không đụng launchctl)
-#   Chỉ phiên: zsh admin/mac/cai-launchd.sh --chi-phien  (giai đoạn NHÁP: chỉ watchdog, gỡ 3 job nếu đã cài — GitHub vẫn
+#   Xem trước: zsh admin/mac/cai-launchd.sh --in   (in 5 plist ra stdout; không ghi file, không đụng launchctl)
+#   Chỉ phiên: zsh admin/mac/cai-launchd.sh --chi-phien  (giai đoạn NHÁP: chỉ watchdog, gỡ các job định kỳ nếu đã cài — GitHub vẫn
 #              chạy job; cài 3 job CHỈ sau khi đã `gh workflow disable` bots-so-tien + bots-cham-cong). Ghép được với --in.
 #   Chỉ một nhãn: zsh admin/mac/cai-launchd.sh --chi com.gwt.admin.soquy   (bootout + ghi plist + bootstrap đúng nhãn đó; ghép được với --in)
 ADMIN="${0:A:h:h}"
 LA="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
-NHAN=(com.gwt.admin.watchdog com.gwt.admin.soquy com.gwt.admin.soquy-bu com.gwt.admin.chamcong)
+NHAN=(com.gwt.admin.watchdog com.gwt.admin.soquy com.gwt.admin.soquy-bu com.gwt.admin.chamcong com.gwt.admin.soquy-app)
 lich() { # "600" → StartInterval 600 giây; "lich:20:30" → 20:30 mỗi ngày; "lich:8-20:00" → mỗi giờ 8..20, phút 00
   if [[ $1 == lich:* ]]; then
     local p=(${(s.:.)${1#lich:}}) g o="  <key>StartCalendarInterval</key><array>"
@@ -62,6 +63,7 @@ else
 viet com.gwt.admin.soquy    lich:20:30   false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy
 viet com.gwt.admin.soquy-bu lich:8-20:00 false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy-bu
 viet com.gwt.admin.chamcong lich:0:30    false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" chamcong
+viet com.gwt.admin.soquy-app 60         false /bin/zsh "$ADMIN/mac/chay-dinh-ky.sh" soquy-app
 fi
 [[ $IN ]] && exit 0
 for n in $NHAN; do

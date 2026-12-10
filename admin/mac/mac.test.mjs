@@ -47,16 +47,17 @@ function lichIn(...them) {
   return ds
 }
 
-test('cai-launchd --in: đúng 4 nhãn, lịch có phút, plist hợp lệ, gọi đúng script', () => {
+test('cai-launchd --in: đúng 5 nhãn, lịch có phút, plist hợp lệ, gọi đúng script', () => {
   const ds = lichIn()
-  assert.deepEqual(Object.keys(ds).sort(), ['com.gwt.admin.chamcong', 'com.gwt.admin.soquy', 'com.gwt.admin.soquy-bu', 'com.gwt.admin.watchdog'])
+  assert.deepEqual(Object.keys(ds).sort(), ['com.gwt.admin.chamcong', 'com.gwt.admin.soquy', 'com.gwt.admin.soquy-app', 'com.gwt.admin.soquy-bu', 'com.gwt.admin.watchdog'])
   const w = ds['com.gwt.admin.watchdog']
   assert.equal(w.StartInterval, 600); assert.equal(w.RunAtLoad, true)
   assert.deepEqual(w.ProgramArguments, ['/bin/zsh', join(realpathSync(ADMIN), 'mac', 'watchdog.sh')])
   assert.deepEqual(ds['com.gwt.admin.soquy'].StartCalendarInterval, [{ Hour: 20, Minute: 30 }])
   assert.deepEqual(ds['com.gwt.admin.chamcong'].StartCalendarInterval, [{ Hour: 0, Minute: 30 }])
   assert.deepEqual(ds['com.gwt.admin.soquy-bu'].StartCalendarInterval, Array.from({ length: 13 }, (_, i) => ({ Hour: 8 + i, Minute: 0 })))
-  for (const job of ['soquy', 'soquy-bu', 'chamcong']) {
+  assert.equal(ds['com.gwt.admin.soquy-app'].StartInterval, 60)
+  for (const job of ['soquy', 'soquy-bu', 'chamcong', 'soquy-app']) {
     const p = ds[`com.gwt.admin.${job}`]
     assert.equal(p.RunAtLoad, false, job)
     assert.deepEqual(p.ProgramArguments, ['/bin/zsh', join(realpathSync(ADMIN), 'mac', 'chay-dinh-ky.sh'), job])
@@ -70,12 +71,13 @@ test('cai-launchd --chi-phien (final I2): giai đoạn nháp chỉ cài watchdog
   assert.equal((ra.match(/<key>Label<\/key>/g) || []).length, 1); assert.doesNotMatch(ra, /chay-dinh-ky/)
 })
 
-test('cai-launchd: 4 dòng lịch đúng như brief (regex, khuôn Bắp)', () => {
+test('cai-launchd: 5 dòng lịch đúng như brief (regex, khuôn Bắp)', () => {
   const cai = doc('mac', 'cai-launchd.sh')
   assert.match(cai, /viet com\.gwt\.admin\.watchdog\s+600\s+true\s/)
   assert.match(cai, /viet com\.gwt\.admin\.soquy\s+lich:20:30\s+false\s/)
   assert.match(cai, /viet com\.gwt\.admin\.soquy-bu\s+lich:8-20:00\s+false\s/)
   assert.match(cai, /viet com\.gwt\.admin\.chamcong\s+lich:0:30\s+false\s/)
+  assert.match(cai, /viet com\.gwt\.admin\.soquy-app\s+60\s+false\s/)
 })
 
 // ── start-bot.sh ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -144,11 +146,12 @@ process.exit(process.env.GIA_HONG && buoc.includes(process.env.GIA_HONG) ? 1 : 0
 `
 function cayGia() {
   const g = mkdtempSync(join(tmpdir(), 'cay-')), a = join(g, 'admin'), home = join(g, 'home')
-  for (const d of ['mac', 'chung', 'bo-may/xet-duyet-chi-phi', 'bo-may/cham-cong']) mkdirSync(join(a, d), { recursive: true })
+  for (const d of ['mac', 'chung', 'so-quy', 'bo-may/xet-duyet-chi-phi', 'bo-may/cham-cong']) mkdirSync(join(a, d), { recursive: true })
   for (const f of ['chay-dinh-ky.sh', 'env.sh']) copyFileSync(join(MAC, f), join(a, 'mac', f))
   writeFileSync(join(a, 'bo-may/xet-duyet-chi-phi/scanner.mjs'), BO_MAY_GIA)
   writeFileSync(join(a, 'bo-may/cham-cong/chamcong.mjs'), BO_MAY_GIA)
   writeFileSync(join(a, 'chung/kiem-quyen.mjs'), BO_MAY_GIA)
+  writeFileSync(join(a, 'so-quy/tu-app.mjs'), BO_MAY_GIA)
   // dm-loi giả: ghi chữ DM + khoá có đang bị giữ lúc DM không (M4: DM phải SAU khi nhả khoá)
   writeFileSync(join(a, 'chung/dm-loi.mjs'), `import { appendFileSync, existsSync } from 'node:fs'
 const H = process.env.HOME
@@ -252,6 +255,18 @@ test('khoá: bỏ quên > 20 phút thì lấy lại ngay; khoá còn mới mà h
   assert.notEqual(r.status, 0); assert.deepEqual(c.thu(), [], 'không chạy bộ máy khi chưa có khoá')
   assert.equal(c.dm().length, 1); assert.match(c.dm()[0], /^chamcong: ✗ .*khoá/)
   assert.ok(existsSync(c.khoa), 'khoá của lượt khác phải còn nguyên')
+})
+
+test('soquy-app: một bước so-quy/tu-app.mjs, cwd bo-may, TRONG khoá chung (tu-app không tự lấy khoá); ✗ → DM', () => {
+  let c = cayGia()
+  assert.equal(c.chay('soquy-app').status, 0)
+  const dau = c.thu().filter((x) => x.pha === 'dau')
+  assert.deepEqual(dau.map((x) => x.buoc), ['../so-quy/tu-app.mjs'])
+  assert.equal(realpathSync(dau[0].cwd), realpathSync(join(c.a, 'bo-may'))); assert.equal(dau[0].khoa, true); assert.equal(dau[0].bao, '111,222')
+  assert.ok(!existsSync(c.khoa)); assert.deepEqual(c.dm(), [])
+  c = cayGia()
+  assert.equal(c.chay('soquy-app', { GIA_IN: '✗ khoản abc: Lưu Drive lỗi — chưa ghi sổ, ảnh vẫn giữ' }).status, 0)
+  assert.deepEqual(c.dm(), ['soquy-app: ✗ khoản abc: Lưu Drive lỗi — chưa ghi sổ, ảnh vẫn giữ'])
 })
 
 test('chay-dinh-ky: job lạ → exit 2, không chạy gì', () => {
