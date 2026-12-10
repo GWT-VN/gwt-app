@@ -19,9 +19,11 @@ export async function claimRequests(limit = 5) {
   return res.json()
 }
 // khop = điều kiện thêm (vd { status: 'dang_ghi', claimed_at }) — lượt chậm không đè được lần nhận mới hơn (PATCH 0 dòng).
+// Trả số dòng khớp (0 = điều kiện không còn đúng — lượt khác đã nhận/đổi dòng này).
 export async function updateRequest(id, patch, khop = {}) {
   const loc = Object.entries({ id, ...khop }).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join('&')
-  await goi(`/rest/v1/requests?${loc}`, { method: 'PATCH', headers: headers({ 'Content-Profile': 'cashbook', Prefer: 'return=minimal' }), body: JSON.stringify(patch) }, 'updateRequest')
+  const res = await goi(`/rest/v1/requests?${loc}&select=id`, { method: 'PATCH', headers: headers({ 'Content-Profile': 'cashbook', Prefer: 'return=representation' }), body: JSON.stringify(patch) }, 'updateRequest')
+  return (await res.json()).length
 }
 export async function listByStatus(status) {
   const res = await goi(`/rest/v1/requests?status=eq.${encodeURIComponent(status)}&select=*&order=created_at`, { headers: headers({ 'Accept-Profile': 'cashbook' }) }, 'listByStatus')

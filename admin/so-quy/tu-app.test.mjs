@@ -46,7 +46,7 @@ function gia({ reqs = [REQ], xemTruoc = [], seen = new Set(), dongSo = [], docHo
   const sb = {
     claimRequests: async (n) => { goi.push(['claim', n]); return reqs },
     listByStatus: async (s) => { goi.push(['list', s]); return xemTruoc },
-    updateRequest: async (id, patch, khop) => { goi.push(['update', id, patch, khop]) },
+    updateRequest: async (id, patch, khop) => { goi.push(['update', id, patch, khop]); return 1 },
     downloadFile: async (p) => { goi.push(['download', p]); return { buffer: Buffer.from(p), mime: 'x', name: p.split('/').pop() } },
     removeFiles: async (ps) => { goi.push(['remove', ps]) },
   }
@@ -125,6 +125,7 @@ test('trùng dòng sổ (cùng ngày/người/tiền/diễn giải) → loi "ngh
   assert.equal(r.failed, 1); assert.ok(!g.ten().includes('archive'))
   const patch = g.updates()[0][2]
   assert.equal(patch.status, 'loi'); assert.ok(patch.error.startsWith('nghi trùng'), patch.error)
+  assert.equal(g.logs.length, 1); assert.doesNotMatch(g.logs[0], /✗/, 'nghi trùng = nghiệp vụ, không DM')
 
   g = gia({ dongSo, reqs: [{ ...REQ, force_duplicate: true }] })
   r = await runOnce({ ...g.deps, cheDo: 'that' })
@@ -191,6 +192,34 @@ test('_state đã có app-<id> mà attempts > 3 → vẫn da_ghi (sổ là sự 
   assert.equal(g.updates()[0][2].status, 'da_ghi'); assert.deepEqual(g.goi.find((x) => x[0] === 'remove')[1], REQ.image_paths)
 })
 
+test('da_ghi khớp 0 dòng (lượt cũ, đã bị nhận lại) → ✗, KHÔNG xoá tệp, không tính done', async () => {
+  const g = gia()
+  g.deps.sb.updateRequest = async (id, patch, khop) => { g.goi.push(['update', id, patch, khop]); return 0 }
+  const r = await runOnce({ ...g.deps, cheDo: 'that' })
+  assert.equal(r.done, 0); assert.equal(r.failed, 1)
+  assert.ok(g.ten().includes('commit')); assert.ok(!g.ten().includes('remove'))
+  assert.deepEqual(g.updates().map((x) => x[2].status), ['da_ghi'], 'không đè loi lên dòng của lượt khác')
+  assert.equal(g.logs.length, 1); assert.match(g.logs[0], /✗ .*0 dòng/)
+})
+
+test('commit ném → loi "Ghi sổ lỗi — có thể đã vào sổ một phần…" + chi tiết đã che', async () => {
+  const g = gia()
+  g.deps.books.commit = async () => { throw new Error('Sheets 500 sheet 1voWwLTu0rRnCrbbgUikf_kX48ic1f053oijrKEMbJpk') }
+  const r = await runOnce({ ...g.deps, cheDo: 'that' })
+  assert.equal(r.failed, 1); assert.ok(!g.ten().includes('remove'))
+  const err = g.updates()[0][2].error
+  assert.ok(err.startsWith('Ghi sổ lỗi — có thể đã vào sổ một phần, kiểm sổ trước khi bấm Vẫn ghi'), err)
+  assert.match(err, /Sheets 500/); assert.ok(!err.includes('1voWwLTu0rRnCrbbgUikf'), err)
+})
+
+test('loadProcessed ném → loi "Không đọc được sổ để kiểm trùng — thử lại sau"', async () => {
+  const g = gia()
+  g.deps.loadProcessed = async () => { throw new Error('Sheets 503') }
+  const r = await runOnce({ ...g.deps, cheDo: 'that' })
+  assert.equal(r.failed, 1); assert.ok(!g.ten().includes('archive'))
+  assert.equal(g.updates()[0][2].error, 'Không đọc được sổ để kiểm trùng — thử lại sau'); assert.match(g.logs[0], /✗ .*Sheets 503/)
+})
+
 test('yêu cầu đã nhận > 3 lần (attempts > 3) → loi, không đọc sổ / Drive / commit', async () => {
   const g = gia({ reqs: [{ ...REQ, attempts: 4 }] })
   const r = await runOnce({ ...g.deps, cheDo: 'that' })
@@ -209,15 +238,17 @@ test('sb-app: claim gọi RPC với Content-Profile cashbook; update lọc id + 
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'khoa-gia'
   const sb = await import('./sb-app.mjs')
   const goc = globalThis.fetch, ds = []
+  let n
   globalThis.fetch = async (url, init = {}) => { ds.push({ url: String(url), init }); return new Response('[]', { status: 200 }) }
   try {
     await sb.claimRequests(5)
-    await sb.updateRequest('r1', { status: 'loi' }, KHOP)
+    n = await sb.updateRequest('r1', { status: 'loi' }, KHOP)
     await sb.listByStatus('xem_truoc')
   } finally { globalThis.fetch = goc }
   assert.match(ds[0].url, /\/rest\/v1\/rpc\/claim_requests$/); assert.equal(ds[0].init.method, 'POST')
   assert.equal(ds[0].init.headers['Content-Profile'], 'cashbook'); assert.deepEqual(JSON.parse(ds[0].init.body), { p_limit: 5 })
-  assert.ok(ds[1].url.endsWith('/rest/v1/requests?id=eq.r1&status=eq.dang_ghi&claimed_at=eq.2026-12-10T03%3A00%3A00.123456%2B00%3A00'), ds[1].url)
+  assert.ok(ds[1].url.endsWith('/rest/v1/requests?id=eq.r1&status=eq.dang_ghi&claimed_at=eq.2026-12-10T03%3A00%3A00.123456%2B00%3A00&select=id'), ds[1].url)
+  assert.equal(ds[1].init.headers.Prefer, 'return=representation'); assert.equal(n, 0, 'trả số dòng khớp')
   assert.equal(ds[1].init.method, 'PATCH'); assert.equal(ds[1].init.headers['Content-Profile'], 'cashbook')
   assert.equal(ds[2].init.headers['Accept-Profile'], 'cashbook'); assert.match(ds[2].url, /status=eq\.xem_truoc/)
 })
