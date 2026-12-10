@@ -600,7 +600,8 @@ export function TicketF({
   })
   const bam = (ma: string) => {
     if (cheDo) return mo(ma)
-    ghiDsVuaMo(nguon.map((x) => ({ href: duongDan(x.ticket_code), ten: [x.ticket_code, tenKhach(x)].filter(Boolean).join(' · ') })))
+    // Mục lục trang chi tiết: chỉ tên khách, không mã ticket (CEO 10/12); khách trống tên mới dùng mã.
+    ghiDsVuaMo(nguon.map((x) => ({ href: duongDan(x.ticket_code), ten: tenKhach(x) || x.ticket_code })))
     router.push(duongDan(ma))
   }
   const tabXem: TabXem = tabTam ?? TAB_XEM.find((x) => x === sp.get('xem_tab')) ?? 'tong'

@@ -36,8 +36,15 @@ export default async function ChiTietDonPage({
   if (!don) notFound()
   // CEO 10/12 (phương án B): "mở đầy đủ" một đơn = tab Đơn hàng ở trang khách, đơn mở sẵn — khi khách đã nối hồ sơ CS và
   // người xem vào được CSKH. Chỉ vai Sales / khách chưa nối → ở lại trang này. `?nguon=sales` = ở lại (nút trong tab Đơn hàng).
-  if ((await searchParams).nguon !== 'sales' && don.customer_code && (await coTheVaoCS())) {
-    const { data: cs } = await dataClient().from('cs_customers').select('id').eq('customer_code', don.customer_code).maybeSingle()
+  if ((await searchParams).nguon !== 'sales' && (await coTheVaoCS())) {
+    const db = dataClient()
+    // Đơn bản Sheet không mang mã khách → tra qua customer_purchases (đơn ↔ khách).
+    let ma = don.customer_code
+    if (!ma) {
+      const { data } = await db.from('customer_purchases').select('customer_code').eq('order_code', don.order_code).limit(1).maybeSingle()
+      ma = (data as { customer_code?: string } | null)?.customer_code ?? null
+    }
+    const { data: cs } = ma ? await db.from('cs_customers').select('id').eq('customer_code', ma).maybeSingle() : { data: null }
     const id = (cs as { id?: string } | null)?.id
     if (id) redirect(`/khach/${id}?tab=don-hang&don=${encodeURIComponent(don.order_code)}`)
   }

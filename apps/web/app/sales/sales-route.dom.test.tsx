@@ -24,7 +24,10 @@ vi.mock('next/navigation', () => ({ redirect: dh.redirect, notFound: vi.fn(), us
 vi.mock('@/lib/nen-tang/gac-cong', () => ({ coTheVaoSales: async () => true, coTheVaoCS: async () => dh.cs }))
 vi.mock('@/lib/nen-tang/db', () => ({
   dataClient: () => ({
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: dh.csId ? { id: dh.csId } : null }) }) }) }),
+    from: () => {
+      const motDong = { maybeSingle: async () => ({ data: dh.csId ? { id: dh.csId } : null }) }
+      return { select: () => ({ eq: () => ({ ...motDong, limit: () => motDong }) }) }
+    },
   }),
 }))
 vi.mock('@/lib/nen-tang/phien', () => ({ requireNhanSu: vi.fn() }))
