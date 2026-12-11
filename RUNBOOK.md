@@ -352,6 +352,9 @@ Lịch launchd: `zsh admin/mac/cai-launchd.sh` (5 nhãn `com.gwt.admin.*`: watch
   `chay-dinh-ky.sh soquy-app` → `node so-quy/tu-app.mjs`, giữ CHUNG khoá ghi `~/Bots/.khoa/admin-ghi` với 3 job kia + phiên MCP
   (tu-app không tự lấy khoá). Chế độ ở `admin/so-quy/tu-app.json` (đọc mỗi lượt): `{"che_do":"nhap"}` = chỉ dựng xem trước, không ghi
   gì; `"that"` = ghi sổ thật. Đổi chế độ = sửa file trong repo + `git pull` trên Mac mini — KHÔNG cần cài lại launchd.
+  **Đang `that` từ 2026-12-11 10:00** (nháp 1 khoản thử đúng khuôn trước đó). Lịch cài riêng: `zsh admin/mac/cai-launchd.sh --chi com.gwt.admin.soquy-app`.
+  Cần schema `cashbook` trong Exposed schemas của Masterdata (thiếu → 406). Mac mini kéo từ bare `~/Bots/GWT-Agent-Team.git`: sau merge
+  `git push gwtai@bella-mac-mini.tail0de2dd.ts.net:Bots/GWT-Agent-Team.git origin/main:refs/heads/main` rồi `git pull --no-rebase --no-edit` qua SSH.
   Thứ tự một lượt thật: commit sổ → mirror MỘT lần → rồi mới báo `da_ghi` + xoá tệp trong bucket (app thấy "Đã ghi" là bảng đã có dòng).
   Log: mỗi lượt ~3 dòng kể cả khi hàng chờ rỗng → ~1.440 lượt/ngày ≈ 4.300 dòng/ngày vào `admin/logs/com.gwt.admin.soquy-app.log`.
 
