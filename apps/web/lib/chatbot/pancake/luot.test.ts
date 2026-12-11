@@ -88,9 +88,10 @@ describe("chayMotLuot", () => {
     const t = dung({ tra, guiAnh });
     await t.chay();
     const chuDaGui = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
-    // chị Trang 2026-12-11: không nhiều bubble — giới thiệu + câu dẫn + chữ thẻ chung MỘT tin, rồi tin ảnh
-    expect(chuDaGui).toHaveLength(1);
-    expect(chuDaGui[0]).toMatch(/trợ lý ảo[\s\S]*Em gửi (anh\/chị|anh|chị) thông tin ạ\.[\s\S]*GN610/);
+    // 2026-12-11: câu chào riêng · câu dẫn + chữ thẻ MỘT tin · tin ảnh
+    expect(chuDaGui).toHaveLength(2);
+    expect(chuDaGui[0]).toMatch(/trợ lý ảo/);
+    expect(chuDaGui[1]).toMatch(/^Em gửi (anh\/chị|anh|chị) thông tin ạ\.[\s\S]*GN610/);
     expect(guiAnh.taiLenAnh).toHaveBeenCalledTimes(6);
     expect(guiAnh.guiAnh).toHaveBeenCalledWith("c1", ["c1", "c1", "c1", "c1", "c1", "c1"]);
     expect(JSON.stringify(t.bao.daGui.mock.calls[0])).toContain("🖼 6 ảnh — thẻ GN610product tin 1");
@@ -262,8 +263,8 @@ describe("chayMotLuot", () => {
     const r = await t.chay();
     expect(r).toMatchObject({ viec: "xong", gui: 1, thu: 0, chuyen: 0 });
     expect(r.chiTiet).toMatchObject([{ cid: "c1", loai: "gui", khach: "CTS20 giá bao nhiêu?" }]);
-    expect(r.chiTiet![0].tin).toHaveLength(1); // một lượt = một tin (chị Trang 2026-12-11)
-    expect(t.gui).toHaveBeenCalledTimes(1);
+    expect(r.chiTiet![0].tin).toHaveLength(2); // câu chào · nội dung (2 đoạn gom một tin) — anh Dũng 2026-12-11
+    expect(t.gui).toHaveBeenCalledTimes(2);
     for (const c of t.gui.mock.calls) expect((c as unknown as string[])[1]).toMatch(/⁣$/);
     expect(t.bao.daGui).toHaveBeenCalledTimes(1);
     expect(ghi).toHaveBeenCalledTimes(1);

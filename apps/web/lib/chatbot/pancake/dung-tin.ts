@@ -92,8 +92,8 @@ export function dungTinGui(
   const them = ten ? ` ${ten}` : "";
   const mo = o.kieu === "da" ? `Dạ ${goi}${them}, `
     : `Chào ${goi}${them}! ${o.kieu === "gioi_thieu" ? `${o.xungHo?.xung === "chau" ? "Cháu" : "Em"}${CAU_GIOI_THIEU.slice(2)} ạ. ` : ""}`;
-  // Câu giới thiệu là một đoạn riêng; chào / "Dạ …," vẫn đi liền nội dung.
-  const tin = o.kieu === "gioi_thieu" ? [mo.trim(), ketA(dau), ...sau.map(ketA)] : [mo + ketA(dau), ...sau.map(ketA)];
+  // Câu chào (kèm giới thiệu) là một đoạn riêng — anh Dũng 2026-12-11: "câu chào vẫn phải tách riêng"; "Dạ …," đi liền nội dung.
+  const tin = o.kieu === "da" ? [mo + ketA(dau), ...sau.map(ketA)] : [mo.trim(), ketA(dau), ...sau.map(ketA)];
   if (themHoTro) tin.push(CAU_HO_TRO(o.hotline, o.hoiSo, goi));
   if (goi !== "anh/chị") { // xưng hô đã rõ: "anh/chị" GPT lỡ viết sót đổi theo
     const hoa = goi[0].toUpperCase() + goi.slice(1);
@@ -102,4 +102,15 @@ export function dungTinGui(
   // Không dòng trống trong một cụm (anh Dũng 2026-12-07): câu dẫn / tiêu đề đi liền dòng "• " đầu.
   // Mỗi phần tử là một ĐOẠN; luot.ts gom các đoạn chữ liền nhau thành một tin (gopChu, chị Trang 2026-12-11: không nhiều bubble).
   return tin.map((s) => `${inDamUnicode(s).replace(/\n\s*\n/g, "\n")}${DAU_BOT}`);
+}
+
+// anh Dũng 2026-12-11 (sau góp ý chị Trang "không nhiều bubble"): một lượt = [câu chào] · [nội dung chính, MỘT tin] · [câu chốt, MỘT tin].
+// Câu chốt = các đoạn CUỐI là câu hỏi lại khách hoặc lời mời (SĐT, bản vẽ, hotline, liên hệ); nội dung chính luôn giữ ít nhất một đoạn.
+const CHOT = /\?\s*$|SĐT|số điện thoại|bản vẽ|hotline|liên hệ/iu;
+const laCauChot = (doan: string) => !doan.includes("\n• ") && CHOT.test(doan.replace(DAU_BOT, "").trim());
+export function chiaNhom(tin: readonly string[], kieu: KieuMo): { chao: string[]; chinh: string[]; chot: string[] } {
+  const nChao = kieu === "da" ? 0 : Math.min(1, tin.length);
+  let cuoi = tin.length;
+  while (cuoi - 1 > nChao && laCauChot(tin[cuoi - 1])) cuoi -= 1;
+  return { chao: tin.slice(0, nChao), chinh: tin.slice(nChao, cuoi), chot: tin.slice(cuoi) };
 }
