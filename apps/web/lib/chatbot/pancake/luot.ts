@@ -252,17 +252,21 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         if (luotBot.length === 0 || t - luotBot.at(-1)! > TOI_DA_LUOT_NGAY_CHO_MOT_HOI_THOAI) luotBot.push(t);
         else luotBot[luotBot.length - 1] = t;
       }
-      const chanTruoc = chanTruocSoan({
+      const qc = await quangCaoCua(tin, Date.parse(kh.luc));
+      // Hội thoại lọc tổng (khách đang hỏi, hoặc thẻ 4 bộ đã gửi): bot tối đa 2 lượt/ngày rồi chuyển NV — lọc tổng quan trọng (anh Dũng 11/12).
+      const daGuiLocTong = daGuiThe(THE_LOC_TONG, tin.map((t) => t.message ?? ""));
+      const locTong = daGuiLocTong || laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc });
+      const chanTruoc0 = chanTruocSoan({
         nhom: d.nhom, gap: d.gap, coAnh: !mau && kh.anh.length > 0, // câu MẪU: bot xem ảnh khách (anh Dũng 09/12), không gửi
         // Ca NV: tới đây là tin đã chờ quá choNvMs không ai trả lời → bot được trả lời dù NV từng nhắn trong 24 giờ.
         nvTrong24h: !p.ch.boQuaNv24h && !mau && !gioNv && tin.some((t) => !laTinBot(t) && laNhanVien(t.from) && nowMs - Date.parse(t.inserted_at) < NGAY),
         botLuotHomNay: luotBot.length, daGuiHomNay: p.dem.doc(), tranNgay: p.ch.tranNgay, tinKhach: kh.text, ...(p.ch.tranLuot ? { tranLuot: p.ch.tranLuot } : {}),
       });
-      const qc = await quangCaoCua(tin, Date.parse(kh.luc));
+      const chanTruoc = chanTruoc0 ?? (locTong && luotBot.length >= 2 ? "qua_2_luot_loc_tong" : null);
       tag = goiYTag({ maMay: d.maMay, tinKhach: kh.text, quangCao: qc });
       // Tư vấn lọc tổng: thẻ 4 bộ + xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp" — CHỈ lần đầu. Thẻ đã gửi → bot soạn theo câu
       // khách, không gửi lại (anh Dũng 11/12, tag «AI Trả lời sai»: bot gửi y hệt thẻ 3 lần trong 25 phút).
-      const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }) && !daGuiThe(THE_LOC_TONG, tin.map((t) => t.message ?? ""));
+      const tvlt = locTong && !daGuiLocTong;
       if (chanTruoc && !(tvlt && chanTruoc === "gap")) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanTruoc); } // NV đã lo: không báo chuyển
 
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.

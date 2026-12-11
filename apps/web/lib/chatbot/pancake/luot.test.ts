@@ -156,6 +156,18 @@ describe("chayMotLuot", () => {
     expect(t.bao.chuyenNguoi).not.toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ") }));
   });
 
+  it("hội thoại lọc tổng (thẻ 4 bộ đã gửi): trần 2 lượt bot/ngày, lượt thứ 3 chuyển NV; hội thoại khác vẫn 3 lượt (anh Dũng 11/12)", async () => {
+    const bot = (giay: number, chu: string): TinPancake => ({ ...tinNv(lui(giay)), message: `${chu}${DAU_BOT}`, original_message: undefined });
+    const the = "Đây là 4 giải pháp lọc tổng GE bên em ạ. Nhà biệt thự hoặc nhiều người thì phù hợp nhất dòng WH30A ạ.";
+    const loc = dung({ tinLanGet: () => [tinKhach(lui(180)), bot(2 * 3600, "Dạ anh cho em hỏi khu vực ạ."), bot(3 * 3600, the)], nhom: "tu_van", pl: { maMay: null } });
+    await loc.chay();
+    expect(loc.soan).not.toHaveBeenCalled();
+    expect(loc.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("qua_2_luot_loc_tong") }));
+    const khac = dung({ tinLanGet: () => [tinKhach(lui(180)), bot(2 * 3600, "Dạ anh cho em hỏi ạ."), bot(3 * 3600, "Dạ máy CTS20 ạ.")], nhom: "tu_van", pl: { maMay: null } });
+    await khac.chay();
+    expect(khac.soan).toHaveBeenCalledTimes(1);
+  });
+
   it("thẻ đã gửi trong 24 giờ: soạn được báo danh sách; model chọn lại thẻ đó → không gửi lặp (còn chữ thì gửi chữ, không chữ thì chuyển NV)", async () => {
     const cat = NOI_DUNG_THE.catalogue[0].chu;
     const daGui: TinPancake = { ...tinNv(lui(3 * 3600)), message: cat, original_message: cat };
