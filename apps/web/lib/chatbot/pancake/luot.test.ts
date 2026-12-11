@@ -128,12 +128,19 @@ describe("chayMotLuot", () => {
     expect(t.soan).not.toHaveBeenCalled();
     const chu = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
     const iThe = chu.findIndex((c) => c.includes("4 giải pháp lọc tổng GE"));
-    const iXin = chu.findIndex((c) => c.includes("bản vẽ điện nước và số điện thoại"));
+    const iXin = chu.findIndex((c) => c.includes("bản vẽ điện nước"));
+    expect(chu.join("\n")).not.toContain("số điện thoại"); // lượt đầu: gửi thông tin trước, chưa xin SĐT (anh Dũng 11/12)
     expect(iThe).toBeGreaterThan(-1);
     expect(iXin).toBeGreaterThan(iThe); // thẻ trước, xin số sau
     expect(chu.join("\n")).not.toMatch(/250 triệu|để lại SĐT để được chuyên gia liên hệ/);
     expect(ga.guiAnh).toHaveBeenCalledWith(expect.any(String), ["c1", "c1", "c1", "c1"]);
-    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin bản vẽ, SĐT") }));
+    expect(t.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("lượt đầu chưa xin SĐT") }));
+    // GWT đã trả lời từ trước (NV 2 ngày trước) → không còn là lượt đầu → xin SĐT như cũ.
+    const nvCu: TinPancake = { ...tinNv(lui(2 * 86400)), message: "Dạ em chào anh ạ.", original_message: "Dạ em chào anh ạ." };
+    const s = dung({ tinLanGet: () => [hoi(lui(180)), nvCu], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
+    await s.chay();
+    expect((s.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("bản vẽ điện nước và số điện thoại");
+    expect(s.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin bản vẽ, SĐT") }));
     const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
     const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
     await k.chay();
@@ -154,6 +161,16 @@ describe("chayMotLuot", () => {
     expect(chu).not.toContain("4 giải pháp lọc tổng GE bên em");
     expect(ga.guiAnh).not.toHaveBeenCalled();
     expect(t.bao.chuyenNguoi).not.toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ") }));
+  });
+
+  it("lượt đầu (GWT chưa trả lời lần nào) → không xin SĐT; đã có tin GWT trước → xin SĐT (anh Dũng 11/12)", async () => {
+    const dau = dung({ tinLanGet: () => [tinKhach(lui(180))] });
+    await dau.chay();
+    expect((dau.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại SĐT");
+    const nvCu: TinPancake = { ...tinNv(lui(2 * 86400)), message: "Dạ em chào anh ạ.", original_message: "Dạ em chào anh ạ." };
+    const sau = dung({ tinLanGet: () => [tinKhach(lui(180)), nvCu] });
+    await sau.chay();
+    expect((sau.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("để lại SĐT");
   });
 
   it("hội thoại lọc tổng (thẻ 4 bộ đã gửi): trần 2 lượt bot/ngày, lượt thứ 3 chuyển NV; hội thoại khác vẫn 3 lượt (anh Dũng 11/12)", async () => {
