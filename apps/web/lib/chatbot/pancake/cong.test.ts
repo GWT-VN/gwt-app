@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chanSauSoan, chanTruocSoan, goiYTag, laTuVanLocTong } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, goiYTag, laCauMauLocTong, laTuVanLocTong } from "./cong.ts";
 
 describe("tranLuot (đợt thử)", () => {
   it("mặc định 3 lượt; đặt tranLuot thì theo đó", () => {
@@ -106,6 +106,17 @@ describe("goiYTag", () => {
     [{ maMay: null, tinKhach: "máy ctd50 có nóng không" }, "POU - Tư vấn"],
     [{ maMay: null, tinKhach: "alo" }, null],
   ])("%o → %s", (o, tag) => expect(goiYTag(o)).toBe(tag));
+});
+
+describe("laCauMauLocTong — chỉ câu hỏi mẫu của quảng cáo mới gửi thẻ cố định (anh Dũng 11/12)", () => {
+  it("câu mẫu tư vấn lọc tổng (kèm 'Liên hệ hotline' cũng được) → true; khách tự gõ, kể cả nhắc lọc tổng → false", () => {
+    expect(laCauMauLocTong("Tư vấn tôi hệ thống lọc tổng?")).toBe(true);
+    expect(laCauMauLocTong("tư vấn tôi hệ thống lọc tổng\nLiên hệ hotline")).toBe(true);
+    expect(laCauMauLocTong("Liên hệ hotline")).toBe(false);
+    expect(laCauMauLocTong("lọc tổng có uống được không")).toBe(false);
+    expect(laCauMauLocTong("Tư vấn tôi hệ thống lọc tổng?\nnhà 5 người")).toBe(false);
+    expect(laCauMauLocTong("Giá hệ thống lọc tổng GE là bao nhiêu?")).toBe(false); // hỏi giá: bot báo giá (2026-11-30)
+  });
 });
 
 describe("laTuVanLocTong — tư vấn lọc tổng: bot xin SĐT, báo NV (2026-11-30)", () => {

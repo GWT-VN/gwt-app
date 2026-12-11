@@ -41,6 +41,16 @@ export function chanTruocSoan(o: {
 const KHACH_NHAC_LOC_TONG = /loc ?tong|(?<![a-z])wh ?\d|wholehouse|dau nguon/;
 export const laTuVanLocTong = (o: { nhom: Nhom | null; tinKhach: string; quangCao?: QuangCao | null }): boolean =>
   o.nhom === "tu_van" && (KHACH_NHAC_LOC_TONG.test(boDau(o.tinKhach)) || (o.quangCao ? mangQuangCao(o.quangCao)?.mang === "loc_tong" : false));
+// Thẻ lọc tổng cố định (thẻ 4 bộ + câu chốt, không đọc câu hỏi) CHỈ cho câu hỏi mẫu của quảng cáo (khách bấm nút có sẵn);
+// khách tự gõ — kể cả có nhắc lọc tổng — thì bot soạn theo nội dung khách hỏi (anh Dũng 11/12). Câu mẫu đo từ log 11/12:
+// "Tư vấn tôi hệ thống lọc tổng?" (5 hội thoại); "Liên hệ hotline" đi kèm được. "Giá hệ thống lọc tổng…" vẫn để bot báo giá.
+const chuanCau = (s: string) => boDau(s).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const CAU_MAU_LOC_TONG = new Set(["tu van toi he thong loc tong"]);
+const CAU_MAU_DI_KEM = new Set(["lien he hotline"]);
+export const laCauMauLocTong = (tinKhach: string): boolean => {
+  const dong = tinKhach.split("\n").map(chuanCau).filter(Boolean);
+  return dong.some((d) => CAU_MAU_LOC_TONG.has(d)) && dong.every((d) => CAU_MAU_LOC_TONG.has(d) || CAU_MAU_DI_KEM.has(d));
+};
 // Tag gợi ý (demo 2026-12-08, chưa gắn thật): theo cách NV gắn trên page Lọc tổng (audit 90 ngày) — POE = lọc tổng, POU = máy lọc
 // uống. Tiềm năng / Không tiềm năng / Chưa gọi được NV gắn sau khi gọi → bot không đoán.
 const MAY_UONG = /(?<![a-z])(?:cts|ctd|gn|ush|dn|gpun|gtun) ?-?\d/;

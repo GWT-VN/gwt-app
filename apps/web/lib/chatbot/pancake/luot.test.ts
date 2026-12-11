@@ -141,8 +141,9 @@ describe("chayMotLuot", () => {
     await s.chay();
     expect((s.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("bản vẽ điện nước và số điện thoại");
     expect(s.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ + xin bản vẽ, SĐT") }));
-    const coSo = (luc: string): TinPancake => ({ ...hoi(luc), message: "Tư vấn lọc tổng giúp em 0912 345 678", original_message: "Tư vấn lọc tổng giúp em 0912 345 678" });
-    const k = dung({ tinLanGet: () => [coSo(lui(180))], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
+    const so: TinPancake = { ...tinKhach(lui(20 * 86400)), message: "0912 345 678", original_message: "0912 345 678" };
+    const nvGiua: TinPancake = { ...tinNv(lui(10 * 86400)), message: "Dạ em ghi nhận ạ.", original_message: "Dạ em ghi nhận ạ." };
+    const k = dung({ tinLanGet: () => [hoi(lui(180)), nvGiua, so], nhom: "tu_van", pl: { maMay: null }, guiAnh: anh() });
     await k.chay();
     const chuK = (k.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n");
     expect(chuK).toContain("bản vẽ điện nước");
@@ -208,6 +209,23 @@ describe("chayMotLuot", () => {
     await rong.chay();
     expect(rong.gui).not.toHaveBeenCalled();
     expect(rong.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("không gửi lặp") }));
+  });
+
+  it("quảng cáo lọc tổng nhưng khách hỏi chuyện khác (không nhắc lọc tổng) → bot soạn theo câu hỏi, không gửi thẻ cố định (anh Dũng 11/12: «có lọc nước uống hằng ngày ko»)", async () => {
+    const bam: TinPancake = { id: "m0", message: "", inserted_at: lui(200), from: { id: "u1" }, attachments: [{ type: "ad_click", ad_id: "120242188095570345" }] };
+    const dsQuangCao = vi.fn(async () => [{ id: "120242188095570345", name: "Lọc tổng WH30A", campaign_name: "C1" }]);
+    const hoi: TinPancake = { ...tinKhach(lui(180)), message: "có lọc nước uống hằng ngày ko", original_message: "có lọc nước uống hằng ngày ko" };
+    const t = dung({ tinLanGet: () => [hoi, bam], dsQuangCao, nhom: "tu_van", pl: { maMay: null } });
+    await t.chay();
+    expect(t.soan).toHaveBeenCalledTimes(1);
+    expect(t.bao.chuyenNguoi).not.toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ") }));
+  });
+
+  it("khách tự gõ có nhắc lọc tổng (không phải câu mẫu quảng cáo) → soạn theo câu hỏi, không gửi thẻ cố định (anh Dũng 11/12)", async () => {
+    const go: TinPancake = { ...tinKhach(lui(180)), message: "lọc tổng có uống được không", original_message: "lọc tổng có uống được không" };
+    const k = dung({ tinLanGet: () => [go], nhom: "tu_van", pl: { maMay: null } });
+    await k.chay();
+    expect(k.soan).toHaveBeenCalledTimes(1);
   });
 
   it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {

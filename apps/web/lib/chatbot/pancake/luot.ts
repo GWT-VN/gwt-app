@@ -1,6 +1,6 @@
 /** Một lượt bot Pancake cho một page (spec §5 bước 0–10). Hai pha như bot cũ: A đọc + phân loại, B soạn + gửi. KHÔNG ném. */
 import type { taoBao } from "./bao.ts";
-import { chanSauSoan, chanTruocSoan, laTuVanLocTong, THE_LOC_TONG, xinSoLocTong, goiYTag } from "./cong.ts";
+import { chanSauSoan, chanTruocSoan, laCauMauLocTong, laTuVanLocTong, THE_LOC_TONG, xinSoLocTong, goiYTag } from "./cong.ts";
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { anPii, coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
@@ -266,7 +266,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       tag = goiYTag({ maMay: d.maMay, tinKhach: kh.text, quangCao: qc });
       // Tư vấn lọc tổng: thẻ 4 bộ + xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp" — CHỈ lần đầu. Thẻ đã gửi → bot soạn theo câu
       // khách, không gửi lại (anh Dũng 11/12, tag «AI Trả lời sai»: bot gửi y hệt thẻ 3 lần trong 25 phút).
-      const tvlt = locTong && !daGuiLocTong;
+      // Thẻ cố định chỉ cho câu hỏi mẫu của quảng cáo; câu khách tự gõ → bot soạn theo nội dung hỏi (anh Dũng 11/12: khách hỏi
+      // «có lọc nước uống hằng ngày ko» bị gửi thẻ 4 bộ). Quảng cáo / khách nhắc lọc tổng vẫn tính cho trần 2 lượt.
+      const tvlt = laCauMauLocTong(kh.text) && !daGuiLocTong;
       if (chanTruoc && !(tvlt && chanTruoc === "gap")) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanTruoc); } // NV đã lo: không báo chuyển
 
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.
