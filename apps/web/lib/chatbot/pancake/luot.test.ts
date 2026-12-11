@@ -5,6 +5,7 @@ import type { HoiThoaiPancake, TinPancake } from "./doc.ts";
 import type { DongHoiThoai, DongLuu, KhoPancake } from "./kho.ts";
 import { DAU_BOT } from "./loc.ts";
 import { chayMotLuot } from "./luot.ts";
+import { NOI_DUNG_THE } from "./the-noi-dung.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 
 const PAGE = "P1";
@@ -153,6 +154,22 @@ describe("chayMotLuot", () => {
     expect(chu).not.toContain("4 giải pháp lọc tổng GE bên em");
     expect(ga.guiAnh).not.toHaveBeenCalled();
     expect(t.bao.chuyenNguoi).not.toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ") }));
+  });
+
+  it("thẻ đã gửi trong 24 giờ: soạn được báo danh sách; model chọn lại thẻ đó → không gửi lặp (còn chữ thì gửi chữ, không chữ thì chuyển NV)", async () => {
+    const cat = NOI_DUNG_THE.catalogue[0].chu;
+    const daGui: TinPancake = { ...tinNv(lui(3 * 3600)), message: cat, original_message: cat };
+    const tin = () => [tinKhach(lui(180)), daGui];
+    const coChu = dung({ tinLanGet: tin, boQuaNv24h: true, tra: { ...TRA, the: "catalogue", theTin: [1] } });
+    await coChu.chay();
+    expect(coChu.soan.mock.calls[0][0].theDaGui).toEqual(["catalogue"]);
+    const chu = (coChu.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n");
+    expect(chu).toContain("CTS20 giá 10 triệu");
+    expect(chu).not.toContain(cat.slice(0, 30));
+    const rong = dung({ tinLanGet: tin, boQuaNv24h: true, tra: { ...TRA, traLoi: "", the: "catalogue", theTin: [1] } });
+    await rong.chay();
+    expect(rong.gui).not.toHaveBeenCalled();
+    expect(rong.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("không gửi lặp") }));
   });
 
   it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {

@@ -77,6 +77,18 @@ describe("taoPancake", () => {
     await expect(taoPancake("P1", "T", traJson({ ok: 1 }) as never).tinNhan("c")).rejects.toThrow("PANCAKE_BAD_BODY");
   });
 
+  it("tinNhan {tuMs}: đọc thêm trang tới khi tin cũ nhất đã trước mốc (anh Dũng 11/12: quét đủ hội thoại 1 ngày)", async () => {
+    const tin = (id: number) => ({ id: `m${id}`, message: "x", inserted_at: new Date(Date.UTC(2026, 9, 1, 0, id)).toISOString(), from: {} });
+    const trang = (tu: number, so: number) => new Response(JSON.stringify({ messages: Array.from({ length: so }, (_, i) => tin(tu - i)) }));
+    const moc = (id: number) => Date.UTC(2026, 9, 1, 0, id);
+    const f = vi.fn().mockResolvedValueOnce(trang(100, 30));
+    expect(await taoPancake("P1", "T", f as never, async () => {}).tinNhan("c", { trang: 5, tuMs: moc(80) })).toHaveLength(30);
+    expect(f).toHaveBeenCalledTimes(1); // trang 1 đã chạm mốc
+    const g = vi.fn().mockResolvedValueOnce(trang(100, 30)).mockResolvedValueOnce(trang(70, 30)).mockResolvedValueOnce(trang(40, 30));
+    expect(await taoPancake("P1", "T", g as never, async () => {}).tinNhan("c", { trang: 5, tuMs: moc(50) })).toHaveLength(60);
+    expect(g).toHaveBeenCalledTimes(2);
+  });
+
   it("tinNhan {trang}: đọc lùi bằng current_count = số tin đã có, bỏ tin trùng ở trang sau, dừng khi trang thiếu", async () => {
     const tin = (id: number) => ({ id: `m${id}`, message: "x", inserted_at: new Date(Date.UTC(2026, 9, 1, 0, id)).toISOString(), from: {} });
     const trang = (tu: number, so: number) => ({ messages: Array.from({ length: so }, (_, i) => tin(tu - i)) });

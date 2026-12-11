@@ -32,6 +32,13 @@ const chot = (v: Partial<typeof CHOT> | Record<string, unknown>) => goiCu([["c",
 const chay = (goi: Goi, l: LuongTra = L, c: CongCuTra = congCu(), hotline = "") => soanTuTra(l, { congCu: c, goi, hotline });
 const msgs = (goi: ReturnType<typeof vi.fn<Goi>>, lan: number) => goi.mock.calls[lan][0] as Msg[];
 
+describe("dungTinTuTra — thẻ đã gửi 24 giờ (anh Dũng 11/12)", () => {
+  it("có danh sách → một dòng nêu thẻ không gửi lại; không có → không dòng đó", () => {
+    expect(dungTinTuTra({ ...L, theDaGui: ["sosanhwh2", "catalogue"] })).toContain("THẺ GWT ĐÃ GỬI TRONG 24 GIỜ (KHÔNG gửi lại): sosanhwh2, catalogue");
+    expect(dungTinTuTra(L)).not.toContain("THẺ GWT ĐÃ GỬI");
+  });
+});
+
 describe("soanTuTra — xem ảnh (anh Dũng 09/12)", () => {
   const LA = { ...L, anh: [{ nguoi: "GWT" as const, url: "https://content.pancake.vn/sale.jpg" }] };
   it("có ảnh → tin đầu là mảng: chữ + nhãn + image_url", async () => {

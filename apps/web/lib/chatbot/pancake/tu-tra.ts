@@ -46,6 +46,8 @@ export interface LuongTra {
   cauHoi: string; khachDaNoi: string[]; lichSu: string[]; maMay: string | null; daCoSdt: boolean; soCuoc: SoCuoc | null; xungHoMacDinh?: XungHo | null; quangCao?: QuangCao | null;
   /** Ảnh cho model xem (cũ → mới): GWT gửi ≤ 24 giờ trước tin khách, rồi ảnh khách gửi kèm tin đang chờ. */
   anh?: { nguoi: "GWT" | "Khách"; url: string }[];
+  /** Thẻ trả lời nhanh GWT đã gửi trong 24 giờ trước tin khách (luot.ts dò theo chữ tin đầu của thẻ). */
+  theDaGui?: string[];
 }
 export interface KetQuaTra {
   traLoi: string; canNv: boolean; khongTraLoi: boolean; lyDo: string;
@@ -320,6 +322,7 @@ export function dungTinTuTra(l: LuongTra): string {
       : l.xungHoMacDinh ? [`Cách gọi tạm (đoán theo tên Facebook, khách tự xưng khác thì theo khách): ${l.xungHoMacDinh.goi}/${l.xungHoMacDinh.xung}`] : []),
     `HỘI THOẠI TRƯỚC ĐÓ (cũ → mới):\n${l.lichSu.length ? l.lichSu.map((c) => `- ${ngoac(c)}`).join("\n") : "—"}`,
     `TIN KHÁCH ĐANG CHỜ TRẢ LỜI (cũ → mới):\n${cho.map((c) => `- ${ngoac(c)}`).join("\n")}`,
+    ...(l.theDaGui?.length ? [`THẺ GWT ĐÃ GỬI TRONG 24 GIỜ (KHÔNG gửi lại): ${l.theDaGui.join(", ")}`] : []),
     ...(l.quangCao ? [dongQuangCao(l.quangCao)] : []),
     `Máy bộ phân loại ghi (có thể sai, lời khách thắng): ${l.maMay ?? "—"}`,
     `Khách đã để số điện thoại: ${l.daCoSdt ? "có" : "không"}`,

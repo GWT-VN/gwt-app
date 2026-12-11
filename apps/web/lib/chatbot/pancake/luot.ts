@@ -10,7 +10,7 @@ import { anhCua, dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiTho
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
-import { daGuiThe, theKem } from "./the-tra-loi.ts";
+import { daGuiThe, THE_TRA_LOI, theKem } from "./the-tra-loi.ts";
 import { NGUON as LINK_PANCAKE } from "./tai-anh.ts";
 import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
@@ -139,8 +139,11 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
     const xong: string[] = [];
     // Tên quảng cáo theo ad_id, nhớ trong lượt (nhiều khách cùng một quảng cáo). Tra hỏng → soạn thiếu tên, lượt sau thử lại.
     // Đợt thử PANCAKE_QUEN_TRUOC: tin trước mốc coi như không có — bot gặp lại khách thử như khách mới.
-    const docTin = async (id: string): Promise<TinPancake[]> => {
-      const tin = ganAnhBot(await p.pancake.tinNhan(id));
+    // du: đọc đủ 24 giờ khi SOẠN (anh Dũng 11/12: «quét hết hội thoại trong 1 ngày để xem đã gửi gì»); trang 1 = 30 tin mới nhất,
+    // tối đa 4 trang. Pha A (quét khiếu nại mọi hội thoại mỗi phút) giữ 1 trang — đọc nhiều trang dễ dính 429.
+    // ponytail: trần 4 trang (~120 tin) — nâng nếu gặp hội thoại dài hơn.
+    const docTin = async (id: string, du = false): Promise<TinPancake[]> => {
+      const tin = ganAnhBot(await p.pancake.tinNhan(id, du ? { trang: 4, tuMs: nowMs - NGAY } : {}));
       const moc = p.ch.quenTruocMs;
       return moc === undefined ? tin : tin.filter((t) => Date.parse(t.inserted_at) >= moc);
     };
@@ -216,7 +219,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         await p.kho.ghiBaoLuc(p.pageId, id, iso(Math.max(nowMs, luc)));
         if (danhDau) await p.kho.danhDauXuLy(p.pageId, [id]);
       };
-      const tatCa = await docTin(id);
+      const tatCa = await docTin(id, true);
       // NV đã trả lời tin khách này (bot chưa) → vẫn soạn câu MẪU báo Discord, không gửi khách (anh Dũng 08/12); soạn trên hội thoại tới tin khách.
       const sau = (t: TinPancake) => Date.parse(t.inserted_at) > luc;
       const mau = !chiGhi && tatCa.some((t) => sau(t) && !laTinBot(t) && laNhanVien(t.from)) && !tatCa.some((t) => sau(t) && laTinBot(t));
@@ -286,10 +289,16 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
           .map((url) => ({ nguoi: "GWT" as const, url })),
         ...kh.anh.filter((u) => LINK_PANCAKE.test(u)).map((url) => ({ nguoi: "Khách" as const, url })),
       ];
+      // Thẻ GWT (bot hay NV) đã gửi trong 24 giờ trước tin khách — báo model, và chặn gửi lặp sau khi soạn.
+      const tin24h = tin.filter((t) => !laKhach(t.from, p.pageId) && lucKh - Date.parse(t.inserted_at) <= NGAY).map((t) => t.message ?? "");
+      const theDaGui = THE_TRA_LOI.map((t) => t.ten).filter((ten) => daGuiThe(ten, tin24h));
       // Tư vấn lọc tổng: thẻ 4 bộ, rồi câu chốt (khách đã để số thì chỉ xin bản vẽ — NV gọi, bot không xin lại số).
       const k: KetQuaTra = tvlt
         ? { traLoi: xinSoLocTong(p.ch.hotline, ls.daCoSdt || d.coSdt), the: THE_LOC_TONG, theTin: [1], canNv: false, khongTraLoi: false, lyDo: "", chanTuGui: [], xungHo: null, soCuoc: null }
-        : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc, ...(anh.length ? { anh } : {}) });
+        : await p.soan({ cauHoi: kh.text, khachDaNoi: [], lichSu: ls.lichSu, maMay: d.maMay, daCoSdt: ls.daCoSdt || d.coSdt, soCuoc: so, xungHoMacDinh: doanGoi, quangCao: qc, ...(anh.length ? { anh } : {}), ...(theDaGui.length ? { theDaGui } : {}) });
+      // Thẻ đã gửi trong 24 giờ: không gửi lặp (anh Dũng 11/12). Còn chữ → gửi chữ; chỉ có thẻ → chuyển NV.
+      const lapThe = !tvlt && Boolean(k.the && theDaGui.includes(k.the));
+      if (lapThe && !k.traLoi.trim()) { if (mau) { await ghiXong(); return "khac"; } return chuyen(`thẻ ${k.the} đã gửi trong 24 giờ — không gửi lặp`); }
       const chanSau = chanSauSoan(k);
       if (chanSau) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanSau); }
 
@@ -305,7 +314,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const xh = kXh ?? soXh ?? doanGoi;
       const laDoan = Boolean(xh && doanGoi && xh.goi === doanGoi.goi && xh.xung === doanGoi.xung); // chỉ là đoán từ tên → không ghi vào sổ
       // Thẻ: [câu giới thiệu] + câu mở (chào / "Dạ …,") + câu dẫn ngắn → MỘT tin của thẻ (chữ + ảnh) → phần bot viết thêm → câu hỗ trợ.
-      const the = k.the && k.theTin ? { ten: k.the, tin: k.theTin } : null;
+      const the = k.the && k.theTin && !lapThe ? { ten: k.the, tin: k.theTin } : null;
       const tinGui = dungTinGui(the ? [CAU_DAN_THE, k.traLoi].filter((x) => x.trim()).join("\n\n") : k.traLoi,
         { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && !(ls.daCoSdt || d.coSdt) });
       if (!tinGui.length) return chuyen("rong");

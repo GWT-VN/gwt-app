@@ -83,7 +83,8 @@ export function taoPancake(
       }, "conversations")) as HoiThoaiPancake[]).map((h) => ({ ...h, updated_at: utc(h.updated_at) as string })),
     // `trang` > 1 (trần 20): đọc lùi thêm trang cũ hơn (`current_count` = số tin đã lấy, API trả 30 tin trước mốc đó) — dựng sổ cuộc chat
     // lần đầu (so-cuoc.ts). Dừng khi trang thiếu hoặc không có tin mới; trang sau bỏ tin đã có (theo id), trang đầu giữ nguyên.
-    tinNhan: async (conversationId: string, o: { trang?: number } = {}) => {
+    // tuMs: đọc thêm trang (tới `trang`) cho tới khi tin cũ nhất đã gửi trước mốc — đủ hội thoại từ mốc tới giờ.
+    tinNhan: async (conversationId: string, o: { trang?: number; tuMs?: number } = {}) => {
       const duong = `/v1/pages/${p}/conversations/${encodeURIComponent(conversationId)}/messages`;
       const gom: TinPancake[] = [];
       const daCo = new Set<string>();
@@ -93,6 +94,7 @@ export function taoPancake(
         const moi = i ? ds.filter((m) => !daCo.has(m.id)) : ds;
         for (const m of moi) { gom.push(m); daCo.add(m.id); }
         if (ds.length < TIN_MOT_TRANG || moi.length === 0) break;
+        if (o.tuMs !== undefined && ds.some((m) => Date.parse(utc(m.inserted_at) as string) < o.tuMs!)) break;
       }
       return gom
         .map((m) => ({ ...m, inserted_at: utc(m.inserted_at) as string }))
