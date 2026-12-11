@@ -102,6 +102,14 @@ describe("kieuMo", () => {
   });
 });
 
+describe("dungTinGui: cuoi — câu chốt theo lượt (anh Dũng 11/12)", () => {
+  it("cuoi=false: lượt giới thiệu cũng không thêm câu chốt; cuoi=true: lượt 'Dạ' vẫn thêm lời xin SĐT", () => {
+    expect(dungTinGui("Dạ, em gửi giá ạ.", o("gioi_thieu", { hoiSo: false, cuoi: false })).join("\n")).not.toMatch(/hotline|SĐT/);
+    expect(dungTinGui("Dạ, em gửi giá ạ.", o("da", { hoiSo: true, cuoi: true })).at(-1)).toContain("Anh để lại SĐT");
+    expect(dungTinGui("Dạ, em gửi giá ạ.", o("da", { hoiSo: true })).join("\n")).not.toContain("SĐT"); // mặc định: chỉ lượt giới thiệu
+  });
+});
+
 describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
   it("câu mẫu: Chào anh Hùng! + giới thiệu + Dạ, …", () => {
     // anh Dũng 2026-12-03 (xem trên điện thoại): câu giới thiệu là một tin riêng.

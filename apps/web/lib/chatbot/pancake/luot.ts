@@ -297,6 +297,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       const luotDau = !tin.some((t) => Date.parse(t.inserted_at) < lucKh && (laTinBot(t) || laNhanVien(t.from)));
       const coSo = ls.daCoSdt || d.coSdt;
       const xinSo = !coSo && !luotDau;
+      // Câu chốt: lượt đầu không có (gửi thông tin trước); lượt sau xin SĐT một lần — GWT đã xin rồi thì thôi.
+      const daXinSo = tin.some((t) => (laTinBot(t) || laNhanVien(t.from)) && /SĐT|số điện thoại/i.test(t.message ?? ""));
+      const cuoi = luotDau || (xinSo && daXinSo) ? false : xinSo ? true : undefined;
       // Thẻ GWT (bot hay NV) đã gửi trong 24 giờ trước tin khách — báo model, và chặn gửi lặp sau khi soạn.
       const tin24h = tin.filter((t) => !laKhach(t.from, p.pageId) && lucKh - Date.parse(t.inserted_at) <= NGAY).map((t) => t.message ?? "");
       const theDaGui = THE_TRA_LOI.map((t) => t.ten).filter((ten) => daGuiThe(ten, tin24h));
@@ -324,7 +327,7 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       // Thẻ: [câu giới thiệu] + câu mở (chào / "Dạ …,") + câu dẫn ngắn → MỘT tin của thẻ (chữ + ảnh) → phần bot viết thêm → câu hỗ trợ.
       const the = k.the && k.theTin && !lapThe ? { ten: k.the, tin: k.theTin } : null;
       const tinGui = dungTinGui(the ? [CAU_DAN_THE, k.traLoi].filter((x) => x.trim()).join("\n\n") : k.traLoi,
-        { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && xinSo });
+        { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && xinSo, ...(cuoi === undefined ? {} : { cuoi }) });
       if (!tinGui.length) return chuyen("rong");
       const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
       const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là tin riêng (2026-12-03) → thẻ đứng sau tin câu dẫn

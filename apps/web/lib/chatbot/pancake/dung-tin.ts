@@ -102,7 +102,8 @@ function tachMay(s: string): string[] {
 
 export function dungTinGui(
   traLoi: string,
-  o: { kieu: KieuMo; xungHo: XungHo | null; ten: string | null; hotline: string; hoiSo: boolean },
+  // cuoi: có thêm câu chốt (xin SĐT / hotline) không; bỏ trống = chỉ lượt giới thiệu (luot.ts quyết theo lượt, anh Dũng 11/12).
+  o: { kieu: KieuMo; xungHo: XungHo | null; ten: string | null; hotline: string; hoiSo: boolean; cuoi?: boolean },
 ): string[] {
   const goi = o.xungHo?.goi ?? "anh/chị";
   const ten = o.ten; // tên gọi (ten_goi đã kiểm ở phan-loai.ts); null → chào không kèm tên
@@ -116,7 +117,7 @@ export function dungTinGui(
     return d;
   };
   // Đoạn không có chữ ("Dạ.", chỉ lời chào, dấu câu lẻ) bỏ TRƯỚC; câu mở luôn đi vào đoạn đầu còn lại.
-  const themHoTro = o.kieu === "gioi_thieu" && !coHotline(traLoi, o.hotline);
+  const themHoTro = (o.cuoi ?? o.kieu === "gioi_thieu") && !coHotline(traLoi, o.hotline);
   // Sẽ thêm CAU_HO_TRO (đã có lời mời SĐT) → bỏ lời mời SĐT GPT lỡ viết cuối, chỉ còn một lời mời.
   const ps = tachDoan(themHoTro ? traLoi.replace(MOI_SDT_CUOI, "") : traLoi);
   let dau = "";

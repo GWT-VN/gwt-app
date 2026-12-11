@@ -129,7 +129,7 @@ describe("chayMotLuot", () => {
     const chu = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
     const iThe = chu.findIndex((c) => c.includes("4 giải pháp lọc tổng GE"));
     const iXin = chu.findIndex((c) => c.includes("bản vẽ điện nước"));
-    expect(chu.join("\n")).not.toContain("số điện thoại"); // lượt đầu: gửi thông tin trước, chưa xin SĐT (anh Dũng 11/12)
+    expect(chu.join("\n")).not.toMatch(/số điện thoại|hotline/); // lượt đầu: gửi thông tin trước, chưa xin SĐT (anh Dũng 11/12)
     expect(iThe).toBeGreaterThan(-1);
     expect(iXin).toBeGreaterThan(iThe); // thẻ trước, xin số sau
     expect(chu.join("\n")).not.toMatch(/250 triệu|để lại SĐT để được chuyên gia liên hệ/);
@@ -166,11 +166,20 @@ describe("chayMotLuot", () => {
   it("lượt đầu (GWT chưa trả lời lần nào) → không xin SĐT; đã có tin GWT trước → xin SĐT (anh Dũng 11/12)", async () => {
     const dau = dung({ tinLanGet: () => [tinKhach(lui(180))] });
     await dau.chay();
-    expect((dau.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại SĐT");
+    expect((dau.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toMatch(/để lại SĐT|hotline/);
     const nvCu: TinPancake = { ...tinNv(lui(2 * 86400)), message: "Dạ em chào anh ạ.", original_message: "Dạ em chào anh ạ." };
     const sau = dung({ tinLanGet: () => [tinKhach(lui(180)), nvCu] });
     await sau.chay();
     expect((sau.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("để lại SĐT");
+    // Lượt 2 sau lượt bot đầu ("Dạ …", không giới thiệu lại) → xin SĐT; GWT đã xin rồi → không xin lại.
+    const botDau: TinPancake = { ...tinNv(lui(2 * 86400)), message: `Chào anh! Em là trợ lý ảo của máy lọc nước GE ạ.${DAU_BOT}`, original_message: undefined };
+    const l2 = dung({ tinLanGet: () => [tinKhach(lui(180)), botDau] });
+    await l2.chay();
+    expect((l2.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).toContain("để lại SĐT");
+    const daXin: TinPancake = { ...tinNv(lui(86400 + 3600)), message: `Anh để lại SĐT để chuyên gia bên em gọi lại ạ.${DAU_BOT}`, original_message: undefined };
+    const l3 = dung({ tinLanGet: () => [tinKhach(lui(180)), daXin, botDau] });
+    await l3.chay();
+    expect((l3.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n")).not.toContain("để lại SĐT");
   });
 
   it("hội thoại lọc tổng (thẻ 4 bộ đã gửi): trần 2 lượt bot/ngày, lượt thứ 3 chuyển NV; hội thoại khác vẫn 3 lượt (anh Dũng 11/12)", async () => {
