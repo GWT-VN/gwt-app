@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TinPancake } from "./doc.ts";
-import { dungTinGui, inDamUnicode, kieuMo, tachDoan, tenGoi, type KieuMo } from "./dung-tin.ts";
+import { chiaNhom, dungTinGui, inDamUnicode, kieuMo, tachDoan, tenGoi, type KieuMo } from "./dung-tin.ts";
 import { DAU_BOT } from "./loc.ts";
 import type { SoCuoc } from "./so-cuoc.ts";
 
@@ -52,7 +52,7 @@ describe("dungTinGui", () => {
   });
   it("chao: không giới thiệu, không hotline", () => {
     expect(dungTinGui("Máy còn hàng ạ.", o("chao", { xungHo: { goi: "chị", xung: "em" }, ten: "Mai" })))
-      .toEqual([b("Chào chị Mai! Máy còn hàng ạ.")]);
+      .toEqual([b("Chào chị Mai!"), b("Máy còn hàng ạ.")]); // câu chào tách riêng (anh Dũng 2026-12-11)
   });
   it("da: bỏ 'Dạ' của GPT, hạ chữ đầu từ thường, giữ mã máy", () => {
     expect(dungTinGui("Dạ, Lõi CFNC thay sau 12 tháng ạ.", o("da"))).toEqual([b("Dạ anh Hùng, lõi CFNC thay sau 12 tháng ạ.")]);
@@ -70,12 +70,11 @@ describe("dungTinGui", () => {
     expect(dungTinGui("Dạ.", o("da"))).toEqual([]);
     expect(dungTinGui("Chào anh!", o("chao"))).toEqual([]);
     expect(dungTinGui("Dạ, chào anh Hùng ạ.", o("gioi_thieu"))).toEqual([]);
-    expect(dungTinGui("Chào anh!\n\nGiá 1đ ạ.", o("chao"))).toEqual([b("Chào anh Hùng! Giá 1đ ạ.")]);
+    expect(dungTinGui("Chào anh!\n\nGiá 1đ ạ.", o("chao"))).toEqual([b("Chào anh Hùng!"), b("Giá 1đ ạ.")]);
     expect(dungTinGui("Dạ.\n\nGiá 1đ ạ.", o("da"))).toEqual([b("Dạ anh Hùng, giá 1đ ạ.")]);
   });
   it("câu chào GPT lỡ viết ở đầu bị bỏ — không hai câu chào", () => {
-    const r = dungTinGui("Chào anh! Dạ, giá 1đ ạ.", o("chao"))[0];
-    expect(r).toBe(b("Chào anh Hùng! Dạ, giá 1đ ạ."));
+    expect(dungTinGui("Chào anh! Dạ, giá 1đ ạ.", o("chao"))).toEqual([b("Chào anh Hùng!"), b("Dạ, giá 1đ ạ.")]);
     expect(dungTinGui("Chào anh! Dạ, giá 1đ ạ.", o("da"))[0]).toBe(b("Dạ anh Hùng, giá 1đ ạ."));
   });
   it("in đậm Unicode, dòng cuối là bullet không thêm 'ạ', tiêu đề liền bullet, mọi tin kết U+2063", () => {
@@ -116,7 +115,7 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
     expect(dungTinGui("Dạ, em gửi giá ạ.", o("gioi_thieu", { hoiSo: false })).slice(0, 2)).toEqual([b("Chào anh Hùng! Em là trợ lý ảo của máy lọc nước GE ạ."), b("Dạ, em gửi giá ạ.")]);
   });
   it("không rõ giới + có tên gọi → 'Chào anh/chị Hùng!'; không tên → 'Chào anh/chị!'", () => {
-    expect(dungTinGui("Giá ạ.", o("chao", { xungHo: null, ten: null }))[0]).toBe(b("Chào anh/chị! Giá ạ."));
+    expect(dungTinGui("Giá ạ.", o("chao", { xungHo: null, ten: null }))[0]).toBe(b("Chào anh/chị!"));
   });
   it("GPT đã mời SĐT + có CAU_HO_TRO → chỉ còn một lời mời", () => {
     const r = dungTinGui("Dạ, em gửi giá ạ.\n\nAnh/chị cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.", o("gioi_thieu", { hoiSo: true }));
@@ -133,9 +132,9 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
     expect(dungTinGui("Giá 1đ", o("da"))[0]).toBe(b("Dạ anh Hùng, giá 1đ ạ."));
   });
   it("không dòng trống trong một cụm (2026-12-07): câu dẫn liền bullet đầu, kể cả khi model viết dòng trống", () => {
-    const t = dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("chao"))[0];
-    expect(t).toBe(b("Chào anh Hùng! Em gửi giá ạ:\n• A: 1đ\n• B: 2đ"));
-    expect(dungTinGui("Em gửi giá ạ:\n\n• A: 1đ\n• B: 2đ", o("chao"))[0]).toBe(t);
+    const t = dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("chao"))[1];
+    expect(t).toBe(b("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ"));
+    expect(dungTinGui("Em gửi giá ạ:\n\n• A: 1đ\n• B: 2đ", o("chao"))[1]).toBe(t);
   });
   it("xưng hô rõ → đổi 'anh/chị' còn sót; anh/chị thì giữ nguyên", () => {
     const r = dungTinGui("Em gửi anh/chị giá ạ.\n\nAnh/chị cho em xin tên ạ.", o("da"));
@@ -144,19 +143,18 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
   });
 });
 
-describe("dungTinGui: báo giá từ 2 máy → mỗi máy một tin (anh Dũng 2026-12-07)", () => {
-  it("câu dẫn một tin, mỗi dòng máy một tin; có in đậm mã vẫn nhận", () => {
+describe("dungTinGui: không tách bubble (chị Trang 2026-12-11) — mỗi đoạn một phần tử, gopChu gom thành một tin", () => {
+  it("dòng máy không tách riêng: câu dẫn + các máy là một đoạn", () => {
     const r = dungTinGui("Dạ, máy để bàn bên em tháng này có giá như sau ạ:\n• CTS10: 1đ\n• **CTS20:** 2đ\n• CTD50: 3đ\n\nAnh/chị quan tâm phân khúc nào ạ?", o("da"));
-    expect(r).toEqual([b("Dạ anh Hùng, máy để bàn bên em tháng này có giá như sau ạ:"), b("• CTS10: 1đ"), b("• 𝐂𝐓𝐒𝟐𝟎: 2đ"), b("• CTD50: 3đ"), b("Anh quan tâm phân khúc nào ạ?")]);
+    expect(r).toEqual([b("Dạ anh Hùng, máy để bàn bên em tháng này có giá như sau ạ:\n• CTS10: 1đ\n• 𝐂𝐓𝐒𝟐𝟎: 2đ\n• CTD50: 3đ"), b("Anh quan tâm phân khúc nào ạ?")]);
   });
-  it("dòng không phải mã máy (quà, tính năng) hay chỉ một máy → giữ một tin", () => {
-    expect(dungTinGui("Quà gồm:\n• 02 bình gas\n• 01 lõi NF", o("da"))).toHaveLength(1);
-    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ", o("da"))).toHaveLength(1);
-    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ\n• Lắp miễn phí", o("da"))).toHaveLength(1);
+  it("đoạn văn dài không tách theo câu", () => {
+    const cau = "Máy dùng màng RO lọc sạch vi khuẩn, kim loại nặng và tạp chất trong nước máy, nước giếng khoan ạ.";
+    expect(dungTinGui([cau, cau, cau, cau].join(" "), o("da"))).toHaveLength(1);
   });
 });
 
-describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh Dũng 2026-12-03: ~300, quá được nếu cần đủ nghĩa)", () => {
+describe("dungTinGui: cụm bullet và đoạn dài giữ nguyên một đoạn", () => {
   const bul = (i: number) => `• Bộ ${i}: 179.950.000 đ + quà tặng trị giá 27.850.000 đ, phù hợp căn hộ chung cư hoặc gia đình ít người.`;
   it("dưới ~300 ký tự: câu dẫn + bullet chung một tin", () => {
     const r = dungTinGui(`Dạ, hiện bên em có 2 bộ lọc tổng ạ:\n${bul(1)}\n${bul(2)}`, o("gioi_thieu"));
@@ -171,17 +169,26 @@ describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh 
   it("bullet ngắn vẫn chung một tin", () => {
     expect(dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("da"))).toHaveLength(1);
   });
-  it("đoạn văn dài tách theo câu, không cắt giữa câu", () => {
-    const cau = "Máy dùng màng RO lọc sạch vi khuẩn, kim loại nặng và tạp chất trong nước máy, nước giếng khoan ạ.";
-    const r = dungTinGui([cau, cau, cau, cau].join(" "), o("da"));
-    expect(r.length).toBeGreaterThan(1);
-    expect(r.every((t) => /ạ\.\u2063$/.test(t))).toBe(true);
-    expect(r.join(" ").match(/màng RO/g)).toHaveLength(4);
-  });
   it("câu ngắn cuối đi liền câu trước dù quá trần (đủ nghĩa)", () => {
     const dai = "Máy lọc tổng xử lý toàn bộ nước sinh hoạt cho cả nhà: tắm, giặt, nấu ăn đều dùng nước đã lọc, bảo vệ da tóc và thiết bị điện như máy giặt, bình nóng lạnh khỏi cặn vôi ạ.";
     const r = dungTinGui(`${dai} ${dai} Anh cần thêm gì cứ nhắn em ạ.`, o("da"));
     expect(r.at(-1)).toMatch(/cứ nhắn em ạ\.\u2063$/);
     expect(r.at(-1)!.length).toBeGreaterThan(100);
+  });
+});
+
+describe("chiaNhom (anh Dũng 2026-12-11): [câu chào] · [nội dung chính] · [câu chốt]", () => {
+  const T = (...x: string[]) => x.map((c) => `${c}\u2063`);
+  it("chào riêng; câu hỏi / lời mời SĐT cuối là câu chốt", () => {
+    const tin = T("Chào anh!", "Dạ CTS20 giá 1đ ạ.", "• CTS10: 1đ\n• CTS20: 2đ", "Anh để lại SĐT giúp em ạ.", "Mức giá này hợp không ạ?");
+    expect(chiaNhom(tin, "chao")).toEqual({ chao: tin.slice(0, 1), chinh: tin.slice(1, 3), chot: tin.slice(3) });
+  });
+  it("lượt 'Dạ': không có câu chào; nội dung luôn giữ ít nhất một đoạn dù là câu hỏi", () => {
+    const tin = T("Dạ anh cho em hỏi nhà mình mấy người ạ?");
+    expect(chiaNhom(tin, "da")).toEqual({ chao: [], chinh: tin, chot: [] });
+  });
+  it("đoạn có danh sách '• ' không bị coi là câu chốt", () => {
+    const tin = T("Chào anh!", "Dạ em gửi ạ.", "Giá các bộ, anh xem có hợp không ạ?\n• A: 1đ");
+    expect(chiaNhom(tin, "gioi_thieu").chot).toEqual([]);
   });
 });

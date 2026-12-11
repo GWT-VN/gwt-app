@@ -4,7 +4,7 @@ import { chanSauSoan, chanTruocSoan, laCauMauLocTong, laTuVanLocTong, THE_LOC_TO
 import { trongGioBot, type CauHinh } from "./cau-hinh.ts";
 import { anPii, coSdt } from "./an-pii.ts";
 import type { PancakeClient, TinPancake } from "./doc.ts";
-import { dungTinGui, kieuMo } from "./dung-tin.ts";
+import { chiaNhom, dungTinGui, kieuMo } from "./dung-tin.ts";
 import type { DongHoiThoai, KhoPancake } from "./kho.ts";
 import { anhCua, dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiThoai, tinKhachDangCho, TOI_DA_ANH, TRAN_DUNG_SO } from "./loc.ts";
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
@@ -12,7 +12,7 @@ import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.t
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 import { daGuiThe, THE_TRA_LOI, theKem } from "./the-tra-loi.ts";
 import { NGUON as LINK_PANCAKE } from "./tai-anh.ts";
-import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
+import { CHO_GIUA_TIN_MS, dungMucGuiThe, gopChu, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
 export interface KetQua {
@@ -332,11 +332,13 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && xinSo, ...(cuoi === undefined ? {} : { cuoi }) });
       if (!tinGui.length) return chuyen("rong");
       const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
-      const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là tin riêng (2026-12-03) → thẻ đứng sau tin câu dẫn
+      // [câu chào] · [nội dung chính: câu dẫn + thẻ (chữ, ảnh) + phần bot viết] · [câu chốt] — mỗi nhóm gom một tin (anh Dũng 11/12).
+      const nhom = chiaNhom(tinGui, kieu);
       // Thẻ kèm như NV (CTS20KM → CTS20playlist), chỉ khi hội thoại chưa có.
       const kem = the ? theKem(the.ten, tin.map((t) => t.message ?? "")) : null;
       const theMuc = the ? [...dungMucGuiThe(the.ten, the.tin), ...(kem ? dungMucGuiThe(kem, [1]) : [])] : [];
-      const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...theMuc, ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
+      const chinh = the ? [...nhom.chinh.slice(0, 1).map(chu), ...theMuc, ...nhom.chinh.slice(1).map(chu)] : nhom.chinh.map(chu);
+      const muc: MucGui[] = [...nhom.chao.map(chu), ...gopChu(chinh), ...gopChu(nhom.chot.map(chu))];
       if (!mau && muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 

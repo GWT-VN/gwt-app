@@ -27,9 +27,13 @@ export interface CongCuTra {
 const CAU_NHOM: Record<NhomGia, string> = { de_ban: "máy để bàn", am_tu: "âm tủ", loc_tong: "lọc tổng", tat_ca: "" };
 // anh Dũng 2026-12-03: báo giá lọc tổng phải nói bộ nào hợp nhà nào (cùng ý chữ thẻ sosanhwh2).
 // chị Trang 2026-12-08 (tag «Chị Trang»): mỗi cỡ đưa 2 phương án — bản thường và bản ECO rẻ hơn; cỡ theo loại nhà, số phòng tắm, số người.
-export const PHU_HOP_LOC_TONG = "PHÙ HỢP (ghi kèm mỗi bộ khi báo giá lọc tổng):\n"
-  + "• WH15A, WH15A ECO: căn hộ chung cư hoặc gia đình ít người.\n"
-  + "• WH30A, WH30A ECO: nhà biệt thự, nhà đất từ 3 phòng tắm trở lên và trên 4 người.\n"
+// chị Trang 2026-12-11: luật chọn cỡ mới (thay "nhà đất từ 3 phòng tắm và trên 4 người"); nhà mặt đất đúng 4 người → 15A (anh Dũng hỏi lại).
+export const PHU_HOP_LOC_TONG = "CHỌN CỠ (ghi kèm mỗi bộ khi báo giá lọc tổng; áp cho cả bản thường và bản ECO):\n"
+  + "• Nhà mặt đất (nhà phố, nhà đất, biệt thự): từ 4 người trở xuống → WH15A, WH15A ECO; từ 5 người trở lên → WH30A, WH30A ECO. "
+  + "Khách nói khoảng (vd 4–5 người) → lấy số lớn (không giải thích cách chọn này với khách).\n"
+  + "• Chung cư: 2 phòng vệ sinh trở xuống → WH15A, WH15A ECO; từ 3 phòng vệ sinh → báo khách nên dùng WH30A, WH30A ECO nếu nhiều người, "
+  + "còn ít người hoặc không dùng cả 3 phòng vệ sinh cùng lúc thì WH15A, WH15A ECO.\n"
+  + "Luôn giới thiệu kèm bản ECO, không chỉ bản thường.\n"
   + "Mỗi cỡ có 2 bản: bản thường xử lý cặn canxi/magie và thêm clo dư, mùi/màu lạ, chất hữu cơ, kim loại nặng; "
   + "bản ECO chi phí thấp hơn, tập trung xử lý cặn canxi/magie, hỗ trợ xử lý clo dư và cặn.";
 

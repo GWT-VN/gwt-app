@@ -45,7 +45,8 @@ export const THE_TRA_LOI: readonly TheTraLoi[] = [
   // anh Dũng chốt 2026-12-03: khách xin tư vấn lọc tổng thì gửi thẻ này rồi mới xin SĐT (NV dùng nhiều nhất với quảng cáo lọc tổng:
   // 673 lượt / 90 ngày). Chữ thẻ làm tròn giá ("250 triệu") → bot gửi chuBot không số; giá niêm yết đúng số nằm trong 4 ảnh.
   { ten: "sosanhwh2", khi: "GỬI khi khách hỏi lọc tổng chung chung (tư vấn lọc tổng, lọc nước gia đình / cả nhà, có những bộ nào, giá các bộ) mà chưa nêu bộ cụ thể. KHÔNG khi khách đã nêu một bộ (→ whproductinfo) hay đã nhận thẻ này trong hội thoại",
-    chuBot: "Đây là 4 giải pháp lọc tổng GE bên em ạ. Nhà biệt thự hoặc nhiều người thì phù hợp nhất dòng WH30A hoặc WH30A ECO; căn hộ chung cư hoặc ít người thì phù hợp nhất dòng WH15A hoặc WH15A ECO ạ." },
+    // chị Trang 2026-12-11: cỡ theo số người (nhà mặt đất) / số phòng vệ sinh (chung cư) — cùng luật PHU_HOP_LOC_TONG.
+    chuBot: "Đây là 4 giải pháp lọc tổng GE bên em ạ. Nhà mặt đất từ 5 người trở lên, hoặc chung cư từ 3 phòng vệ sinh và nhiều người, thì phù hợp dòng WH30A hoặc WH30A ECO; nhà mặt đất từ 4 người trở xuống, hoặc chung cư 2 phòng vệ sinh, thì phù hợp dòng WH15A hoặc WH15A ECO ạ." },
   { ten: "whproductinfo", khi: "GỬI khi khách hỏi thông tin / giá trọn gói MỘT bộ lọc tổng, hoặc chọn một bộ sau thẻ sosanhwh2: tin 1 WH30A, tin 2 WH30A ECO, tin 3 WH15A, tin 4 WH15A ECO" },
   { ten: "hinhlapdat", khi: "GỬI khi khách lọc tổng xin hình ảnh / kích thước lắp đặt: tin 1 WH30A, tin 2 WH15A, tin 3 WH15A ECO, tin 4 WH30A ECO, tin 5 lắp ngoài trời không tủ che" },
   // Học từ chị Trang 2026-12-08 (hội thoại tag «Chị Trang»): khách lọc tổng muốn tìm hiểu thêm → NV gửi catalogue, playlist; hỏi chi phí duy trì → baotri.

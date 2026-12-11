@@ -88,9 +88,10 @@ describe("chayMotLuot", () => {
     const t = dung({ tra, guiAnh });
     await t.chay();
     const chuDaGui = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]);
-    expect(chuDaGui[0]).toMatch(/trợ lý ảo/); // câu giới thiệu là tin riêng (2026-12-03)
-    expect(chuDaGui[1]).toMatch(/Em gửi (anh\/chị|anh|chị) thông tin ạ\./); // có xưng hô (2026-12-03)
-    expect(chuDaGui[2]).toContain("GN610");
+    // 2026-12-11: câu chào riêng · câu dẫn + chữ thẻ MỘT tin · tin ảnh
+    expect(chuDaGui).toHaveLength(2);
+    expect(chuDaGui[0]).toMatch(/trợ lý ảo/);
+    expect(chuDaGui[1]).toMatch(/^Em gửi (anh\/chị|anh|chị) thông tin ạ\.[\s\S]*GN610/);
     expect(guiAnh.taiLenAnh).toHaveBeenCalledTimes(6);
     expect(guiAnh.guiAnh).toHaveBeenCalledWith("c1", ["c1", "c1", "c1", "c1", "c1", "c1"]);
     expect(JSON.stringify(t.bao.daGui.mock.calls[0])).toContain("🖼 6 ảnh — thẻ GN610product tin 1");
@@ -262,8 +263,8 @@ describe("chayMotLuot", () => {
     const r = await t.chay();
     expect(r).toMatchObject({ viec: "xong", gui: 1, thu: 0, chuyen: 0 });
     expect(r.chiTiet).toMatchObject([{ cid: "c1", loai: "gui", khach: "CTS20 giá bao nhiêu?" }]);
-    expect(r.chiTiet![0].tin!.length).toBeGreaterThanOrEqual(2);
-    expect(t.gui.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(r.chiTiet![0].tin).toHaveLength(2); // câu chào · nội dung (2 đoạn gom một tin) — anh Dũng 2026-12-11
+    expect(t.gui).toHaveBeenCalledTimes(2);
     for (const c of t.gui.mock.calls) expect((c as unknown as string[])[1]).toMatch(/⁣$/);
     expect(t.bao.daGui).toHaveBeenCalledTimes(1);
     expect(ghi).toHaveBeenCalledTimes(1);
@@ -355,11 +356,12 @@ describe("chayMotLuot", () => {
 
   it("gửi đứt giữa chừng: log ghi tin đã tới khách + phần chưa gửi (2026-12-08)", async () => {
     let n = 0;
-    const t = dung({ gui: async () => { n += 1; if (n > 2) throw new Error("GUI_KHACH_MANG"); return "id"; } });
+    const tra = { ...TRA, traLoi: `${"Máy CTS20 lọc RO. ".repeat(105)}\n\nBảo hành 12 tháng.` }; // quá trần tin → 2 tin
+    const t = dung({ tra, gui: async () => { n += 1; if (n > 1) throw new Error("GUI_KHACH_MANG"); return "id"; } });
     const r = await t.chay();
     const ct = r.chiTiet![0];
     expect(ct).toMatchObject({ loai: "gui", loi: "GUI_KHACH_MANG" });
-    expect(ct.tin).toHaveLength(2);
+    expect(ct.tin).toHaveLength(1);
     expect(ct.chuaGui!.length).toBeGreaterThan(0);
     expect(ct.chuaGui!.join("\n")).toContain("Bảo hành 12 tháng");
   });
@@ -367,6 +369,7 @@ describe("chayMotLuot", () => {
   it("NV vào giữa chuỗi tin bot → bot dừng, không báo lỗi (đo 2026-12-08 18:55: gửi xen kẽ với NV)", async () => {
     let daGui = 0;
     const t = dung({
+      tra: { ...TRA, traLoi: `${"Máy CTS20 lọc RO. ".repeat(105)}\n\nBảo hành 12 tháng.` }, // quá trần tin → 2 tin
       gui: async () => { daGui += 1; return "id"; },
       tinLanGet: () => (daGui >= 1 ? [tinNv(lui(1)), tinKhach(lui(180))] : [tinKhach(lui(180))]),
     });
