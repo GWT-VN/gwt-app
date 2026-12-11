@@ -10,7 +10,7 @@ import { anhCua, dangCho, ganAnhBot, laKhach, laNhanVien, laTinBot, lichSuHoiTho
 import type { Gioi, PhanLoai } from "./phan-loai.ts";
 import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
-import { theKem } from "./the-tra-loi.ts";
+import { daGuiThe, theKem } from "./the-tra-loi.ts";
 import { NGUON as LINK_PANCAKE } from "./tai-anh.ts";
 import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
@@ -257,7 +257,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       });
       const qc = await quangCaoCua(tin, Date.parse(kh.luc));
       tag = goiYTag({ maMay: d.maMay, tinKhach: kh.text, quangCao: qc });
-      const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }); // tư vấn lọc tổng: xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp"
+      // Tư vấn lọc tổng: thẻ 4 bộ + xin SĐT + báo NV, kể cả khi bộ phân loại ghi "gấp" — CHỈ lần đầu. Thẻ đã gửi → bot soạn theo câu
+      // khách, không gửi lại (anh Dũng 11/12, tag «AI Trả lời sai»: bot gửi y hệt thẻ 3 lần trong 25 phút).
+      const tvlt = laTuVanLocTong({ nhom: d.nhom, tinKhach: kh.text, quangCao: qc }) && !daGuiThe(THE_LOC_TONG, tin.map((t) => t.message ?? ""));
       if (chanTruoc && !(tvlt && chanTruoc === "gap")) { if (mau) { await ghiXong(); return "khac"; } return chuyen(chanTruoc); } // NV đã lo: không báo chuyển
 
       // Sổ chỉ dùng nếu lần khách nhắn trước (dòng DB cũ, hoặc tin khách liền trước trong hội thoại) ≤ 7 ngày.

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CauHinh } from "./cau-hinh.ts";
 import type { HoiThoaiPancake, TinPancake } from "./doc.ts";
 import type { DongHoiThoai, DongLuu, KhoPancake } from "./kho.ts";
+import { DAU_BOT } from "./loc.ts";
 import { chayMotLuot } from "./luot.ts";
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 
@@ -139,6 +140,19 @@ describe("chayMotLuot", () => {
     expect(chuK).toContain("bản vẽ điện nước");
     expect(chuK).not.toContain("số điện thoại");
     expect(k.bao.chuyenNguoi).toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("khách đã để số") }));
+  });
+
+  it("lọc tổng: thẻ 4 bộ ĐÃ gửi trong hội thoại → không gửi lại, không báo NV kiểu thẻ; bot soạn theo câu khách (NV Bella GWT 11/12, tag «AI Trả lời sai»)", async () => {
+    const hoi = (luc: string): TinPancake => ({ ...tinKhach(luc), message: "Cho mình xin thông tin chi tiết về 4 giải pháp lọc tổng này nhé.", original_message: "Cho mình xin thông tin chi tiết về 4 giải pháp lọc tổng này nhé." });
+    const daGui: TinPancake = { ...tinNv(lui(900)), message: `Đây là 4 giải pháp lọc tổng GE bên em ạ. Nhà biệt thự hoặc nhiều người thì phù hợp nhất dòng WH30A hoặc WH30A ECO ạ.${DAU_BOT}`, original_message: undefined };
+    const ga = { taiAnh: vi.fn(async () => null), taiLenAnh: vi.fn(async () => "c1"), guiAnh: vi.fn(async () => "m-anh") };
+    const t = dung({ tinLanGet: () => [hoi(lui(180)), daGui], nhom: "tu_van", pl: { maMay: null }, guiAnh: ga });
+    await t.chay();
+    expect(t.soan).toHaveBeenCalledTimes(1);
+    const chu = (t.gui.mock.calls as unknown as [string, string][]).map((c) => c[1]).join("\n");
+    expect(chu).not.toContain("4 giải pháp lọc tổng GE bên em");
+    expect(ga.guiAnh).not.toHaveBeenCalled();
+    expect(t.bao.chuyenNguoi).not.toHaveBeenCalledWith(expect.objectContaining({ lyDo: expect.stringContaining("thẻ 4 bộ") }));
   });
 
   it("khách bấm quảng cáo → soạn nhận quangCao kèm tên + chiến dịch (tra 1 lần); không có ad_click → không có", async () => {

@@ -71,6 +71,12 @@ export function theKem(ten: string, tinHoiThoai: readonly string[]): string | nu
   return tinHoiThoai.some((m) => m.includes(dau)) ? null : kem;
 }
 
+/** Thẻ đã có trong hội thoại: tin đầu của thẻ (chữ bot gửi hoặc chữ gốc NV gửi bằng trả lời nhanh) — so 40 chữ đầu. */
+export function daGuiThe(ten: string, tinHoiThoai: readonly string[]): boolean {
+  const dau = [theCua(ten)?.chuBot, NOI_DUNG_THE[ten]?.[0]?.chu].filter((c): c is string => Boolean(c)).map((c) => c.slice(0, 40));
+  return tinHoiThoai.some((m) => dau.some((d) => m.includes(d)));
+}
+
 const LY_DO_STK = "có số tài khoản ngân hàng";
 /** Tin có số tài khoản ngân hàng (số tài khoản / STK / số TK, cả chữ kiểu 𝐒𝐓𝐊 — NFKC): bot không bao giờ gửi. */
 export const coSoTaiKhoan = (chu: string): boolean =>
