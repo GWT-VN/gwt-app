@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils'
  *
  * - Viền = box-shadow inset 1px (không border → không đổi kích thước hộp), viết bằng thuộc tính tuỳ biến box-shadow,
  *   không dùng utility shadow của Tailwind: nó ghép 5 lớp bóng → computed khác artifact (cùng cách Button outline).
- * - Màu đổi theo theme qua biến cục bộ: `--ctl-hover` alpha-25 (tối alpha-30), `--ctl-invalid` red-500 (tối red-600).
+ * - Màu đổi theo theme qua biến cục bộ: `--ctl-invalid` red-500 (tối red-600). Rê / focus = màu chữ chính 1,5 / 2px (CEO 01/12,
+ *   Airbnb DLS); `--ctl-hover` (alpha-25 / tối alpha-30) còn khai cho chỗ khác dùng lại.
  * - Thứ tự ưu tiên (thứ tự biến thể Tailwind 4: hover < focus-visible < enabled/disabled < aria-*): tắt > lỗi > focus
  *   > hover > thường. Lỗi gắn `enabled:` → không tranh với tắt (hai trạng thái loại trừ nhau). Cùng thứ tự ở cả hai
  *   theme — artifact bản 38 đã sửa theo (trước đó rule hover tối của bundle.css thắng tắt/focus).
@@ -22,7 +23,7 @@ const vienTheoTheme = [
 
 /**
  * Phần tử TỰ mang viền (input, textarea, nút trigger của Select/DatePicker). `.ui-input`: rộng 100%, cao
- * --control-size-md 32, padding 0 --control-gutter-md 12, bo --radius-md 8, chữ 14/20 color-text, nền trong suốt.
+ * --control-size-md 32, padding 0 --control-gutter-md 12, bo --radius-md 8 (CEO 03/12 thử 12 rồi chốt lại "đổi lại radius ô nhập thành 8px hết"), chữ 14/20 color-text, nền trong suốt.
  * Hover viền alpha-25 (tối 30) · focus-visible alpha-50, không quầng · aria-invalid red-500 (tối 600) · disabled nền
  * color-background-disabled + viền color-border-disabled + chữ color-text-disabled + not-allowed · placeholder
  * color-text-tertiary. Chữ ghim 400 (bundle gõ `font: 400 14px/20px`) — Select trigger tự đè 500 ở chỗ của nó.
@@ -36,8 +37,9 @@ export const controlOutline = [
   'transition-[box-shadow,background-color,color] duration-150 ease-[ease]',
   ...vienTheoTheme,
   '[box-shadow:inset_0_0_0_1px_var(--input)]',
-  'hover:[box-shadow:inset_0_0_0_1px_var(--ctl-hover)]',
-  'focus-visible:[box-shadow:inset_0_0_0_1px_var(--alpha-50)]',
+  // CEO 01/12 (học Airbnb DLS: thường 1px #DDD, rê 1,5px #222, focus 2px #222): rê / focus đổi sang MÀU CHỮ CHÍNH, dày hơn.
+  'hover:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
+  'focus-visible:[box-shadow:inset_0_0_0_2px_var(--foreground)]',
   'enabled:aria-invalid:[box-shadow:inset_0_0_0_1px_var(--ctl-invalid)]',
   'disabled:cursor-not-allowed disabled:bg-(--color-background-disabled) disabled:text-(--color-text-disabled)',
   'disabled:[box-shadow:inset_0_0_0_1px_var(--color-border-disabled)]',
@@ -62,8 +64,8 @@ export const controlOutlineWithin = [
   // Hover chỉ áp cho khung ở trạng thái THƯỜNG — loại hẳn focus, lỗi, tắt bằng not-* thay vì trông vào thứ tự/đặc hiệu:
   // Tailwind 4 xếp focus-within TRƯỚC hover, và mỗi lớp :not() cộng đặc hiệu nên hover sẽ thắng has tắt (0,3,0 > 0,2,0).
   // Đo ở so khớp InputAffix 20/11 (lần đo đầu của biến này): bản cũ chỉ có not-focus-within → khung TẮT vẫn đậm viền khi rê.
-  'hover:not-focus-within:not-has-[>:is(input,textarea):disabled]:not-has-[>:is(input,textarea)[aria-invalid=true]]:[box-shadow:inset_0_0_0_1px_var(--ctl-hover)]',
-  'focus-within:[box-shadow:inset_0_0_0_1px_var(--alpha-50)]',
+  'hover:not-focus-within:not-has-[>:is(input,textarea):disabled]:not-has-[>:is(input,textarea)[aria-invalid=true]]:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]',
+  'focus-within:[box-shadow:inset_0_0_0_2px_var(--foreground)]',
   'has-[>:is(input,textarea)[aria-invalid=true]:enabled]:[box-shadow:inset_0_0_0_1px_var(--ctl-invalid)]',
   'has-[>:is(input,textarea):disabled]:cursor-not-allowed has-[>:is(input,textarea):disabled]:bg-(--color-background-disabled)',
   'has-[>:is(input,textarea):disabled]:[box-shadow:inset_0_0_0_1px_var(--color-border-disabled)]',

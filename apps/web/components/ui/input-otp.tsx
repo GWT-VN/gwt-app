@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
  * (`controlOutline`): 32×32, viền inset 1px `--input`, chữ 14/20 500 tabular-nums; ô đang gõ viền alpha-50 (focus của
  * ô nhập, không quầng); lỗi (`aria-invalid` trên InputOTPSlot) viền red-500 (tối 600). Tắt: mờ 50% như shadcn.
  * - Ô liền nhau trong InputOTPGroup chồng mép 1px (−ml-px) thay cho viền ba cạnh của shadcn — viền inset vẫn một nét,
- *   ô đang gõ nổi lên trên (z-10) nên cả bốn cạnh đổi màu. Bo radius-md 8 ở ô đầu / cuối nhóm.
+ *   ô đang gõ nổi lên trên (z-10) nên cả bốn cạnh đổi màu. Bo radius-md 8 (= ô nhập, CEO 03/12) ở ô đầu / cuối nhóm.
  * - Tên: `aria-label` (hoặc `FieldLabel htmlFor` + `id`) đặt lên InputOTP — đi thẳng vào `<input>` thật.
  * - Con trỏ giả nhấp nháy `animate-caret-blink` như shadcn (keyframes ở `ds/chuyen-dong.css`); tắt khi prefers-reduced-motion.
  */

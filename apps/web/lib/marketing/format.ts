@@ -17,6 +17,13 @@ export const PLATFORM_LABEL: Record<string, string> = {
 export const platformLabel = (p: string | null | undefined) =>
   (p && PLATFORM_LABEL[p.toLowerCase()]) || p || "—";
 
+/**
+ * Bản cho Ô BẢNG: trống = rỗng (null), không "—" (luật ô bảng chốt ở Ticket/KH). `fmt`/`platformLabel` giữ "—" cho chỗ
+ * KPI / thẻ chỉ số / tag ở trang chi tiết — ở đó ô số trống vẫn cần một dấu để không vỡ lưới.
+ */
+export const fmtO = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? null : fmt(n));
+export const platformO = (p: string | null | undefined) => (p ? platformLabel(p) : null);
+
 /** Chuẩn hoá tuyến 5A về A1–A5; giá trị lạ trả null để không vỡ badge màu. */
 export function cat5a(v: string | null | undefined): string | null {
   const m = (v ?? "").toUpperCase().match(/A[1-5]/);

@@ -347,3 +347,56 @@ test('thang z (ds/NGUON.md): overlay + khung AlertDialog (nền của ConfirmDia
   expect(hop.className).toMatch(/(^| )z-70( |$)/)
   expect(document.querySelector('[data-slot="alert-dialog-overlay"]')!.className).toMatch(/(^| )z-70( |$)/)
 })
+
+test('goDeXacNhan: ô "Gõ … để xác nhận" nhận focus; nút xác nhận disabled tới khi gõ khớp (bỏ khoảng trắng hai đầu)', async () => {
+  const onXacNhan = vi.fn()
+  const { user } = await mo({ pha: true, goDeXacNhan: 'KH-00231', onXacNhan })
+  const o = screen.getByRole('textbox', { name: 'Gõ KH-00231 để xác nhận' })
+  await waitFor(() => expect(document.activeElement).toBe(o))
+  const xn = screen.getByRole('button', { name: 'Xoá phiếu' }) as HTMLButtonElement
+  expect(xn.disabled).toBe(true)
+  await user.type(o, 'KH-0023')
+  expect(xn.disabled).toBe(true)
+  await user.type(o, '1  ')
+  expect(xn.disabled).toBe(false)
+  await user.click(xn)
+  expect(onXacNhan).toHaveBeenCalledTimes(1)
+})
+
+test('goDeXacNhan: sai hoa/thường bị chặn (mặc định phân biệt); phanBietHoa=false thì cho qua', async () => {
+  const { user, unmount } = await mo({ goDeXacNhan: 'KH-00231' })
+  await user.type(screen.getByRole('textbox', { name: /để xác nhận/ }), 'kh-00231')
+  expect((screen.getByRole('button', { name: 'Xoá phiếu' }) as HTMLButtonElement).disabled).toBe(true)
+  unmount()
+  const b = await mo({ goDeXacNhan: 'KH-00231', phanBietHoa: false })
+  await b.user.type(screen.getByRole('textbox', { name: /để xác nhận/ }), 'kh-00231')
+  expect((screen.getByRole('button', { name: 'Xoá phiếu' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('goDeXacNhan: Enter chỉ bấm xác nhận khi đã khớp', async () => {
+  const onXacNhan = vi.fn()
+  const { user } = await mo({ goDeXacNhan: 'KH-00231', onXacNhan })
+  const o = screen.getByRole('textbox', { name: /để xác nhận/ })
+  await user.type(o, 'KH-002{Enter}')
+  expect(onXacNhan).not.toHaveBeenCalled()
+  await user.type(o, '31{Enter}')
+  expect(onXacNhan).toHaveBeenCalledTimes(1)
+})
+
+test('goDeXacNhan: đóng rồi mở lại → ô trống, nút xác nhận khoá lại', async () => {
+  const { user } = await mo({ goDeXacNhan: 'KH-00231' })
+  await user.type(screen.getByRole('textbox', { name: /để xác nhận/ }), 'KH-00231')
+  await user.click(screen.getByRole('button', { name: 'Huỷ' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await user.click(moNut())
+  await screen.findByRole('alertdialog')
+  expect((screen.getByRole('textbox', { name: /để xác nhận/ }) as HTMLInputElement).value).toBe('')
+  expect((screen.getByRole('button', { name: 'Xoá phiếu' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('goDeXacNhan: tên lưu dạng NFD (Mac/Sheet) vẫn khớp chữ gõ NFC', async () => {
+  const ten = 'Nguyễn Thị Ánh'
+  const { user } = await mo({ goDeXacNhan: ten.normalize('NFD') })
+  await user.type(screen.getByRole('textbox', { name: /để xác nhận/ }), ten.normalize('NFC'))
+  expect((screen.getByRole('button', { name: 'Xoá phiếu' }) as HTMLButtonElement).disabled).toBe(false)
+})

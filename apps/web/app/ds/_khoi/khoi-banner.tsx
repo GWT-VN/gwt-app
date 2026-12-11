@@ -27,6 +27,13 @@ const HET_PHIEN = (
   </Banner>
 )
 
+/** Cỡ sm (chỉ ở /ds — preview artifact chưa có, chờ đồng bộ): trong hộp thoại / ngăn kéo / Xem nhanh — cao 32, chữ 12/18. */
+const GON = (
+  <Banner size="sm" color="warning" hanhDong={<Button variant="outline" size="xs">Xem máy</Button>}>
+    Máy này còn <b>1 ticket đang mở</b> — kiểm tra trước khi tạo mới.
+  </Banner>
+)
+
 /** Bản mới: ✕ ẩn dải (focus sang phần tử kế tiếp). `hienLai` → nút "Hiện lại" cho người xem /ds thử lần nữa. */
 function BanMoi({ hienLai = false }: { hienLai?: boolean }) {
   const [hien, setHien] = useState(true)
@@ -85,6 +92,9 @@ export function KhoiBannerHang() {
       </BienThe>
       <BienThe ten="Lỗi" moTa="Đỏ, trình đọc màn hình đọc ngay (khẩn). Vd phiên đăng nhập sắp hết hạn.">
         {HET_PHIEN}
+      </BienThe>
+      <BienThe ten="Cỡ nhỏ" moTa={'size="sm": trong hộp thoại, ngăn kéo, Xem nhanh — đệm và chữ gọn hơn.'}>
+        {GON}
       </BienThe>
     </KhoiHang>
   )

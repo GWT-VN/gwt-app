@@ -1,20 +1,25 @@
 'use client'
 
+import { Check } from '@phosphor-icons/react/ssr'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge, BadgeDot } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/input'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { datTrangThaiLichKT, ghiKetQuaBaoTri, type KetQuaDo, type LichKyThuatRow, type LoaiMay } from '@/app/actions'
 import { NHAN_LOAI_VIEC } from '@/lib/danhSach'
 import { docBoSo } from '@/lib/so'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { MAU_TT_LICH, NHAN_TT_LICH } from '@/app/ky-thuat/lich/truong-lich-kt'
 import { AnhViec } from '@/components/AnhViec'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 
-const MAU_TT: Record<string, string> = {
-  hen: 'bg-sky-100 text-sky-800', xong: 'bg-emerald-100 text-emerald-800', huy: 'bg-slate-100 text-slate-500 line-through',
-}
-const NHAN_TT: Record<string, string> = { hen: 'Đã hẹn', xong: 'Xong', huy: 'Huỷ' }
 
 // Các cột số của KetQuaDo (trước/sau lọc) — tách riêng để index động không bị suy về never.
 type SoField = 'tds_truoc' | 'tds_sau' | 'ph_truoc' | 'ph_sau' | 'do_cung_truoc' | 'do_cung_sau' | 'clo_truoc' | 'clo_sau'
@@ -93,40 +98,39 @@ function DoNuocViec({
 
   if (!mo) {
     return (
-      <button onClick={() => setMo(true)} className="text-xs text-sky-600 underline">
+      <Button onClick={() => setMo(true)} variant="ghost" size="sm">
         + Ghi kết quả đo{mmloai ? ` (${mmloai})` : ''}
-      </button>
+      </Button>
     )
   }
 
-  const oNum = 'w-20 rounded border px-1.5 py-0.5 text-xs'
   return (
-    <div className="bg-white rounded-lg border p-2.5 space-y-1.5 text-xs">
-      <label className="flex items-center gap-2 text-slate-600">Ngày làm thực tế
-        <input type="date" max={HOM_NAY()} value={ngay} onChange={(e) => setNgay(e.target.value)} className="rounded border px-2 py-1" />
+    <div className="space-y-1.5 rounded-(--radius-lg) border border-(--border) bg-(--card) p-2.5 text-xs">
+      <label className="flex items-center gap-2 text-muted-foreground">Ngày làm thực tế
+        <Input type="date" max={HOM_NAY()} value={ngay} onChange={(e) => setNgay(e.target.value)} className="w-40" />
       </label>
       <div className="grid grid-cols-[auto_1fr_1fr] gap-x-2 gap-y-1 items-center">
         <span />
-        <span className="text-slate-400 text-[10px]">trước lọc (đầu vào)</span>
-        <span className="text-slate-400 text-[10px]">sau lọc (máy này)</span>
+        <span className="text-muted-foreground text-[10px]">trước lọc (đầu vào)</span>
+        <span className="text-muted-foreground text-[10px]">sau lọc (máy này)</span>
         {ct.map((c) => (
           <div key={c.key} className="contents">
-            <span className="text-slate-600">{c.nhan}</span>
-            <input inputMode="decimal" value={truoc[c.t] ?? ''} placeholder="chung điểm"
-              onChange={(e) => setTruoc((cur) => ({ ...cur, [c.t]: e.target.value }))} className={oNum} />
-            <input inputMode="decimal" value={sau[c.s] ?? ''} placeholder="sau"
-              onChange={(e) => setSau((cur) => ({ ...cur, [c.s]: e.target.value }))} className={oNum} />
+            <span className="text-muted-foreground">{c.nhan}</span>
+            <Input inputMode="decimal" value={truoc[c.t] ?? ''} placeholder="chung điểm" aria-label={`${c.nhan} trước lọc`}
+              onChange={(e) => setTruoc((cur) => ({ ...cur, [c.t]: e.target.value }))} />
+            <Input inputMode="decimal" value={sau[c.s] ?? ''} placeholder="sau" aria-label={`${c.nhan} sau lọc`}
+              onChange={(e) => setSau((cur) => ({ ...cur, [c.s]: e.target.value }))} />
           </div>
         ))}
       </div>
-      {mmloai === null && <p className="text-[10px] text-slate-400">Không rõ loại máy — hiện đủ 4 chỉ tiêu.</p>}
-      <p className="text-[10px] text-slate-400">Số lẻ gõ <code>7.9</code> hay <code>7,9</code> đều được.</p>
-      <input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú khác" className="w-full rounded border px-2 py-1" />
+      {mmloai === null && <p className="text-[10px] text-muted-foreground">Không rõ loại máy — hiện đủ 4 chỉ tiêu.</p>}
+      <p className="text-[10px] text-muted-foreground">Số lẻ gõ <code>7.9</code> hay <code>7,9</code> đều được.</p>
+      <Input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú khác" aria-label="Ghi chú khác" />
       <div className="flex items-center gap-2 pt-0.5">
-        <button onClick={luu} disabled={busy} className="rounded-lg bg-emerald-600 text-white px-3 py-1 font-medium disabled:opacity-50">{busy ? 'Đang lưu…' : 'Lưu kết quả'}</button>
-        <button onClick={() => setMo(false)} className="text-slate-500 underline">Đóng</button>
-        {msg && <span className="text-emerald-700">{msg}</span>}
-        {err && <span className="text-red-600">{err}</span>}
+        <Button onClick={luu} disabled={busy} size="sm">{busy ? 'Đang lưu…' : 'Lưu kết quả'}</Button>
+        <Button onClick={() => setMo(false)} variant="ghost" size="sm">Đóng</Button>
+        {msg && <span className="text-(--color-text-success)">{msg}</span>}
+        {err && <span className="text-destructive">{err}</span>}
       </div>
     </div>
   )
@@ -140,54 +144,56 @@ function TripCard({ r, busy, hoanThanh, moLai }: {
   const [truoc, setTruoc] = useState<SoMap>({})
 
   return (
-    <li className="bg-white rounded-xl border p-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {r.customer_id
-              ? <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium text-slate-900 underline">{r.ten_khach ?? 'khách'}</Link>
-              : <span className="font-medium text-slate-900">{r.ten_khach ?? '—'}</span>}
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${MAU_TT[r.trang_thai] ?? ''}`}>{NHAN_TT[r.trang_thai] ?? r.trang_thai}</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5">
-            {r.tinh && <span>{r.tinh}</span>}
-            {r.dia_chi && <span>{r.tinh ? ' · ' : ''}{r.dia_chi}</span>}
-            {!r.tinh && !r.dia_chi && <span className="text-slate-400">chưa có địa chỉ</span>}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-none">
-          {r.trang_thai !== 'xong'
-            ? <button disabled={busy === r.id} onClick={() => hoanThanh(r.id)} className="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-sm font-medium disabled:opacity-50">{busy === r.id ? '…' : '✓ Hoàn thành chuyến'}</button>
-            : <button disabled={busy === r.id} onClick={() => moLai(r.id)} className="text-xs text-sky-600 underline">mở lại</button>}
-        </div>
-      </div>
-
-      <ul className="mt-2.5 space-y-2">
-        {r.viec.map((v, i) => (
-          <li key={i} className="rounded-lg bg-slate-50 border px-3 py-2">
-            <div className="flex items-center gap-2 flex-wrap text-sm">
-              <span className={`px-1.5 py-0.5 rounded text-[11px] ${v.loai_viec === 'thu_tien' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'}`}>{NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec}</span>
-              {v.loai_viec === 'bao_tri' && v.mmloai && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">{v.mmloai === 'POU' ? 'Máy uống (POU)' : 'Lọc tổng (POE)'}</span>}
-              {v.mo_ta && <span className="text-slate-700">{v.mo_ta}</span>}
-              {v.so_tien ? <span className="text-amber-700 font-medium">{v.so_tien.toLocaleString('vi-VN')}đ</span> : null}
-              {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-xs text-sky-600 underline">máy {v.ref}</Link>}
-              {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-xs text-sky-600 underline">ticket {v.ref}</Link>}
+    <li>
+      <Card>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {r.customer_id
+                ? <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium text-foreground underline">{r.ten_khach ?? 'khách'}</Link>
+                : <span className="font-medium text-foreground">{r.ten_khach ?? 'Chuyến chưa gắn khách'}</span>}
+              <Badge variant="soft" color={MAU_TT_LICH[r.trang_thai] ?? 'secondary'}><BadgeDot />{NHAN_TT_LICH[r.trang_thai] ?? r.trang_thai}</Badge>
             </div>
-            {v.loai_viec === 'bao_tri' && v.ref && (
-              <div className="mt-1.5">
-                <DoNuocViec visitId={v.ref} mmloai={v.mmloai ?? null} truoc={truoc} setTruoc={setTruoc} doNuoc={v.do_nuoc} />
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {r.tinh && <span>{r.tinh}</span>}
+              {r.dia_chi && <span>{r.tinh ? ' · ' : ''}{r.dia_chi}</span>}
+              {!r.tinh && !r.dia_chi && <span className="text-muted-foreground">chưa có địa chỉ</span>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-none">
+            {r.trang_thai !== 'xong'
+              ? <Button disabled={busy === r.id} onClick={() => hoanThanh(r.id)} size="sm">{busy === r.id ? 'Đang cập nhật…' : <><Check aria-hidden="true" />Hoàn thành chuyến</>}</Button>
+              : <Button disabled={busy === r.id} onClick={() => moLai(r.id)} variant="ghost" size="sm">Mở lại</Button>}
+          </div>
+        </div>
+
+        <ul className="mt-2.5 space-y-2">
+          {r.viec.map((v, i) => (
+            <li key={i} className="rounded-(--radius-lg) border border-(--border) bg-muted px-3 py-2">
+              <div className="flex items-center gap-2 flex-wrap text-sm">
+                <Badge variant="soft" color={v.loai_viec === 'thu_tien' ? 'warning' : 'secondary'}>{NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec}</Badge>
+                {v.loai_viec === 'bao_tri' && v.mmloai && <Badge variant="outline">{v.mmloai === 'POU' ? 'Máy uống (POU)' : 'Lọc tổng (POE)'}</Badge>}
+                {v.mo_ta && <span className="text-foreground">{v.mo_ta}</span>}
+                {v.so_tien ? <span className="text-(--color-text-warning) font-medium">{v.so_tien.toLocaleString('vi-VN')}đ</span> : null}
+                {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">máy {v.ref}</Link>}
+                {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">ticket {v.ref}</Link>}
               </div>
-            )}
-          </li>
-        ))}
-        {r.viec.length === 0 && <li className="text-xs text-slate-400">Chuyến chưa gán việc cụ thể.</li>}
-      </ul>
+              {v.loai_viec === 'bao_tri' && v.ref && (
+                <div className="mt-1.5">
+                  <DoNuocViec visitId={v.ref} mmloai={v.mmloai ?? null} truoc={truoc} setTruoc={setTruoc} doNuoc={v.do_nuoc} />
+                </div>
+              )}
+            </li>
+          ))}
+          {r.viec.length === 0 && <li className="text-xs text-muted-foreground">Chuyến chưa gán việc cụ thể.</li>}
+        </ul>
 
-      <div className="mt-2.5">
-        <AnhViec chuyenId={r.id} />
-      </div>
+        <div className="mt-2.5">
+          <AnhViec chuyenId={r.id} />
+        </div>
 
-      {r.ghi_chu && <p className="text-[11px] text-slate-400 mt-2">Ghi chú: {r.ghi_chu}</p>}
+        {r.ghi_chu && <p className="text-[11px] text-muted-foreground mt-2">Ghi chú: {r.ghi_chu}</p>}
+      </Card>
     </li>
   )
 }
@@ -221,18 +227,18 @@ export function LichCuaToiKT({ rows }: { rows: LichKyThuatRow[] }) {
     router.refresh()
   }
 
-  if (rows.length === 0) return <p className="text-sm text-slate-400">Bạn chưa có chuyến nào trong khoảng này.</p>
+  if (rows.length === 0) return <EmptyState size="sm" tieuDe="Bạn chưa có chuyến nào trong khoảng này" />
 
   const theoNgay = new Map<string, LichKyThuatRow[]>()
   for (const r of rows) { const a = theoNgay.get(r.ngay) ?? []; a.push(r); theoNgay.set(r.ngay, a) }
 
   return (
     <div className="space-y-4">
-      {msg && <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">{msg}</p>}
-      {err && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+      {msg && <Alert color="success"><AlertDescription>{msg}</AlertDescription></Alert>}
+      {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
       {[...theoNgay.entries()].map(([ngay, list]) => (
         <div key={ngay}>
-          <h3 className="text-sm font-medium text-slate-700 mb-1.5">{vnDate(ngay)} ({list.length} chuyến)</h3>
+          <h3 className="text-sm font-medium text-foreground mb-1.5">{hienNgay(ngay)} · {list.length} chuyến</h3>
           <ul className="space-y-3">
             {list.map((r) => (
               <TripCard key={r.id} r={r} busy={busy} hoanThanh={hoanThanh} moLai={moLai} />

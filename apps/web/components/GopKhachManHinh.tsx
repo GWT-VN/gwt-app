@@ -4,7 +4,9 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { deXuatGopKhach, khachDayDu } from '@/app/actions'
+import { GitMerge } from '@phosphor-icons/react/ssr'
 import { TimKhachChiTiet } from '@/components/TimKhachChiTiet'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { dangCo, type KhachDayDu } from '@/lib/gopKhach'
 import {
   TRUONG_GOP, giaTriTruong, macDinhLuaChon, dungPChon, truongKhongCoChoChua,
@@ -132,20 +134,16 @@ export function GopKhachManHinh({
     setLc((cu) => (cu ? { ...cu, truong: { ...cu.truong, [khoa]: ben } } : cu))
   }
 
+  // Hỏi lại bằng ConfirmDialog DS + gõ mã hồ sơ bị ẩn (type-to-confirm) thay window.confirm: gộp không tách lại được.
+  const [hoi, setHoi] = useState(false)
+  const pChon = giu && gop && lc ? dungPChon(giu, gop, lc) : null
+  const giuThem: string[] = []
+  if (pChon?.sdt_phu.length) giuThem.push(`Giữ SĐT ${pChon.sdt_phu[0].phone} thành số phụ.`)
+  if (pChon?.dia_chi_them.length) giuThem.push('Giữ địa chỉ còn lại thành địa chỉ phụ.')
+
   async function chotGop() {
-    if (!giu || !gop || !lc || dangGop.current) return
-    const p = dungPChon(giu, gop, lc)
-    const them: string[] = []
-    if (p.sdt_phu.length) them.push(`SĐT ${p.sdt_phu[0].phone} → lưu thành số phụ`)
-    if (p.dia_chi_them.length) them.push('địa chỉ còn lại → lưu thành địa chỉ phụ')
-
-    if (!window.confirm(
-      `GIỮ LẠI: ${giu.full_name}\nGỘP VÀO (sẽ bị ẩn): ${gop.full_name}\n\n` +
-      `Chuyển sang hồ sơ giữ: ${gop.so_may} máy, ${gop.so_ticket} ticket, ${gop.so_plan} lịch bảo trì, ${gop.so_lien_he} liên hệ.` +
-      (them.length ? `\n\nGiữ lại thêm:\n  · ${them.join('\n  · ')}` : '') +
-      `\n\nĐúng chiều chưa?`
-    )) return
-
+    if (!giu || !gop || !pChon || dangGop.current) return
+    const p = pChon
     dangGop.current = true
     setBusy(true); setErr(null); setMsg(null)
     try {
@@ -222,7 +220,7 @@ export function GopKhachManHinh({
                       return (
                         <tr key={t.khoa}>
                           <td className="w-44 px-3 py-2 font-medium text-slate-500">{t.nhan}</td>
-                          <td className="px-3 py-2 text-slate-700" colSpan={2}>{hienA || '—'}</td>
+                          <td className="px-3 py-2 text-slate-700" colSpan={2}>{hienA}</td>
                         </tr>
                       )
                     }
@@ -294,12 +292,31 @@ export function GopKhachManHinh({
           )}
 
           <div className="flex items-center gap-3">
-            <button type="button" onClick={chotGop} disabled={busy}
+            <button type="button" onClick={() => setHoi(true)} disabled={busy}
               className="rounded-lg bg-[#b5642a] px-5 py-2.5 font-medium text-white hover:bg-[#8a4a1c] disabled:opacity-50">
               {busy ? 'Đang xử lý…' : `Gộp vào "${giu.full_name}"`}
             </button>
             <span className="text-xs text-slate-500">Nhân viên bấm sẽ vào hàng chờ quản trị duyệt.</span>
           </div>
+
+          <ConfirmDialog
+            open={hoi}
+            onOpenChange={setHoi}
+            pha
+            color="danger"
+            icon={<GitMerge />}
+            tieuDe={`Gộp “${gop.full_name}” vào “${giu.full_name}”?`}
+            moTa={`Hồ sơ “${gop.full_name}” bị ẩn, không tách lại được. Sẽ xảy ra:`}
+            hauQua={[
+              `Chuyển sang hồ sơ giữ: ${gop.so_may} máy, ${gop.so_ticket} ticket, ${gop.so_plan} lịch bảo trì, ${gop.so_lien_he} liên hệ.`,
+              ...giuThem,
+            ]}
+            nutXacNhan="Gộp khách"
+            goDeXacNhan={gop.customer_code || gop.full_name}
+            // Không có mã → gõ tên: tên tiếng Việt khó gõ đúng hoa/thường nên bỏ phân biệt.
+            phanBietHoa={!!gop.customer_code}
+            onXacNhan={chotGop}
+          />
         </>
       )}
 

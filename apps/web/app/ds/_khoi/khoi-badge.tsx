@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { Badge, BadgeDot } from '@/components/ui/badge'
+import { Badge, BadgeDot, BadgeX } from '@/components/ui/badge'
 import { BienThe, KhoiHang } from '../_khung/tam'
 
 /** Một biến thể: tên hàng (prop thật) + mô tả + demo — dùng chung cho `KhoiBadge` (/ds/tron) và `KhoiBadgeHang` (/ds). */
@@ -47,6 +47,20 @@ const SHADCN: Mau[] = [
   },
 ]
 
+/** 10 màu nhãn kiểu Notion (CEO 30/11) — chỉ ở /ds (artifact chưa có, đồng bộ lên sau khi chốt). */
+const MAU_NHAN = [
+  ['default', 'Mặc định'],
+  ['gray', 'Xám'],
+  ['brown', 'Nâu'],
+  ['orange', 'Cam'],
+  ['yellow', 'Vàng'],
+  ['green', 'Xanh lá'],
+  ['blue', 'Xanh dương'],
+  ['purple', 'Tím'],
+  ['pink', 'Hồng'],
+  ['red', 'Đỏ'],
+] as const
+
 const hien = (ds: Mau[]) => ds.map((m) => <Fragment key={m.ten}>{m.demo}</Fragment>)
 
 /**
@@ -79,10 +93,41 @@ export function KhoiBadgeHang() {
           <div className="flex flex-wrap items-center gap-2">{m.demo}</div>
         </BienThe>
       ))}
+      <BienThe
+        ten='variant="soft" color="default|gray|brown|orange|yellow|green|blue|purple|pink|red"'
+        moTa="10 màu nhãn kiểu Notion cho option (trạng thái, select) — nền nhạt hơn màu trạng thái semantic, chữ đạt AA 4,5:1. Token ds/mau-nhan.css."
+      >
+        <div className="flex flex-wrap items-center gap-2" data-so="mau-nhan">
+          {MAU_NHAN.map(([c, nhan]) => (
+            <Badge key={c} variant="soft" color={c}>
+              {nhan}
+            </Badge>
+          ))}
+        </div>
+      </BienThe>
       <BienThe ten='BadgeDot color="…"' moTa="Chấm màu trong nhãn viền — trạng thái luôn có chữ, không chỉ dựa vào màu.">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline"><BadgeDot color="success" />Đang chạy</Badge>
           <Badge variant="outline"><BadgeDot color="danger" />Dừng</Badge>
+        </div>
+      </BienThe>
+      <BienThe
+        ten="BadgeX (GWT)"
+        moTa="Nút × bỏ chip — con CUỐI của Badge (ô token của bộ lọc multi-select). Tròn 16, icon 10 cùng màu chữ nhãn, rê nền alpha-10, focus có vòng ring; bắt buộc aria-label. Badge có BadgeX tự lùi đệm phải còn 2."
+      >
+        <div className="flex flex-wrap items-center gap-2" data-so="badge-x">
+          <Badge variant="soft" color="pink">
+            Chờ khách
+            <BadgeX aria-label="Bỏ Chờ khách" />
+          </Badge>
+          <Badge variant="soft" color="orange">
+            Chờ kỹ thuật
+            <BadgeX aria-label="Bỏ Chờ kỹ thuật" />
+          </Badge>
+          <Badge variant="soft" color="default">
+            Hà Nội
+            <BadgeX aria-label="Bỏ Hà Nội" />
+          </Badge>
         </div>
       </BienThe>
     </KhoiHang>

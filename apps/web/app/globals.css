@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "../ds/tokens.css" layer(base); /* DS v2 — chỉ trong vùng [data-ds="v2"], màn cũ không đổi; layer base để utility đè được .ds-* */
 @import "../ds/theme.css";
+@import "../ds/mau-nhan.css" layer(base); /* 10 màu nhãn kiểu Notion cho Badge soft (bổ sung ngoài tokens.css sinh từ artifact) */
+@import "../ds/chu-cot-bang.css" layer(base); /* chữ ô bảng cột chính / phụ (bổ sung ngoài tokens.css sinh từ artifact) */
+@import "../ds/be-mat.css" layer(base); /* bộ nền · thẻ · viền CEO 01/12 (bổ sung ngoài tokens.css sinh từ artifact) */
 @import "../ds/chuyen-dong.css";
 /* ds/nguon/ = file chép nguyên byte từ artifact (README, preview.html) — chuỗi giống class trong đó làm Tailwind sinh CSS hỏng → dev 500. */
 @source not "../ds/nguon";

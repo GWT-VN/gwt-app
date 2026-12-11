@@ -6,10 +6,12 @@ import type { MucChon } from '@/bang/OChonGoiY'
 import { Badge, BadgeDot } from '@/components/ui/badge'
 import {
   OSuaChu,
+  OSuaCongTac,
   OSuaHan,
   OSuaKhach,
   OSuaNguoi,
   OSuaNhan,
+  OSuaTick,
   OSuaTrangThai,
   type GiaTriTrangThai,
   type MucNhan,
@@ -17,6 +19,7 @@ import {
 } from '@/components/ui/inline-edit'
 import { cat, khach, luuY, oSuaInput } from '@/components/ui/inline-edit-styles'
 import { Input } from '@/components/ui/input'
+import { KhungLuuDong } from '@/components/ui/luu-dong'
 import type { BanGhi } from '@/components/ui/record-picker'
 import { BienThe, KhoiHang } from '../_khung/tam'
 import { KHACH_DEMO } from './khoi-record-picker'
@@ -184,6 +187,8 @@ export function KhoiInlineEditHang() {
   const [lam, setLam] = useState<string | null>('NV03')
   const [chu, setChu] = useState<string | null>('NV02')
   const [kh, setKh] = useState<BanGhi | null>(KHACH_SEN_VANG)
+  const [vip, setVip] = useState(false)
+  const [nhac, setNhac] = useState(true)
   return (
     <KhoiHang neo="inline-edit">
       <BienThe ten="Nhãn" moTa="Ưu tiên, loại lỗi: bấm nhãn mở menu chọn, mục đang chọn có ✓. Rê chuột: viền nhẹ ngay trên nhãn, không nền ô.">
@@ -213,6 +218,25 @@ export function KhoiInlineEditHang() {
         <OSuaKhach ma={MA} value={kh} muc={KHACH_DEMO} onLuu={setKh}>
           <TenKhach k={kh} hoiLai={1} />
         </OSuaKhach>
+      </BienThe>
+      <BienThe
+        ten="Tick / công tắc"
+        moTa="OSuaTick (Checkbox) · OSuaCongTac (Switch). Ngoài dòng: bấm là lưu, toast Hoàn tác. Trong dòng bảng / danh sách / Xem nhanh: bấm chỉ là nháp, dòng hiện Huỷ / Lưu."
+      >
+        <Dong>
+          <OSuaTick ma={MA} truong="khách VIP" value={vip} onLuu={setVip} />
+          <OSuaCongTac ma={MA} truong="nhắc bảo trì" value={nhac} onLuu={setNhac} />
+          <KhungLuuDong>
+            {(nut) => (
+              <span className="inline-flex items-center gap-3 border-none border-current">
+                <Caption>Trong dòng</Caption>
+                <OSuaTick ma={MA} truong="khách VIP (dòng)" value={vip} onLuu={setVip} />
+                <OSuaCongTac ma={MA} truong="nhắc bảo trì (dòng)" value={nhac} onLuu={setNhac} />
+                {nut}
+              </span>
+            )}
+          </KhungLuuDong>
+        </Dong>
       </BienThe>
       <BienThe ten="Lưu lỗi" moTa="Máy chủ báo lỗi (demo luôn lỗi): ô trả về giá trị cũ, báo lỗi có nút Thử lại.">
         <OSuaNhan

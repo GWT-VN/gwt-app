@@ -2,24 +2,14 @@
 
 import { useState, useTransition, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { BookOpen, GearSix, Headset, ListChecks, Package, Receipt, ShoppingCart, Users, type Icon } from '@phosphor-icons/react'
 import { dangXuat } from '@/app/auth/actions'
 import { DsRoot } from '@/components/ui/ds-root'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { KhungApp, type Khu } from '@/components/ui/sidebar'
 import { danhDauDangO, khuCuaDuong, type IdKhu, type KhuBanDo } from '@/lib/khung/ban-do-menu'
 import { useThemeMay } from './ManV2'
-
-const ICON: Record<IdKhu, Icon> = {
-  viec: ListChecks,
-  cskh: Headset,
-  sales: ShoppingCart,
-  kho: Package,
-  wiki: BookOpen,
-  'quan-tri': GearSix,
-  'nhan-su': Users,
-  'ke-toan': Receipt,
-}
+import { TheoDoiTrangTruoc } from './DuongVe'
+import { ICON_KHU, ICON_MUC } from './icon-menu'
 
 /**
  * Khung điều hướng v2 của cả app (phương án F, CEO duyệt 23/11): KhungApp DS trong DsRoot, theme theo máy.
@@ -39,23 +29,28 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
   const theme = useThemeMay()
   const [, chuyen] = useTransition()
 
-  const dsKhu: Khu[] = khu.map((k) => ({ id: k.id, ten: k.ten, icon: ICON[k.id], mau: k.mau, sapCo: k.sapCo, day: k.day }))
+  const dsKhu: Khu[] = khu.map((k) => ({ id: k.id, ten: k.ten, icon: ICON_KHU[k.id], mau: k.mau, sapCo: k.sapCo, day: k.day }))
   const k = khu.find((x) => x.id === chon)
 
+  // Bộ nền · thẻ · viền CEO 01/12 đã vào DS (ds/be-mat.css + sidebar/card/table/control styles). Ở khung chỉ còn: lớp bọc
+  // màn cũ `[data-man-cu]` để trong suốt (globals.css tô nền trắng, không nằm trong @layer nên ghi đè bằng style) — không thì
+  // nó phủ trắng lên nền `--sidebar` của vùng nội dung.
   return (
     <DsRoot theme={theme} className="h-dvh">
       <KhungApp
         khu={dsKhu}
         khuDangChon={chon}
         onChonKhu={(id) => setChon(id as IdKhu)}
-        menu={k ? danhDauDangO(k.menu, pathname) : []}
+        menu={k ? danhDauDangO(k.menu, pathname).map((m) => ({ ...m, icon: ICON_MUC[m.id] })) : []}
         nguoiDung={{
           ten,
           phu: email ?? undefined,
           menu: <DropdownMenuItem onSelect={() => chuyen(() => dangXuat())}>Đăng xuất</DropdownMenuItem>,
         }}
       >
-        <div data-man-cu="">{children}</div>
+        <TheoDoiTrangTruoc khu={khu}>
+          <div data-man-cu="" style={{ background: 'transparent' }}>{children}</div>
+        </TheoDoiTrangTruoc>
       </KhungApp>
     </DsRoot>
   )

@@ -29,6 +29,7 @@ vi.mock('@/app/work/actions', () => ({
 import type { NenTang, ViecTeamRow } from '@/app/work/actions'
 import { DsRoot } from '@/components/ui/ds-root'
 import { thongBao } from '@/components/ui/sonner'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { BangTeam } from './BangTeam'
 
 const NEN: NenTang = {
@@ -74,18 +75,21 @@ test('mặc định: mọi việc, sắp theo ưu tiên (gấp trước, khoá p
   expect(ma()).toEqual(['VIEC-1', 'VIEC-4', 'VIEC-3', 'VIEC-2'])
 })
 
-test('tab Gấp = chưa xong và (P1 hoặc quá hạn/hôm nay), sắp theo hạn; chip Gấp có link bỏ', () => {
+test('tab Gấp = chưa xong và (P1 hoặc quá hạn/hôm nay), sắp theo hạn; tab Gấp đang chọn, không số đếm trên tab (khuôn F)', () => {
   m.sp = new URLSearchParams('tab=gap')
   man()
   expect(ma()).toEqual(['VIEC-2', 'VIEC-1'])
-  expect(screen.getByRole('link', { name: 'Bỏ lọc Gấp' }).getAttribute('href')).toBe('/work/team')
+  expect(screen.getByRole('tab', { name: 'Gấp', selected: true })).toBeTruthy()
+  // Bộ đếm duy nhất ở phân trang.
+  expect(screen.getByText(/trên 2 việc/)).toBeTruthy()
 })
 
-test('lọc người từ URL: chỉ việc có người đó, chip ghi tên', () => {
+test('lọc người từ URL: chỉ việc có người đó, nhãn cột Người thành chip ghi tên (khuôn F)', () => {
   m.sp = new URLSearchParams('nguoi=u1')
   man()
   expect(ma()).toEqual(['VIEC-1'])
-  expect(within(screen.getByRole('region', { name: 'Điều kiện đang áp dụng' })).getByText('Demo An')).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: /Demo An/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Xoá bộ lọc' })).toBeTruthy()
 })
 
 test('chọn 2 dòng → Đánh dấu xong gọi hangLoat một lượt, báo số bỏ qua', async () => {
@@ -102,17 +106,36 @@ test('chọn 2 dòng → Đánh dấu xong gọi hangLoat một lượt, báo s�
   xong.mockRestore()
 })
 
-test('lọc team từ URL: chỉ việc thuộc team đó, chip "Team" có link bỏ; "Thêm team" ghi thêm id vào URL', async () => {
+test('lọc team từ URL (link cũ `?team=`): chỉ việc thuộc team đó, Xoá bộ lọc gỡ được; nút Lọc → Team → tick thêm', async () => {
   m.sp = new URLSearchParams('team=10')
   const user = userEvent.setup()
   man()
   expect(ma()).toEqual(['VIEC-1'])
-  const chip = within(screen.getByRole('region', { name: 'Điều kiện đang áp dụng' }))
-  expect(chip.getByText('Team A')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Bỏ lọc Team' }).getAttribute('href')).toBe('/work/team')
-  await user.click(screen.getByRole('button', { name: 'Thêm team' }))
+  // CEO 09/12: không còn chip trên thanh công cụ — trường không có cột đang hiện chỉ báo bằng icon Lọc đặc + Xoá bộ lọc.
+  expect(screen.queryByRole('button', { name: /Sửa lọc Team là Team A/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }))
+  expect(m.replace).toHaveBeenLastCalledWith('/work/team', { scroll: false })
+  // Nút Lọc (phễu) thay "Thêm team" · "Thêm người" (CEO 26/11 "Thay bằng nút Lọc").
+  expect(screen.queryByRole('button', { name: 'Thêm team' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Thêm người' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Lọc' }))
+  await user.click(await screen.findByRole('option', { name: /^Team$/ }))
   await user.click(await screen.findByRole('option', { name: /Team B/ }))
-  expect(m.replace).toHaveBeenCalledWith('/work/team?team=10%2C20', { scroll: false })
+  expect(m.replace).toHaveBeenLastCalledWith('/work/team?team=10%2C20', { scroll: false })
+})
+
+test('trường lọc mới: Ưu tiên "là Gấp", Tiêu đề chứa, Người làm "Chưa giao" (chưa có ai)', () => {
+  m.sp = new URLSearchParams('uu=1')
+  const { unmount } = man()
+  expect(ma()).toEqual(['VIEC-1', 'VIEC-4'])
+  unmount()
+  m.sp = new URLSearchParams('ten=chua~demo 3')
+  const r2 = man()
+  expect(ma()).toEqual(['VIEC-3'])
+  r2.unmount()
+  m.sp = new URLSearchParams('nguoi=-')
+  man()
+  expect(ma()).toEqual(['VIEC-4', 'VIEC-3', 'VIEC-2'])
 })
 
 test('id team lạ trên URL bị bỏ qua (không lọc rỗng cả bảng)', () => {
@@ -197,7 +220,7 @@ test('gán người hàng loạt theo vai: Gán người → Duyệt → ngườ
   await vi.waitFor(() => expect(m.hangLoat).toHaveBeenCalledWith([3], { gan_ai: 'u1', gan_vai: 'reviewer' }))
 })
 
-test('tab Lâu không đụng: chưa xong và ≥ 14 ngày không cập nhật, cũ nhất trước; cột Cập nhật ghi "N ngày trước"', () => {
+test('tab Lâu không đụng: chưa xong và ≥ 14 ngày không cập nhật, cũ nhất trước; cột Cập nhật mặc định Tương đối (CEO 26/11 "Để Tương đối")', () => {
   m.sp = new URLSearchParams('tab=lau')
   render(
     <DsRoot>
@@ -214,7 +237,28 @@ test('tab Lâu không đụng: chưa xong và ≥ 14 ngày không cập nhật, 
     </DsRoot>,
   )
   expect(ma()).toEqual(['VIEC-5', 'VIEC-1'])
-  expect(within(screen.getByRole('region', { name: 'Điều kiện đang áp dụng' })).getByText(/14 ngày không cập nhật/))
-    .toBeTruthy()
-  expect(screen.getByText('40 ngày trước')).toBeTruthy()
+  expect(screen.getByRole('tab', { name: 'Lâu không đụng', selected: true })).toBeTruthy()
+  // Cột Cập nhật mặc định Tương đối: 20 ngày → "20 ngày trước"; quá 30 ngày (40) → ngày ngắn.
+  expect(screen.getByText('20 ngày trước')).toBeTruthy()
+  expect(screen.getByText(hienNgay(ngay(-40), 'tuong-doi'))).toBeTruthy()
+})
+
+test('cột Cập nhật đổi định dạng ở menu tiêu đề (URL cot_ngay=cn:ngay-thang) → dd/MM', () => {
+  m.sp = new URLSearchParams('tab=lau&cot_ngay=cn:ngay-thang')
+  render(
+    <DsRoot>
+      <BangTeam rows={[viec(5, { touched_at: ngay(-20) })]} nenTang={NEN} />
+    </DsRoot>,
+  )
+  expect(screen.getByText(hienNgay(ngay(-20)))).toBeTruthy()
+})
+
+test('bấm tiêu đề cột Hạn → pop lọc có chân "Định dạng ngày" (khuôn F: menu cột đã bỏ) — chọn kiểu → đổi ngay, pop vẫn mở', async () => {
+  const user = userEvent.setup()
+  man()
+  await user.click(screen.getByRole('button', { name: /^Hạn/ }))
+  const nhom = await screen.findByRole('group', { name: 'Định dạng ngày' })
+  expect(within(nhom).getByRole('button', { name: 'Ngày/tháng', pressed: true })).toBeTruthy()
+  await user.click(within(nhom).getByRole('button', { name: 'Ngày đủ năm' }))
+  expect(await within(nhom).findByRole('button', { name: 'Ngày đủ năm', pressed: true })).toBeTruthy()
 })

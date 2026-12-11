@@ -8,28 +8,34 @@ import { cva } from 'class-variance-authority'
  * - Class viết NGUYÊN VĂN (không ghép chuỗi): Tailwind chỉ quét chữ trong file.
  * - Div ăn preflight `0 solid var(--border)` của app → phần tử không viền đều tắt viền (`border-none border-current`).
  */
-/** `.pD`: lưới thanh trái + vùng nội dung, nền muted. ≤767: một cột, nền background. `isolate`: z bên trong không tràn ra trang. */
+/**
+ * `.pD`: lưới thanh trái + vùng nội dung. Nền `--sidebar` MỘT màu cho cả rail + panel + mép trên (CEO 02/12, tham chiếu
+ * ChatGPT: "sidebar để cùng 1 màu, nội dung màu trắng"). ≤767: một cột, nền background. `isolate`: z bên trong không tràn.
+ */
 export const khung = [
-  'relative isolate grid h-full min-h-0 grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] border-none border-current bg-muted',
+  'relative isolate grid h-full min-h-0 grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] border-none border-current bg-(--sidebar)',
+  // CEO 03/12 "sidebar đậm thêm 1%" → "đậm thêm 2%" → "hơi đậm quá, sáng hơn 1%": `--sidebar` (= surface-secondary,
+  // gray-50) hạ 2% độ sáng OKLCH → sáng ≈ #f2f2f2 (từ #f9f9f9), tối ≈ #141414 (từ #181818). DS chưa có bậc này.
+  '[--sidebar:oklch(from_var(--color-surface-secondary)_calc(l_-_0.02)_c_h)]',
   'max-[767px]:grid-cols-[minmax(0,1fr)] max-[767px]:bg-background',
 ].join(' ')
 
 /** `.pD-trai` (rail + panel). ≤767 ngăn kéo đóng: ra ngoài mép trái, ẩn hẳn (không Tab tới) — mở thì vẽ lại trong Sheet. */
 export const trai = [
   'flex h-full min-h-0 border-none border-current',
-  'max-[767px]:absolute max-[767px]:inset-y-0 max-[767px]:left-0 max-[767px]:z-45 max-[767px]:-translate-x-full max-[767px]:invisible max-[767px]:bg-muted',
+  'max-[767px]:absolute max-[767px]:inset-y-0 max-[767px]:left-0 max-[767px]:z-45 max-[767px]:-translate-x-full max-[767px]:invisible max-[767px]:bg-(--sidebar)',
 ].join(' ')
 
 /** SheetContent `side="left"` làm ngăn kéo: rộng theo nội dung (rail + panel), hàng ngang, nền muted, `--shadow-400` (`.pD-trai[data-mo="true"]`). */
-export const nganKeo = 'w-auto [@media(max-width:640px)]:w-auto flex-row bg-muted [box-shadow:var(--shadow-400)]'
+export const nganKeo = 'w-auto [@media(max-width:640px)]:w-auto flex-row bg-(--sidebar) [box-shadow:var(--shadow-400)]'
 
-/** `.pD-rail`: 52px, cột, gap 8, padding 8/0/12, z 2. */
+/**
+ * `.pD-rail`: 52px, cột, gap 8, padding 16/0/12 (16 = 8 cách đỉnh của panel + (52 đầu panel − 36 nút)/2 → tâm nút khu đầu
+ * NGANG tâm tiêu đề khu "CSKH" — CEO 02/12 "align mọi thứ theo hàng ngang"), z 2. Kẻ dọc `--border` bên phải suốt chiều cao — tách rail với panel khi
+ * cả hai chung một nền (CEO 02/12 "cho đường line cắt dọc"; bỏ logo GWT đầu rail cùng lần).
+ */
 export const rail =
-  'relative z-2 flex w-13 shrink-0 flex-col items-center gap-2 pt-2 pb-3 border-none border-current'
-
-/** `.ui-sidebar-mark.pD-logo`: 28px, bo md, nền sidebar-primary, chữ 10px 600, cách dưới 4. */
-export const logo =
-  'mb-1 grid size-7 shrink-0 place-content-center rounded-md border-none border-current bg-(--sidebar-primary) text-[10px] font-semibold text-(--sidebar-primary-foreground)'
+  'relative z-2 flex w-13 shrink-0 flex-col items-center gap-2 pt-4 pb-3 border-none border-current [border-right-style:solid] [border-right-width:1px] [border-right-color:var(--border)]'
 
 /**
  * `.pD-icon`: ô 36, bo lg, icon 18 tertiary; hover alpha-04 + foreground; đang chọn alpha-05 + foreground (aria-* xếp
@@ -62,14 +68,12 @@ export const nutTaiKhoan = [
 export const taiKhoanPhu = 'truncate text-[12px] leading-[18px] font-normal text-muted-foreground'
 
 /**
- * `.pD-panel`: 288, cách đỉnh 8, nền background + lớp alpha-02, viền trên/trái alpha-06 · phải alpha-08 · dưới không,
- * bo trên-trái xl, bóng 0 0 8 alpha-05. ≤767: rộng min(288, 100vw − 52 − 24), sát đỉnh, chỉ viền trái, không bo.
+ * `.pD-panel`: 288, cách đỉnh 8. KHÔNG nền / viền / bo riêng — nằm thẳng trên nền khung, liền một màu với rail (CEO 02/12;
+ * trước là tấm `--sidebar` có viền + bo trên-trái). ≤767: rộng min(288, 100vw − 52 − 24), sát đỉnh.
  */
 export const panel = [
-  'flex min-h-0 w-72 shrink-0 flex-col mt-2 bg-background bg-[image:linear-gradient(var(--alpha-02),var(--alpha-02))]',
-  'border-solid [border-width:1px_1px_0_1px] [border-color:var(--alpha-06)_var(--alpha-08)_transparent_var(--alpha-06)]',
-  'rounded-tl-xl [box-shadow:0_0_8px_var(--alpha-05)]',
-  'max-[767px]:w-[min(288px,calc(100vw-52px-24px))] max-[767px]:mt-0 max-[767px]:[border-width:0_0_0_1px] max-[767px]:rounded-none',
+  'flex min-h-0 w-72 shrink-0 flex-col mt-2 border-none border-current',
+  'max-[767px]:w-[min(288px,calc(100vw-52px-24px))] max-[767px]:mt-0',
 ].join(' ')
 
 /** `.pD-dau`: cao 52, padding 0 8 0 16, gap 4. Nút trong đầu panel chữ tertiary, rê thì foreground. */
@@ -78,7 +82,7 @@ export const dau = [
   '[&_button]:text-(--color-text-tertiary) [&_button:hover]:text-foreground',
 ].join(' ')
 
-/** `.pD-tieude`: 18/26 600, letter-spacing 0, gray-600, chấm màu khu cách 8. */
+/** `.pD-tieude`: 18/26 600 (CEO 02/12 thử 22 → "hơi to", trả về 18), letter-spacing 0, gray-600, chấm màu khu cách 8. */
 export const tieuDe =
   'm-0 inline-flex min-w-0 items-center gap-2 border-none border-current text-[18px] leading-[26px] font-semibold tracking-normal text-(--gray-600)'
 
@@ -122,13 +126,20 @@ export const xemThem = [
 ].join(' ')
 
 /**
- * `.pD-main`: vùng nội dung nền background, cách đỉnh 8, kẻ trên alpha-08 + bóng mờ lên trên. ≤767: sát đỉnh, không kẻ,
- * không bóng. Viền một cạnh: tắt viền chung rồi khai riêng cạnh trên (luật NGUON).
+ * `.pD-main`: vùng nội dung = tấm NỀN LÙI `--nen-lui` (`--nen-mat` theo; CEO 03/12, xem dưới) nằm trên nền khung, cách đỉnh 8, viền `--border`
+ * trên + trái, BO TRÊN-TRÁI xl lùi vào trong (CEO 02/12 tham chiếu ChatGPT: "nền nội dung màu trắng… bo góc bên trái lùi vào
+ * bo ở viền chỗ nội dung"; thay quyết định 01/12 nền tông sidebar). ≤767: sát đỉnh, không viền, không bo.
  */
 export const main = [
-  'relative mt-2 flex min-h-0 min-w-0 flex-col overflow-hidden bg-background border-none border-current',
-  '[border-top-style:solid] [border-top-width:1px] [border-top-color:var(--alpha-08)] [box-shadow:0_-4px_8px_-4px_var(--alpha-05)]',
-  'max-[767px]:mt-0 max-[767px]:[border-top-width:0] max-[767px]:[box-shadow:none]',
+  'relative mt-2 flex min-h-0 min-w-0 flex-col overflow-hidden bg-(--nen-lui) [--nen-mat:var(--nen-lui)] border-none border-current',
+  // Viền khai TỪNG CẠNH (longhand): shorthand `border-color` thua `border-current` của `border-none border-current` (đo 02/12: viền ra đen).
+  // Bo ĐỒNG TÂM với viên chip góc trái thanh trên (CEO 02/12 "bo góc ăn vào chip mượt hơn"): chip 28/2 = 14 + đệm 11 + viền 1 = 26.
+  'rounded-tl-[calc(var(--control-size-sm)/2+12px)] [border-top-style:solid] [border-top-width:1px] [border-top-color:var(--border)] [border-left-style:solid] [border-left-width:1px] [border-left-color:var(--border)]',
+  'max-[767px]:mt-0 max-[767px]:[border-top-width:0] max-[767px]:[border-left-width:0] max-[767px]:rounded-none',
+  // NỀN LÙI (CEO 03/12, qua nhiều vòng thử → chốt mã: "Sidebar F2F2F2 · Nền chung cả phần khung content FCFCFC · Thẻ
+  // FFFFFF"): MỌI màn, tấm nội dung = gray-25 #fcfcfc (tối: bậc đối xứng gray-150 #1c1c1c — giữa nav #141414 và thẻ #212121).
+  // Lớp dính / ô bảng nằm thẳng trên tấm theo qua `--nen-mat`.
+  '[--nen-lui:var(--gray-25)] in-data-[theme=dark]:[--nen-lui:var(--gray-150)]',
 ].join(' ')
 
 /** `.pD-top`: chỉ ≤767 — cao 52, padding 0 12, gap 8, kẻ dưới border. */
@@ -347,7 +358,7 @@ export const scMenuSkeleton = 'flex h-(--control-size-md) items-center gap-2 rou
 
 /** `SidebarMenuSub`: danh sách con thụt 14, vạch trái `--sidebar-border`, đệm 2/10. */
 export const scMenuSub = [
-  'mx-3.5 my-0 flex min-w-0 translate-x-px list-none flex-col gap-px px-2.5 py-0.5',
+  'mx-4 my-0 flex min-w-0 translate-x-px list-none flex-col gap-px px-1.5 py-0.5', // mx-4 + px-1.5: vạch dọc dưới tâm icon nhóm, chữ con thẳng mép chữ nhóm (CEO 30/11 thêm icon menu cấp 1)
   '[border-style:none_none_none_solid] border-l border-l-(--sidebar-border) group-data-[collapsible=icon]:hidden',
 ].join(' ')
 export const scMenuSubItem = 'group/menu-sub-item relative border-none border-current'

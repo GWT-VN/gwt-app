@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { HAM_GHI, NGUON_APP, doiLoiGhi, taoKhoGhi, type KetNoi } from './ghi'
 import { HAM_DOC } from './doc'
 
@@ -98,8 +98,26 @@ describe('lib/kho/ghi — ghi sổ kho qua 5 hàm wh_* trong giao dịch READ WR
     expect(r).toEqual([{ internal_code: 'A', ton_truoc: 3, so_dem: 1.5, chenh: -1.5, id: 77 }, { internal_code: 'B', ton_truoc: 2, so_dem: 2, chenh: 0, id: null }])
   })
 
+  it('lỗi ràng buộc chỉ hiện hướng kiểm tra cho người dùng', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const e = doiLoiGhi(loiDB('violates check constraint wh_kiemke_nguon_check', '23514'))
+      expect(e.message).toContain('Lịch sử sửa')
+      expect(e.message).not.toContain('wh_kiemke_nguon_check')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('doiLoiGhi: thiếu hàm (chưa áp migration) / thiếu quyền EXECUTE → câu dễ hiểu', () => {
     expect(doiLoiGhi(loiDB('function public.wh_sua_dong(jsonb) does not exist', '42883')).message).toMatch(/chưa áp migration/)
     expect(doiLoiGhi(loiDB('permission denied for function wh_sua_dong', '42501')).message).toMatch(/chưa được cấp quyền ghi/)
+  })
+
+  it('thiếu KHO_DB_URL (lỗi cấu hình) → câu rõ cho quản trị, không bảo "kiểm tra Lịch sử sửa"', async () => {
+    const lay = async (): Promise<KetNoi> => { throw new Error('Thiếu KHO_DB_URL') }
+    const p = taoKhoGhi(lay, { nguoi: 'ai@gwt.vn' }).huyDong(1, 'trùng')
+    await expect(p).rejects.toThrow(/thiếu KHO_DB_URL.*chưa ghi gì/)
+    await expect(p).rejects.not.toThrow(/Lịch sử sửa/)
   })
 })

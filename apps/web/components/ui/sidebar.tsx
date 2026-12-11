@@ -254,9 +254,6 @@ function Trai({
   return (
     <>
       <nav aria-label="Khu" data-slot="khung-rail" className={s.rail}>
-        <span aria-hidden="true" data-slot="khung-logo" className={s.logo}>
-          GWT
-        </span>
         {khu.filter((x) => !x.sapCo && !x.day).map(nutKhu)}
         <div data-slot="khung-ngan" className={s.ngan} />
         <DropdownMenu>
@@ -326,7 +323,6 @@ function Trai({
       >
         <div data-slot="khung-dau" className={s.dau}>
           <h2 data-slot="khung-tieu-de" className={s.tieuDe}>
-            <span aria-hidden="true" data-slot="khung-cham" className={s.cham} style={{ background: k?.mau }} />
             <span className="truncate">{k?.ten}</span>
           </h2>
           <span className="flex-1" />

@@ -21,17 +21,23 @@ export const command = [
 ].join(' ')
 
 /**
- * `CommandInput` — hàng bọc (`.ui-menu-search`): cao 32, padding 0 8, gap 8, chỉ kẻ dưới `border`; focus trong ô → gạch
- * alpha-50. Kính lúp 16 muted (shadcn: opacity 50).
+ * `CommandInput` — hàng bọc (`.ui-menu-search`): cao 32, padding 0 8, gap 8, chỉ kẻ dưới `border` — gạch GIỮ NGUYÊN khi
+ * focus (KHÔNG đậm lên alpha-50 như nguồn artifact). Ô tìm trong menu/pop luôn tự focus khi mở → gạch đậm hiện thường trực
+ * như một đường kẻ lỗi; CEO phê 2 lần ("bỏ line đậm ở phần search" 26/11 ×2) — luật NGUON "Ô tìm trong menu". Kính lúp 16
+ * muted (shadcn: opacity 50).
  */
 export const commandInputWrapper = [
   'flex shrink-0 items-center gap-2 h-(--control-size-md) px-2',
-  'border-none border-current [border-bottom:1px_solid_var(--border)] focus-within:[border-bottom-color:var(--alpha-50)]',
+  'border-none border-current [border-bottom:1px_solid_var(--border)]',
 ].join(' ')
 export const commandInputIcon = 'size-4 shrink-0 text-muted-foreground'
-/** Ô gõ: 14/20 400, placeholder tertiary, không viền/nền; tắt → not-allowed + mờ 50 (shadcn). */
+/**
+ * Ô gõ: 14/20 400, placeholder tertiary, không viền/nền; tắt → not-allowed + mờ 50 (shadcn). Caret ẩn khi ô còn trống
+ * (CEO 26/11 "bỏ line đậm ở phần search" — ô tự focus khi mở nên caret đen nhấp nháy ngay đầu placeholder); gõ chữ là
+ * caret hiện lại để biết chỗ sửa.
+ */
 export const commandInput = [
-  'flex-1 min-w-0 h-full border-none border-current bg-transparent [outline:none]',
+  'flex-1 min-w-0 h-full border-none border-current bg-transparent [outline:none] placeholder-shown:caret-transparent',
   'text-[14px] leading-[20px] font-normal text-foreground placeholder:text-(--color-text-tertiary)',
   'disabled:cursor-not-allowed disabled:opacity-50',
 ].join(' ')
@@ -65,6 +71,15 @@ export const commandItem = cn(
   'data-[selected=true]:bg-(--menu-item-bg)',
   'data-[disabled=true]:pointer-events-none data-[disabled=true]:text-(--color-text-disabled)',
 )
+
+/**
+ * Command nằm TRONG pop (Combobox, ThemCot): gốc là khối thường KHÔNG cắt tràn như `.ui-menu` của nguồn (flex-row trả
+ * flex-direction về mặc định cho cổng so khớp khoá mat-tinh); hàng tìm tràn mép pop (margin −6 −6 6 = --menu-gutter);
+ * danh sách không đệm (đệm nằm ở khung pop).
+ */
+export const trongPopGoc = 'block flex-row overflow-visible'
+export const trongPopHangTim = '-mx-(--menu-gutter) -mt-(--menu-gutter) mb-(--menu-gutter)'
+export const trongPopDs = 'p-0'
 
 /** `CommandShortcut` (`.ui-menu-shortcut`): căn phải, 12/18 muted. */
 export const commandShortcut = menuShortcut
@@ -117,10 +132,10 @@ export const goc = 'flex flex-1 min-h-0 flex-col border-none border-current outl
 
 /**
  * `.ui-command-input`: flex giữa, gap 10, padding 0 12 0 16, chỉ kẻ dưới `border`. Icon 16 muted. Phủ mặc định gọn của
- * `CommandInput` (cao 32, gạch alpha-50 khi focus — nguồn không đổi gạch).
+ * `CommandInput` (cao 32). Gạch không đổi khi focus (như `CommandInput`).
  */
 export const hangGo = [
-  'flex shrink-0 items-center gap-2.5 pl-4 pr-3 h-auto focus-within:[border-bottom-color:var(--border)]',
+  'flex shrink-0 items-center gap-2.5 pl-4 pr-3 h-auto',
   'border-none border-current [border-bottom:1px_solid_var(--border)]',
   '[&>svg]:size-(--control-icon-size-sm) [&>svg]:shrink-0 [&>svg]:text-muted-foreground',
 ].join(' ')

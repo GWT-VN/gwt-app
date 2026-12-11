@@ -1,4 +1,7 @@
-import Link from 'next/link'
+import { ManV2 } from '@/components/khung/ManV2'
+import { ThaoTacChiTiet } from '@/components/khung/ThaoTacChiTiet'
+import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
+import { PageHeader } from '@/components/ui/page-header'
 import { notFound, redirect } from 'next/navigation'
 import { chiTietCtkm, nguonChoForm, quyenCtkm } from '../actions'
 import { CtkmForm } from '../CtkmForm'
@@ -6,6 +9,10 @@ import { CtkmForm } from '../CtkmForm'
 export const metadata = { title: 'Sửa chương trình · GWT Sales' }
 export const dynamic = 'force-dynamic'
 
+/**
+ * /sales/ctkm/[id] = trang chi tiết chương trình (là form sửa): khung trang chi tiết dùng chung như trang khách / ticket — thanh
+ * trên dính "‹ Khuyến mãi / tên" + thao tác, cột danh sách vừa mở, cột nội dung 896 (thay link "← Chương trình khuyến mãi" tự vẽ).
+ */
 export default async function SuaCtkmPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const quyen = await quyenCtkm()
@@ -14,17 +21,23 @@ export default async function SuaCtkmPage({ params }: { params: Promise<{ id: st
   if (!ct) notFound()
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-[900px] space-y-4 p-4 sm:p-6">
-        <div className="text-sm"><Link href="/sales/ctkm" className="text-teal-700 hover:underline">← Chương trình khuyến mãi</Link></div>
-        <header>
-          <h1 className="text-xl font-semibold text-slate-900">{ct.ten}</h1>
-          <p className="text-sm text-slate-500">
-            Sửa xong chương trình quay về <b>bản nháp</b> và phải duyệt lại — người soạn không tự đẩy thay đổi lên đơn đang chạy.
-          </p>
-        </header>
-        <CtkmForm kenhDs={nguon.kenh} spDs={nguon.sp} initial={ct} coQuyenDuyet={quyen.duyet} />
-      </div>
-    </main>
+    <ManV2>
+      <KhungTrangChiTiet
+        ve={{ nhan: 'Khuyến mãi', href: '/sales/ctkm' }}
+        nhanDs="chương trình"
+        hienTai={ct.ten}
+        thaoTac={<ThaoTacChiTiet />}
+      >
+        <div className="flex flex-col gap-4 border-none border-current">
+          <div className="border-none border-current">
+            <PageHeader tieuDe={ct.ten} />
+            <p className="text-sm text-muted-foreground">
+              Sửa xong chương trình quay về <b>bản nháp</b> và phải duyệt lại — người soạn không tự đẩy thay đổi lên đơn đang chạy.
+            </p>
+          </div>
+          <CtkmForm kenhDs={nguon.kenh} spDs={nguon.sp} initial={ct} coQuyenDuyet={quyen.duyet} />
+        </div>
+      </KhungTrangChiTiet>
+    </ManV2>
   )
 }

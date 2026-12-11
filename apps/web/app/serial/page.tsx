@@ -1,33 +1,37 @@
 import Link from 'next/link'
-import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { Suspense } from 'react'
-import { searchSerialsTrang, listSerialPending, khoaTatCaSerial, catalogChon, dsTrangThai, type SerialRow, type CatalogChon, type SerialPending } from '@/app/actions'
-import type { KetQuaTrang } from '@/bang'
-import { PhanTrang } from '@/bang'
-import { DauTrang } from '@/components/DauTrang'
+import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import {
+  searchSerialsTrang, listSerialPending, khoaTatCaSerial, catalogChon, dsTrangThai, listTabView,
+  type CatalogChon, type SerialPending,
+} from '@/app/actions'
+import { KhungChon, ThanhDaChon } from '@/bang'
+import { BangSerial, MenuKhoSerial } from '@/components/BangSerial'
 import { SerialTao } from '@/components/SerialTao'
 import { SerialPendingList } from '@/components/SerialPendingList'
 import { NhapKhoSerial } from '@/components/NhapKhoSerial'
-import { DoiTrangThaiKho } from '@/components/DoiTrangThaiKho'
 import { TrangThaiCauHinh } from '@/components/TrangThaiCauHinh'
-import { KhungChon, OChonTatCa, OChonDong, ThanhDaChon } from '@/bang'
+import { Button } from '@/components/ui/button'
+import { ManV2 } from '@/components/khung/ManV2'
+import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { PageHeader } from '@/components/ui/page-header'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 
-/** Mốc thời gian trạng thái -> dd/mm/yy gọn (luc là timestamptz, chỉ lấy phần ngày). */
-function ngayNgan(luc: string): string {
-  const [y, m, d] = luc.slice(0, 10).split('-')
-  return `${d}/${m}/${y.slice(2)}`
-}
+/** Trang con (không phải danh sách): `?tab=` giữ đúng giá trị cũ để link cũ (vd /kho/ma "Chờ duyệt") không gãy. */
+const TRANG_CON: Record<string, string> = { nhap: 'Nhập kho serial', cho: 'Serial chờ duyệt', cauhinh: 'Cấu hình trạng thái' }
 
+// Kho serial — danh sách theo khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md); Nhập kho (nút chính) /
+// Chờ duyệt · Cấu hình trạng thái (menu ⋯ ở cụm công cụ) là trang con.
 export default async function SerialPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string; trang?: string; tt?: string }>
+  searchParams: Promise<{ q?: string; tab?: string; trang?: string; tt?: string; cot?: string; chieu?: string }>
 }) {
-  const { q = '', tab = '', trang: trangRaw, tt = '' } = await searchParams
+  const { q = '', tab = '', trang: trangRaw, tt, cot, chieu } = await searchParams
   const trang = Math.max(1, Number(trangRaw) || 1)
-  const laCho = tab === 'cho'
-  const laNhap = tab === 'nhap'
-  const laCauHinh = tab === 'cauhinh'
+  const con = Object.hasOwn(TRANG_CON, tab) ? tab : null
   // Hỏi quyền TRƯỚC. listSerialPending() tự gác bằng cs.serial.duyet và ĐÁ VỀ
   // TRANG CHỦ nếu thiếu — gọi vô điều kiện là nhân viên thường mở /serial liền bị
   // văng, dù bảng kho serial vốn cho họ xem.
@@ -36,155 +40,88 @@ export default async function SerialPage({
     trangThai: ['cs.may.trang_thai', 'QUANLY'],
     duyet: ['cs.serial.duyet', 'QUANLY'],
     hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
+    viewChung: ['he_thong.view_chung', 'QUANLY'],
   })
-  const [{ rows, tong, soTrang }, pending, catalog, dsTT] = await Promise.all([
-    laCho || laNhap || laCauHinh
-      ? Promise.resolve<KetQuaTrang<SerialRow>>({
-          rows: [], tong: 0, trang: 1, soTrang: 1,
-          sapXep: { cot: 'serial', tang: true, macDinh: true },
-        })
-      : searchSerialsTrang(q, { trang }, tt),
-    quyen.duyet ? listSerialPending('cho_duyet') : Promise.resolve<SerialPending[]>([]),
-    laNhap ? catalogChon() : Promise.resolve<CatalogChon[]>([]),
+  const [pending, catalog, dsTT] = await Promise.all([
+    // Danh sách chờ duyệt chỉ đọc ở trang con — nút không còn số đếm (bộ đếm duy nhất là PhanTrang).
+    con === 'cho' && quyen.duyet ? listSerialPending('cho_duyet') : Promise.resolve<SerialPending[]>([]),
+    con === 'nhap' ? catalogChon() : Promise.resolve<CatalogChon[]>([]),
     dsTrangThai(),
   ])
-  const nhanTT = (code: string) => dsTT.find((t) => t.code === code)?.nhan ?? code
+
+  if (con) {
+    return (
+      <ManV2>
+        <TrangDuLieu>
+          <CauHinhBangDs>
+            <div className="min-w-0 space-y-4">
+              <PageHeader
+                duongDan={<Button asChild variant="ghost"><Link href="/serial">← Kho serial</Link></Button>}
+                tieuDe={TRANG_CON[con]}
+              />
+              {con === 'cauhinh' ? (
+                quyen.trangThai ? <TrangThaiCauHinh ds={dsTT} /> : <p className="text-sm text-(--color-text-warning)">Bạn không có quyền cấu hình trạng thái máy.</p>
+              ) : con === 'nhap' ? (
+                quyen.kho ? (
+                  <NhapKhoSerial catalog={catalog} />
+                ) : (
+                  <p className="text-sm text-(--color-text-warning)">Bạn không có quyền nhập kho trực tiếp. Bạn có thể “Tạo serial mới (chờ duyệt)”.</p>
+                )
+              ) : (
+                <section className="space-y-3">
+                  {/*
+                    createSerialPending() phía sau nút này đòi cs.serial.kho. Hiện nó cho
+                    người không có quyền là mời họ bấm vào một thứ chắc chắn hỏng.
+                    ⚠️ Đáng để CEO xem lại: luồng "tạo serial chờ duyệt" sinh ra CHO nhân
+                    viên thường xin, mà ma trận đang để nó ở mức Trưởng CSKH.
+                  */}
+                  {quyen.kho && <SerialTao />}
+                  <SerialPendingList items={pending} choDuyet={quyen.duyet} />
+                </section>
+              )}
+            </div>
+          </CauHinhBangDs>
+        </TrangDuLieu>
+      </ManV2>
+    )
+  }
+
+  const [{ rows, tong, soTrang, sapXep }, tabRieng] = await Promise.all([
+    searchSerialsTrang(q, { trang, cot, chieu }, tt),
+    listTabView('serial_tab'),
+  ])
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
-        <DauTrang tieuDe="Kho serial" phuDe="Serial trong kho, đã xuất và chờ nhập" />
-
-        <div className="flex gap-2 flex-wrap">
-          <Link href="/serial"
-            className={`px-3 py-1.5 rounded-lg text-sm border ${!laCho && !laNhap ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600'}`}>
-            Kho serial
-          </Link>
-          {quyen.kho && (
-            <Link href="/serial?tab=nhap"
-              className={`px-3 py-1.5 rounded-lg text-sm border ${laNhap ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600'}`}>
-              + Nhập kho
-            </Link>
-          )}
-          <Link href="/serial?tab=cho"
-            className={`px-3 py-1.5 rounded-lg text-sm border ${laCho ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-amber-700 border-amber-200'}`}>
-            Chờ duyệt{quyen.duyet ? ` (${pending.length})` : ''}
-          </Link>
-          {quyen.trangThai && (
-            <Link href="/serial?tab=cauhinh"
-              className={`px-3 py-1.5 rounded-lg text-sm border ${laCauHinh ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600'}`}>
-              Cấu hình trạng thái
-            </Link>
-          )}
-        </div>
-
-        {laCauHinh ? (
-          quyen.trangThai ? <TrangThaiCauHinh ds={dsTT} /> : <p className="text-sm text-amber-600">Bạn không có quyền cấu hình trạng thái máy.</p>
-        ) : laNhap ? (
-          <section className="space-y-3">
-            {quyen.kho ? (
-              <NhapKhoSerial catalog={catalog} />
-            ) : (
-              <p className="text-sm text-amber-600">Bạn không có quyền nhập kho trực tiếp. Bạn có thể “Tạo serial mới (chờ duyệt)”.</p>
-            )}
-          </section>
-        ) : laCho ? (
-          <section className="space-y-3">
-            {/*
-              createSerialPending() phía sau nút này đòi cs.serial.kho. Hiện nó cho
-              người không có quyền là mời họ bấm vào một thứ chắc chắn hỏng.
-              ⚠️ Đáng để CEO xem lại: luồng "tạo serial chờ duyệt" sinh ra CHO nhân
-              viên thường xin, mà ma trận đang để nó ở mức Trưởng CSKH.
-            */}
-            {quyen.kho && <SerialTao />}
-            <SerialPendingList items={pending} choDuyet={quyen.duyet} />
-          </section>
-        ) : (
-          <>
-            <form className="flex gap-2">
-              <input name="q" defaultValue={q}
-                placeholder="Gõ serial, mã nội bộ, model, mã quốc tế…"
-                className="flex-1 rounded-lg border px-4 py-2.5 text-slate-900 bg-white" />
-              {tt && <input type="hidden" name="tt" value={tt} />}
-              <button className="rounded-lg bg-slate-900 text-white px-5 font-medium">Tìm</button>
-            </form>
-            <div className="flex gap-1.5 flex-wrap">
-              <Link href={`/serial${q ? `?${new URLSearchParams({ q })}` : ''}`}
-                className={`px-2.5 py-1 rounded-lg text-xs border ${!tt ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600'}`}>
-                Tất cả
-              </Link>
-              {dsTT.map((t) => (
-                <Link key={t.code} href={`/serial?${new URLSearchParams({ ...(q && { q }), tt: t.code })}`}
-                  className={`px-2.5 py-1 rounded-lg text-xs border ${tt === t.code ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600'}`}>
-                  {t.nhan}
-                </Link>
-              ))}
-            </div>
-            <p className="text-sm text-slate-500">
-              {rows.length < tong ? `Hiện ${rows.length} trên ${tong} serial` : `${tong} serial`}
-              {tt && <span className="text-slate-400"> · lọc: {nhanTT(tt)}</span>}
-            </p>
-            <KhungChon
-              khoaTrang={rows.map((s) => s.serial)}
-              tong={tong}
-              bat={quyen.hangLoat}
-              thamSo={{ q, ...(tt && { tt }) }}
-              layTatCaKhoa={khoaTatCaSerial}
-            >
-            <ThanhDaChon nhan="serial" />
-            <div className="bg-white rounded-xl border overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-slate-600">
-                  <tr>
-                    <OChonTatCa nhan="serial" />
-                    <th className="text-left px-4 py-3 font-medium">Serial</th>
-                    <th className="text-left px-4 py-3 font-medium">Mã nội bộ</th>
-                    <th className="text-left px-4 py-3 font-medium">Model</th>
-                    <th className="text-left px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="text-left px-4 py-3 font-medium">Tên nội bộ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {rows.map((s) => (
-                    <tr key={s.serial} className="hover:bg-slate-50">
-                      <OChonDong khoa={s.serial} moTa={`serial ${s.serial}`} />
-                      <td className="px-4 py-2.5 font-mono text-xs">
-                        <Link href={`/may/${encodeURIComponent(s.serial)}`} prefetch={false} className="text-slate-900 hover:underline">{s.serial}</Link>
-                        <Link href={`/may/${encodeURIComponent(s.serial)}`} prefetch={false}
-                          className="ml-2 font-sans text-[11px] text-sky-600 hover:underline whitespace-nowrap">Lịch sử ↗</Link>
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-slate-700">{s.internal_code ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-slate-700">{s.model ?? '—'}</td>
-                      <td className="px-4 py-2.5">
-                        <DoiTrangThaiKho serial={s.serial} trangThai={s.trang_thai} choDoiTrangThai={quyen.kho} ds={dsTT} />
-                        {(s.trang_thai_luc || s.trang_thai_ghi_chu) && (
-                          <div className="text-[11px] text-slate-500 mt-1">
-                            {s.trang_thai_ghi_chu && <span>📍 {s.trang_thai_ghi_chu}</span>}
-                            {s.trang_thai_luc && <span className="text-slate-400">{s.trang_thai_ghi_chu ? ' · ' : ''}{ngayNgan(s.trang_thai_luc)}</span>}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-600">{s.ten_noi_bo ?? '—'}</td>
-                    </tr>
-                  ))}
-                  {rows.length === 0 && (
-                    <tr>
-                      <td colSpan={quyen.hangLoat ? 6 : 5} className="px-4 py-10 text-center text-slate-400">
-                        Không tìm thấy serial nào.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            </KhungChon>
-
+    <ManV2>
+      <TrangDuLieu>
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
+          <KhungChon
+            khoaTrang={rows.map((s) => s.serial)}
+            tong={tong}
+            bat={quyen.hangLoat}
+            thamSo={{ q, tt, cot, chieu }}
+            layTatCaKhoa={khoaTatCaSerial}
+          >
             <Suspense>
-              <PhanTrang trang={trang} soTrang={soTrang} />
+              <BangSerial
+                rows={rows}
+                tong={tong}
+                trang={trang}
+                soTrang={soTrang}
+                sapXep={sapXep}
+                choChon={quyen.hangLoat}
+                choDoiTrangThai={quyen.kho}
+                dsTrangThai={dsTT}
+                tabRieng={tabRieng}
+                quyenTabChung={quyen.viewChung}
+                nutChinh={quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
+                congCu={<MenuKhoSerial cauHinh={quyen.trangThai} />}
+                thanhDaChon={<ThanhDaChon nhan="serial" />}
+              />
             </Suspense>
-          </>
-        )}
-      </div>
-    </main>
+          </KhungChon>
+        </CauHinhBangDs>
+      </TrangDuLieu>
+    </ManV2>
   )
 }

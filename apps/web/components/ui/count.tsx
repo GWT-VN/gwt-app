@@ -8,8 +8,25 @@ import { cn } from '@/lib/utils'
  * - Viền 2px màu nền để tách khỏi icon: biến `--ui-count-ring` (mặc định `background`) — nút nằm trên nền khác thì đặt
  *   biến đó ở phần tử cha.
  * - Không 'use client': server component dùng thẳng. Bọc nút trong `CountNeo` (position relative).
+ * - `kieu="dong"` (CEO 03/12 "số đếm thành background tròn có số" — tiêu đề thẻ "Ticket gần đây ①"): số đứng TRONG dòng chữ,
+ *   nền tròn trung tính (secondary soft như Badge), cao 20 = Badge sm, chữ 12/20 600; hiện cả 0, không cắt "9+", đọc được.
  */
-export function Count({ so, className }: { so: number; className?: string }) {
+export function Count({ so, kieu = 'goc', className }: { so: number; kieu?: 'goc' | 'dong'; className?: string }) {
+  if (kieu === 'dong')
+    return (
+      <span
+        data-slot="count"
+        data-kieu="dong"
+        className={cn(
+          'inline-flex h-5 min-w-5 items-center justify-center px-1.5 rounded-(--radius-full) border-none border-current align-middle',
+          'bg-(--color-background-secondary-soft-alpha) text-(--color-text-secondary-soft)',
+          'text-[12px] leading-5 font-semibold tabular-nums',
+          className,
+        )}
+      >
+        {so}
+      </span>
+    )
   if (!(so > 0)) return null
   return (
     <span

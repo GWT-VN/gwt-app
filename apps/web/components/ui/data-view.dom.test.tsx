@@ -45,7 +45,6 @@ function Man({ onCotAn = () => {}, onSapXep = () => {} }: { onCotAn?: (a: string
     <DsRoot>
       <DataViewToolbar
         tieuDe="Ticket"
-        dem={{ thay: 19, tong: 22 }}
         tabs={
           <Tabs defaultValue="mo">
             <TabsList variant="pill" aria-label="Nhóm ticket">
@@ -77,13 +76,14 @@ function Man({ onCotAn = () => {}, onSapXep = () => {} }: { onCotAn?: (a: string
   )
 }
 
-test('đầu trang: tiêu đề + "đang thấy X / Y"; dạng xem là radiogroup 3 radio, Bảng đang chọn', () => {
+test('đầu trang: tiêu đề, KHÔNG số đếm; dạng xem là radiogroup 5 radio (mặc định đủ 5 — CEO 27/11 + Danh sách trơn 03/12), Bảng đang chọn', () => {
   render(<Man />)
   expect(screen.getByRole('heading', { name: 'Ticket' })).toBeTruthy()
-  expect(screen.getByText('đang thấy 19 / 22')).toBeTruthy()
+  // Không số đếm cạnh tiêu đề (CEO 27/11 — đếm duy nhất ở PhanTrang).
+  expect(document.querySelector('[data-slot="data-view-toolbar"] [data-slot="badge"]')).toBeNull()
   const nhom = screen.getByRole('radiogroup', { name: 'Dạng xem' })
   const radio = within(nhom).getAllByRole('radio')
-  expect(radio.map((r) => r.getAttribute('aria-label'))).toEqual(['Danh sách', 'Bảng', 'Kanban'])
+  expect(radio.map((r) => r.getAttribute('aria-label'))).toEqual(['Danh sách', 'Gọn', 'Danh sách trơn', 'Bảng', 'Kanban'])
   expect(within(nhom).getByRole('radio', { name: 'Bảng' }).getAttribute('aria-checked')).toBe('true')
 })
 
@@ -136,26 +136,35 @@ test('⚙ mở trang gốc; trang con có ← và focus vào ←; ← về gốc
   await waitFor(() => expect(document.activeElement).toBe(lai))
 })
 
-test('⚙ Cột hiển thị: tick bỏ ẩn/hiện cột, cột khoá (Mã) tắt', async () => {
+test('⚙ Cột hiển thị: nhóm Đang hiện / Đang ẩn, nút mắt ẩn/hiện cột, cột khoá (Mã) không có mắt', async () => {
   const user = userEvent.setup()
   const onCotAn = vi.fn()
   render(<Man onCotAn={onCotAn} />)
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
   const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
   await user.click(within(pop).getByRole('button', { name: /Cột hiển thị/ }))
-  expect(within(pop).getByRole('checkbox', { name: 'Mã' }).hasAttribute('disabled')).toBe(true)
-  expect(within(pop).getByRole('checkbox', { name: 'Khách' }).getAttribute('aria-checked')).toBe('false')
-  await user.click(within(pop).getByRole('checkbox', { name: 'Hạn' }))
+  const hien = within(pop).getByRole('group', { name: 'Đang hiện' })
+  expect(within(hien).getByText('Mã')).toBeTruthy()
+  expect(within(pop).queryByRole('button', { name: 'Ẩn Mã' })).toBeNull()
+  expect(within(within(pop).getByRole('group', { name: 'Đang ẩn' })).getByRole('button', { name: 'Hiện Khách' })).toBeTruthy()
+  // Màn không truyền onDoiChoCot → không có tay kéo, còn câu gợi ý kéo trên bảng.
+  expect(within(pop).queryByRole('button', { name: /Đổi chỗ cột/ })).toBeNull()
+  expect(within(pop).getByText('Kéo tiêu đề cột trên bảng để đổi chỗ')).toBeTruthy()
+  await user.click(within(hien).getByRole('button', { name: 'Ẩn Hạn' }))
   expect(onCotAn).toHaveBeenLastCalledWith(['khach', 'han'])
 })
 
-test('⚙ Sắp xếp: chỉ cột kieu "sap", mỗi cột hai lựa chọn nói NGHĨA bằng lời (không "tăng dần/giảm dần")', async () => {
+test('⇅ Sắp xếp là nút riêng (không trong ⚙): bấm ra thẳng các trường kieu "sap", có kẻ ngăn, lựa chọn nói NGHĨA', async () => {
   const user = userEvent.setup()
   const onSapXep = vi.fn()
   render(<Man onSapXep={onSapXep} />)
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
-  const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
-  await user.click(within(pop).getByRole('button', { name: /Sắp xếp/ }))
+  const cd = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
+  expect(within(cd).queryByRole('button', { name: /Sắp xếp/ })).toBeNull()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Sắp xếp' }))
+  const pop = await screen.findByRole('dialog', { name: 'Sắp xếp' })
+  expect(pop.querySelectorAll('[role=group] > [aria-hidden="true"]:first-child:not(:only-child)').length).toBeGreaterThan(0)
   const nhom = within(pop).getAllByRole('group')
   expect(nhom.map((g) => g.getAttribute('aria-label'))).toEqual(['Ưu tiên', 'Mã', 'Hạn'])
   const uu = within(nhom[0])
@@ -174,11 +183,29 @@ test('⚙ Bố cục: chọn dạng → đổi dạng xem, về trang gốc', as
   await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
   const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
   await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
-  await user.click(within(pop).getByRole('button', { name: /Danh sách/ }))
-  expect(screen.getByRole('radio', { name: 'Danh sách' }).getAttribute('aria-checked')).toBe('true')
-  // về gốc: "Cột hiển thị" chỉ có ở dạng Bảng → không còn
+  await user.click(within(pop).getByRole('button', { name: 'Gọn' }))
+  expect(screen.getByRole('radio', { name: 'Gọn' }).getAttribute('aria-checked')).toBe('true')
+  // về gốc: "Cột hiển thị" chỉ ở Danh sách + Bảng (vẽ bằng Table, như Ticket) → Gọn không có
   await waitFor(() => expect(within(pop).queryByRole('button', { name: 'Quay lại' })).toBeNull())
   expect(within(pop).queryByRole('button', { name: /Cột hiển thị/ })).toBeNull()
+})
+
+test('⚙ Bố cục: ẩn một dạng xem khỏi thanh, hiện lại được; dạng đang dùng không ẩn được (CEO 03/12)', async () => {
+  // Môi trường test không có localStorage — kho giả (trình duyệt thật có sẵn).
+  const kho = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kho.get(k) ?? null, setItem: (k: string, v: string) => void kho.set(k, v) })
+  const user = userEvent.setup()
+  render(<Man />)
+  await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
+  const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
+  await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
+  expect((within(pop).getByRole('button', { name: 'Ẩn dạng Bảng' }) as HTMLButtonElement).disabled).toBe(true)
+  await user.click(within(pop).getByRole('button', { name: 'Ẩn dạng Kanban' }))
+  const nhom = screen.getByRole('radiogroup', { name: 'Dạng xem' })
+  expect(within(nhom).queryByRole('radio', { name: 'Kanban' })).toBeNull()
+  await user.click(within(pop).getByRole('button', { name: 'Hiện dạng Kanban' }))
+  expect(within(nhom).getByRole('radio', { name: 'Kanban' })).toBeTruthy()
+  vi.unstubAllGlobals()
 })
 
 function Luu({ onLuu }: { onLuu: (v: { ten: string; chiaSe: boolean; query: string }) => void }) {
@@ -300,6 +327,26 @@ test('XemNhanh: thẻ có tên, nội dung trống ghi "chưa chốt"; ↑↓ l�
   expect(onDong).toHaveBeenCalledTimes(2)
 })
 
+test('XemNhanh: Ctrl+Enter = bấm ⤢ mở toàn trang (học Notion); đang gõ trong ô thì nhường; tooltip ghi phím', async () => {
+  const user = userEvent.setup()
+  const bam = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(
+    <DsRoot>
+      <XemNhanh the={{ ma: 'T-101', moTrang: '/viec/101' }} onDong={() => {}}>
+        <input aria-label="Ô gõ" />
+      </XemNhanh>
+    </DsRoot>,
+  )
+  const link = screen.getByRole('link', { name: 'Mở toàn trang T-101' })
+  expect(link.getAttribute('aria-keyshortcuts')).toBe('Control+Enter')
+  await user.keyboard('{Control>}{Enter}{/Control}')
+  expect(bam).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('textbox', { name: 'Ô gõ' }))
+  await user.keyboard('{Control>}{Enter}{/Control}')
+  expect(bam).toHaveBeenCalledTimes(1)
+  bam.mockRestore()
+})
+
 test('XemNhanh: không có thẻ → không render khung, không nghe phím', async () => {
   const user = userEvent.setup()
   const onSau = vi.fn()
@@ -381,4 +428,62 @@ test('XemNhanh nhường Esc cho lớp trên: tooltip đang hiện → Esc đón
   expect(onDong).not.toHaveBeenCalled()
   await user.keyboard('{Escape}')
   expect(onDong).toHaveBeenCalledTimes(1)
+})
+
+test('dangXemCo (màn chỉ cho Bảng + Kanban — ticket F, CEO 26/11): cụm chỉ 2 radio, ⚙ Bố cục cũng chỉ 2', async () => {
+  const user = userEvent.setup()
+  render(
+    <DsRoot>
+      <DataViewToolbar
+        tieuDe="Ticket"
+        dangXem="bang"
+        onDoiXem={() => {}}
+        dangXemCo={['bang', 'kanban']}
+        xemNhanh={false}
+        onXemNhanh={() => {}}
+        caiDat={<CaiDatHienThi dangXem="bang" onDoiXem={() => {}} dangXemCo={['bang', 'kanban']} />}
+      />
+    </DsRoot>,
+  )
+  const nhom = screen.getByRole('radiogroup', { name: 'Dạng xem' })
+  expect(within(nhom).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Bảng', 'Kanban'])
+  await user.click(screen.getByRole('button', { name: 'Cài đặt hiển thị' }))
+  const pop = await screen.findByRole('dialog', { name: 'Cài đặt hiển thị' })
+  await user.click(within(pop).getByRole('button', { name: /Bố cục/ }))
+  expect(within(pop).queryByRole('button', { name: 'Danh sách' })).toBeNull()
+  expect(within(pop).getByRole('button', { name: 'Kanban' })).toBeTruthy()
+})
+
+test('XemNhanh tab + chan: hàng tab line có tên, đổi tab gọi onDoi; thanh đáy nằm ngoài vùng cuộn', async () => {
+  const onDoi = vi.fn()
+  const u = userEvent.setup()
+  render(
+    <DsRoot>
+      <XemNhanh
+        the={{
+          ma: 'T-101',
+          tab: {
+            value: 'a',
+            onDoi,
+            ds: [
+              { gt: 'a', nhan: 'Tổng quan', noiDung: 'Nội dung A' },
+              { gt: 'b', nhan: 'Nhật ký', noiDung: 'Nội dung B' },
+            ],
+          },
+          chan: <Button>Hẹn KTV</Button>,
+        }}
+        onDong={() => {}}
+      >
+        <p>Bảng</p>
+      </XemNhanh>
+    </DsRoot>,
+  )
+  const ds = screen.getByRole('tablist', { name: 'Thông tin T-101' })
+  expect(ds.getAttribute('data-variant')).toBe('line')
+  expect(screen.getByRole('tabpanel').textContent).toBe('Nội dung A')
+  await u.click(screen.getByRole('tab', { name: 'Nhật ký' }))
+  expect(onDoi).toHaveBeenCalledWith('b')
+  const chan = document.querySelector('[data-slot="xem-nhanh-chan"]')!
+  expect(chan.contains(screen.getByRole('button', { name: 'Hẹn KTV' }))).toBe(true)
+  expect(screen.getByRole('tabpanel').contains(chan)).toBe(false)
 })

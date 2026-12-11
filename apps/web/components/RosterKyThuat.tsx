@@ -1,56 +1,99 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { createContext, useContext, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Plus, Trash } from '@phosphor-icons/react/ssr'
 import {
   taoKyThuat, suaKyThuat, capTaiKhoanKyThuat, thuTaiKhoanKyThuat,
-  type KyThuat, type TrangThaiTaiKhoanKT,
+  type KyThuat, type TabView, type TrangThaiTaiKhoanKT,
 } from '@/app/actions'
-import { ChonTinh } from '@/components/ChonTinh'
+import { LOAI_KT, TAB_KT, TRUONG_KT } from '@/app/danh-sach-nguoi/truong-danh-sach-nguoi'
 import { xoaNguoi } from '@/app/ticket/nguoi-actions'
-import { chuanTenNguoi } from '@/lib/loi/nguoiTicket'
+import { KhungChon, boDau } from '@/bang'
+import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { ChonTinh } from '@/components/ChonTinh'
 import { XacNhanXoa } from '@/components/ticket/XacNhanXoa'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { OSuaChon, OSuaChu } from '@/components/ui/inline-edit'
+import { Input } from '@/components/ui/input'
+import type { CotDanhSach } from '@/components/ui/list-view'
+import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { chuanTenNguoi } from '@/lib/loi/nguoiTicket'
+import { TINH_VN } from '@/lib/tinh'
 
-/**
- * Quản lý danh sách kỹ thuật (nhân viên + CTV): thêm/sửa/khoá/xoá. Là tab Kỹ thuật của /danh-sach-nguoi — chỗ DUY NHẤT
- * sửa danh sách thợ (Hiệp 19/11/2026). Xoá = ngừng dùng (giữ lịch sử ticket, lịch): hỏi lại ngay trong dòng, cho chuyển
- * ticket đang mở sang thợ khác. `dsKt` gồm cả thợ đã xoá để gõ lại đúng tên thì KHÔI PHỤC hồ sơ cũ.
- * Cột "Đăng nhập" chỉ ADMIN thấy: cấp/thu quyền đăng nhập cho KT (email ngoài).
- * Cấp quyền tạo mật khẩu tạm — hiện 1 lần để admin chuyển cho kỹ thuật.
- */
-export function RosterKyThuat({
-  dsKt, trangThai, choTaiKhoanKT, soTicket = {}, soLichHen = {},
-}: {
-  dsKt: KyThuat[]; trangThai: Record<string, TrangThaiTaiKhoanKT>
-  /** id thợ → số ticket ĐANG MỞ gán cho thợ đó */
-  soTicket?: Record<string, number>
-  /** id thợ → số chuyến hẹn từ hôm nay trở đi */
-  soLichHen?: Record<string, number>
-  /** Cấp / thu tài khoản đăng nhập cho kỹ thuật — cs.ky_thuat.tai_khoan */
-  choTaiKhoanKT: boolean
-}) {
+type Api = {
+  /** Lưu một trường: suaKyThuat ghi ĐÈ cả hồ sơ → gửi đủ mọi trường (đã gộp các ô vừa sửa chưa kịp làm mới). Lỗi → ném. */
+  sua: (k: KyThuat, patch: Partial<KyThuat>) => Promise<void>
+  tt: (k: KyThuat) => TrangThaiTaiKhoanKT | undefined
+}
+const Ctx = createContext<Api | null>(null)
+const useApi = () => useContext(Ctx)!
+
+const LOAI = LOAI_KT.map((x) => ({ gt: x.giaTri, nhan: x.nhan }))
+const loaiCua = (k: KyThuat) => (k.la_ctv ? 'ctv' : 'nv')
+/** Tỉnh lạ (viết tắt / tên cũ) vẫn giữ và hiện — như `ChonTinh`. */
+const tinhCho = (v: string | null) => [
+  ...(v && !TINH_VN.includes(v) ? [{ gt: v, nhan: `${v} (giữ nguyên)` }] : []),
+  ...TINH_VN.map((t) => ({ gt: t, nhan: t })),
+]
+
+function OChu({ k, truong, id }: { k: KyThuat; truong: string; id: 'sdt' | 'vung' | 'email' }) {
+  const api = useApi()
+  return <OSuaChu ma={k.ten} truong={truong} them={truong} choXoa value={k[id] ?? ''} onLuu={(v) => api.sua(k, { [id]: v })} />
+}
+function OTinh({ k }: { k: KyThuat }) {
+  const api = useApi()
+  return <OSuaChon ma={k.ten} truong="tỉnh" them="tỉnh" value={k.tinh} options={tinhCho(k.tinh)} onLuu={(v) => api.sua(k, { tinh: v })} />
+}
+function OLoai({ k }: { k: KyThuat }) {
+  const api = useApi()
+  return <OSuaChon ma={k.ten} truong="loại" value={loaiCua(k)} options={LOAI} onLuu={(v) => api.sua(k, { la_ctv: v === 'ctv' })} />
+}
+/** Trạng thái đăng nhập = CHỮ (khuôn A6); không email → trống (chưa cấp được). */
+function ODangNhap({ k }: { k: KyThuat }) {
+  const tt = useApi().tt(k)
+  if (tt?.hoat_dong) return <span className="text-(--color-text-success)">Có tài khoản</span>
+  return k.email ? <span className="text-muted-foreground">Chưa cấp</span> : null
+}
+
+type DongKt = KyThuat & { so_ticket: number; so_lich_hen: number }
+
+const COT_DU: CotF<DongKt>[] = [
+  { id: 'ten', ten: 'Tên', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 240, title: (k) => k.ten, o: (k) => k.ten },
+  { id: 'loai', ten: 'Loại', kieu: 'thuong', o: (k) => <OLoai k={k} /> },
+  { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (k) => <OChu k={k} truong="SĐT" id="sdt" /> },
+  { id: 'vung', ten: 'Vùng', kieu: 'thuong', o: (k) => <OChu k={k} truong="vùng" id="vung" /> },
+  { id: 'tinh', ten: 'Tỉnh phụ trách', kieu: 'thuong', o: (k) => <OTinh k={k} /> },
+  { id: 'email', ten: 'Email', kieu: 'thuong', rongToiDa: 260, o: (k) => <OChu k={k} truong="email" id="email" /> },
+  { id: 'dang_nhap', ten: 'Đăng nhập', kieu: 'thuong', o: (k) => <ODangNhap k={k} /> },
+  { id: 'so_ticket', ten: 'Ticket đang mở', kieu: 'thuong', o: (k) => <span className="tabular-nums">{k.so_ticket}</span> },
+  { id: 'so_lich_hen', ten: 'Chuyến hẹn tới', kieu: 'thuong', anMacDinh: true, o: (k) => <span className="tabular-nums">{k.so_lich_hen}</span> },
+]
+const COT_DS: CotDanhSach<DongKt>[] = [
+  { id: 'ten', ten: 'Tên', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (k) => k.ten },
+  { id: 'loai', ten: 'Loại', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (k) => (k.la_ctv ? 'CTV' : 'Nhân viên') },
+  { id: 'lien_he', ten: 'Liên hệ', rong: 'minmax(0,2fr)', dienThoai: 'duoi', o: (k) => [k.sdt, k.tinh].filter(Boolean).join(' · ') },
+]
+const DU_LIEU: TruongDuLieu<DongKt>[] = [{ id: 'loai', kieu: 'chon', lay: loaiCua }]
+
+/** Nút chính "Thêm kỹ thuật": hộp form. Gõ lại đúng tên thợ đã xoá → bật lại hồ sơ cũ (giữ lịch sử); ô nào gõ thì cập nhật. */
+function ThemKyThuat({ dsKt }: { dsKt: KyThuat[] }) {
   const router = useRouter()
-  const [busy, setBusy] = useState<string | null>(null)
+  const [mo, setMo] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [suaId, setSuaId] = useState<string | null>(null)
-  const [xoaId, setXoaId] = useState<string | null>(null)
-  const [matKhau, setMatKhau] = useState<{ id: string; mk: string } | null>(null)
-
-  // form thêm mới
   const [ten, setTen] = useState('')
   const [sdt, setSdt] = useState('')
   const [vung, setVung] = useState('')
   const [tinh, setTinh] = useState('')
   const [email, setEmail] = useState('')
   const [ctv, setCtv] = useState(false)
-
-  // buffer sửa
-  const [eTen, setETen] = useState(''); const [eSdt, setESdt] = useState('')
-  const [eVung, setEVung] = useState(''); const [eTinh, setETinh] = useState('')
-  const [eEmail, setEEmail] = useState('')
-  const [eCtv, setECtv] = useState(false); const [eHd, setEHd] = useState(true)
-
-  const dangDung = dsKt.filter((k) => k.hoat_dong)
   const kiemTen = ten.trim() ? chuanTenNguoi(ten, dsKt) : null
   const trungCu = kiemTen?.ok ? (kiemTen.trung as KyThuat | null) : null
   const trungTen = trungCu?.hoat_dong ? trungCu : null
@@ -59,134 +102,215 @@ export function RosterKyThuat({
   async function them() {
     if (!ten.trim()) { setErr('Nhập tên kỹ thuật.'); return }
     if (trungTen) { setErr(`Đã có "${trungTen.ten}" trong danh sách.`); return }
-    setBusy('them'); setErr(null)
-    // Gõ lại đúng tên thợ đã xoá → bật lại hồ sơ cũ (giữ lịch sử); ô nào gõ thì cập nhật, ô trống giữ giá trị cũ.
-    // suaKyThuat ghi ĐÈ cả hồ sơ nên phải gửi đủ mọi trường.
+    setBusy(true); setErr(null)
+    // suaKyThuat ghi ĐÈ cả hồ sơ nên phải gửi đủ mọi trường; ô trống giữ giá trị cũ.
     const r = khoiPhuc ? await suaKyThuat(khoiPhuc.id, {
       ten: khoiPhuc.ten, sdt: sdt || khoiPhuc.sdt || undefined, vung: vung || khoiPhuc.vung || undefined,
       tinh: tinh || khoiPhuc.tinh || undefined, email: email || khoiPhuc.email || undefined,
       la_ctv: ctv || khoiPhuc.la_ctv, hoat_dong: true,
     }) : await taoKyThuat({ ten, sdt: sdt || undefined, vung: vung || undefined, tinh: tinh || undefined, email: email || undefined, la_ctv: ctv })
-    setBusy(null)
+    setBusy(false)
     if (!r.ok) { setErr(r.error); return }
-    setTen(''); setSdt(''); setVung(''); setTinh(''); setEmail(''); setCtv(false); router.refresh()
+    setTen(''); setSdt(''); setVung(''); setTinh(''); setEmail(''); setCtv(false); setMo(false); router.refresh()
   }
-  function moSua(k: KyThuat) {
-    setSuaId(k.id); setErr(null)
-    setETen(k.ten); setESdt(k.sdt ?? ''); setEVung(k.vung ?? ''); setETinh(k.tinh ?? '')
-    setEEmail(k.email ?? ''); setECtv(k.la_ctv); setEHd(k.hoat_dong)
-  }
-  async function luuSua(id: string) {
-    if (!eTen.trim()) { setErr('Nhập tên kỹ thuật.'); return }
-    setBusy(id); setErr(null)
-    const r = await suaKyThuat(id, { ten: eTen, sdt: eSdt || undefined, vung: eVung || undefined, tinh: eTinh || undefined, email: eEmail || undefined, la_ctv: eCtv, hoat_dong: eHd })
-    setBusy(null)
-    if (!r.ok) { setErr(r.error); return }
-    setSuaId(null); router.refresh()
-  }
-  async function xoa(id: string, chuyenSang: string | null) {
-    setBusy(id); setErr(null)
-    const r = await xoaNguoi('kt', id, chuyenSang); setBusy(null)
-    if (!r.ok) { setErr(r.error); return }
-    setXoaId(null); router.refresh()
-  }
-  async function cap(id: string) {
-    setBusy(id); setErr(null); setMatKhau(null)
-    const r = await capTaiKhoanKyThuat(id); setBusy(null)
-    if (!r.ok) { setErr(r.error); return }
-    if (r.mat_khau_tam) setMatKhau({ id, mk: r.mat_khau_tam })
-    router.refresh()
-  }
-  async function thu(id: string) {
-    if (!window.confirm('Thu quyền đăng nhập của kỹ thuật này?')) return
-    setBusy(id); setErr(null)
-    const r = await thuTaiKhoanKyThuat(id); setBusy(null)
-    if (!r.ok) { setErr(r.error); return }
-    router.refresh()
-  }
-
-  const oInput = 'rounded-lg border px-2.5 py-1.5 text-sm'
 
   return (
-    <div className="space-y-3">
-      {err && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+    <Dialog open={mo} onOpenChange={setMo}>
+      <DialogTrigger asChild>
+        <Button><Plus aria-hidden="true" />Thêm kỹ thuật</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Thêm kỹ thuật</DialogTitle></DialogHeader>
+        <DialogBody className="flex flex-col gap-3">
+          <Field><FieldLabel>Tên</FieldLabel><Input value={ten} onChange={(e) => setTen(e.target.value)} aria-label="Tên" /></Field>
+          <Field><FieldLabel>SĐT</FieldLabel><Input value={sdt} onChange={(e) => setSdt(e.target.value)} aria-label="SĐT" /></Field>
+          <Field>
+            <FieldLabel>Vùng</FieldLabel>
+            <Input value={vung} onChange={(e) => setVung(e.target.value)} aria-label="Vùng (vd: bắc/nam)" placeholder="vd: bắc/nam" />
+          </Field>
+          {/* KHÁC ô "Vùng": vùng chỉ để tính lịch tránh ngày nghỉ, tỉnh để điều phối. */}
+          <Field><FieldLabel>Tỉnh phụ trách</FieldLabel><ChonTinh value={tinh} onChange={setTinh} /></Field>
+          <Field>
+            <FieldLabel>Email</FieldLabel>
+            <Input value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email (để cấp đăng nhập)" placeholder="để cấp đăng nhập" />
+          </Field>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Checkbox checked={ctv} onCheckedChange={(c) => setCtv(c === true)} /> CTV
+          </label>
+          {trungTen && <p className="text-xs text-(--color-text-warning)">Đã có <strong>{trungTen.ten}</strong> trong danh sách.</p>}
+          {khoiPhuc && <p className="text-xs text-muted-foreground"><strong>{khoiPhuc.ten}</strong> đã xoá trước đây. Bấm Khôi phục để đưa lại hồ sơ cũ (ô nào điền sẽ cập nhật).</p>}
+          {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" type="button" onClick={() => setMo(false)}>Huỷ</Button>
+          <Button type="button" onClick={them} disabled={busy || !!trungTen}>{khoiPhuc ? 'Khôi phục' : 'Thêm'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-      {/* Thêm mới */}
-      <div className="bg-white rounded-xl border p-4 space-y-2">
-        <p className="text-sm font-medium text-slate-800">Thêm kỹ thuật</p>
-        <div className="flex flex-wrap gap-2">
-          <input value={ten} onChange={(e) => setTen(e.target.value)} placeholder="Tên" className={oInput} />
-          <input value={sdt} onChange={(e) => setSdt(e.target.value)} placeholder="SĐT" className={oInput} />
-          <input value={vung} onChange={(e) => setVung(e.target.value)} placeholder="Vùng (vd: bắc/nam)" className={oInput} />
-          {/* Tỉnh phụ trách — dùng ô gõ-để-tìm chung `ChonTinh` (64 tỉnh, luật CEO chốt 22/08).
-              KHÁC ô "Vùng" bên cạnh: vùng chỉ để tính lịch tránh ngày nghỉ, tỉnh để điều phối. */}
-          <ChonTinh value={tinh} onChange={setTinh} className={`${oInput} bg-white min-w-44`} />
-          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (để cấp đăng nhập)" className={`${oInput} min-w-56`} />
-          <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={ctv} onChange={(e) => setCtv(e.target.checked)} /> CTV</label>
-          <button onClick={them} disabled={busy === 'them' || !!trungTen} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm disabled:opacity-50">{busy === 'them' ? '…' : khoiPhuc ? 'Khôi phục' : 'Thêm'}</button>
+/**
+ * Danh sách kỹ thuật (nhân viên + CTV) — tab Kỹ thuật của /danh-sach-nguoi, chỗ DUY NHẤT sửa danh sách thợ (Hiệp 19/11/2026).
+ * Khuôn bảng 08/12 (docs/rework/2026-12-08-khuon-bang-panel.md) trên vỏ `BangDanhSachF`: cột chính = Tên; Loại · SĐT · Vùng ·
+ * Tỉnh · Email sửa ngay tại ô (thay form "sửa" cũ). Bấm tên → thẻ Xem nhanh: thuộc tính = cột + tab Tài khoản (đổi tên,
+ * cấp / thu đăng nhập, xoá — hỏi lại, cho chuyển ticket đang mở sang thợ khác). Không có trang chi tiết → thẻ không ⤢.
+ * Cột "Đăng nhập" + nút cấp / thu chỉ ADMIN (`choTaiKhoanKT`). `dsKt` gồm cả thợ đã xoá để gõ lại đúng tên thì KHÔI PHỤC.
+ */
+export function RosterKyThuat({
+  dsKt, trangThai, choTaiKhoanKT, soTicket = {}, soLichHen = {}, tabRieng = [], quyenTabChung = false,
+}: {
+  dsKt: KyThuat[]; trangThai: Record<string, TrangThaiTaiKhoanKT>
+  /** id thợ → số ticket ĐANG MỞ gán cho thợ đó */
+  soTicket?: Record<string, number>
+  /** id thợ → số chuyến hẹn từ hôm nay trở đi */
+  soLichHen?: Record<string, number>
+  /** Cấp / thu tài khoản đăng nhập cho kỹ thuật — cs.ky_thuat.tai_khoan */
+  choTaiKhoanKT: boolean
+  tabRieng?: TabView[]
+  quyenTabChung?: boolean
+}) {
+  const router = useRouter()
+  const sp = useSearchParams()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<Record<string, string>>({})
+  const [matKhau, setMatKhau] = useState<{ id: string; mk: string } | null>(null)
+  const [xoa, setXoa] = useState<DongKt | null>(null)
+  const [loiXoa, setLoiXoa] = useState<string | null>(null)
+  const [thu, setThu] = useState<DongKt | null>(null)
+  // Trường vừa lưu, chưa kịp làm mới từ server: gộp vào dòng để lần lưu ô KẾ TIẾP không ghi đè bằng giá trị cũ.
+  const [daSua, setDaSua] = useState<Record<string, Partial<KyThuat>>>({})
+
+  const cot = useMemo(() => COT_DU.filter((c) => choTaiKhoanKT || c.id !== 'dang_nhap'), [choTaiKhoanKT])
+  const dangDung: DongKt[] = dsKt
+    .filter((k) => k.hoat_dong)
+    .map((k) => ({ ...k, ...daSua[k.id], so_ticket: soTicket[k.id] ?? 0, so_lich_hen: soLichHen[k.id] ?? 0 }))
+  const q = boDau((sp.get('q') ?? '').trim()).toLowerCase()
+  const rows = apLoc(
+    dangDung.filter((k) => !q || boDau([k.ten, k.sdt, k.tinh, k.vung, k.email].filter(Boolean).join(' ')).toLowerCase().includes(q)),
+    docTatCa(sp, TRUONG_KT),
+    DU_LIEU,
+  )
+  const ttCua = (k: KyThuat) => (k.email ? trangThai[k.email.trim().toLowerCase()] : undefined)
+  const datErr = (id: string, e: string | null) =>
+    setErr((x) => (e ? { ...x, [id]: e } : Object.fromEntries(Object.entries(x).filter(([k]) => k !== id))))
+
+  const api: Api = {
+    tt: ttCua,
+    sua: async (k, patch) => {
+      const cu = daSua[k.id]
+      const m = { ...k, ...patch }
+      setDaSua((d) => ({ ...d, [k.id]: { ...d[k.id], ...patch } }))
+      const r = await suaKyThuat(k.id, {
+        ten: m.ten, sdt: m.sdt || undefined, vung: m.vung || undefined, tinh: m.tinh || undefined,
+        email: m.email || undefined, la_ctv: m.la_ctv, hoat_dong: m.hoat_dong,
+      })
+      if (!r.ok) {
+        setDaSua((d) => ({ ...d, [k.id]: cu ?? {} }))
+        throw new Error(r.error)
+      }
+      router.refresh()
+    },
+  }
+
+  async function cap(k: DongKt) {
+    setBusy(k.id); datErr(k.id, null); setMatKhau(null)
+    const r = await capTaiKhoanKyThuat(k.id); setBusy(null)
+    if (!r.ok) { datErr(k.id, r.error); return }
+    if (r.mat_khau_tam) setMatKhau({ id: k.id, mk: r.mat_khau_tam })
+    router.refresh()
+  }
+
+  const taiKhoan = (k: DongKt) => {
+    const tt = ttCua(k)
+    return (
+      <div className="flex flex-col gap-3 border-none border-current">
+        <PropertyList>
+          <PropertyRow nhan="Tên">
+            <OSuaChu ma={k.ten} truong="tên" value={k.ten} onLuu={(v) => api.sua(k, { ten: v })} />
+          </PropertyRow>
+        </PropertyList>
+        <div className="flex flex-wrap gap-2 border-none border-current">
+          {choTaiKhoanKT && k.email && !tt?.hoat_dong && (
+            <Button type="button" size="sm" variant="outline" onClick={() => cap(k)} disabled={busy === k.id}>Cấp đăng nhập</Button>
+          )}
+          {choTaiKhoanKT && tt?.hoat_dong && (
+            <Button type="button" size="sm" variant="ghost" className="text-(--color-text-warning-ghost)" onClick={() => setThu(k)} disabled={busy === k.id}>
+              Thu quyền đăng nhập
+            </Button>
+          )}
+          <Button type="button" size="sm" variant="ghost" className="text-(--color-text-danger-ghost)" disabled={busy === k.id}
+            onClick={() => { setLoiXoa(null); setXoa(k) }}>
+            <Trash aria-hidden="true" />Xoá khỏi danh sách
+          </Button>
         </div>
-        {trungTen && <p className="text-xs text-amber-700">Đã có <strong>{trungTen.ten}</strong> trong danh sách.</p>}
-        {khoiPhuc && <p className="text-xs text-slate-600"><strong>{khoiPhuc.ten}</strong> đã xoá trước đây. Bấm Khôi phục để đưa lại hồ sơ cũ (ô nào điền sẽ cập nhật).</p>}
+        {choTaiKhoanKT && !k.email && <p className="text-xs text-muted-foreground">Thêm email để cấp đăng nhập.</p>}
+        {matKhau?.id === k.id && (
+          <p className="text-xs text-(--color-text-warning)">
+            Mật khẩu tạm: <code className="select-all rounded-(--radius-sm) bg-(--color-background-warning-surface) px-1 font-mono">{matKhau.mk}</code>{' '}
+            (đưa cho kỹ thuật, chỉ hiện 1 lần)
+          </p>
+        )}
+        {err[k.id] && <Alert color="danger"><AlertDescription>{err[k.id]}</AlertDescription></Alert>}
       </div>
+    )
+  }
 
-      {/* Danh sách */}
-      <ul className="space-y-2">
-        {dangDung.map((k) => {
-          const tt = k.email ? trangThai[k.email.trim().toLowerCase()] : undefined
-          const dangSua = suaId === k.id
-          const nTk = soTicket[k.id] ?? 0
-          return (
-            <li key={k.id} className="bg-white rounded-xl border p-3">
-              {xoaId === k.id ? (
-                <XacNhanXoa ten={k.ten} soTicket={nTk} soLichHen={soLichHen[k.id] ?? 0} coTaiKhoan={!!tt?.hoat_dong}
-                  nguoiNhan={dangDung.filter((y) => y.id !== k.id)} busy={busy === k.id}
-                  onXoa={(nhan) => xoa(k.id, nhan)} onHuy={() => setXoaId(null)} />
-              ) : dangSua ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <input value={eTen} onChange={(e) => setETen(e.target.value)} placeholder="Tên" className={oInput} />
-                  <input value={eSdt} onChange={(e) => setESdt(e.target.value)} placeholder="SĐT" className={oInput} />
-                  <input value={eVung} onChange={(e) => setEVung(e.target.value)} placeholder="Vùng" className={oInput} />
-                  <ChonTinh value={eTinh} onChange={setETinh} className={`${oInput} bg-white min-w-44`} />
-                  <input value={eEmail} onChange={(e) => setEEmail(e.target.value)} placeholder="Email" className={`${oInput} min-w-56`} />
-                  <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={eCtv} onChange={(e) => setECtv(e.target.checked)} /> CTV</label>
-                  <button onClick={() => luuSua(k.id)} disabled={busy === k.id} className="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-sm disabled:opacity-50">Lưu</button>
-                  <button onClick={() => setSuaId(null)} className="text-sm text-slate-500 underline">Huỷ</button>
-                </div>
-              ) : (
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="min-w-0">
-                    <span className="text-sm font-medium text-slate-900">{k.ten}</span>
-                    {k.la_ctv && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700">CTV</span>}
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {[k.sdt, k.vung, k.tinh, k.email].filter(Boolean).join(' · ') || '—'}
-                    </div>
-                    {choTaiKhoanKT && (
-                      <div className="mt-1 text-xs">
-                        {tt?.hoat_dong
-                          ? <span className="text-emerald-700">● Có tài khoản đăng nhập</span>
-                          : k.email
-                            ? <span className="text-slate-400">○ Chưa cấp đăng nhập</span>
-                            : <span className="text-slate-400">Thêm email để cấp đăng nhập</span>}
-                        {matKhau?.id === k.id && (
-                          <span className="ml-2 text-amber-700">Mật khẩu tạm: <code className="font-mono bg-amber-50 px-1 rounded select-all">{matKhau.mk}</code> (đưa cho kỹ thuật, chỉ hiện 1 lần)</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 flex-none">
-                    <span className="text-xs text-slate-500">{nTk} ticket đang mở</span>
-                    {choTaiKhoanKT && k.email && !tt?.hoat_dong && <button onClick={() => cap(k.id)} disabled={busy === k.id} className="text-xs text-sky-700 underline">cấp đăng nhập</button>}
-                    {choTaiKhoanKT && tt?.hoat_dong && <button onClick={() => thu(k.id)} disabled={busy === k.id} className="text-xs text-amber-700 underline">thu quyền</button>}
-                    <button onClick={() => moSua(k)} className="text-xs text-slate-600 underline">sửa</button>
-                    <button onClick={() => { setErr(null); setXoaId(k.id) }} disabled={busy === k.id} className="text-xs text-red-600 underline">xoá</button>
-                  </div>
-                </div>
-              )}
-            </li>
-          )
-        })}
-        {dangDung.length === 0 && <li className="text-sm text-slate-400">Chưa có kỹ thuật nào.</li>}
-      </ul>
-    </div>
+  return (
+    <Ctx.Provider value={api}>
+      <KhungChon khoaTrang={[]} tong={rows.length} bat={false} thamSo={{}}>
+        <BangDanhSachF
+          tieuDe="Kỹ thuật"
+          nhan="kỹ thuật"
+          timKiem={{ placeholder: 'Tên, SĐT, tỉnh, email…', nhan: 'Tìm kỹ thuật' }}
+          rows={rows}
+          khoa={(k) => k.id}
+          moTa={(k) => k.ten}
+          cot={cot}
+          cotDs={COT_DS}
+          tong={rows.length}
+          tab={{ bang: 'ds_kt_tab', coDinh: TAB_KT, rieng: tabRieng, quyenChung: quyenTabChung, khu: 'Kỹ thuật', viDuTen: 'VD: CTV miền Nam' }}
+          truong={TRUONG_KT}
+          tuyChonLoc={{ loai: LOAI_KT }}
+          nutChinh={<ThemKyThuat dsKt={dsKt} />}
+          xemNhanh={{ tab: (k) => ({ macDinh: 'tai_khoan', ds: [{ gt: 'tai_khoan', nhan: 'Tài khoản', noiDung: taiKhoan(k) }] }) }}
+          rong={{ tieuDe: 'Chưa có kỹ thuật nào', moTa: 'Bấm "Thêm kỹ thuật" để thêm thợ / CTV.' }}
+          rongLoc={{ tieuDe: 'Không có kỹ thuật nào khớp', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
+        />
+      </KhungChon>
+      {xoa && (
+        <XacNhanXoa
+          key={xoa.id}
+          open
+          onOpenChange={(m) => { if (!m) setXoa(null) }}
+          ten={xoa.ten}
+          soTicket={xoa.so_ticket}
+          soLichHen={xoa.so_lich_hen}
+          coTaiKhoan={!!ttCua(xoa)?.hoat_dong}
+          nguoiNhan={dangDung.filter((y) => y.id !== xoa.id)}
+          loi={loiXoa}
+          onXoa={async (nhan) => {
+            setLoiXoa(null)
+            const r = await xoaNguoi('kt', xoa.id, nhan)
+            if (!r.ok) { setLoiXoa(r.error); throw new Error(r.error) }
+            router.refresh()
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={!!thu}
+        onOpenChange={(m) => { if (!m) setThu(null) }}
+        tieuDe={`Thu quyền đăng nhập của ${thu?.ten ?? ''}?`}
+        moTa="Kỹ thuật này sẽ không đăng nhập được nữa; hồ sơ, ticket và lịch vẫn giữ nguyên."
+        pha
+        nutXacNhan="Thu quyền"
+        onXacNhan={async () => {
+          if (!thu) return
+          const r = await thuTaiKhoanKyThuat(thu.id)
+          if (!r.ok) { datErr(thu.id, r.error); return }
+          router.refresh()
+        }}
+      />
+    </Ctx.Provider>
   )
 }

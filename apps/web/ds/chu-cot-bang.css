@@ -1,0 +1,18 @@
+/*
+ * Chữ ô bảng theo vai cột — bổ sung ngoài artifact, đồng bộ khi CEO chốt (ds/tokens.css sinh từ artifact, không sửa tay).
+ * CEO 30/11: "menu nào thì phần quan trọng phải hiện lên trước… nội dung phụ phía sau cho mờ và nhỏ hơn" · "tăng thêm 1px
+ * với ký tự phụ" · "text chỉnh cho 550 được ko" · "Cột chính cũng cho 550. Giảm màu đi một chút".
+ * - Cột chính (`Table cotChinh`): 14/20 w500 (CEO 03/12 "hạ weight cho đỡ đậm": 550 → 500), màu `--color-text-cot-chinh` = gray-900, nhạt hơn foreground (gray-1000) một
+ *   bậc 100 của thang xám (table-styles `oChinh`). Thang xám tự đảo theo theme → cùng một biến cho sáng (#181818 thay
+ *   #0d0d0d) và tối (#ededed thay #ffffff).
+ * - Cột phụ: 13/18 (DS chỉ có 12/18 và 14/20) w480 (CEO 30/11: 550 → 520 → 480), muted (table-styles `oPhu`).
+ * Inter self-host là font BIẾN (components/ui/fonts/InterVariable.woff2, next/font/local `weight: '100 900'`, trục wght
+ * 100–900) → 550 là nét thật nội suy trên trục, không đậm giả. Chỉ sống trong vùng [data-ds="v2"] như tokens.css.
+ */
+[data-ds="v2"] {
+  --text-cot-chinh: 500 14px/20px var(--font-sans);
+  --text-cot-phu: 480 13px/18px var(--font-sans);
+  --color-text-cot-chinh: var(--gray-900);
+  /* CEO 30/11 "hạ thêm màu 5% ở cột phụ": màu muted (= --color-text-secondary) nhạt 5% (trộn trong suốt → ăn theo nền dòng hover/chọn). Ô phụ gán lại --muted-foreground = biến này để chữ mờ con (text-muted-foreground) ăn theo. */
+  --color-text-cot-phu: color-mix(in oklab, var(--color-text-secondary) 95%, transparent);
+}

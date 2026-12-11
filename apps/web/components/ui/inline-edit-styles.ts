@@ -13,7 +13,7 @@ export const oSuaWrap = 'relative inline-flex max-w-full border-none border-curr
 
 /**
  * `.b-osua` — ô chữ / người / hạn / khách: nút trơn tràn lề −6 (chữ thẳng mép cột), đệm 2 22 2 6, cao tối thiểu 30,
- * bo radius-md; rê hoặc đang mở → nền alpha-05 (MỘT lớp, không nền lồng nền). Mũi tên ▾ 12px ở phải hiện khi rê / mở /
+ * bo radius-md 8 (CEO 03/12: thử 12 rồi "select này back về border 8px… chỉ có form nhập thì 12"); rê hoặc đang mở → nền alpha-05 (MỘT lớp, không nền lồng nền). Mũi tên ▾ 12px ở phải hiện khi rê / mở /
  * focus phím (`oSuaMui`). Focus phím: vòng 2px ring (nguồn không khai — để vòng mặc định trình duyệt là lệch DS).
  */
 export const oSua = [
@@ -47,6 +47,32 @@ export const oSuaMui = [
   'group-hover/osua:opacity-100 group-aria-expanded/osua:opacity-100 group-focus-visible/osua:opacity-100',
 ].join(' ')
 
+/**
+ * Kiểu "đè ô" (ô sửa trong `PropertyRow` — học Notion 27/11, `useDeO`): nút giãn hết ô giá trị (+6 hai bên như `oSua`),
+ * rê = nền alpha-05 cả ô (MỘT lớp — ô nhãn/chip cũng dùng `oSua` thay `oSuaNhan` nên không có viền rê trên chip). Ghép
+ * SAU `oSua`.
+ */
+export const oSuaDeO = 'flex w-[calc(100%+12px)] max-w-none'
+/**
+ * Ô nhãn / chip khi đè ô: hạ chip 1px (CEO 27/11 "căn gióng"). Tâm HỘP chip = tâm hộp chữ nhãn, nhưng mắt so tâm viên chip
+ * với thân chữ (x-height) của nhãn 14px — thân chữ Inter nằm dưới tâm dòng ~1,3px → chip trông cao hơn nhãn. Chữ thường
+ * (cùng cỡ nhãn) không cần. Ghép SAU oSuaDeO ở OSuaNhan / OSuaTrangThai.
+ */
+export const oSuaDeOChip = '*:*:translate-y-px'
+/** Neo giãn hết ô khi đè ô. */
+export const oSuaWrapDeO = 'flex w-full'
+/**
+ * Vị trí popup đè ô: lùi lên = cao nút 30 + đệm menu 6 → dòng đầu popup (đệm mục 6, cao 30/32) trùng chỗ giá trị; lùi trái
+ * 8 = đệm ngang mục → chữ / icon dòng đầu thẳng chữ giá trị. Rộng = nút + 16, tối thiểu 240.
+ */
+export const DE_O = { side: 'bottom', sideOffset: -36, alignOffset: -8, avoidCollisions: true } as const
+/** Pop có ô tìm (ComboboxPanel): hàng tìm sát đỉnh pop (không đệm trên) → chỉ lùi bằng cao nút 30 — tâm ô tìm trùng tâm giá trị (đo 27/11). */
+export const DE_O_TIM = { ...DE_O, sideOffset: -30, align: 'start' } as const
+export const deOMenu = 'w-[calc(var(--radix-dropdown-menu-trigger-width)+16px)] min-w-[240px]'
+export const deOPop = 'w-[calc(var(--radix-popover-trigger-width)+16px)] min-w-[240px]'
+/** Dòng đầu popup đè ô của menu nhãn / trạng thái: giá trị đang chọn nằm đúng chỗ cũ (Notion), không bấm được. */
+export const deODau = 'flex h-[30px] items-center px-2 border-none border-current *:translate-y-px'
+
 /** `.b-osua-chu`: ô chữ trọn bề ngang ô, tối đa 280 (bundle.css gõ 280px). */
 export const oSuaChu = 'w-full max-w-[280px]'
 
@@ -59,12 +85,25 @@ export const cat = 'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 /** `.b-nguoi`: avatar + tên cách 8, một dòng. */
 export const nguoi = 'inline-flex min-w-0 items-center gap-2 whitespace-nowrap'
 
+/**
+ * Nút "+ Thêm …" của danh sách giá trị (PropertyList, form): Button ghost xs, chữ tertiary — rê / mở mới sáng; lề âm =
+ * đúng đệm trái size xs → icon thẳng cột giá trị (nền rê tràn trái, kiểu Linear). CEO 23/11, dùng chung từ 25/11.
+ */
+export const nutThem = '-ml-[calc(var(--control-gutter-xs)*1.33)] text-(--color-text-tertiary) aria-expanded:text-accent-foreground'
+
 /** `.b-khach`: tên + cờ lưu ý cách 6. `.b-luuy`: cờ đỏ 15px (bundle.css gõ 15px). */
 export const khach = 'inline-flex min-w-0 items-center gap-1.5'
 export const luuY = 'inline-flex shrink-0 items-center text-(--color-text-danger) [&>svg]:size-[15px]'
 
 /** `.b-chip-phu`: phần "· lý do" trong chip trạng thái — chữ 400, mờ 80%. */
 export const chipPhu = 'font-normal opacity-80'
+
+/**
+ * Mục menu trạng thái có dòng phụ (`MucTrangThai.phu`, vd "Khách thấy: …"): chip trên, dòng phụ 12/18 muted dưới. Lề trái
+ * 17 = Badge sm đệm 7 + chấm 6 + gap 4 → chữ dòng phụ thẳng mép chữ tên trong chip (không thẳng mép viên).
+ */
+export const mucPhuKhung = 'flex min-w-0 flex-col items-start gap-0.5'
+export const mucPhu = 'pl-[17px] text-[12px] leading-[18px] font-normal text-muted-foreground'
 
 /**
  * Khung pop RecordPicker (`.ui-menu.b-noi.b-noi-kh`): rộng 400 (tối đa 100vw − 32), không trần cao / không cuộn ở khung

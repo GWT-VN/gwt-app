@@ -1,8 +1,10 @@
-import Link from "next/link";
-import { CatBadge } from "@/components/marketing/DetailBits";
+import { listTabView } from "@/app/actions";
+import { PageHeader } from "@/components/ui/page-header";
 import DataError from "@/components/marketing/DataError";
-import { cat5a, platformLabel } from "@/lib/marketing/format";
+import DeepAnalysesView from "@/components/marketing/DeepAnalysesView";
 import { getDeepAnalyses } from "@/lib/marketing/supabase-mkt";
+import { hoiQuyen } from "@/lib/nen-tang/kiem-quyen";
+import { kiemTraVaoCua, requireNhanSu } from "@/lib/nen-tang/phien";
 
 export const metadata = { title: "Phân tích chuyên sâu" };
 
@@ -17,65 +19,23 @@ export default async function Page() {
   } catch (e) {
     loi = e;
   }
+  // Hàng tab: như Phân tích video — action `bang_view` gác khu CSKH, người ngoài CS không thấy hàng tab.
+  const u = await requireNhanSu();
+  const coTab = (await kiemTraVaoCua(u.email ?? "")).duocVao;
+  const [tabRieng, quyen] = coTab
+    ? await Promise.all([listTabView("mkt_sau_tab"), hoiQuyen({ viewChung: ["he_thong.view_chung", "QUANLY"] })])
+    : [[], { viewChung: false }];
 
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Dữ liệu Supabase · video_deep_analysis</div>
-        <h1>Phân tích chuyên sâu</h1>
+        <PageHeader duongDan={<div className="eyebrow">Dữ liệu Supabase · video_deep_analysis</div>} tieuDe={<>Phân tích chuyên sâu</>} />
         <p>
           Bản mổ SÂU của video mẫu{total != null ? ` — ${total} video` : ""}: cấu trúc theo mốc thời gian, lời khuyên
-          dùng ngay, cơ chế phễu và cách áp cho GWT. Bấm một dòng để mở đầy đủ kèm full transcript.
+          dùng ngay, cơ chế phễu và cách áp cho GWT. Bấm tên video để xem nhanh; ⤢ mở đầy đủ kèm full transcript.
         </p>
       </div>
-
-      {loi ? (
-        <DataError error={loi} />
-      ) : !rows || rows.length === 0 ? (
-        <div className="empty">Chưa có bản phân tích chuyên sâu nào.</div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Video</th>
-                <th>Nền tảng</th>
-                <th>Tuyến</th>
-                <th>Lời khuyên</th>
-                <th>Yếu tố viral</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="row-link">
-                  <td className="td-title">
-                    <Link href={`/wiki/marketing/du-lieu/phan-tich-sau/${r.id}`} prefetch={false}>
-                      {r.video_title || "(chưa đặt tiêu đề)"}
-                    </Link>
-                    <small>{r.channel_name || "—"}</small>
-                  </td>
-                  <td><span className="tag">{platformLabel(r.platform)}</span></td>
-                  <td><CatBadge cat={cat5a(r.content_category)} /></td>
-                  <td>
-                    {r.useful_advice?.length ? (
-                      <span className="chip mono" style={{ fontSize: ".68rem" }}>{r.useful_advice.length} mẹo</span>
-                    ) : (
-                      <span style={{ color: "var(--ink-3)", fontSize: ".78rem" }}>—</span>
-                    )}
-                  </td>
-                  <td style={{ fontSize: ".78rem", color: "var(--ink-3)" }}>
-                    {r.viral_elements?.length ? `${r.viral_elements.length} yếu tố` : "—"}
-                  </td>
-                  <td className="row-arrow">
-                    <Link href={`/wiki/marketing/du-lieu/phan-tich-sau/${r.id}`} prefetch={false} aria-label="Mở">›</Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {loi ? <DataError error={loi} /> : <DeepAnalysesView rows={rows ?? []} tabRieng={tabRieng} coTab={coTab} quyenTabChung={quyen.viewChung} />}
     </section>
   );
 }

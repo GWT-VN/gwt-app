@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTuyen, TUYEN } from "@/lib/marketing/data/a5-detail";
@@ -51,18 +53,23 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">
-          <Link href="/wiki/marketing/khung/5a" style={{ color: "inherit" }}>Chiến lược 5A</Link> · Tuyến {t.cat}
-        </div>
-        <div className="meta-row" style={{ marginBottom: 8 }}>
-          <span className={`cat cat-${t.cat}`} style={{ fontSize: ".8rem", padding: "3px 10px" }}>{t.cat}</span>
-          <span className="tag">{t.en}</span>
-        </div>
-        <h1>{t.name}</h1>
+        <PageHeader
+          duongDan={
+            <div>
+              <div className="eyebrow">
+                <Link href="/wiki/marketing/khung/5a" style={{ color: "inherit" }}>Chiến lược 5A</Link> · Tuyến {t.cat}
+              </div>
+              <div className="meta-row">
+                <span className={`cat cat-${t.cat}`} style={{ fontSize: ".8rem", padding: "3px 10px" }}>{t.cat}</span>
+                <span className="tag">{t.en}</span>
+              </div>
+            </div>
+          }
+          tieuDe={<>{t.name}</>} />
         <p><b style={{ color: "var(--ink)" }}>Nhiệm vụ:</b> {t.purpose}</p>
       </div>
 
-      <div className="card" style={{ borderLeft: "3px solid var(--accent)", background: "var(--surface-2)", marginBottom: 20 }}>
+      <div className="card" style={{ borderLeft: "3px solid var(--wiki-accent)", background: "var(--surface-2)", marginBottom: 20 }}>
         <div className="fl" style={{ marginBottom: 6 }}>Câu hỏi người xem đang tự trả lời</div>
         <p style={{ margin: 0, fontSize: "1.02rem", color: "var(--ink)", fontStyle: "italic" }}>{t.question}</p>
       </div>
@@ -84,7 +91,7 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
       </Card>
 
       <div className="page-head" style={{ margin: "30px 0 12px" }}>
-        <h1 style={{ fontSize: "1.2rem", margin: 0 }}>Lý thuyết nền</h1>
+        <h2 style={{ fontSize: "1.2rem", margin: 0 }}>Lý thuyết nền</h2>
         <p style={{ fontSize: ".86rem" }}>Vì sao tuyến này hoạt động — không phải mẹo, là cơ chế tâm lý đã được nghiên cứu.</p>
       </div>
       <div className="card" style={{ borderLeft: "3px solid var(--a5)" }}>
@@ -102,7 +109,7 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
       </div>
 
       <div className="page-head" style={{ margin: "30px 0 12px" }}>
-        <h1 style={{ fontSize: "1.2rem", margin: 0 }}>AI ở tuyến {t.cat}</h1>
+        <h2 style={{ fontSize: "1.2rem", margin: 0 }}>AI ở tuyến {t.cat}</h2>
       </div>
       <div className="grid grid-2" style={{ alignItems: "start" }}>
         <Card label="Dùng AI thế nào" accent="var(--good)"><List items={t.aiUse} /></Card>
@@ -117,9 +124,9 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
       </div>
 
       <div className="page-head" style={{ margin: "30px 0 12px" }}>
-        <h1 style={{ fontSize: "1.2rem", margin: 0 }}>▸ Áp cho GWT</h1>
+        <h2 style={{ fontSize: "1.2rem", margin: 0 }}>▸ Áp cho GWT</h2>
       </div>
-      <div className="card" style={{ borderLeft: "3px solid var(--accent)", background: "var(--surface-2)" }}>
+      <div className="card" style={{ borderLeft: "3px solid var(--wiki-accent)", background: "var(--surface-2)" }}>
         <div className="fl" style={{ marginBottom: 8 }}>Đề tài gợi ý</div>
         <List items={t.gwtIdeas} />
         <p style={{ marginTop: 14, marginBottom: 0, fontSize: ".9rem", color: "var(--ink-2)", lineHeight: 1.75 }}>
@@ -130,7 +137,7 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
       {cases.length > 0 && (
         <>
           <div className="page-head" style={{ margin: "30px 0 10px" }}>
-            <h1 style={{ fontSize: "1.15rem", margin: 0 }}>Ca minh hoạ trong kho case</h1>
+            <h2 style={{ fontSize: "1.15rem", margin: 0 }}>Ca minh hoạ trong kho case</h2>
           </div>
           <div className="grid grid-2">
             {cases.map((c) => (
@@ -153,7 +160,7 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
       {laws.length > 0 && (
         <>
           <div className="page-head" style={{ margin: "30px 0 10px" }}>
-            <h1 style={{ fontSize: "1.15rem", margin: 0 }}>Luật sửa content hay dùng ở tuyến này</h1>
+            <h2 style={{ fontSize: "1.15rem", margin: 0 }}>Luật sửa content hay dùng ở tuyến này</h2>
           </div>
           <div className="principles">
             {laws.map((l) => (
@@ -178,16 +185,16 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 10, marginTop: 26, flexWrap: "wrap" }}>
+      <div className="mt-6 flex flex-wrap gap-2.5">
         {prev && (
-          <Link className="btn btn-primary" href={`/wiki/marketing/khung/5a/${prev.slug}`} style={{ textDecoration: "none", background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--line-2)", width: "auto" }}>
-            ← {prev.cat} {prev.name}
-          </Link>
+          <Button asChild variant="outline">
+            <Link href={`/wiki/marketing/khung/5a/${prev.slug}`}>← {prev.cat} {prev.name}</Link>
+          </Button>
         )}
         {next && (
-          <Link className="btn btn-primary" href={`/wiki/marketing/khung/5a/${next.slug}`} style={{ textDecoration: "none", width: "auto" }}>
-            {next.cat} {next.name} →
-          </Link>
+          <Button asChild>
+            <Link href={`/wiki/marketing/khung/5a/${next.slug}`}>{next.cat} {next.name} →</Link>
+          </Button>
         )}
       </div>
     </section>

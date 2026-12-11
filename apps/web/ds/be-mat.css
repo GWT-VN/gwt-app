@@ -1,0 +1,19 @@
+/*
+ * Bộ nền · thẻ · viền (CEO 01/12, duyệt trên hồ sơ khách: "đưa bộ nền, thẻ, viền này vào DS"). Bổ sung NGOÀI ds/tokens.css
+ * (file đó sinh từ artifact, không sửa tay); đồng bộ lên artifact khi CEO chốt — xem ds/NGUON.md "Chờ đồng bộ".
+ * - `--border`: mọi kẻ trang trí (viền thẻ, vạch ngăn, kẻ bảng, khung app, menu) = alpha-06 × 90% — CEO "border subtle" rồi
+ *   "các đường line gray mờ đi 10%" (trước: color-border alpha-10 sáng / alpha-12 tối).
+ * - `--input`: viền ô nhập / ô chọn / nút outline = alpha-08 × 90%, đậm hơn kẻ trang trí ~2 điểm ("đậm thêm 2% đối với các
+ *   loại button viền nút"); rê / focus đổi sang màu chữ chính (control-styles, button-variants — học Airbnb DLS).
+ * - `--sidebar-border` theo `--border` (vạch dọc mục con của menu trái).
+ * - `--nen-mat`: màu MẶT đang chứa nội dung — ô bảng dính (tiêu đề, cột ghim, ô chọn) tô đục bằng nó để cùng tông chỗ đặt
+ *   bảng. KHÔNG khai mặc định ở đây (vùng DS lồng — ManV2 — sẽ đè giá trị thừa kế): chỗ dùng ghi `var(--nen-mat, var(--background))`;
+ *   vùng nội dung khung app (`.pD-main`) đặt `--sidebar`, thẻ (Card) đặt `--card`.
+ * Cùng giá trị công thức hai theme (alpha-* tự đảo màu theo theme).
+ */
+[data-ds="v2"],
+[data-ds="v2"][data-theme="dark"] {
+  --border: color-mix(in srgb, var(--alpha-06) 90%, transparent);
+  --input: color-mix(in srgb, var(--alpha-08) 90%, transparent);
+  --sidebar-border: var(--border);
+}

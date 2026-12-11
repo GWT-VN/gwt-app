@@ -5,7 +5,6 @@ import { GitMerge, Trash } from '@phosphor-icons/react/ssr'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { BienThe, KhoiHang } from '../_khung/tam'
 
@@ -15,7 +14,7 @@ import { BienThe, KhoiHang } from '../_khung/tam'
  * focus "Quay lại"; lần bấm đầu giả lập LỖI để xem Alert trong hộp, lần sau xoá được) · Gộp khách (gõ đúng mã mới mở
  * khoá nút đỏ). `onXacNhan` trả Promise 1,2 giây: đang chờ → spinner, khoá Esc/Huỷ/ô nhập; resolve → hộp tự đóng.
  * Dữ liệu mẫu giả (prototype).
- * Ô lý do / ô gõ mã = Field + FieldLabel + Textarea / Input DS.
+ * Ô lý do = Field + FieldLabel + Textarea DS; ô gõ mã do ConfirmDialog tự vẽ (`goDeXacNhan`, Field + Input DS).
  * `data-so` = khoá so khớp (ds/so-khop/confirmdialog.json).
  */
 
@@ -108,10 +107,10 @@ function MauXoa() {
   )
 }
 
-/** Gộp khách — gõ đúng mã mới mở khoá nút đỏ. */
+/** Gộp khách — `goDeXacNhan`: hộp tự vẽ ô "Gõ … để xác nhận", gõ đúng mã (phân biệt hoa/thường) mới mở khoá nút đỏ,
+ * Enter trong ô = bấm xác nhận khi đã khớp. */
 function MauGop() {
   const gop = useMau()
-  const [ma, setMa] = useState('')
   return (
     <>
       <Button data-so="mo-gop" variant="outline" onClick={gop.moHop}>
@@ -119,32 +118,14 @@ function MauGop() {
       </Button>
       <ConfirmDialog
         {...gop.hop}
-        onOpenChange={(m) => {
-          gop.hop.onOpenChange(m)
-          if (!m) setMa('')
-        }}
         pha
         icon={<GitMerge />}
         color="danger"
         tieuDe="Gộp “Nguyễn Văn An” vào khách KH-00198?"
         moTa="Ticket, máy, lịch bảo trì của KH-00231 chuyển sang KH-00198, rồi KH-00231 bị xoá. Không tách lại được."
         nutXacNhan="Gộp khách"
-        khoaXacNhan={ma.trim() !== 'KH-00231'}
-      >
-        <Field>
-          <FieldLabel htmlFor="cd-ma">
-            Gõ <b>KH-00231</b> để xác nhận
-          </FieldLabel>
-          <Input
-            id="cd-ma"
-            data-autofocus
-            autoComplete="off"
-            spellCheck={false}
-            value={ma}
-            onChange={(e) => setMa(e.target.value)}
-          />
-        </Field>
-      </ConfirmDialog>
+        goDeXacNhan="KH-00231"
+      />
     </>
   )
 }
@@ -174,7 +155,10 @@ export function KhoiConfirmDialogHang() {
       <BienThe ten="Phá + hậu quả" moTa="Không hoàn tác: kê hậu quả, bắt nhập lý do; lần đầu báo lỗi trong hộp">
         <MauXoa />
       </BienThe>
-      <BienThe ten="Gõ mã để mở khoá" moTa="Việc rất nặng (gộp, xoá loạt) — gõ đúng mã mới bật nút">
+      <BienThe
+        ten="Gõ để xác nhận"
+        moTa="Việc rất nặng không lùi được (gộp khách, xoá hẳn) — gõ đúng mã mới bật nút, Enter xác nhận khi đã khớp"
+      >
         <MauGop />
       </BienThe>
     </KhoiHang>

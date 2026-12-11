@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+// Thuộc tính ở Xem nhanh ticket = các CỘT của bảng, ĐÚNG thứ tự bảng đang xem; cột ẩn xếp sau; Mã không lặp; Kỹ thuật ngay
+// sau Phụ trách (CEO 07/12 "thứ tự các trường cũng phải có nguyên tắc khi chuyển về dạng view side").
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import type { Ticket } from '@/app/actions'
+
+vi.mock('@/app/actions', () => ({}))
+vi.mock('@/app/work/actions', () => ({}))
+vi.mock('@/app/ticket/loi-actions', () => ({}))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({}))
+vi.mock('./sua-ticket', () => ({}))
+vi.mock('./the-tab', () => ({}))
+vi.mock('@/components/ui/sonner', () => ({ thongBao: { xong: vi.fn(), loi: vi.fn(), dangChay: vi.fn(), dong: vi.fn() } }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/ticket',
+  useSearchParams: () => new URLSearchParams(''),
+}))
+
+import { DsRoot } from '@/components/ui/ds-root'
+import { ThuocTinh, TuyChinhThuocTinh } from './xem-nhanh-f'
+
+const T = { ticket_code: 'TK-1', customer_name: 'Khách A', state: 'Open', created_at: '2026-12-01T02:00:00Z' } as unknown as Ticket
+
+const nhan = (thuTuCot?: string[], anCot?: string[]) => {
+  const { container } = render(
+    <DsRoot theme="light">
+      <ThuocTinh t={T as never} nhanVien={[]} loai={[]} luu={null} thuTuCot={thuTuCot} anCot={anCot} />
+    </DsRoot>,
+  )
+  const ds = (sel: string) => [...container.querySelectorAll(sel)].map((r) => r.textContent)
+  return { tat: ds('[data-slot="props"] dt'), an: ds('[data-slot="props-an"] > dt') }
+}
+
+test('mặc định = thứ tự bảng: cột hiện trước, cột ẩn sẵn sau; không dòng Mã / Máy (nằm ở nhãn trên tiêu đề) / Loại lỗi (= tiêu đề); Kỹ thuật sau Phụ trách', () => {
+  expect(nhan().tat).toEqual(['Khách', 'Bảo hành', 'Trạng thái', 'Phụ trách', 'Kỹ thuật', 'Loại', 'Tỉnh/TP', 'Ngày tạo'])
+})
+
+test('theo bảng đang xem: đổi thứ tự / ẩn cột ở bảng → panel đổi theo', () => {
+  expect(nhan(['tt', 'khach', 'ma', 'cs', 'may'], ['khach']).tat).toEqual(['Trạng thái', 'Phụ trách', 'Kỹ thuật', 'Khách'])
+})
+
+// CEO 07/12 "ẩn các phần thiếu quan trọng khi mở side view… hiển thị đến đoạn dev thôi": cột ẩn của bảng nằm trong nhóm
+// `props-an` — thẻ hẹp ẩn, mở toàn màn (aside[data-rong]) mới hiện.
+test('cột ẩn gom vào nhóm props-an (thẻ hẹp ẩn, toàn màn mới hiện)', () => {
+  expect(nhan().an).toEqual(['Loại', 'Tỉnh/TP', 'Ngày tạo'])
+  expect(nhan(['tt', 'cs'], []).an).toEqual([])
+})
+
+// CEO 07/12 "Ko có nút xem thêm ngay ở sidebar à": nút "N thuộc tính nữa" mở nhóm ẩn tại chỗ (aria-expanded).
+test('nút "3 thuộc tính nữa" mở / thu nhóm ẩn tại chỗ', () => {
+  render(
+    <DsRoot theme="light">
+      <ThuocTinh t={T as never} nhanVien={[]} loai={[]} luu={null} />
+    </DsRoot>,
+  )
+  const nut = screen.getByRole('button', { name: '3 thuộc tính nữa' })
+  expect(nut.getAttribute('aria-expanded')).toBe('false')
+  const nhom = document.getElementById(nut.getAttribute('aria-controls')!)!
+  expect(nhom.className).toContain('hidden')
+  fireEvent.click(nut)
+  expect(nut.getAttribute('aria-expanded')).toBe('true')
+  expect(nut.textContent).toBe('Ẩn bớt')
+  expect(nhom.className).not.toMatch(/(^| )hidden( |$)/)
+})
+
+// CEO 07/12 "nút chọn property được quyền ẩn và hiện… kéo thả vị trí ở trong sidebar cũng ảnh hưởng vị trí ở bảng":
+// "Tuỳ chỉnh" (đầu thẻ — CEO "cho lên trên") mở CotHienThi (DS) nối thẳng state cột của bảng.
+test('Tuỳ chỉnh thuộc tính: bấm mắt → gọi onAn của bảng', () => {
+  const onAn = vi.fn()
+  render(
+    <DsRoot theme="light">
+      <TuyChinhThuocTinh quanLyCot={{ onAn, onDoiCho: vi.fn() }} />
+    </DsRoot>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chỉnh thuộc tính' }))
+  const khung = screen.getByRole('dialog', { name: 'Tuỳ chỉnh thuộc tính' })
+  fireEvent.click(within(khung).getByRole('button', { name: 'Ẩn Khách' }))
+  expect(onAn).toHaveBeenCalledWith(['loai', 'tinh', 'tao', 'khach'])
+})

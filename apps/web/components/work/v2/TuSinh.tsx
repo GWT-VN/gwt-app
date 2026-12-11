@@ -3,26 +3,25 @@
 /**
  * "Việc tự sinh" v2 — chỉ ghép component DS: DataViewToolbar (tab Luật · Việc đã sinh, nút Chạy ngay) · Card +
  * SwitchRow (công tắc chung của bộ quét) · ListView luật (Switch bật/tắt, người nhận sửa tại chỗ, Sửa → Dialog
- * `SuaLuat`, Xem trước → Dialog danh sách sẽ sinh) · Table việc đã sinh (chọn dòng → `ThanhHangLoatViec`, mã → thẻ xem
- * nhanh `KhungXemViec`).
+ * `SuaLuat`, Xem trước → Dialog danh sách sẽ sinh) · bảng việc đã sinh = `BangViec` như Bảng team / Ticket (tìm · Lọc ·
+ * ⇅ · ⚙ Cột hiển thị, lọc ở nhãn cột, ô sửa tại chỗ, chọn dòng → `ThanhHangLoatViec`, tên → thẻ xem nhanh `KhungXemViec`).
  * Thao tác sinh việc thật (bật bộ quét, chạy ngay) hỏi trước bằng ConfirmDialog.
  *
  * Bộ quét chạy dưới DB mỗi 15 phút, không phụ thuộc ai mở app; "Chạy ngay" chỉ để xem kết quả liền. Mỗi việc mang khoá
  * của sự kiện gốc nên chạy lại bao nhiêu lần cũng không đẻ trùng.
- * ponytail: mỗi tab một dạng xem (luật = Danh sách, việc = Bảng) — cụm dạng xem của DataViewToolbar không đổi gì ở màn
- * này (DS chưa cho ẩn cụm đó).
+ * Không có nút dạng xem (không truyền `onDoiXem` → thanh không vẽ cụm đó): tab chỉ đổi giữa hai bảng; Việc đã sinh luôn
+ * là Danh sách (bảng kẻ ngang).
  */
-import { useOptimistic, useState, useTransition, type MouseEvent, type ReactNode } from 'react'
+import { Suspense, useState, type MouseEvent } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Eye, PencilSimple, Play } from '@phosphor-icons/react/ssr'
-import { KhungChon, OChonDong, OChonTatCa, ThanhDaChon, useDaChon } from '@/bang'
+import { boDau, KhungChon, OTimKiem, PhanTrang, ThanhDaChon } from '@/bang'
 import type { MucChon } from '@/bang/OChonGoiY'
 import {
   batTatLuat,
   batTatTuSinh,
   chayTuSinh,
   doiNguoiNhan,
-  doiTrangThai,
   thuLuat,
   type LuatTuSinh,
   type ManTuSinh,
@@ -31,10 +30,11 @@ import {
 } from '@/app/work/actions'
 import { Badge } from '@/components/ui/badge'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { DataViewToolbar, TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { CaiDatHienThi, DataViewToolbar, TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import {
   Dialog,
   DialogBody,
@@ -46,30 +46,23 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
-import { OSuaNguoi, OSuaTrangThai } from '@/components/ui/inline-edit'
+import { OSuaCongTac, OSuaNguoi } from '@/components/ui/inline-edit'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
-import { ListView, NutMoMa, type CotDanhSach } from '@/components/ui/list-view'
+import { ListView, type CotDanhSach } from '@/components/ui/list-view'
 import { thongBao } from '@/components/ui/sonner'
 import { Switch, SwitchRow } from '@/components/ui/switch'
 import { TooltipNhanh } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import {
-  BangTrangThai,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableWrap,
-} from '@/components/ui/table'
 import { CHON_BANG } from '@/components/ui/table-styles'
-import { Tabs, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ngayThang, nhanChip } from '@/lib/work'
-import { ThanhHangLoatViec } from './HangLoat'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
+import type { KieuNgay } from '@/lib/dinh-dang-ngay'
+import { mocThoiGian, ngayThang, nhanChip } from '@/lib/work'
+import { KhungThaoTacViec, ThanhHangLoatViec } from './HangLoat'
+import { BangViec, COT_VIEC, docSap, LOC_COT, MenuViec, NGHIA, soSanh, TEN_COT, useLocViec, useOViec, type Sap } from './DangXemViec'
 import { KhungXemViec, useXemViec } from './KhungXemViec'
 import { SuaLuat } from './SuaLuat'
-import { chac, HanChu, NguoiChinh, TT, UU } from './chung'
+import { chac, UU } from './chung'
 
 type Tab = 'luat' | 'viec'
 type ViecSinh = ManTuSinh['gan_day'][number]
@@ -105,40 +98,41 @@ const thamSo = (l: LuatTuSinh) =>
     .filter(Boolean)
     .join(' · ')
 
+const cotViec = (id: string) => COT_VIEC.find((x) => x.id === id)!
+/**
+ * Cột bảng "Việc đã sinh": cột chung của bảng việc (Việc · Ưu tiên · Mã · Trạng thái · Người · Hạn — ô sửa tại chỗ như Bảng
+ * team) + Sự kiện gốc, Sinh lúc (sắp được, mặc định mới nhất trước); Team · gắn với ẩn sẵn (bật ở ⚙ / "+").
+ */
+const COT_TS: CotBang[] = [
+  cotViec('viec'),
+  cotViec('uu'),
+  cotViec('ma'),
+  { id: 'goc', ten: 'Sự kiện gốc', kieu: 'thuong', rongToiDa: 200 },
+  { id: 'sinh', ten: 'Sinh lúc', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
+  cotViec('tt'),
+  cotViec('nguoi'),
+  cotViec('han'),
+  { id: 'gan', ten: 'Team · gắn với', kieu: 'thuong', rongToiDa: 240, anMacDinh: true },
+]
+
 /** Bấm nút / công tắc trong ô không nổi lên dòng (dòng ListView bấm = mở hộp Sửa). */
 const chanDong = (e: MouseEvent) => e.stopPropagation()
 
-/** Công tắc một luật — lạc quan: đổi ngay, lỗi thì trả lại + toast. */
+/** Công tắc một luật — ô DS `OSuaCongTac`: trong dòng ListView là nháp, bấm Lưu mới ghi (như mọi ô sửa, chuẩn Ticket). */
 function CongTacLuat({ l, duoc }: { l: LuatTuSinh; duoc: boolean }) {
   const router = useRouter()
-  const [bat, datBat] = useOptimistic(l.active)
-  const [dang, start] = useTransition()
   return (
-    <Switch
-      aria-label={`Bật luật ${l.name}`}
-      checked={bat}
-      disabled={!duoc || dang}
-      onCheckedChange={(c) =>
-        start(async () => {
-          datBat(c)
-          const kq = await batTatLuat(l.key, c)
-          if (!kq.ok) return void thongBao.loi(`${l.name}: chưa ${c ? 'bật' : 'tắt'} được — ${kq.loi}`)
-          thongBao.xong(`${l.name}: đã ${c ? 'bật' : 'tắt'}`)
-          router.refresh()
-        })
-      }
+    <OSuaCongTac
+      ma={l.name}
+      truong="bật luật"
+      value={l.active}
+      disabled={!duoc}
+      onLuu={async (bat) => {
+        const kq = await batTatLuat(l.key, bat)
+        if (!kq.ok) throw new Error(kq.loi)
+        router.refresh()
+      }}
     />
-  )
-}
-
-/** Dòng bảng việc: ô chọn của bang/ + nền chọn. */
-function DongViec({ v, children }: { v: ViecSinh; children: ReactNode }) {
-  const { daChon } = useDaChon()
-  return (
-    <TableRow chon={daChon.includes(String(v.id))}>
-      <OChonDong khoa={String(v.id)} moTa={`việc ${v.ref}`} />
-      {children}
-    </TableRow>
   )
 }
 
@@ -155,7 +149,9 @@ export function TuSinh({
   const pathname = usePathname()
   const sp = useSearchParams()
   const tab: Tab = sp.get('tab') === 'viec' ? 'viec' : 'luat'
+  const spUrl = new URLSearchParams(sp.toString())
   const xem = useXemViec()
+  const c = useCotBang(COT_TS, { url: true })
   const [sua, setSua] = useState<LuatTuSinh | null>(null)
   const [thu, setThu] = useState<{ ten: string; kq: ThuLuat } | null>(null)
   const [dangThu, setDangThu] = useState<string | null>(null)
@@ -177,12 +173,27 @@ export function TuSinh({
   const soBat = luat.filter((l) => l.active).length
   const lamMoi = () => router.refresh()
 
-  const doiTab = (t: string) => {
+  const datUrl = (sua: Record<string, string | null>) => {
     const m = new URLSearchParams(sp.toString())
-    if (t === 'luat') m.delete('tab')
-    else m.set('tab', t)
+    for (const [k, gt] of Object.entries(sua)) {
+      if (gt) m.set(k, gt)
+      else m.delete(k)
+    }
     router.replace(`${pathname}${m.size ? `?${m}` : ''}`, { scroll: false })
   }
+  const doiTab = (t: string) => datUrl({ tab: t === 'luat' ? null : t })
+
+  // ── Việc đã sinh: tìm · lọc · sắp ở URL như Bảng team (lọc trên các việc RPC đã cho xem) ──
+  const lv = useLocViec({ rows: viec, nenTang, sp: spUrl, datUrl })
+  const { cotUrl, sap } = docSap(spUrl, { cot: 'sinh', tang: false })
+  const datSap = (s: Sap | null) => datUrl({ cot: s?.cot ?? null, chieu: s ? (s.tang ? 'asc' : 'desc') : null })
+  const q = sp.get('q') ?? ''
+  const tim = boDau(q.trim())
+  const dong = lv
+    .loc(viec)
+    .filter((v) => !tim || boDau(`${v.ref} ${v.title} ${v.origin_ref ?? ''}`).includes(tim))
+    .sort(soSanh(sap))
+  const { o } = useOViec(nenTang, xem.mo, c.doRong.nguoi)
 
   // ── Người nhận: ComboboxPanel in `gt` làm mã → email (đọc được, phân biệt trùng tên), map về staff id. ──
   const gtCua = (s: { id: string; email: string }) => s.email || s.id
@@ -368,13 +379,16 @@ export function TuSinh({
         </SwitchRow>
       </Card>
       {luat.length ? (
-        <ListView
-          aria-label="Luật sinh việc"
-          cot={cotLuat}
-          dong={luat}
-          khoa={(l) => l.key}
-          onMo={(l) => duocSuaLuat && setSua(l)}
-        />
+        <>
+          <ListView
+            aria-label="Luật sinh việc"
+            cot={cotLuat}
+            dong={luat}
+            khoa={(l) => l.key}
+            onMo={(l) => duocSuaLuat && setSua(l)}
+          />
+          <PhanTrang trang={1} soTrang={1} tong={luat.length} nhan="luật" />
+        </>
       ) : (
         <EmptyState
           size="sm"
@@ -390,8 +404,20 @@ export function TuSinh({
     </>
   )
 
-  // ── Việc đã sinh: Table chọn được (thanh hàng loạt), mã → thẻ xem nhanh ──
+  // ── Việc đã sinh: BangViec (chọn dòng → thanh hàng loạt, tên → thẻ xem nhanh, chuột phải → MenuViec) ──
   const ganVoi = (v: ViecSinh) => [v.team_name, v.links?.[0] && nhanChip(v.links[0]).ten].filter(Boolean).join(' · ')
+  const oViec = (v: ViecSinh, id: string, kieu?: KieuNgay) =>
+    id === 'goc' ? (
+      v.origin_ref && <span className="min-w-0 truncate text-muted-foreground">{v.origin_ref}</span>
+    ) : id === 'sinh' ? (
+      <span className="truncate text-muted-foreground" title={mocThoiGian(v.created_at)}>
+        {luc(v.created_at)}
+      </span>
+    ) : id === 'gan' ? (
+      ganVoi(v) && <span className="min-w-0 truncate text-muted-foreground">{ganVoi(v)}</span>
+    ) : (
+      o(v, id, kieu)
+    )
   const phanViec = (
     <>
       {duLieu.tong_auto > viec.length && (
@@ -400,95 +426,77 @@ export function TuSinh({
         </p>
       )}
       {viec.length === 0 ? (
-        <BangTrangThai
-          trangThai="rongThat"
+        <EmptyState
+          size="sm"
           tieuDe="Chưa có việc nào được sinh tự động"
           moTa="Khi bộ quét chạy và có sự kiện khớp luật đang bật, việc sinh ra sẽ hiện ở đây."
         />
+      ) : dong.length === 0 ? (
+        <EmptyState size="sm" kieu="loc" tieuDe="Không có việc nào khớp bộ lọc" moTa="Thử bỏ bớt từ khoá hoặc điều kiện lọc." />
       ) : (
-        <KhungChon khoaTrang={viec.map((v) => String(v.id))} tong={viec.length} bat thamSo={{ tab, hien: viec.map((v) => v.id).join(',') }}>
-          <TableWrap>
-            <Table layout="fixed" className="min-w-180">
-              <colgroup>
-                <col className="w-9" />
-                <col className="w-24" />
-                <col />
-                <col className="w-36" />
-                <col className="w-28" />
-                <col className="w-32" />
-                <col className="w-26" />
-                <col className="w-12" />
-              </colgroup>
-              <TableHeader>
-                <TableRow>
-                  <OChonTatCa nhan="việc" />
-                  <TableHead>Mã</TableHead>
-                  <TableHead>Việc</TableHead>
-                  <TableHead>Sự kiện gốc</TableHead>
-                  <TableHead>Sinh lúc</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead phai>Hạn</TableHead>
-                  <TableHead>Chính</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {viec.map((v) => (
-                  <DongViec key={v.id} v={v}>
-                    <TableCell>
-                      {/* NutMoMa chỉ nổi cú bấm lên — Table không có onMo của ListView nên bắt tại đây. */}
-                      <span className="inline-flex" onClick={() => xem.mo(v.id)}>
-                        <NutMoMa ma={v.ref} luonHien />
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="block truncate" title={v.title}>
-                        {v.title}
-                      </span>
-                      {ganVoi(v) && <span className="block truncate text-muted-foreground">{ganVoi(v)}</span>}
-                    </TableCell>
-                    <TableCell>
-                      <span className="block truncate text-muted-foreground">{v.origin_ref ?? '—'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-muted-foreground">{luc(v.created_at)}</span>
-                    </TableCell>
-                    <TableCell>
-                      <OSuaTrangThai
-                        ma={v.ref}
-                        value={{ tt: v.status }}
-                        muc={TT}
-                        onLuu={async (g) => {
-                          await chac(doiTrangThai(v.id, g.tt))
-                          lamMoi()
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell phai>
-                      <HanChu due={v.due_at} />
-                    </TableCell>
-                    <TableCell>
-                      <NguoiChinh nguoi={v.assignees} />
-                    </TableCell>
-                  </DongViec>
-                ))}
-              </TableBody>
-            </Table>
-          </TableWrap>
-          <ThanhDaChon nhan="việc">
-            <ThanhHangLoatViec nenTang={nenTang} xong={lamMoi} />
-          </ThanhDaChon>
-        </KhungChon>
+        <KhungThaoTacViec nenTang={nenTang} xong={lamMoi}>
+          <KhungChon
+            khoaTrang={dong.map((v) => String(v.id))}
+            tong={dong.length}
+            bat
+            thamSo={{
+              tab,
+              q: q || undefined,
+              ...Object.fromEntries(lv.khoa.map((k) => [k, sp.get(k) ?? undefined])),
+              cot: cotUrl ?? undefined,
+              chieu: cotUrl ? (sap.tang ? 'asc' : 'desc') : undefined,
+              hien: dong.map((v) => v.id).join(','),
+            }}
+          >
+            <BangViec
+              dong={dong}
+              c={c}
+              sap={sap}
+              sapMacDinh={!cotUrl}
+              onSap={datSap}
+              moLoc={lv.moLoc}
+              o={oViec}
+              menu={(v) => <MenuViec v={v} moViec={xem.mo} />}
+            />
+            <ThanhDaChon nhan="việc">
+              <ThanhHangLoatViec nenTang={nenTang} xong={lamMoi} />
+            </ThanhDaChon>
+            {/* Bộ đếm duy nhất (khuôn F — CEO 27/11 bỏ số trên tab). */}
+            <PhanTrang trang={1} soTrang={1} tong={dong.length} nhan="việc" />
+          </KhungChon>
+        </KhungThaoTacViec>
       )}
     </>
   )
 
   return (
-    <KhungXemViec ds={viec} nenTang={nenTang}>
+    <KhungXemViec ds={dong} nenTang={nenTang}>
       <TrangDuLieu>
-        <CauHinhBangDs giaoDien={CHON_BANG} thanhHangLoat="surface">
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG }} thanhHangLoat="surface" tenCot={TEN_COT} nghiaSapXep={NGHIA}>
           <DataViewToolbar
             tieuDe="Việc tự sinh"
-            dem={tab === 'viec' ? { thay: viec.length, tong: duLieu.tong_auto } : undefined}
+            // Tìm · Lọc · ⇅ · ⚙ chỉ ở tab Việc đã sinh (tab Luật là danh sách cấu hình ngắn).
+            timKiem={
+              tab === 'viec' && (
+                <Suspense>
+                  <OTimKiem placeholder="Tìm tiêu đề, mã việc, sự kiện gốc…" aria-label="Tìm việc đã sinh" />
+                </Suspense>
+              )
+            }
+            loc={tab === 'viec' && lv.nut((id) => dong.length > 0 && c.hien.some((x) => LOC_COT[x.id] === id))}
+            caiDat={
+              tab === 'viec' && (
+                <CaiDatHienThi
+                  dangXem="danh-sach"
+                  cot={c.thuTu.map((id) => COT_TS.find((x) => x.id === id)!)}
+                  onDoiChoCot={c.doiCho}
+                  cotAn={c.an}
+                  onCotAn={(an) => COT_TS.forEach((x) => c.anHien(x.id, !an.includes(x.id)))}
+                  sapXep={{ ...sap, macDinh: !cotUrl }}
+                  onSapXep={datSap}
+                />
+              )
+            }
             nutChinh={
               duocSuaLuat && (
                 <Button onClick={() => hoi('chay')}>
@@ -500,23 +508,14 @@ export function TuSinh({
             tabs={
               <Tabs value={tab} onValueChange={doiTab}>
                 <TabsList variant="pill" aria-label="Phần của màn">
-                  <TabsTrigger value="luat">
-                    Luật sinh việc{' '}
-                    <TabsCount>
-                      {soBat}/{luat.length}
-                      <span className="sr-only"> đang bật</span>
-                    </TabsCount>
-                  </TabsTrigger>
-                  <TabsTrigger value="viec">
-                    Việc đã sinh <TabsCount>{viec.length}</TabsCount>
-                  </TabsTrigger>
+                  <TabsTrigger value="luat">Luật sinh việc</TabsTrigger>
+                  <TabsTrigger value="viec">Việc đã sinh</TabsTrigger>
                 </TabsList>
               </Tabs>
             }
-            dangXem={tab === 'viec' ? 'bang' : 'danh-sach'}
-            onDoiXem={() => {}}
+            dangXem="danh-sach"
             xemNhanh={xem.id != null}
-            onXemNhanh={(bat) => (bat ? viec[0] && xem.mo(viec[0].id) : xem.dong())}
+            onXemNhanh={(bat) => (bat ? dong[0] && xem.mo(dong[0].id) : xem.dong())}
           />
           {tab === 'luat' ? phanLuat : phanViec}
         </CauHinhBangDs>

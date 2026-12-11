@@ -1,13 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app/actions', () => ({ updateTicket: vi.fn() }))
+vi.mock('@/app/ticket/trang-thai-actions', () => ({ dsTrangThai: async () => [], doiTrangThai: vi.fn() }))
 vi.mock('@/app/ticket/dau-ticket-actions', () => ({ datCsTheoDoi: vi.fn() }))
 vi.mock('@/app/ticket/nguoi-actions', () => ({
   ganCsTheoDoi: vi.fn(), ganKyThuat: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 import { DauTicket } from './DauTicket'
+
+// Mặc định `hienNgay` (CEO 26/11): cùng năm dd/MM, khác năm dd/MM/yy — khoá "bây giờ" ở 26/11/2026 để chữ ngày trong
+// test không đổi theo năm chạy.
+beforeAll(() => vi.useFakeTimers({ now: new Date('2026-11-26T03:00:00Z'), toFake: ['Date'] }))
+afterAll(() => vi.useRealTimers())
 
 const co = {
   code: 'GWT-260024', loai: 'Rò rỉ nước', model: 'CTS20', tinh: 'Đà Nẵng', state: 'Open', khan: false,
@@ -18,11 +24,17 @@ const co = {
 describe('DauTicket', () => {
   it('mã, loại, model, tỉnh + tóm tắt mở N ngày, K lần, lần cuối', () => {
     const h = renderToStaticMarkup(<DauTicket {...co} />)
-    for (const t of ['GWT-260024', 'Rò rỉ nước', 'CTS20', 'Đà Nẵng', 'Mở 65 ngày', '3 lần lỗi', 'lần cuối 14/10/2026']) expect(h).toContain(t)
+    for (const t of ['GWT-260024', 'Rò rỉ nước', 'CTS20', 'Đà Nẵng', 'Mở 65 ngày', '3 lần lỗi', 'lần cuối 14/10']) expect(h).toContain(t)
   })
   it('4 ô sửa nhanh; CS theo dõi đúng 4 tên', () => {
     const h = renderToStaticMarkup(<DauTicket {...co} />)
     for (const t of ['Trạng thái', 'Khẩn', 'CS theo dõi', 'Kỹ thuật', '>Hiệp<', '>Kiều Trang<', '>Hiền<', '>Tuyết Trang<', '>nhu<']) expect(h).toContain(t)
+  })
+  it('cho tìm kỹ thuật theo tên khi danh sách thay thế có hơn 10 mục', () => {
+    const staff = Array.from({ length: 12 }, (_, i) => ({ id: `kt-${i}`, ten: `Kỹ thuật mẫu ${i}`, email: null, vai_tro: [] }))
+    const h = renderToStaticMarkup(<DauTicket {...co} staff={staff} ktId="kt-3" />)
+    expect(h).toContain('data-slot="combobox-trigger"')
+    expect(h).toContain('Kỹ thuật mẫu 3')
   })
   it('đã xong → không đếm ngày mở', () => {
     const h = renderToStaticMarkup(<DauTicket {...co} state="Done" />)
@@ -78,5 +90,22 @@ describe('DauTicket', () => {
       expect(h).not.toContain('<select')
       expect(h).toContain('Trần Văn Sơn')
     })
+  })
+})
+
+describe('DauTicket — trạng thái kiểu Notion (CSKH_NGUON=md)', () => {
+  const o = (id: string, nhan: string, nhom: 'Open' | 'Done' | 'Cancel', macDinh = false) =>
+    ({ id, nhan, mau: 'pink' as const, nhom, macDinh, nguongNgay: null, an: false, khachThay: null, baoKhach: false })
+  const ds = [o('m', 'Mới tiếp nhận', 'Open', true), o('k', 'Chờ khách', 'Open'), o('d', 'Đã đổi máy', 'Done')]
+  it('ô Trạng thái hiện tên option (menu option, không phải ô chọn 3 trạng thái)', () => {
+    const h = renderToStaticMarkup(<DauTicket {...co} ttDs={ds} ttHienTai={ds[1]} />)
+    expect(h).toContain('Chờ khách')
+    expect(h).toContain('aria-label="Sửa trạng thái GWT-260024"')
+    expect(h).not.toContain('aria-label="Trạng thái"')
+  })
+  it('đã đóng → tóm tắt ghi tên option; không quyền sửa → chip option', () => {
+    const h = renderToStaticMarkup(<DauTicket {...co} state="Done" choSua={false} choCs={false} ttDs={ds} ttHienTai={ds[2]} />)
+    expect(h.match(/Đã đổi máy/g)?.length).toBe(2)
+    expect(h).not.toContain('Sửa trạng thái')
   })
 })

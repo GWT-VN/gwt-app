@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatBadge, Chips, Field, MetricGrid } from "@/components/marketing/DetailBits";
@@ -35,17 +36,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">
-          <Link href="/wiki/marketing/du-lieu/phan-tich-video" style={{ color: "inherit" }}>Phân tích video</Link> · id {row.id}
-        </div>
-        <div className="meta-row" style={{ marginBottom: 8 }}>
-          <CatBadge cat={cat5a(row.content_category)} />
-          <span className="tag">{platformLabel(row.platform)}</span>
-          {row.is_viral ? <span className="pill-viral">● Viral</span> : <span className="pill-not">Chưa viral</span>}
-          {row.is_new_channel && <span className="chip">kênh mới</span>}
-          {extract.duration > 0 && <span className="chip mono">{ts(extract.duration)}</span>}
-        </div>
-        <h1>{row.video_title || "(chưa đặt tiêu đề)"}</h1>
+        <PageHeader
+          duongDan={
+            <div>
+              <div className="eyebrow">
+                <Link href="/wiki/marketing/du-lieu/phan-tich-video" style={{ color: "inherit" }}>Phân tích video</Link> · id {row.id}
+              </div>
+              <div className="meta-row">
+                <CatBadge cat={cat5a(row.content_category)} />
+                <span className="tag">{platformLabel(row.platform)}</span>
+                {row.is_viral ? <span className="pill-viral">● Viral</span> : <span className="pill-not">Chưa viral</span>}
+                {row.is_new_channel && <span className="chip">kênh mới</span>}
+                {extract.duration > 0 && <span className="chip mono">{ts(extract.duration)}</span>}
+              </div>
+            </div>
+          }
+          tieuDe={<>{row.video_title || "(chưa đặt tiêu đề)"}</>} />
         <p>
           {row.channel_name || "—"}
           {row.industry ? ` · ${row.industry}` : ""}
@@ -103,12 +109,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
 
       <div className="page-head" style={{ marginTop: 30 }}>
-        <h1 style={{ fontSize: "1.2rem" }}>
+        <h2 style={{ fontSize: "1.2rem" }}>
           Transcript đầy đủ
           <span className="chip mono" style={{ marginLeft: 10, verticalAlign: "middle" }}>
             {extract.counts.v} lời thoại · {extract.counts.t} chữ trên hình
           </span>
-        </h1>
+        </h2>
         <p style={{ fontSize: ".86rem" }}>
           <span className="chip mono">V</span> lời thoại (STT) ·{" "}
           <span className="chip mono">T</span> chữ on-screen (đọc từ frame). Mốc là giây tính từ đầu video.
@@ -132,8 +138,7 @@ function ConfigLoi({ error }: { error: unknown }) {
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Phân tích video</div>
-        <h1>Không mở được video này</h1>
+        <PageHeader duongDan={<div className="eyebrow">Phân tích video</div>} tieuDe={<>Không mở được video này</>} />
       </div>
       <DataError error={error} />
     </section>

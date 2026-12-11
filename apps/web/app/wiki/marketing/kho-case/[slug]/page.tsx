@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ALL_CASES, getCase, PAAST_NAME, VERDICT_LABEL } from "@/lib/marketing/data/cases";
@@ -60,17 +62,22 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">
-          <Link href="/wiki/marketing/kho-case" style={{ color: "inherit" }}>Kho case</Link> · {c.code} · {c.buoi}
-        </div>
-        <div className="meta-row" style={{ marginBottom: 8 }}>
-          <span className={c.verdict === "win" ? "badge-win" : c.verdict === "fix" ? "pill-status" : c.verdict === "ref" ? "tag" : "badge-fail"}>
-            {VERDICT_LABEL[c.verdict]}
-          </span>
-          <span className="tag">{c.brandFull}</span>
-          {c.paastScore && <span className="chip mono">{c.paastScore}</span>}
-        </div>
-        <h1>{c.title}</h1>
+        <PageHeader
+          duongDan={
+            <div>
+              <div className="eyebrow">
+                <Link href="/wiki/marketing/kho-case" style={{ color: "inherit" }}>Kho case</Link> · {c.code} · {c.buoi}
+              </div>
+              <div className="meta-row">
+                <span className={c.verdict === "win" ? "badge-win" : c.verdict === "fix" ? "pill-status" : c.verdict === "ref" ? "tag" : "badge-fail"}>
+                  {VERDICT_LABEL[c.verdict]}
+                </span>
+                <span className="tag">{c.brandFull}</span>
+                {c.paastScore && <span className="chip mono">{c.paastScore}</span>}
+              </div>
+            </div>
+          }
+          tieuDe={<>{c.title}</>} />
         <p style={{ color: "var(--accent-strong)", fontWeight: 600 }}>{c.verdictNote}</p>
       </div>
 
@@ -95,7 +102,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       {c.paast?.length ? (
         <>
           <div className="page-head" style={{ margin: "24px 0 12px" }}>
-            <h1 style={{ fontSize: "1.15rem", margin: 0 }}>Chấm theo PAAST</h1>
+            <h2 style={{ fontSize: "1.15rem", margin: 0 }}>Chấm theo PAAST</h2>
           </div>
           <div className="grid grid-2" style={{ marginBottom: 20 }}>
             {c.paast.map((p, i) => (
@@ -114,11 +121,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       <div className="grid grid-2" style={{ alignItems: "start" }}>
         <Bullets title="Điểm đúng" items={c.worked} accent="var(--good)" icon="✓" />
         <Bullets title="Điểm sai" items={c.failed} accent="var(--a4)" icon="✕" />
-        <Bullets title="Lời CEO Thiện trong buổi" items={c.thien} accent="var(--accent)" icon="❝" />
+        <Bullets title="Lời CEO Thiện trong buổi" items={c.thien} accent="var(--wiki-accent)" icon="❝" />
         <Bullets title="Hướng sửa" items={c.fix} accent="var(--warn)" icon="→" />
       </div>
 
-      <div className="card" style={{ marginTop: 18, borderLeft: "3px solid var(--accent)", background: "var(--surface-2)" }}>
+      <div className="card" style={{ marginTop: 18, borderLeft: "3px solid var(--wiki-accent)", background: "var(--surface-2)" }}>
         <div className="fl" style={{ marginBottom: 8 }}>▸ Áp cho GWT thế nào</div>
         <p style={{ margin: 0, color: "var(--ink-2)", fontSize: ".92rem", lineHeight: 1.75 }}>{c.gwt}</p>
       </div>
@@ -126,7 +133,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       {laws.length > 0 && (
         <>
           <div className="page-head" style={{ margin: "28px 0 10px" }}>
-            <h1 style={{ fontSize: "1.1rem", margin: 0 }}>Luật sửa content liên quan</h1>
+            <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Luật sửa content liên quan</h2>
             <p style={{ fontSize: ".84rem" }}>
               Ca này là bằng chứng thực tế cho những luật dưới đây —{" "}
               <Link href="/wiki/marketing/khung/luat-sua">xem đủ 46 luật</Link>.
@@ -153,10 +160,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         </>
       )}
 
-      <div style={{ marginTop: 30 }}>
-        <Link className="btn btn-primary" href="/wiki/marketing/kho-case" style={{ display: "inline-block", textDecoration: "none" }}>
-          ← Về kho case
-        </Link>
+      <div className="mt-7">
+        <Button asChild variant="outline">
+          <Link href="/wiki/marketing/kho-case">← Về kho case</Link>
+        </Button>
       </div>
     </section>
   );

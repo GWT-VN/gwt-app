@@ -1,8 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/marketing/icons";
+import { Input } from "@/components/ui/input";
+import { commandEmpty, phu } from "@/components/ui/command-styles";
+import { menuContent, menuItem } from "@/components/ui/menu-styles";
+import { VungDoc } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export type SearchItem = { href: string; title: string; kind: string };
 
@@ -12,6 +17,7 @@ const norm = (s: string) =>
 
 export default function Search({ index }: { index: SearchItem[] }) {
   const router = useRouter();
+  const listId = useId();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -50,6 +56,8 @@ export default function Search({ index }: { index: SearchItem[] }) {
     };
   }, []);
 
+  const showResults = open && q.trim().length >= 2;
+
   function goTo(item: SearchItem) {
     setOpen(false);
     setQ("");
@@ -57,10 +65,16 @@ export default function Search({ index }: { index: SearchItem[] }) {
   }
 
   return (
-    <div ref={box} style={{ position: "relative" }}>
+    <div ref={box} className="wiki-search relative min-w-0">
       <div className="searchbox">
-        <Icon.search />
-        <input
+        <span aria-hidden="true"><Icon.search /></span>
+        <Input
+          className="wiki-search-input"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showResults && hits.length > 0}
+          aria-controls={showResults && hits.length ? listId : undefined}
+          aria-activedescendant={showResults && hits.length ? `${listId}-${active}` : undefined}
           ref={input}
           value={q}
           placeholder="Tìm khung, luật, trang…  ( / )"
@@ -68,8 +82,8 @@ export default function Search({ index }: { index: SearchItem[] }) {
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") { setOpen(false); input.current?.blur(); }
-            if (!hits.length) return;
+            if (e.key === "Escape") { setOpen(false); }
+            if (!showResults || !hits.length) return;
             if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % hits.length); }
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a - 1 + hits.length) % hits.length); }
             if (e.key === "Enter") { e.preventDefault(); goTo(hits[active]); }
@@ -77,38 +91,31 @@ export default function Search({ index }: { index: SearchItem[] }) {
         />
       </div>
 
-      {open && q.trim().length >= 2 && (
-        <div
-          role="listbox"
-          style={{
-            position: "absolute", top: "calc(100% + 6px)", right: 0, width: "min(380px,80vw)",
-            background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "var(--radius-sm)",
-            boxShadow: "var(--shadow-lg)", overflow: "hidden", zIndex: 30,
-          }}
-        >
+      {/* Vùng thông báo RIÊNG, luôn có sẵn trong DOM (role không đổi qua lại trên cùng một phần tử). */}
+      <VungDoc chu={showResults ? (hits.length ? `${hits.length} kết quả` : `Không thấy gì khớp “${q}”.`) : ""} />
+
+      {showResults && (
+        <div className={cn(menuContent, "absolute top-[calc(100%+6px)] right-0 z-30 w-[min(380px,80vw)]")}>
           {hits.length === 0 ? (
-            <div style={{ padding: "12px 14px", fontSize: ".84rem", color: "var(--ink-3)" }}>
-              Không thấy gì khớp “{q}”.
-            </div>
+            <div className={commandEmpty}>Không thấy gì khớp “{q}”.</div>
           ) : (
-            hits.map((h, i) => (
-              <button
-                key={h.href}
-                role="option"
-                aria-selected={i === active}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => goTo(h)}
-                style={{
-                  display: "block", width: "100%", textAlign: "left", border: "none", cursor: "pointer",
-                  padding: "9px 14px", fontSize: ".85rem", color: "var(--ink)",
-                  background: i === active ? "var(--surface-2)" : "transparent",
-                  borderBottom: "1px solid var(--line)",
-                }}
-              >
-                {h.title}
-                <span style={{ display: "block", fontSize: ".72rem", color: "var(--ink-3)" }}>{h.kind}</span>
-              </button>
-            ))
+            <div id={listId} role="listbox" aria-label="Kết quả tìm kiếm Wiki">
+              {hits.map((h, i) => (
+                <button
+                  key={h.href}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i === active}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => goTo(h)}
+                  className={cn(menuItem, "flex-col items-start gap-0 aria-selected:bg-(--menu-item-bg)")}
+                >
+                  {h.title}
+                  <span className={phu}>{h.kind}</span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}

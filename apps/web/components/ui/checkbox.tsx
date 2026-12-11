@@ -27,7 +27,7 @@ export const oChon = [
 ].join(' ')
 
 /**
- * Checkbox — khung shadcn (Radix Checkbox Root + Indicator `checkbox-indicator`), `.ui-checkbox`: bo radius-xs 4; chọn /
+ * Checkbox — khung shadcn (Radix Checkbox Root + Indicator `checkbox-indicator`), `.ui-checkbox`: bo radius-sm 6 (cỡ sm 14: radius-xs 4 — CEO 03/12); chọn /
  * một phần (`checked="indeterminate"` — GWT thêm, cho ô "chọn tất cả" của bảng → `aria-checked="mixed"`) viền + nền
  * gray-900. Tắt + chọn: viền + nền gray-300 (tối gray-200). Tắt nền gray-25 (tối gray-200). Nhãn: bọc trong `ChoiceLabel`.
  * Dấu vẽ trên chính Indicator (span, không icon) với số của `.ui-checkbox::after`, màu gray-0: ✓ = góc viền 2px 10×6
@@ -35,8 +35,15 @@ export const oChon = [
  * — không mount/unmount theo trạng thái) để ô chưa chọn vẫn đo được và không nhảy bố cục lưới.
  * Không dùng icon (shadcn `CheckIcon`; Phosphor Check/Minus bold 12): nét bold ở cỡ 12 chỉ ~1.1px, mảnh rõ so với 2px của
  * nguồn và gạch "một phần" ra xám (đã so ảnh 20/11).
+ * `size="sm"` (GWT, CEO 30/11 "checkbox cho size nhỏ thôi, to quá" — ô trong dòng menu / pop lọc): 14px, không lệch 1px
+ * (dòng menu căn giữa), dấu ✓ 8×4 nét 2px (1,5px vẽ ra 1px ở DPR 1 — đo 30/11), – rộng 6. Artifact chưa có — đồng bộ khi CEO chốt.
  */
-export function Checkbox({ className, ...props }: ComponentProps<typeof CheckboxPrimitive.Root>) {
+export function Checkbox({
+  className,
+  size = 'default',
+  ...props
+}: ComponentProps<typeof CheckboxPrimitive.Root> & { size?: 'default' | 'sm' }) {
+  const nho = size === 'sm'
   const nhan = useNhanChon(props['aria-describedby'])
   return (
     <CheckboxPrimitive.Root
@@ -45,7 +52,8 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
       className={cn(
         'peer',
         oChon,
-        'rounded-(--radius-xs) [transition:border-color_150ms_ease,background-color_150ms_ease]',
+        // Bo 6 (`--radius-sm`, CEO 03/12 "checkbox cho 6"); cỡ nhỏ 14 giữ 4 — 6 trên ô 14 gần thành hình tròn.
+        'rounded-(--radius-sm) [transition:border-color_150ms_ease,background-color_150ms_ease]',
         'in-data-[theme=dark]:disabled:bg-(--gray-200)',
         'enabled:data-[state=checked]:bg-(--gray-900) enabled:data-[state=indeterminate]:bg-(--gray-900)',
         'enabled:not-aria-invalid:data-[state=checked]:border-(--gray-900)',
@@ -53,8 +61,10 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
         '[--oc-tat-chon:var(--gray-300)] in-data-[theme=dark]:[--oc-tat-chon:var(--gray-200)]',
         'disabled:data-[state=checked]:border-(--oc-tat-chon) disabled:data-[state=checked]:bg-(--oc-tat-chon)',
         'disabled:data-[state=indeterminate]:border-(--oc-tat-chon) disabled:data-[state=indeterminate]:bg-(--oc-tat-chon)',
+        nho && 'top-0 size-3.5 rounded-(--radius-xs)',
         className,
       )}
+      data-size={nho ? 'sm' : undefined}
       {...props}
       aria-describedby={nhan.moTa}
     >
@@ -67,6 +77,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
           'data-[state=checked]:opacity-100 data-[state=indeterminate]:opacity-100',
           'data-[state=indeterminate]:h-0 data-[state=indeterminate]:w-2',
           'data-[state=indeterminate]:[border-width:0_0_2px_0] data-[state=indeterminate]:[transform:none]',
+          nho && 'h-1 w-2 data-[state=indeterminate]:w-1.5',
         )}
       />
     </CheckboxPrimitive.Root>

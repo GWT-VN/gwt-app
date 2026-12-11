@@ -83,8 +83,8 @@ export function SoSanhHoSo({
               return (
                 <tr key={d.nhan} className={choiNhau ? 'bg-amber-50/50' : ''}>
                   <td className="w-36 px-3 py-2 font-medium text-slate-500">{d.nhan}</td>
-                  <td className="px-3 py-2 text-slate-700">{a || <span className="text-slate-300">—</span>}</td>
-                  <td className="px-3 py-2 text-slate-900">{b || <span className="text-slate-300">—</span>}</td>
+                  <td className="px-3 py-2 text-slate-700">{a}</td>
+                  <td className="px-3 py-2 text-slate-900">{b}</td>
                 </tr>
               )
             })}

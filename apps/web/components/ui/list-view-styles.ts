@@ -12,8 +12,12 @@ const kv = 'border-none border-current'
 /** Vỏ: container query trên vùng đặt danh sách (README "container query trên vùng trang"). */
 export const vo = cn(kv, '@container min-w-0')
 
-/** `.b-ds`: lề âm −8 hai bên → nền rê/focus tràn 8px ra ngoài, chữ thẳng mép nội dung trang. */
-export const bang = cn(kv, '-mx-2')
+/**
+ * `.b-ds`: KHÔNG lề âm (CEO 25/11, kiểu Notion) — nền rê/chọn của dòng thẳng mép nội dung trang (tiêu đề, nền tab, ô
+ * thêm nhanh); chữ đầu cột / nhãn nhóm / nội dung dòng thụt 16 = thẳng chữ của tab. Trước: −8 → nền thò ra ngoài 8,
+ * chữ lệch 8 so với mọi lớp khác.
+ */
+export const bang = kv
 
 /**
  * `.b-ds-hang` (chung đầu cột + dòng): lưới theo cột (`--lv-cot`; ≤ 860 bỏ rãnh cột `anKhiHep` → `--lv-cot-hep` — nguồn
@@ -29,7 +33,11 @@ export const hang = cn(
 )
 
 /** `.b-ds-dau`: cao ≥ 36, chữ 12/18 muted; điện thoại ẩn hẳn. */
-export const hangDau = cn(hang, 'min-h-(--control-size-lg) text-[12px] leading-[18px] text-muted-foreground @max-[480px]:hidden')
+// Chữ đầu cột như tiêu đề Bảng khuôn F (CEO 27/11 áp mọi bảng): 12/18 600 VIẾT HOA giãn nhẹ, tertiary.
+export const hangDau = cn(
+  hang,
+  'min-h-(--control-size-lg) text-[12px] leading-[18px] font-semibold uppercase **:uppercase tracking-wide text-(--color-text-tertiary) @max-[480px]:hidden',
+)
 
 /**
  * Dòng dữ liệu: con trỏ tay; kẻ dưới 1px alpha-05 cách mép 12 (`::after`), ẩn khi chính dòng hoặc dòng KẾ đang rê/focus;
@@ -46,6 +54,39 @@ export const hangDong = cn(
   'focus-visible:[box-shadow:inset_0_0_0_2px_var(--ring)]',
   '[&_[data-slot=badge]]:h-(--control-size-3xs)',
 )
+
+/**
+ * `tron` — danh sách TRƠN (CEO 03/12): dòng không kẻ dưới, cao ≥ 36 (= đầu cột) thay 50. Đầu cột VẪN hiện (CEO 03/12 "vẫn
+ * cho hiện label luôn"). Rê / focus / đang xem giữ nguyên.
+ */
+export const hangTron = 'min-h-(--control-size-lg) after:hidden'
+
+/**
+ * `chon` — cột Ô CHỌN đầu dòng (CEO 03/12 "giữ hàng checkbox này cho mọi view… giữ đúng vị trí ở cột giống như view
+ * đầu tiên"): ô tick ở mép 8 = ô tick cột chọn của Bảng khuôn F (`table-styles.cotChon` md:pl-2) → đổi dạng xem ô tick
+ * không nhảy. Cột rộng 28 (= 36 của Bảng trừ đệm 8). Điện thoại: cột chọn đứng dọc hai dòng.
+ */
+export const COT_CHON = '1.75rem'
+export const hangChon = cn(
+  'pl-2',
+  '@max-[480px]:grid-cols-[1.75rem_minmax(0,1fr)_auto]',
+  "@max-[480px]:[grid-template-areas:'chon_tren_trenPhai'_'chon_duoi_duoiPhai']",
+)
+/** Ô chọn của dòng / ô "chọn tất cả" ở đầu cột: LUÔN HIỆN như cột ô chọn của Bảng (CEO 03/12 "cho hiện luôn checkbox"). */
+export const oChon = cn(kv, 'flex items-center @max-[480px]:[grid-area:chon]')
+export const dauChon = cn(kv, 'flex items-center')
+
+/** `moKhi="ten"`: chỉ bấm tên / mã mới mở → dòng không con trỏ tay (bấm chỗ trống không làm gì). */
+export const hangChiMoTen = 'cursor-default'
+/**
+ * Dòng chân bảng kiểu Notion (CEO 27/11 gửi ảnh bảng trống Notion): `dongCuoi` = dòng "+ Mới" NẰM TRONG bảng (đệm 16 như
+ * chữ dòng, cao 50, kẻ dưới như dòng thật); `dongTrong` = dòng kẻ trống bên dưới khi bảng chưa có bản ghi (chỉ để nhìn).
+ */
+const keDuoi = "relative after:content-[''] after:absolute after:left-3 after:right-3 after:bottom-0 after:h-px after:bg-(--alpha-05) after:border-none after:border-current"
+export const dongCuoi = cn(kv, keDuoi, 'flex min-h-[50px] items-center px-4')
+export const dongTrong = cn(kv, keDuoi, 'h-[50px]')
+/** Dòng nháp của `DongThem` (CEO 25/11 "ra hẳn một hàng trống"): cùng lưới cột, nền đang gõ alpha-05, không kẻ dưới. */
+export const hangNhap = cn(hang, 'bg-(--alpha-05) [&_[data-slot=badge]]:h-(--control-size-3xs)') // nhãn cao 22 như dòng thật
 
 /**
  * Ô: flex một dòng, khoảng 10 (`.b-ticket`). Ô sửa (InlineEdit) trong ô được co (cắt …); ô sửa KHÔNG đứng đầu ô (vd tên
@@ -69,13 +110,14 @@ export const anHepTruDienThoai = '@min-[480px]:@max-[860px]:hidden'
 /** Điện thoại ẩn (cột không có `dienThoai`). */
 export const anDienThoai = '@max-[480px]:hidden'
 /**
- * Vị trí ô trên điện thoại (`.b-ds-hang > .b-ticket { grid-area: ten }`…). Dòng dưới trái (`.b-viec-o`) chữ 12/18 muted;
+ * Vị trí ô trên điện thoại (`.b-ds-hang > .b-ticket { grid-area: ten }`…). Dòng dưới trái (`.b-viec-o`) = chữ phụ;
  * hai ô phải dồn về cuối.
  */
 export const VUNG_DIEN_THOAI = {
   tren: '@max-[480px]:[grid-area:tren]',
   trenPhai: '@max-[480px]:[grid-area:trenPhai] @max-[480px]:justify-self-end',
-  duoi: '@max-[480px]:[grid-area:duoi] @max-[480px]:text-[12px] @max-[480px]:leading-[18px] @max-[480px]:text-muted-foreground',
+  // Chữ dòng dưới = chữ phụ của ListView (cột sau cột đầu — table-styles `chuPhu` 480 13/18 `--color-text-cot-phu`, CEO 30/11).
+  duoi: '@max-[480px]:[grid-area:duoi]',
   duoiPhai: '@max-[480px]:[grid-area:duoiPhai] @max-[480px]:justify-self-end',
 } as const
 
@@ -89,7 +131,7 @@ export const dau = cn(kv, 'flex min-w-0 items-center whitespace-nowrap')
  * chồng tay co dãn của Bảng — Danh sách không co dãn).
  */
 export const dauMenu = cn(
-  'static z-auto! h-auto px-0 bg-transparent border-b-0 [border-style:none] border-b-current flex min-w-0 items-center',
+  'static z-auto! h-auto px-0! bg-transparent border-b-0 [border-style:none] border-b-current flex min-w-0 items-center',
   '[&>button]:w-auto [&>button]:h-(--control-size-sm) [&>button]:rounded-(--radius-xs) [&>button]:cursor-pointer',
   '[&>button]:focus-visible:outline-offset-2',
 )
@@ -114,15 +156,37 @@ export const nhanDau = cn(
  * `.b-mo-ticket` + `.b-ma`: nút mở bản ghi bằng mã — cao 30, tràn lề −6, đệm 6, bo radius-md, rê nền alpha-05; mã 12/18
  * số thẳng cột màu tertiary. ≤ 860 ẩn (bấm dòng vẫn mở).
  */
+/**
+ * Nút TÊN mở bản ghi (CEO 25/11: "bấm vào tên việc thì mới hiện popup bên phải"): chữ thường của ô, cắt …, rê gạch chân
+ * (dấu hiệu bấm được của link — không thêm nền); focus phím vòng 2px ring. Như nút mã: bấm nổi lên dòng (`onMo`).
+ */
+export const nutMoTen = cn(
+  kv,
+  'min-w-0 truncate rounded-(--radius-sm) bg-transparent p-0 text-left text-inherit [font:inherit] cursor-pointer',
+  'hover:underline hover:underline-offset-2 hover:decoration-(--alpha-35)',
+  '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring) focus-visible:outline-offset-2',
+)
+
+/** `MaCho`: như nút mã nhưng không bấm (không con trỏ tay, không nền rê). */
+export const maCho = 'cursor-default hover:bg-transparent'
+
 export const nutMoMa = cn(
   kv,
   'inline-flex shrink-0 items-center gap-2.5 min-w-0 max-w-full h-[30px] -mx-1.5 px-1.5 rounded-(--radius-md)',
-  'bg-transparent text-inherit [font:inherit] text-left cursor-pointer hover:bg-(--alpha-05)',
+  // Thẳng cột mã ↔ tên: bề rộng tối thiểu = chữ mã dài nhất của danh sách (`--lv-ma`, ListView đo) + đệm 2 bên.
+  'min-w-[calc(var(--lv-ma,0px)+var(--spacing)*3)]',
+  // Rê = GẠCH CHÂN chữ mã như `nutMoTen`, KHÔNG nền (CEO 03/12: nền rê chỉ dành cho ô sửa được — InlineEdit).
+  'bg-transparent text-inherit [font:inherit] text-left cursor-pointer',
+  'hover:[&>span]:underline hover:[&>span]:underline-offset-2 hover:[&>span]:decoration-(--alpha-35)',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--ring) focus-visible:outline-offset-0',
   '@max-[860px]:hidden',
 )
 
-/** `.b-nhom-dau.b-nhom-ds`: tiêu đề nhóm — đệm 18 16 6; nhãn + số lượng cách 8, số màu tertiary thẳng cột. */
+/**
+ * `.b-nhom-dau.b-nhom-ds`: tiêu đề nhóm — đệm 18 16 6; nhãn + số lượng cách 8, số màu tertiary thẳng cột.
+ * Nhãn nhóm là CHỮ TRƠN đậm vừa, KHÔNG Badge (CEO 25/11): Badge dành cho thuộc tính của dòng — nhóm "Không có hạn"
+ * vẽ bằng Badge trùng hệt nhãn ưu tiên "Thường" ngay dưới. Muốn nhấn (vd "Quá hạn") thì đổi màu chữ.
+ */
 export const nhomDau = cn(kv, 'px-4 pt-4.5 pb-1.5')
-export const nhomO = cn(kv, 'flex items-center gap-2')
-export const nhomSo = cn(kv, 'tabular-nums text-(--color-text-tertiary)')
+export const nhomO = cn(kv, 'flex items-center gap-2 font-medium')
+export const nhomSo = cn(kv, 'font-normal tabular-nums text-(--color-text-tertiary)')

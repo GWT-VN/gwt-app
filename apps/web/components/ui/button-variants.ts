@@ -62,11 +62,19 @@ export const buttonVariants = cva(
         outline: [
           'bg-transparent text-foreground [box-shadow:inset_0_0_0_1px_var(--input)]',
           'not-disabled:not-aria-disabled:hover:bg-(--color-background-primary-outline-hover) not-disabled:not-aria-disabled:hover:text-accent-foreground',
-          'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1px_var(--color-border-primary-outline-hover)]',
+          'not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1.5px_var(--foreground)]', // CEO 01/12: rê 1,5px màu chữ chính (Airbnb)
           'not-disabled:not-aria-disabled:active:bg-(--color-background-primary-outline-active)',
           'focus-visible:-outline-offset-1',
           'disabled:not-data-loading:bg-transparent',
           'disabled:not-data-loading:[box-shadow:inset_0_0_0_1px_var(--color-border-disabled)]',
+        ],
+        // GWT thêm (CEO 02/12, tham chiếu Notion): nút viên ở đầu trang cùng hàng với Breadcrumb `variant="chip"` — viền
+        // inset 1px `--input` như outline; RÊ = tô cả viên nền alpha-05 và bỏ viền (không kẻ 1,5px như outline).
+        chip: [
+          'bg-background text-foreground [box-shadow:inset_0_0_0_1px_var(--input),var(--shadow-100)]', // viền + bóng nhẹ dưới (Notion)
+          'not-disabled:not-aria-disabled:hover:bg-(--alpha-05) not-disabled:not-aria-disabled:hover:[box-shadow:inset_0_0_0_1px_transparent]',
+          'not-disabled:not-aria-disabled:active:bg-(--alpha-08) aria-expanded:bg-(--alpha-05) aria-expanded:[box-shadow:inset_0_0_0_1px_transparent]',
+          'focus-visible:-outline-offset-1',
         ],
         ghost: [
           'bg-transparent text-foreground',

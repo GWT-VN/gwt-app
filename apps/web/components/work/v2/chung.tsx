@@ -7,9 +7,11 @@
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import type { MucNhan, MucTrangThai } from '@/components/ui/inline-edit'
-import { boNguoi, ganNguoi, type KQ, type NguoiLam } from '@/app/work/actions'
+import { thongBao } from '@/components/ui/sonner'
+import { boNguoi, doiTrangThai, ganNguoi, taoViec, type KQ, type NguoiLam } from '@/app/work/actions'
 import { cn } from '@/lib/utils'
-import { inputTuIso, ngayThang, soNgayToiHan } from '@/lib/work'
+import { hienNgay, KIEU_NGAY_MAC_DINH, type KieuNgay } from '@/lib/dinh-dang-ngay'
+import { inputTuIso, soNgayToiHan } from '@/lib/work'
 
 export type Uu = '1' | '2' | '3' | '4'
 /** Ưu tiên DB 1–4 → nhãn chữ của DS (canvas): Gấp solid danger · Cao soft warning · Thường soft · Thấp outline. */
@@ -22,15 +24,53 @@ export const UU: MucNhan<Uu>[] = [
 
 /** Trạng thái DB (work.task.status) → chip soft theo nghĩa của canvas. */
 export const TT: MucTrangThai[] = [
-  { gt: 'todo', nhan: 'Cần làm' },
-  { gt: 'doing', nhan: 'Đang làm', color: 'info' },
-  { gt: 'blocked', nhan: 'Bị chặn', color: 'warning' },
-  { gt: 'review', nhan: 'Chờ duyệt', color: 'discovery' },
-  { gt: 'done', nhan: 'Xong', color: 'success' },
+  // `nhom` = nhóm trong menu chọn (học Notion 27/11: To-do · In progress · Complete).
+  { gt: 'todo', nhan: 'Cần làm', nhom: 'Chưa làm' },
+  { gt: 'doing', nhan: 'Đang làm', color: 'info', nhom: 'Đang làm' },
+  { gt: 'blocked', nhan: 'Bị chặn', color: 'warning', nhom: 'Đang làm' },
+  { gt: 'review', nhan: 'Chờ duyệt', color: 'discovery', nhom: 'Đang làm' },
+  { gt: 'done', nhan: 'Xong', color: 'success', nhom: 'Xong' },
 ]
 
 /** Vai DB → chữ của canvas (Chính · Làm cùng · Duyệt · Theo dõi). Không vai = việc mình tạo giao người khác. */
 export const VAI: Record<string, string> = { owner: 'Chính', doer: 'Làm cùng', reviewer: 'Duyệt', watcher: 'Theo dõi' }
+
+/** Gợi ý ô gõ của dòng "+ Việc mới" (Danh sách / Bảng); cột Kanban hẹp dùng bản ngắn. */
+export const GOI_Y_THEM = 'Tên việc — Enter để tạo, Esc để thôi'
+export const GOI_Y_THEM_NGAN = 'Tên việc — Enter để tạo'
+
+/**
+ * Tạo việc từ dòng "+ Việc mới" (DongThem, CEO 25/11 bỏ hộp Tạo việc): chỉ tên → RPC gán người tạo làm Chính, ưu tiên
+ * Thường, chưa hạn; thuộc tính khác sửa tại ô sau. `status` (cột Kanban) khác `todo` → đổi trạng thái ngay sau khi tạo —
+ * hai bước (RPC tạo chưa nhận trạng thái); bước hai hỏng thì việc vẫn có, toast nói rõ để kéo lại tay.
+ */
+
+export type GiaTriNhap = { status?: string; priority?: number; due?: string | null; chinh?: string | null }
+
+export async function taoNhanhViec(ten: string, them: GiaTriNhap = {}): Promise<boolean> {
+  const { status, priority, due, chinh } = them
+  const kq = await taoViec({
+    title: ten,
+    priority,
+    due,
+    // Chính = người khác → gán họ; bỏ trống / chính mình → RPC tự gán người tạo làm Chính.
+    assignees: chinh ? [{ staff_id: chinh, role: 'owner' }] : undefined,
+  })
+  if (!kq.ok) {
+    thongBao.loi(`Chưa tạo được việc — ${kq.loi}`)
+    return false
+  }
+  const { id, ref } = kq.duLieu
+  if (status && status !== 'todo') {
+    const d = await doiTrangThai(id, status)
+    if (!d.ok) {
+      thongBao.loi(`Đã tạo ${ref} nhưng chưa chuyển được trạng thái — ${d.loi}`)
+      return true
+    }
+  }
+  thongBao.xong(`Đã tạo ${ref}`)
+  return true
+}
 
 /** Server action trả `KQ` (không ném — xem actions.ts); ô sửa tại chỗ cần lỗi ném ra để trả giá trị cũ + toast Thử lại. */
 export async function chac<T>(p: Promise<KQ<T>>): Promise<T> {
@@ -67,13 +107,16 @@ const gioCua = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d
 /**
  * Chữ hạn như `.b-han` của canvas: hôm nay → giờ (đậm, foreground) · hôm qua → "Hôm qua HH:mm" · trễ hơn → "dd/MM" (trễ:
  * danger 500) · mai → "Mai HH:mm" · trong tuần → "T6 27/11" · xa hơn "dd/MM"; không hạn "—". Số thẳng cột 12/18 muted.
+ * `kieu` = định dạng ngày chọn ở menu tiêu đề cột (`useCotBang().kieuNgay`): chỉ đổi PHẦN NGÀY, giữ nhãn Hôm qua/Mai/thứ
+ * và màu trễ; "Tương đối" bỏ tiền tố thứ (tránh "T6 3 ngày nữa").
  */
-export function HanChu({ due }: { due: string | null }) {
-  if (!due) return <span className="text-[12px] leading-[18px] text-muted-foreground">—</span>
+export function HanChu({ due, kieu = KIEU_NGAY_MAC_DINH }: { due: string | null; kieu?: KieuNgay }) {
+  if (!due) return null
   const d = new Date(due)
   const n = soNgayToiHan(d)
   const chu =
-    n === 0 ? gioCua(d) : n === -1 ? `Hôm qua ${gioCua(d)}` : n === 1 ? `Mai ${gioCua(d)}` : n > 1 && n < 7 ? `${THU[d.getDay()]} ${ngayThang(d)}` : ngayThang(d)
+    n === 0 ? gioCua(d) : n === -1 ? `Hôm qua ${gioCua(d)}` : n === 1 ? `Mai ${gioCua(d)}`
+      : n > 1 && n < 7 && kieu !== 'tuong-doi' ? `${THU[d.getDay()]} ${hienNgay(d, kieu)}` : hienNgay(d, kieu)
   return (
     <span
       className={cn(

@@ -4,11 +4,13 @@ import { Slot } from 'radix-ui'
 import { DotsThree } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import {
+  breadcrumbChip,
   breadcrumbEllipsis,
   breadcrumbItem,
   breadcrumbLink,
   breadcrumbList,
   breadcrumbPage,
+  breadcrumbPageNut,
   breadcrumbSeparator,
 } from './detail-styles'
 
@@ -22,8 +24,22 @@ import {
  *   shadcn — README: "mục cuối không phải liên kết").
  * - `BreadcrumbLink asChild` cho `next/link`.
  */
-function Breadcrumb({ 'aria-label': nhan = 'Đường dẫn', ...props }: ComponentProps<'nav'>) {
-  return <nav data-slot="breadcrumb" aria-label={nhan} {...props} />
+/** `variant="chip"`: cả đường dẫn trong một viên pill viền (đầu trang kiểu Notion) — xem `breadcrumbChip`. */
+function Breadcrumb({
+  'aria-label': nhan = 'Đường dẫn',
+  variant,
+  className,
+  ...props
+}: ComponentProps<'nav'> & { variant?: 'chip' }) {
+  return (
+    <nav
+      data-slot="breadcrumb"
+      data-variant={variant}
+      aria-label={nhan}
+      className={cn(variant === 'chip' && breadcrumbChip, className)}
+      {...props}
+    />
+  )
 }
 
 function BreadcrumbList({ className, ...props }: ComponentProps<'ol'>) {
@@ -41,6 +57,14 @@ function BreadcrumbLink({ asChild, className, ...props }: ComponentProps<'a'> & 
 
 function BreadcrumbPage({ className, ...props }: ComponentProps<'span'>) {
   return <span data-slot="breadcrumb-page" aria-current="page" className={cn(breadcrumbPage, className)} {...props} />
+}
+
+/**
+ * Mục cuối dạng nút (đặt trong `DropdownMenuTrigger asChild`): mở menu chuyển sang bản ghi khác cùng danh sách, như Notion.
+ * Vẫn `aria-current="page"` — là trang đang xem; nút chỉ thêm hành vi mở menu.
+ */
+function BreadcrumbPageButton({ className, ...props }: ComponentProps<'button'>) {
+  return <button type="button" data-slot="breadcrumb-page" aria-current="page" className={cn(breadcrumbPageNut, className)} {...props} />
 }
 
 function BreadcrumbSeparator({ children, className, ...props }: ComponentProps<'li'>) {
@@ -79,6 +103,7 @@ export {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbPage,
+  BreadcrumbPageButton,
   BreadcrumbSeparator,
   BreadcrumbEllipsis,
 }

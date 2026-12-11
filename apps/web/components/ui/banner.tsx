@@ -10,6 +10,8 @@ import { banner, bannerMau, bannerText } from './feedback-styles'
  * - `color`: info (mặc định) · warning · danger — nền, kẻ dưới, icon theo surface tương ứng. Icon mặc định Info ·
  *   Warning · WarningCircle tô (như preview); `icon` thay được (vd CloudSlash cho mất kết nối), tự `aria-hidden`.
  * - `role`: mặc định `status`; danger → `alert`; `role` truyền vào thắng (vd mất kết nối màu warning nhưng cần `alert`).
+ * - `size`: md (mặc định, dải đầu trang) · sm (học Kumo Banner sm — trong hộp thoại, ngăn kéo, Xem nhanh: cao 32, chữ
+ *   12/18, icon 16, nút ✕ icon-xs; nút hành động truyền `size="xs"`).
  * - `hanhDong`: tối đa MỘT nút (`Button size="sm"`). `onDong` có → nút ✕ "Ẩn thông báo" cuối dải.
  * - Đóng: TRƯỚC khi gọi `onDong` (bên gọi gỡ banner), focus dời sang phần tử focus được kế tiếp sau dải (không có thì
  *   phần tử ngay trước), bỏ qua phần tử ẩn / inert / tắt — nút ✕ biến mất không thả focus về body.
@@ -46,6 +48,7 @@ function focusKeTiep(goc: Element): HTMLElement | null {
 
 export function Banner({
   color = 'info',
+  size = 'md',
   icon,
   hanhDong,
   onDong,
@@ -55,6 +58,7 @@ export function Banner({
   ...props
 }: Omit<ComponentProps<'div'>, 'color'> & {
   color?: keyof typeof bannerMau
+  size?: 'md' | 'sm'
   icon?: ReactElement<{ 'aria-hidden'?: boolean | 'true' | 'false' }>
   hanhDong?: ReactNode
   onDong?: () => void
@@ -68,6 +72,7 @@ export function Banner({
     <div
       data-slot="banner"
       data-color={color}
+      data-size={size}
       role={role ?? (color === 'danger' ? 'alert' : 'status')}
       className={cn(banner, bannerMau[color], className)}
       {...props}
@@ -78,7 +83,7 @@ export function Banner({
       </span>
       {hanhDong}
       {onDong && (
-        <Button variant="ghost" size="icon-sm" aria-label="Ẩn thông báo" onClick={dong}>
+        <Button variant="ghost" size={size === 'sm' ? 'icon-xs' : 'icon-sm'} aria-label="Ẩn thông báo" onClick={dong}>
           <X />
         </Button>
       )}

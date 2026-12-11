@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useState, type ReactNode } from "react";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 
-/** Drawer trượt từ phải — dùng chung cho chi tiết video_analyses và video_ideas. */
+/**
+ * Bảng chi tiết bên phải của các danh sách Marketing.
+ * - Tên hộp thoại = tiêu đề THẬT của mục: `children` phải chứa `SheetTitle` (thường `<SheetTitle asChild><h2>…`).
+ * - Màn gọi thường viết `{current && …}` → đóng là `children` thành null ngay, trong khi Sheet còn chạy hiệu ứng đóng.
+ *   Giữ nội dung lần mở cuối tới khi đóng xong (chỉnh state lúc render, không qua effect) để bảng không trống khi trượt ra.
+ */
 export default function Drawer({
   open,
   onClose,
@@ -10,39 +16,16 @@ export default function Drawer({
 }: {
   open: boolean;
   onClose: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
-  const panel = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    panel.current?.focus();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
+  const [giu, setGiu] = useState<ReactNode>(children);
+  if (open && children !== giu) setGiu(children);
 
   return (
-    <>
-      <div className={`scrim${open ? " on" : ""}`} onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={panel}
-        className={`drawer${open ? " on" : ""}`}
-        aria-label="Chi tiết"
-        aria-hidden={!open}
-        role="dialog"
-        aria-modal={open}
-        tabIndex={-1}
-      >
-        {open && children}
-      </aside>
-    </>
+    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <SheetContent data-khu="wiki" className="w-[min(520px,100%)]" aria-describedby={undefined}>
+        {open ? children : giu}
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -5,7 +5,9 @@ import { createContext, useContext, type ComponentProps, type ReactNode } from '
 import { cn } from '@/lib/utils'
 import { Alert, AlertActions, AlertDescription, AlertTitle } from './alert'
 import { Button } from './button'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './context-menu'
 import { EmptyState } from './empty-state'
+import { KhungLuuDong, viTriLuuDong } from './luu-dong'
 import { Skeleton, VungDoc } from './skeleton'
 import * as s from './table-styles'
 import type { BenTha } from './use-cot-bang'
@@ -43,10 +45,15 @@ export function useOKeo(cot?: string): { 'data-keo'?: ''; 'data-tren'?: BenTha }
 /** Đang nằm trong `TableWrap` → `Table` không bọc container riêng. */
 const TrongKhung = createContext(false)
 
-export function TableWrap({ vien, className, ...props }: ComponentProps<'div'> & { vien?: boolean }) {
+export function TableWrap({ vien, luoi, className, ...props }: ComponentProps<'div'> & { vien?: boolean; luoi?: boolean }) {
   return (
     <TrongKhung.Provider value>
-      <div data-slot="table-wrap" className={cn(s.tableWrap, vien && s.tableWrapVien, className)} {...props} />
+      <div
+        data-slot="table-wrap"
+        data-luoi={luoi ? '' : undefined}
+        className={cn(s.tableWrap, vien && s.tableWrapVien, luoi && s.tableWrapLuoi, className)}
+        {...props}
+      />
     </TrongKhung.Provider>
   )
 }
@@ -54,13 +61,22 @@ export function TableWrap({ vien, className, ...props }: ComponentProps<'div'> &
 /** Vẻ bảng: `du-lieu` = `.b-bang` (dạng xem Bảng, mặc định) · `thuong` = `.ui-table` (bảng thường của artifact). */
 type VeBang = 'du-lieu' | 'thuong'
 const VeCtx = createContext<VeBang>('du-lieu')
+/** Id cột chính của bảng (`Table cotChinh`); `undefined` = bảng không phân cột chính / phụ (chữ ô như cũ). */
+const ChinhCtx = createContext<string | undefined>(undefined)
 
+/**
+ * `cotChinh` = id cột chính (`useCotBang().chinh`, cột khai `chinh`): ô `TableCell cot` của cột đó = chữ chính (550 14/20,
+ * `--color-text-cot-chinh`), ô cột khác = chữ phụ (480 13/18, `--color-text-cot-phu`) — token app ds/chu-cot-bang.css
+ * (CEO 30/11 "phần quan trọng phải hiện lên trước… nội dung phụ cho mờ và nhỏ hơn"). Tiêu đề không đổi; Badge / chip / chữ
+ * màu ngữ nghĩa trong ô giữ cỡ + màu riêng (tự khai màu).
+ */
 export function Table({
   layout = 'auto',
   variant = 'du-lieu',
+  cotChinh,
   className,
   ...props
-}: ComponentProps<'table'> & { layout?: 'auto' | 'fixed'; variant?: VeBang }) {
+}: ComponentProps<'table'> & { layout?: 'auto' | 'fixed'; variant?: VeBang; cotChinh?: string }) {
   const bang = (
     <table
       data-slot="table"
@@ -72,7 +88,9 @@ export function Table({
   )
   return (
     <VeCtx.Provider value={variant}>
-      {useContext(TrongKhung) ? bang : <div data-slot="table-container" className={s.tableContainer}>{bang}</div>}
+      <ChinhCtx.Provider value={cotChinh}>
+        {useContext(TrongKhung) ? bang : <div data-slot="table-container" className={s.tableContainer}>{bang}</div>}
+      </ChinhCtx.Provider>
     </VeCtx.Provider>
   )
 }
@@ -95,21 +113,47 @@ export function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
  * vào. Roving `tabIndex` (0 cho dòng trỏ, −1 cho dòng khác) do màn đặt. `ContextMenuTrigger asChild` gắn
  * `data-state=open|closed` lên dòng → `chon` thắng (NGUON: trigger asChild đè `data-state`).
  */
+/**
+ * `menu` (+ `tenMenu`): chuột phải dòng → ContextMenu DS với các mục đó (CEO 27/11 "bảng action khi chuột phải vào một
+ * row" — như `ListView menuDong`). Không có `menu` = dòng thường.
+ */
 export function TableRow({
   chon,
   conTro,
+  menu,
+  tenMenu,
   className,
   'data-state': dataState,
+  children,
   ...props
-}: ComponentProps<'tr'> & { chon?: boolean; conTro?: boolean; 'data-state'?: string }) {
+}: ComponentProps<'tr'> & { chon?: boolean; conTro?: boolean; 'data-state'?: string; menu?: ReactNode; tenMenu?: string }) {
+  const ve = useContext(VeCtx)
+  // Ô sửa tại chỗ trong dòng chọn xong chưa lưu → mép phải dòng hiện [Huỷ] [Lưu] (`KhungLuuDong`, CEO 09/12).
   return (
-    <tr
-      data-slot="table-row"
-      data-con-tro={conTro ? '' : undefined}
-      className={cn('border-none border-current', useContext(VeCtx) === 'thuong' ? s.trThuong : s.tr, className)}
-      {...props}
-      data-state={chon ? 'selected' : dataState}
-    />
+    <KhungLuuDong>
+      {(nut) => {
+        const tr = (
+          <tr
+            data-slot="table-row"
+            data-con-tro={conTro ? '' : undefined}
+            data-cho-luu={nut ? '' : undefined}
+            className={cn('border-none border-current', ve === 'thuong' ? s.trThuong : s.tr, nut && 'relative', className)}
+            {...props}
+            data-state={chon ? 'selected' : dataState}
+          >
+            {children}
+            {nut && <td className={viTriLuuDong}>{nut}</td>}
+          </tr>
+        )
+        if (!menu) return tr
+        return (
+          <ContextMenu>
+            <ContextMenuTrigger asChild>{tr}</ContextMenuTrigger>
+            <ContextMenuContent aria-label={tenMenu ?? 'Thao tác dòng'}>{menu}</ContextMenuContent>
+          </ContextMenu>
+        )
+      }}
+    </KhungLuuDong>
   )
 }
 
@@ -119,15 +163,37 @@ export function TableHead({ phai, className, ...props }: ComponentProps<'th'> & 
   return <th data-slot="table-head" className={cn(ve === 'thuong' ? s.thThuong : s.th, phai && s.phai, className)} {...props} />
 }
 
-/** `cot` = id cột → ô vẽ theo lúc kéo đổi chỗ (nền mờ cột nguồn, vạch thả suốt chiều cao). `phai` = số / hạn căn phải. */
-export function TableCell({ cot, phai, className, ...props }: ComponentProps<'td'> & { cot?: string; phai?: boolean }) {
+/**
+ * `cot` = id cột → ô vẽ theo lúc kéo đổi chỗ (nền mờ cột nguồn, vạch thả suốt chiều cao). `phai` = số / hạn căn phải.
+ * `ghim` = ô của cột ghim trái (`laGhim(cot, viTri)` — cùng điều kiện `TieuDeCot` dùng cho tiêu đề), xem `oGhim`.
+ */
+export function TableCell({
+  cot,
+  phai,
+  ghim,
+  className,
+  ...props
+}: ComponentProps<'td'> & { cot?: string; phai?: boolean; ghim?: boolean }) {
   const ve = useContext(VeCtx)
+  const chinh = useContext(ChinhCtx)
+  const vai = chinh && cot ? (cot === chinh ? 'chinh' : 'phu') : undefined
   return (
     <td
       data-slot="table-cell"
       data-cot={cot}
+      data-ghim={ghim ? '' : undefined}
+      data-vai={vai}
       {...useOKeo(cot)}
-      className={cn(ve === 'thuong' ? s.tdThuong : cn(s.td, s.oKeo), phai && s.phai, className)}
+      className={cn(
+        ve === 'thuong' ? s.tdThuong : cn(s.td, s.oKeo),
+        vai === 'chinh' && s.oChinh,
+        vai === 'phu' && s.oPhu,
+        phai && s.phai,
+        // Ô là khối chứa cho `OTrong` (ô trống phủ cả ô, CEO 02/12) ở MỌI bảng — khỏi để bên gọi tự nhớ (CEO 03/12 "rà cả các
+        // phần khác"). Ô ghim đã `sticky` (cũng là khối chứa) → không đè.
+        ghim ? s.oGhim : 'relative',
+        className,
+      )}
       {...props}
     />
   )

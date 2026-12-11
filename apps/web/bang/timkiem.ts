@@ -49,6 +49,21 @@ export function sapXepHopLe(
   return { cot, tang, macDinh: cot === macDinh.cot && tang === macDinh.tang }
 }
 
+/**
+ * Sắp TRONG BỘ NHỚ (danh sách tải trọn rồi mới cắt trang): so hai dòng theo một giá trị — chuỗi theo tiếng Việt, số theo
+ * trị; trống luôn xuống cuối dù tăng hay giảm. Dùng với `sapXepHopLe` ở các màn không sắp được ở DB.
+ */
+export function soSanh<T>(lay: (r: T) => string | number | null | undefined, tang: boolean) {
+  return (a: T, b: T) => {
+    const x = lay(a)
+    const y = lay(b)
+    if (x == null || x === '') return y == null || y === '' ? 0 : 1
+    if (y == null || y === '') return -1
+    const k = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'vi')
+    return tang ? k : -k
+  }
+}
+
 /** PostgREST dùng dấu phẩy và ngoặc làm cú pháp .or() — phải bỏ khỏi từ khoá. */
 export function antoanChoOr(kw: string): string {
   return kw.replace(/[,()%*]/g, ' ').replace(/\s+/g, ' ').trim()

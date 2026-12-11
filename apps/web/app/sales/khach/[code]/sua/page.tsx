@@ -1,4 +1,7 @@
-import Link from 'next/link'
+import { SalesScreen } from '@/app/sales/_ui'
+import { PageHeader } from '@/components/ui/page-header'
+import { MucGiua } from '@/components/khung/DuongVe'
+import { NutQuayLai } from '@/components/NutQuayLai'
 import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
@@ -21,14 +24,18 @@ export default async function SuaKhachPage({ params }: { params: Promise<{ code:
   if (!initial) notFound()
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-[1100px] space-y-5 p-4 sm:p-6">
-        <div className="text-sm"><Link href={`/sales/khach/${encodeURIComponent(customerCode)}`} className="text-teal-700 hover:underline">← Hồ sơ khách</Link></div>
-        <header>
-          <h1 className="text-xl font-semibold text-slate-900">Sửa khách <span className="font-mono">{customerCode}</span></h1>
-        </header>
-        <div className="max-w-2xl"><CustomerForm mode="edit" customerCode={customerCode} initial={initial} kenh={kenh} nhanVien={nhanVien} khoaSheet={tuSheet} /></div>
+    <SalesScreen className="max-w-[1100px] space-y-5">
+      {/* Đường dẫn phẳng "‹ Khách hàng / mã khách / Sửa" như mọi trang chi tiết (CEO 09/12 — thay link "← Hồ sơ khách" tự vẽ). */}
+      <NutQuayLai
+        macDinh="/sales/khach"
+        nhan="Khách hàng"
+        giua={<MucGiua href={`/sales/khach/${encodeURIComponent(customerCode)}`}>{customerCode}</MucGiua>}
+        hienTai="Sửa"
+      />
+      <div>
+        <PageHeader tieuDe={<> Sửa khách <span className="font-mono">{customerCode}</span></>} />
       </div>
-    </main>
+      <div className="max-w-2xl"><CustomerForm mode="edit" customerCode={customerCode} initial={initial} kenh={kenh} nhanVien={nhanVien} khoaSheet={tuSheet} /></div>
+    </SalesScreen>
   )
 }

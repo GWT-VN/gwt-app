@@ -1,0 +1,43 @@
+/*
+ * 10 màu nhãn kiểu Notion cho Badge `variant="soft"` (option trạng thái, select, multi-select) — CEO 30/11 "thêm màu vào DS
+ * cho đủ 10, dùng màu subtle hơn chút". Bổ sung NGOÀI ds/tokens.css (file đó sinh từ artifact, không sửa tay); đồng bộ lên
+ * artifact khi CEO chốt. Chỉ sống trong vùng [data-ds="v2"] như tokens.css.
+ * - Nền: 60% của nền soft DS hiện có (`*-a50`) → nhạt hơn semantic soft một bậc ("subtle hơn chút").
+ * - Chữ: bước đạt AA ≥ 4,5:1 cho chữ 12px/600 trên nền đó (đo 30/11 trên nền trắng: mặc định gray-600, xanh lá -700,
+ *   vàng -800, hồng -700 — bước 600 của ba màu này dưới 4,5). Tối: bước sáng như semantic soft tối (400/300/200), đỏ 300.
+ * - Đo 30/11: sáng thấp nhất Cam 4,73:1; tối thấp nhất Mặc định 4,56:1 (đỏ 300 sau khi sửa).
+ * - Nâu: thang DS không có → trộn cam + xám (oklab).
+ * - Thang xám primitive tự đảo theo theme → gray-600/700 dùng chung hai theme.
+ */
+[data-ds="v2"] {
+  --color-background-tag-default: color-mix(in oklab, var(--alpha-05) 60%, transparent);
+  --color-text-tag-default: var(--gray-600);
+  --color-background-tag-gray: color-mix(in oklab, var(--alpha-10) 60%, transparent);
+  --color-text-tag-gray: var(--gray-700);
+  --color-background-tag-brown: color-mix(in oklab, color-mix(in oklab, var(--orange-a50), var(--alpha-10)) 60%, transparent);
+  --color-text-tag-brown: color-mix(in oklab, var(--orange-700) 55%, var(--gray-700));
+  --color-background-tag-orange: color-mix(in oklab, var(--orange-a50) 60%, transparent);
+  --color-text-tag-orange: var(--orange-600);
+  --color-background-tag-yellow: color-mix(in oklab, var(--yellow-a50) 60%, transparent);
+  --color-text-tag-yellow: var(--yellow-800);
+  --color-background-tag-green: color-mix(in oklab, var(--green-a50) 60%, transparent);
+  --color-text-tag-green: var(--green-700);
+  --color-background-tag-blue: color-mix(in oklab, var(--blue-a50) 60%, transparent);
+  --color-text-tag-blue: var(--blue-600);
+  --color-background-tag-purple: color-mix(in oklab, var(--purple-a50) 60%, transparent);
+  --color-text-tag-purple: var(--purple-600);
+  --color-background-tag-pink: color-mix(in oklab, var(--pink-a50) 60%, transparent);
+  --color-text-tag-pink: var(--pink-700);
+  --color-background-tag-red: color-mix(in oklab, var(--red-a50) 60%, transparent);
+  --color-text-tag-red: var(--red-600);
+}
+[data-ds="v2"][data-theme="dark"] {
+  --color-text-tag-brown: color-mix(in oklab, var(--orange-300) 55%, var(--gray-700));
+  --color-text-tag-orange: var(--orange-400);
+  --color-text-tag-yellow: var(--yellow-400);
+  --color-text-tag-green: var(--green-400);
+  --color-text-tag-blue: var(--blue-300);
+  --color-text-tag-purple: var(--purple-200);
+  --color-text-tag-pink: var(--pink-300);
+  --color-text-tag-red: var(--red-300); /* red-400 tối chỉ 4,16:1 (đo 30/11) */
+}

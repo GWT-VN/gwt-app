@@ -1,79 +1,112 @@
 'use client'
 
 import { useTransition } from 'react'
+import type { TabView } from '@/app/actions'
+import type { SapXep } from '@/bang'
+import { MA_TRAN_NOI, TAB_LECH, TRUONG_LECH, tenViec } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import type { CotDanhSach } from '@/components/ui/list-view'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { xoaLech, type DongLech } from '@/lib/nen-tang/ma-tran'
-import { HO_SO_QUYEN, laMaQuyenHopLe } from '@/lib/nen-tang/quyen'
 
-export function BangLechQuyen({ ds }: { ds: DongLech[] }) {
-  const [dangChay, batDau] = useTransition()
+/** Một dòng nhật ký = (người, việc) — `docLech` đã gộp theo cặp này. */
+const khoaLech = (d: DongLech) => `${d.email ?? ''}|${d.ma_quyen}`
 
-  if (ds.length === 0) {
-    return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-900">
-        <p className="font-medium">Chưa ghi nhận lệch nào.</p>
-        <p>
-          Nghĩa là mọi thao tác có người dùng thật đi qua từ lúc đo tới giờ, ma trận đều
-          nói giống luật cũ. Bảng này chỉ có nghĩa khi <b>đã có người dùng app một thời gian</b> —
-          trống ngay sau khi bật thì chỉ là chưa ai chạm tới, không phải đã an toàn.
-        </p>
-      </div>
-    )
-  }
-
+/** Nhãn màu DUY NHẤT của dòng (khuôn A6): CHẶN đỏ = sẽ mất việc hôm nay làm được · cho làm hổ phách = sẽ mở thêm việc mới. */
+export function NhanMaTran({ d }: { d: Pick<DongLech, 'ma_tran'> }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-600">
-          <b>{ds.length}</b> chỗ ma trận nói khác luật cũ. Hàng <span className="text-red-700">đỏ</span> = ma
-          trận sẽ <b>CHẶN</b> việc mà hôm nay họ vẫn làm được; hàng <span className="text-amber-700">hổ phách</span> =
-          ma trận sẽ <b>MỞ</b> thêm việc mới.
-        </p>
-        <button
-          type="button"
-          disabled={dangChay}
-          onClick={() => batDau(async () => { await xoaLech() })}
-          className="shrink-0 rounded-lg border px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-        >
-          Xoá nhật ký, đo lại
-        </button>
-      </div>
+    <Badge variant="soft" color={d.ma_tran ? 'warning' : 'danger'}>
+      {d.ma_tran ? 'cho làm' : 'CHẶN'}
+    </Badge>
+  )
+}
 
-      <div className="bg-white rounded-xl border overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              <th className="text-left px-3 py-2 font-medium">Người</th>
-              <th className="text-left px-3 py-2 font-medium">Việc</th>
-              <th className="text-left px-3 py-2 font-medium">Hôm nay</th>
-              <th className="text-left px-3 py-2 font-medium">Ma trận nói</th>
-              <th className="text-right px-3 py-2 font-medium">Số lần</th>
-              <th className="text-left px-3 py-2 font-medium">Gần nhất</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {ds.map((d, i) => {
-              const seChan = d.luat_cu && !d.ma_tran
-              return (
-                <tr key={i} className={seChan ? 'bg-red-50' : 'bg-amber-50'}>
-                  <td className="px-3 py-2 font-mono text-xs">{d.email ?? '—'}</td>
-                  <td className="px-3 py-2">
-                    {laMaQuyenHopLe(d.ma_quyen) ? HO_SO_QUYEN[d.ma_quyen].nhan : d.ma_quyen}
-                    <div className="text-[10px] font-mono text-slate-400">{d.ma_quyen}</div>
-                  </td>
-                  <td className="px-3 py-2">{d.luat_cu ? 'làm được' : 'bị chặn'}</td>
-                  <td className={`px-3 py-2 font-medium ${seChan ? 'text-red-700' : 'text-amber-700'}`}>
-                    {d.ma_tran ? 'cho làm' : 'CHẶN'}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{d.so_lan}</td>
-                  <td className="px-3 py-2 text-xs text-slate-500">
-                    {new Date(d.lan_cuoi).toLocaleString('vi-VN')}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+const COT: CotF<DongLech>[] = [
+  {
+    id: 'viec', ten: 'Việc', kieu: 'sap', nghia: { tang: 'Việc từ A đến Z', giam: 'Việc từ Z đến A' }, khoa: true, chinh: true,
+    rongToiDa: 320, title: tenViec, o: tenViec,
+  },
+  {
+    id: 'email', ten: 'Người', kieu: 'sap', nghia: { tang: 'Email từ A đến Z', giam: 'Email từ Z đến A' }, rongToiDa: 260,
+    title: (d) => d.email, o: (d) => d.email,
+  },
+  { id: 'hom_nay', ten: 'Hôm nay', kieu: 'thuong', o: (d) => (d.luat_cu ? 'làm được' : 'bị chặn') },
+  { id: 'mt', ten: 'Ma trận nói', kieu: 'thuong', o: (d) => <NhanMaTran d={d} /> },
+  {
+    id: 'so_lan', ten: 'Số lần', kieu: 'sap', nghia: { tang: 'Ít lần trước', giam: 'Nhiều lần trước' },
+    o: (d) => <span className="tabular-nums">{d.so_lan}</span>,
+  },
+  {
+    id: 'lan_cuoi', ten: 'Gần nhất', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' }, ngay: true, ngayMacDinh: 'gio',
+    o: (d, kieu) => <span className="tabular-nums">{hienNgay(d.lan_cuoi, kieu)}</span>,
+  },
+]
+
+const COT_DS: CotDanhSach<DongLech>[] = [
+  { id: 'viec', ten: 'Việc', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: tenViec },
+  { id: 'mt', ten: 'Ma trận nói', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (d) => <NhanMaTran d={d} /> },
+  { id: 'email', ten: 'Người', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (d) => d.email },
+]
+
+/**
+ * Nhật ký lệch quyền — chỗ ma trận nói KHÁC luật đang chạy (khuôn bảng 08/12, docs/rework/2026-12-08-khuon-bang-panel.md).
+ * Mỗi dòng = (người, việc); cột chính = Việc, nhãn panel = mã quyền. Không có trang chi tiết → panel không ⤢.
+ * Thứ tự mặc định = nhiều lần trước; ⇅ sắp theo Việc / Người / Số lần / Gần nhất (page sắp qua `?cot=&chieu=`). "Xoá nhật ký, đo lại" là nút chính.
+ */
+export function BangLechQuyen({
+  ds, sapXep, tong, tabRieng, quyenTabChung,
+}: {
+  ds: DongLech[]
+  sapXep?: SapXep
+  /** Số dòng nhật ký trước lọc: 0 = chưa ghi nhận lệch nào (không nút xoá, không ghi chú nhãn). */
+  tong: number
+  tabRieng: TabView[]
+  quyenTabChung: boolean
+}) {
+  const [dangChay, batDau] = useTransition()
+  return (
+    <BangDanhSachF
+      tieuDe="Lệch — ma trận nói khác luật đang chạy"
+      nhan="chỗ lệch"
+      timKiem={{ placeholder: 'Email, việc, mã quyền…', nhan: 'Tìm chỗ lệch' }}
+      rows={ds}
+      khoa={khoaLech}
+      moTa={(d) => `${tenViec(d)} của ${d.email ?? 'người chưa rõ email'}`}
+      cot={COT}
+      cotDs={COT_DS}
+      maDong={(d) => d.ma_quyen}
+      tenMa="mã quyền"
+      tong={ds.length}
+      sapXep={sapXep}
+      tab={{
+        bang: 'lech_quyen_tab', coDinh: TAB_LECH, rieng: tabRieng, quyenChung: quyenTabChung,
+        khu: 'Hệ thống', viDuTen: 'VD: Kho bị chặn',
+      }}
+      truong={TRUONG_LECH}
+      tuyChonLoc={{ mt: MA_TRAN_NOI }}
+      nutChinh={
+        tong > 0 && (
+          <Button variant="outline" type="button" disabled={dangChay} onClick={() => batDau(async () => { await xoaLech() })}>
+            Xoá nhật ký, đo lại
+          </Button>
+        )
+      }
+      ghiChuLoc={
+        tong > 0 && (
+          <>
+            Nhãn <b>CHẶN</b> (đỏ) = ma trận sẽ chặn việc mà hôm nay họ vẫn làm được; <b>cho làm</b> (hổ phách) = ma trận sẽ
+            <b> mở</b> thêm việc mới.
+          </>
+        )
+      }
+      rong={{
+        tieuDe: 'Chưa ghi nhận lệch nào',
+        moTa:
+          'Mọi thao tác có người dùng thật đi qua từ lúc đo tới giờ, ma trận đều nói giống luật cũ. Bảng chỉ có nghĩa khi đã có người dùng app một thời gian — trống ngay sau khi bật là chưa ai chạm tới, không phải đã an toàn.',
+      }}
+      rongLoc={{ tieuDe: 'Không có chỗ lệch nào khớp', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
+    />
   )
 }

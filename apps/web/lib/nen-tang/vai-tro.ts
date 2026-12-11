@@ -70,6 +70,15 @@ export const NHAN_VAI_TRO: Record<VaiTro, string> = Object.fromEntries(
   VAI_TRO.map((v) => [v, HO_SO_VAI_TRO[v].nhan])
 ) as Record<VaiTro, string>
 
+/** Tên cột ngắn của vai trò (bảng Nhân viên, ma trận quyền) — tự phân biệt bộ phận, không cần hàng tiêu đề nhóm. */
+export const TEN_NGAN_VAI_TRO: Record<VaiTro, string> = {
+  ceo: 'CEO', admin: 'Toàn quyền', quan_tri_ht: 'QT Hệ thống',
+  kt_giam_doc: 'GĐ KT', ky_thuat: 'NV KT', ctv_lap_dat: 'CTV',
+  cs_manager: 'Trưởng CS', cs: 'NV CS', sua_ds_nguoi: 'Sửa DS người',
+  sales_manager: 'Trưởng SL', sales: 'NV SL',
+  marketing: 'MKT', kho: 'Kho', ke_toan: 'Kế toán', tai_chinh: 'Tài chính',
+}
+
 export function laVaiTroHopLe(v: string): v is VaiTro {
   return (VAI_TRO as readonly string[]).includes(v)
 }

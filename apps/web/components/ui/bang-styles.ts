@@ -22,17 +22,20 @@ import { anChoRe, anChoReDau, anChoReO, oTick as canOTick } from './table-styles
 const kv = 'border-none border-current'
 
 // `.ui-chip`: cao 28 pill, chữ 12/18, nhãn thường + giá trị strong 600. Đệm trái 10 ở khung; phải 10 (không ×) / 4 (có ×).
-const chip = cn(
+// Xuất (`chipKhung`/`chipX`) cho chip tự dựng ngoài bang/ — ChipLoc của bo-loc-truong.tsx.
+// Chip lọc xanh nhạt: nền info-surface (blue-a25), CẢ nhãn lẫn giá trị chữ text-info (CEO 27/11 phương án A: "cho cả trạng
+// thái cũng màu xanh. và cho tổng thể màu xanh nhạt hơn") — tách khỏi tab pill xám (alpha-05) ngay hàng trên.
+export const chipKhung = cn(
   kv,
   'inline-flex max-w-full items-center gap-1 h-(--control-size-sm) pl-2.5 rounded-(--radius-full) whitespace-nowrap',
-  'bg-(--alpha-05) text-foreground text-[12px] leading-[18px] font-normal',
+  'bg-(--color-background-info-surface) text-(--color-text-info) text-[12px] leading-[18px] font-normal',
   '[&>span]:overflow-hidden [&>span]:text-ellipsis [&_strong]:font-semibold',
 )
 // `.ui-chip-x`: ô tròn 20, icon 12 muted; hover alpha-10 + foreground; focus-visible vòng ring sát mép.
-const chipX = cn(
+export const chipX = cn(
   kv,
   'grid size-5 shrink-0 place-content-center ml-0.5 p-0 rounded-(--radius-full) bg-transparent cursor-pointer',
-  'text-muted-foreground hover:bg-(--alpha-10) hover:text-foreground [&>svg]:size-3',
+  'text-(--color-text-info) hover:bg-(--color-background-info-soft-alpha) hover:text-(--color-text-info-soft) [&>svg]:size-3',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-(--ring)',
 )
 
@@ -85,7 +88,7 @@ export const GIAO_DIEN_DS: GiaoDienBang = {
   // FilterBar — `.ui-filterbar`: flex wrap, gap 6/8, cao tối thiểu 28; cách bảng bên dưới 12 (CEO 23/11 giãn)
   dangLoc_khung: cn(kv, 'mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-(--control-size-sm)'),
   dangLoc_nhomChip: 'contents',
-  dangLoc_chip: chip,
+  dangLoc_chip: chipKhung,
   dangLoc_chipCoNutGo: 'pr-1',
   dangLoc_chipTron: 'pr-2.5',
   dangLoc_nutGoChip: chipX,
@@ -95,7 +98,7 @@ export const GIAO_DIEN_DS: GiaoDienBang = {
   // `.ui-filterbar-end`: dồn phải, gap 4
   dangLoc_cuoi: cn(kv, 'order-2 ml-auto inline-flex items-center gap-1'),
 
-  sapXep_chip: chip,
+  sapXep_chip: chipKhung,
   sapXep_chipCoNutGo: 'pr-1',
   sapXep_chipTron: 'pr-2.5',
   // `.ui-chip > .ui-icon`: icon control-icon-size-xs, muted
@@ -140,7 +143,7 @@ export const GIAO_DIEN_DS: GiaoDienBang = {
     canOTick,
     anChoRe,
   ),
-  chon_oO: cn('inline-flex', anChoReO),
+  chon_oO: cn('inline-flex shrink-0', anChoReO, '[&>input]:top-0'), // ô chọn dòng ListView TRONG dòng (khuôn F: CHON_BANG luôn hiện — table-styles)
   chon_checkbox: oTick,
   // `.ui-bulkbar`: nổi giữa đáy (cách 24), z 55 (thang z NGUON), pill đệm 4/4/4/16, nền + chữ primary-solid, shadow-400,
   // hiện trượt lên 8px trong 180ms (starting-style thay keyframes — không đụng CSS dùng chung). ≤640: sát hai mép 16,

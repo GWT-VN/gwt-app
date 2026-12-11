@@ -247,6 +247,45 @@ describe('đổi chỗ cột bằng bàn phím (dnd-kit KeyboardSensor)', () => 
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  test('con trỏ (CEO 30/11): tiêu đề = tay trỏ, không grab; đang kéo → body bàn tay nắm cả trang, thả / huỷ thì gỡ', async () => {
+    const user = userEvent.setup()
+    render(<Bang />)
+    const nut = screen.getByRole('button', { name: /^Mã/ })
+    expect(nut.className).toContain('cursor-pointer')
+    expect(nut.closest('th')!.className).not.toMatch(/cursor-grab/)
+    expect(document.body.hasAttribute('data-keo-cot')).toBe(false)
+    nut.focus()
+    await nhan(user, ' ')
+    expect(await screen.findByText(/Đã nhấc cột Mã/)).toBeTruthy()
+    expect(document.body.hasAttribute('data-keo-cot')).toBe(true)
+    expect(document.body.classList.contains('cursor-grabbing!')).toBe(true)
+    expect(document.body.classList.contains('[&_*]:cursor-grabbing!')).toBe(true)
+    // Esc huỷ → gỡ.
+    await nhan(user, '{Escape}')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(false))
+    expect(document.body.className).not.toMatch(/cursor-grabbing/)
+    // Nhấc lại rồi thả (Space) → cũng gỡ.
+    screen.getByRole('button', { name: /^Mã/ }).focus()
+    await nhan(user, ' ')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(true))
+    await nhan(user, ' ')
+    await waitFor(() => expect(document.body.hasAttribute('data-keo-cot')).toBe(false))
+  })
+
+  test('visibilitychange giữa chừng (khung bị che/hiện) KHÔNG huỷ kéo: ← rồi Space vẫn đổi chỗ', async () => {
+    const user = userEvent.setup()
+    render(<Bang />)
+    screen.getByRole('button', { name: /^Mã/ }).focus()
+    await nhan(user, ' ')
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    })
+    await nhan(user, '{ArrowLeft}')
+    expect(screen.queryByText(/Đã huỷ kéo/)).toBeNull()
+    await nhan(user, ' ')
+    await waitFor(() => expect(tenCot()).toEqual(['uu', 'ma', 'nhom']))
+  })
+
   test('Esc giữa chừng → về chỗ cũ', async () => {
     const user = userEvent.setup()
     render(<Bang />)
@@ -365,23 +404,28 @@ describe('4 trạng thái + dòng chọn', () => {
 
 describe('useCotBang — URL', () => {
   test('ghi chỉ phần khác mặc định, đọc lại y hệt; id lạ bị bỏ, kẹp tối thiểu', () => {
-    const s = { thuTu: ['ma', 'uu', 'nhom', 'nguon'], doRong: { uu: 76, nhom: 200, ma: 60, nguon: 100 }, an: [] }
+    // Kéo tay về đúng số khai (uu 76) = như chưa kéo → không ghi.
+    const s = { thuTu: ['ma', 'uu', 'nhom', 'nguon'], keoTay: { uu: 76, nhom: 200 }, an: [], ngay: {} }
     const sp = ghiUrlCot(new URLSearchParams('q=may'), s, COT)
     expect(sp.get('q')).toBe('may')
     expect(sp.get('cot_rong')).toBe('nhom:200')
-    expect(docUrlCot(sp, COT)).toEqual(s)
+    expect(docUrlCot(sp, COT)).toEqual({ ...s, keoTay: { nhom: 200 } })
     const md = docUrlCot(new URLSearchParams(''), COT)
     expect(ghiUrlCot(new URLSearchParams(''), md, COT).toString()).toBe('')
     expect(md.an).toEqual(['nguon'])
     const la = docUrlCot(new URLSearchParams('cot_thu_tu=xx,ma&cot_rong=ma:10'), COT)
-    expect(la.thuTu).toEqual(['ma', 'uu', 'nhom', 'nguon'])
-    expect(la.doRong.ma).toBe(56)
+    // Cột URL không biết (uu, nhom, nguon) = cột ra đời sau khi link được lưu → đứng đúng chỗ mặc định (CEO 26/11).
+    expect(la.thuTu).toEqual(['uu', 'nhom', 'ma', 'nguon'])
+    expect(la.keoTay.ma).toBe(56)
+    // Link cũ ẩn một cột đã bỏ khỏi bảng → bỏ qua id lạ, không sập trang.
+    expect(docUrlCot(new URLSearchParams('cot_an=xx,nguon'), COT).an).toEqual(['nguon'])
   })
 
   test('url: true → mở trang đọc trạng thái cột từ URL', () => {
     nav.qs = 'cot_an=&cot_thu_tu=nguon'
     render(<Url />)
-    expect(screen.getByTestId('hien').textContent).toBe('nguon,uu,nhom,ma')
+    // cot_an rỗng → hiện cả cột ẩn mặc định; cột URL không có chèn theo thứ tự mặc định quanh nó.
+    expect(screen.getByTestId('hien').textContent).toBe('uu,nhom,ma,nguon')
   })
 })
 
@@ -433,7 +477,7 @@ describe('vẻ bảng thường (.ui-table)', () => {
     expect(t.querySelector('tbody tr')!.className).toContain('--color-background-primary-outline-hover')
     // Mặc định: vẻ dữ liệu như cũ.
     expect(d.getAttribute('data-variant')).toBe('du-lieu')
-    expect(d.querySelector('th')!.className).toContain('bg-background')
+    expect(d.querySelector('th')!.className).toContain('bg-(--nen-mat,var(--background))')
     expect(d.querySelector('td')!.className).toContain('h-(--control-size-2xl)')
   })
 })

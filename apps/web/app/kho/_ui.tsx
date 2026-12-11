@@ -1,114 +1,190 @@
 import Link from 'next/link'
+import { ManV2 } from '@/components/khung/ManV2'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PageHeader } from '@/components/ui/page-header'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
+import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import type { ReactNode } from 'react'
-import { linkTinDiscord, mauTrangThai, nhanTrangThai, tenKho } from '@/lib/kho/nhan'
+import { linkTinDiscord, nhanTrangThai, tenKho } from '@/lib/kho/nhan'
+import { ChonKho } from './_chon-kho'
 import { TuLamMoi } from './_tu-lam-moi'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /** Google Sheet theo dõi sổ kho NX (cùng dữ liệu) — đổi Sheet thì sửa ở gwt-discord-bot/admin/kho/nx-chay.mjs (SHEET_NX) VÀ ở đây. */
 export const LINK_SHEET_KHO = 'https://docs.google.com/spreadsheets/d/1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0'
 
+const nutSheet = <Button asChild variant="outline"><a href={LINK_SHEET_KHO} target="_blank" rel="noreferrer">Mở Google Sheet ↗</a></Button>
+
+function GhiChuBot() {
+  return (
+    <>
+      Bắp ghi sổ từ tin nhắn Discord kho và cập nhật khoảng mỗi 20 giây. Người có quyền <b>Sửa sổ kho</b> sửa, huỷ dòng, duyệt mã và kiểm kê được
+      ngay trên app (hoặc trên Google Sheet) — mọi thay đổi ghi vào <Link href="/kho/lich-su-sua" className="underline">Lịch sử sửa</Link>, Sheet tự
+      cập nhật trong ~20 giây.
+    </>
+  )
+}
+
+/** Khung màn KHÔNG phải danh sách (báo cáo tháng, thẻ kho, kiểm kê): PageHeader + ghi chú + nội dung. */
 export function KhungKho({ tieuDe, moTa, phai, children, kho = 'NX' }: { tieuDe: string; moTa?: ReactNode; phai?: ReactNode; children: ReactNode; kho?: string }) {
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-[1200px] space-y-4 p-4 sm:p-6">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900">{tieuDe} <span className="text-base font-normal text-slate-400">· {tenKho(kho)}</span></h1>
-            {moTa && <p className="text-sm text-slate-500">{moTa}</p>}
-          </div>
-          <div className="flex items-center gap-2">
+    <ManV2>
+      <CauHinhBangDs>
+        <TrangDuLieu className="max-w-[1200px] space-y-4">
+          <PageHeader tieuDe={tieuDe} meta={[tenKho(kho), ...(moTa ? [moTa] : [])]} hanhDong={nutSheet} />
+          <div className="flex flex-wrap items-center gap-2">
             <TuLamMoi />
             {phai}
-            <a href={LINK_SHEET_KHO} target="_blank" rel="noreferrer"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
-              Mở Google Sheet ↗
-            </a>
           </div>
-        </header>
-        <p className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
-          Sổ do bot <b>Bắp</b> ghi từ tin nhắn kênh Discord kho (anh kỹ thuật nhắn “<i>ngày kho xuất/nhập</i> + tên : số lượng”), cập nhật liên tục (~20 giây).
-          Người có quyền <b>Sửa sổ kho</b> sửa / huỷ dòng, duyệt mã, kiểm kê được ngay trên app (hoặc trên Google Sheet) — mọi thay đổi ghi vào{' '}
-          <Link href="/kho/lich-su-sua" className="underline">Lịch sử sửa</Link>, Sheet tự cập nhật trong ~20 giây.
-        </p>
+          <Alert color="info"><AlertDescription><GhiChuBot /></AlertDescription></Alert>
+          {children}
+        </TrangDuLieu>
+      </CauHinhBangDs>
+    </ManV2>
+  )
+}
+
+/** Khung màn DANH SÁCH kho theo khuôn Ticket F (con = `BangDungSan`) — như `app/khach-hang/page.tsx`. */
+export function KhungBangKho({ children }: { children: ReactNode }) {
+  return (
+    <ManV2>
+      <TrangDuLieu>
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">{children}</CauHinhBangDs>
+      </TrangDuLieu>
+    </ManV2>
+  )
+}
+
+/** `nutChinh` của bảng kho: tự cập nhật · chọn kho (màn theo kho) · mở Google Sheet. */
+export function NutDauKho({ kho }: { kho?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <TuLamMoi />
+      {kho && <ChonKho kho={kho} />}
+      {nutSheet}
+    </div>
+  )
+}
+
+/** Ghi chú dưới bảng kho: số liệu của màn tính thế nào + cách Bắp ghi sổ. */
+export function GhiChuKho({ moTa, children }: { moTa?: ReactNode; children?: ReactNode }) {
+  return (
+    <Alert color="info">
+      <AlertDescription>
+        {moTa && <>{moTa}. </>}
         {children}
-      </div>
-    </main>
+        <GhiChuBot />
+      </AlertDescription>
+    </Alert>
   )
 }
 
 export function TrangThai({ ma }: { ma: string | null | undefined }) {
   if (!ma) return null
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${mauTrangThai(ma)}`}>{nhanTrangThai(ma)}</span>
+  const color = ma === 'need_review' ? 'warning' : ma === 'rejected' ? 'secondary' : 'success'
+  return <Badge variant="soft" color={color}>{nhanTrangThai(ma)}</Badge>
 }
 
-/** `cuon={false}`: bảng có ô chọn gợi ý (danh sách thả xuống) — khung cuộn ngang sẽ cắt mất danh sách, nên để tràn tự nhiên. */
-export function Bang({ dau, children, trong, phai = [], cuon = true }: { dau: ReactNode[]; children: ReactNode; trong?: boolean; phai?: number[]; cuon?: boolean }) {
+/**
+ * Bảng kho. `trong` → EmptyState trong khung bảng (khuôn Table DS: rỗng thì không vẽ hàng tiêu đề).
+ * `dangLoc` = trang đang có bộ lọc/tìm → "không khớp lọc"; không lọc → "chưa có dữ liệu".
+ */
+export function Bang({ dau, children, trong, dangLoc, phai = [] }: { dau: ReactNode[]; children: ReactNode; trong?: boolean; dangLoc?: boolean; phai?: number[] }) {
   return (
-    <div className={`rounded-xl border border-slate-200 bg-white shadow-sm ${cuon ? 'overflow-hidden' : ''}`}>
-      <div className={cuon ? 'overflow-x-auto' : ''}>
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-            <tr>{dau.map((d, i) => <th key={i} className={`whitespace-nowrap px-3 py-2.5 font-medium ${phai.includes(i) ? 'text-right' : ''}`}>{d}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {trong ? <tr><td colSpan={dau.length} className="px-3 py-10 text-center text-slate-400">Chưa có dữ liệu.</td></tr> : children}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TableWrap vien>
+      {trong ? (dangLoc
+        ? <EmptyState kieu="loc" capTieuDe={2} tieuDe="Không có dòng nào khớp bộ lọc" moTa="Đổi hoặc bỏ bớt điều kiện lọc để xem thêm." />
+        : <EmptyState kieu="that" capTieuDe={2} tieuDe="Chưa có dữ liệu" />) : (
+        <Table variant="thuong">
+          <TableHeader>
+            <TableRow>{dau.map((d, i) => <TableHead key={i} scope="col" phai={phai.includes(i)}>{d}</TableHead>)}</TableRow>
+          </TableHeader>
+          <TableBody>{children}</TableBody>
+        </Table>
+      )}
+    </TableWrap>
   )
 }
 
-export const O = ({ children, cls = '' }: { children?: ReactNode; cls?: string }) => <td className={`px-3 py-2 align-top ${cls}`}>{children}</td>
+/** Ô bảng kho (báo cáo / thẻ kho): kiểu ô DS, số căn phải bằng `phai` — không đè đệm / cỡ chữ. */
+export const O = ({ children, cls, phai }: { children?: ReactNode; cls?: string; phai?: boolean }) => <TableCell phai={phai} className={cls}>{children}</TableCell>
 
 export function TheSo({ nhan, so, phu, mau = '' }: { nhan: string; so: number | string; phu?: ReactNode; mau?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-      <div className="text-xs text-slate-500">{nhan}</div>
-      <div className={`text-2xl font-semibold text-slate-900 ${mau}`}>{so}</div>
-      {phu && <div className="text-[11px] text-slate-400">{phu}</div>}
-    </div>
+    <Card className="space-y-1">
+      <div className="text-xs text-muted-foreground">{nhan}</div>
+      <div className={`text-2xl font-semibold tabular-nums ${mau}`}>{so}</div>
+      {phu && <div className="text-xs text-muted-foreground">{phu}</div>}
+    </Card>
   )
 }
 
+
 export function LinkMa({ ma, kho = 'NX' }: { ma: string | null; kho?: string }) {
-  if (!ma) return <span className="text-slate-400">—</span>
-  return <Link href={`/kho/ma/${encodeURIComponent(ma)}${kho !== 'NX' ? `?kho=${kho}` : ''}`} className="font-mono text-[13px] text-indigo-700 hover:underline">{ma}</Link>
+  if (!ma) return null
+  return <Link href={`/kho/ma/${encodeURIComponent(ma)}${kho !== 'NX' ? `?kho=${kho}` : ''}`} className="font-mono text-(--color-text-info) hover:underline">{ma}</Link>
 }
 
 export function LinkTin({ id }: { id: string | null }) {
   const u = linkTinDiscord(id)
-  return u ? <a href={u} target="_blank" rel="noreferrer" className="text-xs text-indigo-700 underline">tin ↗</a> : null
+  return u ? <a href={u} target="_blank" rel="noreferrer" className="text-xs text-(--color-text-info) underline">tin ↗</a> : null
 }
 
 /** "sửa tay · <người> · <ngày>" — dòng đã sửa tay (app / Sheet), bot không ghi đè. */
 export function NhanSuaTay({ luc, boi }: { luc: string | null; boi: string | null }) {
   if (!luc) return null
   const ten = (boi ?? '').split('@')[0] || '?'
-  return <div className="mt-0.5 whitespace-nowrap text-[10px] text-slate-400" title={`Sửa tay bởi ${boi ?? '?'} lúc ${ngayVN(luc)} — bot không ghi đè dòng này`}>sửa tay · {ten} · {ngayVN(luc)}</div>
+  return <div className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" title={`Sửa tay bởi ${boi ?? '?'} lúc ${ngayVN(luc)} — bot không ghi đè dòng này`}>sửa tay · {ten} · {ngayVN(luc)}</div>
 }
 
 /** Số đẹp: 1.234; số âm có dấu. */
 export const sl = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n)
 
-/** 2026-11-03 → 03/11/2026; ISO có giờ → dd/mm/yyyy hh:mm (giờ VN). */
-export function ngayVN(x: string | null | undefined): string {
-  if (!x) return '—'
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x)
-  if (d) return `${d[3]}/${d[2]}/${d[1]}`
-  const t = new Date(x)
-  if (Number.isNaN(t.getTime())) return x
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(t)
+/**
+ * Chứng từ kho GIỮ NĂM (không theo mặc định dd/MM của app): 2026-11-03 → 03/11/26; ISO có giờ → 03/11/26 14:30 (giờ VN).
+ * `hienNgay` kiểu 'gio' — ngày thuần tự ra dạng ngắn.
+ */
+export const ngayVN = (x: string | null | undefined): string => hienNgay(x, 'gio')
+
+/** Khi chưa đặt KHO_DB_URL / DB lỗi: báo rõ thay vì trang trắng. Không `loi` = trang gọi khi `daCauHinhKho()` sai. */
+export function LoiKho({ loi }: { loi?: string }) {
+  if (loi) console.error('[kho] Chưa đọc được sổ kho', loi)
+  if (!loi || loi.includes('KHO_DB_URL')) return (
+    <Alert color="warning">
+      <AlertTitle>Kho chưa được cấu hình kết nối</AlertTitle>
+      <AlertDescription>
+        Máy chủ app thiếu biến môi trường <code>KHO_DB_URL</code> nên chưa đọc / ghi được sổ kho. Báo quản trị đặt biến này rồi
+        khởi động lại app. Trong lúc chờ, xem trên <a className="underline" href={LINK_SHEET_KHO} target="_blank" rel="noreferrer">Google Sheet</a>.
+      </AlertDescription>
+    </Alert>
+  )
+  return (
+    <Alert color="warning">
+      <AlertTitle>Chưa đọc được sổ kho</AlertTitle>
+      <AlertDescription>
+        Thử tải lại trang sau ít phút. Trong lúc chờ, xem bảng theo dõi trên <a className="underline" href={LINK_SHEET_KHO} target="_blank" rel="noreferrer">Google Sheet</a>.
+      </AlertDescription>
+    </Alert>
+  )
 }
 
-/** Khi chưa đặt KHO_DB_URL / DB lỗi: báo rõ thay vì trang trắng. */
-export function LoiKho({ loi }: { loi?: string }) {
-  return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <b>Chưa đọc được sổ kho.</b>{' '}
-      {loi ? loi : 'Chưa cấu hình KHO_DB_URL (kết nối chỉ đọc tới DB Masterdata, role kho_app_doc).'}
-      <div className="mt-1 text-xs">Trong lúc chờ, xem bảng theo dõi trên <a className="underline" href={LINK_SHEET_KHO} target="_blank" rel="noreferrer">Google Sheet</a>.</div>
-    </div>
-  )
+
+/**
+ * Màn DANH SÁCH kho không đọc được sổ (thiếu KHO_DB_URL / DB lỗi) → câu rỗng `kieu: 'loi'` của `BangDungSan`: thanh công cụ
+ * vẫn đứng (như Khách hàng rỗng), nút "Mở Google Sheet" trên thanh là đường xem tạm. Cùng nội dung `LoiKho`.
+ */
+export function rongLoiKho(loi?: string) {
+  if (loi) console.error('[kho] Chưa đọc được sổ kho', loi)
+  return !loi || loi.includes('KHO_DB_URL')
+    ? { kieu: 'loi' as const, tieuDe: 'Kho chưa được cấu hình kết nối', moTa: 'Máy chủ app thiếu biến môi trường KHO_DB_URL nên chưa đọc được sổ kho — báo quản trị đặt biến rồi khởi động lại app. Trong lúc chờ, bấm “Mở Google Sheet”.' }
+    : { kieu: 'loi' as const, tieuDe: 'Chưa đọc được sổ kho', moTa: 'Thử tải lại trang sau ít phút. Trong lúc chờ, bấm “Mở Google Sheet”.' }
 }
 
 /** Gọi đọc kho; lỗi → trả {loi} để trang hiện LoiKho thay vì vỡ. */

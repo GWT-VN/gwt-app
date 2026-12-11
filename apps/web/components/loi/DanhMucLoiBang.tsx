@@ -1,118 +1,273 @@
 'use client'
 
-import { Fragment, useState, useTransition } from 'react'
+import { useId, useMemo, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { OChonGoiY, type MucChon } from '@/bang'
+import { CheckCircle, PencilSimple, Prohibit, Toolbox } from '@phosphor-icons/react/ssr'
+import type { TabView } from '@/app/actions'
+import { TAB_DANH_MUC_LOI, TRUONG_DANH_MUC_LOI, TT_LOI } from '@/app/danh-muc-loi/truong-danh-muc-loi'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { NhapDanhMuc } from '@/components/loi/NhapDanhMuc'
+import { NutXuatChuyenGia } from '@/components/loi/NutXuatChuyenGia'
+import { PhanLoaiLai } from '@/components/loi/PhanLoaiLai'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Combobox } from '@/components/ui/combobox'
+import { ContextMenuItem } from '@/components/ui/context-menu'
+import {
+  Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import type { CotDanhSach } from '@/components/ui/list-view'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { thongBao } from '@/components/ui/sonner'
+import { Textarea } from '@/components/ui/textarea'
+import { TooltipNhanh } from '@/components/ui/tooltip'
+import type { MucChon, SapXep } from '@/bang'
 import { luuLoi, datTrangThaiLoi } from '@/app/ticket/loi-actions'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
 import type { LoiDanhMuc, TrangThaiLoi } from '@/lib/loi/kieu'
-import { catNgan, formTuLoi, loiTuForm, NHAN_TRANG_THAI, tomTatDanhSach, type FormLoi } from '@/lib/loi/giaoDienDanhMuc'
+import { catNgan, formTuLoi, loiTuForm, NHAN_TRANG_THAI, type FormLoi } from '@/lib/loi/giaoDienDanhMuc'
 
-const MAU: Record<TrangThaiLoi, string> = {
-  cho_duyet: 'bg-amber-100 text-amber-800',
-  da_duyet: 'bg-emerald-100 text-emerald-800',
-  ngung: 'bg-slate-100 text-slate-600',
+const MAU: Record<TrangThaiLoi, 'warning' | 'success' | 'secondary'> = {
+  cho_duyet: 'warning',
+  da_duyet: 'success',
+  ngung: 'secondary',
 }
-const o = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-sm'
 
-export function DanhMucLoiBang({ rows, choSua, nhomTuyChon = [] }: { rows: LoiDanhMuc[]; choSua: boolean; nhomTuyChon?: MucChon[] }) {
+type ThaoTac = { ban: boolean; sua: (d: LoiDanhMuc) => void; doi: (code: string, tt: TrangThaiLoi) => void }
+
+/** Ô nhiều giá trị: CHỈ giá trị đầu (cắt "…"), không "+N" (CEO 30/11 — mọi bảng); đủ danh sách ở title ô + sr-only. */
+function ChiDau({ ds }: { ds: string[] }) {
+  if (!ds.length) return null
+  return (
+    <span className="block truncate">
+      {ds[0]}
+      {ds.length > 1 && <span className="sr-only">, thêm {ds.slice(1).join(', ')}</span>}
+    </span>
+  )
+}
+
+const TrangThai = ({ d }: { d: LoiDanhMuc }) => <Badge variant="soft" color={MAU[d.trang_thai]}>{NHAN_TRANG_THAI[d.trang_thai]}</Badge>
+
+function cotLoi(choSua: boolean, x: ThaoTac): CotF<LoiDanhMuc>[] {
+  const cot: CotF<LoiDanhMuc>[] = [
+    // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Tên chuẩn của lỗi; Mã thành cột phụ (chữ phụ).
+    {
+      id: 'ten', ten: 'Tên chuẩn', kieu: 'sap', khoa: true, chinh: true, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
+      o: (d) => <span className="font-medium">{d.ten}</span>, title: (d) => d.ten,
+    },
+    {
+      id: 'code', ten: 'Mã', kieu: 'sap', nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' },
+      o: (d) => (
+        <span className="tabular-nums">
+          {d.code}{d.code === CHUA_PHAN_LOAI && <span className="ml-1">(hệ thống)</span>}
+        </span>
+      ),
+    },
+    { id: 'nhom', ten: 'Nhóm', kieu: 'thuong', o: (d) => d.nhom },
+    { id: 'ma_may', ten: 'Mã máy', kieu: 'thuong', rongToiDa: 240, o: (d) => d.ma_may.join(', '), title: (d) => d.ma_may.join(', ') },
+    { id: 'aliases', ten: 'Các cách ghi', kieu: 'thuong', rongToiDa: 280, o: (d) => <ChiDau ds={d.aliases} />, title: (d) => d.aliases.join(', ') },
+    {
+      id: 'huong_xu_ly', ten: 'Phương án xử lý', kieu: 'thuong', rongToiDa: 420, title: (d) => d.huong_xu_ly,
+      o: (d) => (
+        <span className="inline-flex items-center gap-1">
+          {catNgan(d.huong_xu_ly)}
+          {d.huong_xu_ly?.trim() && (d.huong_duyet
+            ? <Badge variant="soft" color="success" title={d.huong_duyet_boi ? `Duyệt bởi ${d.huong_duyet_boi}` : undefined}>✓ đã duyệt</Badge>
+            : <Badge variant="soft" color="warning" title="Chưa hiện trên ticket — chờ chuyên gia duyệt">chờ duyệt</Badge>)}
+        </span>
+      ),
+    },
+    { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', o: (d) => <TrangThai d={d} /> },
+    // Thứ tự mặc định của danh mục (server: thu_tu rồi mã) — ẩn sẵn, có để ⇅ nói được nghĩa của thứ tự gốc.
+    {
+      id: 'thu_tu', ten: 'Thứ tự', kieu: 'sap', anMacDinh: true, nghia: { tang: 'Thứ tự nhỏ trước', giam: 'Thứ tự lớn trước' },
+      o: (d) => <span className="tabular-nums">{d.thu_tu}</span>,
+    },
+  ]
+  if (!choSua) return cot
+  return [
+    ...cot,
+    {
+      id: 'thao_tac', ten: 'Thao tác', kieu: 'thuong', batBuoc: true,
+      o: (d) => d.code === CHUA_PHAN_LOAI ? null : (
+        <span className="inline-flex gap-1">
+          <Button type="button" variant="ghost" size="sm" disabled={x.ban} onClick={() => x.sua(d)}>Sửa</Button>
+          {d.trang_thai !== 'da_duyet' && <Button type="button" variant="ghost" size="sm" disabled={x.ban} onClick={() => x.doi(d.code, 'da_duyet')}>Duyệt</Button>}
+          {d.trang_thai !== 'ngung' && <Button type="button" variant="ghost" size="sm" disabled={x.ban} onClick={() => x.doi(d.code, 'ngung')}>Ngừng dùng</Button>}
+        </span>
+      ),
+    },
+  ]
+}
+
+/** Bộ cột gọn (Gọn / Trơn / khung hẹp) — thao tác ghi nằm ở menu chuột phải. */
+const COT_DS: CotDanhSach<LoiDanhMuc>[] = [
+  { id: 'ten', ten: 'Tên chuẩn', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (d) => <span className="font-medium">{d.ten}</span> },
+  { id: 'code', ten: 'Mã', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (d) => <span className="tabular-nums">{d.code}</span> },
+  { id: 'trang_thai', ten: 'Trạng thái', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (d) => <TrangThai d={d} /> },
+]
+
+/**
+ * Công cụ quản trị danh mục (nhập Sheet, xuất / nhập phương án chuyên gia, chạy thử phân loại lại) — MỘT nút icon ở cụm
+ * công cụ của thanh (khe `congCu`, như Xuất Excel ở Khách hàng), mở hộp thoại; xem trước / kết quả hiện ngay trong hộp.
+ */
+export function CongCuDanhMuc() {
+  return (
+    <Dialog>
+      <TooltipNhanh content="Công cụ danh mục">
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Công cụ danh mục" className="[&_svg]:size-[18px]">
+            <Toolbox aria-hidden="true" />
+          </Button>
+        </DialogTrigger>
+      </TooltipNhanh>
+      <DialogContent className="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Công cụ danh mục lỗi</DialogTitle>
+          <DialogDescription>Nhập danh mục từ Sheet đã duyệt, xuất cho chuyên gia duyệt phương án, chạy thử phân loại lại ticket.</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="flex flex-col items-start gap-4">
+          <NhapDanhMuc />
+          <NutXuatChuyenGia />
+          <PhanLoaiLai />
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * Danh mục lỗi — khuôn bảng Ticket F. Sửa một mã = hộp thoại (bỏ dòng phụ dưới bảng → có đủ dạng xem Danh sách / Gọn /
+ * Trơn / Bảng); Duyệt / Ngừng dùng ở cột Thao tác + menu chuột phải; lỗi đổi trạng thái báo bằng toast.
+ */
+export function DanhMucLoiBang({
+  rows, tong = rows.length, sapXep, choSua, nhomTuyChon = [], tabRieng = [], quyenTabChung = false, nutChinh, congCu,
+}: {
+  rows: LoiDanhMuc[]
+  tong?: number
+  /** Thứ tự page THẬT SỰ dùng (sắp trong bộ nhớ) — không truyền = không có ⇅. */
+  sapXep?: SapXep
+  choSua: boolean
+  nhomTuyChon?: MucChon[]
+  tabRieng?: TabView[]
+  quyenTabChung?: boolean
+  nutChinh?: ReactNode
+  /** Nút icon ở cụm phải của thanh, trước Lọc (CongCuDanhMuc). */
+  congCu?: ReactNode
+}) {
   const router = useRouter()
-  const [dangSua, setDangSua] = useState<string | null>(null)
+  const id = useId()
+  const [dangSua, setDangSua] = useState<LoiDanhMuc | null>(null)
   const [form, setForm] = useState<FormLoi | null>(null)
-  const [loi, setLoi] = useState<Record<string, string>>({})
+  const [loiForm, setLoiForm] = useState('')
   const [ban, chay] = useTransition()
 
-  const dat = (code: string, e?: string) => setLoi((l) => ({ ...l, [code]: e ?? '' }))
-  const luu = (code: string) => form && chay(async () => {
+  const luu = () => form && chay(async () => {
     const r = await luuLoi(loiTuForm(form))
-    if (!r.ok) return dat(code, r.error)
-    dat(code); setDangSua(null); router.refresh()
-  })
-  const doi = (code: string, tt: TrangThaiLoi) => chay(async () => {
-    const r = await datTrangThaiLoi(code, tt)
-    if (!r.ok) return dat(code, r.error)
-    dat(code); router.refresh()
+    if (!r.ok) return setLoiForm(r.error)
+    setDangSua(null); router.refresh()
   })
   const f = (k: keyof FormLoi) => (e: { target: { value: string } }) => setForm((x) => x && { ...x, [k]: e.target.value })
+  const thaoTac = useMemo<ThaoTac>(() => ({
+    ban,
+    sua: (d) => { setDangSua(d); setForm(formTuLoi(d)); setLoiForm('') },
+    doi: (code, tt) => chay(async () => {
+      const r = await datTrangThaiLoi(code, tt)
+      if (!r.ok) return void thongBao.loi(`Mã ${code}: ${r.error}`)
+      router.refresh()
+    }),
+  }), [ban, router])
+  const cot = useMemo(() => cotLoi(choSua, thaoTac), [choSua, thaoTac])
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-slate-600">
-          <tr>
-            <th className="px-3 py-2">Mã</th><th className="px-3 py-2">Tên chuẩn</th><th className="px-3 py-2">Nhóm</th>
-            <th className="px-3 py-2">Mã máy</th><th className="px-3 py-2">Các cách ghi</th>
-            <th className="px-3 py-2">Phương án xử lý</th><th className="px-3 py-2">Trạng thái</th>
-            {choSua && <th className="px-3 py-2" />}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr><td colSpan={choSua ? 8 : 7} className="px-3 py-6 text-center text-slate-500">Không có mã lỗi nào khớp.</td></tr>
+    <>
+      <BangDanhSachF
+        tieuDe="Danh mục lỗi"
+        nhan="mã lỗi"
+        timKiem={{ placeholder: 'Mã, tên lỗi, cách ghi, mã máy…', nhan: 'Tìm mã lỗi' }}
+        rows={rows}
+        khoa={(d) => d.code}
+        moTa={(d) => `mã lỗi ${d.code}`}
+        cot={cot}
+        cotDs={COT_DS}
+        // Danh mục không có trang chi tiết từng mã — menu dòng: Xem nhanh · Sao chép mã (· Sửa / Duyệt / Ngừng dùng).
+        maDong={(d) => d.code}
+        tenMa="mã lỗi"
+        tong={tong}
+        sapXep={sapXep}
+        tab={{
+          bang: 'danh_muc_loi_tab', coDinh: TAB_DANH_MUC_LOI, rieng: tabRieng, quyenChung: quyenTabChung,
+          khu: 'CSKH', viDuTen: 'VD: Lỗi chờ duyệt máy RO',
+        }}
+        truong={TRUONG_DANH_MUC_LOI}
+        locCot={{ trang_thai: 'tt' }}
+        tuyChonLoc={{ tt: TT_LOI }}
+        nutChinh={nutChinh}
+        congCu={congCu}
+        menuThem={choSua ? (d) => d.code === CHUA_PHAN_LOAI ? null : (
+          <>
+            <ContextMenuItem disabled={ban} onSelect={() => thaoTac.sua(d)}><PencilSimple aria-hidden="true" />Sửa…</ContextMenuItem>
+            {d.trang_thai !== 'da_duyet' && (
+              <ContextMenuItem disabled={ban} onSelect={() => thaoTac.doi(d.code, 'da_duyet')}><CheckCircle aria-hidden="true" />Duyệt</ContextMenuItem>
+            )}
+            {d.trang_thai !== 'ngung' && (
+              <ContextMenuItem disabled={ban} onSelect={() => thaoTac.doi(d.code, 'ngung')}><Prohibit aria-hidden="true" />Ngừng dùng</ContextMenuItem>
+            )}
+          </>
+        ) : undefined}
+        lopDong={(d) => (d.code === CHUA_PHAN_LOAI ? 'bg-muted' : undefined)}
+        rong={{ tieuDe: 'Chưa có mã lỗi nào', moTa: 'Nhập danh mục từ Sheet đã duyệt để bắt đầu.' }}
+        rongLoc={{ tieuDe: 'Không có mã lỗi nào khớp.', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
+      />
+      <Dialog open={!!dangSua} onOpenChange={(m) => !m && setDangSua(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Sửa mã lỗi {dangSua?.code}</DialogTitle></DialogHeader>
+          {form && (
+            <DialogBody className="grid gap-3 sm:grid-cols-2">
+              <Field><FieldLabel htmlFor={`${id}-ten`}>Tên chuẩn</FieldLabel><Input id={`${id}-ten`} value={form.ten} onChange={f('ten')} /></Field>
+              <Field>
+                <FieldLabel id={`${id}-nhom`}>Nhóm lỗi</FieldLabel>
+                <Combobox aria-labelledby={`${id}-nhom`} value={form.nhom || null} options={nhomTuyChon}
+                  placeholder="Chọn nhóm lỗi…" searchPlaceholder="Gõ để tìm nhóm lỗi…"
+                  onValueChange={(gt) => setForm((x) => x && { ...x, nhom: gt ?? '' })} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-alias`}>Các cách ghi (mỗi dòng một cách)</FieldLabel>
+                <Textarea id={`${id}-alias`} rows={3} value={form.aliases} onChange={f('aliases')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-may`}>Mã máy áp dụng (mỗi dòng một mã)</FieldLabel>
+                <Textarea id={`${id}-may`} rows={3} value={form.ma_may} onChange={f('ma_may')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-dh`}>Dấu hiệu</FieldLabel>
+                <Textarea id={`${id}-dh`} rows={2} value={form.dau_hieu} onChange={f('dau_hieu')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-pa`}>Phương án xử lý chuẩn</FieldLabel>
+                <Textarea id={`${id}-pa`} rows={2} value={form.huong_xu_ly} onChange={f('huong_xu_ly')} />
+                <FieldDescription>Sửa nội dung → phương án về &quot;chờ duyệt&quot;, chỉ hiện trên ticket sau khi chuyên gia duyệt lại (Xuất / Nhập phương án).</FieldDescription>
+              </Field>
+              <Field><FieldLabel htmlFor={`${id}-nguon`}>Nguồn</FieldLabel><Input id={`${id}-nguon`} value={form.nguon} onChange={f('nguon')} /></Field>
+              <Field><FieldLabel htmlFor={`${id}-thu-tu`}>Thứ tự</FieldLabel><Input id={`${id}-thu-tu`} value={form.thu_tu} onChange={f('thu_tu')} /></Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-trang-thai`}>Trạng thái</FieldLabel>
+                <NativeSelect id={`${id}-trang-thai`} className="w-full" value={form.trang_thai} onChange={f('trang_thai')}>
+                  {(Object.keys(NHAN_TRANG_THAI) as TrangThaiLoi[]).map((k) => <NativeSelectOption key={k} value={k}>{NHAN_TRANG_THAI[k]}</NativeSelectOption>)}
+                </NativeSelect>
+              </Field>
+              {loiForm && <Alert color="danger" className="sm:col-span-2"><AlertDescription>{loiForm}</AlertDescription></Alert>}
+            </DialogBody>
           )}
-          {rows.map((d) => {
-            const heThong = d.code === CHUA_PHAN_LOAI
-            return (
-              <Fragment key={d.code}>
-                <tr className={`border-t border-slate-100 align-top ${heThong ? 'bg-slate-50' : ''}`}>
-                  <td className="px-3 py-2 font-mono text-xs">{d.code}{heThong && <span className="ml-1 text-slate-500">(hệ thống)</span>}</td>
-                  <td className="px-3 py-2">{d.ten}</td>
-                  <td className="px-3 py-2">{d.nhom ?? '—'}</td>
-                  <td className="px-3 py-2 text-xs">{d.ma_may.join(', ') || '—'}</td>
-                  <td className="px-3 py-2 text-xs">{tomTatDanhSach(d.aliases) || '—'}</td>
-                  <td className="px-3 py-2 text-xs">
-                    {catNgan(d.huong_xu_ly) || '—'}
-                    {d.huong_xu_ly?.trim() && (d.huong_duyet
-                      ? <span className="ml-1 whitespace-nowrap rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700" title={d.huong_duyet_boi ? `Duyệt bởi ${d.huong_duyet_boi}` : undefined}>✓ đã duyệt</span>
-                      : <span className="ml-1 whitespace-nowrap rounded bg-amber-50 px-1.5 py-0.5 text-amber-700" title="Chưa hiện trên ticket — chờ chuyên gia duyệt">chờ duyệt</span>)}
-                  </td>
-                  <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs ${MAU[d.trang_thai]}`}>{NHAN_TRANG_THAI[d.trang_thai]}</span></td>
-                  {choSua && (
-                    <td className="px-3 py-2 whitespace-nowrap space-x-2">
-                      {!heThong && (<>
-                        <button type="button" disabled={ban} className="text-slate-700 underline"
-                          onClick={() => { setDangSua(d.code); setForm(formTuLoi(d)) }}>Sửa</button>
-                        {d.trang_thai !== 'da_duyet' && <button type="button" disabled={ban} className="text-emerald-700 underline" onClick={() => doi(d.code, 'da_duyet')}>Duyệt</button>}
-                        {d.trang_thai !== 'ngung' && <button type="button" disabled={ban} className="text-slate-600 underline" onClick={() => doi(d.code, 'ngung')}>Ngừng dùng</button>}
-                      </>)}
-                    </td>
-                  )}
-                </tr>
-                {loi[d.code] && (
-                  <tr><td colSpan={choSua ? 8 : 7} className="px-3 pb-2 text-sm text-red-600">{loi[d.code]}</td></tr>
-                )}
-                {choSua && !heThong && dangSua === d.code && form && (
-                  <tr className="bg-slate-50"><td colSpan={8} className="p-3">
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <label className="text-xs">Tên chuẩn<input className={o} value={form.ten} onChange={f('ten')} /></label>
-                      <div className="text-xs">Nhóm lỗi
-                        <OChonGoiY giaTri={form.nhom || null} tuyChon={nhomTuyChon} choTrong="Gõ để tìm nhóm lỗi…"
-                          onChon={(gt) => setForm((x) => x && { ...x, nhom: gt })} />
-                      </div>
-                      <label className="text-xs">Các cách ghi (mỗi dòng một cách)<textarea className={o} rows={3} value={form.aliases} onChange={f('aliases')} /></label>
-                      <label className="text-xs">Mã máy áp dụng (mỗi dòng một mã)<textarea className={o} rows={3} value={form.ma_may} onChange={f('ma_may')} /></label>
-                      <label className="text-xs">Dấu hiệu<textarea className={o} rows={2} value={form.dau_hieu} onChange={f('dau_hieu')} /></label>
-                      <label className="text-xs">Phương án xử lý chuẩn<textarea className={o} rows={2} value={form.huong_xu_ly} onChange={f('huong_xu_ly')} />
-                        <span className="text-[11px] text-slate-500">Sửa nội dung → phương án về &quot;chờ duyệt&quot;, chỉ hiện trên ticket sau khi chuyên gia duyệt lại (Xuất / Nhập phương án).</span></label>
-                      <label className="text-xs">Nguồn<input className={o} value={form.nguon} onChange={f('nguon')} /></label>
-                      <label className="text-xs">Thứ tự<input className={o} value={form.thu_tu} onChange={f('thu_tu')} /></label>
-                      <label className="text-xs">Trạng thái
-                        <select className={o} value={form.trang_thai} onChange={f('trang_thai')}>
-                          {(Object.keys(NHAN_TRANG_THAI) as TrangThaiLoi[]).map((k) => <option key={k} value={k}>{NHAN_TRANG_THAI[k]}</option>)}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" disabled={ban} onClick={() => luu(d.code)} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm">Lưu</button>
-                      <button type="button" onClick={() => setDangSua(null)} className="rounded-lg border px-3 py-1.5 text-sm">Huỷ</button>
-                    </div>
-                  </td></tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDangSua(null)}>Huỷ</Button>
+            <Button type="button" disabled={ban} onClick={luu}>Lưu</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

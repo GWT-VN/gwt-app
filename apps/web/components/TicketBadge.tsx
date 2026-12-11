@@ -1,12 +1,19 @@
 import type { Ticket } from '@/app/actions'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { ChipTrangThai } from '@/components/ui/inline-edit'
+import { mauBadge } from '@/lib/tuy-bien/mau'
+import { TEN_NHOM, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 
 const STATE: Record<string, { label: string; cls: string }> = {
-  Open:   { label: 'Đang mở',  cls: 'bg-amber-100 text-amber-800' },
-  Done:   { label: 'Đã xong',  cls: 'bg-emerald-100 text-emerald-800' },
-  Cancel: { label: 'Đã huỷ',   cls: 'bg-slate-100 text-slate-500' },
+  Open:   { label: TEN_NHOM.Open,   cls: 'bg-amber-100 text-amber-800' },
+  Done:   { label: TEN_NHOM.Done,   cls: 'bg-emerald-100 text-emerald-800' },
+  Cancel: { label: TEN_NHOM.Cancel, cls: 'bg-slate-100 text-slate-500' },
 }
 
-export function StateBadge({ state }: { state: string }) {
+/** Trạng thái của MỘT ticket. md: truyền `tt` (Ticket.trang_thai — searchTickets / ticketsOf* gắn) → chip option kiểu
+ *  Notion (DS Badge, nhãn + màu option); không có (st, hoặc màn đọc ST) → chip 3 trạng thái cũ như trước. */
+export function StateBadge({ state, tt }: { state: string; tt?: OptionTT | null }) {
+  if (tt) return <ChipTrangThai muc={{ gt: tt.id, nhan: tt.nhan, color: mauBadge(tt.mau) }} value={{ tt: tt.id }} />
   const s = STATE[state] ?? { label: state, cls: 'bg-slate-100 text-slate-600' }
   return <span className={`px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${s.cls}`}>{s.label}</span>
 }
@@ -47,9 +54,5 @@ export function MayThieuBadge({ t }: { t: Ticket }) {
   )
 }
 
-export function vnDateTime(s: string | null) {
-  if (!s) return '—'
-  const d = new Date(s)
-  return d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric',
-                                     hour: '2-digit', minute: '2-digit' })
-}
+/** Mốc có giờ → "dd/MM/yy HH:mm" giờ VN (`hienNgay` kiểu 'gio', CEO 26/11). */
+export const vnDateTime = (s: string | null) => hienNgay(s, 'gio')

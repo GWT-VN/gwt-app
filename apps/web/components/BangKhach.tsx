@@ -1,167 +1,396 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { OChonTatCa, OChonDong, TieuDeCotSapXep } from '@/bang'
-import { luuBangView, xoaBangView, type BangView } from '@/app/actions'
+import { useRef, type ReactNode } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
+import type { TabView } from '@/app/actions'
+import { TAB_KHACH, TRUONG_KHACH } from '@/app/khach-hang/truong-khach'
+import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
+import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
+import { useHangTab } from '@/components/HangTab'
+import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
+import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCopy } from '@/components/ui/inline-copy'
+import { ListView, NutMoTen, type CotDanhSach } from '@/components/ui/list-view'
+import { Table, TableBody, TableCell, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
+import { ThemCot } from '@/components/ui/them-cot'
+import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
+import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
+import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
+import { saoChep } from '@/lib/sao-chep'
+import { Khe } from '@/components/ui/khe'
+import { OTrong } from '@/components/ui/o-trong'
+import { OSuaChon, OSuaChu } from '@/components/ui/inline-edit'
+import { TINH_VN } from '@/lib/tinh'
+import { thongBao } from '@/components/ui/sonner'
+import { suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
+import { OLoaiKhach } from '@/components/khach/LoaiKhach'
+import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
+import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
+import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
+import { useBoCuc } from '@/components/ui/use-bo-cuc'
 
-type Kh = {
+const TINH_OPT = TINH_VN.map((t) => ({ gt: t, nhan: t }))
+
+/** Chữ "Thêm …" của ô trống theo cột (CEO 02/12 — ô trống không "—", rê hiện "+ Thêm <loại>"). */
+const NHAN_THEM: Record<string, string> = {
+  trang_thai: 'trạng thái', ma_kh: 'mã KH', primary_phone: 'SĐT', address: 'địa chỉ', province: 'tỉnh/TP',
+  customer_code: 'mã Sales', source: 'nguồn', notes: 'ghi chú',
+}
+
+type Khach = {
   id: string; full_name: string; primary_phone: string | null; address: string | null
   province: string | null; source: string | null; notes: string | null; machines: number
-  /** Mã dùng chung hai khu (KH-2608-0108) và mã nối sang Sales (KH02419). */
   ma_kh: string | null; customer_code: string | null
+  /** Cột ảo "Trạng thái" = loại khách + lượt bán, suy y trang chi tiết (`OLoaiKhach`); không đọc giá trị riêng. */
+  trang_thai?: never
 }
-type CotDef = { key: string; nhan: string; batBuoc?: boolean; sapXep?: string; phai?: boolean; render: (c: Kh) => ReactNode }
 
-/** Đăng ký cột của bảng KHÁCH — thêm cột mới ở đây là picker + view tự có. */
-const COT: CotDef[] = [
-  { key: 'full_name', nhan: 'Khách', sapXep: 'full_name',
-    render: (c) => <Link href={`/khach/${c.id}`} prefetch={false} className="text-slate-900 underline font-medium">{c.full_name}</Link> },
-  // CEO 24/08: cầm mã khách trong tay mà bảng không hiện mã, ô tìm cũng không nhận mã
-  // ⇒ không mở nổi hồ sơ. Bật sẵn cột này thay vì giấu trong picker cột.
-  { key: 'ma_kh', nhan: 'Mã KH', sapXep: 'ma_kh',
-    render: (c) => <span className="font-mono text-xs text-slate-500">{c.ma_kh ?? '—'}</span> },
-  { key: 'customer_code', nhan: 'Mã Sales',
-    render: (c) => <span className="font-mono text-xs text-slate-500">{c.customer_code ?? '—'}</span> },
-  { key: 'primary_phone', nhan: 'SĐT', batBuoc: true,
-    render: (c) => <span className="font-mono text-xs text-slate-700">{c.primary_phone ?? <span className="text-amber-600">—</span>}</span> },
-  { key: 'address', nhan: 'Địa chỉ', render: (c) => c.address ?? '—' },
-  { key: 'province', nhan: 'Tỉnh/TP', sapXep: 'province', render: (c) => c.province ?? '—' },
-  { key: 'machines', nhan: 'Máy', phai: true, render: (c) => c.machines },
-  { key: 'source', nhan: 'Nguồn', render: (c) => c.source ?? '—' },
-  { key: 'notes', nhan: 'Ghi chú', render: (c) => c.notes ?? '—' },
+const COT: (CotBang & { id: Exclude<keyof Khach, 'id'> })[] = [
+  { id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  // CEO 02/12: Mã KH + Máy "thừa" ở bảng → ẩn mặc định (vẫn bật lại được ở Hiển thị), thay bằng Trạng thái bán hàng.
+  { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', toiThieu: 120, rongToiDa: 280 },
+  { id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', anMacDinh: true, toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
+  { id: 'primary_phone', ten: 'SĐT', kieu: 'thuong', batBuoc: true, toiThieu: 112 },
+  { id: 'address', ten: 'Địa chỉ', kieu: 'thuong', toiThieu: 124, rongToiDa: 320 },
+  { id: 'province', ten: 'Tỉnh/TP', kieu: 'sap', toiThieu: 92, nghia: { tang: 'Tỉnh/TP từ A đến Z', giam: 'Tỉnh/TP từ Z đến A' } },
+  { id: 'machines', ten: 'Máy', kieu: 'thuong', anMacDinh: true },
+  { id: 'customer_code', ten: 'Mã Sales', kieu: 'thuong', anMacDinh: true },
+  { id: 'source', ten: 'Nguồn', kieu: 'thuong', anMacDinh: true, rongToiDa: 180 },
+  { id: 'notes', ten: 'Ghi chú', kieu: 'thuong', anMacDinh: true, rongToiDa: 320 },
 ]
-const MAC_DINH = ['full_name', 'ma_kh', 'primary_phone', 'address', 'province', 'machines']
-const BAT_BUOC = COT.filter((c) => c.batBuoc).map((c) => c.key)
+const THEO_ID = new Map(COT.map((cot) => [String(cot.id), cot]))
+/** Cột bảng → trường lọc (TRUONG_KHACH): bấm tiêu đề cột mở thẳng pop lọc của trường đó (khuôn F). */
+const LOC_COT: Record<string, string> = { province: 'tinh', source: 'nguon' }
 
-function chuanHoa(cot: string[]): string[] {
-  const hople = cot.filter((k) => COT.some((c) => c.key === k))
-  for (const b of BAT_BUOC) if (!hople.includes(b)) hople.push(b)
-  return hople.length ? hople : [...MAC_DINH]
+/** Menu chuột phải một khách (bảng + ListView): mở chi tiết, xem nhanh, sao chép mã, sao chép đường dẫn. */
+function MenuKhach({ k, mo, xem }: { k: Khach; mo: (k: Khach) => void; xem: (k: Khach) => void }) {
+  const ma = k.ma_kh ?? k.customer_code
+  return (
+    <>
+      <ContextMenuItem onSelect={() => mo(k)}>
+        <ArrowSquareOut aria-hidden="true" />
+        Mở chi tiết
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => xem(k)}>
+        <SidebarSimple aria-hidden="true" />
+        Xem nhanh
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      {ma && (
+        <ContextMenuItem onSelect={() => void saoChep(ma)}>
+          <Copy aria-hidden="true" />
+          Sao chép mã khách
+        </ContextMenuItem>
+      )}
+      <ContextMenuItem onSelect={() => void saoChep(`${location.origin}/khach/${k.id}`)}>
+        <LinkSimple aria-hidden="true" />
+        Sao chép đường dẫn
+      </ContextMenuItem>
+    </>
+  )
 }
 
-/** Bảng khách với cột tuỳ chỉnh (bật/tắt + đổi thứ tự) + lưu/nạp view (cá nhân / chung). */
-export function BangKhach({ rows, choViewChung, views }: { rows: Kh[]; choViewChung: boolean; views: BangView[] }) {
+/** Màn hẹp (< 640): ListView 1–2 dòng như Ticket F. */
+const COT_DS: CotDanhSach<Khach>[] = [
+  {
+    id: 'ten',
+    ten: 'Khách',
+    rong: 'minmax(0,2fr)',
+    dienThoai: 'tren',
+    // ListView `moKhi="ten"` chỉ mở khi bấm NutMoTen (data-slot list-view-ten) — span trần thì bấm tên không mở gì.
+    o: (k) => <NutMoTen ten={k.full_name} />,
+  },
+  { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (k) => k.primary_phone },
+  { id: 'tinh', ten: 'Tỉnh/TP', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (k) => k.province },
+]
+
+/** Danh sách khách CSKH — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
+export function BangKhach({
+  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, tuyChonLoc,
+  taoKhach, xuatExcel, thanhDaChon,
+}: {
+  rows: Khach[]
+  tong: number
+  trang: number
+  soTrang: number
+  sapXep: SapXep
+  choChon: boolean
+  tabRieng: TabView[]
+  quyenTabChung: boolean
+  /** Giá trị có trong dữ liệu cho Lọc ▸ trường (`tinh`, `nguon`). */
+  tuyChonLoc: Record<string, string[]>
+  taoKhach: ReactNode
+  xuatExcel: ReactNode
+  thanhDaChon?: ReactNode
+}) {
   const router = useRouter()
-  const [hien, setHien] = useState<string[]>([...MAC_DINH])
-  const [moCot, setMoCot] = useState(false)
-  const [tenView, setTenView] = useState('')
-  const [chung, setChung] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const cotBang = useCotBang(COT, { url: true })
+  const { refBang } = cotBang
+  const caiDat = useRef<CaiDatRef>(null)
+  const { daChon } = useDaChon()
+  const khoaDaChon = new Set(daChon)
+  const [khungRef, rongKhung] = useRongKhung()
 
-  const cols = hien.map((k) => COT.find((c) => c.key === k)).filter((c): c is CotDef => !!c)
+  const q = params.get('q')
+  // Hai cờ soát dữ liệu = điều kiện của tab cố định "Cần xin SĐT" / "Kênh cần soát" — tab đang chọn đã nói, không chip (khuôn F).
+  const co = [
+    { id: 'thieu_sdt', nhan: 'SĐT', giaTri: 'Cần xin lại' },
+    { id: 'kenh_tu_dong', nhan: 'Kênh', giaTri: 'Máy tự điền' },
+  ].filter((x) => params.get(x.id) === '1')
+  // Lọc ▸ trường: server lọc ở DB (listKhachHang) — ở đây chỉ đọc điều kiện để dựng nút Lọc + chip.
+  const dk = docTatCa(params, TRUONG_KHACH)
+  const truongLoc: TruongLoc[] = TRUONG_KHACH.map((x) => ({
+    id: x.id,
+    ten: x.ten,
+    kieu: x.kieu,
+    tuyChon: (tuyChonLoc[x.id] ?? []).map((g) => ({ giaTri: g, nhan: g })),
+  }))
+  const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
+  const dieuKienTat = [
+    ...(q ? [{ nhan: 'Tìm', giaTri: q }] : []),
+    ...co.map(({ nhan, giaTri }) => ({ nhan, giaTri })),
+    ...dk.map((d) => {
+      const x = truongLoc.find((y) => y.id === d.truong)!
+      const n = nhanChip(d, x.ten, (g) => g)
+      return { nhan: n.truoc.replace(/:$/, ''), giaTri: n.giaTri }
+    }),
+  ]
+  const dangLoc = dieuKienTat.length > 0
+  const hangTab = useHangTab({
+    bang: 'khach_tab',
+    coDinh: TAB_KHACH,
+    tabRieng,
+    quyenTabChung,
+    nhan: 'khách',
+    khu: 'CSKH',
+    viDuTen: 'VD: Khách Hà Nội',
+    dieuKien: dieuKienTat,
+  })
 
-  function toggle(key: string) {
-    if (BAT_BUOC.includes(key)) return
-    setHien((cur) => cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key])
+  function doiUrl(thayDoi: Record<string, string | null>) {
+    const tiep = new URLSearchParams(params.toString())
+    for (const [id, giaTri] of Object.entries(thayDoi)) {
+      if (giaTri == null) tiep.delete(id)
+      else tiep.set(id, giaTri)
+    }
+    tiep.delete('trang')
+    const query = tiep.toString()
+    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
-  function doiCho(i: number, delta: number) {
-    setHien((cur) => {
-      const j = i + delta
-      if (j < 0 || j >= cur.length) return cur
-      const n = [...cur]
-      ;[n[i], n[j]] = [n[j], n[i]]
-      return n
-    })
+
+  function doiSapXep(sap: { cot: string; tang: boolean } | null) {
+    doiUrl({ cot: sap?.cot ?? null, chieu: sap ? (sap.tang ? 'asc' : 'desc') : null })
   }
-  async function luu() {
-    setBusy(true); setErr(null)
-    const r = await luuBangView('cs_customers', tenView, hien, chung)
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    setTenView(''); setChung(false); router.refresh()
+
+  const datLoc = (id: string, d: DieuKienLoc | null) => doiUrl({ [id]: ghiDieuKien(d, TRUONG_KHACH.find((x) => x.id === id)!.kieu) })
+  const moKhach = (k: Khach) => router.push(`/khach/${k.id}`)
+  /** Lưu ô trống gõ / chọn tại chỗ. Chưa áp (chờ quản lý duyệt) → ô về trống (AbortError) + báo riêng thay câu "đã lưu". */
+  const luuTruong = async (k: Khach, truong: 'primary_phone' | 'address' | 'province' | 'notes', v: string) => {
+    const r = truong === 'primary_phone' ? await suaSdtChinh(k.id, v) : await suaTruongKhach(k.id, truong, v)
+    if (!r.ok) throw new Error(r.error)
+    if ('applied' in r && r.applied === false) {
+      thongBao.xong(`${k.full_name ?? 'Khách'}: đã gửi ${NHAN_THEM[truong]} — chờ quản lý duyệt`)
+      throw new DOMException('cho-duyet', 'AbortError')
+    }
+    router.refresh()
   }
-  async function xoa(id: string) {
-    if (!window.confirm('Xoá view này?')) return
-    const r = await xoaBangView(id)
-    if (!r.ok) setErr(r.error); else router.refresh()
+  // Dạng xem chung (CEO 09/12): Danh sách / Trơn → ListView; Bảng chỉ khi chọn Bảng VÀ khung đủ rộng.
+  const boCuc = useBoCuc()
+  const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
+  const laBang = boCuc.laBang && rongDu
+  // Bấm tên khách → panel Xem nhanh ngay trên bảng (khuôn 08/12 A3); trang đầy đủ qua ⤢ / menu "Mở chi tiết".
+  const xn = useXemNhanh(rows, (k) => k.id)
+
+  /** Ô của một cột — dùng chung bảng + panel (khuôn 08/12 B4: thuộc tính = cột, cùng cách hiện / sửa). */
+  const veO = (khach: Khach, id: string, panel = false): ReactNode => {
+    const giaTri = khach[THEO_ID.get(id)!.id]
+    const trong = id !== 'full_name' && (giaTri == null || giaTri === '')
+    if (id === 'full_name')
+      return (
+        <NutMoTen ten={khach.full_name} className="block text-left" onClick={() => xn.mo(khach.id)} />
+      )
+    if (id === 'trang_thai') return <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
+    // Tỉnh/TP = chọn trong danh mục (CEO 02/12 "tỉnh thành là cho chọn dropdown"), > 10 mục → có ô tìm.
+    if (trong && id === 'province')
+      return (
+        <OSuaChon
+          ma={khach.full_name ?? khach.id}
+          truong="tỉnh/TP"
+          value={null}
+          options={TINH_OPT}
+          {...(panel ? { chuaGiao: 'Chưa có' } : { them: NHAN_THEM.province })}
+          onLuu={(v) => luuTruong(khach, 'province', v ?? '')}
+        />
+      )
+    if (trong && (id === 'primary_phone' || id === 'address' || id === 'notes'))
+      return (
+        <OSuaChu
+          ma={khach.full_name ?? khach.id}
+          truong={NHAN_THEM[id]}
+          value=""
+          // Panel: trống = "Chưa có" mờ, bấm để gõ (khuôn B5); bảng: rê hiện "+ Thêm …" (A4).
+          {...(panel ? { placeholder: 'Chưa có' } : { them: NHAN_THEM[id] })}
+          onLuu={(v) => luuTruong(khach, id, v)}
+        />
+      )
+    // Cột không sửa tại chỗ được (mã KH, mã Sales, nguồn) → bảng: mở trang khách; panel: "Chưa có".
+    if (trong) return panel ? null : <OTrong nhan={NHAN_THEM[id] ?? THEO_ID.get(id)!.ten.toLocaleLowerCase('vi')} onClick={() => moKhach(khach)} />
+    if (id === 'primary_phone') return <InlineCopy nhan="SĐT">{String(giaTri)}</InlineCopy>
+    return giaTri
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2 mb-2">
-        <select defaultValue=""
-          onChange={(e) => setHien(chuanHoa(views.find((v) => v.id === e.target.value)?.cot ?? MAC_DINH))}
-          className="rounded-lg border px-2 py-1.5 text-sm bg-white text-slate-700">
-          <option value="">View: Mặc định</option>
-          {views.map((v) => <option key={v.id} value={v.id}>{v.ten}{v.chu === 'chung' ? ' (chung)' : ''}</option>)}
-        </select>
-        <button onClick={() => setMoCot((v) => !v)}
-          className="rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-700">Cột ▾</button>
-      </div>
-
-      {moCot && (
-        <div className="mb-2 rounded-lg border bg-white p-3 space-y-2 max-w-md">
-          <p className="text-xs font-medium text-slate-600">Cột hiển thị (▲▼ đổi thứ tự)</p>
-          <ul className="space-y-1">
-            {hien.map((k, i) => {
-              const c = COT.find((x) => x.key === k)
-              if (!c) return null
-              return (
-                <li key={k} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked disabled={c.batBuoc} onChange={() => toggle(k)} />
-                  <span className="flex-1">{c.nhan}{c.batBuoc && <span className="text-[10px] text-slate-400"> (bắt buộc)</span>}</span>
-                  <button onClick={() => doiCho(i, -1)} className="text-slate-400 hover:text-slate-700">▲</button>
-                  <button onClick={() => doiCho(i, 1)} className="text-slate-400 hover:text-slate-700">▼</button>
-                </li>
-              )
-            })}
-          </ul>
-          {COT.some((c) => !hien.includes(c.key)) && (
-            <div className="pt-1 border-t">
-              <p className="text-xs text-slate-500 mb-1">Cột ẩn — bấm để thêm:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {COT.filter((c) => !hien.includes(c.key)).map((c) => (
-                  <button key={c.key} onClick={() => toggle(c.key)}
-                    className="rounded border px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50">+ {c.nhan}</button>
+    <KhungXemNhanh
+      xn={xn}
+      cot={COT}
+      cotBang={cotBang}
+      ban={(k) => ({
+        ma: k.ma_kh ?? k.customer_code ?? 'Khách hàng',
+        tieuDe: k.full_name,
+        o: (id) => veO(k, id, true),
+        boQua: ['ma_kh'],
+        moTrang: `/khach/${k.id}`,
+        tab: { macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(k.id) },
+      })}
+    >
+      {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ) — khoảng cách 16 của KhungChon chỉ áp
+          giữa bảng và phần dưới (trạng thái rỗng, phân trang, thanh hàng loạt). */}
+      <div className="border-none border-current">
+      <DataViewToolbar
+        tieuDe="Khách hàng"
+        timKiem={<OTimKiem placeholder="Tên, SĐT, mã khách…" aria-label="Tìm khách hàng" />}
+        nutChinh={taoKhach}
+        tabs={hangTab.tabs}
+        {...boCuc.xem}
+        xemNhanh={xn.cheDo}
+        onXemNhanh={xn.doiCheDo}
+        loc={
+          <>
+            <Khe>{xuatExcel}</Khe>
+            {/* "Xoá bộ lọc" xoá điều kiện lọc trường (giữ tìm, tab, sắp, cột). */}
+            <NutLoc
+              ref={refNutLoc}
+              truong={truongLoc}
+              dieuKien={dk}
+              onDoi={datLoc}
+              onXoaHet={() => doiUrl(Object.fromEntries(TRUONG_KHACH.map((x) => [x.id, null])))}
+              coCot={(id) => laBang && rows.length > 0 && cotBang.hien.some((c) => LOC_COT[c.id] === id)}
+            />
+          </>
+        }
+        caiDat={
+          <CaiDatHienThi
+            ref={caiDat}
+            {...boCuc.xem}
+            cot={cotBang.thuTu.map((id) => THEO_ID.get(id)!)}
+            cotAn={cotBang.an}
+            onCotAn={(an) => COT.forEach((cot) => cotBang.anHien(cot.id, !an.includes(cot.id)))}
+            onDoiChoCot={cotBang.doiCho}
+            sapXep={sapXep}
+            onSapXep={doiSapXep}
+          />
+        }
+      />
+      {/* Khung < 640 (điện thoại) → ListView; còn lại Bảng, hết chỗ thì cuộn ngang (khuôn Ticket F). */}
+      <div ref={khungRef} className="border-none border-current">
+      {!laBang ? (
+        rows.length > 0 && (
+          <ListView tron={boCuc.dangXem === 'tron'}
+            aria-label="Khách hàng"
+            cot={COT_DS}
+            dong={rows}
+            khoa={(k) => k.id}
+            onMo={(k) => xn.mo(k.id)}
+            dangMo={xn.xem}
+            moKhi="ten"
+            menuDong={(k) => <MenuKhach k={k} mo={moKhach} xem={(x) => xn.mo(x.id)} />}
+          />
+        )
+      ) : (
+      <TableWrap luoi={boCuc.luoi} tabIndex={0} role="region" aria-label="Vùng cuộn bảng khách hàng">
+        <KeoCot cot={cotBang.hien} doiCho={cotBang.doiCho}>
+          <Table
+            ref={refBang}
+            aria-label="Khách hàng"
+            layout="fixed"
+            cotChinh={cotBang.chinh}
+            style={{ minWidth: cotBang.tongRong + RONG_THEM_COT + (choChon ? RONG_O_CHON : 0) }}
+          >
+            <ColCotBang hien={cotBang.hien} doRong={cotBang.doRong} choDo={cotBang.choDo} chon={choChon} />
+            <TableHeader>
+              <TableRow>
+                <OChonTatCa nhan="khách" />
+                {cotBang.hien.map((cot, i) => (
+                  <TieuDeCot
+                    key={cot.id}
+                    cot={cot}
+                    viTri={i}
+                    menuPhai={i === cotBang.hien.length - 1}
+                    menuCot={cotBang.menuCot(cot.id)}
+                    coDan={{ rong: cotBang.doRong[cot.id], onDoi: (px) => cotBang.coDan(cot.id, px) }}
+                    sap={cot.kieu === 'sap' ? {
+                      chieu: sapXep.cot === cot.id ? (sapXep.tang ? 'tang' : 'giam') : null,
+                      macDinh: sapXep.macDinh,
+                      onDoi: (chieu) => doiSapXep(chieu ? { cot: cot.id, tang: chieu === 'tang' } : null),
+                    } : undefined}
+                    moLoc={LOC_COT[cot.id] ? moLocCot(LOC_COT[cot.id], dk, truongLoc, moLocTruong) : undefined}
+                  />
                 ))}
-              </div>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t">
-            <input value={tenView} onChange={(e) => setTenView(e.target.value)} placeholder="Tên view…"
-              className="rounded border px-2 py-1 text-sm w-32 text-slate-900" />
-            {choViewChung && <label className="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" checked={chung} onChange={(e) => setChung(e.target.checked)} /> Chung (mọi người)</label>}
-            <button onClick={luu} disabled={busy || !tenView.trim()}
-              className="rounded-lg bg-slate-900 text-white px-3 py-1 text-sm disabled:opacity-50">Lưu view</button>
-            {err && <span className="text-xs text-red-600">{err}</span>}
-          </div>
-          {views.length > 0 && (
-            <div className="pt-1 text-xs text-slate-500 border-t">
-              View đã lưu:{' '}
-              {views.map((v) => (
-                <span key={v.id} className="mr-2 whitespace-nowrap">{v.ten}{v.chu === 'chung' && ' (chung)'}
-                  <button onClick={() => xoa(v.id)} className="text-red-500 ml-0.5" title="Xoá view">✕</button>
-                </span>
+                <ThemCot cot={COT} an={cotBang.an} onHien={cotBang.themCot} onTuyChinh={() => caiDat.current?.mo('cot')} />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((khach) => (
+                <TableRow
+                  key={khach.id}
+                  chon={khoaDaChon.has(khach.id)}
+                  menu={<MenuKhach k={khach} mo={moKhach} xem={(x) => xn.mo(x.id)} />}
+                  tenMenu={`Thao tác ${khach.full_name}`}
+                >
+                  <OChonDong khoa={khach.id} moTa={`khách ${khach.full_name}`} />
+                  {cotBang.hien.map((cot, i) => {
+                    const giaTri = khach[THEO_ID.get(cot.id)!.id]
+                    const trong = cot.id !== 'full_name' && (giaTri == null || giaTri === '')
+                    // Ô trống: cả ô bấm được (OTrong phủ kín → ô cần `relative`).
+                    return (
+                      <TableCell
+                        key={cot.id}
+                        cot={cot.id}
+                        phai={cot.phai}
+                        ghim={laGhim(cot, i)}
+                        title={trong ? undefined : giaTri?.toString()}
+                        className={trong || cot.id === 'trang_thai' ? 'relative' : undefined}
+                      >
+                        {veO(khach, cot.id)}
+                      </TableCell>
+                    )
+                  })}
+                  <TableCell />
+                </TableRow>
               ))}
-            </div>
-          )}
-        </div>
+            </TableBody>
+          </Table>
+        </KeoCot>
+      </TableWrap>
       )}
-
-      <div className="bg-white rounded-xl border overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              <OChonTatCa nhan="khách" />
-              {cols.map((c) => c.sapXep
-                ? <TieuDeCotSapXep key={c.key} cot={c.sapXep} nhan={c.nhan} chieuMacDinh="asc" dangMacDinh={c.key === 'full_name'} />
-                : <th key={c.key} className={`px-4 py-3 font-medium ${c.phai ? 'text-right' : 'text-left'}`}>{c.nhan}</th>)}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50 align-top">
-                <OChonDong khoa={r.id} moTa={`khách ${r.full_name}`} />
-                {cols.map((c) => <td key={c.key} className={`px-4 py-3 text-slate-700 ${c.phai ? 'text-right' : ''}`}>{c.render(r)}</td>)}
-              </tr>
-            ))}
-            {rows.length === 0 && <tr><td colSpan={cols.length + 1} className="px-4 py-10 text-center text-slate-400">Không tìm thấy khách nào.</td></tr>}
-          </tbody>
-        </table>
       </div>
-    </div>
+      </div>
+      {!rows.length && (
+        <EmptyState
+          size="sm"
+          kieu={dangLoc ? 'loc' : 'that'}
+          tieuDe={dangLoc ? 'Không tìm thấy khách nào' : 'Chưa có khách hàng'}
+          moTa={dangLoc ? 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' : 'Tạo khách hàng để bắt đầu theo dõi liên hệ và máy đã lắp.'}
+        />
+      )}
+      {/* Bộ đếm DUY NHẤT của màn (khuôn F): tổng khách khớp lọc. */}
+      <PhanTrang trang={trang} soTrang={soTrang} tong={tong} nhan="khách" />
+      <Khe>{thanhDaChon}</Khe>
+    </KhungXemNhanh>
   )
 }

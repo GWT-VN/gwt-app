@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Badge } from './badge'
 import { DsRoot } from './ds-root'
-import { OSuaChu, OSuaHan, OSuaNguoi, OSuaNhan, OSuaTrangThai } from './inline-edit'
+import { OSuaChu, OSuaHan, OSuaNguoi, OSuaNhan, OSuaTieuDe, OSuaTrangThai } from './inline-edit'
+import { PropertyList, PropertyRow } from './property-list'
 import { thongBao } from './sonner'
 
 // Giờ VN cho cả file (ô hạn): đặt trước mọi import.
@@ -129,7 +130,8 @@ test('Hoàn tác: gọi onLuu với giá trị cũ, ô hiện lại giá trị c
   await act(async () => {
     await xong.mock.calls[0][1]!.hoanTac!()
   })
-  expect(onLuu).toHaveBeenLastCalledWith('P1')
+  // Cờ thứ hai = Hoàn tác (bên gọi phân biệt được với lưu thường).
+  expect(onLuu).toHaveBeenLastCalledWith('P1', true)
   expect(o.textContent).toBe('Gấp')
 })
 
@@ -149,6 +151,24 @@ test('lỗi khi lưu: ô trả giá trị cũ + thongBao.loi có Thử lại; kh
   expect(loi.mock.calls[0][0]).toContain('TK-1')
   expect(loi.mock.calls[0][0]).toContain('mất mạng')
   expect(typeof loi.mock.calls[0][1]?.thuLai).toBe('function')
+  expect(xong).not.toHaveBeenCalled()
+})
+
+test('onLuu ném AbortError (người dùng huỷ hộp hỏi thêm): ô trả giá trị cũ, không báo lỗi / xong', async () => {
+  const user = userEvent.setup()
+  let huy!: (e: unknown) => void
+  const onLuu = vi.fn(() => new Promise((_, rej) => (huy = rej)))
+  render(
+    <Dong>
+      <OSuaNhan ma="TK-1" truong="ưu tiên" value="P1" muc={UU} onLuu={onLuu} />
+    </Dong>,
+  )
+  const o = nut('Sửa ưu tiên TK-1')
+  await user.click(o)
+  await user.click(await screen.findByRole('menuitemradio', { name: 'Cao' }))
+  await act(async () => huy(new DOMException('huỷ', 'AbortError')))
+  expect(o.textContent).toBe('Gấp')
+  expect(loi).not.toHaveBeenCalled()
   expect(xong).not.toHaveBeenCalled()
 })
 
@@ -188,6 +208,50 @@ test('OSuaTrangThai: Badge soft theo màu + caret bên trong; chọn "Đang xử
   expect(xong.mock.calls[0][0]).toBe('TK-1 → Đang xử lý')
   expect(o.textContent).toBe('Đang xử lý')
   expect(moDong).not.toHaveBeenCalled()
+})
+
+test('OSuaTrangThai `nhom`: menu chia nhóm có tiêu đề (học Notion To-do · In progress · Complete)', async () => {
+  const user = userEvent.setup()
+  render(
+    <Dong>
+      <OSuaTrangThai
+        ma="TK-1"
+        value={{ tt: 'a' }}
+        muc={[
+          { gt: 'a', nhan: 'Cần làm', nhom: 'Chưa làm' },
+          { gt: 'b', nhan: 'Đang làm', nhom: 'Đang làm' },
+          { gt: 'c', nhan: 'Chờ duyệt', nhom: 'Đang làm' },
+          { gt: 'd', nhan: 'Xong', nhom: 'Xong' },
+        ]}
+        onLuu={() => {}}
+      />
+    </Dong>,
+  )
+  await user.click(nut('Sửa trạng thái TK-1'))
+  const menu = await screen.findByRole('menu')
+  const chu = [...menu.querySelectorAll('[data-slot="dropdown-menu-label"], [role="menuitemradio"]')].map((e) => e.textContent)
+  expect(chu).toEqual(['Chưa làm', 'Cần làm', 'Đang làm', 'Đang làm', 'Chờ duyệt', 'Xong', 'Xong'])
+  expect(menu.querySelectorAll('[role="separator"]').length).toBe(2)
+})
+
+test('trong PropertyRow → "đè ô": nút giãn cả ô, popup có dòng đầu = giá trị đang chọn (ẩn với trình đọc), lùi lên đè ô', async () => {
+  const user = userEvent.setup()
+  render(
+    <DsRoot>
+      <PropertyList>
+        <PropertyRow nhan="Ưu tiên">
+          <OSuaNhan ma="TK-1" truong="ưu tiên" value="P3" muc={UU} onLuu={() => {}} />
+        </PropertyRow>
+      </PropertyList>
+    </DsRoot>,
+  )
+  const o = nut('Sửa ưu tiên TK-1')
+  expect(o.closest('[data-slot="inline-edit"]')!.hasAttribute('data-de-o')).toBe(true)
+  await user.click(o)
+  const menu = await screen.findByRole('menu')
+  const dau = menu.firstElementChild as HTMLElement
+  expect(dau.getAttribute('aria-hidden')).toBe('true')
+  expect(dau.textContent).toBe('Thường')
 })
 
 test('OSuaTrangThai: chọn "Chờ" hỏi lý do (khách · KT · vật tư · hãng · duyệt), chọn "KT" → lưu cả lý do', async () => {
@@ -328,7 +392,7 @@ test('OSuaChu: lỗi khi lưu → ô hiện lại chữ cũ + báo lỗi', async
 
 // ---------- OSuaHan ----------
 
-test('OSuaHan: chọn ngày giữ GIỜ cũ; pop đóng, focus về ô, không mở dòng', async () => {
+test('OSuaHan (DateTimePicker gọn): chọn ngày giữ GIỜ cũ, đổi giờ được; chỉ lưu khi Xong; pop đóng, focus về ô, không mở dòng', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-20T09:00:00+07:00'))
   const user = userEvent.setup()
@@ -338,11 +402,15 @@ test('OSuaHan: chọn ngày giữ GIỜ cũ; pop đóng, focus về ô, không m
       <OSuaHan ma="TK-1" value="2026-11-21 17:30" onLuu={onLuu} />
     </Dong>,
   )
-  const o = nut('Sửa hạn TK-1')
+  const o = screen.getByRole('button', { name: /^Sửa hạn TK-1/ })
   expect(o.textContent).toBe('21/11 17:30')
   await user.click(o)
-  await screen.findByRole('dialog', { name: 'Chọn ngày' })
+  await screen.findByRole('dialog', { name: 'Chọn ngày giờ' })
+  // Có ô GIỜ (CEO 27/11 "sao bảng chọn date ko có chỗ chọn giờ").
+  expect(screen.getByLabelText('Giờ')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: /^25\/11\/2026/ }))
+  expect(onLuu).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Xong' }))
   expect(onLuu).toHaveBeenCalledWith('2026-11-25 17:30')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(o.textContent).toBe('25/11 17:30')
@@ -359,9 +427,9 @@ test('OSuaHan: Esc huỷ, focus về ô, không lưu', async () => {
       <OSuaHan ma="TK-1" value="2026-11-21T08:00:00+07:00" onLuu={onLuu} />
     </Dong>,
   )
-  const o = nut('Sửa hạn TK-1')
+  const o = screen.getByRole('button', { name: /^Sửa hạn TK-1/ })
   await user.click(o)
-  await screen.findByRole('dialog', { name: 'Chọn ngày' })
+  await screen.findByRole('dialog', { name: 'Chọn ngày giờ' })
   await user.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(document.activeElement).toBe(o)
@@ -440,6 +508,26 @@ test('OSuaNguoi tìm phía server: chọn A rồi B, Hoàn tác của B → ô h
   await act(async () => {
     await xong.mock.calls[1][1]!.hoanTac!()
   })
-  expect(onLuu).toHaveBeenLastCalledWith('NV03')
+  expect(onLuu).toHaveBeenLastCalledWith('NV03', true)
   expect(o.textContent).toContain('Kiều Trang')
+})
+
+test('OSuaTieuDe: bấm là gõ; Enter lưu chữ đã cắt khoảng trắng; Esc trả chữ cũ; rỗng / không đổi không lưu', async () => {
+  const u = userEvent.setup()
+  const onLuu = vi.fn()
+  render(<OSuaTieuDe ma="KH1" truong="Tên khách" value="Sen Vàng" onLuu={onLuu} />)
+  const o = screen.getByRole('textbox', { name: 'Sửa Tên khách' }) as HTMLTextAreaElement
+  await u.click(o)
+  await u.keyboard('{End} 2{Escape}')
+  await waitFor(() => expect(o.value).toBe('Sen Vàng'))
+  expect(onLuu).not.toHaveBeenCalled()
+  await u.click(o)
+  await u.clear(o)
+  await u.keyboard('{Enter}')
+  expect(onLuu).not.toHaveBeenCalled()
+  expect(o.value).toBe('Sen Vàng')
+  await u.click(o)
+  await u.keyboard('{End}  2 {Enter}')
+  expect(onLuu).toHaveBeenCalledWith('Sen Vàng  2')
+  expect(o.value).toBe('Sen Vàng  2')
 })

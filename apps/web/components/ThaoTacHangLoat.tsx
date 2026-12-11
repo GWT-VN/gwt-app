@@ -4,12 +4,21 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useDaChon } from '@/bang'
 import { capNhatHangLoat, xoaHangLoat } from '@/app/actions'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { DatePicker } from '@/components/ui/date-picker'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CotSuaHL } from '@/lib/danhSach'
 
 /**
- * Thao tác HÀNG LOẠT — cắm vào <ThanhDaChon>. Cập nhật 1 trường (chọn trường + giá
- * trị) cho cấp QUẢN LÝ; nút XOÁ hàng loạt chỉ hiện khi choPhepXoa=true (CHỈ ADMIN —
- * xoá thông tin khách). Luôn hỏi xác nhận kèm SỐ DÒNG. Server vẫn chặn thật.
+ * Thao tác HÀNG LOẠT — cắm vào <ThanhDaChon> (thanh BulkActionBar của DS). Cập nhật 1 trường (chọn trường + giá trị)
+ * cho cấp QUẢN LÝ; nút XOÁ hàng loạt chỉ hiện khi choPhepXoa=true (CHỈ ADMIN — xoá thông tin khách). Luôn hỏi xác nhận
+ * (ConfirmDialog) kèm SỐ DÒNG. Server vẫn chặn thật.
+ * Giao diện chỉ từ DS (CEO 30/11 "dạng flat button"): nút = Button ghost sm như preview BulkActionBar; Xoá = ghost chữ
+ * danger (token `--color-text-danger-ghost`; DS chưa có biến thể ghost-destructive; chọn `[data-variant][data-size]`
+ * + `!` để thắng luật thanh `[&_[data-variant=ghost]]:text-inherit!`). Ô trường / giá trị chọn = Select sm (≤ 10 mục —
+ * CHUAN-FILTER cho phép không gõ tìm), chữ = Input, ngày = DatePicker.
  */
 export function ThaoTacHangLoat({ bang, truong, choPhepXoa = false }: { bang: string; truong: readonly CotSuaHL[]; choPhepXoa?: boolean }) {
   const { daChon, soDong, boChonHet } = useDaChon()
@@ -17,72 +26,119 @@ export function ThaoTacHangLoat({ bang, truong, choPhepXoa = false }: { bang: st
   const [mo, setMo] = useState(false)
   const [field, setField] = useState(truong[0]?.key ?? '')
   const [val, setVal] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [hoi, setHoi] = useState<'sua' | 'xoa' | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
   const fdef = truong.find((f) => f.key === field)
+  const nhanTruong = fdef?.nhan ?? field
+  const nhanGT = fdef?.kieu === 'enum' ? (fdef.chonLua?.find((o) => o.gt === val)?.nhan ?? val) : val || '(để trống)'
 
-  async function capNhat() {
-    const nhanTruong = fdef?.nhan ?? field
-    const nhanGT = fdef?.kieu === 'enum' ? (fdef.chonLua?.find((o) => o.gt === val)?.nhan ?? val) : (val || '(để trống)')
-    if (!window.confirm(`Cập nhật "${nhanTruong}" = "${nhanGT}" cho ${soDong} dòng đã chọn?`)) return
-    setBusy(true); setErr(null)
-    const r = await capNhatHangLoat(bang, daChon, field, val)
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    boChonHet(); setMo(false); setVal(''); router.refresh()
-  }
-  async function xoa() {
-    if (!window.confirm(`XOÁ ${soDong} dòng đã chọn? (khách = ẩn mềm, giữ máy/ticket)`)) return
-    setBusy(true); setErr(null)
-    const r = await xoaHangLoat(bang, daChon)
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    boChonHet(); router.refresh()
+  // Lỗi server → ném để ConfirmDialog giữ hộp mở + hiện `loi`.
+  const chay = async (lam: () => Promise<{ ok: true } | { ok: false; error: string }>, xong: () => void) => {
+    setErr(null)
+    const r = await lam()
+    if (!r.ok) {
+      setErr(r.error)
+      throw new Error(r.error)
+    }
+    boChonHet()
+    xong()
+    router.refresh()
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {mo ? (
         <>
-          <select value={field} onChange={(e) => { setField(e.target.value); setVal('') }}
-            className="rounded-lg border px-2 py-1.5 text-sm bg-white text-slate-900">
-            {truong.map((f) => <option key={f.key} value={f.key}>{f.nhan}</option>)}
-          </select>
+          <Select
+            value={field}
+            onValueChange={(v) => {
+              setField(v)
+              setVal('')
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="Trường cần cập nhật">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent side="top">
+              {truong.map((f) => (
+                <SelectItem key={f.key} value={f.key}>
+                  {f.nhan}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {fdef?.kieu === 'enum' ? (
-            <select value={val} onChange={(e) => setVal(e.target.value)}
-              className="rounded-lg border px-2 py-1.5 text-sm bg-white text-slate-900">
-              <option value="">— Chọn giá trị —</option>
-              {fdef.chonLua?.map((o) => <option key={o.gt} value={o.gt}>{o.nhan}</option>)}
-            </select>
+            <Select value={val} onValueChange={setVal}>
+              <SelectTrigger size="sm" aria-label={`Giá trị ${nhanTruong}`}>
+                <SelectValue placeholder="Chọn giá trị" />
+              </SelectTrigger>
+              <SelectContent side="top">
+                {fdef.chonLua?.map((o) => (
+                  <SelectItem key={o.gt} value={o.gt}>
+                    {o.nhan}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           ) : fdef?.kieu === 'date' ? (
-            <input type="date" value={val} onChange={(e) => setVal(e.target.value)}
-              className="rounded-lg border px-2 py-1.5 text-sm text-slate-900" />
+            <DatePicker value={val || null} onValueChange={(v) => setVal(v ?? '')} aria-label={`Giá trị ${nhanTruong}`} />
           ) : (
-            <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="Giá trị mới…"
-              className="rounded-lg border px-2 py-1.5 text-sm text-slate-900" />
+            <Input
+              value={val}
+              onChange={(e) => setVal(e.target.value)}
+              placeholder="Giá trị mới…"
+              aria-label={`Giá trị ${nhanTruong}`}
+              className="h-(--control-size-sm) w-48"
+            />
           )}
-          <button onClick={capNhat} disabled={busy}
-            className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm font-medium disabled:opacity-50">
+          <Button size="sm" onClick={() => setHoi('sua')}>
             Áp cho {soDong}
-          </button>
-          <button onClick={() => setMo(false)} className="text-sm text-slate-500 underline">Huỷ</button>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setMo(false)}>
+            Huỷ
+          </Button>
         </>
       ) : (
         <>
-          <button onClick={() => setMo(true)} disabled={busy}
-            className="rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-700 disabled:opacity-50">
+          <Button variant="ghost" size="sm" onClick={() => setMo(true)}>
             Cập nhật hàng loạt
-          </button>
+          </Button>
           {choPhepXoa && (
-            <button onClick={xoa} disabled={busy}
-              className="rounded-lg border border-red-200 text-red-600 px-3 py-1.5 text-sm hover:bg-red-50 disabled:opacity-50">
+            <Button variant="ghost" size="sm" className="[&[data-variant=ghost][data-size]]:text-(--color-text-danger-ghost)!" onClick={() => setHoi('xoa')}>
               Xoá hàng loạt
-            </button>
+            </Button>
           )}
         </>
       )}
-      {err && <span className="text-sm text-red-600">{err}</span>}
-    </div>
+      <ConfirmDialog
+        open={hoi === 'sua'}
+        onOpenChange={(o) => !o && setHoi(null)}
+        tieuDe={`Cập nhật "${nhanTruong}" cho ${soDong} dòng đã chọn?`}
+        moTa={`Giá trị mới: "${nhanGT}".`}
+        nutXacNhan={`Áp cho ${soDong}`}
+        loi={err}
+        onXacNhan={() =>
+          chay(
+            () => capNhatHangLoat(bang, daChon, field, val),
+            () => {
+              setMo(false)
+              setVal('')
+            },
+          )
+        }
+      />
+      <ConfirmDialog
+        open={hoi === 'xoa'}
+        onOpenChange={(o) => !o && setHoi(null)}
+        tieuDe={`Xoá ${soDong} dòng đã chọn?`}
+        hauQua={['Khách bị ẩn mềm khỏi danh sách.', 'Máy và ticket của khách vẫn giữ nguyên.']}
+        color="danger"
+        pha
+        nutXacNhan={`Xoá ${soDong} dòng`}
+        loi={err}
+        onXacNhan={() => chay(() => xoaHangLoat(bang, daChon), () => {})}
+      />
+    </>
   )
 }

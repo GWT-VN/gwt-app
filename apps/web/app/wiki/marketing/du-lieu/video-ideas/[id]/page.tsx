@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chips, Field } from "@/components/marketing/DetailBits";
@@ -8,6 +9,7 @@ import { Icon } from "@/lib/marketing/icons";
 import DataError from "@/components/marketing/DataError";
 import { getIdea, SupabaseConfigError } from "@/lib/marketing/supabase-mkt";
 import { extractFrom, ts } from "@/lib/marketing/transcript";
+import { hienNgay } from "@/lib/dinh-dang-ngay";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -43,17 +45,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">
-          <Link href="/wiki/marketing/du-lieu/video-ideas" style={{ color: "inherit" }}>Video Ideas</Link> · idea #{row.idea_no ?? "—"}
-        </div>
-        <div className="meta-row" style={{ marginBottom: 8 }}>
-          <span className="chip mono">Idea #{row.idea_no ?? "—"}</span>
-          <span className="tag">{platformLabel(row.source_platform)}</span>
-          <span className="pill-status">{row.status || "idea"}</span>
-          {row.content_type && <span className="chip">{row.content_type}</span>}
-          {extract.duration > 0 && <span className="chip mono">{ts(extract.duration)}</span>}
-        </div>
-        <h1>{heading}</h1>
+        <PageHeader
+          duongDan={
+            <div>
+              <div className="eyebrow">
+                <Link href="/wiki/marketing/du-lieu/video-ideas" style={{ color: "inherit" }}>Video Ideas</Link> · idea #{row.idea_no ?? "—"}
+              </div>
+              <div className="meta-row">
+                <span className="chip mono">Idea #{row.idea_no ?? "—"}</span>
+                <span className="tag">{platformLabel(row.source_platform)}</span>
+                <span className="pill-status">{row.status || "idea"}</span>
+                {row.content_type && <span className="chip">{row.content_type}</span>}
+                {extract.duration > 0 && <span className="chip mono">{ts(extract.duration)}</span>}
+              </div>
+            </div>
+          }
+          tieuDe={<>{heading}</>} />
         <p>
           SP phù hợp: {row.gwt_product_fit?.replace(/,/g, ", ") || "—"}
           {row.source_url && (
@@ -125,21 +132,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div className="fl">Ghi nhận</div>
             <div className="fv" style={{ fontSize: ".8rem", color: "var(--ink-3)" }}>
               {row.assigned_to && row.assigned_to !== "None" ? `Giao cho ${row.assigned_to} · ` : ""}
-              {row.created_at ? new Date(row.created_at).toLocaleDateString("vi-VN") : ""}
+              {hienNgay(row.created_at, undefined, { rong: "" })}
             </div>
           </div>
         </div>
       </div>
 
       <div className="page-head" style={{ marginTop: 30 }}>
-        <h1 style={{ fontSize: "1.2rem" }}>
+        <h2 style={{ fontSize: "1.2rem" }}>
           Transcript video nguồn
           {hasCues && (
             <span className="chip mono" style={{ marginLeft: 10, verticalAlign: "middle" }}>
               {extract.counts.v} lời thoại · {extract.counts.t} chữ trên hình
             </span>
           )}
-        </h1>
+        </h2>
         {hasCues && (
           <p style={{ fontSize: ".86rem" }}>
             <span className="chip mono">V</span> lời thoại (STT) · <span className="chip mono">T</span> chữ on-screen.
@@ -165,8 +172,7 @@ function ConfigLoi({ error }: { error: unknown }) {
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Video Ideas</div>
-        <h1>Không mở được ý tưởng này</h1>
+        <PageHeader duongDan={<div className="eyebrow">Video Ideas</div>} tieuDe={<>Không mở được ý tưởng này</>} />
       </div>
       <DataError error={error} />
     </section>

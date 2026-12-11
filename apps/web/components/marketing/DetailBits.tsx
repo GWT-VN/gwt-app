@@ -21,7 +21,7 @@ export function Field({
 
 export function Chips({ items, hash = false }: { items: (string | null)[] | null; hash?: boolean }) {
   const list = (items ?? []).filter((x): x is string => Boolean(x));
-  if (!list.length) return <span style={{ color: "var(--ink-3)" }}>—</span>;
+  if (!list.length) return <span style={{ color: "var(--ink-3)" }}>Chưa có</span>;
   return (
     <div className="chips-wrap">
       {list.map((s, i) =>

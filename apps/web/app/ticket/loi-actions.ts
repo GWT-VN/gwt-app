@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import * as XLSX from 'xlsx'
-import { dataClient } from '@/lib/nen-tang/db'
+import { dataClient, mdClient } from '@/lib/nen-tang/db'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { requireStaff, layNhanVien } from '@/lib/nen-tang/phien'
 import { coQuyen, doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { KHONG_DU_QUYEN } from '@/lib/nen-tang/nhan-su-luat'
@@ -11,7 +12,10 @@ import { boDau } from '@/bang/timkiem'
 import { kiemDangSerial } from '@/lib/loi/serial'
 import { serialBoSungChoTicket } from '@/lib/loi/ticketKhongSerial'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
+import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
+import { loiHopVoiMay } from '@/app/ticket/_danh-sach/truong-f'
 import { demDoiTrangThai, docDanhMuc, docGanTicket } from '@/lib/loi/danhMucNhap'
+import { maDeXuat, timTrungTen } from '@/lib/loi/deXuat'
 import type { DongCa, MauSo } from '@/lib/loi/tanSuat'
 import type { DongMay, DongMayInput, KetQuaTraSerial, KhachVaMay, LoiDanhMuc, TrangThaiLoi } from '@/lib/loi/kieu'
 
@@ -25,6 +29,23 @@ type DongDb = Omit<DongMay, 'loi_ten'> & { loi_danh_muc: { ten: string } | null 
 const raDong = (r: DongDb): DongMay => {
   const { loi_danh_muc, ...x } = r
   return { ...x, loi_ten: loi_danh_muc?.ten ?? null }
+}
+// MD (CSKH_NGUON=md): lần lỗi + danh mục ở customer_care — đổi về đúng khuôn DongMay / LoiDanhMuc của app.
+const COT_LAN_MD = 'id, ticket_code, report_no, serial, source_serial, internal_code, issue_code, customer_said, handling, handling_source, status, created_at, issue_codes(name)'
+type LanMdDb = {
+  id: string; ticket_code: string; report_no: number; serial: string | null; source_serial: string | null; internal_code: string | null
+  issue_code: string; customer_said: string | null; handling: string | null; handling_source: DongMay['huong_xu_ly_nguon']
+  status: 'cho_xu_ly' | 'dang_xu_ly' | 'da_xu_ly' | 'khong_loi'; created_at: string; issue_codes: { name: string } | null
+}
+const dongTuLanMd = (r: LanMdDb): DongMay => ({
+  id: r.id, ticket_code: r.ticket_code, thu_tu: r.report_no, serial: r.serial, source_serial: r.source_serial, internal_code: r.internal_code,
+  loi_code: r.issue_code, loi_ten: r.issue_codes?.name ?? null, mo_ta: r.customer_said, huong_xu_ly: r.handling,
+  huong_xu_ly_nguon: r.handling_source,
+  trang_thai: r.status, nguon: 'app', created_at: r.created_at,
+})
+type MaLoiMd = {
+  code: string; group_code: string | null; name: string; aliases: string[] | null; model_patterns: string[] | null; signs: string | null
+  handling: string | null; source: string | null; status: LoiDanhMuc['trang_thai']; approved_by: string | null; approved_at: string | null; sort_order: number | null
 }
 const NGUON_TU_DONG = ['tu_dong', 'backfill']
 const LOI_ID = 'Mã dòng máy không hợp lệ.'
@@ -42,9 +63,25 @@ function lamMoi(code?: string, danhMuc = false) {
 
 // ───────────────────────── Danh mục lỗi ─────────────────────────
 
-export async function danhMucLoi(chiDaDuyet = false): Promise<LoiDanhMuc[]> {
+/**
+ * `chiSt` = đọc ST kể cả khi CSKH_NGUON=md — cho màn GHI danh mục / ghi mã lỗi vào ST (/danh-muc-loi: luuLoi, nhập Sheet;
+ * /tao-ticket: ticket_may ST) để đọc đúng nguồn mình ghi. Màn chỉ hiển thị dữ liệu MD (chi tiết, danh sách) để mặc định.
+ */
+export async function danhMucLoi(chiDaDuyet = false, chiSt = false): Promise<LoiDanhMuc[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
+  if (cskhNguon() === 'md' && chiSt !== true) {
+    // MD: customer_care.issue_codes (FK của issue_reports.issue_code) đổi sang khuôn LoiDanhMuc. Chỉ đọc —
+    // ponytail: sửa / đề xuất / duyệt danh mục vẫn ghi ST tới đợt 2.
+    let m = mdClient().schema('customer_care').from('issue_codes').select('*').order('sort_order').order('code')
+    if (chiDaDuyet) m = m.eq('status', 'da_duyet')
+    const { data, error } = await m
+    if (error) throw new Error(thongBaoLoiDb(error, 'danhMucLoi'))
+    return ((data ?? []) as MaLoiMd[]).map((r) => ({
+      code: r.code, nhom: r.group_code, ten: r.name, aliases: r.aliases ?? [], ma_may: r.model_patterns ?? [], dau_hieu: r.signs,
+      huong_xu_ly: r.handling, nguon: r.source, trang_thai: r.status, duyet_boi: r.approved_by, duyet_luc: r.approved_at, thu_tu: r.sort_order ?? 0,
+    }))
+  }
   let q = dataClient().from('loi_danh_muc').select('*').order('thu_tu').order('code')
   if (chiDaDuyet) q = q.eq('trang_thai', 'da_duyet')
   const { data, error } = await q
@@ -74,6 +111,32 @@ export async function luuLoi(input: Omit<LoiDanhMuc, 'duyet_boi' | 'duyet_luc'>)
   await ghiAudit('luu_loi_danh_muc', `loi:${row.code}`, { trang_thai: row.trang_thai })
   lamMoi(undefined, true)
   return { ok: true }
+}
+
+/**
+ * CSKH đề xuất lỗi mới từ ô Lỗi của ticket (CEO 27/11, phương án A): vào danh mục ở trạng thái CHỜ DUYỆT, áp cho đúng mã
+ * máy; QUANLY duyệt / gộp / ngừng ở /danh-muc-loi. Tên trùng (bỏ dấu, lỗi chưa ngừng) → trả lỗi có sẵn, không tạo thêm.
+ * Quyền: người sửa được ticket (`cs.ticket.tao_sua`) — KHÔNG cần quyền cấu hình danh mục.
+ */
+export async function deXuatLoi(ten: string, internalCode: string | null): Promise<KQ<{ code: string; ten: string; moi: boolean }>> {
+  await requireStaff()
+  await doQuyen('cs.ticket.tao_sua')
+  const t = typeof ten === 'string' ? ten.trim().replace(/\s+/g, ' ') : ''
+  if (t.length < 3 || t.length > GIOI_HAN.ten) return { ok: false, error: `Tên lỗi 3–${GIOI_HAN.ten} ký tự.` }
+  const may = typeof internalCode === 'string' && internalCode.trim() ? internalCode.trim() : null
+  const db = dataClient()
+  const { data, error } = await db.from('loi_danh_muc').select('code, ten, trang_thai')
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'deXuatLoi') }
+  const ds = (data ?? []) as { code: string; ten: string; trang_thai: string }[]
+  const trung = timTrungTen(t, ds)
+  if (trung) return { ok: true, code: trung.code, ten: trung.ten, moi: false }
+  const sach = lamSachLoi({ code: maDeXuat(t, ds.map((d) => d.code)), ten: t, trang_thai: 'cho_duyet', ma_may: may ? [may] : [], nguon: 'cs_de_xuat' })
+  if (!sach.ok) return sach
+  const { error: e2 } = await db.from('loi_danh_muc').insert({ ...sach.row, duyet_boi: null, duyet_luc: null })
+  if (e2) return { ok: false, error: thongBaoLoiDb(e2, 'deXuatLoi') }
+  await ghiAudit('de_xuat_loi', `loi:${sach.row.code}`, { ten: t, ma_may: sach.row.ma_may })
+  lamMoi(undefined, true)
+  return { ok: true, code: sach.row.code, ten: t, moi: true }
 }
 
 export async function datTrangThaiLoi(code: string, trang_thai: TrangThaiLoi): Promise<KQ> {
@@ -191,7 +254,13 @@ export async function phanLoaiLai(chayThu: boolean): Promise<{ ok: true; baoCao:
 // ───────────────────────── Dòng máy ─────────────────────────
 
 export async function dongMayCuaTicket(code: string): Promise<DongMay[]> {
-  return (await dongMayTheoTickets([code]))[code] ?? []
+  const ds = (await dongMayTheoTickets([code]))[code] ?? []
+  if (cskhNguon() !== 'md') return ds
+  // MD: mỗi LẦN là một dòng → trang chi tiết gom MỘT dòng mỗi máy (serial), giữ thứ tự máy xuất hiện, lấy lần mới nhất
+  // của máy đó (trạng thái / lỗi hiện tại). Dòng "chưa rõ máy" gom một.
+  const theoMay = new Map<string | null, DongMay>()
+  for (const d of ds) theoMay.set(d.serial ?? d.source_serial ?? null, d)
+  return [...theoMay.values()]
 }
 
 export async function dongMayTheoTickets(codes: string[]): Promise<Record<string, DongMay[]>> {
@@ -200,6 +269,15 @@ export async function dongMayTheoTickets(codes: string[]): Promise<Record<string
   if (!Array.isArray(codes) || codes.length > GIOI_HAN.soMaTicket) throw new Error('Quá nhiều ticket trong một lần tra.')
   const ds = codes.filter(maTicketHopLe)
   if (!ds.length) return {}
+  if (cskhNguon() === 'md') {
+    // MD: mỗi lần lỗi (customer_care.issue_reports) = một dòng máy, cùng khuôn DongMay (thu_tu = report_no).
+    const { data, error } = await mdClient().schema('customer_care').from('issue_reports').select(COT_LAN_MD)
+      .in('ticket_code', ds).order('ticket_code').order('report_no')
+    if (error) throw new Error(thongBaoLoiDb(error, 'dongMayTheoTickets'))
+    const ra: Record<string, DongMay[]> = {}
+    for (const r of (data ?? []) as unknown as LanMdDb[]) (ra[r.ticket_code] ??= []).push(dongTuLanMd(r))
+    return ra
+  }
   const { data, error } = await dataClient().from('ticket_may').select(COT_DONG)
     .in('ticket_code', ds).order('ticket_code').order('thu_tu')
   if (error) throw new Error(thongBaoLoiDb(error, 'dongMayTheoTickets'))
@@ -221,6 +299,7 @@ export async function ticketCodesTheoLoi(loiCode: string): Promise<string[]> {
 export async function themDongMay(code: string, input: DongMayInput): Promise<KQ<{ id: string }>> {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
+  if (cskhNguon() === 'md') return { ok: false, error: DONG_MAY_CHI_XEM_MD }
   if (!maTicketHopLe(code)) return { ok: false, error: 'Mã ticket không hợp lệ.' }
   const d = input ?? {}
   if (d.loi_code != null && !MA_LOI.test(chuanMaLoi(d.loi_code))) return { ok: false, error: KHONG_DUNG_DUOC }
@@ -238,6 +317,7 @@ export async function themDongMay(code: string, input: DongMayInput): Promise<KQ
 export async function suaDongMay(id: string, patch: DongMayInput & { huong_xu_ly?: string }): Promise<KQ> {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
+  if (cskhNguon() === 'md') return { ok: false, error: DONG_MAY_CHI_XEM_MD }
   if (!laUuid(id)) return { ok: false, error: LOI_ID }
   const p = patch ?? {}
   if (p.mo_ta != null && (typeof p.mo_ta !== 'string' || p.mo_ta.length > GIOI_HAN.text)) return { ok: false, error: 'Mô tả quá dài.' }
@@ -284,9 +364,93 @@ export async function suaDongMay(id: string, patch: DongMayInput & { huong_xu_ly
   return { ok: true }
 }
 
+/** Bảng chưa có trên DB này (DB local thiếu `ticket_may`…) — PostgREST PGRST205 / Postgres 42P01. */
+const thieuBang = (e: { code?: string } | null) => e?.code === 'PGRST205' || e?.code === '42P01'
+
+export type MayKhach = {
+  serial: string; internal_code: string | null; product_name: string | null; customer_id: string
+  warranty_activated: boolean | null; warranty_full_end: string | null
+}
+
+/**
+ * Máy đã lắp của nhiều khách (pop chọn ô Máy ở danh sách ticket F) — MỘT truy vấn cho cả trang.
+ * ponytail: luôn đọc ST kể cả CSKH_NGUON=md — danh sách này đi cùng thao tác ghi đổi máy (doiMayTicket ghi ST); khách
+ * chỉ có ở MD → không có máy để chọn (ô Máy chỉ đọc). Chuyển sang cskhDb cùng lúc chuyển ghi ở đợt 2.
+ */
+export async function mayCuaCacKhach(ids: string[]): Promise<Record<string, MayKhach[]>> {
+  await requireStaff()
+  await doQuyen('cs.ticket.xem')
+  if (!Array.isArray(ids) || ids.length > GIOI_HAN.soMaTicket) throw new Error('Quá nhiều khách trong một lần tra.')
+  const ds = [...new Set(ids.filter(laUuid))]
+  if (!ds.length) return {}
+  const { data, error } = await dataClient().from('v_installed_base')
+    .select('serial, internal_code, product_name, customer_id, warranty_activated, warranty_full_end')
+    .in('customer_id', ds).order('install_date', { ascending: false, nullsFirst: false })
+  if (error) throw new Error(thongBaoLoiDb(error, 'mayCuaCacKhach'))
+  const ra: Record<string, MayKhach[]> = {}
+  for (const m of (data ?? []) as MayKhach[]) (ra[m.customer_id] ??= []).push(m)
+  return ra
+}
+
+/**
+ * Đổi máy của ticket (ô Máy danh sách F — CEO 26/11 "Cho sửa Máy"). Máy phải thuộc đúng khách của ticket. Ghi serial
+ * của ticket (cột v_tickets đọc ra tên máy / bảo hành) + dòng máy đầu (`ticket_may`, không có dòng thì không tạo). Lỗi
+ * hiện tại của dòng không dùng được cho máy mới (`loi_danh_muc.ma_may`, như DB) → về CHUA_PHAN_LOAI cùng lần ghi.
+ * Dòng máy ghi lỗi → trả serial ticket về cũ. DB chưa có bảng `ticket_may` → chỉ đổi ticket.
+ * ponytail: hai lệnh update (không giao dịch); cần nguyên tử tuyệt đối thì gộp vào một RPC.
+ */
+export async function doiMayTicket(code: string, serial: string): Promise<KQ<{ loiVeChuaPhanLoai: boolean }>> {
+  await requireStaff()
+  await doQuyen('cs.ticket.tao_sua')
+  // md: danh sách đọc máy từ MD, hàm này ghi ST → chặn tới đợt 2 (ghi máy/ticket sang MD).
+  if (cskhNguon() === 'md') return { ok: false, error: DONG_MAY_CHI_XEM_MD }
+  if (!maTicketHopLe(code)) return { ok: false, error: 'Mã ticket không hợp lệ.' }
+  const sr = typeof serial === 'string' ? serial.trim() : ''
+  if (!sr || sr.length > GIOI_HAN.serialRaw) return { ok: false, error: 'Serial không hợp lệ.' }
+  const db = dataClient()
+  const { data: t, error: e0 } = await db.from('v_tickets').select('customer_id, serial, source_serial').eq('ticket_code', code).maybeSingle()
+  if (e0) return { ok: false, error: thongBaoLoiDb(e0, 'doiMayTicket.ticket') }
+  if (!t) return { ok: false, error: 'Không thấy ticket.' }
+  const tk = t as { customer_id: string | null; serial: string | null; source_serial: string | null }
+  if (!tk.customer_id) return { ok: false, error: 'Ticket chưa gắn khách — gắn khách trước.' }
+  const { data: m, error: e1 } = await db.from('installed_base').select('serial, internal_code, customer_id').eq('serial', sr).maybeSingle()
+  if (e1) return { ok: false, error: thongBaoLoiDb(e1, 'doiMayTicket.may') }
+  const may = m as { serial: string; internal_code: string | null; customer_id: string | null } | null
+  if (!may || may.customer_id !== tk.customer_id) return { ok: false, error: 'Máy này không thuộc khách của ticket.' }
+  if (sr === tk.serial) return { ok: true, loiVeChuaPhanLoai: false }
+
+  const { error: e2 } = await db.from('tickets').update({ serial: sr, source_serial: sr }).eq('ticket_code', code)
+  if (e2) return { ok: false, error: thongBaoLoiDb(e2, 'doiMayTicket.capNhat') }
+  const traVe = async (loi: string) => {
+    await db.from('tickets').update({ serial: tk.serial, source_serial: tk.source_serial }).eq('ticket_code', code)
+    return { ok: false as const, error: loi }
+  }
+
+  let loiVeChuaPhanLoai = false
+  const { data: d, error: e3 } = await db.from('ticket_may').select('id, loi_code').eq('ticket_code', code).order('thu_tu').limit(1).maybeSingle()
+  if (e3 && !thieuBang(e3)) return traVe(thongBaoLoiDb(e3, 'doiMayTicket.dong'))
+  const dong = e3 ? null : (d as { id: string; loi_code: string } | null)
+  if (dong) {
+    const up: Record<string, unknown> = { serial: sr, source_serial: sr, internal_code: may.internal_code, cs_sua: true }
+    if (dong.loi_code !== CHUA_PHAN_LOAI) {
+      const { data: l } = await db.from('loi_danh_muc').select('code, ma_may').eq('code', dong.loi_code).maybeSingle()
+      if (!loiHopVoiMay((l as { code: string; ma_may: string[] } | null) ?? { code: dong.loi_code }, may.internal_code)) {
+        up.loi_code = CHUA_PHAN_LOAI
+        loiVeChuaPhanLoai = true
+      }
+    }
+    const { error: e4 } = await db.from('ticket_may').update(up).eq('id', dong.id)
+    if (e4) return traVe(thongBaoLoiDb(e4, 'doiMayTicket.capNhatDong'))
+  }
+  await ghiAudit('doi_may_ticket', `ticket:${code}`, { serial_cu: tk.serial, serial_moi: sr, loi_ve_chua_phan_loai: loiVeChuaPhanLoai })
+  lamMoi(code)
+  return { ok: true, loiVeChuaPhanLoai }
+}
+
 export async function xoaDongMay(id: string): Promise<KQ> {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
+  if (cskhNguon() === 'md') return { ok: false, error: DONG_MAY_CHI_XEM_MD }
   if (!laUuid(id)) return { ok: false, error: LOI_ID }
   const nv = await layNhanVien()
   // RPC khoá hàng ticket, đếm dòng, xoá và ghi audit trong một giao dịch.
@@ -301,6 +465,7 @@ export async function xoaDongMay(id: string): Promise<KQ> {
 export async function xacNhanHuongXuLy(id: string, noiDung: string, tuDanhMuc: boolean): Promise<KQ> {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
+  if (cskhNguon() === 'md') return { ok: false, error: DONG_MAY_CHI_XEM_MD }
   if (!laUuid(id)) return { ok: false, error: LOI_ID }
   const nd = typeof noiDung === 'string' ? noiDung.trim() : ''
   if (!nd) return { ok: false, error: 'Hướng xử lý không được trống.' }

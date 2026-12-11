@@ -261,8 +261,11 @@ export function useDaChon() {
   }
 }
 
-/** `<th>` ô chọn tất cả TRÊN TRANG. Đặt làm cột ĐẦU TIÊN của `<tr>` trong `<thead>`. */
-export function OChonTatCa({ nhan = 'dòng' }: { nhan?: string }) {
+/**
+ * `<th>` ô chọn tất cả TRÊN TRANG. Đặt làm cột ĐẦU TIÊN của `<tr>` trong `<thead>`. `o` = đầu cột KHÔNG phải `<tr>`
+ * (đầu cột lưới ListView) → `<span>` như `OChonO`.
+ */
+export function OChonTatCa({ nhan = 'dòng', o }: { nhan?: string; o?: boolean }) {
   const c = useBoiCanh('OChonTatCa')
   const gd = useGiaoDien()
   const { ganOTatCa } = useRefChon()
@@ -278,8 +281,9 @@ export function OChonTatCa({ nhan = 'dòng' }: { nhan?: string }) {
 
   if (!c.bat) return null
 
+  const The = o ? 'span' : 'th'
   return (
-    <th className={gd.chon_oTh}>
+    <The className={o ? gd.chon_oO : gd.chon_oTh}>
       <input
         ref={(el) => {
           ref.current = el
@@ -293,7 +297,7 @@ export function OChonTatCa({ nhan = 'dòng' }: { nhan?: string }) {
         title={`Chọn ${tongTrang} ${nhan} trên trang này`}
         className={gd.chon_checkbox}
       />
-    </th>
+    </The>
   )
 }
 

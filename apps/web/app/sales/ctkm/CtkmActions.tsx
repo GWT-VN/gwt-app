@@ -1,8 +1,15 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { DotsThree } from '@phosphor-icons/react/ssr'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { thongBao } from '@/components/ui/sonner'
 import { banHanh, ketThucSom, nhanBan, xoaNhap } from './actions'
 
 /** Tháng kế tiếp so với hôm nay, dạng YYYY-MM. Tính theo giờ máy, không dùng UTC. */
@@ -12,6 +19,10 @@ function thangSau(): string {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`
 }
 
+/**
+ * Thao tác một chương trình — menu "…" ở ô cuối dòng bảng (khuôn Ticket F). Cùng các việc như thanh nút cũ dưới thẻ:
+ * Sửa/Xem chi tiết · Nhân bản sang tháng sau · Ban hành (người duyệt) · Kết thúc sớm (người duyệt) · Xoá nháp.
+ */
 export function CtkmActions({
   id,
   ten,
@@ -26,88 +37,84 @@ export function CtkmActions({
   const router = useRouter()
   const [dangChay, batDau] = useTransition()
   const [loi, setLoi] = useState<string | null>(null)
+  const [moXoa, setMoXoa] = useState(false)
 
-  function chay(fn: () => Promise<{ ok: boolean; error?: string }>) {
-    setLoi(null)
+  function chay(fn: () => Promise<{ ok: boolean; error?: string }>, xong: string) {
     batDau(async () => {
       const r = await fn()
-      if (!r.ok) setLoi(r.error ?? 'Không thực hiện được.')
-      else router.refresh()
+      if (!r.ok) thongBao.loi(r.error ?? 'Không thực hiện được.')
+      else {
+        thongBao.xong(xong)
+        router.refresh()
+      }
     })
   }
 
-  const nut = 'rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 disabled:opacity-50'
+  async function xoaBanNhap() {
+    setLoi(null)
+    const r = await xoaNhap(id)
+    if (!r.ok) {
+      const tb = r.error ?? 'Không thực hiện được.'
+      setLoi(tb)
+      throw new Error(tb)
+    }
+    router.refresh()
+  }
+
+  const nhap = trangThai === 'nhap'
+  if (!quyen.soan && !(quyen.duyet && (nhap || trangThai === 'ban_hanh'))) return null
 
   return (
-    <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-2.5">
-      {loi && <p className="mb-2 rounded bg-rose-50 px-2 py-1 text-xs text-rose-700">{loi}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {quyen.soan && (
-          <Link href={`/sales/ctkm/${id}`} className={nut}>
-            {trangThai === 'nhap' ? 'Sửa' : 'Xem chi tiết'}
-          </Link>
-        )}
-
-        {quyen.soan && (
-          <button
-            type="button"
-            disabled={dangChay}
-            className={nut}
-            onClick={() => chay(() => nhanBan(id, thangSau()))}
-            title={`Chép "${ten}" thành bản nháp cho tháng sau`}
-          >
-            ⧉ Nhân bản sang tháng sau
-          </button>
-        )}
-
-        <span className="flex-1" />
-
-        {trangThai === 'nhap' &&
-          (quyen.duyet ? (
-            <button
-              type="button"
-              disabled={dangChay}
-              className="rounded-md bg-[#0e8c9a] px-3 py-1 text-xs font-semibold text-white hover:bg-[#0a6771] disabled:opacity-50"
-              onClick={() => chay(() => banHanh(id))}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`Thao tác chương trình ${ten}`} disabled={dangChay}>
+            <DotsThree aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {quyen.soan && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link href={`/sales/ctkm/${id}`}>{nhap ? 'Sửa' : 'Xem chi tiết'}</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => chay(() => nhanBan(id, thangSau()), `Đã chép “${ten}” thành bản nháp tháng sau`)}>
+                Nhân bản sang tháng sau
+              </DropdownMenuItem>
+            </>
+          )}
+          {nhap && quyen.duyet && (
+            <DropdownMenuItem onSelect={() => chay(() => banHanh(id), `Đã ban hành “${ten}”`)}>Ban hành</DropdownMenuItem>
+          )}
+          {trangThai === 'ban_hanh' && quyen.duyet && (
+            <DropdownMenuItem
+              title="Dừng từ hôm nay. Không xoá — đơn cũ vẫn tra lại được."
+              onSelect={() => chay(() => ketThucSom(id), `Đã kết thúc “${ten}”`)}
             >
-              ✓ Ban hành
-            </button>
-          ) : (
-            // Không có quyền duyệt thì nói rõ VÌ SAO không thấy nút, thay vì để trống.
-            <span className="text-xs text-slate-500" title="Chỉ người có quyền duyệt mới ban hành được">
-              Chờ duyệt
-            </span>
-          ))}
-
-        {/* Xoá HẲN — chỉ bản nháp. Bản đã ban hành dùng "Kết thúc sớm": đơn cũ cần giữ
-            dấu vết vì sao được giá đó. */}
-        {trangThai === 'nhap' && quyen.soan && (
-          <button
-            type="button"
-            disabled={dangChay}
-            className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
-            onClick={() => {
-              if (confirm(`Xoá hẳn bản nháp "${ten}"?\n\nKênh, sản phẩm và quà của chương trình cũng mất theo. Không khôi phục được.`))
-                chay(() => xoaNhap(id))
-            }}
-            title="Xoá hẳn bản nháp này"
-          >
-            🗑 Xoá nháp
-          </button>
-        )}
-
-        {trangThai === 'ban_hanh' && quyen.duyet && (
-          <button
-            type="button"
-            disabled={dangChay}
-            className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-rose-300 hover:text-rose-700 disabled:opacity-50"
-            onClick={() => chay(() => ketThucSom(id))}
-            title="Dừng từ hôm nay. Không xoá — đơn cũ vẫn tra lại được."
-          >
-            Kết thúc sớm
-          </button>
-        )}
-      </div>
-    </div>
+              Kết thúc sớm
+            </DropdownMenuItem>
+          )}
+          {nhap && quyen.soan && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => { setLoi(null); setMoXoa(true) }}>
+                Xoá nháp
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog
+        open={moXoa}
+        onOpenChange={setMoXoa}
+        color="danger"
+        pha
+        tieuDe={`Xoá hẳn bản nháp "${ten}"?`}
+        moTa="Kênh, sản phẩm và quà của chương trình cũng mất theo. Không khôi phục được."
+        nutXacNhan="Xoá nháp"
+        loi={loi}
+        onXacNhan={xoaBanNhap}
+      />
+    </>
   )
 }

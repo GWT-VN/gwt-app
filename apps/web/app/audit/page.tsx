@@ -1,6 +1,16 @@
-import { chanNeuThieuQuyen } from '@/lib/nen-tang/kiem-quyen'
-import Link from 'next/link'
-import { auditLog } from '@/app/actions'
+import { Badge } from '@/components/ui/badge'
+import { Suspense } from 'react'
+import { ManV2 } from '@/components/khung/ManV2'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
+import type { CotBang } from '@/components/ui/use-cot-bang'
+import { BangDungSan } from '@/components/BangDungSan'
+import { chanNeuThieuQuyen, hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { listNhatKyThaoTac, listTabView } from '@/app/actions'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { KET_QUA_AUDIT, TAB_AUDIT, TRUONG_AUDIT } from './truong-audit'
 
 const NHAN_BANG: Record<string, string> = {
   cs_customers: 'khách', customer_contacts: 'SĐT phụ',
@@ -23,76 +33,74 @@ function nhanHanhDong(hd: string): string {
   return hd
 }
 
-function khiNao(iso: string) {
-  return new Date(iso).toLocaleString('vi-VN', { hour12: false })
-}
 function chiTiet(o: Record<string, unknown> | null): string {
-  if (!o) return '—'
-  return Object.entries(o).map(([k, v]) => `${k}=${v ?? '—'}`).join(' · ')
+  if (!o) return '' // ô trống không "—" (luật bảng Ticket/KH)
+  // Giá trị null trong chi tiết (vd xoá một trường) ghi rõ "trống" — không "—" (luật ô bảng Ticket/KH).
+  return Object.entries(o).map(([k, v]) => `${k}=${v ?? 'trống'}`).join(' · ')
 }
 
-export default async function AuditPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ n?: string }>
-}) {
+const COT: CotBang[] = [
+  // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Hành động (bản ghi nhật ký); Lúc thành cột phụ (chữ phụ).
+  { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 240 },
+  // ⇅ Lúc · Người · Đối tượng — sắp ở DB (listNhatKyThaoTac, whitelist SAP_AUDIT). Hành động không sắp: mã thô ≠ nhãn.
+  { id: 'luc', ten: 'Lúc', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
+  { id: 'actor', ten: 'Người', kieu: 'sap', rongToiDa: 240, nghia: { tang: 'Người từ A đến Z', giam: 'Người từ Z đến A' } },
+  { id: 'doi_tuong', ten: 'Đối tượng', kieu: 'sap', rongToiDa: 280, nghia: { tang: 'Đối tượng từ A đến Z', giam: 'Đối tượng từ Z đến A' } },
+  { id: 'chi_tiet', ten: 'Chi tiết', kieu: 'thuong', rongToiDa: 420 },
+  { id: 'ket_qua', ten: 'Kết quả', kieu: 'thuong' },
+]
+
+// Nhật ký thao tác — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md).
+export default async function AuditPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await chanNeuThieuQuyen('he_thong.nhat_ky', 'ADMIN')
-  const { n } = await searchParams
-  const soDong = Math.min(5000, Math.max(100, Number(n) || 300))
-  const rows = await auditLog(soDong)
-  const conNua = rows.length === soDong
+  const sp = await searchParams
+  const trang = Math.max(1, Number(sp.trang) || 1)
+  const loc = Object.fromEntries(TRUONG_AUDIT.map((x) => [x.id, sp[x.id]]))
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen] = await Promise.all([
+    listNhatKyThaoTac(sp.q ?? '', { trang, loc, cot: sp.cot, chieu: sp.chieu }),
+    listTabView('audit_tab'),
+    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+  ])
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
-        <header className="flex items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold text-slate-900">Nhật ký thao tác</h1>
-        </header>
-
-        <p className="text-sm bg-sky-50 text-sky-900 rounded-lg px-3 py-2">
-          Vết mọi thao tác nhạy cảm: duyệt/kích hoạt/sửa/xoá + chi tiết. Đang hiện {rows.length} dòng gần nhất.
-        </p>
-
-        {rows.length === 0 ? (
-          <p className="text-sm text-slate-400">Chưa có thao tác nào được ghi.</p>
-        ) : (
-          <div className="bg-white rounded-xl border overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="text-left px-3 py-3 font-medium whitespace-nowrap">Lúc</th>
-                  <th className="text-left px-3 py-3 font-medium">Người</th>
-                  <th className="text-left px-3 py-3 font-medium">Hành động</th>
-                  <th className="text-left px-3 py-3 font-medium">Đối tượng</th>
-                  <th className="text-left px-3 py-3 font-medium">Chi tiết</th>
-                  <th className="text-left px-3 py-3 font-medium">Kết quả</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50 align-top">
-                    <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{khiNao(r.luc)}</td>
-                    <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{r.actor ?? '—'}</td>
-                    <td className="px-3 py-2 text-slate-900 whitespace-nowrap">{nhanHanhDong(r.hanh_dong)}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-500 break-all">{r.doi_tuong ?? '—'}</td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-slate-500 break-all max-w-md">{chiTiet(r.chi_tiet)}</td>
-                    <td className="px-3 py-2">
-                      <span className={r.ket_qua === 'ok' ? 'text-emerald-700' : 'text-red-600'}>{r.ket_qua}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {conNua && (
-          <Link href={`/audit?n=${soDong + 300}`}
-            className="inline-block rounded-lg border px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
-            Xem thêm 300 dòng
-          </Link>
-        )}
-      </div>
-    </main>
+    <ManV2>
+      <TrangDuLieu>
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
+          <Suspense>
+            <BangDungSan
+              tieuDe="Nhật ký thao tác"
+              nhan="thao tác"
+              bang="audit_tab"
+              tabCoDinh={TAB_AUDIT}
+              tabRieng={tabRieng}
+              quyenTabChung={quyen.viewChung}
+              viDuTen="VD: Xoá khách tuần này"
+              khu="Hệ thống"
+              timKiem="Người, hành động, đối tượng…"
+              truong={TRUONG_AUDIT.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.kieu === 'chon' ? KET_QUA_AUDIT : undefined }))}
+              locCot={{ ket_qua: 'kq' }}
+              cot={COT}
+              dienThoai={{ tren: 'hanh_dong', duoi: 'actor', duoiPhai: 'luc' }}
+              tong={tong}
+              trang={trang}
+              soTrang={soTrang}
+              sapXep={sapXep}
+              dong={rows.map((r) => ({
+                khoa: String(r.id),
+                o: {
+                  luc: <span className="text-muted-foreground">{hienNgay(r.luc, 'gio')}</span>,
+                  actor: r.actor ?? null,
+                  hanh_dong: nhanHanhDong(r.hanh_dong),
+                  doi_tuong: <span className="font-mono text-xs text-muted-foreground">{r.doi_tuong}</span>,
+                  chi_tiet: <span className="font-mono text-xs text-muted-foreground" title={chiTiet(r.chi_tiet)}>{chiTiet(r.chi_tiet)}</span>,
+                  ket_qua: <Badge variant="soft" color={r.ket_qua === 'ok' ? 'success' : 'danger'}>{r.ket_qua}</Badge>,
+                },
+              }))}
+              ghiChu={<p className="text-sm text-muted-foreground">Vết mọi thao tác nhạy cảm: duyệt / kích hoạt / sửa / xoá + chi tiết, mới nhất trước.</p>}
+            />
+          </Suspense>
+        </CauHinhBangDs>
+      </TrangDuLieu>
+    </ManV2>
   )
 }

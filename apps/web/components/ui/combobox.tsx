@@ -3,15 +3,15 @@
 // C có chủ đích (R21, docs/rework/2026-11-21-chep-shadcn-ke-hoach.md): Combobox của shadcn new-york-v4 dựng trên
 // `@base-ui/react` (16 export) — DS chưa cài thư viện đó, giữ bản ghép kiểu shadcn cũ: Popover + Command (cmdk). Hỏi lại CEO
 // khi màn nghiệp vụ cần chip chọn nhiều.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { CaretUpDown, Check, MagnifyingGlass, X } from '@phosphor-icons/react/ssr'
+import { useRef, useState, type ReactNode } from 'react'
+import { CaretUpDown, Check, MagnifyingGlass, Plus, X } from '@phosphor-icons/react/ssr'
 import type { MucChon } from '@/bang/OChonGoiY'
-import { locMucChon } from '@/bang/timkiem'
+import { boDau, locMucChon } from '@/bang/timkiem'
 import { TOI_THIEU_KY_TU, useTimXa } from '@/bang/useTimXa'
 import { cn } from '@/lib/utils'
-import { Command, CommandInput, CommandItem, CommandList } from './command'
+import { Command, CommandInput, CommandItem, CommandList, useGanMucSang } from './command'
 import * as cs from './command-styles'
-import { menuCheck, menuContent } from './menu-styles'
+import { menuCheck, menuContent, menuItem, menuSeparator } from './menu-styles'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { nutXoaTrongO, selectTrigger, selectValue } from './control-styles'
 import { Spinner } from './spinner'
@@ -165,9 +165,17 @@ export function ComboboxPanel({
   defaultSearch = '',
   tinh = false,
   className,
+  onTaoMoi,
+  loaiTao = 'mục',
 }: {
   value: string | null
   onSelect(m: MucChon): void
+  /**
+   * Có → chân pop "＋ Thêm <loaiTao> "<chữ gõ>"" khi đã gõ mà không mục nào TRÙNG tên (bỏ dấu); không mục nào khớp thì Enter
+   * cũng thêm. Như chân "Tạo … mới" của RecordPicker (thêm 27/11 cho ô Lỗi ticket — lỗi mới vào danh mục chờ duyệt).
+   */
+  onTaoMoi?: (q: string) => void
+  loaiTao?: string
   options?: MucChon[]
   tim?: (q: string) => Promise<MucChon[]>
   searchPlaceholder?: string
@@ -199,17 +207,7 @@ export function ComboboxPanel({
   const tu = q.trim()
   const sangThat = ds.some((m) => m.gt === sang) ? sang : (ds[0]?.gt ?? '')
 
-  // cmdk 1.1.1 chỉ tính aria-activedescendant khi mục sáng đổi bằng phím ↑/↓; mục sáng đặt từ ngoài (mở pop, danh sách
-  // đổi) thì để trống → trình đọc màn hình không đọc mục sáng. Gắn lại từ `data-value` của mục (cmdk tự gắn lúc mount).
-  useLayoutEffect(() => {
-    const goc = gocRef.current
-    if (!goc) return
-    const id = [...goc.querySelectorAll('[cmdk-item]')].find((el) => el.getAttribute('data-value') === sangThat)?.id
-    for (const el of goc.querySelectorAll('[cmdk-input], [cmdk-list]')) {
-      if (id) el.setAttribute('aria-activedescendant', id)
-      else el.removeAttribute('aria-activedescendant')
-    }
-  })
+  useGanMucSang(gocRef, sangThat)
 
   let ghiChu: ReactNode
   if (!options && xa.loi) ghiChu = <span className="text-(--color-text-danger)">{xa.loi}</span>
@@ -222,15 +220,26 @@ export function ComboboxPanel({
     ghiChu = tong >= max ? `${ds.length} kết quả đầu — gõ thêm để thu hẹp` : `${tong} kết quả`
   else ghiChu = tong > ds.length ? `Đang hiện ${ds.length} / ${tong} mục — gõ thêm để thu hẹp` : `${tong} mục`
 
-  // Phần Command mặc định đã là `.ui-menu*` (command-styles.ts). Combobox chỉ thêm: gốc là khối thường KHÔNG cắt tràn như
-  // `.ui-menu` của nguồn (hàng tìm tràn mép pop; flex-row trả flex-direction về mặc định cho cổng so khớp khoá mat-tinh),
-  // hàng tìm tràn mép menu (margin −6 −6 6 = --menu-gutter), danh sách không đệm (đệm nằm ở khung pop).
-  const lopGoc = cn('block flex-row overflow-visible', className)
-  const lopHang = '-mx-(--menu-gutter) -mt-(--menu-gutter) mb-(--menu-gutter)'
-  const lopDs = 'p-0'
+  const coTao = !!onTaoMoi && !!tu && !tinh && !ds.some((m) => boDau(m.nhan).toLowerCase() === boDau(tu).toLowerCase())
+  const chanTao = coTao && (
+    <>
+      <div data-slot="combobox-tao-sep" className={menuSeparator} />
+      {/* Nút thường ngoài danh sách cmdk (Tab tới được) — như chân RecordPicker. */}
+      <button type="button" data-slot="combobox-tao" className={cn(menuItem, 'hover:bg-(--menu-item-bg)')} onClick={() => onTaoMoi(tu)}>
+        <Plus aria-hidden="true" />
+        <span className="min-w-0 truncate">{`Thêm ${loaiTao} "${tu}"`}</span>
+      </button>
+    </>
+  )
+
+  // Phần Command mặc định đã là `.ui-menu*` (command-styles.ts); Combobox chỉ thêm phần "Command trong pop" (`trongPop*`).
+  const lopGoc = cn(cs.trongPopGoc, className)
+  const lopHang = cs.trongPopHangTim
+  const lopDs = cs.trongPopDs
   const noiDung = (m: MucChon) => (
     <>
-      {m.nhan !== m.gt && (
+      {m.icon}
+      {m.nhan !== m.gt && !m.anMa && (
         // `.ui-menu-item .ui-code`: mono 12, muted, rộng tối thiểu 24 (bundle.css gõ 24px); số thẳng cột.
         <span className="min-w-[24px] shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">{m.gt}</span>
       )}
@@ -307,6 +316,10 @@ export function ComboboxPanel({
       onKeyDown={(e) => {
         // cmdk đã bỏ qua phím khi nativeEvent.isComposing / keyCode 229; cờ riêng phủ trình duyệt/bộ gõ không gắn cờ đó.
         if (ghep.current && e.key === 'Enter') e.preventDefault()
+        else if (e.key === 'Enter' && coTao && !ds.length) {
+          e.preventDefault()
+          onTaoMoi(tu)
+        }
       }}
     >
       <CommandInput
@@ -333,6 +346,7 @@ export function ComboboxPanel({
         ))}
       </CommandList>
       {ghiChuO}
+      {chanTao}
     </Command>
   )
 }

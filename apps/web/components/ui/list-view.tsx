@@ -1,8 +1,10 @@
 'use client'
 
-import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Funnel } from '@phosphor-icons/react/ssr'
+import { Fragment, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, SlidersHorizontal } from '@phosphor-icons/react/ssr'
+import { OChonO, OChonTatCa } from '@/bang'
 import { cn } from '@/lib/utils'
+import { KhungLuuDong, viTriLuuDong } from './luu-dong'
 import { Badge, BadgeDot } from './badge'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './context-menu'
 import {
@@ -47,10 +49,19 @@ export type CotDanhSach<T> = {
   tieuDe?: ReactNode
   /** ≤ 860 ẩn cột (Việc tiếp theo, Chủ — xem trong thẻ). */
   anKhiHep?: boolean
-  /** ≤ 480 (2 dòng): chỗ của ô — trên / trên phải / dưới (chữ nhỏ muted) / dưới phải. Bỏ trống = ẩn trên điện thoại. */
+  /** ≤ 480 (2 dòng): chỗ của ô — trên / trên phải / dưới (chữ phụ) / dưới phải. Bỏ trống = ẩn trên điện thoại. */
   dienThoai?: VungDienThoai
+  /**
+   * Cột chính (cùng cờ `chinh` của `useCotBang`): chữ chính 550 14/20, cột khác chữ phụ. Không cột nào khai → cột
+   * `dienThoai: 'tren'` (dòng tên), rồi cột đầu — vd TuSinh: cột 0 là Switch "Bật", tên luật ở cột 1.
+   */
+  chinh?: boolean
   o: (d: T) => ReactNode
 }
+
+/** Id cột chính của ListView: cờ `chinh` → cột dòng tên (`dienThoai: 'tren'`) → cột đầu. */
+export const cotChinhDs = <T,>(cot: CotDanhSach<T>[]) =>
+  (cot.find((c) => c.chinh) ?? cot.find((c) => c.dienThoai === 'tren') ?? cot[0])?.id
 
 export type NhomDanhSach<T> = {
   theo: (d: T) => string
@@ -69,6 +80,24 @@ export type PropsListView<T> = {
   menuDong?: (d: T) => ReactNode
   /** Khoá bản ghi đang mở ở thẻ xem nhanh → dòng nền alpha-06. */
   dangMo?: string | null
+  /**
+   * Cái gì mở bản ghi: `dong` (mặc định) = bấm chỗ trống của dòng / mã · `ten` = CHỈ bấm tên (`NutMoTen`) hoặc mã
+   * (`NutMoMa`) — chỗ trống không làm gì, dòng không con trỏ tay (CEO 25/11, màn Việc). Enter trên dòng vẫn mở.
+   */
+  moKhi?: 'dong' | 'ten'
+  /**
+   * Hàng nháp "+ Mới" (`useDongMoi`, CEO 25/11 "tạo ra một format mẫu y hệt rồi chọn từng mục"): một hàng cùng lưới cột,
+   * nội dung từng ô do bên gọi vẽ (`o(cotId)`) — thường là ô sửa tại chỗ bọc `OSuaNhap` + ô gõ tên.
+   */
+  dongNhap?: (cotId: string) => ReactNode
+  /** Danh sách trơn (CEO 03/12): không kẻ giữa dòng, dòng thấp 36; đầu cột vẫn hiện. */
+  tron?: boolean
+  /**
+   * Cột ô chọn đầu dòng (chọn nhiều — thanh hàng loạt của bang/). PHẢI nằm trong `KhungChon`. Ô tick thẳng cột ô chọn
+   * của Bảng, luôn hiện. `moTa` = tên đọc của dòng ("ticket T-1"); `nhan` = danh từ đếm
+   * của ô chọn tất cả.
+   */
+  chon?: { moTa?: (d: T) => string; nhan?: string }
   className?: string
 }
 
@@ -81,18 +110,30 @@ export function ListView<T>({
   nhom,
   menuDong,
   dangMo,
+  moKhi = 'dong',
+  dongNhap,
+  tron,
+  chon,
   className,
 }: PropsListView<T>) {
+  const dauCot = chon ? [l.COT_CHON] : []
   const luoi = {
-    '--lv-cot': cot.map((c) => c.rong).join(' '),
-    '--lv-cot-hep': cot.filter((c) => !c.anKhiHep).map((c) => c.rong).join(' '),
+    '--lv-cot': [...dauCot, ...cot.map((c) => c.rong)].join(' '),
+    '--lv-cot-hep': [...dauCot, ...cot.filter((c) => !c.anKhiHep).map((c) => c.rong)].join(' '),
   } as CSSProperties
   const nhomRa = nhom
     ? nhom.muc.map((m) => ({ ...m, dong: dong.filter((d) => nhom.theo(d) === m.gt) })).filter((g) => g.dong.length)
     : [{ gt: '', nhan: null, dong }]
 
+  const chinh = cotChinhDs(cot)
+  const vo = useRef<HTMLDivElement>(null)
+  useThangCotMa(vo)
   const veDong = (d: T) => {
     const k = khoa(d)
+    // Ô sửa tại chỗ trong hàng chọn xong chưa lưu → mép phải hàng hiện [Huỷ] [Lưu] (`KhungLuuDong`, CEO 09/12).
+    return <KhungLuuDong key={k}>{(nut) => veHang(d, k, nut)}</KhungLuuDong>
+  }
+  const veHang = (d: T, k: string, nut: ReactNode) => {
     const hang = (
       <div
         role="row"
@@ -101,8 +142,11 @@ export function ListView<T>({
         data-khoa={k}
         data-xem={dangMo === k ? '' : undefined}
         aria-keyshortcuts={menuDong ? 'Shift+F10' : undefined}
-        className={l.hangDong}
-        onClick={() => onMo(d)}
+        className={cn(l.hangDong, moKhi === 'ten' && l.hangChiMoTen, tron && l.hangTron, chon && l.hangChon)}
+        onClick={(e) => {
+          if (moKhi === 'ten' && !(e.target as Element).closest('[data-slot=list-view-ma],[data-slot=list-view-ten]')) return
+          onMo(d)
+        }}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key === 'Enter' && e.target === e.currentTarget) {
             e.preventDefault()
@@ -110,16 +154,22 @@ export function ListView<T>({
           }
         }}
       >
+        {chon && (
+          <div role="cell" data-slot="list-view-chon" className={l.oChon}>
+            <OChonO khoa={k} moTa={chon.moTa?.(d)} />
+          </div>
+        )}
         {cot.map((c) => (
-          <div key={c.id} role="cell" data-cot={c.id} className={cn(l.o, ...lopO(c))}>
+          <div key={c.id} role="cell" data-cot={c.id} data-vai={c.id === chinh ? 'chinh' : 'phu'} className={cn(l.o, c.id === chinh ? s.chuChinh : s.chuPhu, ...lopO(c))}>
             {c.o(d)}
           </div>
         ))}
+        {nut && <div className={viTriLuuDong}>{nut}</div>}
       </div>
     )
-    if (!menuDong) return <Fragment key={k}>{hang}</Fragment>
+    if (!menuDong) return hang
     return (
-      <ContextMenu key={k}>
+      <ContextMenu>
         <ContextMenuTrigger asChild>{hang}</ContextMenuTrigger>
         <ContextMenuContent aria-label={`Thao tác ${k}`}>{menuDong(d)}</ContextMenuContent>
       </ContextMenu>
@@ -127,10 +177,15 @@ export function ListView<T>({
   }
 
   return (
-    <div data-slot="list-view" className={cn(l.vo, className)}>
+    <div ref={vo} data-slot="list-view" className={cn(l.vo, className)}>
       <div role="table" aria-label={nhan} className={l.bang} style={luoi}>
         <div role="rowgroup">
-          <div role="row" data-slot="list-view-header" className={l.hangDau}>
+          <div role="row" data-slot="list-view-header" className={cn(l.hangDau, chon && 'pl-2')}>
+            {chon && (
+              <div role="columnheader" data-slot="list-view-chon" className={l.dauChon}>
+                <OChonTatCa o nhan={chon.nhan} />
+              </div>
+            )}
             {cot.map((c) =>
               c.tieuDe ? (
                 // `contents`: ô đầu cột của bên gọi là con lưới trực tiếp; vỏ chỉ mang lớp ẩn theo khổ.
@@ -158,9 +213,47 @@ export function ListView<T>({
             {g.dong.map(veDong)}
           </div>
         ))}
+        {dongNhap && (
+          <div role="rowgroup">
+            <div role="row" data-slot="list-view-row" data-nhap="" className={cn(l.hangNhap, chon && l.hangChon)}>
+              {chon && <div role="cell" aria-hidden="true" className={l.oChon} />}
+              {cot.map((c) => (
+                <div key={c.id} role="cell" data-cot={c.id} className={cn(l.o, ...lopO(c))}>
+                  {dongNhap(c.id)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
+}
+
+/** Chữ mã (`NutMoMa` / `MaCho`) trong các dòng của ListView. */
+const CHU_MA = '[data-slot=list-view-row] :is([data-slot=list-view-ma],[data-slot=list-view-ma-cho])>span'
+
+/**
+ * Thẳng cột mã ↔ tên (CEO 30/11 "dạng list này cũng phải cho thẳng cột vào nhé mới dễ xem"): đo chữ mã rộng nhất trong
+ * danh sách đang hiện → `--lv-ma` trên vỏ; `NutMoMa` / `MaCho` lấy đó làm bề rộng tối thiểu → chữ ngay sau mã (tên khách,
+ * tên việc) bắt đầu cùng một x ở mọi dòng. Mã không bao giờ cắt (shrink-0), tên tự cắt (min-w-0 truncate). Đo lại mỗi lần
+ * render + khi vỏ đổi khổ (container query ẩn / hiện mã ở ≤ 860).
+ */
+function useThangCotMa(vo: { current: HTMLDivElement | null }) {
+  useLayoutEffect(() => {
+    const el = vo.current
+    if (!el) return
+    const do_ = () => {
+      let max = 0
+      for (const s of el.querySelectorAll<HTMLElement>(CHU_MA)) max = Math.max(max, s.getBoundingClientRect().width)
+      el.style.setProperty('--lv-ma', `${max}px`)
+    }
+    do_()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(do_)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
 }
 
 function lopO<T>(c: CotDanhSach<T>) {
@@ -225,7 +318,7 @@ export function TieuDeGop({ ten, sap, loc = [] }: PropsTieuDeGop) {
             )}
             {soLoc > 0 && (
               <span className={s.thLoc}>
-                <Funnel weight="fill" aria-hidden="true" />
+                <SlidersHorizontal aria-hidden="true" />
                 <span aria-hidden="true">{soLoc}</span>
                 <span className="sr-only">, đang lọc {soLoc}</span>
               </span>
@@ -294,10 +387,67 @@ export function NhanDau({ children, gon }: { children: ReactNode; gon?: boolean 
 }
 
 /**
+ * Tên mở bản ghi — MỘT nút dùng chung (ListView `moKhi="ten"`, ô Bảng, bảng Ads `TenMo`). Không `onClick` → bấm nổi lên
+ * dòng (`onMo` của ListView) như `NutMoMa`; có `onClick` (ô Bảng) → tự xử lý, chặn nổi bọt. Tên truy cập = chữ đang hiện
+ * (WCAG 2.5.3); `ngu` = ngữ cảnh chỉ cho trình đọc màn hình, đặt TRƯỚC chữ hiện (vd "Khẩn:"). `children` thay `ten` khi
+ * nội dung giàu (badge trong nút).
+ */
+export function NutMoTen({
+  ten,
+  children,
+  onClick,
+  ngu,
+  title,
+  className,
+}: {
+  ten?: string
+  children?: ReactNode
+  onClick?: () => void
+  ngu?: string
+  title?: string
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="list-view-ten"
+      title={title}
+      className={cn(l.nutMoTen, className)}
+      onClick={
+        onClick &&
+        ((e) => {
+          e.stopPropagation()
+          onClick()
+        })
+      }
+    >
+      {/* Dấu cách NGOÀI span sr-only (span tuyệt đối → dấu cách đầu dòng bị gộp, không lộ ra): tên truy cập "ngu tên". */}
+      {ngu && (
+        <>
+          <span className="sr-only">{ngu}</span>{' '}
+        </>
+      )}
+      {children ?? ten}
+    </button>
+  )
+}
+
+/** Chỗ mã của hàng nháp (bản ghi chưa có mã): cùng khung + chữ mã như `NutMoMa`, không bấm được. Mặc định "Mới". */
+export function MaCho({ chu = 'Mới' }: { chu?: string }) {
+  return (
+    <span data-slot="list-view-ma-cho" className={cn(l.nutMoMa, l.maCho)}>
+      <span className={s.ma}>{chu}</span>
+    </span>
+  )
+}
+
+/**
  * `.b-mo-ticket`: nút mã mở bản ghi — bấm nổi lên dòng (`onMo` của ListView), không tự xử lý. ListView ẩn mã khi khung
  * ≤ 860 (bấm dòng vẫn mở); `luonHien` = cột Mã của Bảng (luôn hiện, bên gọi bắt cú bấm).
+ * `phu` = mã là TRƯỜNG PHỤ đứng chung ô với trường chính (vai trong sổ trường — vd dòng tên ticket "MÃ · Tên khách"): chữ
+ * phụ của bảng (480 13/18 `--color-text-cot-phu`) thay chữ mã 12 tertiary.
  */
-export function NutMoMa({ ma, luonHien }: { ma: string; luonHien?: boolean }) {
+export function NutMoMa({ ma, luonHien, phu }: { ma: string; luonHien?: boolean; phu?: boolean }) {
   return (
     <button
       type="button"
@@ -305,7 +455,7 @@ export function NutMoMa({ ma, luonHien }: { ma: string; luonHien?: boolean }) {
       aria-label={`Mở ${ma}`}
       className={cn(l.nutMoMa, luonHien && '@max-[860px]:inline-flex')}
     >
-      <span className={s.ma}>{ma}</span>
+      <span className={phu ? s.maPhu : s.ma}>{ma}</span>
     </button>
   )
 }

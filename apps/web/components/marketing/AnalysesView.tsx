@@ -1,188 +1,152 @@
 "use client";
 
+import type { TabView } from "@/app/actions";
+import { TAB_VIDEO, TRUONG_VIDEO } from "@/app/wiki/marketing/du-lieu/truong-mkt";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import Drawer from "./Drawer";
+import { BangMkt, type CotMkt } from "./BangMkt";
+import { TenMo } from "./ads/shared";
 import { CatBadge, Chips, Field, MetricGrid } from "./DetailBits";
-import { cat5a, fmt, headlineMetric, platformLabel } from "@/lib/marketing/format";
+import { cat5a, fmtO, headlineMetric, platformO } from "@/lib/marketing/format";
 import type { AnalysisRow } from "@/lib/marketing/supabase-mkt";
 import { Icon } from "@/lib/marketing/icons";
 import Highlights from "./Highlights";
-import { ts } from "@/lib/marketing/transcript";
+import { hienNgay } from "@/lib/dinh-dang-ngay";
+import type { CotDanhSach } from "@/components/ui/list-view";
 
-const FILTERS = ["all", "A1", "A2", "A3", "A4", "A5"] as const;
+const ten = (r: AnalysisRow) => r.video_title || "(chưa đặt tiêu đề)";
 
-export default function AnalysesView({ rows }: { rows: AnalysisRow[] }) {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const [openId, setOpenId] = useState<number | null>(null);
+export default function AnalysesView({ rows, tabRieng = [], coTab = false, quyenTabChung = false }: {
+  rows: AnalysisRow[];
+  tabRieng?: TabView[];
+  coTab?: boolean;
+  quyenTabChung?: boolean;
+}) {
 
-  const shown = useMemo(
-    () => (filter === "all" ? rows : rows.filter((r) => cat5a(r.content_category) === filter)),
-    [rows, filter],
-  );
-  const current = rows.find((r) => r.id === openId) ?? null;
+  const cot: CotMkt<AnalysisRow>[] = [
+    { id: "video", ten: "Video", kieu: "sap", khoa: true, chinh: true, toiThieu: 200, rongToiDa: 360, sap: ten, chu: ten,
+      nghia: { tang: "Tên từ A đến Z", giam: "Tên từ Z đến A" },
+      o: (r, mo) => <TenMo onOpen={mo}>{ten(r)}</TenMo> },
+    { id: "kenh", ten: "Kênh", kieu: "sap", rongToiDa: 200, sap: (r) => r.channel_name, chu: (r) => r.channel_name,
+      nghia: { tang: "Kênh từ A đến Z", giam: "Kênh từ Z đến A" }, o: (r) => r.channel_name || null },
+    { id: "nen_tang", ten: "Nền tảng", kieu: "sap", sap: (r) => platformO(r.platform),
+      nghia: { tang: "Từ A đến Z", giam: "Từ Z đến A" }, o: (r) => platformO(r.platform) },
+    { id: "tuyen", ten: "Tuyến", kieu: "sap", sap: (r) => cat5a(r.content_category),
+      nghia: { tang: "A1 trước", giam: "A5 trước" }, o: (r) => <CatBadge cat={cat5a(r.content_category)} /> },
+    { id: "hook", ten: "Hook", kieu: "thuong", rongToiDa: 220, chu: (r) => r.hook_type, o: (r) => r.hook_type || null },
+    { id: "keu_goi", ten: "Kêu gọi", kieu: "thuong", phai: true,
+      o: (r) => (r.extract.ctas.length ? `${r.extract.ctas.length} câu` : null) },
+    { id: "viral", ten: "Viral", kieu: "thuong",
+      o: (r) => (r.is_viral
+        ? <Badge variant="soft" color="success">Viral</Badge>
+        : <Badge variant="soft" color="secondary">Chưa</Badge>) },
+    { id: "chi_so", ten: "Chỉ số", kieu: "sap", phai: true, sap: (r) => headlineMetric(r.metrics),
+      nghia: { tang: "Nhỏ trước", giam: "Lớn trước" }, o: (r) => fmtO(headlineMetric(r.metrics)) },
+  ];
+  const cotDs: CotDanhSach<AnalysisRow>[] = [
+    { id: "video", ten: "Video", rong: "minmax(0,2fr)", dienThoai: "tren", o: ten },
+    { id: "kenh", ten: "Kênh", rong: "minmax(0,1fr)", dienThoai: "duoi", o: (r) => r.channel_name || null },
+    { id: "chi_so", ten: "Chỉ số", rong: "minmax(0,1fr)", phai: true, dienThoai: "duoiPhai", o: (r) => fmtO(headlineMetric(r.metrics)) },
+  ];
 
   return (
     <>
-      <div className="toolbar">
-        {FILTERS.map((f) => {
-          const n = f === "all" ? rows.length : rows.filter((r) => cat5a(r.content_category) === f).length;
-          return (
-            <button
-              key={f}
-              className={`filter-chip${filter === f ? " on" : ""}`}
-              onClick={() => setFilter(f)}
-              aria-pressed={filter === f}
-            >
-              {f === "all" ? "Tất cả" : f} <span style={{ opacity: 0.65 }}>{n}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {shown.length === 0 ? (
-        <div className="empty">Không có video nào ở tuyến {filter}.</div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Video</th><th>Nền tảng</th><th>Tuyến</th><th>Hook</th><th>Kêu gọi</th><th>Viral</th>
-                <th style={{ textAlign: "right" }}>Chỉ số</th><th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} onClick={() => setOpenId(r.id)} tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === "Enter") setOpenId(r.id); }}>
-                  <td className="td-title">
-                    {r.video_title || "(chưa đặt tiêu đề)"}
-                    <small>{r.channel_name || "—"}</small>
-                  </td>
-                  <td><span className="tag">{platformLabel(r.platform)}</span></td>
-                  <td><CatBadge cat={cat5a(r.content_category)} /></td>
-                  <td style={{ fontSize: ".78rem", color: "var(--ink-3)" }}>{r.hook_type || "—"}</td>
-                  <td>
-                    {r.extract.ctas.length ? (
-                      <span className="chip mono" style={{ fontSize: ".68rem" }}>{r.extract.ctas.length} câu</span>
-                    ) : (
-                      <span style={{ color: "var(--ink-3)", fontSize: ".78rem" }}>—</span>
-                    )}
-                  </td>
-                  <td>
-                    {r.is_viral
-                      ? <span className="pill-viral">● Viral</span>
-                      : <span className="pill-not">Chưa</span>}
-                  </td>
-                  <td className="num-cell" style={{ textAlign: "right" }}>{fmt(headlineMetric(r.metrics))}</td>
-                  <td className="row-arrow">›</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <BangMkt
+        bang="mkt_video_tab"
+        tieuDe="Video đã phân tích"
+        nhan="video"
+        viDuTen="VD: A2 TikTok viral"
+        rows={rows}
+        khoa={(r) => String(r.id)}
+        ma={(r) => String(r.id)}
+        hrefMo={(r) => `/wiki/marketing/du-lieu/phan-tich-video/${r.id}`}
+        cot={cot}
+        cotDs={cotDs}
+        truong={TRUONG_VIDEO}
+        tabCoDinh={TAB_VIDEO}
+        timTrong={(r) => [r.video_title, r.channel_name, r.hook_type].filter(Boolean).join(" ")}
+        chiTiet={(current) => (
+      <div className="drawer-body">
+        <div className="field-block">
+          <div className="fl">Chỉ số</div>
+          <MetricGrid metrics={current.metrics} />
         </div>
-      )}
 
-      <Drawer open={Boolean(current)} onClose={() => setOpenId(null)}>
-        {current && (
-          <>
-            <div className="drawer-head">
-              <div className="dh-main">
-                <div className="meta-row">
-                  <CatBadge cat={cat5a(current.content_category)} />
-                  <span className="tag">{platformLabel(current.platform)}</span>
-                  {current.is_viral
-                    ? <span className="pill-viral">● Viral</span>
-                    : <span className="pill-not">Chưa viral</span>}
-                  {current.is_new_channel && <span className="chip">kênh mới</span>}
-                  {current.extract.duration > 0 && (
-                    <span className="chip mono">{ts(current.extract.duration)}</span>
-                  )}
-                </div>
-                <h2>{current.video_title || "(chưa đặt tiêu đề)"}</h2>
-                <div style={{ fontSize: ".82rem", color: "var(--ink-3)" }}>
-                  {current.channel_name || "—"}
-                  {current.industry ? ` · ${current.industry}` : ""}
-                </div>
-              </div>
-              <button className="icon-btn drawer-close" onClick={() => setOpenId(null)} aria-label="Đóng">✕</button>
-            </div>
+        <div className="field-block">
+          <div className="fl">▸ Bóc riêng từ transcript</div>
+          <Highlights extract={current.extract} />
+        </div>
 
-            <div className="drawer-body">
-              <div className="field-block">
-                <div className="fl">Chỉ số</div>
-                <MetricGrid metrics={current.metrics} />
-              </div>
+        <Button asChild className="mt-3 w-full whitespace-normal text-center">
+          <Link href={`/wiki/marketing/du-lieu/phan-tich-video/${current.id}`}
+        >
+          Mở transcript đầy đủ ({current.extract.counts.v + current.extract.counts.t} dòng) →
+        </Link>
+          </Button>
 
-              <div className="field-block">
-                <div className="fl">▸ Bóc riêng từ transcript</div>
-                <Highlights extract={current.extract} />
-              </div>
+        {current.hook_type && <Field label="Hook (loại)">{current.hook_type}</Field>}
 
-              <Link
-                className="btn btn-primary"
-                href={`/wiki/marketing/du-lieu/phan-tich-video/${current.id}`}
-                style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 14 }}
-              >
-                Mở transcript đầy đủ ({current.extract.counts.v + current.extract.counts.t} dòng) →
-              </Link>
+        <div className="field-block">
+          <div className="fl">S-FACES (Action)</div>
+          <Chips items={current.s_faces} />
+        </div>
+        <div className="field-block">
+          <div className="fl">CRAVES (Prefer)</div>
+          <Chips items={current.craves_triggers} />
+        </div>
+        <div className="field-block">
+          <div className="fl">Tầng Maslow · KPI</div>
+          <Chips items={[current.maslow_layer, ...(current.kpi_primary ?? [])]} />
+        </div>
 
-              {current.hook_type && <Field label="Hook (loại)">{current.hook_type}</Field>}
+        {current.viral_elements?.length ? (
+          <div className="field-block">
+            <div className="fl">Yếu tố viral</div>
+            <Chips items={current.viral_elements} />
+          </div>
+        ) : null}
 
-              <div className="field-block">
-                <div className="fl">S-FACES (Action)</div>
-                <Chips items={current.s_faces} />
-              </div>
-              <div className="field-block">
-                <div className="fl">CRAVES (Prefer)</div>
-                <Chips items={current.craves_triggers} />
-              </div>
-              <div className="field-block">
-                <div className="fl">Tầng Maslow · KPI</div>
-                <Chips items={[current.maslow_layer, ...(current.kpi_primary ?? [])]} />
-              </div>
-
-              {current.viral_elements?.length ? (
-                <div className="field-block">
-                  <div className="fl">Yếu tố viral</div>
-                  <Chips items={current.viral_elements} />
-                </div>
-              ) : null}
-
-              {current.conclusion && (
-                <Field label="▸ Công thức rút ra (áp cho GWT)" formula>{current.conclusion}</Field>
-              )}
-              {current.evaluation && <Field label="Đánh giá">{current.evaluation}</Field>}
-              {current.platform_fit && <Field label="Độ hợp nền tảng">{current.platform_fit}</Field>}
-
-              <div className="field-block">
-                <div className="fl">Tags</div>
-                <Chips items={current.tags} hash />
-              </div>
-
-              <div className="field-block">
-                <div className="fl">Nguồn</div>
-                <div className="fv">
-                  {current.url ? (
-                    <a href={current.url} target="_blank" rel="noopener noreferrer"
-                       style={{ display: "inline-flex", alignItems: "center", gap: 6, wordBreak: "break-all" }}>
-                      <span style={{ width: 15, height: 15, flex: "none" }}><Icon.link /></span>
-                      Mở video gốc
-                    </a>
-                  ) : "—"}
-                  <div style={{ marginTop: 6, fontSize: ".78rem", color: "var(--ink-3)" }}>
-                    {current.analyzed_by ? `Phân tích bởi ${current.analyzed_by}` : ""}
-                    {current.analyzed_at
-                      ? ` · ${new Date(current.analyzed_at).toLocaleDateString("vi-VN")}`
-                      : ""}
-                    {` · id ${current.id}`}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </>
+        {current.conclusion && (
+          <Field label="▸ Công thức rút ra (áp cho GWT)" formula>{current.conclusion}</Field>
         )}
-      </Drawer>
+        {current.evaluation && <Field label="Đánh giá">{current.evaluation}</Field>}
+        {current.platform_fit && <Field label="Độ hợp nền tảng">{current.platform_fit}</Field>}
+
+        <div className="field-block">
+          <div className="fl">Tags</div>
+          <Chips items={current.tags} hash />
+        </div>
+
+        <div className="field-block">
+          <div className="fl">Nguồn</div>
+          <div className="fv">
+            {current.url ? (
+              <a href={current.url} target="_blank" rel="noopener noreferrer"
+                 style={{ display: "inline-flex", alignItems: "center", gap: 6, wordBreak: "break-all" }}>
+                <span style={{ width: 15, height: 15, flex: "none" }}><Icon.link /></span>
+                Mở video gốc
+              </a>
+            ) : <span style={{ color: "var(--ink-3)" }}>Chưa có</span>}
+            <div style={{ marginTop: 6, fontSize: ".78rem", color: "var(--ink-3)" }}>
+              {current.analyzed_by ? `Phân tích bởi ${current.analyzed_by}` : ""}
+              {current.analyzed_at
+                ? ` · ${hienNgay(current.analyzed_at)}`
+                : ""}
+              {` · id ${current.id}`}
+            </div>
+          </div>
+        </div>
+      </div>
+        )}
+        tabRieng={tabRieng}
+        coTab={coTab}
+        quyenTabChung={quyenTabChung}
+        timGoiY="Tiêu đề, kênh, hook…"
+        rongThat={{ tieuDe: "Chưa có video nào được phân tích", moTa: "Video mẫu mổ theo khung 5A/PAAST sẽ hiện ở đây." }}
+      />
+
     </>
   );
 }

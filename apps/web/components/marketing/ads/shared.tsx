@@ -1,4 +1,9 @@
+import type { ReactNode } from "react";
+import { NutMoTen } from "@/components/ui/list-view";
+import { chuChinh } from "@/components/ui/table-styles";
+import { cn } from "@/lib/utils";
 import type { Camp, Decision } from "@/lib/marketing/ads-analysis";
+import { TEN_DE_XUAT } from "@/app/wiki/marketing/du-lieu/truong-mkt";
 
 /** Tiền (đồng) → "689k" / "12,6tr". */
 export function money(dong: number): string {
@@ -17,6 +22,21 @@ export function pct(v: number): string {
 
 export function campLabel(c: Pick<Camp, "creative" | "name" | "startDate">): string {
   return c.name === c.creative ? `${c.name} · lên ${c.startDate}` : `${c.creative} · ${c.name} · lên ${c.startDate}`;
+}
+
+/**
+ * Tên mở bản ghi ở CỘT CHÍNH của mọi bảng Marketing / Ads (CEO 30/11): chữ chính (550 14/20, `--color-text-cot-chinh`)
+ * dù bảng có bật `cotChinh` hay không, rê gạch chân như tên khách ở Ticket — không phải Button link xanh. `<button>`
+ * (Enter/Space tự nhiên); hàng vẫn nhận chuột ở các ô khác. Câu dài xuống dòng (không cắt câu mẫu — a11y 27/11).
+ * Tên truy cập = chữ đang hiện (WCAG 2.5.3, kể cả badge "Mới"/"Tắt" trong nút); `ngu` = ngữ cảnh chỉ đọc cho trình đọc
+ * màn hình, đặt TRƯỚC chữ hiện (vd tên creative cho dòng con "↳ lên 01/11").
+ */
+export function TenMo({ onOpen, children, ngu }: { onOpen: () => void; children: ReactNode; ngu?: string }) {
+  return (
+    <NutMoTen onClick={onOpen} ngu={ngu} className={cn(chuChinh, "whitespace-normal [overflow-wrap:anywhere]")}>
+      {children}
+    </NutMoTen>
+  );
 }
 
 type Tone = "good" | "ok" | "warn" | "bad";
@@ -38,7 +58,7 @@ const TONE_VARS: Record<Tone, [string, string]> = {
 };
 
 export function CprPill({ cpr, benchmark }: { cpr: number | null; benchmark: number }) {
-  if (cpr == null) return <span className="ads-muted">—</span>;
+  if (cpr == null) return null;
   const [bg, ink] = TONE_VARS[toneOf(cpr, benchmark)];
   return (
     <span className="cpr-pill" style={{ background: bg, color: ink }}>
@@ -47,26 +67,17 @@ export function CprPill({ cpr, benchmark }: { cpr: number | null; benchmark: num
   );
 }
 
-const DECISION: Record<Decision, { text: string; tone: Tone }> = {
-  off: { text: "Nên tắt", tone: "bad" },
-  scale: { text: "Tăng budget", tone: "good" },
-  watch: { text: "Theo dõi kỹ", tone: "warn" },
-  keep: { text: "Giữ nguyên", tone: "ok" },
-  stale: { text: "Thiếu số", tone: "warn" },
+/** Đề xuất = CHỮ (khuôn 08/12 A6: nhãn màu duy nhất của hàng là `CprPill`): nên tắt đỏ, tăng budget xanh, theo dõi / thiếu số vàng. */
+const MAU_DE_XUAT: Partial<Record<Decision, string>> = {
+  off: "text-(--color-text-danger)",
+  scale: "text-(--color-text-success)",
+  watch: "text-(--color-text-warning)",
+  stale: "text-(--color-text-warning)",
 };
 
-export function DecisionBadge({ decision }: { decision: Decision }) {
-  const d = DECISION[decision];
-  const [bg, ink] = TONE_VARS[d.tone];
-  return (
-    <span className="ads-badge" style={{ background: bg, color: ink }}>
-      {d.text}
-    </span>
-  );
-}
-
-export function OffBadge() {
-  return <span className="ads-badge ads-badge-off">Tắt</span>;
+export function DeXuat({ decision }: { decision: Decision | null }) {
+  if (!decision) return <span className="text-(--color-text-tertiary)">Đã tắt</span>;
+  return <span className={MAU_DE_XUAT[decision]}>{TEN_DE_XUAT[decision]}</span>;
 }
 
 /** Mũi tên so với kỳ trước. `goodWhenUp` = tăng là tốt; `neutral` = chỉ báo hướng, không tô màu. */

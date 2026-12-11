@@ -16,6 +16,8 @@ import {
 } from './alert-dialog'
 import { Button } from './button'
 import { mediaDanger } from './dialog-styles'
+import { Field, FieldLabel } from './field'
+import { Input } from './input'
 
 /**
  * `.ui-dialog-list`: margin 0, thụt 18, chữ foreground 14/20, mục cách 4; `.ui-dialog-list + .ui-field` cách 16 → phần tử
@@ -47,7 +49,11 @@ const list = [
  *   disabled); Huỷ / ô con đang focus bị disabled → focus lên khung hộp (không rơi ra body); mở khoá mà focus đang ở
  *   khung → trả về nút xác nhận.
  * - `loi`: chỉ để HIỆN (Alert danger trong thân), không điều khiển khoá; ReactNode thoải mái.
- * - `khoaXacNhan`: nút xác nhận disabled (chưa nhập đủ — vd chưa gõ đúng mã, chưa nhập lý do bắt buộc).
+ * - `khoaXacNhan`: nút xác nhận disabled (chưa nhập đủ — vd chưa nhập lý do bắt buộc).
+ * - `goDeXacNhan` (gõ để xác nhận — học Cloudflare Kumo "Delete Resource"): việc RẤT nặng không lùi được (gộp khách, xoá
+ *   hẳn) → hộp tự vẽ ô "Gõ **<giá trị>** để xác nhận" (Field + Input DS, `data-autofocus`, sau `children`); nút xác nhận
+ *   disabled tới khi khớp (bỏ khoảng trắng hai đầu; `phanBietHoa` mặc định true), Enter trong ô bấm xác nhận chỉ khi khớp.
+ *   Ô xoá trắng mỗi lần mở/đóng. Không truyền → hành vi cũ y nguyên.
  * - `color="danger"`: icon tròn nền/màu danger-soft (tên `color` như Alert/Badge — luật đặt tên prop ở ds/NGUON.md).
  * - aria-describedby: mô tả; không có mô tả thì danh sách hậu quả.
  * - Đóng xong focus về phần tử đã mở hộp — AlertDialogContent lo qua use-nut-mo.ts (mở từ mục menu → về nút/dòng đã
@@ -67,6 +73,8 @@ export function ConfirmDialog({
   dangChay = false,
   loi,
   khoaXacNhan = false,
+  goDeXacNhan,
+  phanBietHoa = true,
   onXacNhan,
   children,
 }: {
@@ -83,12 +91,16 @@ export function ConfirmDialog({
   dangChay?: boolean
   loi?: ReactNode
   khoaXacNhan?: boolean
+  goDeXacNhan?: string
+  phanBietHoa?: boolean
   onXacNhan(): void | Promise<unknown>
   children?: ReactNode
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const nutXn = useRef<HTMLButtonElement>(null)
   const idHauQua = useId()
+  const idGo = useId()
+  const [go, setGo] = useState('')
   // chan: chặn đồng bộ lần bấm thứ hai (trước khi React kịp vẽ lại nút disabled).
   const chan = useRef(false)
   const [cho, setCho] = useState(false) // đang chờ Promise của onXacNhan
@@ -99,6 +111,7 @@ export function ConfirmDialog({
   const [moTruoc, setMoTruoc] = useState(open)
   if (open !== moTruoc) {
     setMoTruoc(open)
+    setGo('')
     if (open) {
       setCho(false)
       setThatBai(false)
@@ -110,6 +123,10 @@ export function ConfirmDialog({
     chan.current = false
   }, [open])
   const khoa = dangChay || cho
+  // NFC: tên tiếng Việt lưu dạng tổ hợp (NFD — Mac/Sheet) vẫn khớp chữ gõ từ bàn phím (NFC).
+  const chuan = (x: string) => (phanBietHoa ? x.trim().normalize('NFC') : x.trim().normalize('NFC').toLocaleLowerCase('vi'))
+  const chuaKhop = goDeXacNhan != null && chuan(go) !== chuan(goDeXacNhan)
+  const tatXacNhan = khoaXacNhan || chuaKhop
 
   // Khoá: nút đang focus vừa bị disabled → trình duyệt thả focus ra body (FocusScope của Radix không bắt lại) → đưa
   // lên khung. Mở khoá mà focus còn ở khung → trả về nút xác nhận (bấm lại được ngay bằng Enter).
@@ -161,7 +178,7 @@ export function ConfirmDialog({
         aria-describedby={!moTa && hauQua?.length ? idHauQua : undefined}
         onOpenAutoFocus={(e) => {
           const dich =
-            khung.current?.querySelector<HTMLElement>('[data-autofocus]') ?? (pha || khoaXacNhan || khoa ? null : nutXn.current)
+            khung.current?.querySelector<HTMLElement>('[data-autofocus]') ?? (pha || tatXacNhan || khoa ? null : nutXn.current)
           if (dich) {
             e.preventDefault()
             dich.focus({ preventScroll: true })
@@ -177,7 +194,7 @@ export function ConfirmDialog({
           <AlertDialogTitle>{tieuDe}</AlertDialogTitle>
           {moTa && <AlertDialogDescription>{moTa}</AlertDialogDescription>}
         </AlertDialogHeader>
-        {(hauQua?.length || children || loiHien) && (
+        {(hauQua?.length || children || goDeXacNhan != null || loiHien) && (
           <AlertDialogBody>
             {hauQua?.length ? (
               <ul id={idHauQua} data-slot="confirm-dialog-list" className={list}>
@@ -186,11 +203,31 @@ export function ConfirmDialog({
                 ))}
               </ul>
             ) : null}
-            {children && (
+            {(children || goDeXacNhan != null) && (
               // contents: không thêm hộp; disabled khoá mọi ô con khi đang chạy. Khoảng 16 sau danh sách đặt lên con đầu
               // (margin trên phần tử display:contents không có tác dụng).
               <fieldset disabled={khoa} className="contents [ul+&>:first-child]:mt-4">
                 {children}
+                {goDeXacNhan != null && (
+                  <Field className="[*+&]:mt-4">
+                    <FieldLabel htmlFor={idGo}>
+                      Gõ <b>{goDeXacNhan}</b> để xác nhận
+                    </FieldLabel>
+                    <Input
+                      id={idGo}
+                      data-autofocus
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={go}
+                      onChange={(e) => setGo(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                        e.preventDefault()
+                        if (!tatXacNhan) bam()
+                      }}
+                    />
+                  </Field>
+                )}
               </fieldset>
             )}
             {loiHien && (
@@ -206,7 +243,7 @@ export function ConfirmDialog({
             ref={nutXn}
             variant={pha ? 'destructive' : 'default'}
             loading={khoa}
-            disabled={khoaXacNhan}
+            disabled={tatXacNhan}
             onClick={bam}
           >
             {nutXacNhan}

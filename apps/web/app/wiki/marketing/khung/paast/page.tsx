@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import { AXES, PAAST } from "@/lib/marketing/data/frameworks";
 import { Icon } from "@/lib/marketing/icons";
 
@@ -7,8 +8,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Khung ② — Chất lượng</div>
-        <h1>Khung chấm PAAST</h1>
+        <PageHeader duongDan={<div className="eyebrow">Khung ② — Chất lượng</div>} tieuDe={<>Khung chấm PAAST</>} />
         <p>Thẻ chấm 5 chữ để đánh giá và viết từng video. Mỗi chữ gắn một bộ khung con. Đủ 5 chữ = video khoẻ.</p>
       </div>
 
@@ -32,7 +32,7 @@ export default function Page() {
       </div>
 
       <div className="page-head" style={{ marginTop: 10 }}>
-        <h1 style={{ fontSize: "1.25rem" }}>3 trục nhận xét một video</h1>
+        <h2 style={{ fontSize: "1.25rem" }}>3 trục nhận xét một video</h2>
         <p>Áp dụng sau khi có sản phẩm, để cùng học hỏi — mỗi trục một câu hỏi.</p>
       </div>
       <div className="axis">

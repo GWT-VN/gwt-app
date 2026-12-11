@@ -16,7 +16,7 @@ import { Badge } from './badge'
 import { ContextMenuItem, ContextMenuLabel } from './context-menu'
 import { DsRoot } from './ds-root'
 import { OSuaNhan } from './inline-edit'
-import { ListView, NhanDau, NutMoMa, TieuDeGop, type CotDanhSach, type KhoaSap } from './list-view'
+import { ListView, NhanDau, NutMoMa, NutMoTen, TieuDeGop, type CotDanhSach, type KhoaSap } from './list-view'
 import type { MucLoc } from './tieu-de-cot'
 
 type Ve = { ma: string; uu: string; loai: string; khach: string }
@@ -265,4 +265,117 @@ test('NhanDau gon → data-gon + khung ôm chữ (w-auto thắng w-[190px])', ()
   expect(gon.className).not.toMatch(/(^| )w-\[190px\]/)
   expect(thuong.hasAttribute('data-gon')).toBe(false)
   expect(thuong.className).toMatch(/(^| )w-\[190px\]/)
+})
+
+describe('moKhi="ten" + dongNhap (CEO 25/11: chỉ bấm tên mới mở; tạo = một hàng trống)', () => {
+  const COT: CotDanhSach<Ve>[] = [
+    { id: 'ten', ten: 'Ticket', rong: 'minmax(0,1fr)', o: (v) => <><NutMoMa ma={v.ma} /><NutMoTen ten={v.khach} /></> },
+    { id: 'khach', ten: 'Khách', rong: '140px', o: (v) => v.uu },
+  ]
+  test('bấm chỗ trống không mở; bấm tên / mã mở; Enter trên dòng vẫn mở', async () => {
+    const onMo = vi.fn()
+    const user = userEvent.setup()
+    render(<DsRoot><ListView aria-label="T" cot={COT} dong={VE} khoa={(v) => v.ma} onMo={onMo} moKhi="ten" /></DsRoot>)
+    const dong = screen.getAllByRole('row')[1]
+    await user.click(within(dong).getAllByRole('cell')[1])
+    expect(onMo).not.toHaveBeenCalled()
+    await user.click(within(dong).getByRole('button', { name: VE[0].khach }))
+    expect(onMo).toHaveBeenLastCalledWith(VE[0])
+    await user.click(within(dong).getByRole('button', { name: `Mở ${VE[0].ma}` }))
+    expect(onMo).toHaveBeenCalledTimes(2)
+    dong.focus()
+    await user.keyboard('{Enter}')
+    expect(onMo).toHaveBeenCalledTimes(3)
+  })
+  test('dongNhap: thêm MỘT hàng cùng số ô, nội dung theo từng cột', () => {
+    render(
+      <DsRoot>
+        <ListView aria-label="T" cot={COT} dong={VE} khoa={(v) => v.ma} onMo={vi.fn()} dongNhap={(id) => (id === 'khach' ? <input aria-label="Việc mới" /> : null)} />
+      </DsRoot>,
+    )
+    const hang = screen.getAllByRole('row').at(-1)!
+    const o = within(hang).getAllByRole('cell')
+    expect(o).toHaveLength(2)
+    expect(o[0].textContent).toBe('')
+    expect(within(o[1]).getByRole('textbox', { name: 'Việc mới' })).toBeTruthy()
+  })
+})
+
+// Cột chính của ListView lấy từ cờ `chinh` (cùng cờ của useCotBang), KHÔNG theo vị trí — vd TuSinh: cột 0 là Switch.
+describe('ListView — cột chính theo cờ, không theo vị trí', () => {
+  type Luat = { key: string; ten: string }
+  const DONG: Luat[] = [{ key: 'l1', ten: 'Luật demo' }]
+  const vai = (cot: CotDanhSach<Luat>[]) => {
+    render(<ListView aria-label="Luật" cot={cot} dong={DONG} khoa={(d) => d.key} onMo={() => {}} />)
+    const o = screen.getAllByRole('cell')
+    return Object.fromEntries(o.map((x) => [x.getAttribute('data-cot'), x.getAttribute('data-vai')]))
+  }
+  const BAT: CotDanhSach<Luat> = { id: 'bat', ten: 'Bật', rong: '40px', dienThoai: 'trenPhai', o: () => 'switch' }
+  const LUAT: CotDanhSach<Luat> = { id: 'luat', ten: 'Luật', rong: '1fr', dienThoai: 'tren', o: (d) => d.ten }
+  const NGUON: CotDanhSach<Luat> = { id: 'nguon', ten: 'Nguồn', rong: '1fr', dienThoai: 'duoi', o: () => 'db' }
+
+  test('dạng TuSinh (Switch đầu, tên ở cột 1 dienThoai tren, không khai chinh) → tên là chính, Switch là phụ', () => {
+    const v = vai([BAT, LUAT, NGUON])
+    expect(v).toEqual({ bat: 'phu', luat: 'chinh', nguon: 'phu' })
+    expect(screen.getByText('Luật demo').closest('[role=cell]')!.className).toContain('[font:var(--text-cot-chinh)]')
+  })
+  test('cờ `chinh` thắng dienThoai tren', () => {
+    expect(vai([BAT, LUAT, { ...NGUON, chinh: true }])).toEqual({ bat: 'phu', luat: 'phu', nguon: 'chinh' })
+  })
+  test('không cờ, không cột tren → cột đầu', () => {
+    expect(vai([{ ...BAT, dienThoai: undefined }, { ...NGUON }])).toEqual({ bat: 'chinh', nguon: 'phu' })
+  })
+})
+
+// CEO 30/11 "dạng list này cũng phải cho thẳng cột vào": mã dài ngắn khác nhau → tên sau mã phải bắt đầu cùng x.
+describe('ListView — thẳng cột mã ↔ tên', () => {
+  test('vỏ mang --lv-ma = chữ mã rộng nhất; NutMoMa lấy --lv-ma làm bề rộng tối thiểu', () => {
+    const rong: Record<string, number> = { 'TK-D101': 52.5, 'SEED-TK-003': 81.25, 'GWT-260053': 74 }
+    const goc = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      return { width: rong[this.textContent ?? ''] ?? 0 } as DOMRect
+    }
+    try {
+      const dong = Object.keys(rong).map((ma) => ({ ma, uu: 'P1', loai: 'ro-ri', khach: `Khách ${ma}` }))
+      const cot: CotDanhSach<Ve>[] = [
+        { id: 'ma', ten: 'Ticket', rong: '1fr', dienThoai: 'tren', o: (d) => <><NutMoMa ma={d.ma} luonHien /><NutMoTen ten={d.khach} /></> },
+      ]
+      const { container } = render(<ListView aria-label="Ve" cot={cot} dong={dong} khoa={(d) => d.ma} onMo={() => {}} />)
+      const vo = container.querySelector<HTMLElement>('[data-slot=list-view]')!
+      expect(vo.style.getPropertyValue('--lv-ma')).toBe('81.25px')
+      for (const nut of container.querySelectorAll('[data-slot=list-view-ma]')) {
+        expect(nut.className).toContain('min-w-[calc(var(--lv-ma,0px)+var(--spacing)*3)]')
+      }
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = goc
+    }
+  })
+})
+
+describe('NutMoTen — nút mở bản ghi bằng tên (một bản dùng chung: ListView, ô Bảng, Ads TenMo)', () => {
+  test('không onClick → bấm nổi lên dòng (onMo của ListView)', async () => {
+    const onMo = vi.fn()
+    const cot: CotDanhSach<Ve>[] = [{ id: 'ten', ten: 'Khách', rong: '1fr', o: (v) => <NutMoTen ten={v.khach} /> }]
+    render(<ListView aria-label="DS" cot={cot} dong={[VE[0]]} khoa={(v) => v.ma} onMo={onMo} moKhi="ten" />)
+    await userEvent.click(screen.getByRole('button', { name: VE[0].khach }))
+    expect(onMo).toHaveBeenCalledOnce()
+  })
+  test('onClick (ô Bảng) → tự xử lý, không nổi lên; ngu = ngữ cảnh sr-only TRƯỚC chữ hiện; title', async () => {
+    const onMo = vi.fn()
+    const bam = vi.fn()
+    const cot: CotDanhSach<Ve>[] = [
+      { id: 'ten', ten: 'Khách', rong: '1fr', o: (v) => <NutMoTen ten={v.khach} ngu="Khẩn:" title="đủ" onClick={bam} /> },
+    ]
+    render(<ListView aria-label="DS" cot={cot} dong={[VE[0]]} khoa={(v) => v.ma} onMo={onMo} />)
+    const nut = screen.getByRole('button', { name: `Khẩn: ${VE[0].khach}` })
+    expect(nut.getAttribute('title')).toBe('đủ')
+    expect(nut.hasAttribute('aria-label')).toBe(false)
+    await userEvent.click(nut)
+    expect(bam).toHaveBeenCalledOnce()
+    expect(onMo).not.toHaveBeenCalled()
+  })
+  test('children thay ten (nội dung giàu: badge trong nút)', () => {
+    render(<NutMoTen onClick={() => {}}>lên 01/11 <span>Mới</span></NutMoTen>)
+    expect(screen.getByRole('button', { name: 'lên 01/11 Mới' })).toBeTruthy()
+  })
 })

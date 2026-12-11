@@ -9,7 +9,7 @@ import { Separator } from './separator'
 
 /**
  * Item — một dòng nội dung: ô media (icon/ảnh), tiêu đề + mô tả, thao tác bên phải (thông báo, tệp, cài đặt, thành
- * viên). `asChild` với `<a>` → cả dòng là link, rê sáng nền `accent` (ghost hover).
+ * viên). `asChild` với `<a>` → cả dòng là link; với `<button>` → cả ô là nút (rộng hết ô, chữ căn trái); rê sáng nền `accent`.
  * Token (artifact chưa có Item): chữ 14/20, tiêu đề medium, mô tả `muted-foreground` tối đa 2 dòng; bo radius-md; viền
  * 1px trong suốt (variant `outline` → `--border`, không nhảy cỡ); ô icon như `.ui-file-thumb` (32, radius-md, nền `muted`,
  * icon 16 `muted-foreground`, không viền); ảnh 40 radius-md. Focus phím: outline 2 `ring` offset 2 (luật DS).
@@ -39,7 +39,8 @@ const itemVariants = cva(
     'group/item flex flex-wrap items-center rounded-(--radius-md) border border-solid border-transparent text-[14px] leading-[20px]',
     'transition-colors duration-100',
     '[outline:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
-    '[a]:transition-colors [a]:hover:bg-accent',
+    // asChild với <a> hay <button> (ô thẻ bấm mở hộp sửa — thẻ máy trang khách, CEO 08/12): rê sáng nền accent.
+    '[a,button]:transition-colors [a,button]:hover:bg-accent [button]:w-full [button]:cursor-pointer [button]:text-left [button]:text-foreground',
   ],
   {
     variants: {

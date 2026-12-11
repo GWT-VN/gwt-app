@@ -8,6 +8,7 @@ import { boDau } from '@/bang/timkiem'
 import type { DoNuoc } from '@/lib/nuoc'
 import { revalidatePath } from 'next/cache'
 import { dataClient } from '@/lib/nen-tang/db'
+import { cskhDb, cskhNguon } from '@/lib/cskh/nguon'
 import { layNhanVien, requireStaff } from '@/lib/nen-tang/phien'
 import { chuanHoaVaiTro } from '@/lib/nen-tang/vai-tro'
 import { KHONG_DU_QUYEN } from '@/lib/nen-tang/nhan-su-luat'
@@ -16,7 +17,7 @@ import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import { themSdtPhu, themDiaChiPhu, xoaDiaChiPhu, suaDiaChiPhu, suaSdtPhu, locVeTinh, maKhCuaKhachCS } from '@/lib/khach-lien-he'
 import { coQuyen, coQuyenHienNut, doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { antoanChoOr, chuanHoaTuKhoa, mauDauTu, sapXepHopLe, gomKhoa, dieuKienTungTu } from '@/bang'
-import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc } from '@/bang'
+import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc, SapXep } from '@/bang'
 import { goiYGomTu, type CumGoiY } from '@/lib/goiYNhom'
 import { sinhLichBaoTri, suyChuKyTuMoc, vungTheoTinh, type Vung } from '@/lib/lichBaoTri'
 import { traKhachTheoSdt, type KetQuaTraKhach } from '@/lib/tra-khach'
@@ -25,17 +26,35 @@ import { kiemTraGop, moTaGop, type KhachGon, type KhachDayDu } from '@/lib/gopKh
 import type { PChon } from '@/lib/gopKhachChon'
 import { capNghiTrung, type CapNghiTrung } from '@/lib/nghiTrung'
 import { hoatDongCuoi, laMoi, sapTheoHoatDong } from '@/lib/ticketHoatDong'
-import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
+import { danhMucLoi, dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { locLoiHopLe, viTriDongCoSerial } from '@/lib/loi/dongMay'
+import { chuanMaLoi, MA_LOI } from '@/lib/loi/kiemDauVao'
+import { apLoc, docTatCa, type DieuKienLoc } from '@/bang/locTruong'
+import { chon as locChon } from '@/bang/locDb'
+import { TRUONG_KHACH } from '@/app/khach-hang/truong-khach'
+import { dieuKienMay, TRUONG_MAY } from '@/app/may/truong-may'
+import { dieuKienLoi, TRUONG_LOI } from '@/app/loi/truong-loi'
+import { dieuKienBaoTri, TRUONG_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
+import { dieuKienOrTicket, type NguCanhTT } from '@/app/ticket/_danh-sach/loc-db'
+import { docOptionTT, kemTrangThai } from '@/lib/tuy-bien/trang-thai-db'
+import { laNhomTT, sapTheoTrangThai, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { KHOA_COT, locCua } from '@/bang/tabView'
+import { laBangTab, TAB_VIEW, type BangTab } from '@/lib/tab-view'
+import { homNayVN, ngay as locNgay } from '@/bang/locDb'
+import { SAP_AUDIT, TRUONG_AUDIT } from '@/app/audit/truong-audit'
+import { dieuKienKhachDon, TRUONG_KHACH_DON } from '@/app/khach/truong-khach-don'
+import { dieuKienKenh, SAP_KENH, TRUONG_KENH } from '@/app/khach/kenh/truong-kenh'
+import { SAP_NUOC } from '@/app/nuoc/truong-nuoc'
+import { SAP_SERIAL } from '@/app/serial/truong-serial'
 import { kemDongMayAnToan } from '@/lib/loi/anToan'
 import type { MaCanhBao } from '@/lib/loi/canhBao'
 import { ganDongMayChoTicketMoi, chuanBiCacDong, coBangDongMay, giaiSerial } from '@/lib/loi/ganDongMayServer'
 import type { DongMayInput } from '@/lib/loi/kieu'
 import {
   MOI_TRANG, MOI_TRANG_LOI, COT_MAY, COT_TICKET, SAP_TICKET_MAC_DINH, COT_LOI, COT_KHACH, COT_BAO_TRI,
-  TINH_TRANG_BH, TOI_DA_CHON, XUAT_KHACH_COT, XUAT_TICKET_COT, SUA_HL_BANG,
+  TOI_DA_CHON, XUAT_KHACH_COT, XUAT_TICKET_COT, SUA_HL_BANG,
   XUAT_MAY_COT, XUAT_BAOTRI_COT, XUAT_LOI_COT, MA_COMBO, docLocNgay, doChacHopLe, NHAN_LOAI_DIA_CHI,
-  type TinhTrangBH, type DongNhapSerial, type DoChacNgayLap,
+  type DongNhapSerial, type DoChacNgayLap,
 } from '@/lib/danhSach'
 
 
@@ -64,12 +83,16 @@ export type Machine = {
   co_chinh_sach_bh: boolean
   ngay_lap_do_chac: DoChacNgayLap | null
   ghi_chu: string | null
+  /** Chỉ có khi CSKH_NGUON=md (machinesOfCustomer): ảnh sản phẩm `product_master.image_url`. */
+  image_url?: string | null
+  /** Chỉ có ở machinesOfCustomer: máy kích hoạt BH khi chưa có serial — `serial` đang là mã tạm TAM… */
+  cho_serial?: boolean
 }
 
 /** Tra máy theo serial / tên khách / SĐT / địa chỉ (không dấu). Rỗng -> máy lắp gần nhất. */
 export async function searchMachines(
   q: string,
-  tuyChon: TuyChonDanhSach & { maSanPham?: string; tinhTrangBH?: string; ngtu?: string; ngden?: string } = {}
+  tuyChon: TuyChonDanhSach & { maSanPham?: string; tinhTrangBH?: string; lap?: string; ngtu?: string; ngden?: string } = {}
 ): Promise<KetQuaTrang<Machine>> {
   await requireStaff()
   await doQuyen('cs.may.xem')
@@ -101,30 +124,10 @@ export async function searchMachines(
     )
   }
 
-  if (tuyChon.maSanPham) truyVan = truyVan.eq('internal_code', tuyChon.maSanPham)
-
-  // 4 nhánh PHẢI khớp Y HỆT WarrantyBadge (components/Badge.tsx) — whitelist qua
-  // TINH_TRANG_BH nên giá trị lạ trên URL bị bỏ qua thay vì lặng lẽ .eq() sai cột.
-  if (tuyChon.tinhTrangBH && TINH_TRANG_BH.includes(tuyChon.tinhTrangBH as TinhTrangBH)) {
-    switch (tuyChon.tinhTrangBH as TinhTrangBH) {
-      case 'chua_kich_hoat':
-        truyVan = truyVan.eq('warranty_activated', false)
-        break
-      case 'con_han_may':
-        truyVan = truyVan
-          .eq('warranty_activated', true).eq('co_chinh_sach_bh', true).eq('con_han_may', true)
-        break
-      case 'het_may_con_loi':
-        truyVan = truyVan
-          .eq('warranty_activated', true).eq('co_chinh_sach_bh', true)
-          .eq('con_han_may', false).eq('con_han_loi', true)
-        break
-      case 'het_ca_hai':
-        truyVan = truyVan
-          .eq('warranty_activated', true).eq('co_chinh_sach_bh', true)
-          .eq('con_han_may', false).eq('con_han_loi', false)
-        break
-    }
+  // Lọc ▸ trường (khuôn Ticket F, app/may/truong-may.ts): Sản phẩm `sp` · Bảo hành `bh` (4 nhánh khớp WarrantyBadge,
+  // whitelist TINH_TRANG_BH) · Ngày lắp `lap`. Giá trị cũ một mã (`sp=GN610`, `bh=chua_kich_hoat`) = phép "là".
+  for (const d of docTatCa({ sp: tuyChon.maSanPham, bh: tuyChon.tinhTrangBH, lap: tuyChon.lap }, TRUONG_MAY)) {
+    for (const g of dieuKienMay(d)) truyVan = truyVan.or(g)
   }
 
   // Lọc theo ngày lắp (install_date) — 2 tham số ngtu/ngden, xem docLocNgay.
@@ -238,11 +241,12 @@ export type Customer = {
 export async function getCustomer(id: string) {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const db = dataClient()
+  const db = cskhDb()
   // ĐỌC BẰNG `ma_kh` (migration 22/08): dòng do Sales ghi không có `customer_id` — đi mỗi
   // `customer_id` là màn hình trống mà không có lỗi nào để lần. Phải lấy hồ sơ trước để có mã,
   // nên hai câu này không chạy song song được nữa; đổi lại không sót dữ liệu của khu kia.
-  const { data: c, error: e1 } = await db.from('cs_customers').select('*').eq('id', id).maybeSingle()
+  // MD: bảng khách tên `customers` (ST là `cs_customers`), cùng cột.
+  const { data: c, error: e1 } = await db.from(cskhNguon() === 'md' ? 'customers' : 'cs_customers').select('*').eq('id', id).maybeSingle()
   if (e1) throw new Error(e1.message)
   const { data: contacts, error: e2 } = await db.from('customer_contacts').select('*')
     .or(locVeTinh((c as Customer | null)?.ma_kh ?? null, id))
@@ -1007,7 +1011,7 @@ export type CoreDue = {
 export async function coreForecast(
   tinhTrang: string,
   q: string,
-  tuyChon: TuyChonDanhSach & { tatPhanTrang?: boolean; ngtu?: string; ngden?: string } = {}
+  tuyChon: TuyChonDanhSach & { tatPhanTrang?: boolean; han?: string; ngtu?: string; ngden?: string } = {}
 ): Promise<KetQuaTrang<CoreDue>> {
   await requireStaff()
   await doQuyen('cs.may.thay_loi')
@@ -1020,7 +1024,10 @@ export async function coreForecast(
 
   let truyVan = dataClient().from('v_core_forecast').select('*', { count: 'exact' })
 
-  if (tinhTrang) truyVan = truyVan.eq('tinh_trang', tinhTrang)
+  // Lọc ▸ trường (app/loi/truong-loi.ts): Tình trạng `tt` (một giá trị cũ = phép "là") · Đến hạn `han`.
+  for (const d of docTatCa({ tt: tinhTrang, han: tuyChon.han }, TRUONG_LOI)) {
+    for (const g of dieuKienLoi(d)) truyVan = truyVan.or(g)
+  }
   const term = q.trim()
   if (term) {
     // v_core_forecast KHÔNG có ten_kd/dia_chi_kd (Task 1 chỉ thêm cho v_installed_base
@@ -1059,22 +1066,6 @@ export async function coreForecast(
   }
 }
 
-export async function coreCounts() {
-  await requireStaff()
-  await doQuyen('cs.may.thay_loi')
-  const db = dataClient()
-  const keys = ['QUÁ HẠN', 'sắp đến hạn (≤30 ngày)', 'còn hạn']
-  const out: Record<string, number> = {}
-  await Promise.all(
-    keys.map(async (k) => {
-      const { count } = await db
-        .from('v_core_forecast').select('*', { count: 'exact', head: true }).eq('tinh_trang', k)
-      out[k] = count ?? 0
-    })
-  )
-  return out
-}
-
 // ── Lịch bảo trì đến hạn (v_maintenance_due) ────────────────────────────────
 export type { DoNuoc } from '@/lib/nuoc'
 
@@ -1101,7 +1092,7 @@ const COT_DO_NUOC =
 export async function maintenanceDue(
   tinhTrang: string,
   q: string,
-  tuyChon: TuyChonDanhSach & { ngtu?: string; ngden?: string } = {}
+  tuyChon: TuyChonDanhSach & { han?: string; ngtu?: string; ngden?: string } = {}
 ): Promise<KetQuaTrang<MaintenanceDue>> {
   await requireStaff()
   await doQuyen('cs.bao_tri.xem')
@@ -1113,7 +1104,10 @@ export async function maintenanceDue(
   const tu = (trang - 1) * moi
   let query = dataClient().from('v_maintenance_due').select('*', { count: 'exact' })
 
-  if (tinhTrang) query = query.eq('tinh_trang', tinhTrang)
+  // Lọc ▸ trường (app/bao-tri/truong-bao-tri.ts): Tình trạng `tt` (một giá trị cũ = phép "là") · Đến hạn `han`.
+  for (const d of docTatCa({ tt: tinhTrang, han: tuyChon.han }, TRUONG_BAO_TRI)) {
+    for (const g of dieuKienBaoTri(d)) query = query.or(g)
+  }
   const kw = antoanChoOr(chuanHoaTuKhoa(q))
   if (kw) {
     // Trước migration 07 trang này so NGUYÊN VĂN: gõ "nguyen" ra ĐÚNG 0 dòng dù có
@@ -1176,12 +1170,13 @@ export async function maintenanceCounts() {
   await requireStaff()
   await doQuyen('cs.bao_tri.xem')
   const db = dataClient()
-  const keys = ['QUÁ HẠN', 'sắp đến hạn (≤30 ngày)', 'còn hạn']
+  // 'đã xong' + 'tat-ca' (không lọc) = số đếm tab ở /bao-tri; Tổng quan chỉ đọc 3 khoá đầu.
+  const keys = ['QUÁ HẠN', 'sắp đến hạn (≤30 ngày)', 'còn hạn', 'đã xong', 'tat-ca']
   const out: Record<string, number> = {}
   await Promise.all(
     keys.map(async (k) => {
-      const { count } = await db
-        .from('v_maintenance_due').select('*', { count: 'exact', head: true }).eq('tinh_trang', k)
+      const q = db.from('v_maintenance_due').select('*', { count: 'exact', head: true })
+      const { count } = await (k === 'tat-ca' ? q : q.eq('tinh_trang', k))
       out[k] = count ?? 0
     })
   )
@@ -2458,8 +2453,37 @@ export type Ticket = {
   hoat_dong_cuoi?: string | null
   /** Chỉ có ở kết quả searchTickets: hoạt động trong 24 giờ qua -> badge "Mới". */
   moi?: boolean
-  /** Chỉ có ở kết quả searchTickets: các dòng máy "MÃ · lỗi" (ticket_may). */
-  dong_may?: { nhan: string; serial: string | null; chuaPhanLoai: boolean }[]
+  /** CSKH_NGUON=md: trạng thái kiểu Notion hiệu lực (lib/tuy-bien/trang-thai-db `kemTrangThai`); st → không có. */
+  trang_thai?: OptionTT | null
+  /** Chỉ có ở kết quả searchTickets: các dòng máy (ticket_may) — `nhan` "MÃ · lỗi" + trường tách (lib/loi/dongMay tomTatMayTicket). */
+  dong_may?: {
+    nhan: string; serial: string | null; chuaPhanLoai: boolean
+    id?: string; loi_code: string; loi_ten: string; internal_code: string | null
+  }[]
+}
+
+/**
+ * Ticket ĐỌC theo nguồn: MD = `customer_care.v_tickets` (cột = type Ticket + ten_kd + loi_codes, nên thay luôn
+ * v_tickets_loi); ST như cũ (`coLoi` → v_tickets_loi). Mốc hoạt động (tickets + ticket_note) vẫn đọc ST: ghi chú còn ghi ở ST.
+ * MD + lọc Trạng thái theo option (`theoOption`) → `customization.v_tickets_with_status` (= v_tickets + status_option_id).
+ */
+const veTicket = (coLoi = false, theoOption = false) =>
+  cskhNguon() !== 'md'
+    ? cskhDb().from(coLoi ? 'v_tickets_loi' : 'v_tickets')
+    : theoOption
+      ? cskhDb().schema('customization').from('v_tickets_with_status')
+      : cskhDb().schema('customer_care').from('v_tickets')
+
+/** Tuỳ chọn thêm của searchTickets cho danh sách F (/ticket). Mọi trường tuỳ chọn — caller cũ không truyền thì như cũ. */
+export type TuyChonTicketF = {
+  /** Lọc theo trường (bang/locTruong + TRUONG_F của app/ticket/_danh-sach). `loi` = mã lỗi (v_tickets_loi). */
+  locTruong?: DieuKienLoc[]
+  /** Giá trị "Tôi" của Phụ trách trong `locTruong` = staff id này. */
+  toiId?: string
+  /** Chỉ đếm (count head, không lấy dòng, không tính mốc hoạt động) — số trên tab. */
+  chiDem?: boolean
+  /** Khẩn lên đầu trước cột sắp (mặc định true). F tắt khi người dùng chọn cột sắp. */
+  khanTruoc?: boolean
 }
 
 /** Tra ticket theo mã / serial / tên khách / SĐT / nội dung. Rỗng -> 50 ticket mới nhất.
@@ -2469,7 +2493,7 @@ export async function searchTickets(
   state?: string,
   onlyKhan?: boolean,
   mineStaffId?: string,
-  tuyChon: TuyChonDanhSach & { loaiTicket?: string; loiCode?: string; kemDongMay?: boolean; ngtu?: string; ngden?: string } = {}
+  tuyChon: TuyChonDanhSach & TuyChonTicketF & { loaiTicket?: string; loiCode?: string; kemDongMay?: boolean; ngtu?: string; ngden?: string } = {}
 ): Promise<KetQuaTrang<Ticket>> {
   await requireStaff()
   const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, COT_TICKET, SAP_TICKET_MAC_DINH)
@@ -2489,6 +2513,29 @@ export async function searchTickets(
     return { rows: [], tong: 0, trang, soTrang: 1, sapXep: sx }
   }
   const maLoi = locLoi.loc ? locLoi.ma : null
+  // F: điều kiện trường `loi` (mảng mã, mã sai mẫu bị bỏ) + các trường còn lại dịch sang .or() (loc-db.ts).
+  const dkLoi = tuyChon.locTruong?.find((d) => d.truong === 'loi')
+  const maLoiF = (dkLoi?.giaTri ?? []).map(chuanMaLoi).filter((m) => MA_LOI.test(m))
+  // md: trạng thái kiểu Notion — lọc theo option (tt mang id option) cần danh sách option (lọc ở DB qua view
+  // v_tickets_with_status, không gửi mã ticket); sắp theo trạng thái cần
+  // thứ tự option (nhóm rồi sort_order). Chỉ đọc khi thật cần.
+  const md = cskhNguon() === 'md'
+  const dkTT = tuyChon.locTruong?.find((d) => d.truong === 'tt')
+  const sapTT = md && sx.cot === 'state'
+  const dsTT = md && (sapTT || dkTT?.giaTri.some((g) => !laNhomTT(g))) ? await docOptionTT() : undefined
+  const ngTT: NguCanhTT | undefined = dsTT && dkTT ? { ds: dsTT } : undefined
+  const orTruong = dieuKienOrTicket(tuyChon.locTruong ?? [], { toiId: tuyChon.toiId, tt: ngTT })
+  // Ô tìm khớp cả TÊN LỖI (CEO 08/12 "search ko ra loại lỗi trong bảng"): tên lỗi nằm ở dòng máy, không phải cột của
+  // v_tickets → tra danh mục (tên + tên gọi khác, không dấu, chứa CẢ cụm gõ) ra mã, rồi lọc mảng loi_codes. Danh mục
+  // không đọc được → bỏ qua phần này, tìm như cũ.
+  const tuTim = boDau(q.trim())
+  const maLoiTim = tuTim
+    ? (await danhMucLoi().catch(() => []))
+        .filter((d) => [d.ten, ...(d.aliases ?? [])].some((x) => boDau(x ?? '').includes(tuTim)))
+        .map((d) => d.code)
+        .filter((m) => MA_LOI.test(m))
+    : []
+  const dungViLoi = !!maLoi || !!dkLoi || maLoiTim.length > 0
   // View v_tickets_loi chưa có / lỗi (migration chưa áp) → không vỡ trang: log server, trả rỗng cho bộ lọc này.
   const rongVi = (e: { message: string }) => {
     console.error('[searchTickets] lọc theo loại lỗi (v_tickets_loi) lỗi — trả rỗng', e.message)
@@ -2496,8 +2543,17 @@ export async function searchTickets(
   }
 
   const dungTruyVan = () => {
-    let truyVan = dataClient().from(maLoi ? 'v_tickets_loi' : 'v_tickets').select('*', { count: 'exact' })
+    let truyVan = veTicket(dungViLoi, !!ngTT)
+      .select('*', { count: 'exact', head: !!tuyChon.chiDem })
     if (maLoi) truyVan = truyVan.contains('loi_codes', [maLoi])
+    if (dkLoi) {
+      const mang = `{${maLoiF.join(',')}}`
+      if (dkLoi.phep === 'la') truyVan = truyVan.overlaps('loi_codes', maLoiF)
+      else if (dkLoi.phep === 'khong-la') truyVan = truyVan.not('loi_codes', 'ov', mang)
+      else if (dkLoi.phep === 'trong') truyVan = truyVan.eq('loi_codes', '{}')
+      else if (dkLoi.phep === 'co') truyVan = truyVan.neq('loi_codes', '{}')
+    }
+    for (const dk of orTruong) truyVan = truyVan.or(dk)
 
     const term = q.trim()
     if (term) {
@@ -2507,13 +2563,15 @@ export async function searchTickets(
       // ten_kd khớp theo ĐẦU TỪ như trang Máy (mauDauTu). Các cột còn lại giữ ilike:
       // mô tả là văn xuôi, người dùng gõ mẩu giữa câu là chuyện thường.
       // Cắt theo TỪ để gõ "an bình lỗi" khớp được ticket của "Nguyễn An" mô tả "máy lỗi".
-      for (const dk of dieuKienTungTu(
+      const tungTu = dieuKienTungTu(
         q,
         ['ten_kd'],
         ['ticket_code', 'source_serial', 'primary_phone', 'description', 'ticket_type']
-      )) {
-        truyVan = truyVan.or(dk)
-      }
+      )
+      // Khớp tên lỗi → (mọi từ khớp các cột như cũ) HOẶC (có dòng máy mang một mã lỗi khớp).
+      const coLoi = `loi_codes.ov."{${maLoiTim.join(',')}}"`
+      if (maLoiTim.length) truyVan = truyVan.or(tungTu.length ? `and(${tungTu.map((g) => `or(${g})`).join(',')}),${coLoi}` : coLoi)
+      else for (const dk of tungTu) truyVan = truyVan.or(dk)
     }
     if (state) truyVan = truyVan.eq('state', state)
     if (onlyKhan) truyVan = truyVan.eq('khan', true)
@@ -2560,6 +2618,13 @@ export async function searchTickets(
     return ra
   }
 
+  if (tuyChon.chiDem) {
+    const { count, error } = await dungTruyVan()
+    if (error && dungViLoi) return rongVi(error)
+    if (error) throw new Error(error.message)
+    return { rows: [], tong: count ?? 0, trang: 1, soTrang: 1, sapXep: sx }
+  }
+
   // Mốc hoạt động gắn cho MỌI cách sắp (badge "Mới" + tô dòng vừa đổi cần nó), chạy
   // song song với truy vấn chính.
   const hoatDong = bangHoatDongTicket()
@@ -2571,15 +2636,16 @@ export async function searchTickets(
 
   let rows: Ticket[]
   let tong: number
-  if (sx.cot === 'hoat_dong') {
+  if (sx.cot === 'hoat_dong' || sapTT) {
     // Cột ảo: lấy HẾT dòng khớp bộ lọc (bảng vài trăm dòng), gắn mốc hoạt động, sắp,
     // rồi mới cắt trang. Khẩn vẫn lên đầu, khoá phụ ticket_code -> trang không nhảy dòng.
+    // md + sắp theo Trạng thái: thứ tự option (nhóm rồi sort_order) không có trong view → cũng lấy hết rồi sắp ở đây.
     const map = await hoatDong
     const tatCa: Ticket[] = []
     const lo = 1000
     for (let i = 0; ; i += lo) {
       const { data, error } = await dungTruyVan().order('ticket_code', { ascending: true }).range(i, i + lo - 1)
-      if (error && maLoi) return rongVi(error)
+      if (error && dungViLoi) return rongVi(error)
       if (error) throw new Error(error.message)
       const d = (data ?? []) as Ticket[]
       tatCa.push(...d)
@@ -2587,19 +2653,21 @@ export async function searchTickets(
     }
     const daGan = tatCa.map(ganHoatDong(map))
     tong = daGan.length
-    rows = sapTheoHoatDong(daGan, sx.tang).slice(tu, tu + moi)
+    rows = sapTT
+      ? sapTheoTrangThai(await kemTrangThai(daGan, dsTT), dsTT!, sx.tang, tuyChon.khanTruoc !== false).slice(tu, tu + moi)
+      : sapTheoHoatDong(daGan, sx.tang).slice(tu, tu + moi)
   } else {
     // Khẩn lên đầu, rồi theo cột sắp xếp đã kiểm tra, rồi ticket_code (khoá chính,
     // duy nhất) làm khoá phụ -> .range() không nhảy/lặp dòng giữa các trang.
+    const coBan = dungTruyVan()
     const [{ data, error, count }, map] = await Promise.all([
-      dungTruyVan()
-        .order('khan', { ascending: false })
+      (tuyChon.khanTruoc === false ? coBan : coBan.order('khan', { ascending: false }))
         .order(sx.cot, { ascending: sx.tang, nullsFirst: false })
         .order('ticket_code', { ascending: true })
         .range(tu, tu + moi - 1),
       hoatDong,
     ])
-    if (error && maLoi) return rongVi(error)
+    if (error && dungViLoi) return rongVi(error)
     if (error) throw new Error(error.message)
     tong = count ?? 0
     rows = ((data ?? []) as Ticket[]).map(ganHoatDong(map))
@@ -2612,6 +2680,7 @@ export async function searchTickets(
   if (tuyChon.kemDongMay !== false && rows.length && (await coQuyenHienNut('cs.ticket.xem', 'NHANVIEN'))) {
     rows = await kemDongMayAnToan(rows, dongMayTheoTickets)
   }
+  if (md && !sapTT) rows = await kemTrangThai(rows, dsTT)
 
   return {
     rows,
@@ -2626,31 +2695,31 @@ export async function searchTickets(
 export async function ticketsOfSerial(serial: string): Promise<Ticket[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
-    .from('v_tickets').select('*').eq('serial', serial)
+  const { data, error } = await veTicket()
+    .select('*').eq('serial', serial)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Ticket[]
+  return kemTrangThai((data ?? []) as Ticket[])
 }
 
 /** Ticket của 1 khách — dùng ở trang khách. */
 export async function ticketsOfCustomer(customerId: string): Promise<Ticket[]> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const { data, error } = await dataClient()
-    .from('v_tickets').select('*').eq('customer_id', customerId)
+  const { data, error } = await veTicket()
+    .select('*').eq('customer_id', customerId)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Ticket[]
+  return kemTrangThai((data ?? []) as Ticket[])
 }
 
 export async function getTicket(code: string): Promise<Ticket | null> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
-    .from('v_tickets').select('*').eq('ticket_code', code).maybeSingle()
+  const { data, error } = await veTicket()
+    .select('*').eq('ticket_code', code).maybeSingle()
   if (error) throw new Error(error.message)
-  return (data as Ticket) ?? null
+  return data ? ((await kemTrangThai([data as Ticket]))[0] ?? null) : null
 }
 
 /**
@@ -2786,11 +2855,30 @@ export async function doanhSoCskh(): Promise<DoanhSo[]> {
 export async function machinesOfCustomer(customerId: string): Promise<Machine[]> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const { data, error } = await dataClient()
+  const db = cskhDb()
+  const { data, error } = await db
     .from('v_installed_base').select('*').eq('customer_id', customerId)
     .order('install_date', { ascending: false, nullsFirst: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Machine[]
+  if (!data?.length) return []
+  const md = cskhNguon() === 'md'
+  // Cờ "chờ serial" (kích hoạt BH trước, serial đang là mã tạm TAM…): ST ở installed_base.cho_serial (v_installed_base
+  // chưa có cột), MD ở customer_care.machine_details (1–1, không có dòng = false). Lỗi đọc cờ → coi như máy thường.
+  const serials = (data as Machine[]).map((m) => m.serial)
+  const { data: co } = md
+    ? await db.schema('customer_care').from('machine_details').select('serial, waiting_for_serial').in('serial', serials)
+    : await db.from('installed_base').select('serial, cho_serial').in('serial', serials)
+  const cho = new Set(((co ?? []) as { serial: string; waiting_for_serial?: boolean; cho_serial?: boolean }[])
+    .filter((r) => r.waiting_for_serial ?? r.cho_serial).map((r) => r.serial))
+  const may = (data as Machine[]).map((m) => ({ ...m, cho_serial: cho.has(m.serial) }))
+  if (!md) return may
+  // MD: ảnh sản phẩm từ product_master (chỉ đọc, nối theo internal_code). Lỗi đọc ảnh → vẫn trả máy, không ảnh.
+  // Chỉ nhận URL http(s): cột có dấu 'CHUA_LAY' (MD baseline_05: mọi chỗ tiêu thụ phải lọc) → ô icon.
+  const ma = [...new Set(may.flatMap((m) => (m.internal_code ? [m.internal_code] : [])))]
+  const { data: sp } = ma.length ? await db.from('product_master').select('internal_code, image_url').in('internal_code', ma) : { data: [] }
+  const anh = new Map(((sp ?? []) as { internal_code: string; image_url: string | null }[])
+    .filter((p) => /^https?:\/\//i.test(p.image_url ?? '')).map((p) => [p.internal_code, p.image_url]))
+  return may.map((m) => ({ ...m, image_url: (m.internal_code && anh.get(m.internal_code)) || null }))
 }
 
 // ── Hệ serial: kho serial + hàng chờ duyệt ──────────────────────────────────
@@ -2815,7 +2903,11 @@ export type SerialPending = {
  * rồi lệch nhau (xem chú thích ở TuyChonDanhSach.moiTrang).
  * Không export nên không bị luật "'use server' chỉ export async function" đụng tới.
  */
-async function truyVanSerial(q: string, limit: number, tu = 0, tt?: string) {
+async function truyVanSerial(
+  q: string, limit: number, tu = 0, tt?: string,
+  /** Đã qua whitelist (`sapXepHopLe` + SAP_SERIAL) — không đưa thẳng ?cot= vào đây. */
+  sap: { cot: string; tang: boolean } = { cot: 'serial', tang: true },
+) {
   await requireStaff()
   await doQuyen('cs.may.xem')
   let query = dataClient()
@@ -2829,8 +2921,15 @@ async function truyVanSerial(q: string, limit: number, tu = 0, tt?: string) {
         `ma_quoc_te.ilike.%${safe}%,ten_noi_bo.ilike.%${safe}%`
     )
   }
-  if (tt && tt.trim()) query = query.eq('trang_thai', tt.trim())
-  const { data, error, count } = await query.order('serial').range(tu, tu + limit - 1)
+  // `tt` theo ngữ pháp Lọc ▸ trường (bang/locTruong): `tt=ton_kho` cũ vẫn = "là", thêm nhiều giá trị / không là / trống.
+  for (const d of docTatCa({ tt: tt?.trim() }, [{ id: 'tt', kieu: 'chon' }])) {
+    for (const g of locChon('trang_thai', d)) query = query.or(g)
+  }
+  // serial (duy nhất) làm khoá phụ → .range() không nhảy/lặp dòng giữa các trang khi sắp theo mã/model.
+  const { data, error, count } = await query
+    .order(SAP_SERIAL[sap.cot] ?? 'serial', { ascending: sap.tang, nullsFirst: false })
+    .order('serial')
+    .range(tu, tu + limit - 1)
   if (error) throw new Error(error.message)
   return { rows: (data ?? []) as SerialRow[], tong: count ?? 0 }
 }
@@ -2880,14 +2979,15 @@ export async function searchSerialsTrang(
 ): Promise<KetQuaTrang<SerialRow>> {
   const trang = Math.max(1, tuyChon.trang ?? 1)
   const moi = tuyChon.moiTrang ?? MOI_TRANG
-  const { rows, tong } = await truyVanSerial(q, moi, (trang - 1) * moi, tt)
+  // ⇅ Serial · Mã nội bộ · Model (cột `kieu:'sap'` của BangSerial); mặc định Serial A→Z như trước.
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_SERIAL), { cot: 'serial', tang: true })
+  const { rows, tong } = await truyVanSerial(q, moi, (trang - 1) * moi, tt, sx)
   return {
     rows: await ganTrangThaiLuc(rows),
     tong,
     trang,
     soTrang: Math.max(1, Math.ceil(tong / moi)),
-    // Kho serial luôn sắp theo serial tăng dần, chưa cho bấm đổi cột.
-    sapXep: { cot: 'serial', tang: true, macDinh: true },
+    sapXep: sx,
   }
 }
 
@@ -3292,13 +3392,19 @@ export async function ganKenh(customerId: string, channelId: number | null) {
   await requireStaff()
   await doQuyen('he_thong.kenh')
   if (!customerId) return { ok: false as const, error: 'Thiếu khách.' }
-  const { error } = await dataClient().from('cs_customers')
+  // CSKH_NGUON=md: hồ sơ khách đọc từ Masterdata (`customers`, getCustomer) → ghi đúng chỗ đó (CEO 30/11 "nối lưu MD");
+  // channel_id = id dim_channel của Sales (MD đọc qua sales_channel, cùng id). Trigger MD tự ghi phiên bản hồ sơ.
+  const md = cskhNguon() === 'md'
+  const { data, error } = await (md ? cskhDb().from('customers') : dataClient().from('cs_customers'))
     // `channel_tu_dong: false` — có người chọn tay thì gỡ luôn nhãn "máy điền", hồ sơ rơi
     // khỏi danh sách CEO phải soát. Không gỡ thì soát xong nó vẫn nằm đó, soát mãi không hết.
     .update({ channel_id: channelId ?? null, channel_tu_dong: false, updated_at: new Date().toISOString() })
     .eq('id', customerId)
+    .select('id')
   if (error) return { ok: false as const, error: error.message }
-  await ghiAudit('gan_kenh', `khach:${customerId}`, { channel_id: channelId })
+  // Không dòng nào đổi = sai nguồn / khách đã xoá — báo lỗi thay vì "Đã lưu" mà F5 lại mất.
+  if (!data?.length) return { ok: false as const, error: 'Không tìm thấy khách để lưu kênh.' }
+  await ghiAudit('gan_kenh', `khach:${customerId}`, { channel_id: channelId, nguon: md ? 'md' : 'st' })
   revalidatePath('/kenh')
   revalidatePath(`/khach/${customerId}`)
   return { ok: true as const }
@@ -4031,23 +4137,6 @@ export async function bhChoKichHoat(q = '', nguon?: string, limit = 500): Promis
   return (data ?? []) as BHChoKichHoat[]
 }
 
-/** Đếm theo nguồn — cho nhãn tab, khỏi tải cả danh sách. */
-export async function bhChoKichHoatDem(): Promise<{ da_lap: number; don_sales: number }> {
-  await requireStaff()
-  await doQuyen('cs.may.kich_hoat_bh')
-  const db = dataClient()
-  const dem = async (nguon: string) => {
-    const { count, error } = await db.from('v_bh_cho_kich_hoat')
-      .select('nguon', { count: 'exact', head: true }).eq('nguon', nguon)
-    if (error) throw new Error(error.message)
-    return count ?? 0
-  }
-  const [da_lap, don_sales] = await Promise.all([
-    dem('da_lap_chua_kich_hoat'), dem('don_sales_chua_gan_may'),
-  ])
-  return { da_lap, don_sales }
-}
-
 /**
  * Kích hoạt ngay từ hàng chờ: khách đã biết sẵn từ đơn/máy đã lắp, CSKH chỉ
  * điền thêm serial (dòng đơn sales) hoặc không phải điền gì (dòng đã lắp).
@@ -4213,7 +4302,8 @@ export async function ticketsCsv(
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const lines = rows.map((t) => [
-    t.ticket_code, (t.created_at ?? '').slice(0, 10), t.state, t.khan ? 'Khẩn' : '',
+    // md: cột Trạng thái = nhãn option (kiểu Notion); st giữ giá trị state như cũ.
+    t.ticket_code, (t.created_at ?? '').slice(0, 10), t.trang_thai?.nhan ?? t.state, t.khan ? 'Khẩn' : '',
     t.ticket_type, t.customer_name, t.primary_phone, t.serial ?? t.source_serial,
     t.product_name, t.cs_ten, t.ky_thuat_ten, t.description,
   ].map(esc).join(','))
@@ -4236,6 +4326,8 @@ export async function xuatTicket(
   const gt = (t: Record<string, unknown>, key: string): string => {
     if (key === 'created_at') return String(t.created_at ?? '').slice(0, 10)
     if (key === 'khan') return t.khan ? 'Khẩn' : ''
+    // md: Trạng thái = nhãn option (searchTickets gắn trang_thai); st giữ state như cũ.
+    if (key === 'state') return String((t.trang_thai as OptionTT | undefined)?.nhan ?? t.state ?? '')
     if (key === 'serial') return String(t.serial ?? t.source_serial ?? '')
     const v = t[key]
     return v == null ? '' : String(v)
@@ -4391,6 +4483,30 @@ export async function ticketTypes(): Promise<string[]> {
   return [...new Set((data ?? []).map((r) => (r as { ticket_type: string }).ticket_type))].sort()
 }
 
+type CotLocTicket = Pick<Ticket, 'state' | 'cs_ten' | 'ticket_type' | 'province' | 'product_name' | 'internal_code'>
+/**
+ * Cột của trường chọn/người (F /ticket) trên MỌI ticket người này xem được — page.tsx rút giá trị distinct
+ * (`tuyChonF`) cho ô lọc, không lấy từ trang đang hiện. PostgREST không có DISTINCT → đọc theo lô (bảng vài trăm dòng).
+ */
+export async function cotLocTicket(): Promise<CotLocTicket[]> {
+  await requireStaff()
+  await doQuyen('cs.ticket.xem')
+  const xemTatCa = await coQuyen('cs.ticket.xem_tat_ca', 'QUANLY')
+  const meId = xemTatCa ? null : ((await layNhanVien())?.id ?? '00000000-0000-0000-0000-000000000000')
+  const ra: CotLocTicket[] = []
+  const lo = 1000
+  for (let i = 0; ; i += lo) {
+    let tv = dataClient().from('v_tickets').select('state, cs_ten, ticket_type, province, product_name, internal_code')
+    // Cùng miền phụ trách với searchTickets: NV thường không thấy tên/tỉnh của ticket người khác.
+    if (meId) tv = tv.or(`cs_phu_trach.is.null,cs_phu_trach.eq.${meId},ky_thuat.eq.${meId}`)
+    const { data, error } = await tv.order('ticket_code', { ascending: true }).range(i, i + lo - 1)
+    if (error) throw new Error(error.message)
+    ra.push(...((data ?? []) as CotLocTicket[]))
+    if ((data ?? []).length < lo) break
+  }
+  return ra
+}
+
 // ── Data cần dọn (gộp: ticket thiếu máy/khách · khách cần dọn · bộ thiếu con) ──
 export type TicketThieu = {
   ticket_code: string; created_at: string; customer_id: string | null
@@ -4437,7 +4553,10 @@ export async function boComboThieuCon(): Promise<BoThieuCon[]> {
 /** Khách cần dọn: thiếu/lỗi SĐT HOẶC thiếu địa chỉ. Di trú Odoo không lấp được, phải sửa tay. */
 export async function listToFix(
   q = '',
-  tuyChon: TuyChonDanhSach = {}
+  tuyChon: TuyChonDanhSach & {
+    /** Tham số URL của Lọc ▸ trường (`thieu`, `tinh` — TRUONG_KHACH_DON). */
+    loc?: Record<string, string | undefined>
+  } = {}
 ): Promise<KetQuaTrang<Customer & { machines: number }>> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
@@ -4461,6 +4580,10 @@ export async function listToFix(
   // Mỗi TỪ một lệnh .or() -> các .or() AND với nhau. Xem `dieuKienTungTu()`: bản cũ nhét
   // nguyên câu vào một mẫu nên gõ đảo thứ tự hoặc gõ chữ giữa tên là ra rỗng.
   for (const dk of dieuKienTungTu(q, ['ten_kd'], ['primary_phone'])) truyVan = truyVan.or(dk)
+  // Lọc ▸ trường (khuôn Ticket F): mỗi điều kiện một nhóm `.or()`, nhiều nhóm = VÀ.
+  for (const d of docTatCa(tuyChon.loc ?? {}, TRUONG_KHACH_DON)) {
+    for (const g of dieuKienKhachDon(d)) truyVan = truyVan.or(g)
+  }
 
   // id (khoá chính, duy nhất) làm khoá phụ -> .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await truyVan
@@ -4496,7 +4619,11 @@ export async function listToFix(
 /** Danh sách KHÁCH HÀNG tổng (tất cả khách, trừ da_xoa) — trang /khach-hang. */
 export async function listKhachHang(
   q = '',
-  tuyChon: TuyChonDanhSach & { thieuSdt?: boolean; kenhTuDong?: boolean } = {}
+  tuyChon: TuyChonDanhSach & {
+    thieuSdt?: boolean; kenhTuDong?: boolean
+    /** Tham số URL của Lọc ▸ trường (`tinh`, `nguon` — TRUONG_KHACH). */
+    loc?: Record<string, string | undefined>
+  } = {}
 ): Promise<KetQuaTrang<Customer & { machines: number }>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
@@ -4523,6 +4650,11 @@ export async function listKhachHang(
   if (tuyChon.thieuSdt) truyVan = truyVan.or('primary_phone.is.null,needs_phone.is.true')
   // "Kênh máy tự điền" — CEO 24/08 yêu cầu highlight được để soát lại đợt back-fill mig 54.
   if (tuyChon.kenhTuDong) truyVan = truyVan.eq('channel_tu_dong', true)
+  // Lọc ▸ trường (khuôn Ticket F): mỗi điều kiện một nhóm `.or()`, nhiều nhóm = VÀ.
+  for (const d of docTatCa(tuyChon.loc ?? {}, TRUONG_KHACH)) {
+    const cot = TRUONG_KHACH.find((x) => x.id === d.truong)!.cot
+    for (const g of locChon(cot, d)) truyVan = truyVan.or(g)
+  }
 
   const { data, error, count } = await truyVan
     .order(sx.cot, { ascending: sx.tang, nullsFirst: false }).order('id', { ascending: true })
@@ -4548,7 +4680,11 @@ export async function listKhachHang(
 
 export async function khoaTatCaKhachHang(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => listKhachHang(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }),
+    (trang, moiTrang) => listKhachHang(t.q ?? '', {
+      trang, moiTrang, cot: t.cot, chieu: t.chieu,
+      thieuSdt: t.thieu_sdt === '1', kenhTuDong: t.kenh_tu_dong === '1',
+      loc: Object.fromEntries(TRUONG_KHACH.map((x) => [x.id, t[x.id]])),
+    }),
     (r) => r.id,
     TOI_DA_CHON
   )
@@ -4600,7 +4736,7 @@ export type BangView = { id: string; ten: string; chu: string; cot: string[] }
 /** Khoá bảng -> đường dẫn trang để revalidate cache khi đổi view. */
 const DUONG_DAN_BANG: Record<string, string> = {
   cs_customers: '/khach-hang', installed_base: '/', tickets: '/ticket',
-  maintenance: '/bao-tri', core: '/loi',
+  maintenance: '/bao-tri', core: '/loi', ticket_tab: '/ticket',
 }
 
 /** View của bảng: view CÁ NHÂN của mình + view CHUNG (mọi người). */
@@ -4645,6 +4781,107 @@ export async function xoaBangView(id: string) {
   const { error } = await db.from('bang_view').delete().eq('id', id)
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(DUONG_DAN_BANG[row?.bang ?? ''] ?? '/khach-hang')
+  return { ok: true as const }
+}
+
+// ── Tab tự tạo của bảng danh sách (khuôn Ticket F; CEO 26/11 "Cho phép tạo thêm tab phân loại", 27/11 "Đồng bộ lại hết
+// format bảng biểu") ──────────────────────────────────────────────────────────────────────────────────────────────────
+// Không migration: dùng lại bang_view, khoá bảng = `TAB_VIEW` (lib/tab-view.ts: ticket_tab, khach_tab…), `cot` =
+// { loc: "<query>" }. Gác quyền như bang_view: của mình = email; 'chung' chỉ người có he_thong.view_chung ghi / sửa / xoá.
+export type TabView = { id: string; ten: string; chung: boolean; loc: string; suaDuoc: boolean }
+/** Tên cũ (ticket F) — cùng kiểu. */
+export type TicketTab = TabView
+const TEN_TAB_TOI_DA = 40
+const KHONG_THAY_BANG = { ok: false as const, error: 'Bảng không có tab tự tạo.' }
+/** Chỉ giữ tham số lọc / tìm / sắp / cột hợp lệ của bảng đó (bỏ thứ lạ), chuẩn hoá thứ tự. */
+const locTabHopLe = (bang: BangTab, loc: unknown) =>
+  typeof loc === 'string' && loc.length <= 4000 ? locCua(new URLSearchParams(loc), [...TAB_VIEW[bang].khoaLoc, ...KHOA_COT]) : ''
+function tenTabHopLe(ten: unknown): string | { error: string } {
+  const t = typeof ten === 'string' ? ten.trim() : ''
+  if (!t) return { error: 'Nhập tên tab.' }
+  if (t.length > TEN_TAB_TOI_DA) return { error: `Tên tab tối đa ${TEN_TAB_TOI_DA} ký tự.` }
+  return t
+}
+
+export async function listTabView(bang: BangTab): Promise<TabView[]> {
+  const u = await requireStaff()
+  await doQuyen('he_thong.view_xem')
+  if (!laBangTab(bang)) return []
+  const email = u.email ?? ''
+  const [{ data, error }, quyenChung] = await Promise.all([
+    dataClient().from('bang_view').select('id, ten, chu, cot').eq('bang', bang)
+      .or(`chu.eq.chung,chu.eq.${email}`).order('created_at'),
+    coQuyen('he_thong.view_chung', 'QUANLY'),
+  ])
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as { id: string; ten: string; chu: string; cot: { loc?: unknown } | null }[]).map((r) => ({
+    id: r.id,
+    ten: r.ten,
+    chung: r.chu === 'chung',
+    loc: locTabHopLe(bang, r.cot?.loc),
+    suaDuoc: r.chu === 'chung' ? quyenChung : r.chu === email,
+  }))
+}
+
+export async function luuTabView(bang: BangTab, ten: string, loc: string, chung: boolean) {
+  const u = await requireStaff()
+  await doQuyen('he_thong.view_xem')
+  if (!laBangTab(bang)) return KHONG_THAY_BANG
+  const t = tenTabHopLe(ten)
+  if (typeof t !== 'string') return { ok: false as const, error: t.error }
+  if (chung && !(await coQuyen('he_thong.view_chung', 'QUANLY'))) return { ok: false as const, error: 'Chỉ quản lý/admin tạo tab dùng chung.' }
+  const { data, error } = await dataClient().from('bang_view')
+    .insert({ bang, ten: t, chu: chung ? 'chung' : (u.email ?? ''), cot: { loc: locTabHopLe(bang, loc) }, tao_boi: u.email ?? null })
+    .select('id').single()
+  if (error) return { ok: false as const, error: error.message }
+  await ghiAudit('luu_tab_view', bang, { ten: t, chung })
+  revalidatePath(TAB_VIEW[bang].duongDan)
+  return { ok: true as const, id: (data as { id: string }).id }
+}
+
+/** Tab này người đăng nhập sửa / xoá được? (đúng khoá bảng; của mình, hoặc chung + có quyền view chung). */
+async function chanSuaTab(bang: BangTab, id: string): Promise<string | null> {
+  const u = await requireStaff()
+  await doQuyen('he_thong.view_xem')
+  if (!laBangTab(bang)) return KHONG_THAY_BANG.error
+  const { data } = await dataClient().from('bang_view').select('chu, bang').eq('id', id).maybeSingle()
+  const r = data as { chu: string; bang: string } | null
+  if (!r || r.bang !== bang) return 'Không thấy tab.'
+  if (r.chu === 'chung' ? !(await coQuyen('he_thong.view_chung', 'QUANLY')) : r.chu !== (u.email ?? '')) return KHONG_DU_QUYEN
+  return null
+}
+
+async function suaTabView(bang: BangTab, id: string, patch: { ten?: string; cot?: { loc: string } }) {
+  await requireStaff()
+  await doQuyen('he_thong.view_xem')
+  const chan = await chanSuaTab(bang, id)
+  if (chan) return { ok: false as const, error: chan }
+  const { error } = await dataClient().from('bang_view').update(patch).eq('id', id).eq('bang', bang)
+  if (error) return { ok: false as const, error: error.message }
+  revalidatePath(TAB_VIEW[bang].duongDan)
+  return { ok: true as const }
+}
+
+export async function doiTenTabView(bang: BangTab, id: string, ten: string) {
+  const t = tenTabHopLe(ten)
+  if (typeof t !== 'string') return { ok: false as const, error: t.error }
+  return suaTabView(bang, id, { ten: t })
+}
+
+/** Tự lưu bộ lọc / sắp / cột đang xem vào tab tự tạo (CEO 27/11: không nút "Lưu"). */
+export async function capNhatTabView(bang: BangTab, id: string, loc: string) {
+  if (!laBangTab(bang)) return KHONG_THAY_BANG
+  return suaTabView(bang, id, { cot: { loc: locTabHopLe(bang, loc) } })
+}
+
+export async function xoaTabView(bang: BangTab, id: string) {
+  await requireStaff()
+  await doQuyen('he_thong.view_xem')
+  const chan = await chanSuaTab(bang, id)
+  if (chan) return { ok: false as const, error: chan }
+  const { error } = await dataClient().from('bang_view').delete().eq('id', id).eq('bang', bang)
+  if (error) return { ok: false as const, error: error.message }
+  revalidatePath(TAB_VIEW[bang].duongDan)
   return { ok: true as const }
 }
 
@@ -5005,8 +5242,7 @@ export async function timGop(q: string): Promise<KetQuaTimGop> {
 export async function khoaTatCaMay(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
     (trang, moiTrang) => searchMachines(t.q ?? '', {
-      trang, moiTrang, cot: t.cot, chieu: t.chieu, maSanPham: t.sp, tinhTrangBH: t.bh,
-      ngtu: t.ngtu, ngden: t.ngden,
+      trang, moiTrang, cot: t.cot, chieu: t.chieu, maSanPham: t.sp, tinhTrangBH: t.bh, lap: t.lap,
     }),
     (r) => r.serial,
     TOI_DA_CHON
@@ -5035,16 +5271,20 @@ export async function khoaTatCaTicket(t: ThamSoLoc): Promise<string[]> {
 
 export async function khoaTatCaLoi(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => coreForecast(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, ngtu: t.ngtu, ngden: t.ngden }),
+    (trang, moiTrang) => coreForecast(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, han: t.han }),
     // Khoá ghép: một máy có nhiều lõi nên riêng serial không định danh được 1 dòng.
     (r) => `${r.serial}-${r.filter_code}`,
     TOI_DA_CHON
   )
 }
 
+/** "Chọn tất cả khớp bộ lọc" của Khách cần dọn — gọi lại ĐÚNG listToFix (cùng tìm + lọc + sắp). */
 export async function khoaTatCaKhach(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => listToFix(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }),
+    (trang, moiTrang) => listToFix(t.q ?? '', {
+      trang, moiTrang, cot: t.cot, chieu: t.chieu,
+      loc: Object.fromEntries(TRUONG_KHACH_DON.map((x) => [x.id, t[x.id]])),
+    }),
     (r) => r.id,
     TOI_DA_CHON
   )
@@ -5052,7 +5292,7 @@ export async function khoaTatCaKhach(t: ThamSoLoc): Promise<string[]> {
 
 export async function khoaTatCaBaoTri(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => maintenanceDue(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, ngtu: t.ngtu, ngden: t.ngden }),
+    (trang, moiTrang) => maintenanceDue(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, han: t.han }),
     (r) => r.visit_id,
     TOI_DA_CHON
   )
@@ -5060,7 +5300,7 @@ export async function khoaTatCaBaoTri(t: ThamSoLoc): Promise<string[]> {
 
 export async function khoaTatCaSerial(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
-    (trang, moiTrang) => searchSerialsTrang(t.q ?? '', { trang, moiTrang }, t.tt),
+    (trang, moiTrang) => searchSerialsTrang(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }, t.tt),
     (r) => r.serial,
     TOI_DA_CHON
   )
@@ -5108,16 +5348,36 @@ export type AuditRow = {
   ket_qua: string
 }
 
-/** Vết thao tác nhạy cảm gần nhất (CHỈ ADMIN xem). */
-export async function auditLog(limit = 100, hanhDong?: string): Promise<AuditRow[]> {
+const AUDIT_MOI_TRANG = 50
+
+/**
+ * Vết thao tác nhạy cảm (CHỈ ADMIN xem) — trang /audit theo khuôn Ticket F: tìm (người / hành động / đối tượng) + Lọc ▸
+ * trường (`app/audit/truong-audit`) lọc ở DB, ⇅ Lúc · Người · Đối tượng (SAP_AUDIT, mặc định mới nhất trước), phân trang 50.
+ */
+export async function listNhatKyThaoTac(
+  q = '',
+  opts: { trang?: number; loc?: Record<string, string | undefined>; cot?: string; chieu?: string } = {},
+): Promise<{ rows: AuditRow[]; tong: number; soTrang: number; sapXep: SapXep }> {
   await requireStaff()
   if (!(await coQuyen('he_thong.nhat_ky', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
-  let q = dataClient()
-    .from('audit_log').select('id, luc, actor, hanh_dong, doi_tuong, chi_tiet, ket_qua')
-  if (hanhDong) q = q.eq('hanh_dong', hanhDong)
-  const { data, error } = await q.order('id', { ascending: false }).limit(limit)
+  const trang = Math.max(1, opts.trang ?? 1)
+  const sx = sapXepHopLe(opts.cot, opts.chieu, Object.keys(SAP_AUDIT), { cot: 'luc', tang: false })
+  let tv = dataClient()
+    .from('audit_log').select('id, luc, actor, hanh_dong, doi_tuong, chi_tiet, ket_qua', { count: 'exact' })
+  const kw = antoanChoOr(q.trim())
+  if (kw) tv = tv.or(['actor', 'hanh_dong', 'doi_tuong'].map((c) => `${c}.ilike.%${kw}%`).join(','))
+  for (const d of docTatCa(opts.loc ?? {}, TRUONG_AUDIT)) {
+    const t = TRUONG_AUDIT.find((x) => x.id === d.truong)!
+    for (const nhom of t.kieu === 'ngay' ? locNgay(t.cot, d, homNayVN()) : locChon(t.cot, d)) tv = tv.or(nhom)
+  }
+  // id (khoá chính) làm khoá phụ, mới trước → .range() không nhảy/lặp dòng giữa các trang.
+  const { data, error, count } = await tv
+    .order(SAP_AUDIT[sx.cot], { ascending: sx.tang, nullsFirst: false })
+    .order('id', { ascending: false })
+    .range((trang - 1) * AUDIT_MOI_TRANG, trang * AUDIT_MOI_TRANG - 1)
   if (error) throw new Error(error.message)
-  return (data ?? []) as AuditRow[]
+  const tong = count ?? 0
+  return { rows: (data ?? []) as AuditRow[], tong, soTrang: Math.max(1, Math.ceil(tong / AUDIT_MOI_TRANG)), sapXep: sx }
 }
 
 // ── Nối máy đã lắp với ĐƠN CỦA ĐẠI LÝ (CEO dump 22/08/2026) ────────────────
@@ -5253,26 +5513,19 @@ export async function daiLyCuaMay(serial: string): Promise<{
 }
 
 /** Đếm khách CẦN XIN LẠI SĐT — để chip lọc hiện số ngay, CS thấy mà làm. */
-/** Đếm khách có kênh do MÁY điền (mig 54) — chip soát lại ở `/khach-hang`. */
-export async function demKhachKenhTuDong(): Promise<number> {
+
+/** Giá trị đang có trong dữ liệu cho Lọc ▸ Tỉnh/TP, Nguồn (danh sách không co theo chính bộ lọc đang bật). */
+export async function tuyChonKhach(): Promise<Record<string, string[]>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const { count } = await dataClient()
-    .from('cs_customers').select('id', { count: 'exact', head: true })
-    .neq('trang_thai', 'da_xoa').eq('channel_tu_dong', true)
-  return count ?? 0
+  // ponytail: kéo 2 cột của mọi khách (~500 dòng 27/11, ~1 khách mới/ngày); quá vài nghìn thì đổi sang RPC distinct.
+  const { data, error } = await dataClient().from('cs_customers').select('province, source')
+    .neq('trang_thai', 'da_xoa').range(0, 9999)
+  if (error) throw new Error(error.message)
+  const rows = (data ?? []) as { province: string | null; source: string | null }[]
+  const khac = (vs: (string | null)[]) => [...new Set(vs.filter((v): v is string => !!v?.trim()))].sort((a, b) => a.localeCompare(b, 'vi'))
+  return { tinh: khac(rows.map((r) => r.province)), nguon: khac(rows.map((r) => r.source)) }
 }
-
-export async function demKhachThieuSdt(): Promise<number> {
-  await requireStaff()
-  await doQuyen('cs.khach.xem')
-  const { count } = await dataClient()
-    .from('cs_customers').select('id', { count: 'exact', head: true })
-    .neq('trang_thai', 'da_xoa')
-    .or('primary_phone.is.null,needs_phone.is.true')
-  return count ?? 0
-}
-
 
 // ── Hồ sơ chất lượng nước ───────────────────────────────────────────────────
 /**
@@ -5301,13 +5554,22 @@ export type DongNuoc = {
  */
 export async function hoSoNuoc(
   q = '',
-  tuyChon: { tinh?: string; tu?: string; den?: string; trang?: number; moiTrang?: number } = {}
+  tuyChon: {
+    /** Lọc ▸ trường (app/nuoc/truong-nuoc.ts): `tinh` chọn, `ngay` ngày đo — ngữ pháp bang/locTruong. */
+    tinh?: string; ngay?: string
+    /** `ngtu`/`ngden` của link cũ (LocNgay). */
+    tu?: string; den?: string
+    trang?: number; moiTrang?: number
+    /** ⇅ (`?cot=&chieu=`) — whitelist SAP_NUOC: Ngày đo · Lần. */
+    cot?: string; chieu?: string
+  } = {}
 ): Promise<KetQuaTrang<DongNuoc>> {
   await requireStaff()
   await doQuyen('cs.bao_tri.xem')
   const db = dataClient()
   const trang = Math.max(1, tuyChon.trang ?? 1)
   const moi = tuyChon.moiTrang ?? MOI_TRANG
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_NUOC), { cot: 'ngay', tang: false })
 
   let truyVan = db.from('maintenance_visit')
     .select(`id, lan_thu, due_date, completed_at, plan_id, ${COT_DO_NUOC.replace('id, ', '')}`, { count: 'exact' })
@@ -5319,9 +5581,12 @@ export async function hoSoNuoc(
   const { tu, den } = { tu: tuyChon.tu, den: tuyChon.den }
   if (tu)  truyVan = truyVan.gte('completed_at', tu)
   if (den) truyVan = truyVan.lte('completed_at', den)
+  for (const d of docTatCa({ ngay: tuyChon.ngay }, [{ id: 'ngay', kieu: 'ngay' }])) {
+    for (const g of locNgay('completed_at', d, homNayVN())) truyVan = truyVan.or(g)
+  }
 
   const { data, error, count } = await truyVan
-    .order('completed_at', { ascending: false, nullsFirst: false })
+    .order(SAP_NUOC[sx.cot], { ascending: sx.tang, nullsFirst: false })
     .order('id', { ascending: true })
     .range((trang - 1) * moi, (trang - 1) * moi + moi - 1)
   if (error) throw new Error(error.message)
@@ -5371,10 +5636,11 @@ export async function hoSoNuoc(
     const c = (x: string | null) => boDau(x ?? '').includes(boDau(kw))
     rows = rows.filter((r) => c(r.ten_khach) || c(r.dia_chi) || c(r.bo_may))
   }
-  if (tuyChon.tinh) rows = rows.filter((r) => (r.tinh ?? '') === tuyChon.tinh)
+  // `tinh=Hà Nội` cũ vẫn = "là"; thêm nhiều tỉnh / không là / trống (Lọc ▸ Tỉnh/TP).
+  rows = apLoc(rows, docTatCa({ tinh: tuyChon.tinh }, [{ id: 'tinh', kieu: 'chon' }]), [{ id: 'tinh', kieu: 'chon', lay: (r) => r.tinh }])
 
   const tong = count ?? 0
-  return { rows, tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: { cot: 'ngay', tang: false, macDinh: true } }
+  return { rows, tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: sx }
 }
 
 /** Lịch sử nước của MỘT khách — mỗi lần kiểm tra một dòng, mới nhất trước. */
@@ -5424,22 +5690,19 @@ export type DongSoatKenh = {
 }
 
 export async function soatKenhKhach(
-  nhom: NhomKenh, q = '', trang = 1
-): Promise<KetQuaTrang<DongSoatKenh> & { dem: Record<NhomKenh, number> }> {
+  nhom: NhomKenh, q = '',
+  tuyChon: TuyChonDanhSach & {
+    /** Tham số URL của Lọc ▸ trường (`kenh`, `tinh` — TRUONG_KENH). */
+    loc?: Record<string, string | undefined>
+  } = {},
+): Promise<KetQuaTrang<DongSoatKenh>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
   const db = dataClient()
   const moi = MOI_TRANG
-
-  const dem = async (n: NhomKenh) => {
-    let t = db.from('cs_customers').select('id', { count: 'exact', head: true }).neq('trang_thai', 'da_xoa')
-    t = n === 'trong' ? t.is('channel_id', null)
-      : n === 'may'   ? t.not('channel_id', 'is', null).is('channel_tu_dong', true)
-                      : t.not('channel_id', 'is', null).not('channel_tu_dong', 'is', true)
-    const { count } = await t
-    return count ?? 0
-  }
-  const [dMay, dNguoi, dTrong] = await Promise.all([dem('may'), dem('nguoi'), dem('trong')])
+  const trang = Math.max(1, tuyChon.trang ?? 1)
+  // ⇅ Khách · Mã KH · Tỉnh (SAP_KENH: id cột bảng → cột cs_customers); mặc định tên A→Z như trước.
+  const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_KENH), { cot: 'ten', tang: true })
 
   let truyVan = db.from('cs_customers')
     .select('id, full_name, primary_phone, ma_kh, province, channel_id, channel_tu_dong', { count: 'exact' })
@@ -5450,9 +5713,15 @@ export async function soatKenhKhach(
 
   const kw = antoanChoOr(chuanHoaTuKhoa(q))
   if (kw) truyVan = truyVan.or(`ten_kd.imatch.${mauDauTu(kw)},primary_phone.ilike.%${kw}%,ma_kh.ilike.%${kw}%`)
+  // Lọc ▸ trường: mỗi điều kiện một nhóm `.or()`, nhiều nhóm = VÀ (như listKhachHang).
+  for (const d of docTatCa(tuyChon.loc ?? {}, TRUONG_KENH)) {
+    for (const g of dieuKienKenh(d)) truyVan = truyVan.or(g)
+  }
 
+  // id (khoá chính) làm khoá phụ → .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await truyVan
-    .order('full_name', { ascending: true, nullsFirst: false })
+    .order(SAP_KENH[sx.cot], { ascending: sx.tang, nullsFirst: false })
+    .order('id', { ascending: true })
     .range((trang - 1) * moi, (trang - 1) * moi + moi - 1)
   if (error) throw new Error(error.message)
 
@@ -5484,8 +5753,6 @@ export async function soatKenhKhach(
       channel_id: r.channel_id, kenh: r.channel_id != null ? tenKenh.get(r.channel_id) ?? null : null,
       tu_dong: Boolean(r.channel_tu_dong), so_may: soMay.get(r.id) ?? 0,
     })),
-    tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)),
-    sapXep: { cot: 'full_name', tang: true, macDinh: true },
-    dem: { may: dMay, nguoi: dNguoi, trong: dTrong },
+    tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: sx,
   }
 }

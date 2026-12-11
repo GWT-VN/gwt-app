@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatBadge, Chips, Field } from "@/components/marketing/DetailBits";
@@ -29,15 +30,20 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">
-          <Link href="/wiki/marketing/du-lieu/phan-tich-sau" style={{ color: "inherit" }}>Phân tích chuyên sâu</Link>
-        </div>
-        <div className="meta-row" style={{ marginBottom: 8 }}>
-          <CatBadge cat={cat5a(row.content_category)} />
-          <span className="tag">{platformLabel(row.platform)}</span>
-          {row.channel_type && <span className="chip">{row.channel_type}</span>}
-        </div>
-        <h1>{row.video_title || "(chưa đặt tiêu đề)"}</h1>
+        <PageHeader
+          duongDan={
+            <div>
+              <div className="eyebrow">
+                <Link href="/wiki/marketing/du-lieu/phan-tich-sau" style={{ color: "inherit" }}>Phân tích chuyên sâu</Link>
+              </div>
+              <div className="meta-row">
+                <CatBadge cat={cat5a(row.content_category)} />
+                <span className="tag">{platformLabel(row.platform)}</span>
+                {row.channel_type && <span className="chip">{row.channel_type}</span>}
+              </div>
+            </div>
+          }
+          tieuDe={<>{row.video_title || "(chưa đặt tiêu đề)"}</>} />
         <p>
           {row.channel_name || "—"}
           {row.url && (
@@ -115,7 +121,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {row.transcript ? (
         <>
           <div className="page-head" style={{ marginTop: 30 }}>
-            <h1 style={{ fontSize: "1.2rem" }}>Transcript đầy đủ</h1>
+            <h2 style={{ fontSize: "1.2rem" }}>Transcript đầy đủ</h2>
           </div>
           <div className="notice" style={{ marginTop: 0 }}>
             <Icon.warn />
@@ -138,8 +144,7 @@ function ConfigLoi({ error }: { error: unknown }) {
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Phân tích chuyên sâu</div>
-        <h1>Không mở được bản phân tích này</h1>
+        <PageHeader duongDan={<div className="eyebrow">Phân tích chuyên sâu</div>} tieuDe={<>Không mở được bản phân tích này</>} />
       </div>
       <DataError error={error} />
     </section>

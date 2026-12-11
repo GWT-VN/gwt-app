@@ -99,6 +99,15 @@ test('Banner: không onDong → không có nút đóng; có hanhDong → nút hi
   expect(screen.getByRole('button', { name: 'Tải lại' })).toBeTruthy()
 })
 
+test('Banner: size mặc định md; sm gắn data-size="sm", nút ✕ gọn icon-xs', () => {
+  const { rerender } = render(<Banner onDong={() => {}}>x</Banner>)
+  expect(screen.getByRole('status').getAttribute('data-size')).toBe('md')
+  expect(screen.getByRole('button', { name: 'Ẩn thông báo' }).getAttribute('data-size')).toBe('icon-sm')
+  rerender(<Banner size="sm" onDong={() => {}}>x</Banner>)
+  expect(screen.getByRole('status').getAttribute('data-size')).toBe('sm')
+  expect(screen.getByRole('button', { name: 'Ẩn thông báo' }).getAttribute('data-size')).toBe('icon-xs')
+})
+
 function CoBanner({ onDong }: { onDong: () => void }) {
   const [hien, setHien] = useState(true)
   return (

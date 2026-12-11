@@ -1,75 +1,83 @@
-import Link from 'next/link'
 import { Suspense } from 'react'
-import { OTimKiem, ThanhDangLoc } from '@/bang'
-import { boDau } from '@/bang'
-import { bangGiaNiemYet } from './actions'
+import Link from 'next/link'
+import { listTabView } from '@/app/actions'
+import { boDau, KhungChon, sapXepHopLe, soSanh } from '@/bang'
+import { apLoc, docTatCa, type KieuTruong, type TruongDuLieu } from '@/bang/locTruong'
+import { ManV2 } from '@/components/khung/ManV2'
+import { CauHinhBangDs } from '@/components/ui/bang-ds'
+import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { Button } from '@/components/ui/button'
+import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
+import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { catTrang } from '../_trang'
+import { bangGiaNiemYet, type DongGia } from './actions'
+import { BangGia } from './BangGia'
 
 export const metadata = { title: 'Bảng giá niêm yết · GWT Sales' }
 export const dynamic = 'force-dynamic'
 
-const vnd = new Intl.NumberFormat('vi-VN')
+const SAP: Record<string, (x: DongGia) => string | number> = { ma: (x) => x.ma, ten: (x) => x.ten, gia: (x) => x.gia_vat }
 
-export default async function BangGiaPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams
-  const tatCa = await bangGiaNiemYet()
-  const s = boDau((q ?? '').trim())
-  const ds = s ? tatCa.filter((x) => boDau(x.ma).includes(s) || boDau(x.ten).includes(s)) : tatCa
+/** Thuế của một mã như ô Thuế hiện: KCT/KAD (không chịu / không kê khai) hoặc "%"; không có → trống. */
+const thueCua = (x: DongGia): string | null =>
+  x.vat_loai === 'KCT' || x.vat_loai === 'KAD' ? x.vat_loai : x.vat_pct == null ? null : `${Math.round(x.vat_pct * 100)}%`
+// Lọc ▸ trường (như Khách hàng): id trùng id cột → bộ lọc hiện ở nhãn cột Thuế. Tham số URL `thue`.
+// ponytail: thêm 'thue' vào KHOA_LOC_GIA (app/sales/truong-sales.ts) thì tab tự tạo mới lưu được điều kiện này.
+const TRUONG_GIA: { id: string; ten: string; kieu: KieuTruong }[] = [{ id: 'thue', ten: 'Thuế', kieu: 'chon' }]
+const DU_LIEU: TruongDuLieu<DongGia>[] = [{ id: 'thue', kieu: 'chon', lay: thueCua }]
+
+// Bảng giá niêm yết — danh sách bản ghi (một mã một giá) nên theo khuôn bảng Ticket F
+// (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Chính sách giá đại lý (ma trận 3 bậc) ở /sales/gia/chinh-sach giữ dạng riêng.
+export default async function BangGiaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams
+  const [tatCa, tabRieng, quyen] = await Promise.all([
+    bangGiaNiemYet(),
+    listTabView('sales_gia_tab'),
+    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+  ])
+  const s = boDau((sp.q ?? '').trim())
+  const khop = apLoc(s ? tatCa.filter((x) => boDau(x.ma).includes(s) || boDau(x.ten).includes(s)) : tatCa, docTatCa(sp, TRUONG_GIA), DU_LIEU)
+  const truong = TRUONG_GIA.map((x) => ({
+    ...x,
+    tuyChon: [...new Set(tatCa.map(thueCua).filter((g): g is string => !!g))]
+      .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))
+      .map((g) => ({ giaTri: g, nhan: g })),
+  }))
+  const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'gia', tang: false })
+  const trang = Math.max(1, Number(sp.trang) || 1)
+  const { rows, tong, soTrang } = catTrang([...khop].sort(soSanh(SAP[sapXep.cot], sapXep.tang)), trang)
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-[1000px] space-y-4 p-4 sm:p-6">
-        <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/sales/gia/chinh-sach" className="text-teal-700 hover:underline">Chính sách giá đại lý →</Link>
-          <Link href="/sales/gia/doi-tac" className="text-teal-700 hover:underline">Đối tác đại lý →</Link>
-        </div>
-
-        <header>
-          <h1 className="text-xl font-semibold text-slate-900">Bảng giá niêm yết</h1>
-          <p className="text-sm text-slate-500">
-            Gương từ Masterdata — khu Sales <b>chỉ đọc</b>. Sản phẩm chưa có giá thì không kéo về.
-          </p>
-        </header>
-
-        <Suspense fallback={<div className="h-12" />}>
-          <OTimKiem placeholder="Gõ mã hoặc tên sản phẩm…" />
-        </Suspense>
-        <ThanhDangLoc dieuKien={q ? [{ nhan: 'Tìm', giaTri: q }] : []} hienThi={ds.length} tong={tatCa.length} nhan="sản phẩm" />
-
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-3 py-2.5 font-medium">Mã nội bộ</th>
-                  <th className="px-3 py-2.5 font-medium">Tên sản phẩm</th>
-                  <th className="px-3 py-2.5 text-center font-medium">Thuế</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Giá niêm yết (gồm VAT)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {ds.length === 0 ? (
-                  <tr><td colSpan={4} className="px-3 py-10 text-center text-slate-400">Không có mã nào khớp.</td></tr>
-                ) : ds.map((x) => (
-                  <tr key={x.ma} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-500">{x.ma}</td>
-                    <td className="px-3 py-2 text-slate-800">{x.ten}</td>
-                    <td className="px-3 py-2 text-center">
-                      {x.vat_loai === 'KCT' || x.vat_loai === 'KAD' ? (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{x.vat_loai}</span>
-                      ) : (
-                        <span className="text-xs text-slate-500">{x.vat_pct == null ? '—' : `${Math.round(x.vat_pct * 100)}%`}</span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
-                      {vnd.format(x.gia_vat)} ₫
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </main>
+    <ManV2>
+      <TrangDuLieu>
+        <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
+          <KhungChon khoaTrang={rows.map((r) => r.ma)} tong={tong} bat={false} thamSo={{}}>
+            <Suspense>
+              <BangGia
+                rows={rows}
+                tong={tong}
+                trang={trang}
+                soTrang={soTrang}
+                sapXep={sapXep}
+                truong={truong}
+                tabRieng={tabRieng}
+                quyenTabChung={quyen.viewChung}
+                lienKet={
+                  <>
+                    <Button variant="outline" asChild>
+                      <Link href="/sales/gia/chinh-sach">Chính sách giá đại lý</Link>
+                    </Button>
+                    <Button variant="outline" asChild>
+                      <Link href="/sales/gia/doi-tac">Đối tác đại lý</Link>
+                    </Button>
+                  </>
+                }
+              />
+            </Suspense>
+          </KhungChon>
+        </CauHinhBangDs>
+      </TrangDuLieu>
+    </ManV2>
   )
 }

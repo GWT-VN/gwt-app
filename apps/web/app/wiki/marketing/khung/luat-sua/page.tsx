@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { LUAT_COUNT, LUAT_GROUPS } from "@/lib/marketing/data/luat-sua";
 import { Icon } from "@/lib/marketing/icons";
@@ -15,8 +16,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <div className="eyebrow">Khung ③ — Luật sửa</div>
-        <h1>Luật sửa content</h1>
+        <PageHeader duongDan={<div className="eyebrow">Khung ③ — Luật sửa</div>} tieuDe={<>Luật sửa content</>} />
         <p>
           {LUAT_COUNT} nguyên tắc lặp đi lặp lại qua các buổi review — “tri thức ẩn” của CEO Thiện biến thành luật tra
           cứu được. Đọc mục này <b>trước khi viết kịch bản mới</b>.
@@ -34,7 +34,7 @@ export default function Page() {
       {LUAT_GROUPS.map((group, gi) => (
         <div key={group.g} style={{ marginTop: 28 }}>
           <div className="page-head" style={{ margin: "0 0 12px" }}>
-            <h1 style={{ fontSize: "1.15rem", margin: "0 0 .2em" }}>{group.g}</h1>
+            <h2 style={{ fontSize: "1.15rem", margin: "0 0 .2em" }}>{group.g}</h2>
             <p style={{ fontSize: ".86rem" }}>{group.sub}</p>
           </div>
           <div className="principles">

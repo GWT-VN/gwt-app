@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from "@/components/ui/table";
 import {
   costPerResult,
   type Camp,
@@ -6,11 +7,11 @@ import {
   type Verdict,
 } from "@/lib/marketing/ads-analysis";
 import type { AdsWeek } from "@/lib/marketing/data/ads-results";
-import { CprPill, DecisionBadge, OffBadge } from "./shared";
+import { TenMo, CprPill, DeXuat } from "./shared";
 
 function sdtTotal(periods: (PeriodStat | null)[]) {
   const t = periods.reduce((s, p) => s + (p?.sdt ?? 0), 0);
-  return t > 0 ? <span className="sdt-val">{t}</span> : <span className="ads-muted">—</span>;
+  return t > 0 ? <span className="sdt-val">{t}</span> : null;
 }
 
 export default function TrendTable({
@@ -24,16 +25,14 @@ export default function TrendTable({
   verdicts: Map<string, Verdict | null>;
   onOpen: (key: string) => void;
 }) {
-  const badge = (c: Camp) => {
-    const v = verdicts.get(c.key);
-    return v ? <DecisionBadge decision={v.decision} /> : <OffBadge />;
-  };
+  // Đề xuất = chữ (A6): nhãn màu của hàng là các ô `CprPill` (bản đồ nhiệt theo kỳ).
+  const badge = (c: Camp) => <DeXuat decision={verdicts.get(c.key)?.decision ?? null} />;
 
   const cells = (periods: (PeriodStat | null)[], benchmark: number) =>
     periods.map((p, i) => (
-      <td key={weeks[i].id} className="num-cell cpr-cell">
+      <TableCell key={weeks[i].id} phai>
         <CprPill cpr={costPerResult(p)} benchmark={benchmark} />
-      </td>
+      </TableCell>
     ));
 
   const rowsOf = (g: CreativeGroup) => {
@@ -41,34 +40,39 @@ export default function TrendTable({
     if (g.camps.length === 1) {
       const c = g.camps[0];
       return (
-        <tr key={c.key} className="ads-row" onClick={() => onOpen(c.key)}>
-          <td className="td-title ad-name-col">
-            {g.name}
+        <TableRow key={c.key} className="cursor-pointer" onClick={() => onOpen(c.key)}>
+          <TableCell>
+            <TenMo onOpen={() => onOpen(c.key)}>{g.name}</TenMo>{" "}
             {badge(c)} <span className="ads-muted">lên {c.startDate}</span>
-          </td>
+          </TableCell>
           {cells(c.periods, b)}
-          <td className="num-cell">{sdtTotal(c.periods)}</td>
-        </tr>
+          <TableCell>{sdtTotal(c.periods)}</TableCell>
+        </TableRow>
       );
     }
     return [
-      <tr key={g.key} className="ads-row" onClick={() => onOpen(g.key)}>
-        <td className="td-title ad-name-col">
-          {g.name} <span className="ads-muted">{g.camps.length} camp</span>
-        </td>
+      <TableRow key={g.key} className="cursor-pointer" onClick={() => onOpen(g.key)}>
+        <TableCell>
+          <TenMo onOpen={() => onOpen(g.key)}>{g.name}</TenMo>{" "}
+          <span className="ads-muted">{g.camps.length} camp</span>
+        </TableCell>
         {cells(g.periods, b)}
-        <td className="num-cell">{sdtTotal(g.periods)}</td>
-      </tr>,
+        <TableCell>{sdtTotal(g.periods)}</TableCell>
+      </TableRow>,
       ...g.camps.map((c) => (
-        <tr key={c.key} className="ads-row ads-sub" onClick={() => onOpen(c.key)}>
-          <td className="ad-name-col">
-            ↳ lên {c.startDate}
-            {c.name !== g.name && ` · ${c.name}`}
+        <TableRow key={c.key} className="cursor-pointer" onClick={() => onOpen(c.key)}>
+          <TableCell>
+            {/* Dòng con thụt vào trong NỘI DUNG ô (không đè đệm ô DS). */}
+            <span className="inline-block ps-4">
+              <TenMo onOpen={() => onOpen(c.key)} ngu={g.name}>
+                <span aria-hidden="true">↳</span> lên {c.startDate}{c.name !== g.name && ` · ${c.name}`}
+              </TenMo>
+            </span>{" "}
             {badge(c)}
-          </td>
+          </TableCell>
           {cells(c.periods, b)}
-          <td className="num-cell">{sdtTotal(c.periods)}</td>
-        </tr>
+          <TableCell>{sdtTotal(c.periods)}</TableCell>
+        </TableRow>
       )),
     ];
   };
@@ -79,20 +83,20 @@ export default function TrendTable({
         <div className={`section-head ${muted ? "off" : "active"}`}>
           {title} ({list.length})
         </div>
-        <div className={`table-wrap${muted ? " inactive-table" : ""}`}>
-          <table>
-            <thead>
-              <tr>
-                <th>Creative / camp</th>
+        <TableWrap vien role="region" tabIndex={0} aria-label={`Vùng cuộn xu hướng quảng cáo — ${title}`} className={muted ? "inactive-table" : undefined}>
+          <Table aria-label={`Xu hướng quảng cáo — ${title}`}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Creative / camp</TableHead>
                 {weeks.map((w) => (
-                  <th key={w.id} className="week-label">{w.label}</th>
+                  <TableHead key={w.id} phai>{w.label}</TableHead>
                 ))}
-                <th>SĐT</th>
-              </tr>
-            </thead>
-            <tbody>{list.map(rowsOf)}</tbody>
-          </table>
-        </div>
+                <TableHead>SĐT</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>{list.map(rowsOf)}</TableBody>
+          </Table>
+        </TableWrap>
       </>
     );
 

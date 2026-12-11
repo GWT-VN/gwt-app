@@ -32,6 +32,243 @@ Bản 52 (23/11, CEO duyệt khung trên app thật): khung F lắp vào app —
 (danh sách trang con kiểu SidebarMenuSub), `.pD-taikhoan` (avatar mở menu tài khoản); README Sidebar thêm mục "Khung lắp vào
 app" (`MucMenu.con`, `Khu.day`, `nguoiDung.menu`). Preview Sidebar không đổi (so khớp không ảnh hưởng).
 
+Bản 54 (25/11, CEO: "Đẩy các thay đổi DS lên artifact đi"): đồng bộ ngược đợt màn Work 23–25/11 — `bundle.css`: chữ a
+HAI tầng (body chỉ `"ss03"`, bỏ `cv11`); ô chọn dòng ẩn chờ rê (`.b-cot-chon > input`) + cột chọn ra LỀ ngoài bảng từ 768
+(khung lùi −44 = −8 sẵn có − 36); `.b-thanh` dưới 16; `.ui-filterbar` cách bảng 12; `.b-chitiet[data-co-dinh]` (fixed,
+mép 12, nhường 464); `.ui-props` căn đầu. README: dự án (font), BulkActionBar, DataViewToolbar, FilterBar, InputAffix,
+ListView, PropertyList, Sidebar, Table. Preview Table: khung mẫu chừa lề trái 44 (`padding:0 0 0 44px`) để cột chọn ở lề
+không bị cắt. Cổng so khớp bỏ lớp bật lại cv11 (hai bên cùng ss03); bỏ `lyDo` đã hết lệch (Table cột chọn ×6,
+BulkActionBar width 0,5px). 50/50 cổng 0 lệch chưa giải thích.
+
+**Chờ đồng bộ lên artifact** (26/11, CEO: "Thêm vào DS" — từ prototype trang ticket theo ref Shopify): biến thể
+DetailLayout `benKhiHep="duoi"` — ≤960 cột thuộc tính ở DƯỚI nội dung (giữ thứ tự DOM, chỉ bỏ `order: -1`), cho trang mà
+nội dung chính phải thấy trước. Code: `detailAsideDuoi` (`notif-styles.ts`) + prop `benKhiHep` (`detail-layout.tsx`, gốc
+mang `data-ben-hep="duoi"`), test ở `detail-layout.test.tsx`. Khi đẩy lên artifact: `bundle.css` thêm
+`@media (max-width: 960px) { .ui-detail[data-ben-hep="duoi"] > .ui-detail-aside { order: 0 } }`; README DetailLayout thêm
+một dòng; preview không đổi (mặc định vẫn "trên") → so khớp không ảnh hưởng.
+
+Cột Bảng học hành vi Twenty (26/11, spec `docs/rework/2026-11-26-f-hoc-hanh-vi-twenty.md` A–C, dùng ở prototype ticket
+F): (A) `ThemCot` (`them-cot.tsx`) — ô "+" cuối hàng tiêu đề, pop Popover + Command: ô "Tìm cột" · cột đang ẩn · vạch ·
+"Tuỳ chỉnh cột…" (mở ⚙ qua `CaiDatRef.mo('cot')`); cột `<col>` rộng `RONG_THEM_COT` 40. (B) `TieuDeCot menuCot` — menu
+tiêu đề thêm (sau vạch) Dời sang trái / Dời sang phải / Ẩn cột, tắt ở mép (`itemDisabled`), câu đọc qua `BaoCotCtx` của
+`KeoCot`. (C) ⚙ → Cột hiển thị = `CotHienThi` (`cot-hien-thi.tsx`): nhóm "Đang hiện" (tay kéo dnd-kit + mắt "Ẩn …") /
+"Đang ẩn" (mắt gạch "Hiện …") thay cho danh sách checkbox; dòng `cdDongCot`/`cdKeChua` (`data-view-styles.ts`). Kèm
+`useGanMucSang` + `trongPop*` (command.tsx / command-styles.ts, gom từ Combobox). Khi đẩy lên artifact: `bundle.css` thêm
+`.b-th-them` (ô "+": nút ghost icon-sm trong `th` rộng 40) và `.b-cd-cot` (dòng `.ui-menu-item` đệm 2, không nền rê, cao
+32; `[data-keo]` nền mục sáng + `--shadow-hairline, --shadow-300`; ô trống bằng nút icon-sm); README Table thêm mục "Nút +
+thêm cột" + 3 mục menu tiêu đề; README DataViewToolbar sửa trang "Cột hiển thị" (hai nhóm, kéo, mắt); preview
+DataViewToolbar vẽ lại trang con Cột hiển thị (hiện là checkbox → so khớp `trangCon › muc/o/mucKhoa` báo thiếu phần tử tới
+khi preview đổi), preview Table thêm ô "+" + menu cột có mục dời/ẩn. (D) Cột GHIM: cột `khoa` đứng đầu (`laGhim`) dính trái
+khi bảng cuộn ngang — `thGhim`/`oGhim` + `CHON_BANG_GHIM` (`table-styles.ts`), `TableCell ghim`, `data-ghim`; nền đục =
+`--background` + màu trạng thái dòng qua biến `--nen-dong` mà `tr` đặt. Khi đẩy lên artifact: `bundle.css` thêm
+`.b-bang [data-ghim] { position: sticky; left: 0 }` (+ `left: 36px` khi bảng có `.b-cot-chon`, cột chọn cũng sticky
+`left: 0`, tiêu đề cột chọn z 30), nền `linear-gradient(var(--nen-dong), var(--nen-dong)), var(--background)`, và
+`--nen-dong` theo hover/chọn/đang trỏ trên `tr`; README Table thêm mục "Cột ghim"; KHÔNG kẻ vạch dọc mép phải (CEO 26/11 bỏ vạch học từ Twenty — bảng DS chỉ kẻ ngang).
+
+Bộ lọc theo trường học hành vi Twenty (26/11, cùng spec mục D, dùng ở prototype ticket F): `NutLoc` + `ChipLoc`
+(`bo-loc-truong.tsx`), logic thuần `bang/locTruong.ts` (URL `[phép~]giá trị` — CHUAN-FILTER mục "Lọc theo trường").
+`NutLoc` = nút icon ghost 32 (Funnel 18 + tooltip "Lọc theo trường") ở khe MỚI `loc` của `DataViewToolbar`/`CongCuXem`
+(đứng trước ⚙) → pop rộng 280 (tối đa 100vw − 32, `collisionPadding` 16): Command "Tìm trường" (icon theo kiểu + tên)
+→ trang sửa: hàng đầu `cdDau` (← + tên trường) · Select phép · giá trị (chọn/người: Command có ô tìm kẻ trên, tick ✓
+`menuCheck`, `aria-checked`, người ghim "Tôi" + vạch; ngày: DatePicker / DateRangePicker lồng; chữ: Input). `ChipLoc` =
+khung `.ui-chip` (`chipKhung`, xuất từ `bang-styles.ts`) chứa nút chữ (đệm trái 10, vòng focus ring sát mép) + `.ui-chip-x`;
+pop sửa neo vào chip. `ThanhDangLoc` thêm `dieuKien[].chip` (chip tự dựng thay chip mặc định). Đo 26/11: chip mới trùng số
+chip cũ (cao 28, đệm 10/4, tâm chữ −0,5, tâm × 0). Khi đẩy lên artifact: preview DataViewToolbar thêm nút Lọc trước ⚙
+(so khớp `congCu` báo thừa phần tử tới khi preview đổi) + README thêm mục "Lọc theo trường"; preview FilterBar thêm chip
+bấm được (nút chữ trong `.ui-chip`) + pop sửa điều kiện; `bundle.css` thêm `.ui-chip > button:first-child` (reset nút,
+`height: 100%`, `padding-left: 10px`, vòng focus) và khung pop `.ui-menu.b-loc-truong` (rộng 280).
+
+Hàng tab tràn (26/11, prototype ticket F, CEO duyệt "gộp tab ít dùng vào Thêm"): dùng `TabsList thuGon` có sẵn (tự đo,
+tab không vừa vào "Thêm ▾", tab đang chọn luôn hiện — kiểu GitHub). Sửa: chọn từ "Thêm" khi giá trị về TRỄ (URL qua
+`router.replace`) → focus tạm ở "Thêm" rồi sang tab khi nó hiện (trước rơi về body; test `tabs.dom.test`). **Chờ đồng bộ
+lên artifact:** `.b-thanh` thêm `flex-wrap`, `.b-tabs-cuon` `min-width: min(100%, 272px)` thay `0`, `.b-thanh-phai`
+`margin-left: auto` (`data-view-styles.ts` `dvThanh/dvTabs/dvThanhPhai`) — khung hẹp (375: hàng tab còn 79px, 900: 204px)
+thì cụm công cụ xuống dòng canh phải thay vì bóp hàng tab; 1440 không đổi. README DataViewToolbar thêm một dòng.
+**Chờ đồng bộ lên artifact** (CEO 27/11, bảng ticket F): (1) **Lọc hiện ở nhãn cột** — cột đang lọc: nhãn thành chip (`thChipLoc`: cao 24, đệm ngang 4 toả ra ngoài bằng `-ml-1` nên chữ vẫn thẳng mép chữ ô, nền `info-surface`, chữ `text-info`, icon `SlidersHorizontal` Phosphor regular 12; rê → nền `info-soft-alpha`, bấm → mở thẳng pop lọc của cột, kéo vẫn đổi chỗ cột); vùng rê/kéo của nút tiêu đề (`thSort`) nới 6px mỗi bên vào đệm ô. Màn đã có nhãn-chip thì bỏ hàng chip lọc (`ThanhDangLoc`). (2) Icon lọc toàn DS: `Funnel` → `SlidersHorizontal` (nút Lọc, menu cột, ListView). (3) Chip lọc (`chipKhung`/`chipX`) cả nhãn và giá trị màu `text-info` trên nền `info-surface`. (4) **DataViewToolbar `dem`** = Badge soft secondary (số, hoặc "x / y" khi khác) thay chữ "đang thấy x / y". (5) **TabsCount pill** = badge trung tính: cao 18, tối thiểu 18, đệm 6, bo tròn, nền `secondary-soft-alpha`, chữ `text-secondary-soft` (danger giữ chữ đỏ). (6) **PhanTrang `luonHien`**: hiện cả khi 1 trang — màn ticket F bỏ số ở tiêu đề + tab, lấy "1–N trên N ticket" ở phân trang làm bộ đếm duy nhất. **Sửa sau (CEO 27/11 ảnh Figma 12 + 8):** bảng ghim (khuôn F) — `th` đệm 12 + nút tiêu đề `thSort` đệm 8 = chữ ở 20; `td` đệm 20 (trừ cột ô chọn); chip lọc `-ml-2 px-2 gap-1.5 font-semibold` lấp đúng đệm 8 của nút; phân trang `md:pl-2` thẳng ô tick; tab pill chưa chọn rê → nền `--alpha-04`. **Tiêu đề cột lọc được (`TieuDeCot moLoc`)**: bấm = mở THẲNG pop lọc của cột (không còn menu cột: bỏ Dời trái/phải — kéo thay; bỏ "Lọc…"), cuối pop có vạch + "Ẩn cột" (`MoLocRef.mo(id, neo, { anCot })`, chỉ khi mở từ tiêu đề). Cột không lọc được giữ menu cũ. **ComboboxPanel / OSuaChon `onTaoMoi`** (27/11, ô Lỗi ticket): chân pop "＋ Thêm <loại> "…"" (kiểu chân RecordPicker) khi đã gõ mà không mục nào trùng tên (bỏ dấu); không mục nào khớp thì Enter cũng thêm; OSuaChon nhận mục mới rồi chọn luôn (lạc quan + Hoàn tác). **CEO chốt 27/11: bảng dạng DÒNG (inline — không viền cột, kẻ ngang mờ, khuôn ticket F) là chuẩn cho MỌI bảng.** **TableWrap `luoi`** (bản "table": khung viền + vạch dọc cột, bo 12 (CEO 27/11, trước 24), xem /ticket?bang=luoi) giữ làm biến thể phụ, chưa màn nào dùng mặc định.
+**Chờ đồng bộ lên artifact** (CEO 26/11 "siết padding của các tab này", commit ec0a6b6): `.ui-tabs-pill .ui-tabs-trigger
+{ height: 32px; padding: 0 12px }` (`tabsTriggerPill` — cả nút "Thêm ▾" của `thuGon`).
+**Chờ đồng bộ lên artifact** (26/11, CEO duyệt thẻ Xem nhanh học bố cục panel bản ghi Twenty — prototype ticket F,
+`app/ticket/_prototype/xem-nhanh-f.tsx`): (1) **Tabs `line`** — icon trước chữ (con đầu của `TabsTrigger`, `[&_svg]`
+cỡ `--control-icon-size-md` 18, icon tự đặt `size-*` giữ cỡ); tab line đệm ngang 12 (trước 16), không xuống dòng/không co;
+rãnh line chỉ đệm dọc (mép tab đầu = mép khung); `thuGon` chạy cả với `line`: khung `tabsKhungLine` (không cuộn,
+`overflow-x: clip` để vạch chọn thò 5px không bị cắt), nút `tabsThemLine` ghi "+N Thêm ▾" (N = số tab đang ẩn; pill vẫn
+"Thêm ▾"). Test `tabs.dom.test` (gom/nhả khi đổi bề rộng, chọn từ menu → focus, ←/→/Home/End). (2) **XemNhanh** —
+`the.tab` (hàng tab line `thuGon` dưới đầu thẻ, đứng yên khi cuộn: `xnTabs`/`xnHangTab`/`xnCuon`; gạch chân 1px alpha-05,
+vạch chọn đè đúng gạch), `the.chan` (thanh thao tác dính đáy `xnChan`: cao 52, đệm 0 24, dồn phải, gạch trên), `the.co`
+(cờ sau mã, vd icon Khẩn). (3) **PropertyRow `trong`** — chữ thay cho "Chưa có" khi rỗng (Xem nhanh: tên trường, mờ;
+sr vẫn "Chưa có"). Khi đẩy lên artifact: `bundle.css` thêm `.ui-tabs-list[data-variant="line"]` + `.ui-tabs-line
+.ui-tabs-trigger` (vạch 2px `::after`, icon 18) và `.b-ct-tabs` / `.b-ct-chan` cho thẻ chi tiết; README Tabs thêm mục
+"Line + icon + thu gọn", README DataViewToolbar mục Xem nhanh thêm tab + thanh đáy, README PropertyList một dòng `trong`;
+preview Tabs thêm mẫu line có icon (hiện CHƯA có → so khớp không ảnh hưởng tới khi thêm).
+
+Lọc từ menu tiêu đề cột (26/11, học Twenty "menu cột → Filter", prototype ticket F): `TieuDeCot moLoc={{ dang, onMo }}` →
+mục "Lọc…" (Funnel) đầu menu, menu đóng xong mới gọi `onMo(nút tiêu đề)`; `dang` → phễu trên tiêu đề (không số). Nối bằng
+`useMoLoc()` (`bo-loc-truong.tsx`): `<NutLoc ref={nut}>`, `<ChipLoc ref={chip(id)}>`, `mo(id, neo)` — trường đã có chip
+→ mở chip đó; chưa có → pop NutLoc mở thẳng trang sửa trường đó (đủ phép + "Tôi"), neo dưới tiêu đề cột (Radix
+`virtualRef`). Đóng (kể cả chip bị gỡ vì rỗng) → focus về tiêu đề cột. Thay cho `loc` (tick nhanh "là") ở màn có bộ lọc
+theo trường. Test `bo-loc-truong-cot.dom.test`. Khi đẩy lên artifact: preview Table thêm mục "Lọc…" đầu menu cột + README
+Table một dòng; không đổi `bundle.css`.
+
+Co dãn cột học Twenty (26/11, CEO: "sao interaction resize ngược thế?"): trước đây một cột thật (khách ở F, Việc ở Work)
+không đặt `<col>` rộng → ăn phần dư; kéo cột khác thì nó co bù, mép trái cột đang kéo chạy ngược, tay co không theo
+chuột. Giờ `ColCotBang` (`tieu-de-cot.tsx`): MỌI cột (kể cả cột khoá đầu, cũng co dãn được) rộng cố định theo `doRong`, một
+`<col>` CUỐI không đặt rộng ăn phần dư (F: cột "+"; Work: ô trống `cotDem` ở tiêu đề + mọi hàng); `Table minWidth =
+RONG_O_CHON + useCotBang().tongRong (+ cột cuối)` → vượt khung thì cuộn ngang. Đo 1440: kéo Máy +60 → chỉ Máy 184→244,
+cột sau dời +60, tâm tay co lệch chuột 0,2px. Ngưỡng kéo đổi chỗ cột (KeoCot) 4 → 8px như Twenty. Giữ tối thiểu 56 (Twenty
+104) — cột chỉ avatar/ưu tiên của DS hẹp hơn 104 có chủ đích. Không đổi `bundle.css` (artifact không có co dãn).
+
+**Chờ đồng bộ lên artifact** — độ rộng cột mặc định = nội dung dài nhất (26/11, CEO: "chiều rộng cột sẽ = chiều dài của
+content dài nhất để tránh bị cắt thông tin"; kế hoạch `docs/rework/2026-11-26-ticket-f-dung-that.md` bước 2): `CotBang.rong`
+thành TUỲ CHỌN — không khai = cột tự vừa `max(tiêu đề, mọi ô đang vẽ) + đệm ô`, sàn 56; `rongToiDa` = trần cho cột chữ tự
+do (tên khách, tên việc) — quá trần mới cắt, ô bị cắt có `title`. Đo: `<Table ref={useCotBang().refBang}>` →
+`doVuaNoiDung` (`use-cot-bang.ts`) thả con của ô `width: max-content` một lượt ghi + một lượt đọc rồi trả lại; chạy trước
+khi vẽ khi bảng gắn / cột hiện đổi, gom theo khung hình khi nội dung ô đổi (MutationObserver dòng + chữ) hoặc font tải
+xong; bảng đang ẩn (Suspense `display:none`) thì chờ ResizeObserver báo hiện mới đo; kéo co dãn KHÔNG kích đo lại. Kéo
+tay thắng (`keoTay`, URL `cot_rong` chỉ ghi cột đã kéo); nhấp đúp tay co → `coDan(id, null)` = về mặc định (vừa nội
+dung), không về số cố định cũ. Tổng vượt khung → bảng cuộn ngang (minWidth = tổng), không bóp/cắt; cột trống cuối vẫn ăn
+phần dư khi tổng nhỏ hơn khung. Trước lần đo đầu (HTML server) cột tự vừa rộng `RONG_CHO_DO` 120. Áp: ticket F (mọi cột
+tự vừa; khách trần 400, máy 480, lỗi/loại/tỉnh 240), Work cột Việc (trần 480; cột khác giữ số khai). Đo 1440 F: khách 303 ·
+máy 406 · lỗi 186 · trạng thái 106 · phụ trách 102, 80/80 ô không cắt, bảng 1179 > khung 927 → cuộn ngang. Test
+`cot-vua-noi-dung.dom.test`. Khi đẩy lên artifact: README Table mục "Co dãn cột" thêm "mặc định vừa nội dung, `rongToiDa`,
+nhấp đúp về vừa nội dung"; preview Table bỏ độ rộng gõ tay ở cột chữ (khối JS đo như trên — `bundle.css` không đổi).
+
+**Chờ đồng bộ lên artifact** — bổ sung cột tự vừa (26/11): (1) cộng `KHOANG_CUOI_COT` 8px cuối mỗi cột tự vừa trước khi kẹp
+trần (CEO "add thêm 8px spacing ở các đoạn cuối cột" — chữ dài nhất dính sát cột kế); (2) chưa đo lần nào (HTML server,
+trước hydrate) → `useCotBang().choDo` + `<ColCotBang choDo>` gắn `colgroup[data-cho-do]`, `tableFixed` ẩn bảng giữ chỗ
+(`visibility: hidden`) tới lượt đo đầu — hết cảnh cột 120px rồi nhảy (thử `table-layout: auto` thay thế: lệch 20–110px, bỏ).
+
+**Chờ đồng bộ lên artifact** — tab `line` bo `radius-sm` (không `radius-full`): vòng focus ôm tab thành ô chữ nhật bo nhẹ;
+vòng viên thuốc quanh tab gạch chân trông lạc (CEO 26/11 "trạng thái focus tròn này ko hợp lý"). `triggerChung` bỏ bo,
+segmented + pill tự khai `radius-full`, line + nút "+N Thêm" khai `radius-sm`.
+
+**Chờ đồng bộ lên artifact** — chữ tiêu đề bảng cột ghim (44/600 viết hoa) hạ từ `muted` xuống `color-text-tertiary` như
+Twenty (CEO 26/11 "hạ sắc độ label xuống giống twenty"). Đo nền trắng: 3,23:1 — DƯỚI AA 4,5:1 cho chữ 12px (muted cũ
+6,5:1); chấp nhận theo lệnh CEO, ghi lại để quyết khi đẩy artifact.
+
+**Chờ đồng bộ lên artifact** — focus đến từ CHUỘT không vẽ vòng focus (26/11, CEO ảnh tiêu đề cột: "Nhớ sửa trạng thái
+focus"): Radix đóng menu/pop thì trả focus về nút mở (DS giữ — form đi tiếp bằng Tab), Chrome coi đó là `:focus-visible`
+→ vòng xanh dù chỉ bấm chuột. `focus-chuot.ts` gắn `data-focus-chuot` lên phần tử nhận focus khi lần nhập cuối là chuột,
+gõ phím gỡ ngay; `DsRoot` tắt `outline` của `[data-focus-chuot]:focus-visible` (chỉ outline — viền ô nhập vẽ bằng
+box-shadow giữ nguyên). Đo: đóng menu "Loại lỗi" bằng chuột → nút có focus, outline none; gõ phím → outline 2px ring.
+
+**Luật — cột `khoa` đứng yên** (26/11, CEO "Align giữ nguyên bản gốc chứ sao đẩy lệch thế này"): kéo thả cho thả cột
+khác TRƯỚC cột khoá → mất `th[data-ghim]` → mất cả bộ kiểu bảng ghim (ô tick thụt 8, tiêu đề viết hoa, kẻ trên, lề khung).
+`giuCotKhoa` (use-cot-bang.ts) đưa cột khoá về đúng vị trí khai báo ở MỌI đường đổi thứ tự (kéo thả, menu dời, URL
+`cot_thu_tu` cũ). Đổi gì ở bảng ghim: đo lại mép ô tick = mép chữ tab đầu, mép khung = mép chữ tiêu đề trang.
+
+**Chờ đồng bộ lên artifact** — mục chọn dạng CHIP (26/11, CEO "khi chọn trạng thái ko cần cho hover thế này mà phải hiện
+hover ở chip", commit 9d88415): `MucRadio chip` — dòng rê/được phím đánh dấu nền trong suốt; `Badge` soft trong dòng đang
+đánh dấu hiện viền 1px inset cùng màu chữ chip (không đậm nền: nền `*-soft-alpha-hover` làm "Đã xong" còn ~3,5:1). Mục chữ
+thường (người, loại lỗi) giữ nền dòng. Badge "Đang mở" dùng `warning` — token ra CAM, tối 4,37:1 (dưới AA): chờ CEO quyết
+màu vàng riêng.
+
+**Chờ đồng bộ lên artifact** — đổi DS đi kèm màn Khách hàng (27/11, commit 37e331c, soát lại 27/11):
+`CotBang.batBuoc` (luôn hiện, vẫn đổi chỗ — vd SĐT) + `anDuoc(c)`; menu cột / ⚙ Cột hiển thị / ThemCot không cho ẩn cột
+`batBuoc` (`MenuCot.onAn` tuỳ chọn → không có mục "Ẩn cột"); `useCotBang().datCotHien(ids)` áp cột của chế độ xem đã lưu
+(không còn id hợp lệ → về mặc định); `SapCot.macDinh` ẩn "Bỏ sắp xếp" khi đang là sắp mặc định; `CongCuXem` /
+`CaiDatHienThi` cho bỏ `onDoiXem` / `onXemNhanh` (màn chỉ có Bảng: không nút dạng xem, không trang "Bố cục"); `SavedView.onLuu`
+async, trả `{ loi }` → hiện FieldError, nút Lưu `loading`, khoá bấm đúp; bộ đếm "đang thấy X / Y" của DataViewToolbar
+`aria-live="polite"`. `docUrlCot` bỏ qua id cột lạ trong `cot_an` (link cũ không làm sập trang). Prop `PopoverContent
+noiTuyen` (bỏ portal) đã GỠ: ngoài DsRoot không có token, lách vô ích. Khi đẩy lên artifact: README Table (batBuoc), README
+DataViewToolbar (toolbar không dạng xem), README SavedView (lỗi lưu); không đổi `bundle.css`.
+
+**Chờ đồng bộ lên artifact** — hàng tab view (27/11, CEO: "button thêm view thì nên ở cạnh tab" · "view tạo ra còn ko có
+trạng thái active"): `TabsList cuoi` (pill / line thu gọn) = khe nút ngay SAU tab cuối (học Twenty "+ Add view"), nằm
+ngoài `tablist`, bề rộng trừ vào chỗ của tab khi thu gọn. Icon dạng xem trên tab: đã thử, CEO bỏ ("hơi rối") — tab view
+chỉ chữ + số đếm. Bẫy: bọc `TabsTrigger` bằng `ContextMenuTrigger asChild` làm `data-state="closed"` đè
+`data-state="active"` → tab đang chọn mất kiểu; bọc qua `<span className="contents">`. Khi đẩy lên artifact: README +
+preview Tabs (khe cuối "+").
+
+**Chờ đồng bộ lên artifact** — KHUÔN F là mặc định MỌI bảng dữ liệu (27/11, CEO "áp dụng hết… lưu vào DS trước", commit
+85357de): `th` cao 44, 12/18 600 VIẾT HOA tertiary, kẻ trên + dưới, đệm 20 = `td`; nút tiêu đề (`thSort`) lùi −8 hai bên
+(vùng rê/chip lọc rộng hơn, chữ vẫn ở 20). Cột ô chọn TRONG bảng, luôn hiện, dính trái (`CHON_BANG` = `CHON_BANG_GHIM`
+cũ; bỏ lề âm −36 của `tableWrap` và ẩn-chờ-rê của bảng). Lọc ở NHÃN CỘT: `moLocCot` → nhãn thành chip "TÊN: GIÁ TRỊ";
+`NutLoc onXoaHet` (nút "✕ Xoá bộ lọc", điện thoại chỉ icon) + `coCot` (trường không có cột đang hiện → `ChipLoc` cạnh nút
+Xoá); hàng chip `ThanhDangLoc` bỏ khỏi màn danh sách. KHÔNG số đếm trên tab / cạnh tiêu đề (`useHangTab` bỏ `demTab`,
+`DataViewToolbar` bỏ `dem`) — bộ đếm duy nhất là `PhanTrang` (mặc định luôn hiện khi có `tong`, thẳng ô tick). `TableRow
+menu/tenMenu` = ContextMenu chuột phải của dòng. `ListView` đầu cột cũng 600 viết hoa tertiary. Bảng LƯỚI (`TableWrap
+luoi`) là biến thể phụ: viền khung bo 12, vạch cột alpha-05, chữ 14/10. Khi đẩy lên artifact: preview Table/DataViewToolbar/
+FilterBar/BulkActionBar theo khuôn này, README Table ("ô chọn trong bảng", "menu dòng"), DataViewToolbar (bỏ đếm), FilterBar
+(chip ở nhãn cột thay hàng chip).
+
+**Chờ đồng bộ lên artifact** — Xem nhanh học HÀNH VI side peek Notion (27/11, CEO "các action để ở trên giống notion" ·
+"tab cho xuống dưới, tiêu đề để chữ lớn"): đầu thẻ = thao tác bên TRÁI (» đóng · ⤢ mở toàn trang `the.moTrang` | ↑ ↓ trước/
+sau, tooltip kèm phím, icon xám `muted` rê mới đậm) rồi mã; `the.tieuDe` = tiêu đề lớn 20/26 600 dưới đầu thẻ, TRÊN hàng tab;
+hàng tab đệm 12 (đệm tab toả ra ngoài → icon tab đầu thẳng mép 24); chân thẻ đệm 16, nút cỡ 32, bỏ ⋮ (mở trang lên ⤢, "Sao
+chép mã" thừa). Ô Hạn bảng (`OSuaHan`) = DateTimePicker gọn (có ô giờ, `gioMacDinh`). Tiêu đề cột: sắp MẶC ĐỊNH không hiện
+mũi tên. Tiếp 27/11 (CEO "chuyển tab xuống dưới, ở trên là thông tin các cột" · "tiêu đề… subtle như Notion"): `the.thuocTinh`
+= thuộc tính chính (≈ cột bảng) dưới tiêu đề, TRÊN hàng tab; tiêu đề + thuộc tính + tab + nội dung cuộn CHUNG một vùng, hàng
+tab dính đỉnh; tiêu đề Việc sửa thẳng trên chữ (`Textarea variant="tran"` — mới trong DS: không viền/nền/đệm, tự cao, tắt
+chính tả), bỏ nút bút. Khi đẩy lên artifact: README + preview XemNhanh (đầu thẻ mới, khe tiêu đề, khe thuộc tính), InlineEdit
+(ô hạn có giờ), Textarea (biến thể trần).
+
+**Chờ đồng bộ lên artifact** — cỡ chữ PropertyList + tiêu đề Xem nhanh theo số ĐO Notion (27/11, CEO "so với notion thì size
+chữ rất bé"; bảng đo `docs/rework/2026-11-27-hoc-hanh-vi-notion.md`): nhãn `dt` 12/18 → 14/20, icon nhãn xs 14 → sm 16, cột
+nhãn 96–128 → 112–160 (≤640: 96–128), khoảng dòng gap-y 2 → 6 (bước 38 = Notion 34 + 4); `xnTieuDe` 20/26 → `--text-heading-xl`
+32/38 (Notion side peek 32/38,4), đệm dưới 8 → 12. Áp mọi PropertyList (Xem nhanh + trang chi tiết) — Notion cùng cỡ ở peek
+lẫn trang. Khi đẩy lên artifact: `.ui-props` + preview PropertyList, XemNhanh.
+
+**Chờ đồng bộ lên artifact** — 4 hành vi học Notion (27/11, CEO "làm cả 4 mục"; bảng `docs/rework/2026-11-27-hoc-hanh-vi-notion.md`):
+(1) **Đè ô** — InlineEdit nằm trong `PropertyRow` (context `DeO`, file `de-o.tsx`): nút giãn hết ô giá trị, rê = nền alpha-05
+cả ô (một lớp, không viền chip); popup mở ĐÈ lên ô (`DE_O`: lùi lên 36 / trái 8; pop có ô tìm `DE_O_TIM` lùi 30 → tâm ô tìm
+trùng tâm giá trị, đo lệch 0,5px), rộng = ô + 16 (tối thiểu 240); menu nhãn / trạng thái có dòng đầu = giá trị đang chọn
+(aria-hidden) + vạch — chip trùng đúng chỗ cũ (đo lệch 0). Ô bảng (ngoài PropertyRow) giữ popup thả xuống như cũ.
+(2) `MucTrangThai.nhom` → menu trạng thái chia nhóm có tiêu đề + vạch (Work: Chưa làm · Đang làm · Xong; ticket: Đang mở ·
+Đã đóng). (3) DateTimePicker: công tắc **Có giờ** (Switch sm, bật sẵn khi value có giờ hoặc có `gioMacDinh`; tắt = lưu chỉ
+ngày, bỏ cả gioMacDinh) + nút **Hôm nay** ở chân (đặt nháp, chưa lưu); ô gõ ngày GIỮ dưới lịch (CEO 22/11) — không chép vị
+trí ô gõ trên cùng của Notion; pop `collisionPadding` 16. (4) `TooltipNhanh phim` = phím tắt mờ 60% sau tên ("Đóng  Esc");
+XemNhanh: ⤢ ghi "Ctrl+↵" + `aria-keyshortcuts`, Ctrl/⌘+Enter (ngoài ô gõ) = bấm ⤢. Kèm: nhóm "Hệ thống" bỏ khỏi Tổng quan —
+Work dời thành MỘT dòng nhạt "Tạo bởi · lúc · nguồn · ai xem" ở tab Hoạt động + dòng "Chỉ xem" (khoá) dưới thuộc tính khi
+không sửa được; ticket bỏ hẳn (tab Nhật ký đã có dòng tạo + ghi chú cuối).
+
+**Chờ đồng bộ lên artifact** — Xem nhanh + Data view đợt 2 học Notion (27/11, CEO phê từng chỗ; bảng "Đã làm" ở
+`docs/rework/2026-11-27-hoc-hanh-vi-notion.md`):
+(1) **XemNhanh** rộng 576 (đủ 5 tab ticket); nút **Mở toàn màn** (⤢ Ctrl+↵, `aria-pressed`) — thẻ giãn từ mép khung trái
++16 tới mép phải −16, nội dung cuộn canh giữa tối đa 816 (`xnTheRong`, `xnCuonRong`); bỏ CTA "Đánh dấu xong" ở chân (đổi
+trạng thái qua ô Trạng thái). (2) **`OSuaNhieuNguoi`** (inline-edit): ô nhiều người kiểu Notion Person — ô = avatar + tên,
+trống "Chưa có"; bấm → pop dòng đầu = chip người đã chọn (×) + ô gõ (Backspace ô rỗng bỏ chip cuối), chọn thêm giữ pop mở;
+`khoaBo` chặn bỏ người cuối. (3) Ô trống PropertyRow = "Chưa có" mờ (bỏ "—"). Chip trong ô đè (`oSuaDeOChip`, `deODau`)
+dời 1px cho tâm chip trùng tâm chữ nhãn. (4) **ListView**: `dongCuoi` (dòng "+ Mới" nằm TRONG bảng) + `dongTrong` (dòng trắng
+50 có kẻ) — bảng con rỗng vẫn hiện như bảng (Notion empty database); nháp `O_GO` = chữ gõ thẳng, không khung input.
+(5) Timeline: nhãn ngày thẳng mép avatar. (6) Ô chọn dòng (`chon_oO` Table + bang) nằm TRONG dòng, luôn hiện.
+(7) **Data view 4 dạng mặc định**: Danh sách (bảng khuôn F) · Gọn (ListView, không nhóm) · Bảng (`luoi` kẻ viền đủ) · Kanban;
+Danh sách/Gọn/Bảng đều sắp theo cột; ô trống trong bảng = "Thêm" mờ. (8) Mẫu **menu chuột phải = đủ thao tác thanh hàng
+loạt** (Work: `KhungThaoTacViec` + `MenuThaoTacViec` — menu con > 10 mục có ô tìm; dòng nằm trong lựa chọn ≥ 2 → áp cả lựa
+chọn; hộp xoá sống ngoài menu); bỏ "Sao chép mã / đường dẫn". (9) Bảng ticket: mã ticket chữ mờ (muted), khẩn vẫn đỏ.
+(10) **Chip lọc ở nhãn cột** (`thChipLoc`): viền 1px info-surface, RÊ = viền info-outline đậm (thay nền đậm); đệm trái 7 +
+viền 1 = chữ vẫn thẳng ô. `moLoc.onXoa` (từ `moLocCot` — `useMoLoc().mo.xoa`) → chip có nút × (`chipX` bang-styles) bỏ lọc
+cột ngay, focus về tiêu đề; chữ chip = nút mở pop (`th-chip-mo`), × là nút anh em; bấm phần trống ô tiêu đề vẫn mở pop.
+(11) **`TheGap`** (`components/ui/the-gap.tsx`, MỚI): thẻ gập = Card + Collapsible. Đầu thẻ một dòng căn giữa (min 48,
+đệm 8 16): `tieuDe` · `thaoTac` (chip sửa được, nằm trên lớp bấm) · mũi tên; nút gập phủ cả đầu thẻ bằng lớp `after`
+(không lồng nút); kẻ đầu↔thân lùi 16 hai bên (thẳng mép chữ); `khit` = thân không đệm. Dùng: thẻ lần lỗi ticket.
+(12) **`MucChon.icon`** (bang): icon Phosphor trước tên ở menu ComboboxPanel + ô `OSuaChon` (cỡ sm, muted). Ticket: icon
+theo Loại (`mucLoai` — Bảo hành khiên · Lắp đặt hộp đồ nghề · Sửa chữa cờ lê · Thay lõi phễu · Tư vấn chat).
+
+**Luật — Ô tìm trong menu/pop (`CommandInput`, CEO 26/11 phê 2 lần, "lỗi rất nhiều, ghi thành rule"):** ô tìm trong
+menu, dropdown, pop lọc, "Tìm cột"… luôn TỰ FOCUS khi mở, nên MỌI chỉ báo focus của nó hiện thường trực và trông như lỗi.
+Do đó: (a) gạch dưới hàng tìm GIỮ `border` khi focus — không đậm lên (`commandInputWrapper` bỏ `focus-within` alpha-50,
+khác nguồn artifact `.ui-menu-search:focus-within`); (b) không outline/ring/box-shadow quanh ô; (c) caret ẩn khi ô trống
+(`placeholder-shown:caret-transparent`). Sửa ở `command-styles.ts` (gốc của 16 chỗ dùng), KHÔNG vá từng màn. Ô tìm đứng
+riêng trên trang (`OTimKiem`, `Input shape="pill"`) vẫn có viền focus alpha-50 như input thường — luật này chỉ cho ô nằm
+TRONG lớp nổi. Kiểm: mở thật menu, `getComputedStyle(hàng).borderBottomColor` lúc focus = lúc không focus.
+
+Kanban học hành vi Twenty (26/11, spec mục F + G, prototype ticket F; giao diện giữ DS — không vạch dọc/lưới): (G) ngưỡng
+kéo chuột 4 → 8px, thêm `TouchSensor` giữ 250ms lệch ≤ 5px (giữ rồi thả tại chỗ → menu "Chuyển sang…"; ContextMenu tắt
+trong lúc kéo), phím dùng `CamBienPhimKeo`; không xếp thứ tự thẻ trong cột. (F) `KanbanBoard menuCot` → nút ⋯ (Button ghost
+icon-xs, `cotMenu`) đầu cột: "Thêm …" · "Ẩn nhóm" (ẩn xong focus sang ⋯ cột kế bên, kể cả khi bên gọi ẩn trễ);
+`NoiDungTheTruong` + `TruongThe` — thẻ dạng trường: dòng đầu mã (14/20 500), mỗi trường icon 14 tertiary + giá trị 12/18
+(`ds-text-xs`), trường rỗng hiện TÊN trường mờ (`data-rong`, sr "tên: trống"); tối đa một nhãn màu/thẻ (CEO 26/11).
+⚙ `CaiDatHienThi`: `nhom.kanban` (Nhóm theo chỉ ở Kanban, không "Không nhóm"), `nhomAn` → trang "Nhóm đang ẩn" (dòng
+`cdDongCot` + mắt "Hiện …"). Test: kanban-board.dom.test (ngưỡng, cảm ứng, phím + visibilitychange, menu cột, thẻ trường),
+cai-dat-kanban.dom.test. Khi đẩy lên artifact: README KanbanBoard thêm "Menu đầu cột", "Thẻ dạng trường", ngưỡng kéo; preview
+KanbanBoard thêm nút ⋯ + một thẻ dạng trường; `bundle.css` thêm `.b-k-menu` (dồn phải, lề dọc −1) và `.b-the-truong*`
+(dòng flex cách 8, icon 14 tertiary, rỗng tertiary); README DataViewToolbar thêm trang "Nhóm đang ẩn".
+
+Tập dạng xem theo màn (26/11, CEO "Bỏ, giữ 2 dạng" ở ticket F): `DataViewToolbar`/`CongCuXem` + `CaiDatHienThi` thêm
+`dangXemCo?: DangXem[]` (mặc định đủ ba như cũ — Work v2 không đổi). F truyền `['bang', 'kanban']`: cụm chọn và ⚙ Bố cục
+chỉ 2 mục; ListView chỉ còn là cách hiện tự động khi khung < 640. Khi đẩy lên artifact: README DataViewToolbar thêm một dòng
+"màn có thể giới hạn dạng xem"; preview không đổi.
+
 Bản 37 (CEO chốt 20/11, "làm luôn"): tiêu đề chừa lề phải cho ✕ (✕ chiếm 19–47px từ mép phải) —
 `.ui-dialog:has(> .ui-dialog-close) .ui-dialog-title { padding-right: 36px }` (cần ≥ 47 − 20 + 8 = 35 → 36 = 9 × `--spacing`,
 chữ cách ✕ 9px; chỉ hộp có ✕, ConfirmDialog/AlertDialog trọn bề ngang) và `.ui-sheet-header` phải 52 → 56 (52 chỉ còn 5px từ
@@ -62,7 +299,7 @@ bản repo, kèm sha bản artifact. `bundle.css` bản 43 (bản 41 không đ�
 |---|---|
 | `nguon/tokens.json` | `a6dc379bf515623fac52bb8559e10ca5bc0e914fe105de80883383b67a75d221` |
 | `nguon/tokens.css` | `45230c507af3efd5507f16e82a2911679fadf68b8ed2e5583e84d14f92bc44b5` |
-| `nguon/bundle.css` (bản 52) | `3a616e4766a7a6da41d42b467f2e1f44a56cf621a34d9356a53362aa5e37e0f9` |
+| `nguon/bundle.css` (bản 54) | `83c8157f31be392cede16022cad9afeb138853350555ea88f6a45fe6ebb7fe2d` |
 | `nguon/components/Button/preview.html` | `177935133068d688891289c9b853d7a5cf847dcf34b5c0f4636a5e7b0486052c` |
 | `nguon/components/Badge/preview.html` (bản 31) | `f58ca05c625e32fe41b9493f5e906ffdc81d25c51fc742087ada5a72f4ccc06c` |
 | `nguon/components/Avatar/preview.html` (bản 31) | `1af306836e66a39a844904f9f90e09555ab94decca55a4b0852e176f4f900259` |
@@ -86,7 +323,7 @@ bản repo, kèm sha bản artifact. `bundle.css` bản 43 (bản 41 không đ�
 | `nguon/components/FileUpload/preview.html` (bản 37) | `20fb1d1ad2ddb757e4bf8b01e7f96fd3571ad56dff9f11020242a56e8a3643ab` |
 | `nguon/components/Card/preview.html` (bản 40) | `258137b798b64bf96f637b14dc11dc24cabcdad256928c466a190e3eaae85f86` |
 | `nguon/components/FormLayout/preview.html` (bản 37) | `9b10b2fec50fabda5418c14c6765bd3c921624a87c30c79670ce85e29c0621f0` |
-| `nguon/README.md` (bản 38) | `8ec35c76deebd58a5d22e8ed2ceb9967ab9e0891e973dd0094a7bd2343be84f3` |
+| `nguon/README.md` (bản 54) | `02852c8829cfff4fa280645b9b473cfe41007d05751736a528e98f32536daeb4` |
 | `nguon/components/Alert/README.md` (bản 37) | `6c43cfce0fe38d1142ec6b2b9dba9d6cd303246d2b6eea2ccf405a66e2b1eae5` |
 | `nguon/components/Avatar/README.md` (bản 37) | `1c96c7dc37ca072574340859677e57acdab3e9db5a9b4224d981eac458c2b7fa` |
 | `nguon/components/Badge/README.md` (bản 37) | `8d46db52bed6a44d72998f9dd9c179ad8634ebd1131d451ebad9eebdc4ef2db0` |
@@ -103,7 +340,7 @@ bản repo, kèm sha bản artifact. `bundle.css` bản 43 (bản 41 không đ�
 | `nguon/components/FileUpload/README.md` (bản 37) | `e85ea46db97771f580342ca82bc007bf06c356fe3fca6756e6702b73a4878660` |
 | `nguon/components/FormLayout/README.md` (bản 37) | `c7509a2d4f3d5dbbd4a99c2496d738bc6a6558d8379033cfcf5f5d581e632f98` |
 | `nguon/components/Input/README.md` (bản 51) | `74877769c31f2329ee91b1f898d7e0584d9d02ba3459901f52cf6c86f2387b39` |
-| `nguon/components/InputAffix/README.md` (bản 38) | `5044880db9347ff445b9f6bec5b11b3b948a60b2b65f619f9262e7d5d9278d57` |
+| `nguon/components/InputAffix/README.md` (bản 54) | `2499ec0dc2109e763ebb06c342fe357425811b9974c6a80106c41c6b0b4f30d8` |
 | `nguon/components/Kbd/README.md` (bản 37) | `7fce49f5b25ab4124497cfefcc8e625f38f2e17296e25ab4313dd4548d2b4014` |
 | `nguon/components/Radio/README.md` (bản 38) | `11fcbde03ccbd9c837321ceb48e36d346cec557a62377274da5c1f7db94d0287` |
 | `nguon/components/Select/README.md` (bản 37) | `392e3e868604d2bcdfbcab9f3ed749e3a768659e1d6aa21eec667761dd5e646a` |
@@ -113,21 +350,21 @@ bản repo, kèm sha bản artifact. `bundle.css` bản 43 (bản 41 không đ�
 | `nguon/components/Tabs/preview.html` (bản 41) | `13bb9d529c99dd892d715695f92ba7d2d550ca7fa021f2d5540bd51ffbe61ecc` |
 | `nguon/components/Tabs/README.md` (bản 41) | `a9e763969b67f3320e3d50d36914e46718550624dae5b0af849e5e48df487116` |
 | `nguon/components/Sidebar/preview.html` (bản 41) | `23a6be08adc96178a6239ce70ea8c9f2c5abd802b1cba31cfaba4a58a262f507` |
-| `nguon/components/Sidebar/README.md` (bản 52) | `421ebed20c7ca9f3ddaa203c0b465109f60fa24e13284e3f1815bcdfe8cbb6de` |
-| `nguon/components/Table/preview.html` (bản 41) | `b66cf227cfa31cc5b1a34f1a026d336876e14546a15af060851b239ccb2e52db` artifact lưu CRLF — sha bản artifact `2a9204b16f3e9b11fcd750d54f227d8cfc86c5f64a184c7f397e65b6b220f056` |
-| `nguon/components/Table/README.md` (bản 41) | `0246872fa10d5b2062df14d91aba1e1aa08a9405e25b602603808cb484f094b9` artifact lưu CRLF — sha bản artifact `6cb78f9e6952c2b9d4ac745aa5c029be9531d8e386073a41df1d159fce2c52b1` |
+| `nguon/components/Sidebar/README.md` (bản 54) | `08d74d3bd7b6ac7bf63003219fdc2c10c703646abd7c2b29a53556be2665ccfc` |
+| `nguon/components/Table/preview.html` (bản 54) | `3f39e4a8cbf920c025249c0e37706806e26ed717b5e6dfab9f271eda68e2b2fb` = bản CRLF trên đĩa + artifact; git lưu LF (sha `e0d9e7dca8b68bb65a7dc6f2f6e1f93f…`) |
+| `nguon/components/Table/README.md` (bản 54) | `2925eef71674242b775dfcfe8d08bde703272b5bd1a7ac26ea32a31db455eb81` |
 | `nguon/components/DataViewToolbar/preview.html` (bản 41) | `c5618b59ccefe0edaa7f41c6e6ce0824337a084fc818233994d0449e85a9a6d0` |
-| `nguon/components/DataViewToolbar/README.md` (bản 41) | `0e88c938e1caf34ff4927de990f92bfac7c7479a73720da39a80bb3459566c16` |
+| `nguon/components/DataViewToolbar/README.md` (bản 54) | `048a4c666419918afcfe85c18c07c1350bb15b8ffa63c9d5d83361619f5dff84` |
 | `nguon/components/FilterBar/preview.html` (bản 41) | `0d5df10be82277fba749cfa1d4e9097a316fb4f936ca1e43192c29f8f26ba480` |
-| `nguon/components/FilterBar/README.md` (bản 41) | `1a3e19f35d9f779246c3cc84474b3254048b93ebcefce8f0fb239060e0c131e5` |
+| `nguon/components/FilterBar/README.md` (bản 54) | `002a289ccec10c087e70be396784d72689f4c566304ed82f14fb4ca914f972f6` |
 | `nguon/components/Pagination/preview.html` (bản 41) | `a37728697de08d3753cc45af5b9a5a4cb9a48ae076b961d894f05f6cf0148976` |
 | `nguon/components/Pagination/README.md` (bản 41) | `59b21916e4677fbd3ec005fede7450d53c71ded9a7a52af8190c4991bf818667` |
 | `nguon/components/BulkActionBar/preview.html` (bản 51) | `82e988bf5feadc9ed583a965db2556e29e49b4aed11521a451dffcfd6bfbe0d6` |
-| `nguon/components/BulkActionBar/README.md` (bản 51) | `52e15494adac688de8c382623a51b3b51b0db3692d13652603b286fe2d2b4667` |
+| `nguon/components/BulkActionBar/README.md` (bản 54) | `099cf8b8d355ac29bb6c0285bfa15e1d28ae1afde0ace5f4e0102f9b2be245b0` |
 | `nguon/components/SavedView/preview.html` (bản 41) | `b8177b69bad36c8f6abcc5dbd776af6fb6b216ad05464dc5ed032837a61ef46d` |
 | `nguon/components/SavedView/README.md` (bản 41) | `d2233c740dfd0d37000e705820c8802981672c3473764bfa2293e69ebcc0b0d7` |
 | `nguon/components/ListView/preview.html` (bản 41) | `a1e126b4c73922e2ca3f80ccd4fe20fe6c8137174657ae0c7ed786402945c3e8` artifact lưu CRLF — sha bản artifact `b9eeae18bbc196ddf8df7780a8f1d7adb311e04163dd2c647456394e6790e226` |
-| `nguon/components/ListView/README.md` (bản 51) | `821a92480bcbae044dd02bac8edecce22a1316dc1e2ed346bd118db184329bf5` |
+| `nguon/components/ListView/README.md` (bản 54) | `f863ffc63486d6b8e6e56df6b124c2bf6c94b7d01726d9555072fb9422bfafd8` |
 | `nguon/components/KanbanBoard/preview.html` (bản 41) | `28fc265ff8924d72a2d1d55c640a7c99346e7587e7f5d0e7216de1a28a651dee` |
 | `nguon/components/KanbanBoard/README.md` (bản 41) | `b6c8cd2707763ea66f18a01d32d0538aa6b7fcfb12083fd3d34008adbeaa8866` |
 | `nguon/components/InlineEdit/preview.html` (bản 41) | `9a54a662853fb188b8170e3bcba12ec9082c785cc03bbc958f69d3dd264e145a` |
@@ -139,7 +376,7 @@ bản repo, kèm sha bản artifact. `bundle.css` bản 43 (bản 41 không đ�
 | `nguon/components/PageHeader/preview.html` (bản 41) | `5fcf1361485ed26195a8ba6d96c2a3a6de6f3125d6edb13db06344c8c13b93e4` |
 | `nguon/components/PageHeader/README.md` (bản 41) | `d8966ef5b9e38e19efb33aa02e7ee59661ee17e71e3cddd752c2b033b1268331` |
 | `nguon/components/PropertyList/preview.html` (bản 41) | `3e3a3a6f7eed46d4bb11d572ec8765e43775b22edb803a5ebbda854a8a2a31f8` |
-| `nguon/components/PropertyList/README.md` (bản 41) | `4980000136c54eb556c84de2165c7d0ade50b5c5730083f632ceb4d699f08764` |
+| `nguon/components/PropertyList/README.md` (bản 54) | `b52d40d5adc50ead94f8cabdc1141bda3d32728b67834087b9eb555169188a15` |
 | `nguon/components/Timeline/preview.html` (bản 41) | `8e3e584a280eff95784b56d34b8e5737c18a70a864eb009a68c8f776edea97d8` |
 | `nguon/components/Timeline/README.md` (bản 41) | `69ae0d7d7a4382802139d4f644a18fe80d7b568333e6a6304f4c9fa88f742312` |
 | `nguon/components/Composer/preview.html` (bản 41) | `4d1e97f3c05a20e90f71804a308c5bda8661f9e21fb982e61a765104c86c5378` |
@@ -186,7 +423,9 @@ Gom từ review lát 1 — đọc trước khi dựng component mới trong `com
 
 - **Font:** Inter đi kèm `DsRoot` (`components/ui/font-inter.ts`, biến `--font-inter` gắn trên chính phần tử gốc) → màn
   nào bọc `<DsRoot>` cũng có Inter; không nạp font ở layout.
-- **font-feature-settings:** component **không bao giờ reset** (`cv11`/`ss03` kế thừa từ `DsRoot` — CEO chốt 19/11
+- **font-feature-settings (CEO 25/11 đổi):** `DsRoot` chỉ bật `ss03` — BỎ `cv11` để chữ a HAI tầng (dễ đọc); artifact
+  còn `cv11`, cổng so khớp bật lại `cv11` bên DS lúc ĐO (so hình học đúng artifact). Bản cũ dưới đây giữ để biết lịch sử.
+- **font-feature-settings (cũ):** component **không bao giờ reset** (`cv11`/`ss03` kế thừa từ `DsRoot` — CEO chốt 19/11
   "bật cho đồng bộ"). Artifact bản 29 đã sửa theo: 20 rule dùng shorthand `font:` trong `bundle.css` thêm
   `font-feature-settings: inherit` → so khớp không còn lệch dòng này, không cần `lyDo`.
 - **Viền:** Button base là `border-none` (khớp `.ui-btn{border:0}`) → cần viền thì thêm `border-solid`. Component khác
@@ -411,3 +650,95 @@ Giữ y màu nguồn ChatGPT; 4 cặp dưới WCAG (danger chữ tối 3.52, vi�
    `node ds/sinh-token.mjs` → ghi đè `ds/tokens.css`.
 3. Chạy so khớp: `npm run test -- ds/sinh-token` (mỗi màu trong `tokens.json` có mặt đúng giá trị; `tokens.css` = đầu ra
    script).
+
+**Chờ đồng bộ lên artifact** (01/12, CEO: "Đưa bộ nền, thẻ, viền này vào DS" — duyệt trên hồ sơ khách qua ~20 vòng chỉnh):
+token bổ sung ở `ds/be-mat.css` (ngoài tokens.css sinh từ artifact) + style component. Khi đẩy lên artifact:
+- `tokens.css` (cả sáng + tối, cùng công thức): `--border: color-mix(in srgb, var(--alpha-06) 90%, transparent)` (trước
+  `--color-border` alpha-10 / tối alpha-12); `--input: color-mix(in srgb, var(--alpha-08) 90%, transparent)` (trước
+  `--color-border-primary-outline` alpha-16 / tối alpha-25); `--sidebar-border: var(--border)`.
+- `bundle.css`: `.pD-main` nền `var(--sidebar)` (trước background) + kẻ trên `--border`; `.pD-panel` nền `var(--sidebar)`
+  (trước background + lớp alpha-02), viền `--border`; `.ui-card` không bóng (giữ). Ô bảng dính (`.b-bang th`, cột ghim,
+  ô chọn) nền `var(--nen-mat, var(--background))` — `--nen-mat` = mặt đang chứa: `.pD-main` đặt `--sidebar`, `.ui-card`
+  đặt `--card`; kẻ bảng (th trên/dưới alpha-08, td dưới + vạch cột alpha-05) → `--border`.
+- Ô nhập / ô chọn / nút outline (học Airbnb DLS, đo CSS 01/12: thường 1px #DDDDDD, rê 1,5px #222222, focus 2px #222222):
+  `.ui-input`, `.ui-select-trigger`, `.ui-input-affix`, `.ui-btn[data-variant="outline"]` — rê `inset 0 0 0 1.5px
+  var(--foreground)`, focus (ô nhập / khung affix) `inset 0 0 0 2px var(--foreground)`; lỗi / tắt giữ như cũ.
+- README dự án: mục "Nền · thẻ · viền" ghi các số trên; preview Card / Input / Table chụp lại (so khớp sẽ báo lệch màu kẻ
+  + nền ô dính tới khi preview đổi).
+Phía app (không thuộc artifact): lớp bọc màn cũ `[data-man-cu]` và DsRoot của `ManV2` trong suốt để thấy nền `--sidebar`;
+khoảng giữa thẻ hồ sơ khách 12; kẻ mờ dưới dải tab hồ sơ khách (`Separator`). Đệm trong thẻ GIỮ gốc (16 / đầu thẻ 48 —
+CEO thử 24/20/18 rồi chốt bội số 4).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "đồng bộ về bo 12 hết… đổi bo ô nhập toàn app… cho tất cả là 12 hết"): mọi Ô NHẬP
+bo `--radius-xl` 12 thay `--radius-md` 8 — `controlOutline` + `controlOutlineWithin` (`control-styles.ts`: Input, Textarea,
+Select/NativeSelect, Combobox, DatePicker/DateRange/DateTime, TimeInput, InputAffix/InputGroup), hai đầu nhóm InputOTP,
+khung thả xuống tháng/năm của Calendar (CHỈ ô nhập của form — CEO "chỉ có form nhập thì 12"; nền rê ô sửa tại chỗ `.b-osua` thử 12 rồi trả 8). Lý do: ô nhập xếp sát Composer/Card (bo 12) thì hai góc lệch đường cong. KHÔNG đổi
+token `--radius-md` (nút `shape="rounded"`, Tabs md, mục Sidebar/menu, Item… vẫn 8). Khi đẩy lên artifact: `bundle.css`
+`.ui-input`/`.ui-select-trigger`/`.ui-input-affix`/`.ui-textarea`/`.ui-otp` → `var(--radius-xl)`; ghi chú `--radius-md` trong
+`tokens.json` bỏ "Input, Select trigger", `--radius-xl` thêm "Ô nhập"; README Input/Select/InputAffix/DatePicker. So khớp
+`so-khop` báo `borderRadius` 8 ≠ 12 ở các ô này tới khi preview artifact đổi.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "hạ tông nền… giữ thẻ nền trắng… sáng hơn nav" → "cập nhật ở tất cả các nền"
+→ "hạ sáng nền thêm 1%"; sidebar "đậm thêm 1%" → "+2%" → "sáng hơn 1%"): ba bậc nền, MỌI màn (`sidebar-styles.ts`).
+| Lớp | Sáng | Tối | Cách tính |
+| --- | --- | --- | --- |
+| Sidebar `--sidebar` (trên `.pD`) | #f2f2f2 | #141414 | `oklch(from var(--color-surface-secondary) calc(l - 0.02) c h)` |
+| Tấm nội dung `.pD-main` (`--nen-lui`, `--nen-mat` theo) | #fcfcfc | #1c1c1c | gray-25 (tối gray-150) — CEO chốt mã F2F2F2 / FCFCFC / FFFFFF |
+| Thẻ `--card` | #ffffff | #212121 | không đổi |
+Khi đẩy lên artifact: token semantic mới (vd `--color-surface-recessed`, `--sidebar` riêng cho khung) thay biểu thức cục bộ;
+`bundle.css` `.pD` / `.pD-main`; README Sidebar.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "khung tìm giữ nguyên vị trí gốc… thêm một hàng riêng cho các thẻ filter đang
+được chọn"): pop lọc theo trường (`bo-loc-truong.tsx`, kiểu chọn) — chip đang chọn ra khỏi ô Tìm thành hàng riêng ngay dưới
+(`role="group"` "Đang chọn", flex-wrap gap 4, đệm trái 8 = mép ô tick, dưới 6); ô Tìm luôn một dòng cao 32. Preview
+DataViewToolbar/FilterBar cập nhật khi đẩy.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "riêng table dạng full border thì cho nền trắng"): `.ui-table-wrap` (bảng `vien`/`luoi`) đặt `--nen-mat: var(--card)` → ô + đầu cột dính trắng như thẻ, không ăn nền lùi của tấm nội dung.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "các hành vi vẫn chưa đồng bộ"): MỌI nền rê ô sửa tại chỗ trong bảng một hình = `.b-osua` (alpha-05, bo radius-md 8, cao 30, toả 6) — `OTrong` ("+ Thêm …" ô trống) bỏ viên thuốc 02/12; ô người gọn TRỐNG ("—") dùng `oSua` thay `oSuaNhan` (viền ôm nhãn chỉ cho nhãn/avatar thật).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "Sao ko hiện thêm người mà để mỗi dấu gạch… để trống khi hover vào mới hiện như bên bảng KH"): MỌI bảng/danh sách — ô trống KHÔNG "—". Ô sửa được → `OTrong` "+ Thêm <trường>" (rê mới hiện); ô chỉ đọc → để trống; PropertyList (Xem nhanh) → "Chưa có". `TableCell` mặc định `relative` (OTrong phủ ô). `OSuaHan`/`DateTimePicker gon` nhận `them`. `OTrong` mang `data-o-trong` (không `data-slot`: trigger asChild ghi đè) — bảng `luoi` kéo đệm về 14/10 để "+" thẳng chữ đầu cột; ô `text-right` (Hạn) dồn nhãn phải.
+
+**Chờ đồng bộ lên artifact** (03/12, CEO: "đổi lại radius ô nhập thành 8px hết" — đảo lệnh 12 cùng ngày): `controlOutline` +
+`controlOutlineWithin` + Composer + InputOTP + khung Calendar về `--radius-md` 8 (thẻ/khung bảng vẫn 12). Composer theo chuẩn ô
+nhập: nền trong suốt, rê 1,5px · focus 2px `--foreground` (bản cũ focus 1px alpha-50). Pop lọc trường: bỏ đệm dưới thừa của
+ô chữ/ngày → ô cách đáy = cách trái/phải = `--menu-gutter` 6. `hienNgay`/`fmtVnd`/`fmtQty`/`maMayNgan` trống trả `''` (không "—").
+ChipThuocTinh nền `bg-card` (trắng như thẻ).
+
+**Chờ đồng bộ lên artifact** (03/12, CEO "làm hết theo gợi ý" — học HÀNH VI Cloudflare Kumo, giao diện theo DS GWT; khối ở
+`/ds`, đăng ký `app/ds/_khung/dk-kumo.ts`):
+- `InlineCopy` (Data view, ~Kumo Inline Copy Text): chữ + nút chép ghost 24 hiện khi rê/focus DÒNG (`in-[tr:hover]`,
+  `in-[[role=row]:hover]`), chỗ nút giữ sẵn (không giật), chép xong ✓ 1,5s + đọc "Đã chép". Đã áp: SĐT (/khach-hang, lỗi), serial (máy).
+- `Meter` (Phản hồi, ~Kumo Meter): `role="meter"`, nhãn trái · giá trị phải, thanh dùng chung track/indicator với Progress
+  (`feedback-styles`). Đã áp: "Thời hạn bảo hành máy" ở /may/[serial] (≤3 tháng warning, hết hạn danger).
+- `Banner size="sm"` (~Kumo Banner sm): cao 32, chữ 12/18, icon 16 — cho hộp thoại/chỗ chật. Chưa màn nào dùng Banner ngoài /ds.
+- `ConfirmDialog goDeXacNhan` (~Kumo Delete Resource): phải gõ đúng mã/tên mới bật nút (`phanBietHoa` mặc định true).
+  Đã áp: gộp khách (/khach/gop, thay `window.confirm`), xoá hẳn khách & đơn bên Sales.
+- `TagInput` (Form, ~Kumo Tag Input): Enter/phẩy/Tab/rời ô chốt thẻ, dán danh sách tự tách, bỏ trùng, `toiDa`, `kiemTra`,
+  `chiDoc`; khung `controlOutlineWithin`, thẻ = Badge soft + ×. Chưa gắn màn (chờ trường tuỳ biến kiểu nhiều giá trị).
+- `Flow` (Trang chi tiết, ~Kumo Flow): sơ đồ bước ngang/dọc, nhánh song song `FlowParallel`, trạng thái xong/đang/chờ/tắt.
+  Chưa gắn màn — chỗ đặt (quy trình ticket / bảo hành) chờ CEO duyệt.
+- Lint `gwt/khong-mau-tho` (~Kumo `no-primitive-colors`, `apps/web/eslint/`): cấm `bg-slate-500`/`text-amber-700`… — ratchet,
+  file tồn đọng trong `eslint/mau-tho-ton-dong.json` (55 file, ~730 chỗ đo 03/12), sửa xong màn nào xoá khỏi danh sách.
+- **Lịch (Calendar / DatePicker / DateRangePicker / DateTimePicker) khuôn GỌN như Kumo** (CEO 03/12 "lấy luôn Date picker
+  của Kumo… giống airbnb thoáng nhưng quá rộng"): ô ngày vuông 32 bo `--radius-sm` 6 giữa cột 36 (trước tròn 44), hàng cách 4,
+  chữ ngày 400 (trước 600), thứ 12/400 cao 20, tiêu đề tháng 16/500; rê = nền alpha-05 (trước viền tròn 1,5); hôm nay = chữ
+  600 `text-info` (bỏ chấm); dải khoảng giãn đủ cột 36 cho liền; khung pop đệm 12 bo 12 (trước 20/24 bo 24) → 1 tháng rộng 276
+  (trước 356), 2 tháng 552. Chân lịch cách 12 / đệm 12.
+- **Flow — dùng thật ở chi tiết ticket (03/12, CEO chọn):** 4 bước suy từ dữ liệu sẵn có (`lib/loi/quyTrinhTicket.ts`):
+  Tiếp nhận (ngày báo) → Giao người (CS/kỹ thuật) → Xử lý (số lần lỗi) → Đóng / Đã xong / Đã huỷ. Đoạn nối ngang
+  24 → **16** (khung chi tiết 517 cần 537 với 24, tràn thanh cuộn). Khung < 480px (container query) → `huong="doc"`,
+  không cuộn ngang cắt nửa bước — đo: 1440 ngang 517/517 · 900 & 390 dọc.
+- **Trang khách — đợt 03/12 tối (CEO), chờ lên artifact:**
+  - `Count kieu="dong"`: số đếm trong tiêu đề thẻ = viên tròn 20 (secondary soft), chữ 12/20 600; hiện cả 0, không cắt 9+, không aria-hidden.
+  - `TheGap coDinh`: `thaoTac` về GÓC PHẢI (`ml-auto`); prop mới `ke` = DS Separator giữa đầu và thân, thân đệm trên 16.
+  - `TimelineYear({ nam, moSan })`: nhóm NĂM gập được (Collapsible) — nút 14/20 600, mũi tên toả ra ngoài mép trái, rê nền
+    alpha-05 bo 6 (đệm toả ra ngoài, chữ không xê dịch); thân = `ol` timeline riêng, nhãn ngày dd/mm.
+  - Timeline siết (áp MỌI dòng thời gian): mốc → chữ 8 (trước 12); nhãn ngày → mục 6 (trước 12); dòng đầu "tên · loại · giờ"
+    có dấu chấm giữa, giờ cùng cỡ/màu với loại (trước 12/18 tertiary).
+  - Nút thao tác đầu thẻ = Button `outline` `shape="rounded"` cỡ mặc định (32, bo 8) — không ghost.
+  - Mốc timeline (`timelineMark`): nền đặc nhạt secondary-soft-alpha, KHÔNG viền, icon 16 (trước nền trắng + viền alpha-10, icon 14).
+  - Thẻ Tổng quan KH: nút góc phải "Ticket mới" + "Thêm nhật ký" cùng một khuôn (outline · rounded · xs 24 chữ 12 = chữ segment bên cạnh (CEO 03/12), bo 8 đè); nút cuối danh sách
+    ("Xem tất cả", "Hiện N mốc cũ hơn") = ghost sm có icon caret, âm lề trái bù đệm.
+  - Thẻ ticket ở Tổng quan KH đọc CÙNG trường bảng /ticket (`SO_TRUONG_F`: may · loi · cs, `ngayGioNgan`, ChipTT); trang khách gắn
+    `dong_may` bằng `tomTatMayTicket` như danh sách. Thẻ KH: giá trị đậm 500 (trước 550); nhãn địa chỉ = OSuaNhan Chính/Phụ (Chính = mặc định; chọn Chính ở dòng phụ = đặt mặc định). Tab Cá nhân · Doanh nghiệp = Tabs biến thể MỚI `rect` (segmented bo chữ nhật: rãnh 8, thumb 6 + viền 1px alpha-08; demo /ds "Segmented rect" — chờ đẩy lên artifact) · flex, mỗi tab flex-1, chữ 12, đệm 8, không xuống dòng (thẻ hẹp 269). Siết thẻ KH: icon→chữ 8, dòng↔dòng 10 (ô sửa đầu dòng toả dọc -my-0.5 → icon thẳng tâm chữ ≤0,5), nhóm↔nhóm 20. Thẻ KH có tiêu đề "Thông tin" = TheGap `coDinh ke khit` như "Ticket gần đây"; segment `rect` ở `thaoTac` đầu thẻ, co theo chữ, không icon, cao 24 = Button xs bên cạnh; nhãn "Cá nhân · Công ty". Sửa nhanh ở thẻ CHỈ giá trị đang có (ô trống vẫn gõ được); thêm mới / đổi nhãn / Chính↔Phụ → nút "Chỉnh sửa" đầu thẻ mở `useTheSuaKhach` (`SuaKhach.tsx`) trong khung DS XemNhanh như xem nhanh ticket, chế độ `phu` mới: KHÔNG đẩy nội dung, lớp phủ `overlay` của Dialog, bấm phủ = đóng; ⤢ mở TOÀN TRANG (`phu` + mở rộng: thẻ trùng khít tấm nội dung `.pD-main`, bỏ phủ, đầu thẻ = thanh trên trang với `the.dauTrang` = DuongVe "← Khách hàng / tên khách" + nút Thu về; nội dung + nút Huỷ/Lưu canh cột giữa 816 — CEO 03/12); đầu thẻ không nhãn nhỏ, ẩn ↑↓ (`the.khongLuot`); nền panel = nền lùi `--nen-lui` như tấm nội dung (`xnThePhu`); đường dẫn toàn trang chữ trơn "< Khách hàng / tên khách (bấm = đóng) / Chỉnh sửa thông tin (mờ)" (`DuongVe phang` + `MucGiua`, nền rê pill). Đầu form y đầu trang hồ sơ: mã KH (`MaBanGhi`) + TÊN KH là tiêu đề lớn gõ sửa thẳng (Textarea `tran`, lưu cùng nút Lưu); trang hồ sơ cũng sửa tên tại chỗ (DS mới `OSuaTieuDe`). Segment Cá nhân · Công ty rect 32/14. Cá nhân: "Thông tin KH" (mỗi liên lạc một card Tên · SĐT / Vai trò · Ghi chú, nút "Thêm liên lạc mới") · "Địa chỉ" (card "Địa chỉ n" / Tỉnh · Loại / Ghi chú) · "Thông tin khác" (nhãn + nội dung tự do — bảng `customer_thong_tin_khac`, migration 20261203095102 mới áp local); Công ty: "Công ty" · "Người đại diện" · "Liên hệ", mỗi nhóm một card. Tiêu đề nhóm NGOÀI card (thử gộp/bỏ card → CEO bác). Nhịp chung (hằng `the`/`nhom`/`luoi`): nhãn ô 12/18 500 muted · nhãn→ô 4 · hàng ô 12 · đệm card 16 · tiêu đề→card 8 · card↔card 12 · nhóm 24+kẻ+24; chính = card không ✕ + "Đang là … chính"; ✕ góc trên phải tâm dòng nhãn; lưu theo phần đổi bằng action cũ. Segment dưới kẻ, chạy hết bề ngang.

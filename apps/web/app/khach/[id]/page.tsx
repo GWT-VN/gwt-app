@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
+import { HoSoKhach } from '@/components/khach/HoSoKhach'
+import { hoSoDayDu } from './ho-so-day-du'
 import { notFound } from 'next/navigation'
 import { getCustomer, ticketsOfCustomer, machinesOfCustomer, kenhChon, baoTriCuaKhach, diaChiCuaKhach } from '@/app/actions'
 import { DiaChiKhachList } from '@/components/DiaChiKhachList'
@@ -11,9 +14,37 @@ import { TicketList } from '@/components/TicketList'
 import { WarrantyBadge, vnDate } from '@/components/Badge'
 import { NutQuayLai } from '@/components/NutQuayLai'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { ManV2 } from '@/components/khung/ManV2'
+import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
+import { PageHeader } from '@/components/ui/page-header'
 
-export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * /khach/[id] = HỒ SƠ KHÁCH v2 (2 cột, 3 tab cố định `?tab=` ticket / thong-tin / bao-tri — CEO 27/11). Màn cũ (tab Máy/Ticket/Bảo trì/Sửa thông tin)
+ * giữ ở `?cu=1` tới khi v2 có đủ phần sửa thông tin / kênh / địa chỉ / nước. Dev: `DEMO-KH-*` = khách của ticket Demo.
+ */
+export default async function CustomerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | undefined>>
+}) {
   const { id } = await params
+  const sp = await searchParams
+  if (sp.cu === '1') return <TrangKhachCu id={id} />
+  const h = await hoSoDayDu(id, sp.don)
+  if (!h) notFound()
+  return (
+    <ManV2>
+      <Suspense>
+        <HoSoKhach {...h} />
+      </Suspense>
+    </ManV2>
+  )
+}
+
+/** Màn khách cũ (trước v2) — `?cu=1`. */
+async function TrangKhachCu({ id }: { id: string }) {
   const { customer, contacts } = await getCustomer(id)
   if (!customer) notFound()
   const [tickets, machines, kenh, baoTri, quyen, diaChi] = await Promise.all([
@@ -28,19 +59,19 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   // Bốn khối dưới đây là NGUYÊN nội dung của 4 section cũ, chỉ bỏ dòng <h2> vì
   // nhãn tab đã nói rồi. Không đổi một dòng logic nào bên trong.
   const khoiMay = (
-    <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <section className="bg-card rounded-(--radius-xl) border border-border p-5 ">
       {machines.length === 0 ? (
-        <p className="text-sm text-slate-400">Khách này chưa có máy nào trong hệ thống.</p>
+        <p className="text-sm text-muted-foreground">Khách này chưa có máy nào trong hệ thống.</p>
       ) : (
         <ul className="divide-y border rounded-lg">
           {machines.map((m) => (
             <li key={m.serial} className="px-3 py-2.5 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="text-slate-900 underline">
+                <Link href={`/may/${encodeURIComponent(m.serial)}`} prefetch={false} className="text-foreground underline">
                   {m.product_name ?? m.serial}
                 </Link>
-                <div className="font-mono text-xs text-slate-400">{m.serial}</div>
-                <div className="text-xs text-slate-500">Lắp: {vnDate(m.install_date)}</div>
+                <div className="tabular-nums text-xs text-muted-foreground">{m.serial}</div>
+                <div className="text-xs text-muted-foreground">Lắp: {vnDate(m.install_date)}</div>
               </div>
               <WarrantyBadge m={m} />
             </li>
@@ -51,23 +82,23 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   )
 
   const khoiTicket = (
-    <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <section className="bg-card rounded-(--radius-xl) border border-border p-5 ">
       <TicketList tickets={tickets} empty="Khách này chưa có ticket nào." />
     </section>
   )
 
   const khoiBaoTri = (
-    <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <section className="bg-card rounded-(--radius-xl) border border-border p-5 ">
       <div className="flex items-center justify-between gap-3 mb-3">
-        <p className="text-sm text-slate-500">{btDaXong}/{baoTri.length} lượt đã làm</p>
+        <p className="text-sm text-muted-foreground">{btDaXong}/{baoTri.length} lượt đã làm</p>
         {quyen.taoPlan && (
-          <Link href={`/bao-tri/len-lich?kh=${customer.id}`} prefetch={false} className="text-xs text-sky-700 underline whitespace-nowrap">
+          <Link href={`/bao-tri/len-lich?kh=${customer.id}`} prefetch={false} className="text-xs text-(--color-text-info) underline whitespace-nowrap">
             ＋ Tạo lịch bảo trì
           </Link>
         )}
       </div>
       {baoTri.length === 0 ? (
-        <p className="text-sm text-slate-400">Khách này chưa có lịch bảo trì.</p>
+        <p className="text-sm text-muted-foreground">Khách này chưa có lịch bảo trì.</p>
       ) : (
         <ul className="divide-y border rounded-lg text-sm">
           {baoTri.map((v) => {
@@ -80,15 +111,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             return (
               <li key={v.visit_id} className="px-3 py-2">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-700">
-                    <span className="text-slate-400">Lần {v.lan_thu ?? '?'}</span> · {vnDate(v.due_date)}
-                    {v.bo_may && <span className="text-slate-400"> · {v.bo_may}</span>}
+                  <span className="text-foreground">
+                    <span className="text-muted-foreground">Lần {v.lan_thu ?? '?'}</span> · {vnDate(v.due_date)}
+                    {v.bo_may && <span className="text-muted-foreground"> · {v.bo_may}</span>}
                   </span>
                   {v.completed_at
-                    ? <span className="text-xs text-emerald-700">✓ đã làm {vnDate(v.completed_at.slice(0, 10))}</span>
-                    : <span className="text-xs text-amber-600">chưa làm</span>}
+                    ? <span className="text-xs text-(--color-text-success)">✓ đã làm {vnDate(v.completed_at.slice(0, 10))}</span>
+                    : <span className="text-xs text-(--color-text-warning)">chưa làm</span>}
                 </div>
-                {(doNuoc || v.ket_qua_ghi_chu) && <div className="text-[11px] text-slate-500 mt-0.5">💧 {doNuoc}{v.ket_qua_ghi_chu ? ` · ${v.ket_qua_ghi_chu}` : ''}</div>}
+                {(doNuoc || v.ket_qua_ghi_chu) && <div className="text-[11px] text-muted-foreground mt-0.5">💧 {doNuoc}{v.ket_qua_ghi_chu ? ` · ${v.ket_qua_ghi_chu}` : ''}</div>}
               </li>
             )
           })}
@@ -99,13 +130,13 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   const khoiThongTin = (
     <div className="space-y-4">
-      <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <h2 className="font-medium text-slate-900 mb-1">Kênh / đối tác</h2>
-        <p className="text-xs text-slate-400 mb-2">Đại lý/KTS/KOL quản lý khách này (taxonomy chung với Sales).</p>
+      <section className="bg-card rounded-(--radius-xl) border border-border p-5 ">
+        <h2 className="font-medium text-foreground mb-1">Kênh / đối tác</h2>
+        <p className="text-xs text-muted-foreground mb-2">Đại lý/KTS/KOL quản lý khách này (taxonomy chung với Sales).</p>
         {/* Nói thẳng kênh này ở đâu ra. Người dùng nhìn ô đã điền sẵn thì mặc định tin là
             có người điền — mà đây là máy suy từ đơn bên Sales, sai được. */}
         {customer.channel_tu_dong && (
-          <p className="mb-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs text-sky-800">
+          <p className="mb-2 rounded-lg bg-(--color-background-info-surface) px-2.5 py-1.5 text-xs text-(--color-text-info)">
             🤖 Kênh này do <strong>máy tự điền</strong> theo kênh của <strong>đơn đầu tiên</strong> bên
             Sales — chưa ai xác nhận. Sai thì chọn lại; đúng thì bấm <strong>“Đúng rồi, bỏ nhãn”</strong>.
           </p>
@@ -121,61 +152,63 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   )
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-4">
-        <NutQuayLai macDinh="/" />
+    <ManV2>
+      <TrangDuLieu className="max-w-4xl">
+        <div className="min-w-0 space-y-4">
+          <NutQuayLai macDinh="/khach-hang" nhan="Khách hàng" hienTai={customer.full_name} />
 
-        {/* Đầu trang: ai — gọi số nào — ở đâu — bao nhiêu máy/ticket/bảo trì.
-            Trước đây phải cuộn qua 5 khối dọc mới ráp đủ chừng đó thông tin. */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start gap-4 flex-wrap">
-            <span className="grid h-12 w-12 flex-none place-items-center rounded-xl bg-[#fbeadd] text-lg font-bold text-[#8a4a1c]">
-              {(customer.full_name ?? '?').trim().slice(0, 2).toUpperCase()}
-            </span>
-            <div className="min-w-[200px] flex-1">
-              <h1 className="text-xl font-semibold text-slate-900">{customer.full_name}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-                {customer.primary_phone
-                  ? <span className="font-mono">{customer.primary_phone}</span>
-                  : <span className="text-amber-600">thiếu SĐT</span>}
-                {customer.province && <span>· {customer.province}</span>}
-                {customer.source && <span>· {customer.source}</span>}
+          {/* Đầu trang: ai — gọi số nào — ở đâu — bao nhiêu máy/ticket/bảo trì.
+              Trước đây phải cuộn qua 5 khối dọc mới ráp đủ chừng đó thông tin. */}
+          <section className="rounded-(--radius-xl) border border-border bg-card p-5 ">
+            <div className="flex items-start gap-4 flex-wrap">
+              <span className="grid h-12 w-12 flex-none place-items-center rounded-(--radius-xl) bg-[#fbeadd] text-lg font-bold text-[#8a4a1c]">
+                {(customer.full_name ?? '?').trim().slice(0, 2).toUpperCase()}
+              </span>
+              <div className="min-w-[200px] flex-1">
                 {/* Mã khách hiện ngay ở đầu hồ sơ: CEO 24/08 cầm mã đi tra mà không màn nào
                     hiện mã. `ma_kh` là mã dùng chung hai khu; `customer_code` là mã nối sang
                     Sales — hiện cả hai vì đang có 4 cặp lệch nhau cần đối chiếu tận nơi. */}
-                {customer.ma_kh && <span className="font-mono text-xs">· {customer.ma_kh}</span>}
-                {customer.customer_code && (
-                  <span className="font-mono text-xs">· Sales {customer.customer_code}</span>
-                )}
+                <PageHeader
+                  tieuDe={customer.full_name}
+                  meta={[
+                    customer.primary_phone
+                      ? <span key="sdt" className="tabular-nums">{customer.primary_phone}</span>
+                      : <span key="sdt" className="text-(--color-text-warning)">thiếu SĐT</span>,
+                    customer.province,
+                    customer.source,
+                    customer.ma_kh && <span key="ma" className="tabular-nums">{customer.ma_kh}</span>,
+                    customer.customer_code && <span key="sales" className="tabular-nums">Sales {customer.customer_code}</span>,
+                  ].filter(Boolean)}
+                  hanhDong={<GopKhachButton giuId={customer.id} tenGiu={customer.full_name} />}
+                />
               </div>
             </div>
-            <GopKhachButton giuId={customer.id} tenGiu={customer.full_name} />
-          </div>
 
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200">
-            {[
-              { n: String(machines.length), t: 'Máy đã lắp' },
-              { n: String(tickets.length), t: 'Ticket' },
-              { n: `${btDaXong}/${baoTri.length}`, t: 'Bảo trì đã làm' },
-              { n: String(contacts.length), t: 'Liên hệ' },
-            ].map((o) => (
-              <div key={o.t} className="bg-slate-50 px-3 py-2.5 text-center">
-                <div className="text-lg font-bold tabular-nums text-slate-900">{o.n}</div>
-                <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">{o.t}</div>
-              </div>
-            ))}
-          </div>
-        </section>
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-muted">
+              {[
+                { n: String(machines.length), t: 'Máy đã lắp' },
+                { n: String(tickets.length), t: 'Ticket' },
+                { n: `${btDaXong}/${baoTri.length}`, t: 'Bảo trì đã làm' },
+                { n: String(contacts.length), t: 'Liên hệ' },
+              ].map((o) => (
+                <div key={o.t} className="bg-muted px-3 py-2.5 text-center">
+                  <div className="text-lg font-bold tabular-nums text-foreground">{o.n}</div>
+                  <div className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{o.t}</div>
+                </div>
+              ))}
+            </div>
+          </section>
 
-        <KhachTabs
-          tabs={[
-            { khoa: 'may', nhan: `Máy (${machines.length})`, noiDung: khoiMay },
-            { khoa: 'ticket', nhan: `Ticket (${tickets.length})`, noiDung: khoiTicket },
-            { khoa: 'baotri', nhan: `Bảo trì (${baoTri.length})`, noiDung: khoiBaoTri },
-            { khoa: 'thongtin', nhan: '✎ Sửa thông tin', noiDung: khoiThongTin },
-          ]}
-        />
-      </div>
-    </main>
+          <KhachTabs
+            tabs={[
+              { khoa: 'may', nhan: `Máy (${machines.length})`, noiDung: khoiMay },
+              { khoa: 'ticket', nhan: `Ticket (${tickets.length})`, noiDung: khoiTicket },
+              { khoa: 'baotri', nhan: `Bảo trì (${baoTri.length})`, noiDung: khoiBaoTri },
+              { khoa: 'thongtin', nhan: '✎ Sửa thông tin', noiDung: khoiThongTin },
+            ]}
+          />
+        </div>
+      </TrangDuLieu>
+    </ManV2>
   )
 }

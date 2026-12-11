@@ -1,5 +1,13 @@
 'use client'
 
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/ui/button'
+import { Checkbox, ChoiceLabel } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { CaretDown } from '@phosphor-icons/react/ssr'
+
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -13,12 +21,11 @@ import { ChonCatalog } from '@/components/ChonCatalog'
 import { ChonTinh } from '@/components/ChonTinh'
 import Link from 'next/link'
 import { dsMayCatalog, kichHoatChuaSerial } from '@/app/may/chua-serial-actions'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 
-function vn(d: string | null) {
-  return d ? new Date(d).toLocaleDateString('vi-VN') : '—'
-}
+const vn = (d: string | null) => hienNgay(d)
 
 /**
  * Đăng ký + kích hoạt bảo hành (Đợt 1).
@@ -30,7 +37,9 @@ function vn(d: string | null) {
 export function DangKyBHForm() {
   const [dsMay, setDsMay] = useState<MayKho[]>([])
   const [mayCode, setMayCode] = useState('')            // '' = chưa chọn máy -> gõ serial tự do
-  const [serialList, setSerialList] = useState<SerialKho[]>([])
+  const [serialList, setSerialList] = useState<SerialKho[] | null>(null)
+  const [loiSerial, setLoiSerial] = useState(false)
+  const [lanTaiSerial, setLanTaiSerial] = useState(0)
   const [serial, setSerial] = useState('')
   const [serialQ, setSerialQ] = useState('')        // ô gõ tìm serial (khi đã chọn máy)
   const [serialOpen, setSerialOpen] = useState(false)
@@ -62,11 +71,13 @@ export function DangKyBHForm() {
 
   // Chọn máy -> tải serial của máy đó (chỉ chạy khi có mayCode; clear làm ở handler)
   useEffect(() => {
-    if (!mayCode) return
+    if (!mayCode || chuaSerial) return
     let song = true
-    serialsTheoMay(mayCode).then((r) => { if (song) setSerialList(r) })
+    serialsTheoMay(mayCode)
+      .then((r) => { if (song) setSerialList(r) })
+      .catch(() => { if (song) setLoiSerial(true) })
     return () => { song = false }
-  }, [mayCode])
+  }, [mayCode, chuaSerial, lanTaiSerial])
 
   // Serial thay đổi -> soi trạng thái (debounce; setState chỉ trong callback async)
   useEffect(() => {
@@ -79,7 +90,8 @@ export function DangKyBHForm() {
 
   function chonMay(code: string) {
     setMayCode(code); setSerial(''); setSerialQ(''); setSerialOpen(false)
-    setInfo(null); setSerialList([]); setErr(null)
+    setInfo(null); setSerialList(null); setLoiSerial(false); setErr(null)
+    setLanTaiSerial((luot) => luot + 1)
   }
   function datSerial(v: string) {
     setSerial(v); setErr(null)
@@ -88,18 +100,19 @@ export function DangKyBHForm() {
   // Gõ tìm serial theo ĐUÔI (gõ 123 -> ưu tiên serial kết thúc bằng 123).
   function goSerial(v: string) {
     setSerialQ(v); setSerialOpen(true)
-    const hit = serialList.find((s) => s.serial === v.trim())
+    const hit = serialList?.find((s) => s.serial === v.trim())
     datSerial(hit ? hit.serial : '')
   }
   function chonSerialTrongList(s: SerialKho) {
     setSerialQ(s.serial); setSerialOpen(false); datSerial(s.serial)
   }
   const q = serialQ.trim().toLowerCase()
+  const dsSerial = serialList ?? []
   const serialLoc = (q
-    ? serialList.filter((s) => s.serial.toLowerCase().includes(q))
+    ? dsSerial.filter((s) => s.serial.toLowerCase().includes(q))
         .sort((a, b) =>
           (a.serial.toLowerCase().endsWith(q) ? 0 : 1) - (b.serial.toLowerCase().endsWith(q) ? 0 : 1))
-    : serialList
+    : dsSerial
   ).slice(0, 12)
   function chonKhach(id: string, _nhan: string, k?: KhachTom) {
     setKhachId(id); setKhachAddr(k?.address ?? null)
@@ -123,6 +136,7 @@ export function DangKyBHForm() {
   function datChuaSerial(v: boolean) {
     setChuaSerial(v); setErr(null); setMsg(null); setMaTam(null)
     setSerial(''); setSerialQ(''); setSerialOpen(false); setInfo(null)
+    setSerialList(null); setLoiSerial(false)
     if (v && !dsMayDu) dsMayCatalog().then(setDsMayDu).catch(() => setDsMayDu([]))
   }
 
@@ -150,80 +164,102 @@ export function DangKyBHForm() {
     setBusy(false)
     if (!r.ok) { setErr(r.error); return }
     setMsg(`Đã đăng ký + kích hoạt BH cho serial ${serial}.`)
-    setMayCode(''); setSerial(''); setSerialQ(''); setSerialOpen(false); setInfo(null); setSerialList([])
+    setMayCode(''); setSerial(''); setSerialQ(''); setSerialOpen(false); setInfo(null); setSerialList(null)
     setKhachId(''); setKhachAddr(null); setDcLap(''); setTinhLap(''); setDungDcKhach(true); setNgay(HOM_NAY())
     setDoChac('chinh_xac'); setGhiChu('')
     router.refresh()
   }
 
-  return (
-    <div className="bg-white rounded-xl border p-5 space-y-4 max-w-2xl">
-      {/* 1. Máy — gõ để lọc theo tên/mã (chỉ MÁY, không lõi/vật tư); bỏ trống = gõ serial tự do */}
-      <div>
-        <label className="text-sm font-medium text-slate-700">1. Máy (gõ tên/mã để lọc serial)</label>
-        <div className="mt-1">
-          <ChonCatalog catalog={catalogMay} value={mayCode} onChange={chonMay}
-            placeholder="Gõ tên/mã máy… (bỏ trống để gõ serial tự do)" />
-        </div>
-      </div>
+  const chonThietBi = (
+    <ChonCatalog catalog={catalogMay} value={mayCode} onChange={chonMay}
+      placeholder="Gõ tên hoặc mã máy…" />
+  )
 
-      {/* 2. Serial */}
-      <div>
-        <label className="text-sm font-medium text-slate-700">2. Serial máy</label>
-        <label className="mt-1 flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={chuaSerial} onChange={(e) => datChuaSerial(e.target.checked)} />
+  return (
+    <div className="bg-card rounded-(--radius-xl) border p-5 space-y-4 max-w-2xl">
+      <section className="space-y-2">
+        <h2 className="text-base font-semibold text-foreground">Thiết bị</h2>
+        <ChoiceLabel className="mt-1">
+          <Checkbox checked={chuaSerial} onCheckedChange={(v) => datChuaSerial(v === true)} />
           Chưa có serial — kích hoạt bảo hành trước, bổ sung serial sau
-        </label>
+        </ChoiceLabel>
         {chuaSerial ? (
-          <p className="mt-1 text-xs rounded-lg bg-amber-50 text-amber-800 px-3 py-2">
-            Chọn <strong>máy</strong> ở bước 1 (để tính hạn bảo hành). App cấp mã tạm <span className="font-mono">TAM…</span> và đánh dấu
-            máy <strong>chờ bổ sung serial</strong>; có serial thì vào trang máy bấm &quot;Bổ sung serial&quot; — bảo hành, ticket giữ nguyên.
-          </p>
+          <>
+            {chonThietBi}
+            <p className="rounded-lg bg-(--color-background-warning-surface) px-3 py-2 text-xs text-(--color-text-warning)">
+              Chọn máy để tính hạn bảo hành. App cấp mã tạm <span className="tabular-nums">TAM…</span>.
+              Khi có serial, mở hồ sơ máy và chọn <strong>Bổ sung serial</strong>.
+            </p>
+          </>
         ) : mayCode ? (
-          serialList.length ? (
+          loiSerial ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-sm text-(--color-text-danger)">Chưa tải được danh sách serial.</p>
+              <Button variant="outline" size="sm" onClick={() => {
+                setLoiSerial(false); setSerialList(null); setLanTaiSerial((luot) => luot + 1)
+              }}>Tải lại</Button>
+            </div>
+          ) : serialList === null ? (
+            <p role="status" className="text-sm text-muted-foreground">Đang tải serial của máy…</p>
+          ) : serialList.length ? (
             <div className="relative mt-1">
-              <input value={serialQ} onChange={(e) => goSerial(e.target.value)}
+              <Input aria-label="Chọn hoặc tìm serial máy" value={serialQ} onChange={(e) => goSerial(e.target.value)}
                 onFocus={() => setSerialOpen(true)}
                 onBlur={() => setTimeout(() => setSerialOpen(false), 200)}
                 placeholder="Chọn hoặc gõ số CUỐI serial…"
-                className="w-full rounded-lg border px-3 py-2 text-sm bg-white font-mono text-slate-900" />
+                className="w-full rounded-lg border px-3 py-2 text-sm bg-card tabular-nums text-foreground" />
               {serialOpen && serialLoc.length > 0 && (
-                <ul className="absolute z-10 mt-1 w-full max-h-56 overflow-auto rounded-lg border bg-white shadow-lg">
+                <ul className="absolute z-10 mt-1 w-full max-h-56 overflow-auto rounded-lg border bg-card shadow-lg">
                   {serialLoc.map((s) => (
                     <li key={s.serial}>
-                      <button type="button" onMouseDown={(e) => e.preventDefault()}
+                      <Button type="button" variant="ghost" size="sm" shape="rounded"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => chonSerialTrongList(s)}
-                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-slate-100 font-mono">
-                        {s.serial}
-                        <span className="text-slate-400">{s.ten_khach ? ` · đã lắp: ${s.ten_khach}` : ' · tồn kho'}</span>
-                      </button>
+                        className="h-auto w-full justify-start py-1.5 text-left leading-5 whitespace-normal [overflow-wrap:anywhere] tabular-nums">
+                        {/* Một span bọc: serial + tên khách chảy cùng dòng, hết chỗ thì xuống dòng (flex con riêng sẽ bóp cột). */}
+                        <span>
+                          {s.serial}
+                          <span className="text-muted-foreground">{s.ten_khach ? ` · đã lắp: ${s.ten_khach}` : ' · tồn kho'}</span>
+                        </span>
+                      </Button>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
           ) : (
-            <p className="text-sm bg-amber-50 text-amber-900 rounded-lg px-3 py-2 mt-1">
+            <p className="text-sm bg-(--color-background-warning-surface) text-(--color-text-warning) rounded-lg px-3 py-2 mt-1">
               Máy này không còn serial nào chưa kích hoạt trong kho.
             </p>
           )
         ) : (
           <>
-            <p className="text-xs text-slate-400 mb-1">Gõ serial; chưa có thì tạo chờ duyệt.</p>
+            <p className="text-xs text-muted-foreground mb-1">Gõ serial; chưa có thì tạo chờ duyệt.</p>
             <div className="flex"><SerialPicker value={serial} onChange={datSerial} placeholder="Gõ serial…" /></div>
           </>
+        )}
+
+        {!chuaSerial && (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button size="sm" variant="outline">
+                {mayCode ? `Máy đang lọc: ${mayCode}` : 'Lọc serial theo máy'} <CaretDown aria-hidden />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2">{chonThietBi}</CollapsibleContent>
+          </Collapsible>
         )}
 
         {/* Soi trạng thái serial */}
         {serial.trim() && info && (
           <div className={
             'mt-2 text-sm rounded-lg px-3 py-2 ' +
-            (daKichHoat ? 'bg-red-50 text-red-800'
-              : info.trang_thai === 'da_lap_chua_kich_hoat' ? 'bg-amber-50 text-amber-900'
-              : 'bg-emerald-50 text-emerald-900')
+            (daKichHoat ? 'bg-(--color-background-danger-surface) text-(--color-text-danger)'
+              : info.trang_thai === 'da_lap_chua_kich_hoat' ? 'bg-(--color-background-warning-surface) text-(--color-text-warning)'
+              : 'bg-(--color-background-success-surface) text-(--color-text-success)')
           }>
             <div className="font-medium">{info.ten_noi_bo ?? info.ma_noi_bo ?? '—'}
-              <span className="font-normal text-slate-500"> · mã {info.ma_noi_bo ?? '—'}</span>
+              <span className="font-normal text-muted-foreground"> · mã {info.ma_noi_bo ?? '—'}</span>
             </div>
             {daKichHoat ? (
               <div>⛔ ĐÃ kích hoạt BH cho <strong>{info.ten_khach ?? '—'}</strong>
@@ -236,36 +272,36 @@ export function DangKyBHForm() {
           </div>
         )}
         {serial.trim() && !info && (
-          <p className="mt-2 text-xs text-slate-500">Serial chưa có trong kho — sẽ tạo tự do khi đăng ký.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Serial chưa có trong kho — sẽ tạo tự do khi đăng ký.</p>
         )}
-      </div>
+      </section>
 
-      {/* 3. Khách */}
+      {/* Khách */}
       <div>
-        <label className="text-sm font-medium text-slate-700">3. Khách hàng</label>
-        <p className="text-xs text-slate-400 mb-1">Tìm khách đã có; không có thì tạo mới (admin duyệt sau).</p>
-        <KhachPicker onPick={chonKhach} />
+        <label className="text-sm font-medium text-foreground">Khách hàng</label>
+        <p className="text-xs text-muted-foreground mb-1">Tìm khách đã có; không có thì tạo mới (admin duyệt sau).</p>
+        <KhachPicker onPick={chonKhach} onClear={() => { setKhachId(''); setKhachAddr(null) }} />
       </div>
 
       {/* 4. Địa chỉ */}
       <div>
-        <label className="text-sm font-medium text-slate-700">4. Địa chỉ lắp đặt</label>
-        <p className="text-xs text-slate-400">Địa chỉ khách: {khachAddr || '—'}</p>
+        <label className="text-sm font-medium text-foreground">Địa chỉ lắp đặt</label>
+        <p className="text-xs text-muted-foreground">Địa chỉ khách: {khachAddr || '—'}</p>
         {/* Hỏi theo chiều KHẲNG ĐỊNH: mặc định lắp tại nhà khách, tick khi khác.
             Bản trước hỏi ngược ("dùng địa chỉ khách", mặc định đã tick) nên tick
             vào lại làm ẩn mất ô nhập — đúng ngược ý người dùng đang định làm. */}
-        <label className="flex items-center gap-1.5 text-sm text-slate-700 mt-1">
-          <input type="checkbox" checked={!dungDcKhach} onChange={(e) => setDungDcKhach(!e.target.checked)} />
+        <ChoiceLabel className="mt-1">
+          <Checkbox checked={!dungDcKhach} onCheckedChange={(v) => setDungDcKhach(v !== true)} />
           Địa chỉ lắp khác địa chỉ khách
-        </label>
+        </ChoiceLabel>
         {!dungDcKhach && (
           <>
-            <input value={dcLap} onChange={(e) => setDcLap(e.target.value)} placeholder="Số nhà, thôn/xã, quận/huyện…"
-              className="mt-1 w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
+            <Input value={dcLap} onChange={(e) => setDcLap(e.target.value)} placeholder="Số nhà, thôn/xã, quận/huyện…"
+              className="mt-1 w-full rounded-lg border px-3 py-2 text-sm text-foreground" />
             <div className="mt-2">
-              <span className="text-sm font-medium text-slate-700">Tỉnh / TP</span>
+              <span className="text-sm font-medium text-foreground">Tỉnh / TP</span>
               <ChonTinh value={tinhLap} onChange={setTinhLap} />
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Ô riêng để khỏi gõ lẫn vào địa chỉ — địa chỉ lắp có thể khác địa chỉ khách.
               </p>
             </div>
@@ -276,26 +312,26 @@ export function DangKyBHForm() {
       {/* 5. Ngày bắt đầu BH */}
       <div>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">5. Ngày bắt đầu bảo hành</span>
-          <input type="date" value={ngay} max={HOM_NAY()} onChange={(e) => setNgay(e.target.value)}
-            className="mt-1 block rounded-lg border px-3 py-2 text-sm text-slate-900" />
+          <span className="text-sm font-medium text-foreground">Ngày bắt đầu bảo hành</span>
+          <Input type="date" value={ngay} max={HOM_NAY()} onChange={(e) => setNgay(e.target.value)}
+            className="mt-1 block rounded-lg border px-3 py-2 text-sm text-foreground" />
         </label>
 
         {/* Khách chỉ liên hệ lúc máy hỏng thì thường không nhớ ngày lắp. Vẫn phải
             điền một ngày (bảo hành + lịch bảo trì + lịch thay lõi đều tính từ đó),
             nhưng đánh dấu rõ đây là ngày đoán để sau này đọc còn biết. */}
         <div className="mt-2">
-          <span className="text-sm font-medium text-slate-700">Ngày này chắc tới đâu?</span>
-          <select value={doChac} onChange={(e) => setDoChac(e.target.value as DoChacNgayLap)}
-            className="mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-slate-900 bg-white">
-            {DO_CHAC_NGAY_LAP.map((k) => <option key={k} value={k}>{NHAN_DO_CHAC[k]}</option>)}
-          </select>
+          <span className="text-sm font-medium text-foreground">Ngày này chắc tới đâu?</span>
+          <NativeSelect aria-label="Độ chắc chắn của ngày bắt đầu bảo hành" value={doChac} onChange={(e) => setDoChac(e.target.value as DoChacNgayLap)}
+            className="mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-foreground bg-card">
+            {DO_CHAC_NGAY_LAP.map((k) => <NativeSelectOption key={k} value={k}>{NHAN_DO_CHAC[k]}</NativeSelectOption>)}
+          </NativeSelect>
           {doChac !== 'chinh_xac' && (
             <>
-              <textarea value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} rows={2}
+              <Textarea aria-label="Ghi chú về ngày bắt đầu bảo hành" value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} rows={2}
                 placeholder="Khách nói gì? vd: chỉ nhớ mùa hè năm ngoái · lấy theo ngày hoá đơn đại lý"
-                className="mt-2 w-full rounded-lg border px-3 py-2 text-sm text-slate-900" />
-              <p className="text-xs text-amber-600 mt-1">
+                className="mt-2 w-full rounded-lg border px-3 py-2 text-sm text-foreground" />
+              <p className="text-xs text-(--color-text-warning) mt-1">
                 Hạn bảo hành vẫn tính từ ngày trên, nhưng máy sẽ hiện nhãn
                 “{NHAN_DO_CHAC[doChac].toLowerCase()}” để người sau biết mà kiểm lại.
               </p>
@@ -305,14 +341,13 @@ export function DangKyBHForm() {
       </div>
 
       <div className="flex items-center gap-3">
-        <button onClick={luu}
-          disabled={busy || !khachId || (chuaSerial ? !mayCode : (!serial.trim() || daKichHoat))}
-          className="rounded-lg bg-slate-900 text-white px-5 py-2.5 font-medium disabled:opacity-50">
+        <Button onClick={luu} loading={busy}
+          disabled={!khachId || (chuaSerial ? !mayCode : (!serial.trim() || daKichHoat))}>
           {busy ? 'Đang đăng ký…' : chuaSerial ? 'Kích hoạt bảo hành (chưa có serial)' : 'Đăng ký + kích hoạt bảo hành'}
-        </button>
-        {!chuaSerial && daKichHoat && <span className="text-sm text-red-600">Serial đã kích hoạt — chọn serial khác.</span>}
-        {msg && <span className="text-sm text-emerald-700">{msg}{maTam && <> · <Link className="underline" href={`/may/${encodeURIComponent(maTam)}`}>mở máy</Link></>}</span>}
-        {err && <span className="text-sm text-red-600">{err}</span>}
+        </Button>
+        {!chuaSerial && daKichHoat && <span className="text-sm text-(--color-text-danger)">Serial đã kích hoạt — chọn serial khác.</span>}
+        {msg && <span className="text-sm text-(--color-text-success)">{msg}{maTam && <> · <Link className="underline" href={`/may/${encodeURIComponent(maTam)}`}>mở máy</Link></>}</span>}
+        {err && <span className="text-sm text-(--color-text-danger)">{err}</span>}
       </div>
     </div>
   )
