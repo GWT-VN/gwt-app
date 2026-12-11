@@ -88,6 +88,8 @@ một bản chạy thử riêng (~0,8–1,5 GB lúc biên dịch).
   (lô `gwt_app_cskh_20261030`). Luật đầy đủ: `../GWT-Masterdata/rules/supabase-mcp.md` mục "BẢO VỆ GWT-MASTERDATA".
 - Repo liên kết, đặt cạnh nhau, mở chung bằng `gwt.code-workspace`: `../GWT-Masterdata` (migration DB v2), `../GWT-Agent-Team` (Bắp + agent).
 - Tài liệu v2: `docs/rework/` (mô tả app, brief thiết kế, đối chiếu DB, thiết kế GWT-Agent-Team).
+- ⛔ **Bot Pancake đang chạy thật từ nhánh này** — `apps/web/lib/chatbot/pancake/` + `apps/web/scripts/pancake-*`
+  chỉ phiên bot sửa (nhánh tên có `chatbot`/`pancake`). Hook + check GitHub chặn nhánh khác. Đọc `apps/web/lib/chatbot/pancake/CLAUDE.md`.
 
 ## Wiki nội bộ — cập nhật nội dung
 

@@ -1,0 +1,21 @@
+name: Rào bot Pancake
+
+on:
+  pull_request:
+    branches: [rework/v2.0.0, main]
+
+jobs:
+  rao-bot:
+    name: Chỉ nhánh chatbot/pancake được sửa file bot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Kiểm
+        env:
+          NHANH: ${{ github.head_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # base...head = chỉ thay đổi của riêng nhánh này (rework gộp ngược vào nhánh không bị tính).
+        run: git diff --name-only "$BASE...$HEAD" | bash tools/scripts/rao-bot.sh "$NHANH"

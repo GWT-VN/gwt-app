@@ -9,12 +9,16 @@ Thiết kế: `docs/specs/2026-11-25-chatbot-pancake-gwt-app-design.md`.
 GitHub), launchd `com.gwt.pancake.app` (`~/Library/LaunchAgents/com.gwt.pancake.app.plist`) chạy mỗi 60 giây trong `apps/web`,
 `ENV_FILE=~/Bots/.secrets/gwtapp-pancake.env`, log `~/Bots/logs/pancake-app.log`. `node_modules` chỉ cần `@supabase/supabase-js`.
 
-Cập nhật code (từ máy dev, không cần khởi động lại — lượt sau dùng code mới):
+Cập nhật code — Mac mini chạy **`rework/v2.0.0`** (từ 11/12/2026; trước đó chạy nhánh `feat/chatbot-pancake-tu-tra-loi`).
+Sửa bot trên nhánh tên có `chatbot`/`pancake` → PR vào rework → merge → deploy từ máy dev (test bot xanh mới đẩy,
+không cần khởi động lại — lượt sau dùng code mới; script in sẵn lệnh lùi):
 
 ```bash
-git push ssh://gwtai@bella-mac-mini.tail0de2dd.ts.net/Users/gwtai/Bots/gwt-app.git <nhánh>
-ssh gwtai@bella-mac-mini.tail0de2dd.ts.net 'cd ~/Bots/gwt-app && git pull --ff-only'
+git fetch origin && git checkout --detach origin/rework/v2.0.0 && bash apps/web/scripts/pancake-deploy.sh
 ```
+
+Rào: chỉ nhánh tên có `chatbot`/`pancake` được sửa file bot — `tools/scripts/rao-bot.sh`, gọi từ `.githooks/pre-commit`
+và check GitHub `Rào bot Pancake` (`.github/workflows/rao-bot.yml`). Luật cho agent: `CLAUDE.md` cùng thư mục.
 
 Tắt hẳn: `launchctl bootout gui/$(id -u)/com.gwt.pancake.app && launchctl disable gui/$(id -u)/com.gwt.pancake.app`.
 Bật lại: `launchctl enable …` rồi `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.gwt.pancake.app.plist`.

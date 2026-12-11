@@ -5,3 +5,7 @@
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 python3 "$ROOT/tools/scripts/scan_pii_secrets.py" --staged
+# Rào bot Pancake — commit gộp (MERGE_HEAD) mang thay đổi của người khác về nên không tính.
+if [ ! -f "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+  git diff --cached --name-only | bash "$ROOT/tools/scripts/rao-bot.sh" "$(git branch --show-current)"
+fi
