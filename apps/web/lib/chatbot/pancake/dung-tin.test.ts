@@ -42,7 +42,7 @@ describe("dungTinGui", () => {
   it("xưng cháu / gọi cô; hoiSo → xin SĐT; đã có hotline trong câu trả lời → không thêm", () => {
     const r = dungTinGui("Giá ạ.", o("gioi_thieu", { xungHo: { goi: "cô", xung: "chau" }, ten: "Lan", hoiSo: true }));
     expect(r.slice(0, 2)).toEqual([b("Chào cô Lan! Cháu là trợ lý ảo của máy lọc nước GE ạ."), b("Giá ạ.")]);
-    expect(r[2]).toBe(b("Cô để lại SĐT để chuyên gia bên em gọi lại tư vấn thêm và báo giá sớm nhất ạ."));
+    expect(r[2]).toBe(b("Cô có thể để lại SĐT để chuyên gia bên em gọi lại tư vấn thêm và báo giá sớm nhất ạ."));
     expect(dungTinGui("Hotline 1900 1234 ạ.", o("gioi_thieu"))).toHaveLength(2);
   });
   it("tên có số/emoji hoặc xungHo null → chào không tên, anh/chị, xưng em", () => {
@@ -105,7 +105,7 @@ describe("kieuMo", () => {
 describe("dungTinGui: cuoi — câu chốt theo lượt (anh Dũng 11/12)", () => {
   it("cuoi=false: lượt giới thiệu cũng không thêm câu chốt; cuoi=true: lượt 'Dạ' vẫn thêm lời xin SĐT", () => {
     expect(dungTinGui("Dạ, em gửi giá ạ.", o("gioi_thieu", { hoiSo: false, cuoi: false })).join("\n")).not.toMatch(/hotline|SĐT/);
-    expect(dungTinGui("Dạ, em gửi giá ạ.", o("da", { hoiSo: true, cuoi: true })).at(-1)).toContain("Anh để lại SĐT");
+    expect(dungTinGui("Dạ, em gửi giá ạ.", o("da", { hoiSo: true, cuoi: true })).at(-1)).toContain("Anh có thể để lại SĐT");
     expect(dungTinGui("Dạ, em gửi giá ạ.", o("da", { hoiSo: true })).join("\n")).not.toContain("SĐT"); // mặc định: chỉ lượt giới thiệu
   });
 });
@@ -122,7 +122,7 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
     const r = dungTinGui("Dạ, em gửi giá ạ.\n\nAnh/chị cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.", o("gioi_thieu", { hoiSo: true }));
     expect(r).toHaveLength(3);
     expect(r.join(" ").match(/để lại SĐT/g)).toHaveLength(1);
-    expect(r[2]).toBe(b("Anh để lại SĐT để chuyên gia bên em gọi lại tư vấn thêm và báo giá sớm nhất ạ.")); // anh Dũng 09/12: không kèm hotline
+    expect(r[2]).toBe(b("Anh có thể để lại SĐT để chuyên gia bên em gọi lại tư vấn thêm và báo giá sớm nhất ạ.")); // anh Dũng 09/12: không kèm hotline
     const r2 = dungTinGui("Giá 1đ ạ. Anh cần tư vấn thêm về sản phẩm có thể để lại SĐT để được chuyên gia liên hệ hỗ trợ ạ.", o("gioi_thieu", { hoiSo: true }));
     expect(r2.join(" ").match(/để lại SĐT/g)).toHaveLength(1);
   });
