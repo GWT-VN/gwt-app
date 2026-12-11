@@ -14,6 +14,23 @@ export const NV_VAO_GIUA = "NV_VAO_GIUA";
 
 export type MucGui = { loai: "chu"; chu: string } | { loai: "anh"; anh: readonly string[]; nhan: string };
 
+// chị Trang 2026-12-11: "không nhắn rời rạc thành nhiều bubble" — các mục chữ liền nhau gom thành MỘT tin, đoạn cách một dòng
+// trống (thay luật tách ~300 ký tự / mỗi máy một tin của anh Dũng 03/12, 07/12). Ảnh vẫn là tin riêng. Chỉ chia ở ranh giới đoạn
+// khi vượt trần tin Messenger (2000 ký tự, chừa in đậm + dấu bot).
+const TRAN_TIN = 1900;
+export function gopChu(muc: readonly MucGui[]): MucGui[] {
+  const ra: MucGui[] = [];
+  for (const m of muc) {
+    const truoc = ra.at(-1);
+    if (m.loai === "chu" && truoc?.loai === "chu") {
+      const noi = `${truoc.chu.replace(DAU_BOT, "")}\n\n${m.chu}`;
+      if (noi.length <= TRAN_TIN) { ra[ra.length - 1] = { loai: "chu", chu: noi }; continue; }
+    }
+    ra.push(m);
+  }
+  return ra;
+}
+
 /** Nghỉ giữa hai lần đẩy ảnh: ≤ 4 lời gọi / giây / page (Pancake cho 5). */
 const NGHI_GIUA_ANH_MS = 250;
 const TOI_DA_ANH_MOT_TIN = 30; // cùng trần gui-khach.ts (openapi InboxMessage, Facebook)

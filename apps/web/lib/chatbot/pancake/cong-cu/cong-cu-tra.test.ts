@@ -67,8 +67,10 @@ describe("taoCongCuTra", () => {
     expect(r).toContain("WH30A");
     expect(r).toContain("WH15AECO");
     expect(r).toContain("WH30AECO");
-    expect(r).toMatch(/WH15A, WH15A ECO: căn hộ chung cư/); // mỗi cỡ kèm loại nhà phù hợp (anh Dũng 2026-12-03)
-    expect(r).toMatch(/WH30A, WH30A ECO: nhà biệt thự/);
+    // luật chọn cỡ chị Trang 2026-12-11: nhà mặt đất theo số người (4 → 15A), chung cư theo số phòng vệ sinh; luôn kèm ECO
+    expect(r).toMatch(/Nhà mặt đất[^\n]*từ 4 người trở xuống → WH15A, WH15A ECO; từ 5 người trở lên → WH30A, WH30A ECO/);
+    expect(r).toMatch(/Chung cư: 2 phòng vệ sinh trở xuống → WH15A, WH15A ECO; từ 3 phòng vệ sinh → báo khách nên dùng WH30A/);
+    expect(r).toMatch(/Luôn giới thiệu kèm bản ECO/);
     expect(await taoCongCuTra(sb).bangGia("de_ban")).not.toContain("PHÙ HỢP");
   });
 

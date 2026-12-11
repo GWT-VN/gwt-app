@@ -144,19 +144,18 @@ describe("dungTinGui: gọi theo tên, một lời mời SĐT, bullet", () => {
   });
 });
 
-describe("dungTinGui: báo giá từ 2 máy → mỗi máy một tin (anh Dũng 2026-12-07)", () => {
-  it("câu dẫn một tin, mỗi dòng máy một tin; có in đậm mã vẫn nhận", () => {
+describe("dungTinGui: không tách bubble (chị Trang 2026-12-11) — mỗi đoạn một phần tử, gopChu gom thành một tin", () => {
+  it("dòng máy không tách riêng: câu dẫn + các máy là một đoạn", () => {
     const r = dungTinGui("Dạ, máy để bàn bên em tháng này có giá như sau ạ:\n• CTS10: 1đ\n• **CTS20:** 2đ\n• CTD50: 3đ\n\nAnh/chị quan tâm phân khúc nào ạ?", o("da"));
-    expect(r).toEqual([b("Dạ anh Hùng, máy để bàn bên em tháng này có giá như sau ạ:"), b("• CTS10: 1đ"), b("• 𝐂𝐓𝐒𝟐𝟎: 2đ"), b("• CTD50: 3đ"), b("Anh quan tâm phân khúc nào ạ?")]);
+    expect(r).toEqual([b("Dạ anh Hùng, máy để bàn bên em tháng này có giá như sau ạ:\n• CTS10: 1đ\n• 𝐂𝐓𝐒𝟐𝟎: 2đ\n• CTD50: 3đ"), b("Anh quan tâm phân khúc nào ạ?")]);
   });
-  it("dòng không phải mã máy (quà, tính năng) hay chỉ một máy → giữ một tin", () => {
-    expect(dungTinGui("Quà gồm:\n• 02 bình gas\n• 01 lõi NF", o("da"))).toHaveLength(1);
-    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ", o("da"))).toHaveLength(1);
-    expect(dungTinGui("Giá như sau ạ:\n• CTS10: 1đ\n• Lắp miễn phí", o("da"))).toHaveLength(1);
+  it("đoạn văn dài không tách theo câu", () => {
+    const cau = "Máy dùng màng RO lọc sạch vi khuẩn, kim loại nặng và tạp chất trong nước máy, nước giếng khoan ạ.";
+    expect(dungTinGui([cau, cau, cau, cau].join(" "), o("da"))).toHaveLength(1);
   });
 });
 
-describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh Dũng 2026-12-03: ~300, quá được nếu cần đủ nghĩa)", () => {
+describe("dungTinGui: cụm bullet và đoạn dài giữ nguyên một đoạn", () => {
   const bul = (i: number) => `• Bộ ${i}: 179.950.000 đ + quà tặng trị giá 27.850.000 đ, phù hợp căn hộ chung cư hoặc gia đình ít người.`;
   it("dưới ~300 ký tự: câu dẫn + bullet chung một tin", () => {
     const r = dungTinGui(`Dạ, hiện bên em có 2 bộ lọc tổng ạ:\n${bul(1)}\n${bul(2)}`, o("gioi_thieu"));
@@ -170,13 +169,6 @@ describe("dungTinGui: tin dài tách cho dễ đọc trên điện thoại (anh 
   });
   it("bullet ngắn vẫn chung một tin", () => {
     expect(dungTinGui("Em gửi giá ạ:\n• A: 1đ\n• B: 2đ", o("da"))).toHaveLength(1);
-  });
-  it("đoạn văn dài tách theo câu, không cắt giữa câu", () => {
-    const cau = "Máy dùng màng RO lọc sạch vi khuẩn, kim loại nặng và tạp chất trong nước máy, nước giếng khoan ạ.";
-    const r = dungTinGui([cau, cau, cau, cau].join(" "), o("da"));
-    expect(r.length).toBeGreaterThan(1);
-    expect(r.every((t) => /ạ\.\u2063$/.test(t))).toBe(true);
-    expect(r.join(" ").match(/màng RO/g)).toHaveLength(4);
   });
   it("câu ngắn cuối đi liền câu trước dù quá trần (đủ nghĩa)", () => {
     const dai = "Máy lọc tổng xử lý toàn bộ nước sinh hoạt cho cả nhà: tắm, giặt, nấu ăn đều dùng nước đã lọc, bảo vệ da tóc và thiết bị điện như máy giặt, bình nóng lạnh khỏi cặn vôi ạ.";

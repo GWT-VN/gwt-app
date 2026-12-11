@@ -12,7 +12,7 @@ import { chuanSoCuoc, type DoanTen, type SoCuoc, type XungHo } from "./so-cuoc.t
 import type { KetQuaTra, LuongTra } from "./tu-tra.ts";
 import { daGuiThe, THE_TRA_LOI, theKem } from "./the-tra-loi.ts";
 import { NGUON as LINK_PANCAKE } from "./tai-anh.ts";
-import { CHO_GIUA_TIN_MS, dungMucGuiThe, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
+import { CHO_GIUA_TIN_MS, dungMucGuiThe, gopChu, guiThe, NV_VAO_GIUA, type MucGui, type PhuThuocGuiThe } from "./gui-the.ts";
 import { quangCaoTrongTin, type QuangCao } from "./quang-cao.ts";
 
 export interface KetQua {
@@ -332,11 +332,11 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
         { kieu, xungHo: xh, ten: tenHopGioi(doan, xh?.goi ?? "anh/chị"), hotline: p.ch.hotline, hoiSo: !tvlt && xinSo, ...(cuoi === undefined ? {} : { cuoi }) });
       if (!tinGui.length) return chuyen("rong");
       const chu = (c: string): MucGui => ({ loai: "chu", chu: c });
-      const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là tin riêng (2026-12-03) → thẻ đứng sau tin câu dẫn
+      const dan = kieu === "gioi_thieu" ? 2 : 1; // câu giới thiệu là đoạn riêng → thẻ đứng sau đoạn câu dẫn (gopChu gom chữ liền nhau)
       // Thẻ kèm như NV (CTS20KM → CTS20playlist), chỉ khi hội thoại chưa có.
       const kem = the ? theKem(the.ten, tin.map((t) => t.message ?? "")) : null;
       const theMuc = the ? [...dungMucGuiThe(the.ten, the.tin), ...(kem ? dungMucGuiThe(kem, [1]) : [])] : [];
-      const muc: MucGui[] = the ? [...tinGui.slice(0, dan).map(chu), ...theMuc, ...tinGui.slice(dan).map(chu)] : tinGui.map(chu);
+      const muc: MucGui[] = gopChu(the ? [...tinGui.slice(0, dan).map(chu), ...theMuc, ...tinGui.slice(dan).map(chu)] : tinGui.map(chu));
       if (!mau && muc.some((m) => m.loai === "anh") && p.ch.cheDo === "bat" && !p.guiAnh) return chuyen("thieu_cua_gui_anh");
       const moTa = (ds: readonly MucGui[]) => ds.map((m) => (m.loai === "chu" ? m.chu : `🖼 ${m.nhan}`));
 

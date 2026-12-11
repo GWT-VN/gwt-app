@@ -1,7 +1,7 @@
 // chép từ GWT-ERP tests/chatbot/pancake-gui-the.test.ts @4996009
 import { describe, expect, it, vi } from "vitest";
 
-import { dungMucGuiThe, guiThe, type MucGui } from "./gui-the.ts";
+import { dungMucGuiThe, gopChu, guiThe, type MucGui } from "./gui-the.ts";
 import { tinCuaThe } from "./the-tra-loi.ts";
 import { DAU_BOT } from "./loc.ts";
 import { CHO_GIUA_TIN_MS } from "./gui-the.ts";
@@ -64,5 +64,17 @@ describe("gửi một thẻ", () => {
     expect(await guiThe(muc, d, "c1")).toEqual({ daGui: [], ids: [], loi: "GUI_ANH_QUA_30" });
     expect(d.taiLenAnh).not.toHaveBeenCalled();
     expect(d.gui).not.toHaveBeenCalled();
+  });
+});
+
+describe("gopChu (chị Trang 2026-12-11: không nhiều bubble)", () => {
+  const c = (chu: string): MucGui => ({ loai: "chu", chu: `${chu}${DAU_BOT}` });
+  const a: MucGui = { loai: "anh", anh: ["u1"], nhan: "1 ảnh" };
+  it("chữ liền nhau gom một tin, cách dòng trống, một dấu bot cuối; ảnh ngắt cụm", () => {
+    expect(gopChu([c("Chào"), c("Em gửi"), a, c("Chốt 1"), c("Chốt 2")])).toEqual([c("Chào\n\nEm gửi"), a, c("Chốt 1\n\nChốt 2")]);
+  });
+  it("vượt trần tin Messenger → chia ở ranh giới đoạn", () => {
+    const dai = "x".repeat(1000);
+    expect(gopChu([c(dai), c(dai)])).toEqual([c(dai), c(dai)]);
   });
 });
