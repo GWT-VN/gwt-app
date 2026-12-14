@@ -4,21 +4,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ganKenh, type Kenh } from '@/app/actions'
 import { ChonKenh } from '@/components/ChonKenh'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 /**
- * Sửa kênh NGAY TRÊN DÒNG ở màn soát kênh.
- *
- * Khác `GanKenh` (dùng ở hồ sơ khách) ở chỗ nó phải gọn theo chiều cao một dòng bảng, và
- * mặc định chỉ HIỆN kênh — chỉ mở ô chọn khi bấm "đổi". Soát 113 dòng mà mỗi dòng là một ô
- * chọn mở sẵn thì trang nặng và mắt không lướt được.
+ * Nút sửa kênh NGAY TRÊN DÒNG ở màn soát kênh — nằm ở cột Thao tác cuối dòng, tên kênh hiện ở cột Kênh riêng
+ * (CEO 14/12 "cho action ở cuối"). Ô chọn kênh chỉ mở (popup) khi bấm "Đổi": soát 113 dòng mà mỗi dòng một ô chọn
+ * mở sẵn thì trang nặng và mắt không lướt được. Khác `GanKenh` (hồ sơ khách) ở chỗ gọn theo chiều cao một dòng bảng.
  */
 export function SuaKenhNhanh({
-  customerId, channelId, kenhHienTai, tuDong, kenh,
+  customerId, channelId, tuDong, kenh,
 }: {
-  customerId: string; channelId: number | null; kenhHienTai: string | null
-  tuDong: boolean; kenh: Kenh[]
+  customerId: string; channelId: number | null; tuDong: boolean; kenh: Kenh[]
 }) {
   const router = useRouter()
   const [mo, setMo] = useState(false)
@@ -46,26 +43,26 @@ export function SuaKenhNhanh({
     router.refresh()
   }
 
-  if (mo) {
-    return (
-      <div className="flex items-center gap-1.5">
-        <ChonKenh kenh={kenh} value={channelId != null ? String(channelId) : ''} onChange={doi} />
-        <Button type="button" variant="link" size="sm" onClick={() => setMo(false)} disabled={busy}>huỷ</Button>
-        {msg && <span className="text-xs text-(--color-text-danger)">{msg}</span>}
-      </div>
-    )
-  }
-
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={kenhHienTai ? undefined : 'text-muted-foreground'}>{kenhHienTai ?? 'chưa có'}</span>
-      {tuDong && <Badge variant="soft" color="warning">máy điền</Badge>}
-      <Button type="button" variant="link" size="sm" onClick={() => setMo(true)}>đổi</Button>
-      {/* Chỉ nhóm "máy điền" mới cần nút này — nó hạ cờ tự-động chứ không đổi giá trị. */}
-      {tuDong && (
-        <Button type="button" variant="link" size="sm" onClick={dungRoi} disabled={busy}>đúng rồi</Button>
-      )}
-      {msg && <span className="text-xs text-(--color-text-danger)">{msg}</span>}
-    </div>
+    // Máy điền: "Đúng rồi" là việc chính (primary), "Đổi" phụ (secondary); kênh do người điền / còn trống chỉ có
+    // "Đổi" (CEO 14/12 "action rõ ràng thành button, primary secondary rõ ràng").
+    <span className="flex items-center gap-1.5">
+        {msg && !mo && <span className="text-xs text-(--color-text-danger)">{msg}</span>}
+        {/* Ô chọn kênh (2 cấp) mở trong popup nổi cạnh nút — đặt thẳng trong ô thì nong cột, cả bảng trượt ngang và mất
+            đầu cột (đo 14/12). Esc / bấm ra ngoài là huỷ. */}
+        <Popover open={mo} onOpenChange={(v) => { setMo(v); if (!v) setMsg(null) }}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="secondary" size="sm" disabled={busy}>Đổi</Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-96">
+            <ChonKenh kenh={kenh} value={channelId != null ? String(channelId) : ''} onChange={doi} />
+            {msg && <p className="mt-2 text-xs text-(--color-text-danger)">{msg}</p>}
+          </PopoverContent>
+        </Popover>
+        {/* Chỉ nhóm "máy điền" mới cần nút này — nó hạ cờ tự-động chứ không đổi giá trị. */}
+        {tuDong && (
+          <Button type="button" size="sm" onClick={dungRoi} disabled={busy}>Đúng rồi</Button>
+        )}
+    </span>
   )
 }

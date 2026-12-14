@@ -24,7 +24,7 @@ import { traKhachTheoSdt, type KetQuaTraKhach } from '@/lib/tra-khach'
 import { xepGoiY, type GoiYKhach, type KhachUngVien } from '@/lib/khopPlanKhach'
 import { kiemTraGop, moTaGop, type KhachGon, type KhachDayDu } from '@/lib/gopKhach'
 import type { PChon } from '@/lib/gopKhachChon'
-import { capNghiTrung, type CapNghiTrung } from '@/lib/nghiTrung'
+import { capNghiTrung, khoaCap, type CapNghiTrung } from '@/lib/nghiTrung'
 import { hoatDongCuoi, laMoi, sapTheoHoatDong } from '@/lib/ticketHoatDong'
 import { danhMucLoi, dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { locLoiHopLe, viTriDongCoSerial } from '@/lib/loi/dongMay'
@@ -674,11 +674,19 @@ export async function capKhachNghiTrung(): Promise<CapNghiTrung[]> {
   const ds = (data ?? []) as { id: string; full_name: string; primary_phone: string | null; province: string | null; customer_code: string | null }[]
 
   // Đếm dữ liệu đính kèm cho TẤT CẢ trong 3 truy vấn, không phải 3 truy vấn/khách.
-  const [may, ticket, plan] = await Promise.all([
+  const [may, ticket, plan, khong] = await Promise.all([
     db.from('installed_base').select('customer_id').not('customer_id', 'is', null),
     db.from('tickets').select('customer_id').not('customer_id', 'is', null),
     db.from('maintenance_plan').select('customer_id').not('customer_id', 'is', null),
+    // Cặp đã bấm "Không phải trùng" (migration 20261214082505). Bảng chưa có (prod chưa áp) → coi như rỗng, màn vẫn chạy.
+    db.from('cs_khach_khong_trung').select('khach_a, khach_b'),
   ])
+  const khongTrung = new Set(
+    ((khong.error ? [] : khong.data) ?? []).map((x) => {
+      const r = x as { khach_a: string; khach_b: string }
+      return khoaCap(r.khach_a, r.khach_b)
+    }),
+  )
   const dem = (r: { data: unknown }) => {
     const m = new Map<string, number>()
     for (const x of (r.data ?? []) as { customer_id: string }[]) {
@@ -693,7 +701,25 @@ export async function capKhachNghiTrung(): Promise<CapNghiTrung[]> {
     so_may: dMay.get(k.id) ?? 0,
     so_ticket: dTicket.get(k.id) ?? 0,
     so_plan: dPlan.get(k.id) ?? 0,
-  })))
+  })), khongTrung)
+}
+
+/**
+ * Đánh dấu hai hồ sơ là HAI NGƯỜI KHÁC NHAU dù trùng tên — màn Gộp khách trùng thôi gợi ý cặp này (CEO 14/12 "action để
+ * tách ra 2 KH"). Ghi thẳng, không qua hàng chờ: không đổi dữ liệu khách nào, chỉ ẩn một gợi ý.
+ */
+export async function danhDauKhongTrung(aId: string, bId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const u = await requireStaff()
+  await doQuyen('cs.khach.sua')
+  if (!aId || !bId || aId === bId) return { ok: false, error: 'Chọn đủ 2 hồ sơ khác nhau.' }
+  const [khach_a, khach_b] = aId < bId ? [aId, bId] : [bId, aId]
+  const { error } = await dataClient()
+    .from('cs_khach_khong_trung')
+    .upsert({ khach_a, khach_b, nguoi: u.email ?? null }, { onConflict: 'khach_a,khach_b', ignoreDuplicates: true })
+  if (error) return { ok: false, error: error.message }
+  await ghiAudit('khong_trung_khach', `cs_customers:${khach_a}`, { khach_b })
+  revalidatePath('/khach/gop')
+  return { ok: true }
 }
 
 /**
@@ -4575,6 +4601,7 @@ export async function listToFix(
   let truyVan = db
     .from('cs_customers')
     .select('*', { count: 'exact' })
+    .neq('trang_thai', 'da_xoa') // hồ sơ đã gộp/xoá mềm — bảng Khách hàng cũng loại
     .or('needs_phone.eq.true,address.is.null')
 
   // Mỗi TỪ một lệnh .or() -> các .or() AND với nhau. Xem `dieuKienTungTu()`: bản cũ nhét

@@ -42,8 +42,11 @@ test('Soát kênh theo khuôn F: ba tab (không số — bộ đếm ở phân t
   expect(within(toolbar).getByRole('button', { name: 'Sắp xếp' })).toBeTruthy()
   expect(screen.getByText('1–50 trên 113 khách')).toBeTruthy()
   const table = screen.getByRole('table', { name: 'Soát kênh khách' })
-  expect(within(table).getByText('máy điền')).toBeTruthy()
-  expect(within(table).getByRole('button', { name: 'đúng rồi' })).toBeTruthy()
+  // CEO 14/12: bỏ nhãn "máy điền" ở dòng (tab đã nói), nút sửa nằm ở cột Thao tác cuối dòng.
+  expect(within(table).queryByText('máy điền')).toBeNull()
+  expect(within(table).getByRole('columnheader', { name: /Thao tác/ })).toBeTruthy()
+  expect(within(table).getByRole('button', { name: 'Đúng rồi' })).toBeTruthy()
+  expect(within(table).getByRole('button', { name: 'Đổi' })).toBeTruthy()
   expect(screen.getByText('Hệ tự suy từ đơn/khách — cần anh duyệt')).toBeTruthy()
   await user.click(screen.getByRole('tab', { name: /Còn trống/ }))
   expect(replace).toHaveBeenLastCalledWith('/khach/kenh?nhom=trong&view=trong', { scroll: false })

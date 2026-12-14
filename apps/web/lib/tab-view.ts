@@ -22,6 +22,8 @@ import { KHOA_LOC_NHOM_LOI } from '@/app/nhom-loi/truong-nhom-loi'
 import { KHOA_LOC_DANH_MUC_LOI } from '@/app/danh-muc-loi/truong-danh-muc-loi'
 import { KHOA_LOC_KHACH_DON } from '@/app/khach/truong-khach-don'
 import { KHOA_LOC_KENH } from '@/app/khach/kenh/truong-kenh'
+import { KHOA_LOC_DM_KENH } from '@/app/kenh/truong-dm-kenh'
+import { KHOA_LOC_GOP } from '@/app/khach/gop/truong-gop'
 import { KHOA_LOC_NUOC } from '@/app/nuoc/truong-nuoc'
 import { KHOA_LOC_LICH_KT } from '@/app/ky-thuat/lich/truong-lich-kt'
 import { KHOA_LOC_DUYET } from '@/app/duyet/truong-duyet'
@@ -58,6 +60,8 @@ export const TAB_VIEW = {
   khach_don_tab: { khoaLoc: KHOA_LOC_KHACH_DON, duongDan: '/khach' },
   lich_kt_tab: { khoaLoc: KHOA_LOC_LICH_KT, duongDan: '/ky-thuat/lich' },
   kenh_tab: { khoaLoc: KHOA_LOC_KENH, duongDan: '/khach/kenh' },
+  dm_kenh_tab: { khoaLoc: KHOA_LOC_DM_KENH, duongDan: '/kenh' },
+  gop_khach_tab: { khoaLoc: KHOA_LOC_GOP, duongDan: '/khach/gop' },
   nuoc_tab: { khoaLoc: KHOA_LOC_NUOC, duongDan: '/nuoc' },
   duyet_tab: { khoaLoc: KHOA_LOC_DUYET, duongDan: '/duyet' },
   can_don_tab: { khoaLoc: KHOA_LOC_CAN_DON, duongDan: '/can-don' },

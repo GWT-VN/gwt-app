@@ -15,25 +15,32 @@ const Ten = ({ r }: { r: DongSoatKenh }) => (
   <Link href={href(r)} prefetch={false} className="min-w-0 truncate font-medium hover:underline">{r.ten ?? '(chưa có tên)'}</Link>
 )
 
+const TenKenh = ({ r }: { r: DongSoatKenh }) =>
+  r.kenh ? <span className="min-w-0 truncate">{r.kenh}</span> : <span className="text-muted-foreground">chưa có</span>
 const Sua = ({ r, kenh }: { r: DongSoatKenh; kenh: Kenh[] }) => (
-  <SuaKenhNhanh customerId={r.id} channelId={r.channel_id} kenhHienTai={r.kenh} tuDong={r.tu_dong} kenh={kenh} />
+  <SuaKenhNhanh customerId={r.id} channelId={r.channel_id} tuDong={r.tu_dong} kenh={kenh} />
 )
 
 function cotKenh(kenh: Kenh[]): CotF<DongSoatKenh>[] {
   return [
     {
-      id: 'ten', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, title: (r) => r.ten, o: (r) => <Ten r={r} />,
+      id: 'ten', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 200, title: (r) => r.ten, o: (r) => <Ten r={r} />,
       nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
     },
+    // Đứng ngay sau Khách (14/12): cột cần soát, để cuối thì phải cuộn ngang mới thấy ở 1440. Không còn nhãn "máy điền"
+    // (CEO 14/12 bỏ — tab "Máy điền" đã nói).
+    { id: 'kenh', ten: 'Kênh', kieu: 'thuong', batBuoc: true, title: (r) => r.kenh, o: (r) => <TenKenh r={r} /> },
     { id: 'sdt', ten: 'SĐT', kieu: 'thuong', o: (r) => <span className="tabular-nums">{r.sdt}</span> },
     {
-      id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', o: (r) => <span className="tabular-nums">{r.ma_kh}</span>,
+      // Mã KH + Máy ẩn mặc định (bật lại ở menu cột): đủ 7 cột thì cột Thao tác cuối dòng tràn khỏi khung ở 1440.
+      id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', anMacDinh: true, o: (r) => <span className="tabular-nums">{r.ma_kh}</span>,
       nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' },
     },
-    { id: 'tinh', ten: 'Tỉnh', kieu: 'sap', o: (r) => r.tinh, nghia: { tang: 'Tỉnh từ A đến Z', giam: 'Tỉnh từ Z đến A' } },
-    { id: 'so_may', ten: 'Máy', kieu: 'thuong', o: (r) => r.so_may || null },
-    // Sửa được NGAY TẠI DÒNG: mở 113 hồ sơ để đổi một ô chọn là sai cách dùng.
-    { id: 'kenh', ten: 'Kênh', kieu: 'thuong', batBuoc: true, o: (r) => <Sua r={r} kenh={kenh} /> },
+    { id: 'tinh', ten: 'Tỉnh', kieu: 'sap', rongToiDa: 140, o: (r) => r.tinh, nghia: { tang: 'Tỉnh từ A đến Z', giam: 'Tỉnh từ Z đến A' } },
+    { id: 'so_may', ten: 'Máy', kieu: 'thuong', anMacDinh: true, o: (r) => r.so_may || null },
+    // Sửa được NGAY TẠI DÒNG (mở 113 hồ sơ để đổi một ô chọn là sai cách dùng) — nút ở cột cuối như DanhMucLoiBang
+    // (CEO 14/12 "cho action ở cuối").
+    { id: 'thao_tac', ten: 'Thao tác', kieu: 'thuong', batBuoc: true, o: (r) => <Sua r={r} kenh={kenh} /> },
   ]
 }
 
@@ -60,8 +67,10 @@ export function BangSoatKenh({
   const cot = useMemo(() => cotKenh(kenh), [kenh])
   const cotDs: CotDanhSach<DongSoatKenh>[] = [
     { id: 'ten', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'tren', o: (r) => <Ten r={r} /> },
-    { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (r) => r.sdt },
-    { id: 'kenh', ten: 'Kênh', rong: 'minmax(0,1.4fr)', dienThoai: 'duoiPhai', o: (r) => <Sua r={r} kenh={kenh} /> },
+    // Điện thoại: SĐT cạnh tên; dòng dưới tên kênh bên trái, nút ở góc phải (đúng chỗ "cuối dòng" của bảng).
+    { id: 'sdt', ten: 'SĐT', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (r) => r.sdt },
+    { id: 'kenh', ten: 'Kênh', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (r) => <TenKenh r={r} /> },
+    { id: 'thao_tac', ten: 'Thao tác', rong: 'auto', dienThoai: 'duoiPhai', o: (r) => <Sua r={r} kenh={kenh} /> },
   ]
   return (
     <BangDanhSachF

@@ -1,61 +1,93 @@
+'use client'
+
+import type { ReactNode } from 'react'
 import Link from 'next/link'
-import type { CapNghiTrung } from '@/lib/nghiTrung'
+import type { TabView } from '@/app/actions'
+import { DO_CHAC_GOP, TAB_GOP, TRUONG_GOP, hrefGop } from '@/app/khach/gop/truong-gop'
+import type { SapXep } from '@/bang'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
+import { Badge } from '@/components/ui/badge'
+import type { CotDanhSach } from '@/components/ui/list-view'
+import type { CapNghiTrung, KhachTenGon } from '@/lib/nghiTrung'
+
+const khoa = (c: CapNghiTrung) => `${c.giu.id}-${c.gop.id}`
+const href = (c: CapNghiTrung) => hrefGop(c.giu.id, c.gop.id)
+
+function Muc({ c }: { c: CapNghiTrung }) {
+  return c.do_chac === 'cao'
+    ? <Badge variant="soft" color="danger">Trùng tên</Badge>
+    : <Badge variant="soft" color="warning">Nghi ngờ</Badge>
+}
+
+/** "2 máy · 1 ticket · 1 lịch" — bỏ mục bằng 0; không có gì → null (ô trống, như mọi bảng). */
+function duLieu(k: KhachTenGon): string | null {
+  const ds = [k.so_may && `${k.so_may} máy`, k.so_ticket && `${k.so_ticket} ticket`, k.so_plan && `${k.so_plan} lịch`].filter(Boolean)
+  return ds.length ? ds.join(' · ') : null
+}
+
+const COT: CotF<CapNghiTrung>[] = [
+  // Cùng chiều trang so sánh: hồ sơ bị gộp → hồ sơ giữ lại (CEO 14/12 "rõ ràng A → B").
+  {
+    id: 'gop', ten: 'Hồ sơ bị gộp', kieu: 'sap', khoa: true, chinh: true, toiThieu: 120, rongToiDa: 190, title: (c) => c.gop.full_name,
+    nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
+    o: (c) => <Link href={href(c)} prefetch={false} className="font-medium hover:underline">{c.gop.full_name}</Link>,
+  },
+  { id: 'giu', ten: 'Gộp vào', kieu: 'thuong', toiThieu: 120, rongToiDa: 190, title: (c) => c.giu.full_name, o: (c) => c.giu.full_name },
+  {
+    id: 'do_chac', ten: 'Mức', kieu: 'sap',
+    nghia: { tang: 'Trùng tên trước', giam: 'Nghi ngờ trước' },
+    o: (c) => <Muc c={c} />,
+  },
+  { id: 'du_lieu', ten: 'Dữ liệu', kieu: 'thuong', rongToiDa: 150, title: (c) => `Hồ sơ giữ: ${duLieu(c.giu) ?? 'chưa có dữ liệu'}`, o: (c) => duLieu(c.giu) },
+  { id: 'ly_do', ten: 'Lý do', kieu: 'thuong', rongToiDa: 230, title: (c) => c.ly_do.join(' · '), o: (c) => <span className="text-muted-foreground">{c.ly_do.join(' · ')}</span> },
+]
+
+const COT_DS: CotDanhSach<CapNghiTrung>[] = [
+  {
+    id: 'gop', ten: 'Hồ sơ bị gộp', rong: 'minmax(0,1fr)', dienThoai: 'tren',
+    o: (c) => <Link href={href(c)} prefetch={false} className="min-w-0 truncate font-medium hover:underline">{c.gop.full_name}</Link>,
+  },
+  { id: 'giu', ten: 'Gộp vào', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (c) => <span className="min-w-0 truncate">→ {c.giu.full_name}</span> },
+  { id: 'do_chac', ten: 'Mức', rong: '96px', dienThoai: 'trenPhai', o: (c) => <Muc c={c} /> },
+]
 
 /**
- * Danh sách cặp hồ sơ nghi trùng, bấm là mở thẳng màn gộp với hai bên điền sẵn.
- *
- * CEO: "hiện ko biết có khách nào" — trước đây muốn gộp phải tự nhớ ra tên rồi gõ
- * tay vào ô tìm. Nay mở màn gộp là thấy ngay danh sách việc cần làm.
+ * Cặp hồ sơ khách NGHI TRÙNG (lib/nghiTrung, dò theo TÊN — SĐT có ràng buộc UNIQUE nên không bao giờ trùng) — khuôn bảng
+ * Ticket F (CEO 11/12 "giữ 4 màn riêng"). Bấm cặp → trang so sánh `?giu=&gop=` (GopKhachManHinh) để chọn trường rồi gộp.
  */
-export function GoiYGopKhach({ cap }: { cap: CapNghiTrung[] }) {
-  if (cap.length === 0) {
-    return (
-      <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-        Không thấy cặp hồ sơ nào nghi trùng ✓
-      </p>
-    )
-  }
-
+export function BangGopKhach({
+  rows, sapXep, tabRieng, quyenTabChung, nutChinh,
+}: {
+  rows: CapNghiTrung[]
+  sapXep: SapXep
+  tabRieng: TabView[]
+  quyenTabChung: boolean
+  nutChinh?: ReactNode
+}) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-        <h2 className="text-sm font-semibold text-slate-900">{cap.length} cặp nghi trùng</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Dò theo TÊN. Không dò theo SĐT vì mỗi số chỉ thuộc một hồ sơ (ràng buộc DB) — không bao giờ có hai hồ sơ trùng số.
-        </p>
-      </div>
-      <ul className="divide-y divide-slate-100">
-        {cap.map((c) => (
-          <li key={`${c.giu.id}-${c.gop.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-            <span
-              className={
-                'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ' +
-                (c.do_chac === 'cao' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800')
-              }
-            >
-              {c.do_chac === 'cao' ? 'Trùng tên' : 'Nghi ngờ'}
-            </span>
-
-            <span className="min-w-0 flex-1">
-              <span className="font-medium text-slate-900">{c.giu.full_name}</span>
-              <span className="text-slate-400"> ⟵ </span>
-              <span className="text-slate-700">{c.gop.full_name}</span>
-              <span className="mt-0.5 block text-xs text-slate-500">
-                giữ lại bên trái ({c.giu.so_may} máy · {c.giu.so_ticket} ticket · {c.giu.so_plan} lịch)
-                {' · '}{c.ly_do.join(' · ')}
-              </span>
-            </span>
-
-            <Link
-              href={`/khach/gop?giu=${encodeURIComponent(c.giu.id)}&gop=${encodeURIComponent(c.gop.id)}`}
-              prefetch={false}
-              className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Xem &amp; gộp →
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <BangDanhSachF
+      tieuDe="Gộp khách trùng"
+      nhan="cặp"
+      timKiem={{ placeholder: 'Tên khách…', nhan: 'Tìm cặp nghi trùng' }}
+      rows={rows}
+      khoa={khoa}
+      moTa={(c) => `gộp ${c.gop.full_name} vào ${c.giu.full_name}`}
+      cot={COT}
+      cotDs={COT_DS}
+      hrefDong={href}
+      tenMo="Xem & gộp"
+      tong={rows.length}
+      sapXep={sapXep}
+      tab={{
+        bang: 'gop_khach_tab', coDinh: TAB_GOP, rieng: tabRieng, quyenChung: quyenTabChung,
+        khu: 'CSKH', viDuTen: 'VD: Trùng tên y hệt',
+      }}
+      truong={TRUONG_GOP}
+      tuyChonLoc={{ do_chac: DO_CHAC_GOP }}
+      xemNhanh={false}
+      nutChinh={nutChinh}
+      ghiChuLoc={rows.length > 0 && 'Dò theo tên. Gộp xong, máy, ticket, lịch bảo trì và liên hệ chuyển sang hồ sơ giữ; hồ sơ bị gộp chỉ bị ẩn, không xoá hẳn.'}
+      rong={{ tieuDe: 'Không có cặp nào nghi trùng', moTa: 'Cần gộp hai hồ sơ cụ thể thì bấm "Gộp thủ công".' }}
+    />
   )
 }

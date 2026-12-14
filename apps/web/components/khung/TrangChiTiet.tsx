@@ -60,7 +60,9 @@ export function KhungTrangChiTiet({
         data-slot="thanh-tren"
         className="sticky top-0 z-10 flex items-center justify-between gap-3 border-none border-current bg-(--nen-mat) p-2.75"
       >
-        <div className="flex min-w-0 items-center gap-2 border-none border-current">
+        {/* min-h-7 = cao nút thao tác: trang KHÔNG có `thaoTac` (vd so sánh hồ sơ) thanh vẫn cao 50 như trang có — đỉnh nội
+            dung không xê dịch 4px giữa các màn (đo 14/12). */}
+        <div className="flex min-h-7 min-w-0 items-center gap-2 border-none border-current">
           {/* Đường dẫn phẳng "‹ Danh sách / cha / bản ghi" — MỘT kiểu cho mọi trang chi tiết + panel toàn màn (CEO 09/12 "quy về
               dạng này hết cho thống nhất"). */}
           <DuongVe phang macDinh={ve} hienTai={hienTai}>
