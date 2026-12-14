@@ -9,8 +9,8 @@ import { z } from 'zod'
 const THU_MUC = join(homedir(), '.claude', 'channels', 'discord')
 const ID = /^\d{5,25}$/
 const DA_CO_THREAD = 160004 // "A thread has already been created for this message"
-// Kênh riêng hỏi Bắp (#bắp-team): trả lời thẳng trong kênh, không mở thread (Dũng 2026-10-06 — kênh đã là chỗ riêng).
-export const KENH_KHONG_THREAD = new Set(['1556863437219430491'])
+// Trả lời thẳng trong kênh, không mở thread: #bắp-team (Dũng 2026-10-06 — kênh đã là chỗ riêng), #e-com (Dũng 2026-12-14).
+export const KENH_KHONG_THREAD = new Set(['1556863437219430491', '1484059123959205948'])
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 
 function docToken() {

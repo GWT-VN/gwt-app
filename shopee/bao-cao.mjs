@@ -39,6 +39,7 @@ const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...
 const tien = (n) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}đ`
 const che = (e) => String(e?.message ?? e).replace(/(access_token|refresh_token|sign|partner_key)=[^&\s]+/gi, '$1=***').slice(0, 200)
 const thangCua = (sec) => { const d = new Date(sec * 1000 + 7 * 3600e3); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}` }
+const ngayCua = (sec) => { const d = new Date(sec * 1000 + 7 * 3600e3); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
 
 // "mm/yyyy" → [đầu tháng tu, đầu tháng sau den) theo giờ VN, giây Unix. Tối đa 24 tháng.
 export function khoangThang(tuThang, denThang) {
@@ -49,8 +50,30 @@ export function khoangThang(tuThang, denThang) {
   if (soThang < 1) return { loi: 'Tháng bắt đầu phải trước hoặc bằng tháng kết thúc.' }
   if (soThang > 24) return { loi: 'Tối đa 24 tháng mỗi lần.' }
   const nhan = (x) => `${x[0]}-${String(x[1]).padStart(2, '0')}`
-  return { tu: Date.UTC(a[0], a[1] - 1, 1, -7) / 1000, den: Date.UTC(b[0], b[1], 1, -7) / 1000, soThang, tuNhan: nhan(a), denNhan: nhan(b) }
+  return { tu: Date.UTC(a[0], a[1] - 1, 1, -7) / 1000, den: Date.UTC(b[0], b[1], 1, -7) / 1000, soThang, tuNhan: nhan(a), denNhan: nhan(b),
+    tieuDe: `${tuThang} → ${denThang}` }
 }
+
+// "dd/mm/yyyy" (den bỏ trống = 1 ngày) → [đầu ngày tu, đầu ngày sau den) giờ VN, giây Unix. Tối đa 31 ngày (dài hơn thì hỏi theo tháng).
+export function khoangNgay(tuNgay, denNgay) {
+  const doc = (x) => {
+    const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(String(x || '')); if (!m) return null
+    const t = Date.UTC(+m[3], +m[2] - 1, +m[1]); const d = new Date(t)
+    return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? t : null // loại 31/11, 32/12
+  }
+  const a = doc(tuNgay), b = denNgay ? doc(denNgay) : a
+  if (a == null || b == null) return { loi: 'tu_ngay / den_ngay phải dạng "dd/mm/yyyy", vd "12/12/2026".' }
+  const soNgay = (b - a) / 864e5 + 1
+  if (soNgay < 1) return { loi: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.' }
+  if (soNgay > 31) return { loi: 'Theo ngày tối đa 31 ngày mỗi lần — dài hơn thì dùng tu_thang/den_thang.' }
+  const nhan = (t) => new Date(t).toISOString().slice(0, 10), vn = (t) => nhan(t).split('-').reverse().join('/')
+  return { tu: (a - 7 * 3600e3) / 1000, den: (b + 864e5 - 7 * 3600e3) / 1000, soNgay, theoNgay: true, tuNhan: nhan(a), denNhan: nhan(b),
+    tieuDe: soNgay === 1 ? vn(a) : `${vn(a)} → ${vn(b)}` }
+}
+
+// Có tu_ngay → theo ngày; không thì theo tháng.
+const khoang = ({ tu_ngay, den_ngay, tu_thang, den_thang }) => (tu_ngay ? khoangNgay(tu_ngay, den_ngay)
+  : tu_thang ? khoangThang(tu_thang, den_thang || tu_thang) : { loi: 'Cần tu_ngay (dd/mm/yyyy) hoặc tu_thang (mm/yyyy).' })
 
 // Chỉ trường bán hàng — KHÔNG lưu tên/SĐT/địa chỉ/username người mua.
 export function donGon(d) {
@@ -71,10 +94,10 @@ export function taiGon(e) {
     shopee_bu: n('voucher_from_shopee') + n('coins') }
 }
 
-export function tongHop(dsDon, tai, { coTaiChinh }) {
-  const thang = new Map(), lyDo = new Map(), sp = new Map()
+export function tongHop(dsDon, tai, { coTaiChinh, theoNgay = false }) {
+  const thang = new Map(), lyDo = new Map(), sp = new Map() // theoNgay: mỗi dòng "thang" là một ngày "dd/mm"
   for (const d of [...dsDon].sort((a, b) => a.tao - b.tao)) {
-    const k = thangCua(d.tao)
+    const k = (theoNgay ? ngayCua : thangCua)(d.tao)
     const o = thang.get(k) || { thang: k, don: 0, huy: 0, gia_tri: 0, ...(coTaiChinh ? { thuc_nhan: 0, phi: 0, shopee_bu: 0, cho_doi_soat: 0 } : {}) }
     o.don++
     if (d.tt === 'CANCELLED') { o.huy++; const l = d.ly_do_huy || '(không rõ)'; lyDo.set(l, (lyDo.get(l) || 0) + 1) } else {
@@ -126,34 +149,35 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
     return { dsDon: sns.map((sn) => b.don[sn]).filter((d) => d && d.tao >= k.tu && d.tao < k.den).sort((x, y) => x.tao - y.tao), tai: b.tai }
   }
 
-  async function baoCao({ chat_id, message_id, tu_thang, den_thang }) {
+  async function baoCao({ chat_id, message_id, ...a }) {
     if (!(await kenhOk(chat_id))) return chu('Chỉ xem báo cáo Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
-    const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
+    const k = khoang(a); if (k.loi) return chu(k.loi, true)
     try {
       const coTaiChinh = await taiChinhOk(chat_id, message_id)
       const { dsDon, tai } = await dongBo(k, coTaiChinh)
-      return chu(viet(tongHop(dsDon, tai, { coTaiChinh }), { tu_thang, den_thang, coTaiChinh }))
+      return chu(viet(tongHop(dsDon, tai, { coTaiChinh, theoNgay: k.theoNgay }), { k, coTaiChinh }))
     } catch (e) { return chu(`Lỗi khi đọc Shopee: ${che(e)}. Không đoán số — báo người hỏi thử lại sau.`, true) }
   }
 
   // Bảng đều cột (Dũng chọn 2026-10-06 — dồn 5 số một dòng "rất khó xem"): khối ``` dựng SẴN ở đây để cột luôn thẳng và
   // Bắp không tự gõ lại số. Số theo triệu, 1 chữ số lẻ. Discord không vẽ bảng markdown, chỉ giữ đều cột trong ```.
-  function viet(r, { tu_thang, den_thang, coTaiChinh }) {
+  function viet(r, { k, coTaiChinh }) {
     const tr = (n) => (Number(n || 0) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
     const pt = (a, b) => `${b ? Math.round(a / b * 100) : 0}%`
     const nhieuNam = new Set(r.thang.map((x) => x.thang.slice(3))).size > 1
-    const nhan = (t) => (nhieuNam ? `${t.slice(0, 2)}/${t.slice(5)}` : t.slice(0, 2))
+    const nhan = (t) => (k.theoNgay ? t : nhieuNam ? `${t.slice(0, 2)}/${t.slice(5)}` : t.slice(0, 2))
     const tong = r.thang.reduce((a, x) => ({ don: a.don + x.don, huy: a.huy + x.huy, gia_tri: a.gia_tri + x.gia_tri,
       thuc_nhan: a.thuc_nhan + (x.thuc_nhan || 0), phi: a.phi + (x.phi || 0), bu: a.bu + (x.shopee_bu || 0), cho: a.cho + (x.cho_doi_soat || 0) }), { don: 0, huy: 0, gia_tri: 0, thuc_nhan: 0, phi: 0, bu: 0, cho: 0 })
-    const cot = coTaiChinh ? [['Tháng', 5, 'l'], ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8], ['Thực nhận', 10], ['Phí', 7]] : [['Tháng', 5, 'l'], ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8]]
+    const c0 = [k.theoNgay ? 'Ngày' : 'Tháng', 5, 'l']
+    const cot = coTaiChinh ? [c0, ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8], ['Thực nhận', 10], ['Phí', 7]] : [c0, ['Đơn', 4], ['Huỷ', 4], ['Giá trị', 8]]
     const dong = (gt) => gt.map((v, k) => (cot[k][2] === 'l' ? String(v).padEnd(cot[k][1]) : String(v).padStart(cot[k][1]))).join(' ')
     const so = (x) => [x.don, pt(x.huy, x.don), tr(x.gia_tri), ...(coTaiChinh ? [tr(x.thuc_nhan), tr(x.phi)] : [])]
     const hang = [dong(cot.map((c) => c[0])), ...r.thang.map((x) => dong([nhan(x.thang), ...so(x)])), '─'.repeat(dong(cot.map((c) => c[0])).length), dong(['Tổng', ...so(tong)])]
     const ghiChu = coTaiChinh
       ? `Thực nhận/phí chỉ tính đơn đã HOÀN THÀNH${tong.cho ? ` (${tong.cho} đơn còn chờ đối soát)` : ''}. Phí = giá bán − thực nhận (phí cố định, dịch vụ, thanh toán, bảo vệ ship, affiliate…). Giá trị = tiền NGƯỜI MUA trả; Shopee bù = voucher Shopee + xu → thực nhận có thể cao hơn giá trị.`
       : 'Số tài chính (thực nhận, phí) chỉ dành cho anh Dũng, chị Tuyết Trang, Thanh Hiền — người khác hỏi thì nói vậy.'
-    return [`ĐĂNG NGUYÊN VĂN khối sau (giữ nguyên dấu \`\`\` để cột thẳng), rồi tối đa 4 gạch đầu dòng ngắn bên dưới — không viết lại số từng tháng:`,
-      `📊 **Shopee GWT · ${tu_thang} → ${den_thang}** (triệu đồng)`, '```', ...hang, '```',
+    return [`ĐĂNG NGUYÊN VĂN khối sau (giữ nguyên dấu \`\`\` để cột thẳng), rồi tối đa 4 gạch đầu dòng ngắn bên dưới — không viết lại số từng ${k.theoNgay ? 'ngày' : 'tháng'}:`,
+      `📊 **Shopee GWT · ${k.tieuDe}** (triệu đồng)`, '```', ...hang, '```',
       `Dữ liệu cho gạch đầu dòng (chọn ý chính, gộp lý do giống nhau, dịch tiếng Việt):`,
       coTaiChinh ? `- Shopee bù: ${tr(tong.bu)}tr` : '',
       r.ly_do_huy.length ? `- Lý do huỷ: ${r.ly_do_huy.slice(0, 8).map((x) => `${lyDoVN(x.ly_do)} (${x.so})`).join('; ')}` : '',
@@ -165,9 +189,9 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
 
   // Xuất .xlsx: sheet "Đơn hàng" (1 dòng / mặt hàng; tiền theo ĐƠN chỉ ở dòng đầu để cộng cột không đếm trùng) +
   // "Tổng hợp tháng". Cột tiền (thực nhận, phí, Shopee bù) chỉ khi người yêu cầu có quyền. File + thẻ {kênh, 30 phút}.
-  async function xuatDon({ chat_id, message_id, tu_thang, den_thang }) {
+  async function xuatDon({ chat_id, message_id, ...a }) {
     if (!(await kenhOk(chat_id))) return chu('Chỉ xuất file đơn Shopee ở #e-com, #ai-team hoặc #bắp-team.', true)
-    const k = khoangThang(tu_thang, den_thang); if (k.loi) return chu(k.loi, true)
+    const k = khoang(a); if (k.loi) return chu(k.loi, true)
     try {
       const coTaiChinh = await taiChinhOk(chat_id, message_id)
       const { dsDon, tai } = await dongBo(k, coTaiChinh)
@@ -192,9 +216,9 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
           ...(coTaiChinh && i === 0 && t ? { tn: t.thuc_nhan, phi: t.phi, bu: t.shopee_bu } : {}) }))
       }
       ws.getRow(1).font = { bold: true }; ws.autoFilter = { from: 'A1', to: { row: 1, column: ws.columns.length } }
-      const r = tongHop(dsDon, tai, { coTaiChinh })
-      const wt = wb.addWorksheet('Tổng hợp tháng', { views: [{ state: 'frozen', ySplit: 1 }] })
-      wt.columns = [{ header: 'Tháng', key: 'thang', width: 10 }, { header: 'Đơn', key: 'don', width: 8 }, { header: 'Huỷ', key: 'huy', width: 8 },
+      const r = tongHop(dsDon, tai, { coTaiChinh, theoNgay: k.theoNgay })
+      const wt = wb.addWorksheet(k.theoNgay ? 'Tổng hợp ngày' : 'Tổng hợp tháng', { views: [{ state: 'frozen', ySplit: 1 }] })
+      wt.columns = [{ header: k.theoNgay ? 'Ngày' : 'Tháng', key: 'thang', width: 10 }, { header: 'Đơn', key: 'don', width: 8 }, { header: 'Huỷ', key: 'huy', width: 8 },
         { header: 'Giá trị đơn', key: 'gia_tri', width: 16, style: { numFmt: '#,##0' } },
         ...(coTaiChinh ? [{ header: 'Thực nhận', key: 'thuc_nhan', width: 16, style: { numFmt: '#,##0' } }, { header: 'Phí', key: 'phi', width: 14, style: { numFmt: '#,##0' } },
           { header: 'Shopee bù', key: 'shopee_bu', width: 14, style: { numFmt: '#,##0' } }, { header: 'Chờ đối soát', key: 'cho_doi_soat', width: 12 }] : [])]
@@ -206,7 +230,7 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
       const f = join(thuMucXuat, `${ten}.xlsx`)
       await wb.xlsx.writeFile(f)
       writeFileSync(join(thuMucXuat, `${ten}.json`), JSON.stringify({ chat_id: String(chat_id), het_han: now() + FILE_SONG_MS }))
-      return chu(`File Excel ${dsDon.length} đơn (${r.thang.length} tháng)${coTaiChinh ? ', có cột thực nhận/phí' : ', KHÔNG có cột tiền (chỉ 3 người có quyền)'} đã sẵn sàng. ` +
+      return chu(`File Excel ${dsDon.length} đơn (${r.thang.length} ${k.theoNgay ? 'ngày' : 'tháng'})${coTaiChinh ? ', có cột thực nhận/phí' : ', KHÔNG có cột tiền (chỉ 3 người có quyền)'} đã sẵn sàng. ` +
         `Gửi NGAY bằng reply với chat_id ${chat_id} và files: ["${f}"] — gửi được trong 30 phút, chỉ ở kênh này.`)
     } catch (e) { return chu(`Không xuất được file: ${che(e)}`, true) }
   }
@@ -217,11 +241,14 @@ export function taoBaoCao({ khach, discord, kenhCha, kho = khoBaoCao(), now = ()
 // Router mcp.mjs gọi.
 export function dangKy(s, { khach, discord, kenhCha, chatId, tuyChon }) {
   const bc = tuyChon.baoCao ?? taoBaoCao({ khach, discord, kenhCha })
-  s.registerTool('bao_cao_ban_hang', { description: 'Số liệu bán hàng Shopee GWT theo tháng (tối đa 24 tháng): số đơn, huỷ + lý do, giá trị đơn, sản phẩm bán; THỰC NHẬN + phí sàn chỉ khi người hỏi là anh Dũng/chị Tuyết Trang/Thanh Hiền (lệnh tự kiểm). Lần đầu một khoảng dài có thể chậm ~1 phút. CHỈ ĐỌC.',
+  const ky = { tu_thang: z.string().max(7).optional().describe('"mm/yyyy" — theo tháng'), den_thang: z.string().max(7).optional().describe('"mm/yyyy"'),
+    tu_ngay: z.string().max(10).optional().describe('"dd/mm/yyyy" — theo ngày (vd hỏi "12.12" → "12/12/<năm nay>"); có tu_ngay thì bỏ qua tháng'),
+    den_ngay: z.string().max(10).optional().describe('"dd/mm/yyyy"; bỏ trống = chỉ ngày tu_ngay') }
+  s.registerTool('bao_cao_ban_hang', { description: 'Số liệu bán hàng Shopee GWT theo NGÀY (tu_ngay/den_ngay, tối đa 31 ngày) hoặc theo THÁNG (tu_thang/den_thang, tối đa 24 tháng): số đơn, huỷ + lý do, giá trị đơn, sản phẩm bán; THỰC NHẬN + phí sàn chỉ khi người hỏi là anh Dũng/chị Tuyết Trang/Thanh Hiền (lệnh tự kiểm). Lần đầu một khoảng dài có thể chậm ~1 phút. CHỈ ĐỌC.',
     inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn (để kiểm quyền xem tài chính)'),
-      tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+      ...ky } },
   (a) => bc.baoCao(a))
-  s.registerTool('xuat_don_hang', { description: 'Xuất file Excel (.xlsx) đơn Shopee GWT theo tháng (tối đa 24 tháng): mỗi dòng 1 mặt hàng — mã đơn, ngày, trạng thái, lý do huỷ, sản phẩm, SL, giá, giá trị đơn; cột thực nhận/phí/Shopee bù chỉ khi người hỏi có quyền. Không có thông tin khách. Trả đường dẫn để gửi bằng reply files:[…] trong 30 phút.',
-    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn'), tu_thang: z.string().max(7).describe('"mm/yyyy"'), den_thang: z.string().max(7).describe('"mm/yyyy"') } },
+  s.registerTool('xuat_don_hang', { description: 'Xuất file Excel (.xlsx) đơn Shopee GWT theo ngày (tối đa 31 ngày) hoặc theo tháng (tối đa 24 tháng): mỗi dòng 1 mặt hàng — mã đơn, ngày, trạng thái, lý do huỷ, sản phẩm, SL, giá, giá trị đơn; cột thực nhận/phí/Shopee bù chỉ khi người hỏi có quyền. Không có thông tin khách. Trả đường dẫn để gửi bằng reply files:[…] trong 30 phút.',
+    inputSchema: { chat_id: chatId, message_id: z.string().describe('id tin người hỏi VỪA nhắn'), ...ky } },
   (a) => bc.xuatDon(a))
 }

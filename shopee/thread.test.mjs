@@ -71,3 +71,11 @@ test('#bắp-team: không mở thread, bảo trả lời tại chỗ, không g�
   const r = await moThread({ chat_id: BAP_MKT, message_id: TIN, ten: 'báo cáo' }, { api: d.api, kenhBap: () => new Set([KENH, BAP_MKT]) })
   assert.ok(!r.isError); assert.match(r.content[0].text, /trả lời (thẳng|tại chỗ)/); assert.equal(d.goi.length, 0)
 })
+
+// #e-com (Dũng 2026-12-14): được tag thì trả lời thẳng trong kênh, không tạo thread.
+test('#e-com: không mở thread, bảo trả lời tại chỗ, không gọi Discord', async () => {
+  const ECOM = '1484059123959205948'
+  const d = discordGia({})
+  const r = await moThread({ chat_id: ECOM, message_id: TIN, ten: 'doanh số' }, { api: d.api, kenhBap: () => new Set([KENH, ECOM]) })
+  assert.ok(!r.isError); assert.match(r.content[0].text, /trả lời (thẳng|tại chỗ)/); assert.equal(d.goi.length, 0)
+})
