@@ -1,7 +1,7 @@
 // node --test shopee/bao-cao.test.mjs : báo cáo bán hàng Shopee nhiều tháng (mức 1 doanh số đơn, mức 2 thực nhận sau phí).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { taoBaoCao, tongHop, donGon, taiGon, khoangThang } from './bao-cao.mjs'
+import { taoBaoCao, tongHop, donGon, taiGon, khoangThang, khoangNgay } from './bao-cao.mjs'
 
 const BAP_MKT = '1556863437219430491', DUNG = '1199368921485164674', LA = '9999'
 const NOW = Date.UTC(2026, 9, 6, 3, 0)
@@ -158,4 +158,34 @@ test('kênh + quyền tài chính tiêm từ ngoài (trợ lý ERP): không hỏ
   duocKenh: async () => true, coQuyenTaiChinh: async () => true })
   const r = await b.baoCao({ chat_id: 'tro-ly', message_id: '', tu_thang: '07/2026', den_thang: '08/2026' })
   assert.ok(!r.isError, r.content[0].text); assert.match(r.content[0].text, /Thực nhận/); assert.deepEqual(tai.sort(), ['A1', 'A3'])
+})
+
+// Dũng 2026-12-14: hỏi "tổng kết doanh số 12.12" → báo đúng ngày, không bắt xuất file tháng rồi lọc tay.
+test('khoangNgay: "12/12/2026" → 1 ngày giờ VN; khoảng ngày; sai dạng / ngược / quá 31 ngày → lỗi', () => {
+  const k = khoangNgay('12/12/2026')
+  assert.equal(k.tu, Date.UTC(2026, 11, 11, 17) / 1000); assert.equal(k.den, Date.UTC(2026, 11, 12, 17) / 1000)
+  assert.equal(khoangNgay('10/12/2026', '13/12/2026').soNgay, 4)
+  assert.equal(khoangNgay('30/11/2026', '01/12/2026').soNgay, 2)
+  for (const [a, b] of [['32/12/2026'], ['31/11/2026'], ['12-12-2026'], ['13/12/2026', '12/12/2026'], ['01/11/2026', '02/12/2026']]) assert.ok(khoangNgay(a, b).loi, `${a} ${b}`)
+})
+test('báo cáo theo ngày: chỉ đơn trong khoảng ngày, bảng theo NGÀY, tiêu đề ghi khoảng ngày', async () => {
+  const a = dung({ tin: yc(LA) })
+  const ra = (await a.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_ngay: '03/07/2026', den_ngay: '20/07/2026' })).content[0].text
+  assert.match(ra, /03\/07\/2026 → 20\/07\/2026/)
+  const bang = /```\n([\s\S]*?)```/.exec(ra)[1].split('\n').filter(Boolean)
+  assert.match(bang[0], /^Ngày\s+Đơn\s+Huỷ\s+Giá trị$/)
+  assert.deepEqual(bang.slice(1, -2).map((l) => l.slice(0, 5)), ['03/07', '20/07'])
+  assert.match(bang.at(-1), /^Tổng\s+2\s+50%\s+6,0$/) // A3, A4 (tháng 8) không vào
+  const mot = (await a.b.baoCao({ chat_id: BAP_MKT, message_id: YC, tu_ngay: '05/08/2026' })).content[0].text
+  assert.match(/```\n([\s\S]*?)```/.exec(mot)[1], /^Tổng\s+1\s+0%\s+3,0$/m)
+  assert.equal((await a.b.baoCao({ chat_id: BAP_MKT, message_id: YC })).isError, true) // thiếu cả ngày lẫn tháng
+})
+test('xuất .xlsx theo ngày: chỉ đơn trong ngày, sheet "Tổng hợp ngày"', async () => {
+  const { b } = dungXuat(DUNG)
+  const r = await b.xuatDon({ chat_id: BAP_MKT, message_id: YC, tu_ngay: '05/08/2026', den_ngay: '09/08/2026' })
+  assert.ok(!r.isError, r.content[0].text)
+  const f = /files: \["([^"]+)"\]/.exec(r.content[0].text)[1]
+  const wb = await docXlsx(f)
+  assert.deepEqual(hang(wb.getWorksheet('Đơn hàng')).slice(1).map((x) => x[0]), ['A3', 'A4'])
+  assert.deepEqual(hang(wb.getWorksheet('Tổng hợp ngày')).slice(1).map((x) => x[0]), ['05/08', '09/08'])
 })
