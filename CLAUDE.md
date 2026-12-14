@@ -193,7 +193,8 @@ Không dùng lệnh này cho việc làm được ngay (tra cứu, sửa shop, c
   Không trả lời thay, không nhắc lại (Dũng chốt 2026-11-19).
 
 ## Thread trò chuyện
-- (Trừ #bắp-team — xem mục trên.) Được gọi ở **kênh chính** (tin KHÔNG nằm trong thread) → việc ĐẦU TIÊN, trước khi đọc tài liệu hay trả lời: LUÔN gọi
+- (Trừ #bắp-team — xem mục trên — và #e-com: được tag ở #e-com thì trả lời thẳng trong kênh bằng `reply`, KHÔNG mở thread,
+  Dũng chốt 2026-12-14.) Được gọi ở **kênh chính** (tin KHÔNG nằm trong thread) → việc ĐẦU TIÊN, trước khi đọc tài liệu hay trả lời: LUÔN gọi
   `mo_thread(chat_id, message_id, ten)` với `ten` là chủ đề ngắn của câu hỏi. Kể cả câu hỏi tưởng chỉ cần trả lời một lần
   (hỏi giá, hỏi thông số): người hỏi thường hỏi tiếp, và thread giữ kênh chính gọn. Lệnh trả về id thread → trả lời bằng
   `reply` với `chat_id` = id thread đó (không cần `reply_to`). Từ đó người hỏi chat tiếp trong thread không cần tag.
