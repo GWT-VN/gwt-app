@@ -21,7 +21,7 @@ vi.mock('@/app/actions', () => ({
 const tt = (code: string, nhan: string): TrangThai => ({ code, nhan, mau: 'slate', thu_tu: 1, he_thong: false, cho_dat_tay: true, hoat_dong: true })
 const row: SerialRow = {
   serial: 'SN1', code: null, model: 'RO-9', internal_code: 'M01', ma_quoc_te: null, ten_noi_bo: 'Máy RO', po: null,
-  trang_thai: 'ton_kho', trang_thai_luc: null, trang_thai_ghi_chu: 'Kho Vạn Bảo',
+  trang_thai: 'ton_kho', trang_thai_luc: null, trang_thai_ghi_chu: 'Kho Vạn Bảo', may: 'CTS20',
 }
 
 function mo() {
@@ -31,7 +31,7 @@ function mo() {
         <KhungChon khoaTrang={['SN1']} tong={1} bat thamSo={{}}>
           <BangSerial
             rows={[row]} tong={1} trang={1} soTrang={1} choChon choDoiTrangThai={false}
-            dsTrangThai={[tt('ton_kho', 'Tồn kho'), tt('loi', 'Lỗi')]} tabRieng={[]} quyenTabChung={false}
+            dsTrangThai={[tt('ton_kho', 'Tồn kho'), tt('da_lap', 'Đã lắp (khách)'), tt('loi', 'Lỗi')]} tabRieng={[]} quyenTabChung={false}
             nutChinh={<button>Nhập kho</button>}
             congCu={<MenuKhoSerial cauHinh />}
           />
@@ -53,11 +53,15 @@ test('Kho serial dùng khuôn Ticket F: tìm ở đầu, hàng tab trạng thái
   expect(within(table).getByRole('link', { name: 'SN1' }).getAttribute('href')).toBe('/may/SN1')
   // Ghi chú lần đổi trạng thái gần nhất — trước nằm dòng phụ dưới ô Trạng thái, nay là cột.
   expect(within(table).getByText('Kho Vạn Bảo')).toBeTruthy()
+  // CEO 14/12: cột Máy (mã ngắn), bỏ cột Model riêng.
+  expect(within(table).getByRole('columnheader', { name: /Máy/ })).toBeTruthy()
+  expect(within(table).getByText('CTS20')).toBeTruthy()
+  expect(within(table).queryByRole('columnheader', { name: /Model/ })).toBeNull()
 })
 
 test('khuôn F 27/11: tab không số, bộ đếm duy nhất ở phân trang, chuột phải dòng mở menu', async () => {
   mo()
-  expect(screen.getByRole('tab', { name: /Lỗi/ }).textContent).not.toMatch(/\d/)
+  expect(screen.getByRole('tab', { name: /Khác/ }).textContent).not.toMatch(/\d/)
   expect(screen.getByText('1–1 trên 1 serial')).toBeTruthy()
   fireEvent.contextMenu(screen.getByRole('link', { name: 'SN1' }).closest('tr')!)
   expect(await screen.findByRole('menu', { name: 'Thao tác serial SN1' })).toBeTruthy()
@@ -67,11 +71,14 @@ test('khuôn F 27/11: tab không số, bộ đếm duy nhất ở phân trang, c
   expect(push).toHaveBeenLastCalledWith('/may/SN1')
 })
 
-test('tab trạng thái = bộ lọc tt chọn sẵn (cùng tham số chip cũ)', async () => {
+test('4 tab cố định (CEO 14/12): Tất cả · Tồn kho · Đã lắp · Khác — Khác = không là tồn kho/đã lắp', async () => {
   const user = userEvent.setup()
   mo()
-  await user.click(screen.getByRole('tab', { name: /Lỗi/ }))
-  expect(replace).toHaveBeenLastCalledWith('/serial?tt=loi&view=loi', { scroll: false })
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Tất cả', 'Tồn kho', 'Đã lắp (khách)', 'Khác'])
+  await user.click(screen.getByRole('tab', { name: /Tồn kho/ }))
+  expect(replace).toHaveBeenLastCalledWith('/serial?tt=ton_kho&view=ton_kho', { scroll: false })
+  await user.click(screen.getByRole('tab', { name: /Khác/ }))
+  expect(new URLSearchParams(replace.mock.lastCall![0].split('?')[1]).get('tt')).toBe('khong-la~ton_kho,da_lap')
 })
 
 test('một nút chính; Chờ duyệt · Cấu hình trạng thái ở menu ⋯ của cụm công cụ, không số đếm', async () => {

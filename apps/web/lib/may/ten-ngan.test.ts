@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maLoiNgan, maMayNgan, tenLoiNgan } from './ten-ngan'
+import { maLoiNgan, maMayNgan, mayCuaSerial, tenLoiNgan } from './ten-ngan'
 
 // Tên lấy đúng dạng product_name trên prod (đo 26/11, v_installed_base).
 describe('maMayNgan', () => {
@@ -47,4 +47,17 @@ it('maLoiNgan: chữ sau "GE" trong tên lõi; không khớp → mã lõi (CEO 0
   expect(maLoiNgan({ filter_name: 'Bộ lọc GE PCF cho máy CTS20', filter_code: 'LX-PCF-005-G' })).toBe('PCF')
   expect(maLoiNgan({ filter_name: 'Lõi lọc thiết bị làm mềm nước trung tâm GE GTEC-15A01', filter_code: 'GTEC-15A01-LOI' })).toBe('GTEC-15A01')
   expect(maLoiNgan({ filter_name: null, filter_code: 'L1' })).toBe('L1')
+})
+
+// Dạng lấy đúng serial_registry + catalog_item trên prod (đo 14/12).
+describe('mayCuaSerial', () => {
+  it.each([
+    ['Máy lọc nước GE CTS20', 'CTS20NG', 'Machines', null, 'CTS20'],
+    ['Bộ lọc GE PCF cho máy GN610', 'GT-PCF10-F02G', 'Filters', 'GN610', 'GN610'],
+    ['Bộ vỏ ngoài GE GTEF-15A01-G', 'GTEF-15A01-G-SHELL', 'Parts & Accessories', 'GTEF-15A01-G', 'GTEF-15A01-G'],
+    ['Bộ lọc GE NF cho máy B04', 'GT-NF50-G01G', 'Filters', null, 'B04'],
+    ['Máy lọc nước GE GN610', 'GPUN-4000XEN-G', null, null, 'GN610'],
+  ])('%s → %s', (ten, ic, dm, lq, ra) => {
+    expect(mayCuaSerial({ ten_noi_bo: ten, internal_code: ic, danh_muc: dm, may_lien_quan: lq })).toBe(ra)
+  })
 })

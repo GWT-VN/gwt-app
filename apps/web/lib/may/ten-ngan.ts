@@ -34,3 +34,13 @@ export function tenLoiNgan(ten: string): string {
  */
 export const maLoiNgan = (l: { filter_name: string | null; filter_code: string }) =>
   l.filter_name?.match(/\bGE\s+([A-Z0-9][\w-]*)/)?.[1] ?? l.filter_code
+
+/**
+ * Cột "Máy" của Kho serial (CEO 14/12 "Serial lại ko có mã máy"): máy → mã máy ngắn (CTS20); lõi / linh kiện → máy đi kèm
+ * (catalog "Máy liên quan": GN610, GTEF-15A01-G; thiếu thì đọc "… cho máy X" trong tên). Không ra máy đi kèm → mã ngắn.
+ */
+export const mayCuaSerial = (s: {
+  ten_noi_bo: string | null; internal_code: string | null; danh_muc: string | null; may_lien_quan: string | null
+}) =>
+  (s.danh_muc !== 'Machines' && (s.may_lien_quan?.trim() || s.ten_noi_bo?.match(/cho máy\s+(\S+)/)?.[1])) ||
+  maMayNgan({ product_name: s.ten_noi_bo, internal_code: s.internal_code })

@@ -23,13 +23,13 @@ function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
       nghia: { tang: 'Serial từ A đến Z', giam: 'Serial từ Z đến A' },
       o: (s) => <Link href={href(s)} prefetch={false} className="font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
+    // Máy (CEO 14/12): mã máy ngắn; lõi / linh kiện ghi máy đi kèm. Tên đủ ở title.
+    { id: 'may', ten: 'Máy', kieu: 'thuong', toiThieu: 80, rongToiDa: 160, o: (s) => s.may, title: (s) => s.ten_noi_bo },
+    // Gộp Mã nội bộ + Model (CEO 14/12): hai cột thường cùng một mã; model khác mã thì nằm ở title.
     {
       id: 'internal_code', ten: 'Mã nội bộ', kieu: 'sap', nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' },
       o: (s) => <span className="tabular-nums">{s.internal_code}</span>,
-    },
-    {
-      id: 'model', ten: 'Model', kieu: 'sap', rongToiDa: 240, nghia: { tang: 'Model từ A đến Z', giam: 'Model từ Z đến A' },
-      o: (s) => s.model, title: (s) => s.model,
+      title: (s) => (s.model && s.model !== s.internal_code ? `${s.internal_code} · model ${s.model}` : s.internal_code),
     },
     {
       id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', batBuoc: true,
@@ -104,7 +104,7 @@ export function BangSerial({
       id: 'ten', ten: 'Serial', rong: 'minmax(0,2fr)', dienThoai: 'tren',
       o: (s) => <Link href={href(s)} prefetch={false} className="min-w-0 truncate font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
-    { id: 'model', ten: 'Model', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (s) => s.model },
+    { id: 'may', ten: 'Máy', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (s) => s.may },
     { id: 'tt', ten: 'Trạng thái', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (s) => nhanTT(s.trang_thai) },
   ]
   return (

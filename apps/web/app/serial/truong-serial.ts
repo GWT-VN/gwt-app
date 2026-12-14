@@ -8,13 +8,18 @@ export const TRUONG_SERIAL: { id: string; ten: string; kieu: KieuTruong; cot: st
 ]
 
 /** ⇅ — id cột bảng (BangSerial) → cột serial_registry (whitelist của searchSerialsTrang). */
-export const SAP_SERIAL: Record<string, string> = { serial: 'serial', internal_code: 'internal_code', model: 'model' }
+export const SAP_SERIAL: Record<string, string> = { serial: 'serial', internal_code: 'internal_code' }
 
 /** Tham số URL thuộc "bộ lọc" của tab: tìm + lọc + sắp. */
 export const KHOA_LOC_SERIAL = ['q', ...TRUONG_SERIAL.map((x) => x.id), 'cot', 'chieu']
 
-/** Tab cố định = hàng chip trạng thái cũ: "Tất cả" + mỗi trạng thái trong danh mục serial_trang_thai. */
+/**
+ * Tab cố định (CEO 14/12 "khá nhiều tab"): Tất cả · Tồn kho · Đã lắp · Khác. Đo prod 14/12: 2.593 serial chỉ nằm ở 3 trạng
+ * thái — 8/10 tab theo trạng thái cũ trống. Trạng thái lẻ (trưng bày, quay phim…) gom vào "Khác"; chọn riêng qua Lọc.
+ */
+const CHINH = ['ton_kho', 'da_lap']
 export const tabSerial = (ds: { code: string; nhan: string }[]) => [
   { v: 'tat-ca', ten: 'Tất cả', loc: '' },
-  ...ds.map((t) => ({ v: t.code, ten: t.nhan, loc: new URLSearchParams({ tt: t.code }).toString() })),
+  ...CHINH.map((c) => ({ v: c, ten: ds.find((t) => t.code === c)?.nhan ?? c, loc: new URLSearchParams({ tt: c }).toString() })),
+  { v: 'khac', ten: 'Khác', loc: new URLSearchParams({ tt: `khong-la~${CHINH.join(',')}` }).toString() },
 ]
