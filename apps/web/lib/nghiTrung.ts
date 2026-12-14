@@ -59,12 +59,16 @@ function lyDoCho(a: KhachTenGon, b: KhachTenGon, trungHet: boolean): string[] {
   return ra
 }
 
+/** Khoá một cặp bất kể thứ tự — khớp bảng `cs_khach_khong_trung` (khach_a < khach_b). */
+export const khoaCap = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+
 /**
- * Ghép cặp. Mỗi hồ sơ chỉ nằm trong MỘT cặp: gộp xong một cặp là dữ liệu đã đổi,
+ * Ghép cặp. `khongTrung` = cặp CS đã bấm "Không phải trùng" (khoá `khoaCap`) — bỏ TRƯỚC khi ghép để hồ sơ đó còn được ghép
+ * với hồ sơ trùng khác (CEO 14/12). Mỗi hồ sơ chỉ nằm trong MỘT cặp: gộp xong một cặp là dữ liệu đã đổi,
  * các cặp còn lại chứa hồ sơ đó đều hết nghĩa — hiện ra chỉ khiến CS bấm nhầm.
  * Vế `giu` luôn là hồ sơ nhiều dữ liệu hơn, để CS khỏi phải tự nghĩ chiều gộp.
  */
-export function capNghiTrung(ds: KhachTenGon[]): CapNghiTrung[] {
+export function capNghiTrung(ds: KhachTenGon[], khongTrung: ReadonlySet<string> = new Set()): CapNghiTrung[] {
   const ten = new Map<string, string>()
   for (const k of ds) ten.set(k.id, chuanHoaTen(k.full_name))
 
@@ -82,6 +86,7 @@ export function capNghiTrung(ds: KhachTenGon[]): CapNghiTrung[] {
         (tb.startsWith(ta + ' ') || ta.startsWith(tb + ' '))
 
       if (!trungHet && !longNhau) continue
+      if (khongTrung.has(khoaCap(a.id, b.id))) continue
 
       const [giu, gop] = tongDuLieu(a) >= tongDuLieu(b) ? [a, b] : [b, a]
       cap.push({

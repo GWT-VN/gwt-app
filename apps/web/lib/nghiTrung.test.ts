@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chuanHoaTen, capNghiTrung, type KhachTenGon } from './nghiTrung'
+import { chuanHoaTen, capNghiTrung, khoaCap, type KhachTenGon } from './nghiTrung'
 
 const k = (id: string, ten: string, o: Partial<KhachTenGon> = {}): KhachTenGon => ({
   id, full_name: ten, primary_phone: null, province: null,
@@ -73,5 +73,15 @@ describe('capNghiTrung — đề xuất cặp cần gộp', () => {
       k('b', 'Chị Mai', { customer_code: 'KH001' }),
     ])
     expect(r[0].ly_do.join(' ')).toContain('Sales')
+  })
+})
+
+describe('capNghiTrung — cặp đã xác nhận "Không phải trùng" (CEO 14/12)', () => {
+  it('bỏ cặp đã đánh dấu, bất kể thứ tự id', () => {
+    expect(capNghiTrung([k('a', 'Hà Anh'), k('b', 'Hà Anh')], new Set([khoaCap('b', 'a')]))).toEqual([])
+  })
+  it('bỏ cặp đã đánh dấu thì hồ sơ đó vẫn ghép được với hồ sơ trùng thứ ba', () => {
+    const r = capNghiTrung([k('a', 'Hà Anh', { so_may: 2 }), k('b', 'Hà Anh', { so_may: 1 }), k('c', 'Hà Anh')], new Set([khoaCap('a', 'b')]))
+    expect(r.map((c) => khoaCap(c.giu.id, c.gop.id))).toEqual([khoaCap('a', 'c')])
   })
 })
