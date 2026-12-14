@@ -10,13 +10,14 @@ const chaCua = (path: string) => path.replace(/\/[^/]+$/, '')
 /**
  * Đi sang trang mới → trang đang đứng thành "trước". Cùng đường dẫn (F5, đổi ?lọc / ?tab) → chỉ cập nhật url hiện tại.
  * Sang bản ghi CÙNG LOẠI (cùng cha: `/khach/a` → `/khach/b`, như chọn trong menu "View") → giữ "trước" cũ = danh sách gốc,
- * để mục "Khách hàng" vẫn về danh sách chứ không về khách vừa xem.
+ * để mục "Khách hàng" vẫn về danh sách chứ không về khách vừa xem. Trang vừa rời là DANH SÁCH trong menu (`laDanhSach`, vd
+ * `/khach/kenh` → `/khach/<id>` cùng cha `/khach`) thì không phải bản ghi cùng loại — nó thành "trước" (CEO 14/12).
  */
-export function buocDi(cu: DauVet | null, hien: Trang): DauVet {
+export function buocDi(cu: DauVet | null, hien: Trang, laDanhSach: (path: string) => boolean = () => false): DauVet {
   if (!cu) return { truoc: null, hien }
   if (cu.hien.path === hien.path) return { truoc: cu.truoc, hien }
   const cha = chaCua(hien.path)
-  if (cha && cha === chaCua(cu.hien.path) && cu.truoc) return { truoc: cu.truoc, hien }
+  if (cha && cha === chaCua(cu.hien.path) && cu.truoc && !laDanhSach(cu.hien.path)) return { truoc: cu.truoc, hien }
   return { truoc: cu.hien, hien }
 }
 
@@ -48,6 +49,28 @@ export function capCua(path: string, khu: KhuBanDo[]): { khu: Cap & { id: IdKhu 
     }
   }
   return null
+}
+
+/**
+ * Mục "‹ Về" của trang chi tiết: về NƠI VỪA ĐẾN nếu đó là một danh sách trong menu (CEO 14/12 "back về đỡ bị sai địa điểm" —
+ * thay luật 09/12 "cố định theo KH": mở khách từ Khách cần dọn thì về Khách cần dọn, ticket từ bảng Ticket về Ticket), giữ
+ * nguyên url có lọc / sắp. Không có dấu vết (mở link thẳng, tab mới) hoặc vừa rời một bản ghi khác → danh sách cố định
+ * `macDinh`. Trang đứng CHÍNH trên url danh sách (vd so sánh hồ sơ `/khach/gop?giu=…`) luôn về danh sách đó.
+ */
+export function noiVe(
+  macDinh: { nhan: string; href: string },
+  truoc: Trang | null,
+  path: string,
+  khu: KhuBanDo[],
+): { url: string; tenDs: string } {
+  const goc = capCua(macDinh.href, khu)
+  const dsHref = goc?.muc.href ?? macDinh.href
+  const coDinh = { url: macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
+  if (!truoc || truoc.path === path || path === dsHref || path === macDinh.href) return coDinh
+  if (truoc.path === dsHref || truoc.path === macDinh.href) return { url: truoc.url, tenDs: coDinh.tenDs }
+  // Chỉ nhận trang vừa rời khi nó ĐÚNG là một mục menu (danh sách), không phải bản ghi con của mục đó (`/khach/<id>`).
+  const vua = capCua(truoc.path, khu)
+  return vua && vua.muc.href === truoc.path ? { url: truoc.url, tenDs: vua.muc.ten } : coDinh
 }
 
 /** Một bản ghi trong menu chuyển bản ghi của đường dẫn. */

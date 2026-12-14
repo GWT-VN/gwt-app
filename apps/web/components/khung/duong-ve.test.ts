@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { lapKhu } from '@/lib/khung/ban-do-menu'
-import { buocDi, capCua, docDauVet, dsCungDanhSach } from './duong-ve'
+import { buocDi, capCua, docDauVet, dsCungDanhSach, noiVe } from './duong-ve'
 
 test('dsCungDanhSach: chỉ bản ghi cùng kiểu, giữ thứ tự, bỏ trùng / không chữ / ?query', () => {
   const ra = dsCungDanhSach('/khach/2', [
@@ -60,4 +60,31 @@ test('dấu vết hỏng → null', () => {
   expect(docDauVet('{x')).toBeNull()
   expect(docDauVet('{"hien":1}')).toBeNull()
   expect(docDauVet(null)).toBeNull()
+})
+
+test('noiVe: về nơi vừa đến nếu là danh sách trong menu (CEO 14/12), không thì danh sách cố định', () => {
+  const kh = { nhan: 'Khách hàng', href: '/khach-hang' }
+  const t = (path: string, url = path) => ({ path, url })
+  // Mở khách từ Khách cần dọn / Máy đã lắp → về đúng đó, giữ ?lọc.
+  expect(noiVe(kh, t('/khach', '/khach?trang=2'), '/khach/a', KHU)).toEqual({ url: '/khach?trang=2', tenDs: 'Khách cần dọn' })
+  expect(noiVe(kh, t('/', '/?bh=con_han_may'), '/khach/a', KHU)).toEqual({ url: '/?bh=con_han_may', tenDs: 'Máy đã lắp' })
+  // Ticket mở từ bảng Ticket → về Ticket (bỏ luật 09/12 cố định Khách hàng).
+  expect(noiVe(kh, t('/ticket', '/ticket?view=khan'), '/ticket/TK-1', KHU)).toEqual({ url: '/ticket?view=khan', tenDs: 'Ticket' })
+  // Đúng danh sách cố định → về url có lọc của nó.
+  expect(noiVe(kh, t('/khach-hang', '/khach-hang?q=an'), '/khach/a', KHU)).toEqual({ url: '/khach-hang?q=an', tenDs: 'Khách hàng' })
+  // Không dấu vết / vừa rời một bản ghi (không phải danh sách) → cố định.
+  expect(noiVe(kh, null, '/khach/a', KHU)).toEqual({ url: '/khach-hang', tenDs: 'Khách hàng' })
+  expect(noiVe(kh, t('/khach/b'), '/may/X1', KHU)).toEqual({ url: '/khach-hang', tenDs: 'Khách hàng' })
+  // Trang đứng trên chính url danh sách (so sánh hồ sơ /khach/gop?giu=…) → luôn về danh sách đó.
+  const gop = { nhan: 'Gộp khách trùng', href: '/khach/gop' }
+  expect(noiVe(gop, t('/khach-hang'), '/khach/gop', KHU)).toEqual({ url: '/khach/gop', tenDs: 'Gộp khách trùng' })
+})
+
+test('buocDi: rời một DANH SÁCH cùng cha (/khach/kenh → /khach/<id>) thì danh sách đó thành "trước"', () => {
+  const laDs = (p: string) => capCua(p, KHU)?.muc.href === p
+  const cu = { truoc: { path: '/khach-hang', url: '/khach-hang' }, hien: { path: '/khach/kenh', url: '/khach/kenh?nhom=nguoi' } }
+  expect(buocDi(cu, { path: '/khach/a', url: '/khach/a' }, laDs).truoc).toEqual({ path: '/khach/kenh', url: '/khach/kenh?nhom=nguoi' })
+  // Bản ghi → bản ghi cùng loại vẫn giữ danh sách gốc.
+  const cu2 = { truoc: { path: '/khach/kenh', url: '/khach/kenh' }, hien: { path: '/khach/a', url: '/khach/a' } }
+  expect(buocDi(cu2, { path: '/khach/b', url: '/khach/b' }, laDs).truoc).toEqual({ path: '/khach/kenh', url: '/khach/kenh' })
 })

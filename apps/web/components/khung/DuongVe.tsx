@@ -25,7 +25,7 @@ import { TooltipNhanh } from '@/components/ui/tooltip'
 import { mucLuc } from '@/components/ui/detail-styles'
 import { cn } from '@/lib/utils'
 import type { KhuBanDo } from '@/lib/khung/ban-do-menu'
-import { buocDi, capCua, docDauVet, dsCungDanhSach, type BanGhi, type Trang } from './duong-ve'
+import { buocDi, capCua, docDauVet, dsCungDanhSach, noiVe, type BanGhi, type Trang } from './duong-ve'
 
 type Ngu = { khu: KhuBanDo[]; truoc: Trang | null; path: string; ds: BanGhi[] }
 const Ctx = createContext<Ngu>({ khu: [], truoc: null, path: '', ds: [] })
@@ -48,11 +48,11 @@ const ghi = (k: string, v: unknown) => {
 export const ghiDsVuaMo = (ds: BanGhi[]) => ghi(KHOA_DS, ds.slice(0, 100))
 
 /** Ghi dấu vết mỗi lần đổi url (cả ?lọc). Tách riêng + Suspense fallback null: useSearchParams không kéo cả trang về client. */
-function GhiDauVet({ onDoi }: { onDoi: (v: { truoc: Trang | null; ds: BanGhi[] }) => void }) {
+function GhiDauVet({ khu, onDoi }: { khu: KhuBanDo[]; onDoi: (v: { truoc: Trang | null; ds: BanGhi[] }) => void }) {
   const path = usePathname()
   const q = useSearchParams().toString()
   useEffect(() => {
-    const moi = buocDi(docDauVet(doc(KHOA)), { path, url: q ? `${path}?${q}` : path })
+    const moi = buocDi(docDauVet(doc(KHOA)), { path, url: q ? `${path}?${q}` : path }, (p) => capCua(p, khu)?.muc.href === p)
     ghi(KHOA, moi)
     let ds: BanGhi[] = []
     try {
@@ -60,7 +60,7 @@ function GhiDauVet({ onDoi }: { onDoi: (v: { truoc: Trang | null; ds: BanGhi[] }
       if (Array.isArray(v) && v.some((x) => x.href.split('?')[0] === path)) ds = v
     } catch {}
     onDoi({ truoc: moi.truoc, ds })
-  }, [path, q, onDoi])
+  }, [path, q, onDoi, khu])
   return null
 }
 
@@ -90,7 +90,7 @@ export function TheoDoiTrangTruoc({ khu, children }: { khu: KhuBanDo[]; children
   return (
     <Ctx.Provider value={{ khu, truoc, path, ds }}>
       <Suspense fallback={null}>
-        <GhiDauVet onDoi={setVet} />
+        <GhiDauVet khu={khu} onDoi={setVet} />
       </Suspense>
       {children}
     </Ctx.Provider>
@@ -165,17 +165,10 @@ function MucHienTai({ hienTai, tenDs, phang }: { hienTai: ReactNode; tenDs: stri
   )
 }
 
-/**
- * Tên danh sách + url "về": danh sách CỐ ĐỊNH theo bản ghi (`macDinh` — CEO 09/12 "nên cố định theo KH", ticket thuộc khách;
- * bảng ticket chỉ là lối tắt vào ticket), KHÔNG theo trang vừa rời. Vừa rời đúng danh sách đó → về url có lọc / sắp của nó.
- */
+/** Tên + url mục "‹ Về" — luật ở `noiVe` (về nơi vừa đến nếu là danh sách, CEO 14/12). */
 function useNoiVe(macDinh: { nhan: string; href: string }) {
   const { khu, truoc, path } = useContext(Ctx)
-  const goc = capCua(macDinh.href, khu)
-  // Chỉ khi trang vừa rời CHÍNH LÀ trang danh sách (không phải bản ghi khác cùng mục menu, vd /khach/<id> cùng mục "Khách hàng").
-  const dsHref = goc?.muc.href ?? macDinh.href
-  const cungDs = !!truoc && truoc.path !== path && (truoc.path === dsHref || truoc.path === macDinh.href)
-  return { url: cungDs ? truoc!.url : macDinh.href, tenDs: goc?.muc.ten ?? macDinh.nhan }
+  return noiVe(macDinh, truoc, path, khu)
 }
 
 /**
@@ -309,7 +302,7 @@ export function DsVuaMo({
         <nav
           ref={navRef}
           aria-label={dsRieng ? tieuDe : 'Danh sách vừa mở'}
-          className="mt-1 ml-(--ray) min-h-0 overflow-y-auto border-l border-solid border-(--border) [--ray:round(calc(var(--control-gutter-sm)*1.33+var(--control-icon-size-md)/2-0.5px),1px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-1 ml-(--ray) min-h-0 overflow-y-auto overscroll-contain border-l border-solid border-(--border) [--ray:round(calc(var(--control-gutter-sm)*1.33+var(--control-icon-size-md)/2-0.5px),1px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {ds.map((b) => (
             <Link
