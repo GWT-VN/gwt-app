@@ -2919,6 +2919,9 @@ export type SerialRow = {
   trang_thai_ghi_chu?: string | null
   /** Cột "Máy" (mayCuaSerial): mã máy ngắn, hoặc máy đi kèm của lõi / linh kiện. Chỉ trang /serial gắn. */
   may?: string | null
+  /** Khách đang giữ máy (installed_base). Chỉ trang /serial gắn. */
+  khach_id?: string | null
+  ten_khach?: string | null
 }
 export type SerialPending = {
   id: string; serial: string; internal_code: string | null; model: string | null
@@ -3024,18 +3027,28 @@ export async function searchSerialsTrang(
 async function ganMay(rows: SerialRow[]): Promise<SerialRow[]> {
   const ma = [...new Set(rows.map((r) => r.internal_code).filter((x): x is string => !!x))]
   const theo = new Map<string, Record<string, string | null>>()
-  if (ma.length) {
+  const khach = new Map<string, { customer_id: string | null; customer_name: string | null }>()
+  if (rows.length) {
     // Hàm gọi đã gác; gác lại tại chỗ theo luật "mọi hàm chạm DB đều gác" (như ganTrangThaiLuc).
     await requireStaff()
     await doQuyen('cs.may.xem')
-    const { data } = await dataClient()
-      .from('catalog_item').select('"Mã nội bộ","Danh mục cấp 1","Máy liên quan"').in('Mã nội bộ', ma)
-    for (const r of (data ?? []) as Record<string, string | null>[]) if (r['Mã nội bộ']) theo.set(r['Mã nội bộ'], r)
+    const [cat, ib] = await Promise.all([
+      ma.length
+        ? dataClient().from('catalog_item').select('"Mã nội bộ","Danh mục cấp 1","Máy liên quan"').in('Mã nội bộ', ma)
+        : Promise.resolve({ data: [] }),
+      // Khách đang giữ máy (CEO 15/12: serial phải thấy đi theo khách nào).
+      dataClient().from('v_installed_base').select('serial,customer_id,customer_name').in('serial', rows.map((r) => r.serial)),
+    ])
+    for (const r of (cat.data ?? []) as Record<string, string | null>[]) if (r['Mã nội bộ']) theo.set(r['Mã nội bộ'], r)
+    for (const r of (ib.data ?? []) as { serial: string; customer_id: string | null; customer_name: string | null }[]) khach.set(r.serial, r)
   }
   return rows.map((r) => {
     const c = r.internal_code ? theo.get(r.internal_code) : undefined
+    const k = khach.get(r.serial)
     return {
       ...r,
+      khach_id: k?.customer_id ?? null,
+      ten_khach: k?.customer_name ?? null,
       may: mayCuaSerial({
         ten_noi_bo: r.ten_noi_bo, internal_code: r.internal_code,
         danh_muc: c?.['Danh mục cấp 1'] ?? null, may_lien_quan: c?.['Máy liên quan'] ?? null,

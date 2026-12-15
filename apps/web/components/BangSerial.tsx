@@ -25,6 +25,13 @@ function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
     },
     // Máy (CEO 14/12): mã máy ngắn; lõi / linh kiện ghi máy đi kèm. Tên đủ ở title.
     { id: 'may', ten: 'Máy', kieu: 'thuong', toiThieu: 80, rongToiDa: 160, o: (s) => s.may, title: (s) => s.ten_noi_bo },
+    // Khách (CEO 15/12): máy đang ở khách nào — bấm mở hồ sơ khách.
+    {
+      id: 'khach', ten: 'Khách', kieu: 'thuong', toiThieu: 120, rongToiDa: 220, title: (s) => s.ten_khach,
+      o: (s) => s.khach_id
+        ? <Link href={`/khach/${s.khach_id}`} prefetch={false} className="hover:underline">{s.ten_khach || 'Khách chưa có tên'}</Link>
+        : null,
+    },
     // Gộp Mã nội bộ + Model (CEO 14/12): hai cột thường cùng một mã; model khác mã thì nằm ở title.
     {
       id: 'internal_code', ten: 'Mã nội bộ', kieu: 'sap', nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' },
@@ -35,13 +42,13 @@ function cotSerial(ds: TrangThai[], choDoi: boolean): CotF<SerialRow>[] {
       id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', batBuoc: true,
       o: (s) => <DoiTrangThaiKho serial={s.serial} trangThai={s.trang_thai} choDoiTrangThai={choDoi} ds={ds} />,
     },
-    // Hai mốc của lần đổi trạng thái gần nhất — trước nằm dòng phụ dưới ô Trạng thái, nay thành cột (dòng một hàng).
+    // Hai mốc của lần đổi trạng thái gần nhất (tên cột CEO 15/12: "Đổi trạng thái" đọc như nút → "Ngày đổi trạng thái") — trước nằm dòng phụ dưới ô Trạng thái, nay thành cột (dòng một hàng).
     {
-      id: 'tt_ghi_chu', ten: 'Vị trí / ghi chú', kieu: 'thuong', rongToiDa: 280,
+      id: 'tt_ghi_chu', ten: 'Ghi chú trạng thái', kieu: 'thuong', rongToiDa: 280,
       o: (s) => s.trang_thai_ghi_chu, title: (s) => s.trang_thai_ghi_chu,
     },
     {
-      id: 'tt_luc', ten: 'Đổi trạng thái', kieu: 'thuong', ngay: true,
+      id: 'tt_luc', ten: 'Ngày đổi trạng thái', kieu: 'thuong', ngay: true,
       o: (s, kieu) => <span className="tabular-nums text-muted-foreground">{hienNgay(s.trang_thai_luc, kieu)}</span>,
     },
     { id: 'ten_noi_bo', ten: 'Tên nội bộ', kieu: 'thuong', rongToiDa: 280, o: (s) => s.ten_noi_bo, title: (s) => s.ten_noi_bo },
@@ -104,7 +111,9 @@ export function BangSerial({
       id: 'ten', ten: 'Serial', rong: 'minmax(0,2fr)', dienThoai: 'tren',
       o: (s) => <Link href={href(s)} prefetch={false} className="min-w-0 truncate font-medium tabular-nums hover:underline">{s.serial}</Link>,
     },
-    { id: 'may', ten: 'Máy', rong: 'minmax(0,1fr)', dienThoai: 'duoi', o: (s) => s.may },
+    { id: 'may', ten: 'Máy', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (s) => s.may },
+    // Điện thoại: tên khách dài xuống dòng dưới (cột 1fr, cắt …); máy ngắn lên góc phải (cột auto).
+    { id: 'khach', ten: 'Khách', rong: 'minmax(0,1.4fr)', dienThoai: 'duoi', o: (s) => <span className="min-w-0 truncate">{s.ten_khach}</span> },
     { id: 'tt', ten: 'Trạng thái', rong: 'minmax(0,1fr)', dienThoai: 'duoiPhai', o: (s) => nhanTT(s.trang_thai) },
   ]
   return (

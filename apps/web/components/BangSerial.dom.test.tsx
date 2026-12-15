@@ -21,7 +21,7 @@ vi.mock('@/app/actions', () => ({
 const tt = (code: string, nhan: string): TrangThai => ({ code, nhan, mau: 'slate', thu_tu: 1, he_thong: false, cho_dat_tay: true, hoat_dong: true })
 const row: SerialRow = {
   serial: 'SN1', code: null, model: 'RO-9', internal_code: 'M01', ma_quoc_te: null, ten_noi_bo: 'Máy RO', po: null,
-  trang_thai: 'ton_kho', trang_thai_luc: null, trang_thai_ghi_chu: 'Kho Vạn Bảo', may: 'CTS20',
+  trang_thai: 'ton_kho', trang_thai_luc: null, trang_thai_ghi_chu: 'Kho Vạn Bảo', may: 'CTS20', khach_id: 'k1', ten_khach: 'Anh Nứa',
 }
 
 function mo() {
@@ -56,6 +56,8 @@ test('Kho serial dùng khuôn Ticket F: tìm ở đầu, hàng tab trạng thái
   // CEO 14/12: cột Máy (mã ngắn), bỏ cột Model riêng.
   expect(within(table).getByRole('columnheader', { name: /Máy/ })).toBeTruthy()
   expect(within(table).getByText('CTS20')).toBeTruthy()
+  // CEO 15/12: cột Khách — tên khách đang giữ máy, bấm mở hồ sơ.
+  expect(within(table).getByRole('link', { name: 'Anh Nứa' }).getAttribute('href')).toBe('/khach/k1')
   expect(within(table).queryByRole('columnheader', { name: /Model/ })).toBeNull()
 })
 

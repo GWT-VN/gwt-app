@@ -214,6 +214,11 @@ export const MAU_TRANG_THAI: Record<string, string> = {
   amber: 'bg-amber-100 text-amber-800', orange: 'bg-orange-100 text-orange-800',
   red: 'bg-red-100 text-red-700', teal: 'bg-teal-100 text-teal-800', rose: 'bg-rose-100 text-rose-700',
 }
+/** Màu trạng thái kho (MAU_TRANG_THAI) → màu Badge DS 10 màu kiểu Notion (chip DS ở Kho serial, CEO 15/12). */
+export const MAU_BADGE_TRANG_THAI: Record<string, 'gray' | 'green' | 'blue' | 'purple' | 'yellow' | 'orange' | 'red' | 'pink'> = {
+  slate: 'gray', emerald: 'green', sky: 'blue', violet: 'purple', cyan: 'blue', indigo: 'purple',
+  amber: 'yellow', orange: 'orange', red: 'red', teal: 'green', rose: 'pink',
+}
 export const MAU_TOKENS = ['slate', 'emerald', 'sky', 'violet', 'cyan', 'indigo', 'amber', 'orange', 'red', 'teal', 'rose'] as const
 
 /** Loại việc của lịch kỹ thuật (1 chuyến có thể nhiều việc). "khac" bắt buộc ghi cụ thể. */
