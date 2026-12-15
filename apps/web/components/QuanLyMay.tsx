@@ -1,28 +1,46 @@
 'use client'
 
-import { OChonGoiY } from '@/bang/OChonGoiY'
-
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { ArrowRight, DotsThree } from '@phosphor-icons/react/ssr'
 import {
-  datTrangThaiSerial, doiMayChoKhach, doiKhachMay, doiSerialMay, xoaMayDaLap,
-  lapMayChoKhach, suaSuKien, xoaSuKien, serialsTheoMay, type SuDungSerial, type SerialKho, type TrangThai,
+  doiMayChoKhach, doiKhachMay, doiSerialMay, xoaMayDaLap,
+  lapMayChoKhach, suaSuKien, xoaSuKien, serialsTheoMay, type SuDungSerial, type TrangThai,
 } from '@/app/actions'
-import { MAU_TRANG_THAI } from '@/lib/danhSach'
+import { DoiTrangThaiKho } from '@/components/DoiTrangThaiKho'
 import { KhachPicker } from '@/components/KhachPicker'
-import { vnDateTime } from '@/components/TicketBadge'
+import { Button } from '@/components/ui/button'
+import { Checkbox, ChoiceLabel } from '@/components/ui/checkbox'
+import { Combobox } from '@/components/ui/combobox'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { DatePicker } from '@/components/ui/date-picker'
+import { timelineList } from '@/components/ui/detail-styles'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { thongBao } from '@/components/ui/sonner'
+import { Textarea } from '@/components/ui/textarea'
+import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
+import type { MucChon } from '@/bang/OChonGoiY'
 
 /** Sự kiện do bot kho (Bắp, kênh Discord kho) ghi — không đổi trạng thái máy, chỉ là lịch sử. */
 const SU_KIEN_BOT_KHO: Record<string, string> = { kho_nhap: 'Nhập kho (bot kho)', kho_xuat: 'Xuất kho (bot kho)', tinh_trang: 'Ghi tình trạng (bot kho)' }
 
 type KetQua = { ok: true; applied?: boolean; ma_moi?: string } | { ok: false; error: string }
-type Panel = '' | 'doi_may' | 'doi_serial' | 'doi_khach' | 'go' | 'lap' | 'doi_tt'
+type Hop = 'lap' | 'doi_may' | 'doi_serial' | 'doi_khach' | 'go' | { sua: SuDungSerial } | { xoa: SuDungSerial }
+const homNay = () => new Date().toISOString().slice(0, 10)
+/** dd/mm/yyyy theo giờ VN của một mốc ISO — nhãn ngày của nhật ký (TimelineItem chỉ hiện giờ). */
+const ngayVN = (iso: string) => {
+  const d = new Date(Date.parse(iso) + 7 * 3600_000).toISOString()
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
+}
 
 /**
- * MỘT chỗ quản lý máy: trạng thái + nhật ký + thao tác.
- *  · Máy ở khách: Đổi máy / Sửa serial / Đổi khách / Gỡ về kho.
- *  · Máy ở kho: đổi trạng thái (kèm mô tả + NGÀY) hoặc LẮP cho khách (tuỳ chọn kích BH).
- *  · Nhật ký: admin sửa được MỐC NGÀY từng sự kiện (backfill/chỉnh lịch sử).
+ * MỘT chỗ quản lý máy (CEO 15/12: dựng lại bằng component DS — chip trạng thái + nút + hộp thoại, bỏ panel/ô trần):
+ *  · Hàng đầu: chip trạng thái kho (máy ở kho + quyền kho → bấm chip đổi, hộp hỏi mô tả — DoiTrangThaiKho) + nút thao tác.
+ *  · Máy ở khách: Đổi máy / Sửa serial / Đổi khách / Gỡ khỏi khách — tách theo ĐÚNG quyền phía sau
+ *    (doiMayChoKhach: cs.may.lap_thu_doi; doiSerialMay/doiKhachMay/xoaMayDaLap: cs.khach.xin_xoa).
+ *  · Máy ở kho: Lắp cho khách (tuỳ chọn kích BH).
+ *  · Nhật ký vòng đời = Timeline DS (nhãn ngày + mục); quyền kho sửa / xoá từng dòng qua menu ⋯.
  */
 export function QuanLyMay({
   serial, internalCode, trangThai, suKien, dangLap, choLapThuDoi, choSuaKhach, choKhoSerial, ds,
@@ -38,222 +56,201 @@ export function QuanLyMay({
   ds: TrangThai[]
 }) {
   const router = useRouter()
-  const [panel, setPanel] = useState<Panel>('')
-  const [dsMoi, setDsMoi] = useState<SerialKho[]>([])
-  const [serialMoi, setSerialMoi] = useState('')
-  const [den, setDen] = useState('')
+  const [hop, setHop] = useState<Hop | null>(null)
+  const [loi, setLoi] = useState<string | null>(null)
+  const [dsSerial, setDsSerial] = useState<MucChon[]>([])
+  const [serialMoi, setSerialMoi] = useState<string | null>(null)
+  const [khachId, setKhachId] = useState<string | null>(null)
+  const [ngay, setNgay] = useState<string | null>(null)
   const [ghiChu, setGhiChu] = useState('')
-  const [ngay, setNgay] = useState('')
-  const [khachId, setKhachId] = useState('')
   const [kichBH, setKichBH] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
-  // sửa 1 sự kiện vòng đời: ngày + mô tả + trạng thái
-  const [suaId, setSuaId] = useState<string | null>(null)
-  const [sNgay, setSNgay] = useState('')
-  const [sGhi, setSGhi] = useState('')
-  const [sDen, setSDen] = useState('')
+  const [den, setDen] = useState<string | null>(null)
 
   const mapTT = new Map(ds.map((t) => [t.code, t]))
-  const nhan = (code: string | null | undefined) => (code ? mapTT.get(code)?.nhan ?? code : '—')
-  const mauClass = (code: string | null | undefined) =>
-    MAU_TRANG_THAI[mapTT.get(code ?? '')?.mau ?? 'slate'] ?? MAU_TRANG_THAI.slate
-  const datTayList = ds.filter((t) => t.cho_dat_tay && t.hoat_dong && t.code !== trangThai)
+  const nhan = (code: string | null | undefined) => (code ? mapTT.get(code)?.nhan ?? code : null)
 
-  function mo(p: Panel) {
-    setPanel(p); setErr(null); setMsg(null); setSerialMoi(''); setKhachId(''); setKichBH(false); setGhiChu(''); setNgay('')
-    if ((p === 'doi_may' || p === 'doi_serial') && internalCode) {
-      serialsTheoMay(internalCode).then((r) => setDsMoi(r.filter((s) => s.serial !== serial)))
-    }
+  function mo(h: Hop) {
+    setLoi(null); setSerialMoi(null); setKhachId(null); setGhiChu(''); setKichBH(false)
+    setNgay(h === 'lap' ? homNay() : typeof h === 'object' && 'sua' in h ? h.sua.luc.slice(0, 10) : null)
+    setDen(typeof h === 'object' && 'sua' in h ? h.sua.den_trang_thai : null)
+    if (typeof h === 'object' && 'sua' in h) setGhiChu(h.sua.ghi_chu ?? '')
+    if ((h === 'doi_may' || h === 'doi_serial') && internalCode)
+      serialsTheoMay(internalCode).then((r) => setDsSerial(r.filter((s) => s.serial !== serial).map((s) => ({ gt: s.serial, nhan: s.serial }))))
+    setHop(h)
   }
-  async function chay(fn: () => Promise<KetQua>, confirmMsg: string, okMsg: string) {
-    if (!window.confirm(confirmMsg)) return
-    setBusy(true); setErr(null); setMsg(null)
+  /** Chạy thao tác của hộp: lỗi → câu lỗi trong hộp, hộp ở lại (ném); xong → toast + làm mới trang. */
+  const chay = (okChu: string, fn: () => Promise<KetQua>) => async () => {
+    setLoi(null)
     const r = await fn()
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    setMsg('applied' in r && r.applied === false ? 'Đã gửi chờ admin duyệt.' : okMsg)
-    setPanel(''); setGhiChu(''); setNgay(''); setKhachId(''); router.refresh()
-  }
-  async function luuSuaMoc() {
-    if (!suaId || !sNgay) return
-    setBusy(true); setErr(null); setMsg(null)
-    const r = await suaSuKien(suaId, sNgay, sGhi, sDen || undefined)
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    setSuaId(null); setMsg('Đã sửa.'); router.refresh()
-  }
-  async function xoaMoc(id: string) {
-    if (!window.confirm('Xoá dòng trạng thái này khỏi lịch sử? Trạng thái hiện tại của máy sẽ tính lại theo dòng mới nhất còn lại.')) return
-    setBusy(true); setErr(null); setMsg(null)
-    const r = await xoaSuKien(id)
-    setBusy(false)
-    if (!r.ok) { setErr(r.error); return }
-    setSuaId(null); setMsg('Đã xoá dòng trạng thái.'); router.refresh()
+    if (!r.ok) { setLoi(r.error); throw new Error(r.error) }
+    thongBao.xong('applied' in r && r.applied === false ? `${serial}: đã gửi chờ quản lý duyệt.` : `${serial}: ${okChu}`)
+    router.refresh()
   }
 
-  const nut = 'rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50'
-  // Gõ-để-tìm thay `<select>` trần. Danh sách đã lọc theo ĐÚNG loại máy, nhưng đo prod 22/08:
-  // **19/31 loại có hơn 10 serial tồn kho**, loại nhiều nhất **340 serial** — quá ngưỡng luật
-  // CEO chốt 22/08 (`docs/CHUAN-FILTER.md` Luật 2). Serial là chuỗi dài dễ đọc nhầm, cuộn tìm
-  // bằng mắt trong 340 dòng là chỗ chắc chắn bấm nhầm.
-  const oSerial = (
-    <div className="min-w-[280px]">
-      <OChonGoiY
-        giaTri={serialMoi || null}
-        onChon={setSerialMoi}
-        tuyChon={dsMoi.map((s) => ({ gt: s.serial, nhan: s.serial }))}
-        choTrong="Gõ serial để tìm (tồn kho, cùng loại)…"
-      />
-    </div>
+  const nut = (h: Hop, chu: string, bien: 'secondary' | 'ghost' = 'secondary') => (
+    <Button size="sm" variant={bien} onClick={() => mo(h)}>{chu}</Button>
+  )
+  const oSerial = (id: string) => (
+    <Field>
+      <FieldLabel id={id} required>Serial mới</FieldLabel>
+      <Combobox aria-labelledby={id} value={serialMoi} onValueChange={setSerialMoi} options={dsSerial}
+        placeholder="Chọn serial…" searchPlaceholder="Gõ serial để tìm (tồn kho, cùng loại)…" />
+    </Field>
+  )
+  const hopChung = (p: { tieuDe: string; moTa?: ReactNode; nutXacNhan: string; khoa?: boolean; pha?: boolean; onXacNhan: () => Promise<void>; children?: ReactNode }) => (
+    <ConfirmDialog open onOpenChange={(m) => !m && setHop(null)} tieuDe={p.tieuDe} moTa={p.moTa} nutXacNhan={p.nutXacNhan}
+      khoaXacNhan={p.khoa} pha={p.pha} color={p.pha ? 'danger' : undefined} loi={loi} onXacNhan={p.onXacNhan}>
+      {p.children && <FieldGroup>{p.children}</FieldGroup>}
+    </ConfirmDialog>
   )
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-slate-500">Trạng thái:</span>
-        <span className={`px-2 py-0.5 rounded-full text-xs ${mauClass(trangThai)}`}>{nhan(trangThai)}</span>
+    <div className="flex flex-col gap-4 border-none border-current">
+      <div className="flex flex-wrap items-center gap-2 border-none border-current">
+        <DoiTrangThaiKho serial={serial} trangThai={trangThai} choDoiTrangThai={choKhoSerial && !dangLap} ds={ds} />
+        {!dangLap && choKhoSerial && nut('lap', 'Lắp cho khách')}
+        {dangLap && choLapThuDoi && nut('doi_may', 'Đổi máy (máy lỗi)')}
+        {dangLap && choSuaKhach && (
+          <>
+            {nut('doi_serial', 'Sửa serial gõ nhầm')}
+            {nut('doi_khach', 'Đổi khách')}
+            {nut('go', 'Gỡ khỏi khách', 'ghost')}
+          </>
+        )}
       </div>
 
-      {/*
-        Bốn nút này TRƯỚC ĐÂY chung một cờ laAdmin, nhưng phía sau chúng là HAI
-        quyền khác nhau: "Đổi máy cho khách" gọi doiMayChoKhach (cs.may.lap_thu_doi),
-        ba nút còn lại gọi doiSerialMay/doiKhachMay/xoaMayDaLap (cs.khach.xin_xoa).
-        Gộp lại thì giao diện nói dối theo cả hai chiều — nay tách theo đúng quyền.
-      */}
-      {(choLapThuDoi || choSuaKhach) && dangLap && (
-        <div className="rounded-lg border p-3 space-y-2 bg-slate-50">
-          <p className="text-xs font-medium text-slate-600">Máy đang ở khách — thao tác:</p>
-          <div className="flex flex-wrap gap-2">
-            {choLapThuDoi && <button onClick={() => mo(panel === 'doi_may' ? '' : 'doi_may')} className={`${nut} border-slate-300 text-slate-800`}>Đổi máy cho khách (máy lỗi)</button>}
-            {choSuaKhach && <button onClick={() => mo(panel === 'doi_serial' ? '' : 'doi_serial')} className={`${nut} text-slate-700`}>Sửa serial gõ nhầm</button>}
-            {choSuaKhach && <button onClick={() => mo(panel === 'doi_khach' ? '' : 'doi_khach')} className={`${nut} text-slate-700`}>Đổi khách</button>}
-            {choSuaKhach && <button onClick={() => mo(panel === 'go' ? '' : 'go')} className={`${nut} border-red-200 text-red-600`}>Gỡ khỏi khách (về kho)</button>}
-          </div>
-
-          {panel === 'doi_may' && (
-            <div className="rounded-lg border bg-white p-2.5 space-y-2">
-              <p className="text-xs text-slate-500">Thay máy MỚI cho khách: máy này về <strong>Thu hồi bảo hành</strong>, máy mới nối tiếp <strong>bảo hành + khách cũ</strong>.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {oSerial}
-                <input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Lý do (tuỳ chọn)" className="rounded-lg border px-3 py-1.5 text-sm text-slate-900" />
-                <button disabled={busy || !serialMoi} onClick={() => chay(() => doiMayChoKhach(serial, serialMoi, ghiChu || undefined), `Đổi máy ${serial} → ${serialMoi} cho khách?`, 'Đã đổi máy.')} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm disabled:opacity-50">Đổi máy</button>
-              </div>
-            </div>
-          )}
-          {panel === 'doi_serial' && (
-            <div className="rounded-lg border bg-white p-2.5 space-y-2">
-              <p className="text-xs text-slate-500">Chỉ SỬA serial gõ sai (giữ khách + BH): serial cũ về <strong>tồn kho</strong>, serial đúng thành <strong>đã lắp</strong>.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {oSerial}
-                <button disabled={busy || !serialMoi} onClick={() => chay(() => doiSerialMay(serial, serialMoi), `Sửa serial ${serial} → ${serialMoi} (giữ khách)?`, 'Đã sửa serial.')} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm disabled:opacity-50">Sửa</button>
-              </div>
-            </div>
-          )}
-          {panel === 'doi_khach' && (
-            <div className="rounded-lg border bg-white p-2.5 space-y-2">
-              <p className="text-xs text-slate-500">Cùng serial, gắn sang khách khác.</p>
-              <KhachPicker onPick={(id) => chay(() => doiKhachMay(serial, id), `Đổi khách cho serial ${serial}?`, 'Đã đổi khách.')} />
-            </div>
-          )}
-          {panel === 'go' && (
-            <div className="rounded-lg border border-red-200 bg-white p-2.5 space-y-2">
-              <p className="text-xs text-slate-500">Chỉ <strong>bỏ gán khách</strong> (KHÔNG xoá khách); serial về <strong>tồn kho</strong>, gỡ BH + lịch lõi của máy này.</p>
-              <button disabled={busy} onClick={() => chay(() => xoaMayDaLap(serial), `Gỡ máy ${serial} khỏi khách, trả serial về kho?`, 'Đã gỡ về kho.')} className="rounded-lg border border-red-200 text-red-600 px-3 py-1.5 text-sm hover:bg-red-50 disabled:opacity-50">Gỡ về kho</button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {choKhoSerial && !dangLap && (
-        <div className="rounded-lg border p-3 space-y-2 bg-slate-50">
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => mo(panel === 'doi_tt' ? '' : 'doi_tt')} className={`${nut} text-slate-700`}>Đổi trạng thái</button>
-            <button onClick={() => mo(panel === 'lap' ? '' : 'lap')} className={`${nut} border-emerald-300 text-emerald-800`}>Lắp cho khách (từ kho)</button>
-          </div>
-
-          {panel === 'doi_tt' && (
-            <div className="rounded-lg border bg-white p-2.5 space-y-2">
-              <p className="text-xs text-slate-500">Bắt buộc mô tả hiện trạng, được chỉnh ngày. Đổi xong lịch sử trạng thái cũ vẫn giữ nguyên.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <select value={den} onChange={(e) => setDen(e.target.value)} className="rounded-lg border px-3 py-1.5 text-sm bg-white text-slate-900">
-                  <option value="">— Chọn trạng thái —</option>
-                  {datTayList.map((t) => <option key={t.code} value={t.code}>{t.nhan}</option>)}
-                </select>
-                <input type="date" value={ngay} onChange={(e) => setNgay(e.target.value)} title="Ngày (bỏ trống = hôm nay)" className="rounded-lg border px-2 py-1.5 text-sm text-slate-900" />
-                <input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Vị trí / mô tả hiện trạng — vd: Kho Vạn Bảo (bắt buộc)" className="rounded-lg border px-3 py-1.5 text-sm text-slate-900 min-w-72" />
-                <button disabled={busy || !den || !ghiChu.trim()} onClick={() => chay(() => datTrangThaiSerial(serial, den, ghiChu, ngay || undefined), `Đổi trạng thái serial ${serial} → ${nhan(den)}?`, 'Đã cập nhật.')} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm disabled:opacity-50">Đặt</button>
-              </div>
-            </div>
-          )}
-
-          {panel === 'lap' && (
-              <div className="rounded-lg border bg-white p-2.5 space-y-2">
-                <p className="text-xs text-slate-500">Gắn máy này cho khách → thành <strong>Đã lắp</strong>, hiện ở &ldquo;Máy đã lắp&rdquo;. Bỏ tick BH cho ca <strong>lắp nội bộ</strong> (không kích hoạt bảo hành).</p>
-                {khachId ? <p className="text-xs text-emerald-700">✓ đã chọn khách</p> : <KhachPicker onPick={(id) => setKhachId(id)} />}
-                <div className="flex flex-wrap items-center gap-2">
-                  <input type="date" value={ngay} onChange={(e) => setNgay(e.target.value)} title="Ngày lắp" className="rounded-lg border px-2 py-1.5 text-sm text-slate-900" />
-                  <label className="flex items-center gap-1.5 text-sm text-slate-700"><input type="checkbox" checked={kichBH} onChange={(e) => setKichBH(e.target.checked)} />Kích hoạt bảo hành</label>
-                  <input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú (tuỳ chọn)" className="rounded-lg border px-3 py-1.5 text-sm text-slate-900" />
-                  <button disabled={busy || !khachId || !ngay} onClick={() => chay(() => lapMayChoKhach(serial, khachId, ngay, kichBH, ghiChu || undefined), `Lắp ${serial} cho khách${kichBH ? ' + kích BH' : ' (nội bộ, không BH)'}?`, 'Đã lắp cho khách.')} className="rounded-lg bg-slate-900 text-white px-3 py-1.5 text-sm disabled:opacity-50">Lắp</button>
-                </div>
-                {!ngay && <p className="text-[11px] text-amber-600">Chọn ngày lắp.</p>}
-              </div>
-            )}
-        </div>
-      )}
-
-      {(msg || err) && <p className={`text-sm ${err ? 'text-red-600' : 'text-emerald-700'}`}>{err ?? msg}</p>}
+      {hop === 'lap' && hopChung({
+        tieuDe: `Lắp ${serial} cho khách`,
+        moTa: 'Máy thành Đã lắp, hiện ở Máy đã lắp. Bỏ tick bảo hành cho ca lắp nội bộ.',
+        nutXacNhan: 'Lắp', khoa: !khachId || !ngay,
+        onXacNhan: chay(kichBH ? 'đã lắp + kích hoạt bảo hành.' : 'đã lắp (không bảo hành).', () => lapMayChoKhach(serial, khachId!, ngay!, kichBH, ghiChu || undefined)),
+        children: (
+          <>
+            <Field>
+              <FieldLabel required>Khách</FieldLabel>
+              <KhachPicker onPick={(id) => setKhachId(id)} onClear={() => setKhachId(null)} />
+            </Field>
+            <Field>
+              <FieldLabel id={`ngay-lap-${serial}`} required>Ngày lắp</FieldLabel>
+              <DatePicker aria-labelledby={`ngay-lap-${serial}`} value={ngay} onValueChange={setNgay} max={homNay()} />
+            </Field>
+            <ChoiceLabel>
+              <Checkbox checked={kichBH} onCheckedChange={(v) => setKichBH(v === true)} />
+              Kích hoạt bảo hành
+            </ChoiceLabel>
+            <Field>
+              <FieldLabel htmlFor={`gc-lap-${serial}`}>Ghi chú</FieldLabel>
+              <Textarea id={`gc-lap-${serial}`} rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
+            </Field>
+          </>
+        ),
+      })}
+      {hop === 'doi_may' && hopChung({
+        tieuDe: `Đổi máy ${serial} cho khách`,
+        moTa: 'Máy này về Thu hồi bảo hành; máy mới nối tiếp bảo hành + khách cũ.',
+        nutXacNhan: 'Đổi máy', khoa: !serialMoi,
+        onXacNhan: chay(`đã đổi sang ${serialMoi}.`, () => doiMayChoKhach(serial, serialMoi!, ghiChu || undefined)),
+        children: (
+          <>
+            {oSerial(`sr-doi-${serial}`)}
+            <Field>
+              <FieldLabel htmlFor={`ld-doi-${serial}`}>Lý do</FieldLabel>
+              <Textarea id={`ld-doi-${serial}`} rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
+            </Field>
+          </>
+        ),
+      })}
+      {hop === 'doi_serial' && hopChung({
+        tieuDe: `Sửa serial ${serial}`,
+        moTa: 'Chỉ sửa serial gõ sai, giữ khách + bảo hành: serial cũ về Tồn kho, serial đúng thành Đã lắp.',
+        nutXacNhan: 'Sửa serial', khoa: !serialMoi,
+        onXacNhan: chay(`đã sửa thành ${serialMoi}.`, () => doiSerialMay(serial, serialMoi!)),
+        children: oSerial(`sr-sua-${serial}`),
+      })}
+      {hop === 'doi_khach' && hopChung({
+        tieuDe: `Đổi khách của ${serial}`,
+        moTa: 'Cùng serial, gắn sang khách khác. Gửi quản lý duyệt.',
+        nutXacNhan: 'Gửi đổi khách', khoa: !khachId,
+        onXacNhan: chay('đã đổi khách.', () => doiKhachMay(serial, khachId!)),
+        children: (
+          <Field>
+            <FieldLabel required>Khách mới</FieldLabel>
+            <KhachPicker onPick={(id) => setKhachId(id)} onClear={() => setKhachId(null)} />
+          </Field>
+        ),
+      })}
+      {hop === 'go' && hopChung({
+        tieuDe: `Gỡ ${serial} khỏi khách?`,
+        moTa: 'Chỉ bỏ gán khách (không xoá khách): serial về Tồn kho, gỡ bảo hành + lịch lõi của máy này.',
+        nutXacNhan: 'Gỡ về kho', pha: true,
+        onXacNhan: chay('đã gỡ về kho.', () => xoaMayDaLap(serial)),
+      })}
+      {typeof hop === 'object' && hop && 'sua' in hop && hopChung({
+        tieuDe: 'Sửa dòng nhật ký',
+        nutXacNhan: 'Lưu', khoa: !ngay,
+        onXacNhan: chay('đã sửa nhật ký.', () => suaSuKien(hop.sua.id, ngay!, ghiChu, den || undefined)),
+        children: (
+          <>
+            <Field>
+              <FieldLabel id={`tt-sua-${hop.sua.id}`}>Trạng thái</FieldLabel>
+              <Combobox aria-labelledby={`tt-sua-${hop.sua.id}`} value={den} onValueChange={setDen}
+                options={ds.filter((t) => t.hoat_dong).map((t) => ({ gt: t.code, nhan: t.nhan }))} placeholder="Giữ trạng thái" />
+            </Field>
+            <Field>
+              <FieldLabel id={`ngay-sua-${hop.sua.id}`} required>Ngày</FieldLabel>
+              <DatePicker aria-labelledby={`ngay-sua-${hop.sua.id}`} value={ngay} onValueChange={setNgay} max={homNay()} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`gc-sua-${hop.sua.id}`}>Mô tả</FieldLabel>
+              <Textarea id={`gc-sua-${hop.sua.id}`} rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
+            </Field>
+          </>
+        ),
+      })}
+      {typeof hop === 'object' && hop && 'xoa' in hop && hopChung({
+        tieuDe: 'Xoá dòng nhật ký này?',
+        moTa: 'Trạng thái hiện tại của máy sẽ tính lại theo dòng mới nhất còn lại.',
+        nutXacNhan: 'Xoá', pha: true,
+        onXacNhan: chay('đã xoá dòng nhật ký.', () => xoaSuKien(hop.xoa.id)),
+      })}
 
       {suKien.length > 0 ? (
-        <div>
-          <p className="text-xs text-slate-500 mb-1">Nhật ký vòng đời</p>
-          <ul className="border rounded-lg divide-y text-sm">
-            {suKien.map((s) => (
-              <li key={s.id} className="px-3 py-2">
-                {suaId === s.id ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select value={sDen} onChange={(e) => setSDen(e.target.value)} className="rounded border px-2 py-1 text-sm bg-white text-slate-900">
-                      <option value="">(giữ trạng thái)</option>
-                      {ds.filter((t) => t.hoat_dong).map((t) => <option key={t.code} value={t.code}>{t.nhan}</option>)}
-                    </select>
-                    <input type="date" value={sNgay} onChange={(e) => setSNgay(e.target.value)} className="rounded border px-2 py-1 text-sm" />
-                    <input value={sGhi} onChange={(e) => setSGhi(e.target.value)} placeholder="Vị trí / mô tả" className="flex-1 min-w-40 rounded border px-2 py-1 text-sm" />
-                    <button disabled={busy || !sNgay} onClick={luuSuaMoc} className="rounded bg-slate-900 text-white px-2.5 py-1 text-sm disabled:opacity-50">Lưu</button>
-                    <button onClick={() => setSuaId(null)} className="text-slate-500 underline text-sm">Huỷ</button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-base font-semibold text-slate-900">
-                        {nhan(s.den_trang_thai) !== '—' ? nhan(s.den_trang_thai) : SU_KIEN_BOT_KHO[s.su_kien] ?? s.su_kien}
-                        {s.tu_trang_thai && s.den_trang_thai && (
-                          <span className="text-xs font-normal text-slate-400"> ({nhan(s.tu_trang_thai)} → {nhan(s.den_trang_thai)})</span>
-                        )}
-                      </span>
-                      <span className="flex items-center gap-2 flex-none">
-                        <span className="text-base font-medium text-slate-700">{vnDateTime(s.luc)}</span>
-                        {choKhoSerial && (
-                          <>
-                            <button onClick={() => { setSuaId(s.id); setSNgay(s.luc.slice(0, 10)); setSGhi(s.ghi_chu ?? ''); setSDen(s.den_trang_thai ?? ''); setErr(null) }}
-                              className="text-[11px] text-slate-500 underline">sửa</button>
-                            <button onClick={() => xoaMoc(s.id)} disabled={busy}
-                              className="text-[11px] text-red-600 underline disabled:opacity-50">xoá</button>
-                          </>
-                        )}
-                      </span>
+        <ol className={timelineList} aria-label={`Nhật ký vòng đời ${serial}`}>
+          {suKien.map((s, i) => {
+            const tieuDe = nhan(s.den_trang_thai) ?? SU_KIEN_BOT_KHO[s.su_kien] ?? s.su_kien
+            // Tiêu đề đã là trạng thái mới → dòng phụ chỉ cần "từ <cũ>" (ít chữ).
+            const tu = s.tu_trang_thai && s.den_trang_thai ? `từ ${nhan(s.tu_trang_thai)}` : null
+            const ngayMoi = i === 0 || ngayVN(suKien[i - 1].luc) !== ngayVN(s.luc)
+            return (
+              <Fragment key={s.id}>
+                {ngayMoi && <TimelineDay>{ngayVN(s.luc)}</TimelineDay>}
+                <TimelineItem ai={tieuDe} loai={[tu, s.boi].filter(Boolean).join(' · ')} luc={s.luc} icon={<ArrowRight />}>
+                  {(s.ghi_chu || choKhoSerial) && (
+                    <div className="flex items-start gap-2 border-none border-current">
+                      <p className="m-0 min-w-0 flex-1 whitespace-pre-line">{s.ghi_chu}</p>
+                      {/* DS THIẾU khe thao tác của TimelineItem (như NhatKyKhach) → menu ⋯ trong khung, toả ra ngoài bằng âm lề. */}
+                      {choKhoSerial && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon-xs" className="-my-0.5 -mr-1.5" aria-label={`Thao tác dòng ${tieuDe}`}>
+                              <DotsThree />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => mo({ sua: s })}>Sửa</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onSelect={() => mo({ xoa: s })}>Xoá</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
-                    {s.ghi_chu && <div className="text-xs text-slate-500">{s.ghi_chu}</div>}
-                    {s.boi && <div className="text-[10px] text-slate-400">{s.boi}</div>}
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+                  )}
+                </TimelineItem>
+              </Fragment>
+            )
+          })}
+        </ol>
       ) : (
-        <p className="text-sm text-slate-400">Chưa có sự kiện vòng đời nào.</p>
+        <FieldDescription>Chưa có sự kiện vòng đời nào.</FieldDescription>
       )}
     </div>
   )

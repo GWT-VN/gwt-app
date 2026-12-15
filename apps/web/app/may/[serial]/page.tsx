@@ -247,7 +247,8 @@ async function MayKhoView({ serial }: { serial: string }) {
     { label: 'Serial', value: kho.serial, mono: true },
     { label: 'Tên nội bộ', value: kho.ten_noi_bo },
     { label: 'Mã nội bộ', value: kho.ma_noi_bo, mono: true },
-    { label: 'Trạng thái', value: nhanTT(kho.trang_thai) },
+    // Trạng thái KHO (lichSuSerial); v_serial_kho.trang_thai là trạng thái kích hoạt BH (chua_kich_hoat) — trước hiện mã thô.
+    { label: 'Trạng thái', value: nhanTT(vongDoi.trang_thai) },
   ]
 
   return (
