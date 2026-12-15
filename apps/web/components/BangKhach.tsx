@@ -1,9 +1,14 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowSquareOut, Copy, LinkSimple, SidebarSimple } from '@phosphor-icons/react/ssr'
-import type { TabView } from '@/app/actions'
+import type { Kenh, TabView } from '@/app/actions'
+import { hrefGop } from '@/app/khach/gop/truong-gop'
+import type { CapNghiTrung } from '@/lib/nghiTrung'
+import { Button } from '@/components/ui/button'
+import { SuaKenhNhanh } from '@/components/SuaKenhNhanh'
 import { TAB_KHACH, TRUONG_KHACH } from '@/app/khach-hang/truong-khach'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
@@ -44,12 +49,18 @@ type Khach = {
   id: string; full_name: string; primary_phone: string | null; address: string | null
   province: string | null; source: string | null; notes: string | null; machines: number
   ma_kh: string | null; customer_code: string | null
+  channel_id?: number | null; channel_tu_dong?: boolean | null
   /** Cột ảo "Trạng thái" = loại khách + lượt bán, suy y trang chi tiết (`OLoaiKhach`); không đọc giá trị riêng. */
   trang_thai?: never
+  /** Cột ảo của tab soát dữ liệu (CEO 15/12): Kênh (tên kênh) · Trùng với (hồ sơ giữ của cặp) · Thao tác (nút cuối dòng). */
+  kenh?: never; trung_voi?: never; thao_tac?: never
 }
 
-const COT: (CotBang & { id: Exclude<keyof Khach, 'id'> })[] = [
+const COT: (CotBang & { id: Exclude<keyof Khach, 'id' | 'channel_id' | 'channel_tu_dong'> })[] = [
   { id: 'full_name', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 128, rongToiDa: 260, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  // Hai cột của tab soát (ẩn mặc định, tab tự bật — `COT_TAB`): đứng ngay sau Khách để 1440 không phải cuộn ngang mới thấy.
+  { id: 'trung_voi', ten: 'Trùng với', kieu: 'thuong', anMacDinh: true, toiThieu: 128, rongToiDa: 240 },
+  { id: 'kenh', ten: 'Kênh', kieu: 'thuong', anMacDinh: true, toiThieu: 120, rongToiDa: 240 },
   // CEO 02/12: Mã KH + Máy "thừa" ở bảng → ẩn mặc định (vẫn bật lại được ở Hiển thị), thay bằng Trạng thái bán hàng.
   { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong', toiThieu: 120, rongToiDa: 280 },
   { id: 'ma_kh', ten: 'Mã KH', kieu: 'sap', anMacDinh: true, toiThieu: 100, nghia: { tang: 'Mã nhỏ trước', giam: 'Mã lớn trước' } },
@@ -60,7 +71,19 @@ const COT: (CotBang & { id: Exclude<keyof Khach, 'id'> })[] = [
   { id: 'customer_code', ten: 'Mã Sales', kieu: 'thuong', anMacDinh: true },
   { id: 'source', ten: 'Nguồn', kieu: 'thuong', anMacDinh: true, rongToiDa: 180 },
   { id: 'notes', ten: 'Ghi chú', kieu: 'thuong', anMacDinh: true, rongToiDa: 320 },
+  // Nút cuối dòng (CEO 14/12 "cho action ở cuối"): Kênh cần soát → Đúng rồi / Đổi; Nghi trùng → So sánh.
+  { id: 'thao_tac', ten: 'Thao tác', kieu: 'thuong', anMacDinh: true },
 ]
+/**
+ * Cột mỗi tab soát tự bật / tự ẩn (rời tab thì trả về như trước khi vào). Ẩn Trạng thái · Địa chỉ · Tỉnh để cột Thao tác cuối dòng
+ * nằm trong khung 1440 (đo 15/12: đủ cột = 1504px trong khung 926px, nút So sánh bị đẩy ra ngoài).
+ */
+const AN_KHI_SOAT = ['trang_thai', 'address', 'province']
+const COT_TAB = (p: URLSearchParams): Record<string, boolean> => {
+  const bat = p.get('nghi_trung') === '1' ? ['trung_voi', 'thao_tac'] : p.get('kenh_tu_dong') === '1' ? ['kenh', 'thao_tac'] : []
+  return bat.length ? Object.fromEntries([...bat.map((id) => [id, true]), ...AN_KHI_SOAT.map((id) => [id, false])]) : {}
+}
+const tenKenh = (k: Kenh) => [k.channel_l1, k.channel_l2].filter(Boolean).join(' › ')
 const THEO_ID = new Map(COT.map((cot) => [String(cot.id), cot]))
 /** Cột bảng → trường lọc (TRUONG_KHACH): bấm tiêu đề cột mở thẳng pop lọc của trường đó (khuôn F). */
 const LOC_COT: Record<string, string> = { province: 'tinh', source: 'nguon' }
@@ -110,7 +133,7 @@ const COT_DS: CotDanhSach<Khach>[] = [
 /** Danh sách khách CSKH — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangKhach({
   rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, tuyChonLoc,
-  taoKhach, xuatExcel, thanhDaChon,
+  taoKhach, xuatExcel, thanhDaChon, kenh = [], capTrung,
 }: {
   rows: Khach[]
   tong: number
@@ -125,6 +148,10 @@ export function BangKhach({
   taoKhach: ReactNode
   xuatExcel: ReactNode
   thanhDaChon?: ReactNode
+  /** Danh mục kênh (tên cột Kênh + ô đổi kênh của tab Kênh cần soát). */
+  kenh?: Kenh[]
+  /** Tab Nghi trùng: cặp theo id hồ sơ sẽ bị gộp. */
+  capTrung?: Record<string, CapNghiTrung>
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -135,10 +162,32 @@ export function BangKhach({
   const { daChon } = useDaChon()
   const khoaDaChon = new Set(daChon)
   const [khungRef, rongKhung] = useRongKhung()
+  // Tab soát bật/ẩn cột của nó (đổi state cột NGAY TRONG render khi tab đổi — mẫu "điều chỉnh state khi props đổi" của
+  // React, không useEffect). `goc` = trạng thái hiện của cột trước khi tab đổi nó → rời tab thì trả lại đúng như cũ.
+  const canTab = COT_TAB(params)
+  const khoaTab = JSON.stringify(canTab)
+  const [tab, setTab] = useState<{ khoa: string | null; goc: Record<string, boolean> }>({ khoa: null, goc: {} })
+  if (tab.khoa !== khoaTab) {
+    const goc: Record<string, boolean> = {}
+    for (const [id, hien] of Object.entries(tab.goc)) {
+      if (id in canTab) goc[id] = hien
+      else cotBang.anHien(id, hien)
+    }
+    for (const [id, hien] of Object.entries(canTab)) {
+      const dangHien = !cotBang.an.includes(id)
+      if (dangHien === hien) continue
+      if (!(id in goc)) goc[id] = dangHien
+      cotBang.anHien(id, hien)
+    }
+    setTab({ khoa: khoaTab, goc })
+  }
+  const theoKenh = new Map(kenh.map((k) => [k.id, k]))
 
   const q = params.get('q')
   // Hai cờ soát dữ liệu = điều kiện của tab cố định "Cần xin SĐT" / "Kênh cần soát" — tab đang chọn đã nói, không chip (khuôn F).
   const co = [
+    { id: 'can_don', nhan: 'Dữ liệu', giaTri: 'Thiếu SĐT hoặc địa chỉ' },
+    { id: 'nghi_trung', nhan: 'Hồ sơ', giaTri: 'Nghi trùng' },
     { id: 'thieu_sdt', nhan: 'SĐT', giaTri: 'Cần xin lại' },
     { id: 'kenh_tu_dong', nhan: 'Kênh', giaTri: 'Máy tự điền' },
   ].filter((x) => params.get(x.id) === '1')
@@ -215,6 +264,25 @@ export function BangKhach({
         <NutMoTen ten={khach.full_name} className="block text-left" onClick={() => xn.mo(khach.id)} />
       )
     if (id === 'trang_thai') return <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
+    if (id === 'kenh') {
+      const k = khach.channel_id == null ? null : theoKenh.get(khach.channel_id)
+      return k ? tenKenh(k) : <span className="text-muted-foreground">Chưa có</span>
+    }
+    if (id === 'trung_voi') {
+      const c = capTrung?.[khach.id]
+      return c ? <Link href={`/khach/${c.giu.id}`} prefetch={false} className="hover:underline">{c.giu.full_name}</Link> : null
+    }
+    if (id === 'thao_tac') {
+      const c = capTrung?.[khach.id]
+      if (c)
+        return (
+          <Button asChild size="sm" variant="secondary">
+            <Link href={hrefGop(c.giu.id, c.gop.id)} prefetch={false}>So sánh</Link>
+          </Button>
+        )
+      if (khach.id.startsWith('DEMO-')) return null
+      return <SuaKenhNhanh customerId={khach.id} channelId={khach.channel_id ?? null} tuDong={!!khach.channel_tu_dong} kenh={kenh} />
+    }
     // Tỉnh/TP = chọn trong danh mục (CEO 02/12 "tỉnh thành là cho chọn dropdown"), > 10 mục → có ô tìm.
     if (trong && id === 'province')
       return (
@@ -253,7 +321,7 @@ export function BangKhach({
         ma: k.ma_kh ?? k.customer_code ?? 'Khách hàng',
         tieuDe: k.full_name,
         o: (id) => veO(k, id, true),
-        boQua: ['ma_kh'],
+        boQua: ['ma_kh', 'trung_voi', 'thao_tac'],
         moTrang: `/khach/${k.id}`,
         tab: { macDinh: TAB_KHACH_MAC_DINH, ds: tabXemNhanhKhach(k.id) },
       })}
@@ -263,7 +331,7 @@ export function BangKhach({
       <div className="border-none border-current">
       <DataViewToolbar
         tieuDe="Khách hàng"
-        timKiem={<OTimKiem placeholder="Tên, SĐT, mã khách…" aria-label="Tìm khách hàng" />}
+        timKiem={<OTimKiem placeholder="Tên, SĐT, mã khách, mã ticket, serial…" aria-label="Tìm khách hàng" />}
         nutChinh={taoKhach}
         tabs={hangTab.tabs}
         {...boCuc.xem}

@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { URL_TAB_KHACH } from '@/app/khach-hang/truong-khach'
 import Link from 'next/link'
 import { boComboThieuCon, listTabView, listToFix, ticketThieuData, type BoThieuCon, type TicketThieu } from '@/app/actions'
 import { boDau, KhungChon, sapXepHopLe, soSanh } from '@/bang'
@@ -51,7 +52,7 @@ export default async function CanDonPage({ searchParams }: { searchParams: Promi
     ghiChu: (
       <>
         {khach.tong} khách thiếu SĐT / địa chỉ —{' '}
-        <Link href="/khach" className="font-medium underline">mở danh sách khách cần dọn</Link>.
+        <Link href={URL_TAB_KHACH.canDon} className="font-medium underline">mở danh sách khách cần dọn</Link>.
       </>
     ),
   }

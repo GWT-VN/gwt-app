@@ -719,7 +719,7 @@ export async function danhDauKhongTrung(aId: string, bId: string): Promise<{ ok:
     .upsert({ khach_a, khach_b, nguoi: u.email ?? null }, { onConflict: 'khach_a,khach_b', ignoreDuplicates: true })
   if (error) return { ok: false, error: error.message }
   await ghiAudit('khong_trung_khach', `cs_customers:${khach_a}`, { khach_b })
-  revalidatePath('/khach/gop')
+  revalidatePath('/khach-hang')
   return { ok: true }
 }
 
@@ -4688,6 +4688,10 @@ export async function listKhachHang(
   q = '',
   tuyChon: TuyChonDanhSach & {
     thieuSdt?: boolean; kenhTuDong?: boolean
+    /** Tab "Cần dọn": thiếu/sai SĐT HOẶC thiếu địa chỉ (cùng điều kiện màn /khach cũ — listToFix). */
+    canDon?: boolean
+    /** Chỉ những khách này (tab "Nghi trùng": hồ sơ sẽ bị gộp của mỗi cặp — page tính từ capKhachNghiTrung). */
+    chiId?: string[]
     /** Tham số URL của Lọc ▸ trường (`tinh`, `nguon` — TRUONG_KHACH). */
     loc?: Record<string, string | undefined>
   } = {}
@@ -4707,10 +4711,14 @@ export async function listKhachHang(
   // hiện mã cũng không tra được theo mã ⇒ biết số mã trong tay vẫn không mở nổi hồ sơ.
   // Mã là MÃ nên khớp chuỗi con (ilike), không khớp đầu từ như tên người.
   if (kw) {
+    // Gõ MÃ TICKET hoặc SERIAL cũng ra đúng khách (CEO 15/12: không cần bảng Ticket / Máy đã lắp chỉ để tra một mã).
+    const idMa = await idKhachTheoMa(db, kw)
     for (const dk of dieuKienTungTu(kw, ['ten_kd'], ['primary_phone', 'ma_kh', 'customer_code'])) {
-      truyVan = truyVan.or(dk)
+      truyVan = truyVan.or(idMa.length ? `${dk},id.in.(${idMa.join(',')})` : dk)
     }
   }
+  if (tuyChon.canDon) truyVan = truyVan.or('primary_phone.is.null,needs_phone.is.true,address.is.null')
+  if (tuyChon.chiId) truyVan = truyVan.in('id', tuyChon.chiId.length ? tuyChon.chiId : ['00000000-0000-0000-0000-000000000000'])
   // "Cần xin lại SĐT" — CEO chốt 22/08: cho tạo khách không SĐT, đổi lại phải LỌC RA được
   // danh sách phải gọi xin số. Bắt cả hồ sơ trống số lẫn hồ sơ bị cờ `needs_phone`
   // (số sai định dạng từ đợt import cũ) — với CS thì hai ca đó cùng một việc phải làm.
@@ -4745,11 +4753,29 @@ export async function listKhachHang(
   }
 }
 
+/** Khách có ticket / máy mà mã chứa `kw` (một từ, ≥ 4 ký tự — mã không có khoảng trắng). Tối đa 50. */
+async function idKhachTheoMa(db: ReturnType<typeof dataClient>, kw: string): Promise<string[]> {
+  if (kw.length < 4 || /\s/.test(kw)) return []
+  const [t, m] = await Promise.all([
+    db.from('tickets').select('customer_id').ilike('ticket_code', `%${kw}%`).not('customer_id', 'is', null).limit(50),
+    db.from('installed_base').select('customer_id').ilike('serial', `%${kw}%`).not('customer_id', 'is', null).limit(50),
+  ])
+  if (t.error) throw new Error(t.error.message)
+  if (m.error) throw new Error(m.error.message)
+  return [...new Set([...(t.data ?? []), ...(m.data ?? [])].map((r) => (r as { customer_id: string }).customer_id))]
+}
+
+/** Tab "Nghi trùng" của bảng khách: mỗi cặp một dòng = hồ sơ sẽ bị gộp (`gop`), kèm hồ sơ giữ. */
+export async function khachNghiTrungTheoGop(): Promise<Record<string, CapNghiTrung>> {
+  return Object.fromEntries((await capKhachNghiTrung()).map((c) => [c.gop.id, c]))
+}
+
 export async function khoaTatCaKhachHang(t: ThamSoLoc): Promise<string[]> {
+  const chiId = t.nghi_trung === '1' ? Object.keys(await khachNghiTrungTheoGop()) : undefined
   return gomKhoa(
     (trang, moiTrang) => listKhachHang(t.q ?? '', {
-      trang, moiTrang, cot: t.cot, chieu: t.chieu,
-      thieuSdt: t.thieu_sdt === '1', kenhTuDong: t.kenh_tu_dong === '1',
+      trang, moiTrang, cot: t.cot, chieu: t.chieu, chiId,
+      thieuSdt: t.thieu_sdt === '1', kenhTuDong: t.kenh_tu_dong === '1', canDon: t.can_don === '1',
       loc: Object.fromEntries(TRUONG_KHACH.map((x) => [x.id, t[x.id]])),
     }),
     (r) => r.id,

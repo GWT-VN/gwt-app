@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
 import {
-  listKhachHang, khoaTatCaKhachHang, exportCuaToi, listTabView, kenhChon, tuyChonKhach,
+  listKhachHang, khoaTatCaKhachHang, exportCuaToi, listTabView, kenhChon, tuyChonKhach, khachNghiTrungTheoGop,
 } from '@/app/actions'
 import { ExportKhachButton } from '@/components/ExportKhachButton'
 import { ThaoTacHangLoat } from '@/components/ThaoTacHangLoat'
@@ -33,6 +35,8 @@ function khachAo() {
       machines: (MAY_KHACH_DEMO['DEMO-KH-1'] ?? []).length,
       ma_kh: 'DEMO-KH-1',
       customer_code: null,
+      channel_id: null,
+      channel_tu_dong: null,
     },
   ]
 }
@@ -44,13 +48,18 @@ export default async function KhachHangPage({
   searchParams: Promise<Record<string, string | undefined>>
 }) {
   const sp = await searchParams
-  const { q = '', trang: trangRaw, cot, chieu, thieu_sdt, kenh_tu_dong } = sp
+  const { q = '', trang: trangRaw, cot, chieu, thieu_sdt, kenh_tu_dong, can_don, nghi_trung } = sp
   const loc = Object.fromEntries(TRUONG_KHACH.map((x) => [x.id, sp[x.id]]))
   const trang = Math.max(1, Number(trangRaw) || 1)
+  // Tab "Nghi trùng": mỗi cặp một dòng = hồ sơ sẽ bị gộp; cột "Trùng với" + nút "So sánh" đọc cặp từ đây.
+  const capTrung = nghi_trung === '1' ? await khachNghiTrungTheoGop() : undefined
   // Không đếm cho tab (khuôn F — bộ đếm duy nhất là phân trang dưới bảng, `tong` của listKhachHang).
   const [{ rows, tong, soTrang, sapXep }, quyen, exportDuyet, tabRieng, kenh, tuyChon] =
     await Promise.all([
-      listKhachHang(q, { trang, cot, chieu, thieuSdt: thieu_sdt === '1', kenhTuDong: kenh_tu_dong === '1', loc }),
+      listKhachHang(q, {
+        trang, cot, chieu, loc, thieuSdt: thieu_sdt === '1', kenhTuDong: kenh_tu_dong === '1', canDon: can_don === '1',
+        chiId: capTrung && Object.keys(capTrung),
+      }),
       hoiQuyen({
         hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
         xoaHangLoat: ['cs.khach.xoa_hang_loat', 'ADMIN'],
@@ -70,12 +79,12 @@ export default async function KhachHangPage({
             khoaTrang={rows.map((c) => c.id)}
             tong={tong}
             bat={quyen.hangLoat}
-            thamSo={{ q, cot, chieu, thieu_sdt, kenh_tu_dong, ...loc }}
+            thamSo={{ q, cot, chieu, thieu_sdt, kenh_tu_dong, can_don, nghi_trung, ...loc }}
             layTatCaKhoa={khoaTatCaKhachHang}
           >
             <Suspense>
               <BangKhach
-                rows={process.env.NODE_ENV !== 'production' && trang === 1 && !q ? [...khachAo(), ...rows] : rows}
+                rows={process.env.NODE_ENV !== 'production' && trang === 1 && !q && !sp.view ? [...khachAo(), ...rows] : rows}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
@@ -84,7 +93,16 @@ export default async function KhachHangPage({
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 tuyChonLoc={tuyChon}
-                taoKhach={<TaoKhachButton kenh={kenh} />}
+                kenh={kenh}
+                capTrung={capTrung}
+                taoKhach={
+                  nghi_trung === '1' ? (
+                    <>
+                      <Button asChild variant="secondary"><Link href="/khach/gop?chon=1">Gộp thủ công</Link></Button>
+                      <TaoKhachButton kenh={kenh} />
+                    </>
+                  ) : <TaoKhachButton kenh={kenh} />
+                }
                 xuatExcel={<ExportKhachButton q={q} daDuyet={exportDuyet} />}
                 thanhDaChon={
                   <ThanhDaChon nhan="khách">

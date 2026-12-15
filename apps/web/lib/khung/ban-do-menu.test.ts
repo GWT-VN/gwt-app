@@ -40,7 +40,7 @@ test('mục đang ở: trùng hẳn > tiền tố dài nhất > bảng CHA; "/wo
   expect(mucCuaDuong('/work/team', menu('viec'))?.href).toBe('/work/team')
   expect(mucCuaDuong('/work', menu('viec'))?.href).toBe('/work')
   expect(mucCuaDuong('/kho/ma/ABC', menu('kho'))?.href).toBe('/kho')
-  expect(mucCuaDuong('/khach/gop/12', menu('cskh'))?.href).toBe('/khach/gop')
+  expect(mucCuaDuong('/khach/gop', menu('cskh'))?.href).toBe('/khach-hang')
   expect(mucCuaDuong('/khach/123', menu('cskh'))?.href).toBe('/khach-hang')
   expect(mucCuaDuong('/may/SN-1', menu('cskh'))?.href).toBe('/')
   expect(mucCuaDuong('/ticket/TK-1', menu('cskh'))?.href).toBe('/ticket')

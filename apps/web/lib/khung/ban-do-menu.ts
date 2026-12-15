@@ -57,10 +57,8 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
           m('Tổng quan', '/tong-quan'),
           m('Ticket', '/ticket'),
           ...nhom('khach', 'Khách hàng', [
+            // Khách cần dọn · Gộp khách trùng · Soát kênh khách = tab của bảng Khách hàng (CEO 15/12).
             m('Khách hàng', '/khach-hang'),
-            m('Khách cần dọn', '/khach'),
-            m('Gộp khách trùng', '/khach/gop'),
-            m('Soát kênh khách', '/khach/kenh'),
             m('Kênh / đối tác', '/kenh'),
           ]),
           ...nhom('may', 'Máy & bảo hành', [
@@ -134,11 +132,10 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
   ]
 }
 
-// Trang chi tiết → mục cha nào sáng (khi không có mục nào là tiền tố). '/khach/gop' TRƯỚC '/khach/': find() lấy cái khớp đầu.
+// Trang chi tiết → mục cha nào sáng (khi không có mục nào là tiền tố). Khớp theo thứ tự: find() lấy cái đầu.
 const CHA: ReadonlyArray<readonly [string, string]> = [
   ['/may/', '/'],
   ['/ticket/', '/ticket'],
-  ['/khach/gop', '/khach/gop'],
   ['/khach/moi', '/khach-hang'],
   ['/khach/', '/khach-hang'],
 ]

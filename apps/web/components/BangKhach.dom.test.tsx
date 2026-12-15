@@ -25,7 +25,7 @@ const khach: Parameters<typeof BangKhach>[0]['rows'][number] = {
   primary_phone: null, address: null, province: null, source: null, notes: null, machines: 2,
 }
 
-function mo(rows = [khach], choChon = true, tabRieng: TabView[] = []) {
+function mo(rows = [khach], choChon = true, tabRieng: TabView[] = [], them: Partial<Parameters<typeof BangKhach>[0]> = {}) {
   render(
     <DsRoot>
       <CauHinhBangDs>
@@ -36,6 +36,7 @@ function mo(rows = [khach], choChon = true, tabRieng: TabView[] = []) {
             tong={rows.length} trang={1} soTrang={1}
             sapXep={{ cot: 'full_name', tang: true, macDinh: true }}
             taoKhach={<button>Tạo khách</button>} xuatExcel={<button>Xuất Excel</button>}
+            {...them}
           />
         </KhungChon>
       </CauHinhBangDs>
@@ -75,7 +76,8 @@ test('tab cố định = bộ lọc chọn sẵn; không số đếm trên tab, 
   const user = userEvent.setup()
   mo()
   expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Tất cả')
-  expect(screen.getByRole('tab', { name: 'Cần xin SĐT' }).textContent).not.toMatch(/\d/)
+  expect(screen.getByRole('tab', { name: 'Cần dọn' }).textContent).not.toMatch(/\d/)
+  expect(screen.getByRole('tab', { name: 'Nghi trùng' })).toBeTruthy()
   expect(screen.getByText(/trên 1 khách/)).toBeTruthy()
   // Không còn hàng chip "Điều kiện đang áp dụng" dưới thanh công cụ.
   expect(screen.queryByRole('region', { name: 'Điều kiện đang áp dụng' })).toBeNull()
@@ -134,4 +136,20 @@ test('chuột phải dòng khách → menu Mở chi tiết / Xem nhanh / Sao ch�
   expect(screen.getByRole('menuitem', { name: 'Sao chép đường dẫn' })).toBeTruthy()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mở chi tiết' }))
   expect(push).toHaveBeenLastCalledWith('/khach/demo')
+})
+
+test('tab Nghi trùng (CEO 15/12): tự bật cột "Trùng với" + nút "So sánh" tới trang so sánh của cặp', () => {
+  sp.v = 'view=nghi-trung&nghi_trung=1'
+  try {
+    const giu = { id: 'giu-1', full_name: 'Hà Anh', primary_phone: null, province: null, customer_code: null, so_may: 1, so_ticket: 1, so_plan: 0 }
+    const cap = { giu, gop: { ...giu, id: 'demo', full_name: 'Khách mẫu' }, do_chac: 'cao' as const, ly_do: ['trùng tên'] }
+    mo([khach], true, [], { capTrung: { demo: cap } })
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Nghi trùng')
+    const table = screen.getByRole('table', { name: 'Khách hàng' })
+    expect(within(table).getByRole('columnheader', { name: /Trùng với/ })).toBeTruthy()
+    expect(within(table).getByRole('link', { name: 'Hà Anh' }).getAttribute('href')).toBe('/khach/giu-1')
+    expect(within(table).getByRole('link', { name: 'So sánh' }).getAttribute('href')).toBe('/khach/gop?giu=giu-1&gop=demo')
+  } finally {
+    sp.v = 'q=an&thieu_sdt=1&trang=2'
+  }
 })

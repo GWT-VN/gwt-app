@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { URL_TAB_KHACH } from '@/app/khach-hang/truong-khach'
 import { redirect } from 'next/navigation'
 import { coTheVaoCS, laChiKyThuatVien } from '@/lib/nen-tang/gac-cong'
 import { requireStaff } from '@/lib/nen-tang/phien'
@@ -23,7 +24,7 @@ const O: { khoa: keyof SoLieuTongQuan; nhan: string; href: string }[] = [
   { khoa: 'bhChoDuyet', nhan: 'BH chờ duyệt', href: '/dang-ky-bh' },
   { khoa: 'ticketMo', nhan: 'Ticket đang mở', href: '/ticket?state=Open' },
   { khoa: 'baoTriCanLam', nhan: 'Bảo trì cần làm', href: '/bao-tri' },
-  { khoa: 'canDon', nhan: 'Data cần dọn', href: '/khach' },
+  { khoa: 'canDon', nhan: 'Data cần dọn', href: URL_TAB_KHACH.canDon },
 ]
 
 export default async function TongQuanPage() {

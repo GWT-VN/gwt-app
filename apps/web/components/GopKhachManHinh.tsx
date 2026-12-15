@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { danhDauKhongTrung, deXuatGopKhach, khachDayDu } from '@/app/actions'
+import { URL_TAB_KHACH } from '@/app/khach-hang/truong-khach'
 import { ArrowRight, ArrowsLeftRight, GitMerge } from '@phosphor-icons/react/ssr'
 import { TimKhachChiTiet } from '@/components/TimKhachChiTiet'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -162,7 +163,7 @@ export function GopKhachManHinh({
     try {
       const r = await danhDauKhongTrung(giu.id, gop.id)
       if (!r.ok) { setErr(r.error); return }
-      router.push('/khach/gop')
+      router.push(URL_TAB_KHACH.nghiTrung)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {

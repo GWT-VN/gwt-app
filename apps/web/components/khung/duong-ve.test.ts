@@ -65,8 +65,8 @@ test('dấu vết hỏng → null', () => {
 test('noiVe: về nơi vừa đến nếu là danh sách trong menu (CEO 14/12), không thì danh sách cố định', () => {
   const kh = { nhan: 'Khách hàng', href: '/khach-hang' }
   const t = (path: string, url = path) => ({ path, url })
-  // Mở khách từ Khách cần dọn / Máy đã lắp → về đúng đó, giữ ?lọc.
-  expect(noiVe(kh, t('/khach', '/khach?trang=2'), '/khach/a', KHU)).toEqual({ url: '/khach?trang=2', tenDs: 'Khách cần dọn' })
+  // Mở khách từ một tab của bảng khách (Cần dọn…) / Máy đã lắp → về đúng đó, giữ ?lọc + tab.
+  expect(noiVe(kh, t('/khach-hang', '/khach-hang?view=can-don&can_don=1'), '/khach/a', KHU)).toEqual({ url: '/khach-hang?view=can-don&can_don=1', tenDs: 'Khách hàng' })
   expect(noiVe(kh, t('/', '/?bh=con_han_may'), '/khach/a', KHU)).toEqual({ url: '/?bh=con_han_may', tenDs: 'Máy đã lắp' })
   // Ticket mở từ bảng Ticket → về Ticket (bỏ luật 09/12 cố định Khách hàng).
   expect(noiVe(kh, t('/ticket', '/ticket?view=khan'), '/ticket/TK-1', KHU)).toEqual({ url: '/ticket?view=khan', tenDs: 'Ticket' })
@@ -75,13 +75,15 @@ test('noiVe: về nơi vừa đến nếu là danh sách trong menu (CEO 14/12),
   // Không dấu vết / vừa rời một bản ghi (không phải danh sách) → cố định.
   expect(noiVe(kh, null, '/khach/a', KHU)).toEqual({ url: '/khach-hang', tenDs: 'Khách hàng' })
   expect(noiVe(kh, t('/khach/b'), '/may/X1', KHU)).toEqual({ url: '/khach-hang', tenDs: 'Khách hàng' })
-  // Trang đứng trên chính url danh sách (so sánh hồ sơ /khach/gop?giu=…) → luôn về danh sách đó.
-  const gop = { nhan: 'Gộp khách trùng', href: '/khach/gop' }
-  expect(noiVe(gop, t('/khach-hang'), '/khach/gop', KHU)).toEqual({ url: '/khach/gop', tenDs: 'Gộp khách trùng' })
+  // So sánh hồ sơ (/khach/gop?giu=…) mặc định về tab Nghi trùng; mở từ một tab bảng khách thì về đúng tab đó.
+  const gop = { nhan: 'Khách hàng', href: '/khach-hang?view=nghi-trung&nghi_trung=1' }
+  expect(noiVe(gop, t('/khach/b'), '/khach/gop', KHU)).toEqual({ url: gop.href, tenDs: 'Khách hàng' })
+  expect(noiVe(gop, t('/khach-hang', gop.href), '/khach/gop', KHU)).toEqual({ url: gop.href, tenDs: 'Khách hàng' })
 })
 
 test('buocDi: rời một DANH SÁCH cùng cha (/khach/kenh → /khach/<id>) thì danh sách đó thành "trước"', () => {
-  const laDs = (p: string) => capCua(p, KHU)?.muc.href === p
+  // /khach/kenh không còn trong menu (15/12 gom vào bảng khách) — giữ luật cho mọi danh sách cùng cha sau này.
+  const laDs = (p: string) => p === '/khach-hang' || p === '/khach/kenh'
   const cu = { truoc: { path: '/khach-hang', url: '/khach-hang' }, hien: { path: '/khach/kenh', url: '/khach/kenh?nhom=nguoi' } }
   expect(buocDi(cu, { path: '/khach/a', url: '/khach/a' }, laDs).truoc).toEqual({ path: '/khach/kenh', url: '/khach/kenh?nhom=nguoi' })
   // Bản ghi → bản ghi cùng loại vẫn giữ danh sách gốc.
