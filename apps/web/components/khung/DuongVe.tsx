@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ListDashes } from '@phosphor-icons/react/ssr'
 import { Button } from '@/components/ui/button'
@@ -166,9 +166,14 @@ function MucHienTai({ hienTai, tenDs, phang }: { hienTai: ReactNode; tenDs: stri
 }
 
 /** Tên + url mục "‹ Về" — luật ở `noiVe` (về nơi vừa đến nếu là danh sách, CEO 14/12). */
+const khongDoi = () => () => {}
 function useNoiVe(macDinh: { nhan: string; href: string }) {
   const { khu, truoc, path } = useContext(Ctx)
-  return noiVe(macDinh, truoc, path, khu)
+  // Lúc HYDRATE dùng đúng thứ server đã dựng (không vết): khung hydrate trước, GhiDauVet kịp đặt `truoc` trước khi phần trang
+  // (Suspense riêng) hydrate → href lệch server ("tree hydrated but some attributes… didn't match", đo 15/12). Xong hydrate
+  // mới đổi sang nơi vừa đến.
+  const daHydrate = useSyncExternalStore(khongDoi, () => true, () => false)
+  return noiVe(macDinh, daHydrate ? truoc : null, path, khu)
 }
 
 /**
