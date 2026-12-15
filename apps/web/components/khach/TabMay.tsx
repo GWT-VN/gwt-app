@@ -535,6 +535,146 @@ function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
   )
 }
 
+/** Vai trò thiết bị trong Hệ, đọc từ tên sản phẩm: "Thiết bị tiền lọc GE GTEP-50A01-G" → "Tiền lọc". Không khớp → mã. HÀM THUẦN. */
+export const vaiTroThietBi = (ten: string | null, ma: string | null) => {
+  // Bỏ chữ "nước" (lọc nước trung tâm → lọc trung tâm, cách gọi của báo giá) cho vừa cột.
+  const v = ten?.match(/^Thiết bị\s+(.+?)\s+GE\b/i)?.[1]?.replace(/\s+nước\b/i, '')
+  return v ? v[0].toUpperCase() + v.slice(1) : (ma ?? 'Thiết bị')
+}
+export type ThietBiHe = { serial: string; internal_code: string | null; product_name: string | null }
+/** Thứ tự theo DÒNG NƯỚC qua hệ: tiền lọc (GTEP) → lọc trung tâm (GTEF) → làm mềm (GTEC); mã khác xếp cuối. */
+const thuTuHe = (c: ThietBiHe) => (['GTEP', 'GTEF', 'GTEC'].indexOf((c.internal_code ?? '').slice(0, 4)) + 4) % 4
+
+/**
+ * Bảng THIẾT BỊ TRONG HỆ ở thẻ hệ lọc tổng (bố cục A, CEO 15/12 "WH30A gồm 3 sản phẩm"): mỗi lõi một dòng, đứng theo thiết bị
+ * của nó — vai trò (bấm → trang thiết bị) · lần thay · hạn thay · trạng thái · nút Đã thay (ghi đúng serial thiết bị).
+ */
+export function BangThietBiHe({ con, loi, thayLoi = false }: { con: ThietBiHe[]; loi: LoiCD[] | null; thayLoi?: boolean }) {
+  const tl = useThayLoi(con[0]?.serial ?? '', thayLoi)
+  const dong = [...con].sort((a, b) => thuTuHe(a) - thuTuHe(b)).flatMap((c): { c: ThietBiHe; l: LoiCD | null }[] => {
+    const cua = (loi ?? []).filter((l) => l.serial === c.serial)
+    return cua.length ? cua.map((l) => ({ c, l })) : [{ c, l: null }]
+  })
+  return (
+    // @container: thẻ hẹp (≤ 420, điện thoại) → ẩn cột Hạn thay + Trạng thái, hạn (tô màu) xuống dòng 2 dưới tên thiết bị.
+    <div data-module="thiet-bi-he" className="@container col-span-2 border-none border-current">
+      <BangCon nhan="Thiết bị trong hệ">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Thiết bị</TableHead>
+            <TableHead className={AN_RAT_HEP}>Hạn thay</TableHead>
+            <TableHead className={AN_RAT_HEP}>Trạng thái</TableHead>
+            {thayLoi && (
+              <TableHead className="w-0">
+                <span className="sr-only">Thao tác</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {dong.map(({ c, l }) => (
+            <TableRow key={`${c.serial}-${l?.filter_code ?? ''}`} data-thiet-bi={c.serial}>
+              <TableCell className="max-w-0 @max-[420px]:h-auto @max-[420px]:py-2">
+                <Link
+                  href={`/may/${encodeURIComponent(c.serial)}`}
+                  prefetch={false}
+                  title={`${c.internal_code ?? ''} · ${c.serial}${l ? ` · ${l.filter_name ?? l.filter_code}` : ''}${l?.lan_thay_gan_nhat ? ` · thay ${hienNgay(l.lan_thay_gan_nhat)}` : ''}`}
+                  className="block truncate hover:underline"
+                >
+                  {vaiTroThietBi(c.product_name, c.internal_code)}
+                </Link>
+                {l && (
+                  <span className={cn('hidden truncate text-[12px] leading-[18px] tabular-nums @max-[420px]:block', MAU_CHU_HAN[l.tinh_trang] ?? 'text-muted-foreground')}>
+                    {hienNgay(l.han_som)} · {thoiGianToiHan(l.han_som)}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className={cn('tabular-nums', AN_RAT_HEP)}>{l ? hienNgay(l.han_som) : <span className={propsEmpty}>Chưa có lịch</span>}</TableCell>
+              <TableCell className={AN_RAT_HEP}>{l && <Vien><BadgeLoi tt={l.tinh_trang} /></Vien>}</TableCell>
+              {thayLoi && <TableCell>{l && <Vien phai>{tl.menu(l)}</Vien>}</TableCell>}
+            </TableRow>
+          ))}
+        </TableBody>
+      </BangCon>
+      {thayLoi && tl.hop}
+    </div>
+  )
+}
+
+const MAU_CHU_HAN: Record<string, string> = { 'QUÁ HẠN': 'text-(--color-text-danger)', [SAP]: 'text-(--color-text-warning)' }
+/** Tình trạng theo hạn — cùng ngưỡng `v_core_forecast` (quá hạn · ≤ 30 ngày · còn hạn). HÀM THUẦN. */
+const ttTheoHan = (han: string, homNay = new Date()) => {
+  const d = differenceInCalendarDays(parseISO(han), homNay)
+  return d < 0 ? 'QUÁ HẠN' : d <= 30 ? SAP : 'còn hạn'
+}
+
+/** Việc sắp tới của hệ lọc tổng: lượt bảo trì kế tiếp + hạn thay từng lõi, sớm trước, tối đa `n`. HÀM THUẦN. */
+export function viecSapToi(loi: LoiCD[], baoTri: BaoTriHoSo[], n = 3, homNay = new Date()) {
+  const bt = baoTri.filter((v) => !v.xong && v.ngay).sort((a, b) => a.ngay!.localeCompare(b.ngay!))[0]
+  const ds = [
+    ...(bt ? [{ khoa: `bt-${bt.id}`, viec: `Bảo trì lần ${bt.lan ?? '?'}`, ngay: bt.ngay!, tt: ttTheoHan(bt.ngay!, homNay) }] : []),
+    ...loi
+      .filter((l) => l.han_som)
+      .map((l) => ({ khoa: `loi-${l.serial}-${l.filter_code}`, viec: `Thay ${vaiTroThietBi(l.product_name, l.internal_code).toLowerCase()}`, ngay: l.han_som!, tt: l.tinh_trang })),
+  ]
+  return ds.sort((a, b) => a.ngay.localeCompare(b.ngay)).slice(0, n)
+}
+
+/**
+ * Cột phải của HỆ LỌC TỔNG (bố cục A, CEO 15/12): thẻ "Sắp tới" (việc gần nhất, thay cho mỗi lõi một thẻ) + thẻ Bảo trì GẬP
+ * (đầu thẻ = số lượt đã làm, bấm mới mở danh sách lượt). Bảo trì định kỳ KHÔNG phải ticket (CEO 15/12) → thẻ riêng.
+ */
+export function CotHeLocTong({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[] }) {
+  const sapToi = viecSapToi(loi ?? [], baoTri)
+  const daLam = baoTri.filter((v) => v.xong).length
+  return (
+    <div data-module="he-loc-tong" className="flex min-w-0 flex-col gap-3 border-none border-current">
+      <TheGap coDinh tieuDe="Sắp tới">
+        {sapToi.length ? (
+          <BangCon nhan={`Việc sắp tới của ${tenMay(m)}`}>
+            <TableBody>
+              {sapToi.map((v) => (
+                <TableRow key={v.khoa}>
+                  {/* Cột phải chỉ ~235px: viên trạng thái ăn mất chữ việc → việc + ngày XẾP HAI DÒNG, dòng ngày tô màu
+                      theo tình trạng (quá hạn đỏ · ≤ 30 ngày vàng · còn hạn mờ) thay cho viên. */}
+                  <TableCell className="h-auto max-w-0 py-2" data-tt={v.tt}>
+                    <span className="block truncate" title={v.viec}>
+                      {v.viec}
+                    </span>
+                    <span className={cn('block truncate text-[12px] leading-[18px] tabular-nums', MAU_CHU_HAN[v.tt] ?? 'text-muted-foreground')}>
+                      {hienNgay(v.ngay, 'ngan')} · {thoiGianToiHan(v.ngay)}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </BangCon>
+        ) : (
+          <p className={TRONG}>{loi === null ? 'Chưa đọc được lịch lõi' : 'Chưa có việc sắp tới'}</p>
+        )}
+      </TheGap>
+      <TheGap
+        moSan={false}
+        tieuDe={
+          <>
+            <span>Bảo trì</span>
+            {baoTri.length > 0 && (
+              <span className="font-normal tabular-nums text-muted-foreground">
+                · {daLam}/{baoTri.length} đã làm
+              </span>
+            )}
+          </>
+        }
+      >
+        {/* @container: cột phải hẹp (< 560) → AN_HEP ẩn cột Bộ máy (cả hệ chỉ một bộ), Trạng thái khỏi bị đẩy ra ngoài. */}
+        <div className="@container border-none border-current">
+          {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${tenMay(m)}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
+        </div>
+      </TheGap>
+    </div>
+  )
+}
+
 /** Cột phải tab "Máy & ticket" của hồ sơ khách: một thẻ mỗi lõi (+ thẻ Bảo trì nếu hệ lọc tổng). */
 export function CotLoiMay({ m, loi, baoTri, thayLoi = false }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[]; thayLoi?: boolean }) {
   const tl = useThayLoi(m.serial, thayLoi)

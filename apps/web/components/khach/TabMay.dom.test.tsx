@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { fireEvent, render, within } from '@testing-library/react'
+import { fireEvent, render, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
 import { DsRoot } from '@/components/ui/ds-root'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { LoiCD } from './chan-dung'
 import type { BaoTriHoSo, MayHoSo } from './HoSoKhach'
-import { baoTriCuaMay, sapLoi, TabMay, thoiGianToiHan } from './TabMay'
+import { BangThietBiHe, baoTriCuaMay, sapLoi, TabMay, thoiGianToiHan, vaiTroThietBi, viecSapToi } from './TabMay'
 
-const { replace, sp } = vi.hoisted(() => ({ replace: vi.fn(), sp: { v: 'tab=may' } }))
+const { replace, sp, logReplacement } = vi.hoisted(() => ({
+  replace: vi.fn(),
+  sp: { v: 'tab=may' },
+  logReplacement: vi.fn<(v: { serial: string; filter_code: string; replaced_at: string }) => Promise<{ ok: true }>>(async () => ({ ok: true })),
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace, refresh: vi.fn() }),
   usePathname: () => '/khach/K1',
@@ -16,7 +20,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/app/ticket/_danh-sach/luu-ticket', () => ({ luuTicket: vi.fn(), luuTrangThai: vi.fn() }))
 vi.mock('@/components/ticket/HopDongTicket', () => ({ useHopDong: () => ({ moHop: vi.fn(), hop: null }) }))
-vi.mock('@/app/actions', () => ({}))
+vi.mock('@/app/actions', () => ({ logReplacement }))
 
 const MAY: MayHoSo[] = [
   { serial: 'S1', product_name: 'Máy lọc nước GE CTS20', internal_code: 'GPUN-CTS20', warranty_activated: true, warranty_full_end: '2099-01-01', install_date: '2025-01-10', install_address: 'Số 1 Hàng Bông' },
@@ -166,4 +170,50 @@ test('thoiGianToiHan: ≤30 ngày đếm ngày, xa hơn đếm tháng, quá hạ
   expect(thoiGianToiHan('2027-03-31', nay)).toBe('còn 4 tháng')
   expect(thoiGianToiHan('2026-11-26', nay)).toBe('quá 12 ngày')
   expect(thoiGianToiHan(null, nay)).toBeNull()
+})
+
+// ── Hệ lọc tổng (bố cục A, CEO 15/12) ────────────────────────────────────────────────────────────────────────────────
+const HE = [
+  { serial: 'C1', internal_code: 'GTEC-30A01-G', product_name: 'Thiết bị làm mềm nước trung tâm GE GTEC-30A01-G' },
+  { serial: 'P1', internal_code: 'GTEP-50A01-G', product_name: 'Thiết bị tiền lọc GE GTEP-50A01-G' },
+  { serial: 'F1', internal_code: 'GTEF-30A01-G', product_name: 'Thiết bị lọc nước trung tâm GE GTEF-30A01-G' },
+]
+const LOI_HE = HE.map((c, i) =>
+  loi({ serial: c.serial, product_name: c.product_name, internal_code: c.internal_code, filter_code: `${c.internal_code}-LOI`, han_som: ['2031-07-09', '2025-07-09', '2029-07-09'][i], tinh_trang: i === 1 ? 'QUÁ HẠN' : 'còn hạn' }),
+)
+
+test('vaiTroThietBi: đọc vai trò từ tên sản phẩm, bỏ chữ "nước"; không khớp → mã', () => {
+  expect(HE.map((c) => vaiTroThietBi(c.product_name, c.internal_code))).toEqual(['Làm mềm trung tâm', 'Tiền lọc', 'Lọc trung tâm'])
+  expect(vaiTroThietBi('Máy lọc nước GE CTS20', 'GPUN-CTS20')).toBe('GPUN-CTS20')
+  expect(vaiTroThietBi(null, null)).toBe('Thiết bị')
+})
+
+test('viecSapToi: lượt bảo trì CHƯA làm sớm nhất + hạn từng lõi, sớm trước, tối đa 3; bảo trì quá hạn tô đúng', () => {
+  const bt: BaoTriHoSo[] = [
+    { id: 'b1', lan: 1, ngay: '2026-01-01', xong: '2026-01-02', boMay: 'WH30A' },
+    { id: 'b3', lan: 3, ngay: '2027-03-01', xong: null, boMay: 'WH30A' },
+    { id: 'b2', lan: 2, ngay: '2026-10-01', xong: null, boMay: 'WH30A' },
+  ]
+  const ds = viecSapToi(LOI_HE, bt, 3, new Date('2026-12-15'))
+  expect(ds.map((v) => [v.viec, v.ngay, v.tt])).toEqual([
+    ['Thay tiền lọc', '2025-07-09', 'QUÁ HẠN'],
+    ['Bảo trì lần 2', '2026-10-01', 'QUÁ HẠN'],
+    ['Thay lọc trung tâm', '2029-07-09', 'còn hạn'],
+  ])
+})
+
+test('bảng thiết bị trong hệ: theo dòng nước (tiền lọc → lọc → làm mềm); "Đã thay" ghi ĐÚNG serial thiết bị, không phải serial hệ', async () => {
+  logReplacement.mockClear()
+  const { container, getByRole, getAllByRole } = render(
+    <DsRoot>
+      <BangThietBiHe con={HE} loi={LOI_HE} thayLoi />
+    </DsRoot>,
+  )
+  const dong = [...container.querySelectorAll('[data-module="thiet-bi-he"] tbody tr')] as HTMLElement[]
+  expect(dong.map((d) => d.dataset.thietBi)).toEqual(['P1', 'F1', 'C1'])
+  expect(within(dong[0]).getByRole('link').getAttribute('href')).toBe('/may/P1')
+  fireEvent.click(getAllByRole('button', { name: /Đã thay lõi/ })[0])
+  fireEvent.click(getByRole('button', { name: 'Ghi thay lõi' }))
+  await waitFor(() => expect(logReplacement).toHaveBeenCalledTimes(1))
+  expect(logReplacement.mock.calls[0][0]).toMatchObject({ serial: 'P1', filter_code: 'GTEP-50A01-G-LOI' })
 })

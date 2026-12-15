@@ -352,17 +352,18 @@ function HopQuanLy({ may, goi, quyen, dong }: { may: MayHoSo; goi: string; quyen
  */
 export function useThayLoi(serial: string, cho: boolean) {
   const router = useRouter()
-  const [loi, setLoi] = useState<{ ma: string; ten: string } | null>(null)
+  // `serial` của lõi (LoiCD.serial) thắng serial máy: lõi thiết bị trong Hệ thuộc serial con, không phải serial hệ.
+  const [loi, setLoi] = useState<{ ma: string; ten: string; serial: string } | null>(null)
   const [ngay, setNgay] = useState<string | null>(null)
   const [err, setErr] = useState<ReactNode>(null)
-  const ghi = async (ma: string, ten: string, n: string) => {
-    const r = await logReplacement({ serial, filter_code: ma, replaced_at: n })
+  const ghi = async (s: string, ma: string, ten: string, n: string) => {
+    const r = await logReplacement({ serial: s, filter_code: ma, replaced_at: n })
     if (!r.ok) throw new Error(r.error)
     thongBao.xong(`Đã ghi thay ${ten} ngày ${hienNgay(n)}`)
     router.refresh()
     lamMoiHoSo()
   }
-  const menu = (l: { filter_code: string; filter_name: string | null }) => {
+  const menu = (l: { filter_code: string; filter_name: string | null; serial?: string }) => {
     if (!cho) return null
     const ten = maLoiNgan(l)
     return (
@@ -376,7 +377,7 @@ export function useThayLoi(serial: string, cho: boolean) {
         onClick={() => {
           setErr(null)
           setNgay(homNay())
-          setLoi({ ma: l.filter_code, ten })
+          setLoi({ ma: l.filter_code, ten, serial: l.serial ?? serial })
         }}
       >
         <ArrowsClockwise aria-hidden="true" />
@@ -394,7 +395,7 @@ export function useThayLoi(serial: string, cho: boolean) {
       khoaXacNhan={!ngay}
       loi={err}
       onXacNhan={() =>
-        ghi(loi!.ma, loi!.ten, ngay!).catch((e: Error) => {
+        ghi(loi!.serial, loi!.ma, loi!.ten, ngay!).catch((e: Error) => {
           setErr(e.message)
           throw e
         })
@@ -417,7 +418,7 @@ const NHAN_TT_MAY: Record<string, string> = { active: 'Đang dùng', moved: 'Đ�
  * Ngày lắp/BH", hiện hết, không gập). Trạng thái máy là chip sửa được (`useThaoTacMay`) nên không lặp ở đây. Ngày lắp chỉ là
  * ước lượng → câu cảnh báo luôn hiện (CS đọc hạn BH rồi báo chắc nịch cho khách là sai). `duoi` = hàng chip thao tác.
  */
-export function ThuocTinhMay({ may, duoi }: { may: MayHoSo; duoi?: ReactNode }) {
+export function ThuocTinhMay({ may, duoi, thietBi }: { may: MayHoSo; duoi?: ReactNode; thietBi?: ReactNode }) {
   const [thayThe, setThayThe] = useState<string | null>(null)
   useEffect(() => {
     void lichSuSerial(may.serial)
@@ -443,7 +444,7 @@ export function ThuocTinhMay({ may, duoi }: { may: MayHoSo; duoi?: ReactNode }) 
         </PropertyList>
       ))}
       {/* Hệ (bundle — GLOSSARY.md): thiết bị trong hệ trên MỘT dòng cả bề ngang thẻ, bấm mã → trang thiết bị (CEO 15/12 "WH30A gồm 3 sản phẩm"). */}
-      {!!may.con?.length && (
+      {thietBi ?? (!!may.con?.length && (
         <PropertyList layout="stack" className="col-span-2">
           <PropertyRow nhan="Thiết bị trong hệ">
             <span className="flex flex-wrap gap-x-3 border-none border-current">
@@ -455,7 +456,7 @@ export function ThuocTinhMay({ may, duoi }: { may: MayHoSo; duoi?: ReactNode }) 
             </span>
           </PropertyRow>
         </PropertyList>
-      )}
+      ))}
       {doChac && doChac !== 'chinh_xac' && (
         <p className="col-span-2 text-[13px] leading-5 text-(--color-text-warning)">{NHAN_DO_CHAC[doChac]} — ngày lắp chỉ là ước lượng</p>
       )}

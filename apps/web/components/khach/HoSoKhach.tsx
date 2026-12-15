@@ -28,7 +28,7 @@ import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
-import { BH, baoTriCuaMay, ChoSerial, CotLoiMay, loaiBh, sapLoi } from './TabMay'
+import { BangThietBiHe, BH, baoTriCuaMay, ChoSerial, CotHeLocTong, CotLoiMay, laHeLocTong, loaiBh, sapLoi } from './TabMay'
 import { ThuocTinhMay, useThaoTacMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
@@ -179,7 +179,7 @@ export type MayHoSo = {
   /** Thiết bị trong Hệ (bundle, WH15A/WH30A — GLOSSARY.md) trỏ về serial hệ — `v_installed_base.parent_serial`. */
   parent_serial?: string | null
   /** Thiết bị trong hệ (chỉ máy là Hệ) — tab "Máy & ticket" gắn vào để thẻ hệ liệt kê. */
-  con?: { serial: string; internal_code: string | null }[]
+  con?: { serial: string; internal_code: string | null; product_name: string | null }[]
 }
 export type BaoTriHoSo = { id: string; lan: number | null; ngay: string | null; xong: string | null; boMay: string | null }
 export type LienHeHoSo = { id: string; sdt: string | null; ten: string | null; vaiTro: string | null; chinh: boolean; zalo?: boolean; ghiChu?: string | null }
@@ -616,7 +616,8 @@ export function MayVaTicket({
       const them = con.flatMap((c) => c.tickets).filter((t) => !da.has(t.ticket_code) && !!da.add(t.ticket_code))
       return { ...n, tickets: [...n.tickets, ...them], loi: [...n.loi, ...con.flatMap((c) => c.loi)] }
     })
-  const conCua = (s: string) => may.filter((m) => boCua(m.serial) === s).map((m) => ({ serial: m.serial, internal_code: m.internal_code }))
+  const conCua = (s: string) =>
+    may.filter((m) => boCua(m.serial) === s).map((m) => ({ serial: m.serial, internal_code: m.internal_code, product_name: m.product_name }))
   const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
   // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
   const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
@@ -634,16 +635,28 @@ export function MayVaTicket({
     const con = m0 ? conCua(m0.serial) : []
     const m = m0 && con.length ? { ...m0, con } : m0
     const serialsLoi = new Set([m?.serial, ...con.map((c) => c.serial)])
+    const loiMay = loi === null ? null : sapLoi(loi).filter((l) => serialsLoi.has(l.serial))
+    // Hệ lọc tổng có thiết bị con → bố cục A (CEO 15/12): bảng thiết bị trong thẻ hệ + cột phải "Sắp tới" · Bảo trì gập.
+    const he = !!m && con.length > 0 && laHeLocTong(m)
     return (
       <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
-          <TheMay n={n} may={m} ticketMo={ticketMo} moTicket={moTicket} sua={sua} thao={quyenMay && { khachId, quyen: quyenMay }} />
+          <TheMay
+            n={n}
+            may={m}
+            ticketMo={ticketMo}
+            moTicket={moTicket}
+            sua={sua}
+            thao={quyenMay && { khachId, quyen: quyenMay }}
+            thietBi={he ? <BangThietBiHe con={con} loi={loiMay} thayLoi={!!quyenMay?.thayLoi} /> : undefined}
+          />
         </div>
-        {m && (
+        {m && he && <CotHeLocTong m={m} loi={loiMay} baoTri={baoTriCuaMay(baoTri, m, may.length)} />}
+        {m && !he && (
           // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
           <CotLoiMay
             m={m}
-            loi={loi === null ? null : sapLoi(loi).filter((l) => serialsLoi.has(l.serial))}
+            loi={loiMay}
             baoTri={baoTriCuaMay(baoTri, m, may.length)}
             thayLoi={!!quyenMay?.thayLoi}
           />
@@ -697,6 +710,7 @@ function TheMay({
   moTicket,
   sua,
   thao,
+  thietBi,
 }: {
   n: NhomMay<Ticket>
   may: MayHoSo | undefined
@@ -706,13 +720,15 @@ function TheMay({
   sua?: SuaTicketKhach | null
   /** Thao tác máy (menu ⋯) + thuộc tính phụ — chỉ trang khách (CEO 08/12 gom trang máy cũ); null = thẻ chỉ đọc. */
   thao?: { khachId: string; quyen: QuyenMay } | null
+  /** Bảng thiết bị trong hệ (hệ lọc tổng — `BangThietBiHe`), thay dòng mã thiết bị của thẻ. */
+  thietBi?: ReactNode
 }) {
   return (
     <>
       {may && thao ? (
-        <TheMayThaoTac n={n} may={may} khachId={thao.khachId} quyen={thao.quyen} />
+        <TheMayThaoTac n={n} may={may} khachId={thao.khachId} quyen={thao.quyen} thietBi={thietBi} />
       ) : (
-        <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} />
+        <TheThongTinMay data-module="may-ticket" data-may={n.serial ?? ''} ten={n.ten} serial={n.serial} may={may} soTicket={n.tickets.length} phu={thietBi} />
       )}
       {n.tickets.length > 0 && (
         // Thẻ ticket xếp NGAY DƯỚI thẻ máy, cùng mép trái phải → bo bằng thẻ máy (radius-xl 12; CEO 08/12 "check radius").
@@ -727,7 +743,7 @@ function TheMay({
 }
 
 /** Thẻ máy của trang khách: lưới thuộc tính đủ + hàng chip thao tác + ⋯ (huỷ máy) — `useThaoTacMay` giữ hộp thoại. */
-function TheMayThaoTac({ n, may, khachId, quyen }: { n: NhomMay<Ticket>; may: MayHoSo; khachId: string; quyen: QuyenMay }) {
+function TheMayThaoTac({ n, may, khachId, quyen, thietBi }: { n: NhomMay<Ticket>; may: MayHoSo; khachId: string; quyen: QuyenMay; thietBi?: ReactNode }) {
   const t = useThaoTacMay(may, khachId, quyen)
   return (
     <>
@@ -739,7 +755,7 @@ function TheMayThaoTac({ n, may, khachId, quyen }: { n: NhomMay<Ticket>; may: Ma
         may={may}
         soTicket={n.tickets.length}
         thaoTac={t.menu}
-        phu={<ThuocTinhMay may={may} duoi={t.chips} />}
+        phu={<ThuocTinhMay may={may} duoi={t.chips} thietBi={thietBi} />}
       />
       {t.hop}
     </>
