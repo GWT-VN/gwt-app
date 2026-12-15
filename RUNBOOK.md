@@ -119,6 +119,12 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
     đủ không lặp đơn đã ở ⏰.
   - ❌ **huỷ / khách xin huỷ** (`CANCELLED`/`IN_CANCEL`, `update_time` trong 24h qua): ai huỷ + lý do; lý do "Failed Delivery"
     ghi "giao thất bại, hàng hoàn về shop". ↩️ **trả hàng** (`TO_RETURN`): lý do lấy từ `returns/get_return_list` (lỗi thì bỏ lý do).
+  - 📭 **lấy hàng không thành công** và ↩️ **giao thất bại / sẽ hoàn**: bản tin hỏi `get_tracking_info` cho đơn `PROCESSED`/
+    `SHIPPED`/`RETRY_SHIP` (tối đa 40 đơn/lượt), khớp chữ mô tả ĐVVC "Lấy hàng không thành công", "sẽ được hoàn trả",
+    "Giao hàng không thành công" (đo 15/12: 30 ngày có 12 lần lấy hụt vì shop hẹn lại, 10 mốc sẽ hoàn). Báo 1 lần mỗi mốc,
+    chỉ mốc trong 24h qua. ĐVVC đổi câu chữ thì sửa regex `LAY_HUT`/`SE_HOAN`/`GIAO_HUT` trong `ban-tin-logic.mjs`.
+  - Bản xem trước `chuan_bi_don`/`chuan_bi_loat` và tin tự chuẩn bị kèm câu nhắc "chỉ xác nhận khi hàng đã đóng gói sẵn" +
+    hạn giao còn bao lâu (`nhacChuanBi` trong `sua.mjs`).
   - 🚚 **dự kiến giao** chỉ ở bản 7h: đơn `SHIPPED`, ngày = lúc lấy + trung vị (lấy → `TO_CONFIRM_RECEIVE`) của ĐVVC đó
     (≥ 3 mẫu, không thì trung vị chung, không mẫu thì 3 ngày). Đo 15/12: Shopee VN trả `edt_from/edt_to` = 0 → phải ước.
 - Đã chạy thật 2026-10-05: token app GWT Sales Tracking lưu OK (key hết hạn 27/01/2027). Đo được: `package_list` của

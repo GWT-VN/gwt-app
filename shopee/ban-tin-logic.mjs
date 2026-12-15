@@ -15,6 +15,12 @@ const RUI_RO_LAY = 24 * 3600e3
 const CHUA_LAY = new Set(['READY_TO_SHIP', 'PROCESSED'])
 const HUY = new Set(['IN_CANCEL', 'CANCELLED'])
 const keyTT = (d) => `${d.order_sn}:${d.order_status}`
+// Mốc hành trình ĐVVC (d._hanhTrinh do bản tin gắn cho đơn đã chuẩn bị / đang giao). Khớp chữ mô tả — đo 15/12 trên 65 đơn.
+export const THEO_DOI_HT = new Set(['PROCESSED', 'SHIPPED', 'RETRY_SHIP'])
+const LAY_HUT = /lấy hàng không thành công/i
+const SE_HOAN = /hoàn trả|chuyển hoàn|hoàn hàng/i
+const GIAO_HUT = /giao hàng không thành công/i
+const keyMoc = (d) => (d._suKien ? `${d.order_sn}:${d._suKien.update_time}` : d.order_sn)
 
 const NHAN = { READY_TO_SHIP: 'Chờ chuẩn bị hàng', PROCESSED: 'Đã xử lý', RETRY_SHIP: 'Giao lại', SHIPPED: 'Đang giao',
   TO_CONFIRM_RECEIVE: 'Chờ khách nhận', IN_CANCEL: 'Khách xin huỷ', CANCELLED: 'Đã huỷ', TO_RETURN: 'Trả hàng',
@@ -44,7 +50,7 @@ export function cheDo(lich, nowMs) {
   const h = vnDate(nowMs).getUTCHours()
   return !lich.includes(h) ? null : GIO_BAN_TIN.includes(h) ? 'day' : 'moi'
 }
-export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {}, layTre: {}, huy: {}, hoan: {} } })
+export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {}, layTre: {}, layHut: {}, huy: {}, hoan: {} } })
 // File trạng thái cũ thiếu khoá mới → bù rỗng.
 const daBaoCua = (tt) => ({ ...trangThaiMoi().daBao, ...(tt?.daBao || {}) })
 
@@ -93,11 +99,21 @@ export function chonMuc(dons, { nowMs, trangThai }) {
   const layTre = dons.filter((d) => CHUA_LAY.has(d.order_status) && !msS(d.pickup_done_time) && msS(d.ship_by_date)
     && msS(d.ship_by_date) - nowMs <= RUI_RO_LAY && !daBao.layTre[keyTT(d)]).sort((a, b) => a.ship_by_date - b.ship_by_date)
   const huy = dons.filter((d) => HUY.has(d.order_status) && msS(d.update_time) > banTruoc && !daBao.huy[keyTT(d)])
-  const hoan = dons.filter((d) => d.order_status === 'TO_RETURN' && !daBao.hoan[d.order_sn])
+  // Mốc mới nhất khớp re, trong cửa sổ xét lại (mất trạng thái / lần đầu chạy không báo lại chuyện cũ).
+  const moc = (d, re) => (d._hanhTrinh || []).filter((e) => re.test(e.description) && msS(e.update_time) > banTruoc)
+    .sort((a, b) => b.update_time - a.update_time)[0]
+  const layHut = dons.filter((d) => d.order_status === 'PROCESSED').map((d) => ({ d, e: moc(d, LAY_HUT) }))
+    .filter(({ d, e }) => e && !daBao.layHut[`${d.order_sn}:${e.update_time}`])
+    .map(({ d, e }) => Object.assign(d, { _suKien: e, _lanHut: (d._hanhTrinh || []).filter((x) => LAY_HUT.test(x.description)).length }))
+  const giaoHut = dons.filter((d) => ['SHIPPED', 'RETRY_SHIP'].includes(d.order_status)).map((d) => {
+    const e = moc(d, SE_HOAN); if (e) return { d, e, kieu: 'se_hoan' }
+    const g = moc(d, GIAO_HUT); return g && { d, e: g, kieu: 'giao_hut' }
+  }).filter((x) => x && !daBao.hoan[`${x.d.order_sn}:${x.e.update_time}`]).map(({ d, e, kieu }) => Object.assign(d, { _suKien: { ...e, kieu } }))
+  const hoan = [...dons.filter((d) => d.order_status === 'TO_RETURN' && !daBao.hoan[d.order_sn]), ...giaoHut]
   const bang = bangGiao(dons)
   const dangGiao = dons.filter((d) => d.order_status === 'SHIPPED').map((d) => Object.assign(d, { _duKien: duKienGiao(d, bang) }))
     .sort((a, b) => (a._duKien?.ms ?? Infinity) - (b._duKien?.ms ?? Infinity))
-  return { quaHan, moi, giaoLai, ket, canTien, layTre, huy, hoan, dangGiao }
+  return { quaHan, moi, giaoLai, ket, canTien, layTre, layHut, huy, hoan, dangGiao }
 }
 
 /** Ghi nhớ đã báo (🆕/🔁/🐢 báo 1 lần; ⏰ KHÔNG ghi nhớ — lặp tới khi giao). */
@@ -111,7 +127,8 @@ export function capNhatDaBao(tt, muc, nowMs) {
     ket: them(cu.ket, muc.ket),
     layTre: them(cu.layTre, muc.layTre || [], keyTT),
     huy: them(cu.huy, muc.huy || [], keyTT),
-    hoan: them(cu.hoan, muc.hoan || []),
+    layHut: them(cu.layHut, muc.layHut || [], keyMoc),
+    hoan: them(cu.hoan, muc.hoan || [], keyMoc),
   } }
 }
 
@@ -142,6 +159,9 @@ function chiTiet(d, nowMs, kieu) {
     if (/fail/i.test(String(d.cancel_reason))) return `Đã huỷ · giao thất bại, hàng hoàn về shop`
     return ['Đã huỷ', BOI[d.cancel_by] && `bởi ${BOI[d.cancel_by]}`, lyDo].filter(Boolean).join(' · ')
   }
+  if (kieu === 'layHut') return `${d.shipping_carrier || 'ĐVVC'} tới lấy không thành công lúc ${gioNgay(msS(d._suKien.update_time))} (lần ${d._lanHut}, shop hẹn lại) · ${conGio(msS(d.ship_by_date), nowMs)} → đóng gói sẵn chờ lấy lại hoặc mang ra bưu cục`
+  if (kieu === 'hoan' && d._suKien?.kieu === 'se_hoan') return `Giao thất bại, ĐVVC sẽ hoàn hàng về shop (${gioNgay(msS(d._suKien.update_time))})`
+  if (kieu === 'hoan' && d._suKien) return `Giao không thành công lúc ${gioNgay(msS(d._suKien.update_time))} — ĐVVC sẽ giao lại`
   if (kieu === 'hoan') return `Khách yêu cầu trả hàng/hoàn tiền${d._lyDoTra ? ` · ${d._lyDoTra}` : ''} → xử lý trên Seller Center`
   if (kieu === 'dangGiao') {
     const dk = d._duKien
@@ -234,10 +254,11 @@ function oThe(d, nowMs) {
 /** Tin để đăng: chuỗi (≤ 2000 ký tự) hoặc { content, embeds:[1 thẻ] }. Không có gì và không cảnh báo → [] (không gửi).
  *  Đơn có số tiền (d._tien: 🆕 + đơn mới mà gấp) vào THẺ; ⏰/🔁/🐢 và 🆕 chưa gắn số vẫn là dòng chữ. */
 export function dinhDang(muc, { nowMs, canhBao = null }) {
-  const MUC = [['quaHan', '⏰ **Sắp / đã quá hạn giao**'], ['layTre', '⚠️ **Rủi ro lấy trễ** (ĐVVC chưa lấy, ≤ 24 giờ tới hạn)'], ['moi', '🆕 **Đơn mới**'],
-    ['huy', '❌ **Huỷ đơn**'], ['hoan', '↩️ **Trả hàng / hoàn tiền**'], ['giaoLai', '🔁 **Giao lại**'], ['ket', '🐢 **Kẹt vận chuyển (> 7 ngày)**'],
+  const MUC = [['quaHan', '⏰ **Sắp / đã quá hạn giao**'], ['layHut', '📭 **ĐVVC lấy hàng không thành công**'], ['layTre', '⚠️ **Rủi ro lấy trễ** (ĐVVC chưa lấy, ≤ 24 giờ tới hạn)'],
+    ['moi', '🆕 **Đơn mới**'], ['huy', '❌ **Huỷ đơn**'], ['hoan', '↩️ **Trả hàng / hoàn hàng**'], ['giaoLai', '🔁 **Giao lại**'], ['ket', '🐢 **Kẹt vận chuyển (> 7 ngày)**'],
     ['dangGiao', '🚚 **Đang giao — dự kiến tới khách**']]
-  const dong = [], oQuaHan = new Set((muc.quaHan || []).map((d) => d.order_sn))
+  // ⚠️ không lặp đơn đã ở ⏰ hoặc 📭 trong cùng tin.
+  const dong = [], oQuaHan = new Set([...(muc.quaHan || []), ...(muc.layHut || [])].map((d) => d.order_sn))
   for (const [k, tieuDe] of MUC) {
     const ds = (muc[k] || []).filter((d) => !(k === 'moi' && d._tien) && !(k === 'layTre' && oQuaHan.has(d.order_sn)))
     if (ds.length) dong.push('', `${tieuDe} (${ds.length})`, ...ds.map((d) => dongDon(d, { nowMs, kieu: k })))

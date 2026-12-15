@@ -330,7 +330,7 @@ test('↩️ trả hàng: đơn TO_RETURN báo 1 lần, kèm lý do nếu có', 
   const d = don('TRA', 'TO_RETURN', { _lyDoTra: 'Hàng lỗi' })
   let tt = rong()
   const m = chonMuc([d], { nowMs: now, trangThai: tt })
-  assert.match(dinhDang({ hoan: m.hoan }, { nowMs: now }).join('\n'), /Trả hàng.*\n.*TRA.*Khách yêu cầu trả hàng\/hoàn tiền · Hàng lỗi/)
+  assert.match(dinhDang({ hoan: m.hoan }, { nowMs: now }).join('\n'), /Trả hàng \/ hoàn hàng.*\n.*TRA.*Khách yêu cầu trả hàng\/hoàn tiền · Hàng lỗi/)
   tt = capNhatDaBao(tt, m, now)
   assert.equal(chonMuc([d], { nowMs: now, trangThai: tt }).hoan.length, 0)
 })
@@ -371,4 +371,38 @@ test('file trạng thái cũ (chưa có layTre/huy/hoan) vẫn chạy', () => {
   const m = chonMuc([don('X', 'CANCELLED', { update_time: s(now - 600e3) })], { nowMs: now, trangThai: cu })
   assert.equal(m.huy.length, 1)
   assert.ok(capNhatDaBao(cu, m, now).daBao.huy['X:CANCELLED'])
+})
+
+// ── Từ hành trình ĐVVC (Dũng 2026-12-15): 📭 lấy hàng không thành công · ↩️ giao thất bại / sẽ hoàn ──
+const mocHT = (ms, description) => ({ update_time: s(ms), description })
+test('📭 lấy không thành công: đơn đã chuẩn bị có mốc mới trong 24h → báo 1 lần mỗi mốc, đếm lần, kèm hạn', () => {
+  const now = vn(2026, 12, 13, 19)
+  const d = don('HUT', 'PROCESSED', { shipping_carrier: 'GHN', ship_by_date: s(vn(2026, 12, 15, 23, 59)), _hanhTrinh: [
+    mocHT(vn(2026, 12, 12, 13, 8), ' Người bán đang chuẩn bị hàng'), mocHT(vn(2026, 12, 13, 18, 31), 'Lấy hàng không thành công người gửi hẹn lại ngày lấy hàng')] })
+  const cu = don('CU', 'PROCESSED', { _hanhTrinh: [mocHT(vn(2026, 12, 11, 9), 'Lấy hàng không thành công người gửi hẹn lại ngày lấy hàng')] })
+  let tt = rong()
+  const m = chonMuc([d, cu], { nowMs: now, trangThai: tt })
+  assert.deepEqual(m.layHut.map((x) => x.order_sn), ['HUT'])
+  const t = dinhDang({ layHut: m.layHut }, { nowMs: now }).join('\n')
+  assert.match(t, /📭 \*\*ĐVVC lấy hàng không thành công\*\* \(1\)/)
+  assert.match(t, /HUT.*GHN tới lấy không thành công lúc 18:31 13\/12 \(lần 1, shop hẹn lại\) · hạn 23:59 15\/12 \(còn 53 giờ\) → đóng gói sẵn chờ lấy lại hoặc mang ra bưu cục/)
+  tt = capNhatDaBao(tt, m, now)
+  assert.equal(chonMuc([d], { nowMs: now + 3600e3, trangThai: tt }).layHut.length, 0)
+  const lan2 = { ...d, _hanhTrinh: [...d._hanhTrinh, mocHT(vn(2026, 12, 14, 17), 'Lấy hàng không thành công người gửi hẹn lại ngày lấy hàng')] }
+  const m2 = chonMuc([lan2], { nowMs: vn(2026, 12, 14, 18), trangThai: tt })
+  assert.match(dinhDang({ layHut: m2.layHut }, { nowMs: vn(2026, 12, 14, 18) }).join('\n'), /lần 2/)
+})
+
+test('↩️ từ hành trình: "sẽ được hoàn trả" → báo sẽ hoàn về shop; "Giao hàng không thành công" → báo giao hụt; 1 lần mỗi mốc', () => {
+  const now = vn(2026, 12, 15, 16)
+  const hoan = don('HOAN', 'SHIPPED', { _hanhTrinh: [mocHT(vn(2026, 12, 15, 10), 'Đơn hàng sẽ được hoàn trả vì giao hàng không thành công')] })
+  const hut = don('HUT', 'SHIPPED', { _hanhTrinh: [mocHT(vn(2026, 12, 15, 13, 20), 'Giao hàng không thành công  ')] })
+  let tt = rong()
+  const m = chonMuc([hoan, hut], { nowMs: now, trangThai: tt })
+  const t = dinhDang({ hoan: m.hoan }, { nowMs: now }).join('\n')
+  assert.match(t, /↩️ \*\*Trả hàng \/ hoàn hàng\*\* \(2\)/)
+  assert.match(t, /HOAN.*Giao thất bại, ĐVVC sẽ hoàn hàng về shop \(10:00 15\/12\)/)
+  assert.match(t, /HUT.*Giao không thành công lúc 13:20 15\/12 — ĐVVC sẽ giao lại/)
+  tt = capNhatDaBao(tt, m, now)
+  assert.equal(chonMuc([hoan, hut], { nowMs: now + 3600e3, trangThai: tt }).hoan.length, 0)
 })

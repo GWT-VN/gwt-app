@@ -115,3 +115,19 @@ test('[2026-12-15] 🚚 lịch dự kiến giao chỉ ở bản 7h; ❌/↩️ c
   const le = await chay(now + 3 * 3600e3, 'moi') // 10h
   assert.doesNotMatch(le, /🚚/); assert.match(le, /❌/); assert.match(le, /↩️/)
 })
+
+test('[2026-12-15] bản tin hỏi hành trình chỉ đơn đã chuẩn bị / đang giao; lỗi 1 đơn không chặn; lấy hụt lên 📭', async () => {
+  const s2 = (ms) => Math.floor(ms / 1000), hoi = []
+  const dons = [
+    { order_sn: 'CB', order_status: 'PROCESSED', ship_by_date: s2(now + 2 * 86400e3), update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+    { order_sn: 'LOI', order_status: 'SHIPPED', pickup_done_time: s2(now - 86400e3), update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+    { order_sn: 'XONG', order_status: 'COMPLETED', update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+  ]
+  const khach = { donGanDay: async () => dons.map((d) => ({ ...d })), hanhTrinh: async (sn) => {
+    hoi.push(sn); if (sn === 'LOI') throw new Error('busy')
+    return [{ update_time: s2(now - 1800e3), description: 'Lấy hàng không thành công người gửi hẹn lại ngày lấy hàng' }] } }
+  const da = []
+  const r = await chayBanTin({ khach, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(0), nowMs: now, cheDo: 'moi' })
+  assert.equal(r.ok, true); assert.deepEqual(hoi.sort(), ['CB', 'LOI'])
+  assert.match(da.join('\n'), /📭[^]*CB.*lấy không thành công/)
+})

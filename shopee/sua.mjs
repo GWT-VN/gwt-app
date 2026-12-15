@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { duocTra } from './kenh.mjs'
 import { taoDuyet, chu, che, boDau } from './duyet.mjs'
+import { gioNgay } from './ban-tin-logic.mjs'
 export { HAN_CHO_MS, TUOI_YEU_CAU_MS } from './duyet.mjs'
 
 const PHIEU_SONG_MS = 30 * 60e3            // phiếu vận đơn gửi được trong 30 phút, đúng kênh đã yêu cầu (I3)
@@ -21,6 +22,14 @@ export function thoiDiem(s) {
   const t = Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0) - 7, +(m[5] || 0))
   if (new Date(t + 7 * 3600e3).getUTCDate() !== +m[1]) return null // 31/02 → không lăn sang tháng sau
   return Math.floor(t / 1000)
+}
+// Nhắc lúc bấm chuẩn bị (Dũng 2026-12-15): 30 ngày có 12 lần ĐVVC tới lấy không thành công vì shop hẹn lại — đơn bấm
+// chuẩn bị khi hàng chưa đóng gói sẵn / lúc tối. Bấm xong là ĐVVC tới theo khung giờ; hụt lần lấy là dễ thành giao trễ.
+export function nhacChuanBi({ cach, khung, hanS, nowMs }) {
+  const han = hanS ? `Hạn giao Shopee ${gioNgay(hanS * 1000)} (còn ${Math.max(0, Math.round((hanS * 1000 - nowMs) / 3600e3))} giờ)` : ''
+  return cach === 'mang_ra_buu_cuc'
+    ? `Bấm xong phải mang hàng ra bưu cục trước hạn giao.${han ? ` ${han}.` : ''}`
+    : `Chỉ xác nhận khi hàng ĐÃ đóng gói sẵn: ĐVVC tới lấy ${khung ? `khung ${khung}` : 'ở khung sớm nhất'}, hàng chưa sẵn thì shop phải hẹn lại → lấy không thành công, dễ thành giao trễ.${han ? ` ${han} — chưa sẵn hàng thì chưa cần bấm.` : ''}`
 }
 const gioVN = (sec) => new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
 
@@ -133,7 +142,8 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
       if (!d) return { loi: `Không thấy đơn ${sn}.` }
       if (d.order_status !== 'READY_TO_SHIP') return { loi: `Đơn ${sn} đang ở trạng thái ${d.order_status} — chỉ chuẩn bị được đơn "Chờ lấy hàng" (READY_TO_SHIP).` }
       const c = await cachGiao(sn, t); if (c.loi) return c
-      return { moc: d.order_status, mo_ta: `Chuẩn bị đơn ${sn} · ${c.mo_ta}`, canh_bao: ['Chuẩn bị đơn KHÔNG lùi lại được — đơn vị vận chuyển sẽ tới lấy / chờ hàng ở bưu cục'],
+      return { moc: d.order_status, mo_ta: `Chuẩn bị đơn ${sn} · ${c.mo_ta}`, canh_bao: ['Chuẩn bị đơn KHÔNG lùi lại được — đơn vị vận chuyển sẽ tới lấy / chờ hàng ở bưu cục',
+        nhacChuanBi({ cach: t.cach, khung: c.khung, hanS: d.ship_by_date, nowMs: now() })],
         chot: { ...t, ...c.chot }, // lưu ĐÚNG địa chỉ/khung giờ/bưu cục đã hiện — lúc thực hiện không chọn lại (I6)
         docMoc: async () => (await khach.orderDetails([sn]))[0]?.order_status, chay: () => khach.ghiChuanBiDon(sn, c.ghi) }
     },
@@ -163,7 +173,9 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
       const moc = (m) => JSON.stringify(ok.map((x) => m.get(x.order_sn)?.order_status ?? null))
       return { moc: moc(dsDon), chot: { loai: 'chuan_bi_loat', cach, don: ok.map((x) => ({ order_sn: x.order_sn, ...x.c.chot })) },
         mo_ta: `Chuẩn bị ${ok.length} đơn · ${cach === 'lay_tai_shop' ? 'lấy tại shop' : 'mang ra bưu cục'}:\n${ok.map((x) => `• ${x.order_sn} · ${x.c.mo_ta}`).join('\n')}${bo.length ? `\nBỏ qua: ${bo.join('; ')}` : ''}`,
-        canh_bao: ['Chuẩn bị đơn KHÔNG lùi được — đơn vị vận chuyển sẽ tới lấy / chờ hàng ở bưu cục'],
+        canh_bao: ['Chuẩn bị đơn KHÔNG lùi được — đơn vị vận chuyển sẽ tới lấy / chờ hàng ở bưu cục',
+          nhacChuanBi({ cach, khung: ok[0].c.khung, hanS: Math.min(...ok.map((x) => dsDon.get(x.order_sn)?.ship_by_date || Infinity)) || 0, nowMs: now() })
+            .replace('Hạn giao Shopee', 'Hạn giao sớm nhất')],
         docMoc: async () => moc(new Map((await khach.orderDetails(ok.map((x) => x.order_sn))).map((d) => [d.order_sn, d]))),
         chay: () => tungCai(ok, (x) => khach.ghiChuanBiDon(x.order_sn, x.c.ghi), (x) => x.order_sn, 'đơn'), traLoi: (kq) => kq }
     },
@@ -295,6 +307,7 @@ export function taoSua({ khach, discord, kho, nhatKy, now = () => Date.now(), ke
       const thua = (can.pickup || []).filter((k) => !['address_id', 'pickup_time_id'].includes(k))
       if (thua.length) return { loi: `Shopee cần thêm ${thua.join(', ')} — làm trên Seller Center.` }
       return { mo_ta: `lấy tại shop (địa chỉ ${dc.address_id}${gio ? `, khung giờ ${gio.date ? gioVN(gio.date) : gio.pickup_time_id}` : ''})`,
+        khung: gio?.date ? gioVN(gio.date) : '',
         chot: { address_id: dc.address_id, ...(gio ? { pickup_time_id: gio.pickup_time_id } : {}), da_chot: true },
         ghi: { pickup: { address_id: dc.address_id, ...(gio ? { pickup_time_id: gio.pickup_time_id } : {}) } } }
     }

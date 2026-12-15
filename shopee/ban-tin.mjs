@@ -17,7 +17,7 @@ import { discordThat } from './thread.mjs'
 import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
-import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc, THEO_DOI_HT } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
 // Tin ĐƠN MỚI (🆕 + thẻ số tiền) → #bot-sales (Dũng 26/11/2026). ⏰/🔁/🐢/🔑, lỗi, đề xuất chuẩn bị đơn vẫn ở #e-com.
@@ -46,6 +46,11 @@ const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|
 export async function chayBanTin({ khach, dangTin, dangTinMoi = dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, docPlan = docGiaPlan, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
+    // Hành trình ĐVVC cho đơn đã chuẩn bị / đang giao → 📭 lấy hụt, ↩️ giao thất bại/sẽ hoàn (2026-12-15). Lỗi 1 đơn bỏ qua.
+    // ponytail: tuần tự, tối đa 40 đơn/lượt (thường ~10–20); đợt sale dồn nhiều thì chạy song song có giới hạn
+    if (khach.hanhTrinh) for (const d of dons.filter((x) => THEO_DOI_HT.has(x.order_status)).slice(0, 40)) {
+      try { d._hanhTrinh = await khach.hanhTrinh(d.order_sn, (d.package_list || [])[0]?.package_number) } catch {}
+    }
     const muc = chonMuc(dons, { nowMs, trangThai })
     // Giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key. Đơn mới mà gấp (chonMuc xếp vào ⏰) đưa về 🆕,
     // không thì bị xoá cùng ⏰ và không bao giờ được báo (2026-11-17).
