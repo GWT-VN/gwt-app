@@ -9,6 +9,12 @@ const GIU_DA_BAO = 60 * NGAY // quên mã đã báo sau 60 ngày (cửa sổ ké
 // 🆕 luôn xét lại 24h qua (2026-11-17): đơn trả tiền ngay trước lượt chạy mà Shopee chưa trả về kịp vẫn được báo ở lượt sau.
 // Chống trùng nhờ daBao.moi.
 const XET_LAI = 24 * 3600e3
+// ⚠️ Rủi ro lấy trễ (Dũng chốt 2026-12-15): ĐVVC chưa lấy mà còn ≤ 24h tới hạn giao — cả đơn chưa chuẩn bị (vd đặt khuya)
+// lẫn đơn đã chuẩn bị mà ĐVVC chưa tới. Báo 1 lần mỗi (đơn, trạng thái).
+const RUI_RO_LAY = 24 * 3600e3
+const CHUA_LAY = new Set(['READY_TO_SHIP', 'PROCESSED'])
+const HUY = new Set(['IN_CANCEL', 'CANCELLED'])
+const keyTT = (d) => `${d.order_sn}:${d.order_status}`
 
 const NHAN = { READY_TO_SHIP: 'Chờ chuẩn bị hàng', PROCESSED: 'Đã xử lý', RETRY_SHIP: 'Giao lại', SHIPPED: 'Đang giao',
   TO_CONFIRM_RECEIVE: 'Chờ khách nhận', IN_CANCEL: 'Khách xin huỷ', CANCELLED: 'Đã huỷ', TO_RETURN: 'Trả hàng',
@@ -38,14 +44,38 @@ export function cheDo(lich, nowMs) {
   const h = vnDate(nowMs).getUTCHours()
   return !lich.includes(h) ? null : GIO_BAN_TIN.includes(h) ? 'day' : 'moi'
 }
-export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {} } })
+export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {}, layTre: {}, huy: {}, hoan: {} } })
+// File trạng thái cũ thiếu khoá mới → bù rỗng.
+const daBaoCua = (tt) => ({ ...trangThaiMoi().daBao, ...(tt?.daBao || {}) })
+
+/** Thời gian giao (ĐVVC lấy → tới khách) trung vị theo ĐVVC, từ đơn "Chờ khách nhận" (update_time ≈ lúc giao tới).
+ *  ĐVVC < 3 mẫu → trung vị chung; không mẫu nào → 3 ngày. Shopee VN không trả ngày dự kiến (edt_from/edt_to = 0, đo 15/12).
+ *  ponytail: update_time là xấp xỉ; cần chuẩn thì đọc tracking_info từng đơn. */
+export function bangGiao(dons) {
+  const g = {}
+  for (const d of dons) {
+    const lay = msS(d.pickup_done_time), toi = msS(d.update_time)
+    if (d.order_status === 'TO_CONFIRM_RECEIVE' && lay && toi > lay) (g[d.shipping_carrier || ''] ||= []).push(toi - lay)
+  }
+  const tv = (a) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)]
+  const tat = Object.values(g).flat()
+  return { theoDvvc: Object.fromEntries(Object.entries(g).filter(([, a]) => a.length >= 3).map(([k, a]) => [k, tv(a)])), chung: tat.length ? tv(tat) : 3 * NGAY }
+}
+/** Đã qua hết NGÀY dự kiến (giờ VN)? So theo ngày: dự kiến hôm nay thì chưa tính là trễ dù đã qua giờ ước. */
+export const quaNgay = (ms, nowMs) => { const d = vnDate(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - VN <= nowMs }
+/** Ngày dự kiến tới khách: edt Shopee nếu có, không thì lúc lấy + thời gian giao điển hình. Chưa lấy → null. */
+export function duKienGiao(d, bang) {
+  if (msS(d.edt_to)) return { ms: msS(d.edt_to), nguon: 'Shopee' }
+  if (!msS(d.pickup_done_time)) return null
+  return { ms: msS(d.pickup_done_time) + (bang.theoDvvc[d.shipping_carrier || ''] ?? bang.chung), nguon: 'ước' }
+}
 
 /** Chọn đơn vào 4 mục. 🆕 = trả tiền trong khoảng max(bản trước, 24h qua) và chưa có trong daBao.moi
  *  (mất file trạng thái → 24h qua; báo thừa, không báo thiếu). */
 export function chonMuc(dons, { nowMs, trangThai }) {
   const tt = trangThai || trangThaiMoi()
   const banTruoc = Math.min(tt.banTruoc || nowMs, nowMs - XET_LAI)
-  const daBao = tt.daBao || trangThaiMoi().daBao
+  const daBao = daBaoCua(tt)
   const keTiep = gioBanTinKeTiep(nowMs)
   const quaHan = dons.filter((d) => CHO_XU_LY.has(d.order_status) && msS(d.ship_by_date) && msS(d.ship_by_date) <= keTiep)
     .sort((a, b) => a.ship_by_date - b.ship_by_date)
@@ -60,18 +90,28 @@ export function chonMuc(dons, { nowMs, trangThai }) {
     && nowMs - (msS(d.update_time) || msS(d.ship_by_date)) > KET_SAU)
   // Cần dòng số tiền: 🆕 + đơn MỚI mà gấp (vào ⏰ thay vì 🆕) — không thì đơn gấp không bao giờ có số tiền.
   const canTien = [...moi, ...quaHan.filter((d) => (msS(d.pay_time) || msS(d.create_time)) > banTruoc && !daBao.moi[d.order_sn])]
-  return { quaHan, moi, giaoLai, ket, canTien }
+  const layTre = dons.filter((d) => CHUA_LAY.has(d.order_status) && !msS(d.pickup_done_time) && msS(d.ship_by_date)
+    && msS(d.ship_by_date) - nowMs <= RUI_RO_LAY && !daBao.layTre[keyTT(d)]).sort((a, b) => a.ship_by_date - b.ship_by_date)
+  const huy = dons.filter((d) => HUY.has(d.order_status) && msS(d.update_time) > banTruoc && !daBao.huy[keyTT(d)])
+  const hoan = dons.filter((d) => d.order_status === 'TO_RETURN' && !daBao.hoan[d.order_sn])
+  const bang = bangGiao(dons)
+  const dangGiao = dons.filter((d) => d.order_status === 'SHIPPED').map((d) => Object.assign(d, { _duKien: duKienGiao(d, bang) }))
+    .sort((a, b) => (a._duKien?.ms ?? Infinity) - (b._duKien?.ms ?? Infinity))
+  return { quaHan, moi, giaoLai, ket, canTien, layTre, huy, hoan, dangGiao }
 }
 
 /** Ghi nhớ đã báo (🆕/🔁/🐢 báo 1 lần; ⏰ KHÔNG ghi nhớ — lặp tới khi giao). */
 export function capNhatDaBao(tt, muc, nowMs) {
-  const cu = tt?.daBao || trangThaiMoi().daBao
+  const cu = daBaoCua(tt)
   const giu = (o) => Object.fromEntries(Object.entries(o).filter(([, t]) => nowMs - t < GIU_DA_BAO))
-  const them = (o, ds) => { const r = giu({ ...o }); for (const d of ds) r[d.order_sn] = nowMs; return r }
+  const them = (o, ds, k = (d) => d.order_sn) => { const r = giu({ ...o }); for (const d of ds) r[k(d)] = nowMs; return r }
   return { banTruoc: nowMs, daBao: {
     moi: them(cu.moi, muc.canTien || muc.moi), // canTien ⊇ moi: ghi cả đơn mới mà gấp (ở ⏰), không thì giao xong lại hiện 🆕
     giaoLai: them(cu.giaoLai, [...muc.giaoLai, ...muc.quaHan.filter((d) => d.order_status === 'RETRY_SHIP')]),
     ket: them(cu.ket, muc.ket),
+    layTre: them(cu.layTre, muc.layTre || [], keyTT),
+    huy: them(cu.huy, muc.huy || [], keyTT),
+    hoan: them(cu.hoan, muc.hoan || []),
   } }
 }
 
@@ -89,7 +129,31 @@ function mocDon(d, nowMs, kieu) {
 }
 const vanDon = (d) => (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)[0] || d._vanDon
 
+const BOI = { buyer: 'khách', seller: 'shop', system: 'hệ thống' }
+const conGio = (ms, nowMs) => (ms < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(ms)}` : `hạn ${gioNgay(ms)} (còn ${Math.max(1, Math.round((ms - nowMs) / 3600e3))} giờ)`)
+// Phần sau tên SP cho các mục theo dõi vận chuyển; null = dùng mốc mặc định.
+function chiTiet(d, nowMs, kieu) {
+  if (kieu === 'layTre') return d.order_status === 'READY_TO_SHIP'
+    ? `chưa chuẩn bị · đặt ${gioNgay(msS(d.create_time))} · ${conGio(msS(d.ship_by_date), nowMs)} → chuẩn bị ngay`
+    : `đã chuẩn bị, ĐVVC chưa lấy${d.shipping_carrier ? ` (${d.shipping_carrier})` : ''} · ${conGio(msS(d.ship_by_date), nowMs)} → gọi ĐVVC hoặc mang ra bưu cục`
+  if (kieu === 'huy') {
+    const lyDo = d.buyer_cancel_reason || d.cancel_reason
+    if (d.order_status === 'IN_CANCEL') return `Khách xin huỷ${lyDo ? ` · ${lyDo}` : ''} → đồng ý/từ chối trên Seller Center`
+    if (/fail/i.test(String(d.cancel_reason))) return `Đã huỷ · giao thất bại, hàng hoàn về shop`
+    return ['Đã huỷ', BOI[d.cancel_by] && `bởi ${BOI[d.cancel_by]}`, lyDo].filter(Boolean).join(' · ')
+  }
+  if (kieu === 'hoan') return `Khách yêu cầu trả hàng/hoàn tiền${d._lyDoTra ? ` · ${d._lyDoTra}` : ''} → xử lý trên Seller Center`
+  if (kieu === 'dangGiao') {
+    const dk = d._duKien
+    return [d.shipping_carrier, msS(d.pickup_done_time) && `lấy ${gioNgay(msS(d.pickup_done_time))}`,
+      dk ? `dự kiến ${dk.nguon === 'ước' ? '~' : ''}${ngayThang(dk.ms)}${quaNgay(dk.ms, nowMs) ? ' (đã quá)' : ''}` : 'chưa rõ ngày dự kiến'].filter(Boolean).join(' · ')
+  }
+  return null
+}
+
 function dongDon(d, { nowMs, kieu }) {
+  const ct = chiTiet(d, nowMs, kieu)
+  if (ct) return ['•', `\`${d.order_sn}\``, '·', tenSp(d), '·', ct].join(' ')
   const moc = mocDon(d, nowMs, kieu), vd = vanDon(d)
   return ['•', `\`${d.order_sn}\``, '·', tenSp(d), '·', nhanTrangThai(d.order_status), moc ? `· ${moc}` : '', vd ? `· VĐ ${vd}` : '']
     .filter(Boolean).join(' ')
@@ -170,10 +234,12 @@ function oThe(d, nowMs) {
 /** Tin để đăng: chuỗi (≤ 2000 ký tự) hoặc { content, embeds:[1 thẻ] }. Không có gì và không cảnh báo → [] (không gửi).
  *  Đơn có số tiền (d._tien: 🆕 + đơn mới mà gấp) vào THẺ; ⏰/🔁/🐢 và 🆕 chưa gắn số vẫn là dòng chữ. */
 export function dinhDang(muc, { nowMs, canhBao = null }) {
-  const MUC = [['quaHan', '⏰ **Sắp / đã quá hạn giao**'], ['moi', '🆕 **Đơn mới**'], ['giaoLai', '🔁 **Giao lại**'], ['ket', '🐢 **Kẹt vận chuyển (> 7 ngày)**']]
-  const dong = []
+  const MUC = [['quaHan', '⏰ **Sắp / đã quá hạn giao**'], ['layTre', '⚠️ **Rủi ro lấy trễ** (ĐVVC chưa lấy, ≤ 24 giờ tới hạn)'], ['moi', '🆕 **Đơn mới**'],
+    ['huy', '❌ **Huỷ đơn**'], ['hoan', '↩️ **Trả hàng / hoàn tiền**'], ['giaoLai', '🔁 **Giao lại**'], ['ket', '🐢 **Kẹt vận chuyển (> 7 ngày)**'],
+    ['dangGiao', '🚚 **Đang giao — dự kiến tới khách**']]
+  const dong = [], oQuaHan = new Set((muc.quaHan || []).map((d) => d.order_sn))
   for (const [k, tieuDe] of MUC) {
-    const ds = (muc[k] || []).filter((d) => !(k === 'moi' && d._tien))
+    const ds = (muc[k] || []).filter((d) => !(k === 'moi' && d._tien) && !(k === 'layTre' && oQuaHan.has(d.order_sn)))
     if (ds.length) dong.push('', `${tieuDe} (${ds.length})`, ...ds.map((d) => dongDon(d, { nowMs, kieu: k })))
   }
   // Đơn gấp (⏰) đứng đầu thẻ, rồi tới 🆕.

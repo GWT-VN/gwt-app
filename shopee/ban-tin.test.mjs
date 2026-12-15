@@ -54,9 +54,11 @@ test('[review #2] bản tin: đơn 🐢/🔁 thiếu mã vận đơn → hỏi l
 test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp ⏰ sắp quá hạn, không dòng cảnh báo key; không có đơn mới thì im', async () => {
   const cu = { ...don, order_sn: 'CU1', pay_time: s(now - 30 * 3600e3), create_time: s(now - 30 * 3600e3), ship_by_date: s(now + 3600e3) }
   const da = []
-  await chayBanTin({ khach: { donGanDay: async () => [cu] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(now - 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
+  // CU1 đã được nhắc ⚠️ rủi ro lấy trễ ở lượt trước (2026-12-15) → giờ lẻ không nhắc lại.
+  const daNhac = (b) => { const t = trangThaiMoi(b); t.daBao.layTre['CU1:READY_TO_SHIP'] = b; return t }
+  await chayBanTin({ khach: { donGanDay: async () => [cu] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: daNhac(now - 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
   assert.equal(da.length, 0)
-  await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
+  await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: daNhac(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
   assert.equal(da.length, 1); assert.match(da[0], /A1/); assert.doesNotMatch(da[0], /CU1|quá hạn|🔑/)
 })
 
@@ -66,8 +68,10 @@ test('[2026-11-17] đơn mới mà GẤP (hạn ≤ bản tin kế tiếp): gi�
   for (const cheDo of ['moi', 'day']) {
     const da = []
     const r = await chayBanTin({ khach: { donGanDay: async () => [gap] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(luc - 3600e3), nowMs: luc, cheDo, docPlan: () => null })
-    // 'day': thẻ GAP1 đi tin đơn mới, dòng ⏰ GAP1 ở lại tin chính (2026-11-26) → 2 tin; 'moi': 1 tin.
-    assert.equal(da.length, cheDo === 'day' ? 2 : 1, cheDo); assert.match(da[0], /GAP1/)
+    // 'day': thẻ GAP1 đi tin đơn mới, dòng ⏰ GAP1 ở lại tin chính (2026-11-26) → 2 tin; 'moi': thẻ + dòng ⚠️ rủi ro lấy
+    // trễ ở #e-com (2026-12-15, còn 3 giờ tới hạn mà chưa chuẩn bị) → cũng 2 tin.
+    assert.equal(da.length, 2, cheDo); assert.match(da[0], /GAP1/)
+    if (cheDo === 'moi') assert.match(da[1], /Rủi ro lấy trễ[^]*GAP1/)
     assert.ok(r.trangThai.daBao.moi.GAP1, cheDo)
   }
 })
@@ -95,4 +99,19 @@ test('[2026-11-26] chỉ tin ĐƠN MỚI sang kênh riêng; ⏰ quá hạn và �
     dangTinMoi: async (t) => moi.push(xemTin(t)), trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now, canhBao: '🔑 key sắp hết hạn' })
   assert.equal(moi.length, 1); assert.match(moi[0], /A1/); assert.doesNotMatch(moi[0], /CU1|🔑/)
   assert.equal(cu2.length, 1); assert.match(cu2[0], /CU1/); assert.match(cu2[0], /🔑/); assert.doesNotMatch(cu2[0], /A1/)
+})
+
+test('[2026-12-15] 🚚 lịch dự kiến giao chỉ ở bản 7h; ❌/↩️ có ở cả bản giờ lẻ; lý do trả hàng lấy từ returns', async () => {
+  const s2 = (ms) => Math.floor(ms / 1000)
+  const dons = [
+    { order_sn: 'DI', order_status: 'SHIPPED', pickup_done_time: s2(now - 86400e3), shipping_carrier: 'SPX', update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+    { order_sn: 'HUY', order_status: 'CANCELLED', cancel_by: 'buyer', update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+    { order_sn: 'TRA', order_status: 'TO_RETURN', update_time: s2(now - 3600e3), item_list: [{ item_name: 'CTD50' }] },
+  ]
+  const khach = { donGanDay: async () => dons.map((d) => ({ ...d })), dsTraHang: async () => [{ order_sn: 'TRA', text_reason: 'Hàng lỗi' }] }
+  const chay = async (nowMs, cheDo) => { const da = []; await chayBanTin({ khach, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(0), nowMs, cheDo }); return da.join('\n') }
+  const bay = await chay(now, 'day')
+  assert.match(bay, /🚚.*\n.*DI.*SPX/); assert.match(bay, /HUY.*Đã huỷ · bởi khách/); assert.match(bay, /TRA.*Hàng lỗi/)
+  const le = await chay(now + 3 * 3600e3, 'moi') // 10h
+  assert.doesNotMatch(le, /🚚/); assert.match(le, /❌/); assert.match(le, /↩️/)
 })

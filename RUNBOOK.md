@@ -113,12 +113,21 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
     chép file qua SSH khoá vào `gwtai@100.124.102.125` (Tailscale) + xuất lại khuyen-mai.md ngay). KHÔNG commit, KHÔNG cần
     git pull. Bản tin in ngày plan ở cuối để ai cũng thấy plan cũ.
   - Lỗi escrow/plan KHÔNG chặn bản tin (ghi log, dòng tiền thành "chờ Shopee" / "chưa có plan").
+- **Theo dõi vận chuyển trong bản tin (2026-12-15, sổ yêu cầu #1)** — `ban-tin-logic.mjs`, nhớ đã báo trong `.trang-thai.json`:
+  - ⚠️ **rủi ro lấy trễ**: `READY_TO_SHIP`/`PROCESSED`, `pickup_done_time` = 0, còn ≤ 24 giờ tới `ship_by_date` (Dũng chốt mốc
+    24h). Báo 1 lần mỗi (đơn, trạng thái) → chưa chuẩn bị nhắc 1 lần, chuẩn bị xong mà ĐVVC vẫn chưa lấy nhắc lần nữa. Bản đầy
+    đủ không lặp đơn đã ở ⏰.
+  - ❌ **huỷ / khách xin huỷ** (`CANCELLED`/`IN_CANCEL`, `update_time` trong 24h qua): ai huỷ + lý do; lý do "Failed Delivery"
+    ghi "giao thất bại, hàng hoàn về shop". ↩️ **trả hàng** (`TO_RETURN`): lý do lấy từ `returns/get_return_list` (lỗi thì bỏ lý do).
+  - 🚚 **dự kiến giao** chỉ ở bản 7h: đơn `SHIPPED`, ngày = lúc lấy + trung vị (lấy → `TO_CONFIRM_RECEIVE`) của ĐVVC đó
+    (≥ 3 mẫu, không thì trung vị chung, không mẫu thì 3 ngày). Đo 15/12: Shopee VN trả `edt_from/edt_to` = 0 → phải ước.
 - Đã chạy thật 2026-10-05: token app GWT Sales Tracking lưu OK (key hết hạn 27/01/2027). Đo được: `package_list` của
   get_order_detail KHÔNG có mã vận đơn → mã lấy qua `logistics/get_tracking_number` (đúng như review dự đoán).
 - Lịch 7h/18h chạy theo **múi giờ của Mac mini** (launchd), còn code tính giờ VN: máy PHẢI để `Asia/Ho_Chi_Minh` (đã kiểm 2026-10-05: `readlink /etc/localtime`).
 - **Partner Key hết hạn**: bản tin tự nhắc khi còn ≤ 14 ngày. Gia hạn trên Shopee Open Platform rồi chạy lại `cap-quyen.mjs`.
-- **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 2 lệnh đọc `tra_don`,
-  `don_can_xu_ly`, chỉ trả lời ở #e-com, #ai-team và #bắp-team. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
+- **Tra đơn:** MCP `bap` (`shopee/mcp.mjs`, `start-bot.sh` tự sinh `shopee/mcp.json`; tên lệnh `mcp__bap__*`) với 3 lệnh đọc `tra_don`,
+  `don_can_xu_ly`, `don_dang_giao` (2026-12-15: đơn đang giao + hành trình `logistics/get_tracking_info`, ngày dự kiến ƯỚC theo
+  trung vị thời gian giao của ĐVVC 30 ngày qua vì Shopee VN trả `edt_from/edt_to` = 0), chỉ trả lời ở #e-com, #ai-team và #bắp-team. Rào kênh dựa vào `chat_id` Claude tự khai, KHÔNG phải rào cứng (đã chấp
   nhận: không có thông tin khách). Cập nhật code MCP thì phải khởi động lại Bắp (`tmux kill-session -t bap` rồi kickstart).
 - **Cấu trúc MCP `bap` (tách 2026-10-10):** `shopee/mcp.mjs` chỉ là router — mỗi tính năng một file (`don`, `khuyen-mai`,
   `thread`, `tri-thuc`, `sua`, `bao-cao`, `ban-tin`) tự đăng ký lệnh qua `dangKy`. Thao tác GHI không tự làm rào: tính năng trả

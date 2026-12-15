@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi, cheDo, tenBanTin } from './ban-tin-logic.mjs'
+import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi, cheDo, tenBanTin, bangGiao, duKienGiao } from './ban-tin-logic.mjs'
+const NGAY = 86400e3
 
 // Giờ VN = UTC+7. vn(2026,10,5,7,0) → ms của 07:00 05/10/2026 giờ VN.
 const vn = (y, mo, d, h, mi = 0) => Date.UTC(y, mo - 1, d, h - 7, mi)
@@ -267,4 +268,107 @@ test('xemTin: tin có thẻ in ra chữ đọc được (cho --dry / log)', () =
   assert.match(t, /📦 \*\*Shopee GWT — bản tin 18h 11\/11\*\*\n\[thẻ\] 🆕 Đơn mới \(1\)\n\*\*GE CTS20 ×1\*\*\nTrả chờ Shopee/)
   assert.match(t, /\[chân thẻ\] plan: bảng giá/)
   assert.equal(xemTin('chữ thường'), 'chữ thường')
+})
+
+// ── Theo dõi vận chuyển (Dũng 2026-12-15, sổ yêu cầu #1): ⚠️ rủi ro lấy trễ · ❌ huỷ · ↩️ trả hàng · 🚚 dự kiến giao ──
+test('⚠️ rủi ro lấy trễ: chưa ĐVVC lấy + ≤ 24h tới hạn (cả chưa chuẩn bị lẫn đã chuẩn bị); đã lấy / còn xa thì không', () => {
+  const now = vn(2026, 12, 15, 9)
+  const dons = [
+    don('KHUYA', 'READY_TO_SHIP', { create_time: s(vn(2026, 12, 14, 22, 15)), ship_by_date: s(vn(2026, 12, 15, 23, 59)) }),
+    don('DACB', 'PROCESSED', { ship_by_date: s(vn(2026, 12, 16, 8)) }),
+    don('DALAY', 'PROCESSED', { ship_by_date: s(vn(2026, 12, 15, 20)), pickup_done_time: s(vn(2026, 12, 15, 8)) }),
+    don('XA', 'READY_TO_SHIP', { ship_by_date: s(vn(2026, 12, 16, 10)) }),
+  ]
+  const m = chonMuc(dons, { nowMs: now, trangThai: rong() })
+  assert.deepEqual(m.layTre.map((d) => d.order_sn), ['KHUYA', 'DACB'])
+  const t = dinhDang({ layTre: m.layTre }, { nowMs: now }).join('\n')
+  assert.match(t, /Rủi ro lấy trễ/)
+  assert.match(t, /KHUYA.*đặt 22:15 14\/12.*chuẩn bị ngay/)
+  assert.match(t, /DACB.*đã chuẩn bị, ĐVVC chưa lấy.*gọi ĐVVC hoặc mang ra bưu cục/)
+})
+
+test('⚠️ báo 1 lần mỗi trạng thái: chưa chuẩn bị → đã chuẩn bị mà vẫn chưa lấy thì báo lần nữa', () => {
+  const now = vn(2026, 12, 15, 9)
+  const a = don('A', 'READY_TO_SHIP', { ship_by_date: s(vn(2026, 12, 15, 23)) })
+  let tt = rong()
+  const m1 = chonMuc([a], { nowMs: now, trangThai: tt }); tt = capNhatDaBao(tt, m1, now)
+  assert.equal(chonMuc([a], { nowMs: now + 3600e3, trangThai: tt }).layTre.length, 0)
+  assert.equal(chonMuc([{ ...a, order_status: 'PROCESSED' }], { nowMs: now + 3600e3, trangThai: tt }).layTre.length, 1)
+})
+
+test('⚠️ bản đầy đủ: đơn đã ở ⏰ thì không lặp ở ⚠️ trong cùng tin', () => {
+  const now = vn(2026, 12, 15, 7)
+  const d = don('GAP', 'READY_TO_SHIP', { ship_by_date: s(vn(2026, 12, 15, 12)) })
+  const m = chonMuc([d], { nowMs: now, trangThai: rong() })
+  const t = dinhDang(m, { nowMs: now }).join('\n')
+  assert.equal(t.split('GAP').length - 1, 1)
+})
+
+test('❌ huỷ / xin huỷ: báo 1 lần mỗi trạng thái, chỉ đơn đổi trong 24h qua; ai huỷ + lý do; giao thất bại ghi rõ hoàn về shop', () => {
+  const now = vn(2026, 12, 15, 9)
+  const dons = [
+    don('XIN', 'IN_CANCEL', { update_time: s(vn(2026, 12, 15, 8)), buyer_cancel_reason: 'Change of mind' }),
+    don('HUY', 'CANCELLED', { update_time: s(vn(2026, 12, 15, 7)), cancel_by: 'buyer', cancel_reason: 'Modify existing order' }),
+    don('THATBAI', 'CANCELLED', { update_time: s(vn(2026, 12, 15, 6)), cancel_by: 'system', cancel_reason: 'Failed Delivery' }),
+    don('CU', 'CANCELLED', { update_time: s(vn(2026, 12, 13, 6)), cancel_by: 'buyer' }),
+  ]
+  let tt = rong()
+  const m = chonMuc(dons, { nowMs: now, trangThai: tt })
+  assert.deepEqual(m.huy.map((d) => d.order_sn).sort(), ['HUY', 'THATBAI', 'XIN'])
+  const t = dinhDang({ huy: m.huy }, { nowMs: now }).join('\n')
+  assert.match(t, /XIN.*Khách xin huỷ.*Change of mind.*Seller Center/)
+  assert.match(t, /HUY.*Đã huỷ · bởi khách · Modify existing order/)
+  assert.match(t, /THATBAI.*giao thất bại, hàng hoàn về shop/)
+  tt = capNhatDaBao(tt, m, now)
+  assert.equal(chonMuc(dons, { nowMs: now + 3600e3, trangThai: tt }).huy.length, 0)
+  // khách xin huỷ → shop đồng ý → CANCELLED: báo tiếp
+  assert.equal(chonMuc([{ ...dons[0], order_status: 'CANCELLED' }], { nowMs: now + 3600e3, trangThai: tt }).huy.length, 1)
+})
+
+test('↩️ trả hàng: đơn TO_RETURN báo 1 lần, kèm lý do nếu có', () => {
+  const now = vn(2026, 12, 15, 9)
+  const d = don('TRA', 'TO_RETURN', { _lyDoTra: 'Hàng lỗi' })
+  let tt = rong()
+  const m = chonMuc([d], { nowMs: now, trangThai: tt })
+  assert.match(dinhDang({ hoan: m.hoan }, { nowMs: now }).join('\n'), /Trả hàng.*\n.*TRA.*Khách yêu cầu trả hàng\/hoàn tiền · Hàng lỗi/)
+  tt = capNhatDaBao(tt, m, now)
+  assert.equal(chonMuc([d], { nowMs: now, trangThai: tt }).hoan.length, 0)
+})
+
+test('🚚 dự kiến giao: Shopee có edt thì dùng; không thì lúc lấy + trung vị thời gian giao của ĐVVC đó (≥ 3 đơn), thiếu thì trung vị chung', () => {
+  const da = (sn, dvvc, lay, toi) => don(sn, 'TO_CONFIRM_RECEIVE', { shipping_carrier: dvvc, pickup_done_time: s(lay), update_time: s(toi) })
+  const goc = vn(2026, 12, 10, 8)
+  const dons = [da('A', 'SPX', goc, goc + 1 * NGAY), da('B', 'SPX', goc, goc + 2 * NGAY), da('C', 'SPX', goc, goc + 1 * NGAY),
+    da('D', 'GHN', goc, goc + 4 * NGAY)]
+  const bang = bangGiao(dons)
+  assert.equal(bang.theoDvvc.SPX, NGAY); assert.equal(bang.theoDvvc.GHN, undefined); assert.equal(bang.chung, NGAY)
+  const lay = vn(2026, 12, 14, 15)
+  assert.deepEqual(duKienGiao({ shipping_carrier: 'SPX', pickup_done_time: s(lay) }, bang), { ms: lay + NGAY, nguon: 'ước' })
+  assert.deepEqual(duKienGiao({ edt_to: s(vn(2026, 12, 18, 0)), pickup_done_time: s(lay) }, bang), { ms: vn(2026, 12, 18, 0), nguon: 'Shopee' })
+  assert.equal(duKienGiao({ shipping_carrier: 'SPX' }, bang), null)
+  assert.equal(bangGiao([]).chung, 3 * NGAY)
+})
+
+test('🚚 dòng đang giao: ĐVVC, giờ lấy, ngày dự kiến; quá dự kiến thì ghi trễ', () => {
+  const now = vn(2026, 12, 15, 7)
+  const dons = [
+    don('DI', 'SHIPPED', { shipping_carrier: 'SPX - Hàng Cồng Kềnh', pickup_done_time: s(vn(2026, 12, 14, 15)) }),
+    don('TRE', 'SHIPPED', { shipping_carrier: 'GHN', pickup_done_time: s(vn(2026, 12, 8, 15)) }),
+    don('HOMNAY', 'SHIPPED', { shipping_carrier: 'GHN', pickup_done_time: s(vn(2026, 12, 12, 5)) }), // ước 05:00 15/12 < 7h, vẫn là hôm nay
+  ]
+  const m = chonMuc(dons, { nowMs: now, trangThai: rong() })
+  const t = dinhDang({ dangGiao: m.dangGiao }, { nowMs: now }).join('\n')
+  assert.match(t, /🚚 \*\*Đang giao — dự kiến tới khách\*\* \(3\)/)
+  assert.match(t, /HOMNAY.*dự kiến ~15\/12$/m) // dự kiến hôm nay: chưa ghi "đã quá" dù đã qua giờ ước
+  assert.match(t, /DI.*SPX - Hàng Cồng Kềnh · lấy 15:00 14\/12 · dự kiến ~17\/12/)
+  assert.match(t, /TRE.*dự kiến ~11\/12 \(đã quá\)/)
+  assert.ok(t.indexOf('TRE') < t.indexOf('DI')) // xếp theo ngày dự kiến
+})
+
+test('file trạng thái cũ (chưa có layTre/huy/hoan) vẫn chạy', () => {
+  const now = vn(2026, 12, 15, 9)
+  const cu = { banTruoc: now - 3600e3, daBao: { moi: {}, giaoLai: {}, ket: {} } }
+  const m = chonMuc([don('X', 'CANCELLED', { update_time: s(now - 600e3) })], { nowMs: now, trangThai: cu })
+  assert.equal(m.huy.length, 1)
+  assert.ok(capNhatDaBao(cu, m, now).daBao.huy['X:CANCELLED'])
 })

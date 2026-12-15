@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from './mcp.mjs'
-import { xuLyTraDon, xuLyCanXuLy } from './don.mjs'
+import { xuLyTraDon, xuLyCanXuLy, xuLyDangGiao } from './don.mjs'
 import { KENH_DUOC_TRA } from './kenh.mjs'
 
 const ECOM = '1484059123959205948', AI = '1484058295806459914', TRAINING = '1506844985436274808'
@@ -95,4 +95,40 @@ test('tra đơn / đơn cần xử lý: hàm duoc tiêm từ ngoài (trợ lý E
   assert.match(r2.content[0].text, /Không có đơn/)
   const r3 = await xuLyTraDon(khachBao, { order_sn: '2410A', chat_id: 'tro-ly' }, now, { duoc: async () => false })
   assert.match(r3.content[0].text, /#e-com/)
+})
+
+// ── don_dang_giao (2026-12-15, sổ yêu cầu #1) ──
+const NGAY = 86400e3
+const giao = (sn, o = {}) => don(sn, 'SHIPPED', { shipping_carrier: 'SPX', pickup_done_time: s(now - NGAY), package_list: [{ package_number: `P-${sn}` }], ...o })
+const hanhTrinh = async (sn) => [
+  { update_time: s(now - 5 * 3600e3), description: 'Đơn hàng đã đến kho Hải Phòng' },
+  { update_time: s(now - 5 * 3600e3), description: 'Đơn hàng đã đến kho Hải Phòng' }, // ĐVVC đẩy trùng
+  { update_time: s(now - 3600e3), description: 'Shipper Tuấn 0912 345 678 đang giao hàng' },
+]
+
+test('don_dang_giao: liệt kê đơn đang giao — ĐVVC, lúc lấy, dự kiến, mốc mới nhất (che SĐT); đếm đơn chờ khách nhận', async () => {
+  const khach = { donGanDay: async () => [giao('A'), giao('B', { pickup_done_time: s(now - 5 * NGAY) }), don('C', 'TO_CONFIRM_RECEIVE'), don('D', 'READY_TO_SHIP')], hanhTrinh }
+  const t = (await xuLyDangGiao(khach, { chat_id: ECOM }, now)).content[0].text
+  assert.match(t, /^2 đơn đang trên đường giao/)
+  assert.match(t, /`B`.*SPX · lấy 10:00 30\/09 · dự kiến ~03\/10 \(đã quá\)/)
+  assert.match(t, /`A`.*dự kiến ~07\/10 · mới nhất: Shipper Tuấn \*\*\* đang giao hàng \(09:00 05\/10\)/)
+  assert.ok(t.indexOf('`B`') < t.indexOf('`A`'))
+  assert.match(t, /\+ 1 đơn đã giao tới/); assert.doesNotMatch(t, /0912|`D`|Nguyễn Văn A|Láng Hạ/)
+})
+
+test('don_dang_giao có mã: hành trình đầy đủ, mới nhất trước; chưa lấy thì nói chưa có', async () => {
+  const khach = { donGanDay: async () => [giao('A')], hanhTrinh, orderDetails: async () => [don('X', 'PROCESSED')] }
+  const t = (await xuLyDangGiao(khach, { chat_id: ECOM, order_sn: 'a' }, now)).content[0].text
+  assert.match(t, /^Đơn A · Đang giao · SPX · ĐVVC lấy 10:00 04\/10 · dự kiến ~07\/10\nHành trình/)
+  assert.ok(t.indexOf('đang giao hàng') < t.indexOf('kho Hải Phòng'))
+  assert.equal(t.split('kho Hải Phòng').length - 1, 1) // mốc trùng chỉ in 1 lần
+  const t2 = (await xuLyDangGiao({ ...khach, hanhTrinh: async () => [] }, { chat_id: ECOM, order_sn: 'X' }, now)).content[0].text
+  assert.match(t2, /Chưa có hành trình/)
+})
+
+test('don_dang_giao: kênh khác từ chối, không gọi Shopee; lỗi Shopee báo lỗi, hành trình lỗi 1 đơn vẫn liệt kê', async () => {
+  assert.match((await xuLyDangGiao(khachBao, { chat_id: TRAINING }, now, { kenhCha: async () => null })).content[0].text, /#e-com/)
+  assert.equal((await xuLyDangGiao({ donGanDay: async () => { throw new Error('busy') } }, { chat_id: ECOM }, now)).isError, true)
+  const t = (await xuLyDangGiao({ donGanDay: async () => [giao('A')], hanhTrinh: async () => { throw new Error('x') } }, { chat_id: ECOM }, now)).content[0].text
+  assert.match(t, /`A`/)
 })

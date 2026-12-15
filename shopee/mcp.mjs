@@ -3,7 +3,7 @@
 // dùng chung node_modules). File này CHỈ LÀ ROUTER: mỗi tính năng một file, tự đăng ký lệnh của nó qua dangKy(s, ctx);
 // thao tác GHI không tự làm rào mà trả { thaoTac, moTa, truong } để gộp vào luồng duyệt chung (duyet.mjs).
 // Tính năng mới = 1 file có dangKy + test + mục hướng dẫn, thêm vào TINH_NANG — tinh-nang.test.mjs kiểm đủ các thứ đó.
-//   don.mjs        tra_don · don_can_xu_ly
+//   don.mjs        tra_don · don_can_xu_ly · don_dang_giao
 //   khuyen-mai.mjs cap_nhat_khuyen_mai
 //   thread.mjs     mo_thread
 //   tri-thuc.mjs   tim_tri_thuc · doc_tai_lieu · so_lieu_may

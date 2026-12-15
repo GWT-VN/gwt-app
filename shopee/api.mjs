@@ -66,6 +66,19 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return r.response?.tracking_number || ''
   }
 
+  // Hành trình vận chuyển (CHỈ ĐỌC): [{ update_time, description, logistics_status }], mới nhất trước.
+  async function hanhTrinh(orderSn, packageNumber) {
+    const r = await goi('/api/v2/logistics/get_tracking_info', { query: { order_sn: orderSn, ...(packageNumber ? { package_number: packageNumber } : {}) } })
+    return r.response?.tracking_info || []
+  }
+  // Yêu cầu trả hàng/hoàn tiền 15 ngày qua (CHỈ ĐỌC) — để lấy lý do cho mục ↩️ bản tin.
+  // ponytail: 1 trang 100 yêu cầu; shop ít trả hàng, nhiều hơn thì đi theo `more`.
+  async function dsTraHang() {
+    const den = Math.floor(now() / 1000)
+    const r = await goi('/api/v2/returns/get_return_list', { query: { page_no: 0, page_size: 100, create_time_from: den - 15 * 86400, create_time_to: den } })
+    return r.response?.return || []
+  }
+
   async function listOrderSns(fromS, toS) {
     const thay = new Set()
     for (let tu = fromS; tu < toS; tu += CUA_SO_S) {
@@ -81,7 +94,8 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return [...thay]
   }
 
-  async function orderDetails(sns, truong = 'item_list,package_list,pay_time') {
+  // Trường vận chuyển/huỷ cho theo dõi vận chuyển (2026-12-15): lúc ĐVVC lấy, ĐVVC, ai huỷ + lý do, ngày dự kiến (VN hay = 0).
+  async function orderDetails(sns, truong = 'item_list,package_list,pay_time,pickup_done_time,shipping_carrier,cancel_by,cancel_reason,buyer_cancel_reason,edt') {
     const out = []
     for (let i = 0; i < sns.length; i += LO_CHI_TIET) {
       const r = await goi('/api/v2/order/get_order_detail', { query: { order_sn_list: sns.slice(i, i + LO_CHI_TIET).join(','),
@@ -204,7 +218,7 @@ export function taoKhach({ biMatPath = MAC_DINH.biMatPath, lockPath = MAC_DINH.l
     return pdf
   }
 
-  return { goi, goiVoi, trackingNumber, listOrderSns, orderDetails, donGanDay, chiTietDon, escrowLo, danhSachSanPham, sanPham, dsGiamGia, giamGia, thongSoGiao,
+  return { goi, goiVoi, trackingNumber, hanhTrinh, dsTraHang, listOrderSns, orderDetails, donGanDay, chiTietDon, escrowLo, danhSachSanPham, sanPham, dsGiamGia, giamGia, thongSoGiao,
     ghiGia, ghiTon, ghiItem, ghiAnHien, ghiTaoGiamGia, ghiThemSpGiamGia, ghiSuaSpGiamGia, ghiBoSpGiamGia, ghiKetThucGiamGia, ghiXoaGiamGia,
     ghiChuanBiDon, phieuVanDon }
 }

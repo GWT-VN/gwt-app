@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Bản tin đơn Shopee 7h/18h vào #e-com (launchd com.gwt.bap.shopee gọi). Spec §4.
+// Từ 2026-12-15 (sổ yêu cầu #1) thêm: ⚠️ rủi ro lấy trễ · ❌ huỷ/xin huỷ · ↩️ trả hàng (báo 1 lần) · 🚚 dự kiến giao (bản 7h).
 //   node shopee/ban-tin.mjs         chạy thật: đăng vào #e-com bằng token Discord của Bắp
 //   node shopee/ban-tin.mjs --dry   in ra màn hình, không đăng, không lưu trạng thái
 // Lỗi → đăng ĐÚNG 1 dòng "⚠️ … chưa chạy được" (không im lặng: không có bản tin phải biết là do lỗi hay do hết đơn)
@@ -49,6 +50,13 @@ export async function chayBanTin({ khach, dangTin, dangTinMoi = dangTin, trangTh
     // Giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key. Đơn mới mà gấp (chonMuc xếp vào ⏰) đưa về 🆕,
     // không thì bị xoá cùng ⏰ và không bao giờ được báo (2026-11-17).
     if (cheDo === 'moi') { muc.moi = muc.canTien; muc.quaHan = []; canhBao = null }
+    // 🚚 lịch dự kiến giao: chỉ bản 7h (Dũng 2026-12-15) — mỗi giờ thì quá dài, lặp.
+    if (!(cheDo === 'day' && tenBanTin(nowMs) === '7h')) muc.dangGiao = []
+    // Lý do trả hàng (↩️). Lỗi thì bỏ qua — vẫn báo đơn trả hàng, chỉ thiếu lý do.
+    if (muc.hoan?.length && khach.dsTraHang) {
+      try { const ly = new Map((await khach.dsTraHang()).map((r) => [String(r.order_sn), r.text_reason || r.reason])); for (const d of muc.hoan) d._lyDoTra = ly.get(d.order_sn) }
+      catch (e) { console.log(`không đọc được yêu cầu trả hàng: ${che(e?.message ?? e)}`) }
+    }
     // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
     for (const d of [...muc.ket, ...muc.giaoLai]) {
       if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue
