@@ -149,6 +149,15 @@ export async function viecGanErp(loai: string, ma: string): Promise<KQ<ViecTeamR
   return boc(async () => (await bangTeam()).filter((v) => v.links?.some((l) => l.loai === loai && l.ma === ma)))
 }
 
+/**
+ * Việc tự sinh của từng lượt bảo trì (`origin_ref = 'visit:<id>'`, việc con của "Bảo trì định kỳ" theo gói — work_20), chỉ việc
+ * người xem thấy được. Trang khách hiện link ở từng đợt. Lỗi (DB chưa có work_20…) → [] để hồ sơ khách không hỏng theo.
+ */
+export async function viecLuotBaoTri(ids: string[]): Promise<{ visit_id: string; task_id: number; ref: string; status: string }[]> {
+  if (!ids.length) return []
+  return (await goi<{ visit_id: string; task_id: number; ref: string; status: string }[]>('work_viec_luot_bao_tri', { p_visit_ids: ids }).catch(() => [])) ?? []
+}
+
 export async function chiTietViec(id: number): Promise<KQ<ChiTietViec>> {
   return boc(() => goi<ChiTietViec>('work_chi_tiet_viec', { p_task_id: id }))
 }

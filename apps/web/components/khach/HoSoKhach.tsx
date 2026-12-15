@@ -58,6 +58,7 @@ import { TabDonHang } from './TabDonHang'
 import type { DsDonKhach } from './don-hang'
 import type { DonChiTiet } from '@/app/sales/actions'
 import type { ChanDungThem, LoiCD } from './chan-dung'
+import type { DoNuoc } from '@/lib/nuoc'
 const CHAN_DUNG_RONG: ChanDungThem = { loi: null, sales: null, taoLuc: null }
 import type { ThongTinKhac } from '@/app/khach/[id]/thong-tin-khac-actions'
 import { suaDiaChiKhachAction, suaLienHe } from '@/app/actions'
@@ -181,7 +182,13 @@ export type MayHoSo = {
   /** Thiết bị trong hệ (chỉ máy là Hệ) — tab "Máy & ticket" gắn vào để thẻ hệ liệt kê. */
   con?: { serial: string; internal_code: string | null; product_name: string | null }[]
 }
-export type BaoTriHoSo = { id: string; lan: number | null; ngay: string | null; xong: string | null; boMay: string | null }
+export type BaoTriHoSo = {
+  id: string; lan: number | null; ngay: string | null; xong: string | null; boMay: string | null
+  /** Chỉ số nước trước/sau + ghi chú KTV của lượt (`maintenance_visit`) — đợt bảo trì mở ra ở hệ lọc tổng. */
+  doNuoc?: DoNuoc | null
+  /** Việc (khu Việc) của lượt — việc con của "Bảo trì định kỳ" theo gói; chỉ có khi lượt còn ≤ 7 ngày tới hạn trở đi. */
+  viec?: { task_id: number; ref: string; status: string } | null
+}
 export type LienHeHoSo = { id: string; sdt: string | null; ten: string | null; vaiTro: string | null; chinh: boolean; zalo?: boolean; ghiChu?: string | null }
 export type DiaChiHoSo = { id: string; diaChi: string; loai: string; tinh: string | null; ghiChu?: string | null }
 

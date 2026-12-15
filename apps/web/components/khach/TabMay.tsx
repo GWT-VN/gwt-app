@@ -26,7 +26,7 @@ import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { TheGap } from '@/components/ui/the-gap'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Card } from '@/components/ui/card'
 import { gomTicketTheoMay, type DongLoiMay } from '@/lib/khach/thong-ke-loi'
 import { macDinhTheoBoMay } from '@/lib/lichBaoTri'
@@ -608,53 +608,140 @@ const ttTheoHan = (han: string, homNay = new Date()) => {
   return d < 0 ? 'QUÁ HẠN' : d <= 30 ? SAP : 'còn hạn'
 }
 
-/** Việc sắp tới của hệ lọc tổng: lượt bảo trì kế tiếp + hạn thay từng lõi, sớm trước, tối đa `n`. HÀM THUẦN. */
-export function viecSapToi(loi: LoiCD[], baoTri: BaoTriHoSo[], n = 3, homNay = new Date()) {
-  const bt = baoTri.filter((v) => !v.xong && v.ngay).sort((a, b) => a.ngay!.localeCompare(b.ngay!))[0]
-  const ds = [
-    ...(bt ? [{ khoa: `bt-${bt.id}`, viec: `Bảo trì lần ${bt.lan ?? '?'}`, ngay: bt.ngay!, tt: ttTheoHan(bt.ngay!, homNay) }] : []),
-    ...loi
-      .filter((l) => l.han_som)
-      .map((l) => ({ khoa: `loi-${l.serial}-${l.filter_code}`, viec: `Thay ${vaiTroThietBi(l.product_name, l.internal_code).toLowerCase()}`, ngay: l.han_som!, tt: l.tinh_trang })),
-  ]
-  return ds.sort((a, b) => a.ngay.localeCompare(b.ngay)).slice(0, n)
+/**
+ * Lõi phải thay ở từng ĐỢT bảo trì CHƯA làm (CEO 15/12 "expand theo đợt bảo trì… xem các hạng mục theo từng lần"): lõi vào
+ * đợt NGAY TRƯỚC hạn của nó; quá hạn / tới hạn trước đợt đầu → đợt đầu; hạn sau khi gói hết (đợt cuối + một chu kỳ, ước từ
+ * hai đợt cuối, một đợt thì 3 tháng) → không vào đợt nào (vẫn ở bảng thiết bị của thẻ hệ). HÀM THUẦN.
+ */
+export function loiTheoDot(loi: LoiCD[], baoTri: BaoTriHoSo[]) {
+  const dot = baoTri.filter((v) => !v.xong && v.ngay).sort((a, b) => a.ngay!.localeCompare(b.ngay!))
+  const out = new Map<string, LoiCD[]>(dot.map((v) => [v.id, []]))
+  if (!dot.length) return out
+  const cuoi = parseISO(dot[dot.length - 1].ngay!)
+  const ky = dot.length > 1 ? differenceInCalendarDays(cuoi, parseISO(dot[dot.length - 2].ngay!)) : 91
+  const het = format(addDays(cuoi, ky), 'yyyy-MM-dd')
+  for (const l of loi) {
+    if (!l.han_som || l.han_som >= het) continue
+    let k = 0
+    dot.forEach((v, n) => {
+      if (v.ngay! <= l.han_som!) k = n
+    })
+    out.get(dot[k].id)!.push(l)
+  }
+  return out
+}
+
+/** Nhãn + màu viên trạng thái một đợt: đã làm · quá hạn · sắp tới (≤ 30 ngày) · chưa làm. */
+const ttDot = (v: BaoTriHoSo): { nhan: string; color: 'success' | 'danger' | 'warning' | 'secondary' } => {
+  if (v.xong) return { nhan: 'Đã làm', color: 'success' }
+  const tt = v.ngay ? ttTheoHan(v.ngay) : null
+  return tt === 'QUÁ HẠN' ? { nhan: 'Quá hạn', color: 'danger' } : tt === SAP ? { nhan: 'Sắp tới', color: 'warning' } : { nhan: 'Chưa làm', color: 'secondary' }
+}
+
+const TT_VIEC: Record<string, string> = { todo: 'Cần làm', doing: 'Đang làm', review: 'Chờ duyệt', done: 'Xong', cancelled: 'Huỷ' }
+
+/** Việc của đợt ở khu Việc (việc con của "Bảo trì định kỳ" theo gói, CEO 15/12) — chưa sinh thì nói khi nào sinh. */
+function ViecDot({ v }: { v: BaoTriHoSo }) {
+  return (
+    <PropertyList layout="stack">
+      {/* Luật tự sinh chỉ quét lượt trong ±7 ngày quanh hạn → lượt quá hạn lâu hơn thế không bao giờ tự có việc. */}
+      <PropertyRow
+        nhan="Việc"
+        trong={v.xong || (v.ngay && differenceInCalendarDays(parseISO(v.ngay), new Date()) < -7) ? 'Chưa có việc' : 'Tự sinh khi còn 7 ngày tới hạn'}
+      >
+        {v.viec && (
+          <span className="flex w-full min-w-0 items-center justify-between gap-2 border-none border-current">
+            <Link href={`/work?xem=${v.viec.task_id}`} prefetch={false} className="truncate tabular-nums hover:underline">
+              {v.viec.ref}
+            </Link>
+            <Badge variant="soft" color={v.viec.status === 'done' ? 'success' : 'secondary'}>
+              {TT_VIEC[v.viec.status] ?? v.viec.status}
+            </Badge>
+          </span>
+        )}
+      </PropertyRow>
+    </PropertyList>
+  )
+}
+
+/** Nội dung một đợt khi mở: chưa làm → lõi phải thay; đã làm → ngày làm, chỉ số nước trước → sau, ghi chú KTV. Cuối: Việc. */
+function HangMucDot({ v, loi }: { v: BaoTriHoSo; loi: LoiCD[] }) {
+  if (!v.xong)
+    return (
+      <>
+        {loi.length ? (
+      <BangCon nhan={`Hạng mục lần ${v.lan ?? '?'}`}>
+        <TableBody>
+          {loi.map((l) => (
+            <TableRow key={`${l.serial}-${l.filter_code}`} data-hang-muc={l.filter_code}>
+              <TableCell className="w-full max-w-0">
+                <span className="block truncate" title={l.filter_name ?? l.filter_code}>
+                  Thay {vaiTroThietBi(l.product_name, l.internal_code).toLowerCase()}
+                </span>
+              </TableCell>
+              <TableCell className={cn('tabular-nums', MAU_CHU_HAN[l.tinh_trang])} title="Hạn thay">
+                {hienNgay(l.han_som, 'ngan')}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </BangCon>
+        ) : (
+          <p className={TRONG}>Không có lõi tới hạn ở đợt này</p>
+        )}
+        <ViecDot v={v} />
+      </>
+    )
+  const d = v.doNuoc
+  const chiSo = (
+    [
+      ['TDS', d?.tds_truoc, d?.tds_sau],
+      ['pH', d?.ph_truoc, d?.ph_sau],
+      ['Độ cứng', d?.do_cung_truoc, d?.do_cung_sau],
+      ['Clo', d?.clo_truoc, d?.clo_sau],
+    ] as const
+  ).filter(([, t, s]) => t != null || s != null)
+  const ghiChu = d?.ket_qua_ghi_chu?.trim()
+  return (
+    <PropertyList layout="stack">
+      <PropertyRow nhan="Làm ngày">
+        <span className="tabular-nums">{hienNgay(v.xong)}</span>
+      </PropertyRow>
+      {chiSo.map(([n, t, s]) => (
+        <PropertyRow key={n} nhan={`${n} trước → sau`}>
+          <span className="tabular-nums">
+            {t ?? '—'} → {s ?? '—'}
+          </span>
+        </PropertyRow>
+      ))}
+      <PropertyRow nhan="Ghi chú KTV" trong="Chưa ghi kết quả">
+        {ghiChu && <span className="whitespace-pre-line">{ghiChu}</span>}
+      </PropertyRow>
+      {v.viec && (
+        <PropertyRow nhan="Việc">
+          <Link href={`/work?xem=${v.viec.task_id}`} prefetch={false} className="tabular-nums hover:underline">
+            {v.viec.ref}
+          </Link>
+        </PropertyRow>
+      )}
+    </PropertyList>
+  )
 }
 
 /**
- * Cột phải của HỆ LỌC TỔNG (bố cục A, CEO 15/12): thẻ "Sắp tới" (việc gần nhất, thay cho mỗi lõi một thẻ) + thẻ Bảo trì GẬP
- * (đầu thẻ = số lượt đã làm, bấm mới mở danh sách lượt). Bảo trì định kỳ KHÔNG phải ticket (CEO 15/12) → thẻ riêng.
+ * Cột phải của HỆ LỌC TỔNG (bố cục A, CEO 15/12): thẻ Bảo trì liệt kê TỪNG ĐỢT, bấm một đợt → hạng mục của đợt đó ngay dưới
+ * dòng (`DongMoRong`, khuôn Đơn hàng); mặc định mở đợt chưa làm sớm nhất. Bảo trì định kỳ KHÔNG phải ticket (CEO 15/12).
  */
 export function CotHeLocTong({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[] }) {
-  const sapToi = viecSapToi(loi ?? [], baoTri)
+  const dot = [...baoTri].sort((a, b) => (a.ngay ?? '9').localeCompare(b.ngay ?? '9'))
+  const loiDot = loiTheoDot(loi ?? [], baoTri)
+  const [mo, setMo] = useState<string | null>(dot.find((v) => !v.xong)?.id ?? null)
   const daLam = baoTri.filter((v) => v.xong).length
   return (
     <div data-module="he-loc-tong" className="flex min-w-0 flex-col gap-3 border-none border-current">
-      <TheGap coDinh tieuDe="Sắp tới">
-        {sapToi.length ? (
-          <BangCon nhan={`Việc sắp tới của ${tenMay(m)}`}>
-            <TableBody>
-              {sapToi.map((v) => (
-                <TableRow key={v.khoa}>
-                  {/* Cột phải chỉ ~235px: viên trạng thái ăn mất chữ việc → việc + ngày XẾP HAI DÒNG, dòng ngày tô màu
-                      theo tình trạng (quá hạn đỏ · ≤ 30 ngày vàng · còn hạn mờ) thay cho viên. */}
-                  <TableCell className="h-auto max-w-0 py-2" data-tt={v.tt}>
-                    <span className="block truncate" title={v.viec}>
-                      {v.viec}
-                    </span>
-                    <span className={cn('block truncate text-[12px] leading-[18px] tabular-nums', MAU_CHU_HAN[v.tt] ?? 'text-muted-foreground')}>
-                      {hienNgay(v.ngay, 'ngan')} · {thoiGianToiHan(v.ngay)}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </BangCon>
-        ) : (
-          <p className={TRONG}>{loi === null ? 'Chưa đọc được lịch lõi' : 'Chưa có việc sắp tới'}</p>
-        )}
-      </TheGap>
       <TheGap
-        moSan={false}
+        coDinh
+        khit
         tieuDe={
           <>
             <span>Bảo trì</span>
@@ -666,10 +753,45 @@ export function CotHeLocTong({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | nu
           </>
         }
       >
-        {/* @container: cột phải hẹp (< 560) → AN_HEP ẩn cột Bộ máy (cả hệ chỉ một bộ), Trạng thái khỏi bị đẩy ra ngoài. */}
-        <div className="@container border-none border-current">
-          {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${tenMay(m)}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
-        </div>
+        {dot.length ? (
+          <BangMoRong aria-label={`Đợt bảo trì của ${tenMay(m)}`}>
+            <TableBody>
+              {dot.map((v) => {
+                const tt = ttDot(v)
+                return (
+                  <DongMoRong
+                    key={v.id}
+                    mo={mo === v.id}
+                    doi={() => setMo(mo === v.id ? null : v.id)}
+                    soCot={3}
+                    dong={{ 'data-dot': v.id }}
+                    chiTiet={{ 'data-chi-tiet-dot': v.id }}
+                    // Lần + ngày hẹn chung một ô (ngày chữ thường, mờ): cột phải ~270px không đủ chỗ cột Ngày riêng.
+                    nut={
+                      <>
+                        Lần {v.lan ?? '?'}
+                        {v.ngay && <span className="font-normal tabular-nums text-muted-foreground"> · {hienNgay(v.ngay, 'ngan')}</span>}
+                      </>
+                    }
+                    o={(ke) => (
+                      <TableCell className={cn('w-full', ke)}>
+                        <Vien phai>
+                          <Badge variant="soft" color={tt.color}>
+                            {tt.nhan}
+                          </Badge>
+                        </Vien>
+                      </TableCell>
+                    )}
+                  >
+                    <HangMucDot v={v} loi={loiDot.get(v.id) ?? []} />
+                  </DongMoRong>
+                )
+              })}
+            </TableBody>
+          </BangMoRong>
+        ) : (
+          <p className={cn(TRONG, 'px-4 pb-4')}>Chưa có lượt bảo trì</p>
+        )}
       </TheGap>
     </div>
   )

@@ -6,7 +6,7 @@ import { DsRoot } from '@/components/ui/ds-root'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { LoiCD } from './chan-dung'
 import type { BaoTriHoSo, MayHoSo } from './HoSoKhach'
-import { BangThietBiHe, baoTriCuaMay, sapLoi, TabMay, thoiGianToiHan, vaiTroThietBi, viecSapToi } from './TabMay'
+import { BangThietBiHe, baoTriCuaMay, CotHeLocTong, loiTheoDot, sapLoi, TabMay, thoiGianToiHan, vaiTroThietBi } from './TabMay'
 
 const { replace, sp, logReplacement } = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -188,18 +188,45 @@ test('vaiTroThietBi: đọc vai trò từ tên sản phẩm, bỏ chữ "nước
   expect(vaiTroThietBi(null, null)).toBe('Thiết bị')
 })
 
-test('viecSapToi: lượt bảo trì CHƯA làm sớm nhất + hạn từng lõi, sớm trước, tối đa 3; bảo trì quá hạn tô đúng', () => {
+test('loiTheoDot: lõi vào đợt NGAY TRƯỚC hạn; quá hạn → đợt đầu; hạn sau khi gói hết → không đợt nào', () => {
   const bt: BaoTriHoSo[] = [
     { id: 'b1', lan: 1, ngay: '2026-01-01', xong: '2026-01-02', boMay: 'WH30A' },
-    { id: 'b3', lan: 3, ngay: '2027-03-01', xong: null, boMay: 'WH30A' },
-    { id: 'b2', lan: 2, ngay: '2026-10-01', xong: null, boMay: 'WH30A' },
+    { id: 'b3', lan: 3, ngay: '2027-04-01', xong: null, boMay: 'WH30A' },
+    { id: 'b2', lan: 2, ngay: '2027-01-01', xong: null, boMay: 'WH30A' },
   ]
-  const ds = viecSapToi(LOI_HE, bt, 3, new Date('2026-12-15'))
-  expect(ds.map((v) => [v.viec, v.ngay, v.tt])).toEqual([
-    ['Thay tiền lọc', '2025-07-09', 'QUÁ HẠN'],
-    ['Bảo trì lần 2', '2026-10-01', 'QUÁ HẠN'],
-    ['Thay lọc trung tâm', '2029-07-09', 'còn hạn'],
-  ])
+  const ds = [
+    ...LOI_HE, // tiền lọc quá hạn 2025 · lọc 2029 · làm mềm 2031 (sau khi gói hết 2027-07)
+    loi({ serial: 'P1', filter_code: 'X', han_som: '2027-05-15' }), // giữa đợt 3 (04/27) và hết gói (07/27) → đợt 3
+    loi({ serial: 'P1', filter_code: 'Y', han_som: '2027-02-01' }), // giữa đợt 2 và đợt 3 → đợt 2
+  ]
+  const m = loiTheoDot(ds, bt)
+  expect([...m.keys()]).toEqual(['b2', 'b3'])
+  expect(m.get('b2')!.map((l) => l.filter_code)).toEqual(['GTEP-50A01-G-LOI', 'Y'])
+  expect(m.get('b3')!.map((l) => l.filter_code)).toEqual(['X'])
+})
+
+test('thẻ Bảo trì hệ lọc tổng: mở sẵn đợt chưa làm sớm nhất (lõi phải thay); bấm đợt đã làm → chỉ số nước + ghi chú KTV', () => {
+  const bt: BaoTriHoSo[] = [
+    { id: 'b1', lan: 1, ngay: '2026-01-01', xong: '2026-01-02', boMay: 'WH30A',
+      doNuoc: { tds_truoc: null, tds_sau: null, ph_truoc: null, ph_sau: null, do_cung_truoc: 300, do_cung_sau: 20, clo_truoc: null, clo_sau: null, ket_qua_ghi_chu: 'Sục rửa đúng chu trình' } },
+    { id: 'b2', lan: 2, ngay: '2027-01-01', xong: null, boMay: 'WH30A', viec: { task_id: 9, ref: 'CS-9', status: 'todo' } },
+  ]
+  const may: MayHoSo = { serial: 'H1', product_name: 'Hệ thống lọc nước GE WH30A', internal_code: 'WH30A', warranty_activated: true, warranty_full_end: '2027-01-01' }
+  const { container } = render(
+    <DsRoot>
+      <CotHeLocTong m={may} loi={LOI_HE} baoTri={bt} />
+    </DsRoot>,
+  )
+  const the = container.querySelector('[data-module="he-loc-tong"]')!
+  expect(the.textContent).toContain('1/2 đã làm')
+  expect([...the.querySelectorAll('[data-chi-tiet-dot]')].map((x) => (x as HTMLElement).dataset.chiTietDot)).toEqual(['b2'])
+  expect([...the.querySelectorAll('[data-hang-muc]')].map((x) => x.textContent)).toEqual(['Thay tiền lọc09/07/25'])
+  expect(within(the.querySelector('[data-chi-tiet-dot="b2"]') as HTMLElement).getByRole('link', { name: 'CS-9' }).getAttribute('href')).toBe('/work?xem=9')
+  fireEvent.click(within(the.querySelector('[data-dot="b1"]') as HTMLElement).getByRole('button'))
+  const ct = the.querySelector('[data-chi-tiet-dot="b1"]')!
+  expect(ct.textContent).toContain('300 → 20')
+  expect(ct.textContent).toContain('Sục rửa đúng chu trình')
+  expect(the.querySelector('[data-chi-tiet-dot="b2"]')).toBeNull()
 })
 
 test('bảng thiết bị trong hệ: theo dòng nước (tiền lọc → lọc → làm mềm); "Đã thay" ghi ĐÚNG serial thiết bị, không phải serial hệ', async () => {

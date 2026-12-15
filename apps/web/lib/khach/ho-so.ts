@@ -5,6 +5,7 @@ import 'server-only'
 import { baoTriCuaKhach, diaChiCuaKhach, getCustomer, machinesOfCustomer, ticketsOfCustomer, type Ticket } from '@/app/actions'
 import { thongTinKhacCuaKhach } from '@/app/khach/[id]/thong-tin-khac-actions'
 import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
+import { viecLuotBaoTri } from '@/app/work/actions'
 import { MAY_KHACH_DEMO, TICKET_DEMO } from '@/lib/ticket/demo'
 import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
 import type { GhiChuKH, MayHoSo } from '@/components/khach/HoSoKhach'
@@ -255,11 +256,12 @@ export async function hoSoThat(id: string): Promise<
   ])
   // ponytail: tra tối đa GIOI_HAN.soMaTicket (200) ticket mới nhất — khách vượt mức thì Máy & lỗi đếm thiếu ticket cũ.
   // Dòng máy cần cs.ticket.xem — vai chỉ có cs.khach.xem thì Máy & lỗi rỗng, không hỏng cả hồ sơ.
-  const [dongTheoMa, ghiChuTicket] = await Promise.all([
+  const [dongTheoMa, ghiChuTicket, viecLuot] = await Promise.all([
     tickets.length
       ? dongMayTheoTickets(tickets.slice(0, GIOI_HAN.soMaTicket).map((t) => t.ticket_code)).catch(() => ({}) as Record<string, never>)
       : Promise.resolve({} as Record<string, never>),
     ghiChuTicketCuaKhach(tickets),
+    viecLuotBaoTri(baoTri.map((v) => v.visit_id)),
   ])
   return {
     demo: false,
@@ -302,6 +304,12 @@ export async function hoSoThat(id: string): Promise<
       ngay: v.due_date,
       xong: v.completed_at,
       boMay: v.bo_may,
+      doNuoc: {
+        tds_truoc: v.tds_truoc, tds_sau: v.tds_sau, ph_truoc: v.ph_truoc, ph_sau: v.ph_sau,
+        do_cung_truoc: v.do_cung_truoc, do_cung_sau: v.do_cung_sau, clo_truoc: v.clo_truoc, clo_sau: v.clo_sau,
+        ket_qua_ghi_chu: v.ket_qua_ghi_chu,
+      },
+      viec: viecLuot.find((x) => x.visit_id === v.visit_id) ?? null,
     })),
     ghiChu: [],
     ghiChuTicket,
