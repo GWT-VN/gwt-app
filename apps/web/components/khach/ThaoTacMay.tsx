@@ -5,6 +5,7 @@
 // ponytail: "Gán đại lý" và "Trạng thái · đổi máy · nhật ký" còn mượn ruột cũ (GanDaiLy / QuanLyMay) trong Dialog DS —
 // chuyển sang ô DS khi CEO chốt hướng.
 import { useEffect, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { lamMoiHoSo } from './use-ho-so'
 import { ArrowsClockwise, CalendarBlank, Plus, Pulse, ShieldCheck, Storefront, Trash } from '@phosphor-icons/react/ssr'
@@ -441,6 +442,20 @@ export function ThuocTinhMay({ may, duoi }: { may: MayHoSo; duoi?: ReactNode }) 
           <PropertyRow nhan={nhan}>{gt}</PropertyRow>
         </PropertyList>
       ))}
+      {/* Hệ (bundle — GLOSSARY.md): thiết bị trong hệ trên MỘT dòng cả bề ngang thẻ, bấm mã → trang thiết bị (CEO 15/12 "WH30A gồm 3 sản phẩm"). */}
+      {!!may.con?.length && (
+        <PropertyList layout="stack" className="col-span-2">
+          <PropertyRow nhan="Thiết bị trong hệ">
+            <span className="flex flex-wrap gap-x-3 border-none border-current">
+              {may.con.map((c) => (
+                <Link key={c.serial} href={`/may/${encodeURIComponent(c.serial)}`} prefetch={false} title={c.serial} className="hover:underline">
+                  {c.internal_code ?? c.serial}
+                </Link>
+              ))}
+            </span>
+          </PropertyRow>
+        </PropertyList>
+      )}
       {doChac && doChac !== 'chinh_xac' && (
         <p className="col-span-2 text-[13px] leading-5 text-(--color-text-warning)">{NHAN_DO_CHAC[doChac]} — ngày lắp chỉ là ước lượng</p>
       )}

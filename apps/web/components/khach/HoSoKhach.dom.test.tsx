@@ -187,6 +187,23 @@ test('tab "Máy & ticket" (M5, CEO 07/12): tab Máy gộp vào — ?tab=may / ba
   sp.v = "tab=ticket&ticket=T1";
 });
 
+test('Hệ bundle (CEO 15/12 "WH30A gồm 3 sản phẩm"): thiết bị trong hệ không thành pill riêng, ticket của thiết bị gộp vào pill hệ', () => {
+  sp.v = "tab=ticket";
+  const may = [
+    { serial: "B1", product_name: "WH30A", internal_code: "WH30A", warranty_activated: true, warranty_full_end: null },
+    { serial: "C1", product_name: "GTEF", internal_code: "GTEF-30A01-G", warranty_activated: true, warranty_full_end: null, parent_serial: "B1" },
+    { serial: "C2", product_name: "GTEC", internal_code: "GTEC-30A01-G", warranty_activated: true, warranty_full_end: null, parent_serial: "B1" },
+    MAY[1],
+  ];
+  const { container } = mo({ may, tickets: [ticket("T1", "2026-11-01T02:00:00Z", "C1")], dongLoi: [] });
+  const pill = screen.getByRole("tablist", { name: "Máy của khách" });
+  expect(within(pill).getAllByRole("tab").map((x) => x.textContent)).toEqual(["WH30A 1", "GN610"]);
+  expect(theMay(container, "B1")).toBeTruthy();
+  expect(theMay(container, "C1")).toBeNull();
+  expect(container.querySelector('[data-module="ticket-may"] [data-ticket="T1"]')).toBeTruthy();
+  sp.v = "tab=ticket&ticket=T1";
+});
+
 test('?may=<serial> (bấm thẻ máy ở panel Xem nhanh khách, CEO 08/12) → tab "Máy & ticket" chọn sẵn pill máy đó, không mở ticket', () => {
   sp.v = "tab=ticket&may=S2";
   const { container } = mo({

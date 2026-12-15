@@ -176,6 +176,10 @@ export type MayHoSo = {
   warranty_core_end?: string | null
   ghi_chu?: string | null
   ngay_lap_do_chac?: string | null
+  /** Thiết bị trong Hệ (bundle, WH15A/WH30A — GLOSSARY.md) trỏ về serial hệ — `v_installed_base.parent_serial`. */
+  parent_serial?: string | null
+  /** Thiết bị trong hệ (chỉ máy là Hệ) — tab "Máy & ticket" gắn vào để thẻ hệ liệt kê. */
+  con?: { serial: string; internal_code: string | null }[]
 }
 export type BaoTriHoSo = { id: string; lan: number | null; ngay: string | null; xong: string | null; boMay: string | null }
 export type LienHeHoSo = { id: string; sdt: string | null; ten: string | null; vaiTro: string | null; chinh: boolean; zalo?: boolean; ghiChu?: string | null }
@@ -595,9 +599,25 @@ export function MayVaTicket({
   /** Chỉ MỘT máy (serial), không hàng pill — panel Xem nhanh của bảng máy / lịch thay lõi (CEO 08/12 "áp hết"). */
   chiMay?: string
 }) {
-  const nhom = gomTicketTheoMay(tickets, dongLoi, may, ticketMo)
-  const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
   const theoSerial = new Map(may.map((m) => [m.serial, m]))
+  const nhomGoc = gomTicketTheoMay(tickets, dongLoi, may, ticketMo)
+  // Hệ (bundle — GLOSSARY.md; WH30A = 3 thiết bị, CEO 15/12 "không tách ra", "bán theo hệ"): thiết bị trong hệ không thành pill
+  // riêng — ticket + lỗi gộp vào pill của hệ; thẻ hệ liệt kê thiết bị (ThuocTinhMay). Hệ không thuộc khách này → thiết bị đứng riêng.
+  const boCua = (s: string | null) => {
+    const cha = s ? theoSerial.get(s)?.parent_serial : null
+    return cha && theoSerial.has(cha) ? cha : null
+  }
+  const nhom = nhomGoc
+    .filter((n) => !boCua(n.serial))
+    .map((n) => {
+      const con = n.serial === null ? [] : nhomGoc.filter((c) => boCua(c.serial) === n.serial)
+      if (!con.length) return n
+      const da = new Set(n.tickets.map((t) => t.ticket_code))
+      const them = con.flatMap((c) => c.tickets).filter((t) => !da.has(t.ticket_code) && !!da.add(t.ticket_code))
+      return { ...n, tickets: [...n.tickets, ...them], loi: [...n.loi, ...con.flatMap((c) => c.loi)] }
+    })
+  const conCua = (s: string) => may.filter((m) => boCua(m.serial) === s).map((m) => ({ serial: m.serial, internal_code: m.internal_code }))
+  const theMo = Math.max(0, nhom.findIndex((n) => n.tickets.some((t) => t.ticket_code === ticketMo)))
   // Pill = một máy (mặc định máy chứa ticket đang mở). Khoá pill = serial; nhóm ticket chưa rõ máy = 'chua-ro'.
   const khoaMay = (n: NhomMay<Ticket>) => n.serial ?? 'chua-ro'
   const [pillMay, setPillMay] = useState<string | null>(pillDau ?? null)
@@ -610,7 +630,10 @@ export function MayVaTicket({
 
   // Một máy: lưới thẻ máy + lõi (như khi chọn pill), bỏ hàng pill. Bảo trì vẫn chia theo TẤT CẢ máy của khách.
   const oMay = (n: NhomMay<Ticket>) => {
-    const m = n.serial ? theoSerial.get(n.serial) : undefined
+    const m0 = n.serial ? theoSerial.get(n.serial) : undefined
+    const con = m0 ? conCua(m0.serial) : []
+    const m = m0 && con.length ? { ...m0, con } : m0
+    const serialsLoi = new Set([m?.serial, ...con.map((c) => c.serial)])
     return (
       <div className="grid grid-cols-1 items-start gap-3 border-none border-current @[680px]:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
@@ -620,7 +643,7 @@ export function MayVaTicket({
           // CEO 08/12: mỗi lõi một thẻ (máy ít lõi) — cột 1/3 phải; hệ lọc tổng thêm thẻ Bảo trì.
           <CotLoiMay
             m={m}
-            loi={loi === null ? null : sapLoi(loi).filter((l) => l.serial === m.serial)}
+            loi={loi === null ? null : sapLoi(loi).filter((l) => serialsLoi.has(l.serial))}
             baoTri={baoTriCuaMay(baoTri, m, may.length)}
             thayLoi={!!quyenMay?.thayLoi}
           />
@@ -629,7 +652,7 @@ export function MayVaTicket({
     )
   }
   if (chiMay !== undefined) {
-    const n = nhom.find((x) => x.serial === chiMay)
+    const n = nhomGoc.find((x) => x.serial === chiMay)
     return n ? (
       <div className="@container min-w-0 border-none border-current">{oMay(n)}</div>
     ) : (
