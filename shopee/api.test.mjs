@@ -35,14 +35,26 @@ test('30 ngày → 2 cửa sổ ≤ 15 ngày, đi hết cursor, bỏ trùng', as
   }
 })
 
-test('chi tiết 120 mã → 3 lô ≤ 50, xin item_list,package_list,pay_time', async () => {
+test('chi tiết 120 mã → 3 lô ≤ 50, xin item_list,package_list,pay_time + trường vận chuyển/huỷ', async () => {
   const { khach, goi } = dung({ router: (path, q) => ({ error: '', response: { order_list: q.order_sn_list.split(',').map((s) => ({ order_sn: s })) } }) })
   const sns = Array.from({ length: 120 }, (_, i) => `S${i}`)
   const ds = await khach.orderDetails(sns)
   assert.equal(ds.length, 120)
   const lan = goi.filter((g) => g.path === '/api/v2/order/get_order_detail')
   assert.deepEqual(lan.map((g) => g.q.order_sn_list.split(',').length), [50, 50, 20])
-  assert.equal(lan[0].q.response_optional_fields, 'item_list,package_list,pay_time')
+  assert.equal(lan[0].q.response_optional_fields, 'item_list,package_list,pay_time,pickup_done_time,shipping_carrier,cancel_by,cancel_reason,buyer_cancel_reason,edt')
+})
+
+test('hành trình đơn: logistics/get_tracking_info (GET), trả tracking_info; trả hàng: returns/get_return_list 15 ngày qua', async () => {
+  const { khach, goi } = dung({ router: (path) => path === '/api/v2/logistics/get_tracking_info'
+    ? { error: '', response: { tracking_info: [{ update_time: 1, description: 'Đang giao hàng', logistics_status: 'PICKED_UP' }] } }
+    : { error: '', response: { return: [{ return_sn: 'R1', order_sn: 'SN1', reason: 'DAMAGED', text_reason: 'Hàng lỗi' }], more: false } } })
+  assert.deepEqual((await khach.hanhTrinh('SN1', 'PKG1')).map((x) => x.description), ['Đang giao hàng'])
+  const g = goi.find((x) => x.path === '/api/v2/logistics/get_tracking_info')
+  assert.equal(g.method, 'GET'); assert.equal(g.q.order_sn, 'SN1'); assert.equal(g.q.package_number, 'PKG1')
+  assert.deepEqual((await khach.dsTraHang()).map((x) => x.return_sn), ['R1'])
+  const r = goi.find((x) => x.path === '/api/v2/returns/get_return_list')
+  assert.equal(Number(r.q.create_time_to) - Number(r.q.create_time_from), 15 * 86400)
 })
 
 test('Shopee trả error → ném lỗi có mã', async () => {

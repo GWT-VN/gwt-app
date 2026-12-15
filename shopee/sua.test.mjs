@@ -152,6 +152,15 @@ test('chuẩn bị đơn lấy tại shop: chọn địa chỉ lấy hàng + khu
   assert.deepEqual(t.ghi, [['ship', 'DON123456', { pickup: { address_id: 11, pickup_time_id: 'T1' } }]])
 })
 
+test('[2026-12-15] chuẩn bị đơn: nhắc chỉ xác nhận khi hàng đã đóng gói sẵn, kèm khung giờ ĐVVC tới + hạn giao còn bao lâu', async () => {
+  const han = Math.floor((NOW + 30 * 3600e3) / 1000) // 16:00 07/10 VN
+  const t = dung({ tin: yeuCau(), khach: { orderDetails: async () => [{ order_sn: 'DON123456', order_status: 'READY_TO_SHIP', ship_by_date: han, package_list: [] }] } })
+  const x = (await t.s.deXuat({ chat_id: BAP_MKT, message_id: YC, thao_tac: { loai: 'chuan_bi_don', order_sn: 'don123456', cach: 'lay_tai_shop' } })).content[0].text
+  assert.match(x, /ĐÃ đóng gói sẵn: ĐVVC tới lấy (khung|ở khung sớm nhất)/)
+  assert.match(x, /lấy không thành công, dễ thành giao trễ/)
+  assert.match(x, /Hạn giao Shopee \d\d:\d\d \d\d\/\d\d \(còn 30 giờ\) — chưa sẵn hàng thì chưa cần bấm/)
+})
+
 
 test('Shopee từ chối khi ghi → báo lỗi, nhật ký ghi lỗi, mã hết dùng', async () => {
   const t = dung({ tin: yeuCau(), khach: { ghiGia: async () => { throw new Error('Shopee từ chối: price too low') } } })

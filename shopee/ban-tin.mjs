@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Bản tin đơn Shopee 7h/18h vào #e-com (launchd com.gwt.bap.shopee gọi). Spec §4.
+// Từ 2026-12-15 (sổ yêu cầu #1) thêm: ⚠️ rủi ro lấy trễ · ❌ huỷ/xin huỷ · ↩️ trả hàng (báo 1 lần) · 🚚 dự kiến giao (bản 7h).
 //   node shopee/ban-tin.mjs         chạy thật: đăng vào #e-com bằng token Discord của Bắp
 //   node shopee/ban-tin.mjs --dry   in ra màn hình, không đăng, không lưu trạng thái
 // Lỗi → đăng ĐÚNG 1 dòng "⚠️ … chưa chạy được" (không im lặng: không có bản tin phải biết là do lỗi hay do hết đơn)
@@ -16,7 +17,7 @@ import { discordThat } from './thread.mjs'
 import { taoXuLyDonMoi } from './tu-chuan-bi.mjs'
 import { taoKhach, MAC_DINH } from './api.mjs'
 import { docBiMat } from './token.mjs'
-import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc } from './ban-tin-logic.mjs'
+import { chonMuc, dinhDang, capNhatDaBao, canhBaoKey, tenBanTin, trangThaiMoi, ganTien, xemTin, cheDo as cheDoLuc, THEO_DOI_HT } from './ban-tin-logic.mjs'
 
 export const KENH_ECOM = '1484059123959205948'
 // Tin ĐƠN MỚI (🆕 + thẻ số tiền) → #bot-sales (Dũng 26/11/2026). ⏰/🔁/🐢/🔑, lỗi, đề xuất chuẩn bị đơn vẫn ở #e-com.
@@ -45,10 +46,22 @@ const laLoiToken = (s) => /error_auth|invalid.*token|refresh_token|access_token|
 export async function chayBanTin({ khach, dangTin, dangTinMoi = dangTin, trangThai, nowMs, canhBao = null, cheDo = 'day', deXuat = null, docPlan = docGiaPlan, cho = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   try {
     const dons = await khach.donGanDay(30)
+    // Hành trình ĐVVC cho đơn đã chuẩn bị / đang giao → 📭 lấy hụt, ↩️ giao thất bại/sẽ hoàn (2026-12-15). Lỗi 1 đơn bỏ qua.
+    // ponytail: tuần tự, tối đa 40 đơn/lượt (thường ~10–20); đợt sale dồn nhiều thì chạy song song có giới hạn
+    if (khach.hanhTrinh) for (const d of dons.filter((x) => THEO_DOI_HT.has(x.order_status)).slice(0, 40)) {
+      try { d._hanhTrinh = await khach.hanhTrinh(d.order_sn, (d.package_list || [])[0]?.package_number) } catch {}
+    }
     const muc = chonMuc(dons, { nowMs, trangThai })
     // Giờ lẻ: chỉ đơn mới/giao lại/kẹt (báo 1 lần), không lặp ⏰ + nhắc key. Đơn mới mà gấp (chonMuc xếp vào ⏰) đưa về 🆕,
     // không thì bị xoá cùng ⏰ và không bao giờ được báo (2026-11-17).
     if (cheDo === 'moi') { muc.moi = muc.canTien; muc.quaHan = []; canhBao = null }
+    // 🚚 lịch dự kiến giao: chỉ bản 7h (Dũng 2026-12-15) — mỗi giờ thì quá dài, lặp.
+    if (!(cheDo === 'day' && tenBanTin(nowMs) === '7h')) muc.dangGiao = []
+    // Lý do trả hàng (↩️). Lỗi thì bỏ qua — vẫn báo đơn trả hàng, chỉ thiếu lý do.
+    if (muc.hoan?.length && khach.dsTraHang) {
+      try { const ly = new Map((await khach.dsTraHang()).map((r) => [String(r.order_sn), r.text_reason || r.reason])); for (const d of muc.hoan) d._lyDoTra = ly.get(d.order_sn) }
+      catch (e) { console.log(`không đọc được yêu cầu trả hàng: ${che(e?.message ?? e)}`) }
+    }
     // Mã vận đơn cho đơn 🐢/🔁 (package_list thường không có — phải hỏi logistics). Lỗi thì bỏ qua, không chặn bản tin.
     for (const d of [...muc.ket, ...muc.giaoLai]) {
       if ((d.package_list || []).some((p) => p.tracking_number) || !khach.trackingNumber) continue

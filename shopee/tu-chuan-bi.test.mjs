@@ -98,7 +98,7 @@ test('tự chuẩn bị: đơn mới → chuẩn bị NGAY (không đề xuất)
   await t.deXuat()('241010ABCD12')
   assert.deepEqual(t.ghi, [['241010ABCD12', { pickup: { address_id: 11, pickup_time_id: 'T1' } }]])
   assert.equal(t.dang.length, 0)
-  assert.equal(t.bao.length, 1); assert.match(t.bao[0], /🚚 Bắp đã tự chuẩn bị đơn 241010ABCD12 · lấy tại shop/)
+  assert.equal(t.bao.length, 1); assert.match(t.bao[0], /🚚 Bắp đã tự chuẩn bị đơn 241010ABCD12 · lấy tại shop/); assert.match(t.bao[0], /Đóng gói sẵn trước giờ ĐVVC tới/)
   assert.equal(t.nhat[0].ket_qua, 'ok'); assert.equal(t.nhat[0].tu_dong, true)
 })
 

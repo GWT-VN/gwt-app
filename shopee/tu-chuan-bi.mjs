@@ -37,7 +37,8 @@ export function taoXuLyDonMoi({ duyet, chuanBi, kenh, dangTin, nhatKy, cd = cach
     try {
       await k.chay({ chat_id: kenh })
       ghiNhat('ok')
-      return dangTin(`🚚 Bắp đã tự chuẩn bị đơn ${String(k.mo_ta).replace(/^Chuẩn bị đơn /, '')}`)
+      // Nhắc đóng gói sẵn (Dũng 2026-12-15): ĐVVC tới mà hàng chưa sẵn → shop hẹn lại = lấy không thành công.
+      return dangTin(`🚚 Bắp đã tự chuẩn bị đơn ${String(k.mo_ta).replace(/^Chuẩn bị đơn /, '')}\n-# Đóng gói sẵn trước giờ ĐVVC tới — shop hẹn lại là lấy không thành công, dễ thành giao trễ.`)
     } catch (e) {
       ghiNhat(`lỗi: ${che(e)}`)
       return dangTin(`⚠️ Tự chuẩn bị đơn ${order_sn} lỗi: ${che(e)}. Không chắc là chưa chuẩn bị — kiểm trên Seller Center trước khi làm lại.`)
