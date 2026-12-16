@@ -1,19 +1,9 @@
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
 import type { LichKyThuatRow, LuotChuaXep } from '@/app/actions'
 import { CHIP_CHUA_XEP, linkGanBaoTri, linkNgayDanhSach, nhanChuaXep } from '@/app/ky-thuat/lich/truong-lich-kt'
 
 const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
-function thangKe(thang: string, buoc: number): string {
-  const [y, m] = thang.split('-').map(Number)
-  const idx = y * 12 + (m - 1) + buoc
-  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`
-}
-function tenThang(thang: string): string {
-  const [y, m] = thang.split('-')
-  return `Tháng ${Number(m)}/${y}`
-}
 
 /**
  * Calendar lịch KỸ THUẬT theo tháng — nhìn tháng này có bao nhiêu chuyến, ngày nào.
@@ -60,18 +50,13 @@ export function LichKyThuatCalendar(
   while (o.length % 7 !== 0) o.push(null)
 
   const loc = Object.fromEntries(Object.entries(locVao).filter((e): e is [string, string] => !!e[1]))
-  const qs = (t: string) => new URLSearchParams({ ...loc, dang: 'lich-thang', thang: t })
   /** Về Danh sách, thu hẹp đúng MỘT ngày (chip ở cột Ngày) — chỗ có thao tác đổi trạng thái. */
   const linkNgay = (d: number) => linkNgayDanhSach(`${thang}-${String(d).padStart(2, '0')}`, loc)
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="icon-sm"><Link href={`/ky-thuat/lich?${qs(thangKe(thang, -1))}`} aria-label="Tháng trước">←</Link></Button>
-          <h2 className="min-w-24 text-center text-sm font-medium text-foreground">{tenThang(thang)}</h2>
-          <Button asChild variant="outline" size="icon-sm"><Link href={`/ky-thuat/lich?${qs(thangKe(thang, 1))}`} aria-label="Tháng sau">→</Link></Button>
-        </div>
+      {/* Điều hướng tháng nằm ở thanh công cụ của trang (DieuHuongLich) — ở đây chỉ còn số đếm + lối lên lịch. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span>{rows.length} chuyến{chuaXep.length > 0 && ` · ${chuaXep.length} lượt bảo trì chưa xếp`}</span>
           {nutLenLich}

@@ -20,10 +20,14 @@ test('URL cũ `kt` / `tinh` / `loai` một giá trị vẫn lọc như trước 
 })
 
 test('dạng xem đọc tham số `dang`, URL cũ `view=board|calendar` vẫn vào đúng dạng; link ngày về Danh sách', () => {
-  expect(docDang(undefined, undefined)).toBe('danh-sach')
+  // Mặc định = Điều phối (CEO 16/12); URL có tham số riêng của Danh sách (bookmark cũ) vẫn vào Danh sách.
+  expect(docDang(undefined, undefined)).toBe('dieu-phoi')
+  expect(docDang(undefined, undefined, true)).toBe('danh-sach')
+  expect(docDang('danh-sach', undefined)).toBe('danh-sach')
   expect(docDang(undefined, 'board')).toBe('dieu-phoi')
   expect(docDang(undefined, 'calendar')).toBe('lich-thang')
   // `view` cũng là tham số tab cố định của bảng (vd view=hen) → vẫn là Danh sách.
   expect(docDang(undefined, 'hen')).toBe('danh-sach')
   expect(new URLSearchParams(linkNgayDanhSach('2026-11-24', { kt: 'k1' }).split('?')[1]).get('ngay')).toBe('khoang~2026-11-24..2026-11-24')
+  expect(new URLSearchParams(linkNgayDanhSach('2026-11-24').split('?')[1]).get('dang')).toBe('danh-sach')
 })

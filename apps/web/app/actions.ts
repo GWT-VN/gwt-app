@@ -2080,6 +2080,23 @@ export async function taoLichKyThuat(input: {
 }
 
 /**
+ * Dời chuyến sang kỹ thuật / ngày khác (kéo thả trên lịch điều phối, hoặc hộp chi tiết). Chuyến đã xong / đã huỷ không dời
+ * (việc theo chuyến đã cập nhật theo ngày cũ). CHỈ QUẢN LÝ.
+ */
+export async function doiLichKyThuat(id: string, kyThuatId: string, ngay: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireStaff(); if (!(await coQuyen('cs.ky_thuat.xep_lich', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  if (!kyThuatId) return { ok: false, error: 'Chọn kỹ thuật.' }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ngay)) return { ok: false, error: 'Ngày không hợp lệ.' }
+  const { data, error } = await dataClient().from('lich_ky_thuat')
+    .update({ ky_thuat_id: kyThuatId, ngay, updated_at: new Date().toISOString() })
+    .eq('id', id).eq('trang_thai', 'hen').select('id')
+  if (error) return { ok: false, error: error.message }
+  if (!data?.length) return { ok: false, error: 'Chuyến đã xong hoặc đã huỷ — không dời được.' }
+  await ghiAudit('doi_lich_ky_thuat', `lich:${id}`, { ky_thuat: kyThuatId, ngay })
+  revalidatePath('/ky-thuat'); return { ok: true }
+}
+
+/**
  * Đổi trạng thái chuyến. Khi XONG -> cascade cập nhật việc thật đã gán:
  *  bảo trì (ref=visit) -> đánh dấu lượt xong theo ngày chuyến;
  *  thay lõi (ref=serial, mã lõi trong mô tả) -> ghi 1 dòng lịch sử thay lõi;

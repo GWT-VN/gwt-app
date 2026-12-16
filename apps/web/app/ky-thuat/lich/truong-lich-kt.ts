@@ -34,24 +34,26 @@ export const TAB_LICH_KT = [
 ]
 
 /**
- * Dạng xem (`dang`): danh sách (mặc định, bảng khuôn) · điều phối tuần · lịch tháng. KHÔNG dùng `view` — tham số đó là
+ * Dạng xem (`dang`): điều phối tuần (mặc định — CEO 16/12, mẫu ngành: lưới theo người) · danh sách · lịch tháng. KHÔNG dùng `view` — tham số đó là
  * tab cố định của `useHangTab`. `view=board|calendar` cũ vẫn đọc được.
  */
 export type DangLich = 'danh-sach' | 'dieu-phoi' | 'lich-thang'
 export const DANG_LICH: { v: DangLich; ten: string }[] = [
-  { v: 'danh-sach', ten: 'Danh sách' },
   { v: 'dieu-phoi', ten: 'Điều phối' },
+  { v: 'danh-sach', ten: 'Danh sách' },
   { v: 'lich-thang', ten: 'Lịch tháng' },
 ]
-export function docDang(dang: string | undefined, viewCu: string | undefined): DangLich {
+/** Không có `dang`: URL mang tham số riêng của Danh sách (tab `view=…`, tìm, trạng thái, ngày, sắp) → Danh sách (bookmark cũ). */
+export function docDang(dang: string | undefined, viewCu: string | undefined, coThamSoDs = false): DangLich {
+  if (dang === 'danh-sach') return 'danh-sach'
   if (dang === 'dieu-phoi' || viewCu === 'board') return 'dieu-phoi'
   if (dang === 'lich-thang' || viewCu === 'calendar') return 'lich-thang'
-  return 'danh-sach'
+  return viewCu || coThamSoDs ? 'danh-sach' : 'dieu-phoi'
 }
 
 /** Link sang Danh sách thu hẹp đúng MỘT ngày (chip ở cột Ngày, bỏ được) — từ ô điều phối / lịch tháng. */
 export const linkNgayDanhSach = (ngay: string, loc: Record<string, string> = {}) =>
-  `/ky-thuat/lich?${new URLSearchParams({ ...loc, ngay: `khoang~${ngay}..${ngay}` })}`
+  `/ky-thuat/lich?${new URLSearchParams({ ...loc, dang: 'danh-sach', ngay: `khoang~${ngay}..${ngay}` })}`
 
 /** Ô "Chưa xếp" → Gán lịch kỹ thuật điền sẵn khách + việc bảo trì đúng lượt + ngày hẹn. */
 export const linkGanBaoTri = (l: LuotChuaXep) =>

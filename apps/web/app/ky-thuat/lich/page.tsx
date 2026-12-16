@@ -1,25 +1,23 @@
-import { Suspense, type ReactNode } from 'react'
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { CaretDown } from '@phosphor-icons/react/ssr'
 import { baoTriChuaXep, dsKyThuat, dsLichKyThuat, listTabView, type LichKyThuatRow } from '@/app/actions'
 import { boDau, KhungChon, sapXepHopLe, ThanhDaChon, soSanh } from '@/bang'
-import { apLoc, docTatCa, nhanChip } from '@/bang/locTruong'
-import { BangDieuPhoiKT } from '@/components/BangDieuPhoiKT'
+import { apLoc, docTatCa } from '@/bang/locTruong'
 import { LichKyThuatCalendar } from '@/components/LichKyThuatCalendar'
 import { LichKyThuatList, ThaoTacLichKT } from '@/components/LichKyThuatList'
 import { ManV2 } from '@/components/khung/ManV2'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
-import { PageHeader } from '@/components/ui/page-header'
+import { DataViewToolbar, TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { LOAI_VIEC_KT } from '@/lib/danhSach'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { chanNeuThieuQuyen, hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { chuanThang } from '@/lib/loi/tanSuatTrang'
 import { ChuyenDangLich } from './_chuyen-dang'
+import { DieuHuongLich, NutLocLich } from './_cong-cu-lich'
+import { DieuPhoiKT } from './_dieu-phoi'
 import { docDang, DU_LIEU_LICH_KT, NHAN_TT_LICH, TRUONG_LICH_KT, type DangLich } from './truong-lich-kt'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
@@ -54,7 +52,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
   // chừng, không hiểu vì sao. Mà thiếu danh sách kỹ thuật thì trang cũng vô nghĩa.
   await chanNeuThieuQuyen('cs.ky_thuat.ho_so', 'QUANLY')
   const sp = await searchParams
-  const dang = docDang(sp.dang, sp.view)
+  const dang = docDang(sp.dang, sp.view, ['q', 'tt', 'ngay', 'cot'].some((k) => sp[k]))
   const laBoard = dang === 'dieu-phoi'
   const laList = dang === 'danh-sach'
   const now = new Date()
@@ -96,7 +94,8 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
     dsLichKyThuat(tu, den, ktMot),
     laList ? listTabView('lich_kt_tab') : Promise.resolve([]),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], baoTri: ['cs.bao_tri.tao_plan', 'QUANLY'] }),
-    hienChuaXep ? baoTriChuaXep(tu, den) : Promise.resolve([]),
+    // Điều phối: panel Chưa xếp gồm cả lượt QUÁ HẠN tới 60 ngày (chưa ai đi) + lượt trong tuần đang xem.
+    hienChuaXep ? baoTriChuaXep(laBoard && cong(homNay, -60) < tu ? cong(homNay, -60) : tu, den) : Promise.resolve([]),
   ])
 
   const tuKhoa = boDau(q)
@@ -132,7 +131,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
     return s ? `/ky-thuat/lich?${s}` : '/ky-thuat/lich'
   }
   const hrefDang: Record<DangLich, string> = {
-    'danh-sach': url({}),
+    'danh-sach': url({ dang: 'danh-sach' }),
     'dieu-phoi': url({ dang: 'dieu-phoi', tuan: laBoard ? days[0] : undefined }),
     'lich-thang': url({ dang: 'lich-thang', thang }),
   }
@@ -169,89 +168,57 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
     )
   }
 
-  // ---- Điều phối tuần / Lịch tháng: nhóm B (lưới người × ngày, lịch tháng) — giữ dạng ----
-  // Cột kỹ thuật của điều phối: lọc tỉnh → chỉ KT CÓ VIỆC ở tỉnh đó (bám việc thật, không theo tỉnh khai trong hồ sơ KT).
+  // ---- Điều phối tuần / Lịch tháng: khuôn DataViewToolbar (như mọi màn dữ liệu) + lưới DS ----
+  // Hàng kỹ thuật của điều phối: lọc tỉnh → chỉ KT CÓ VIỆC ở tỉnh đó (bám việc thật, không theo tỉnh khai trong hồ sơ KT).
   const idCoViec = new Set(rows.map((r) => r.ky_thuat_id).filter(Boolean) as string[])
   const ktTrongTinh = dkCua('tinh') ? dsKt.filter((k) => idCoViec.has(k.id)) : dsKt
   const ktHang = dkKt
     ? ktTrongTinh.filter((k) => (dkKt.phep === 'khong-la' ? !dkKt.giaTri.includes(k.id) : dkKt.phep !== 'la' || dkKt.giaTri.includes(k.id)))
     : ktTrongTinh
-  const tenTruong: Record<string, string> = { kt: 'Kỹ thuật', tinh: 'Tỉnh', loai: 'Loại việc' }
-  const tenGiaTri = (id: string) => (x: string) => tuyChonLoc[id]?.find((o) => o.giaTri === x)?.nhan ?? x
-  const locDangDung = dk.map((d) => Object.values(nhanChip(d, tenTruong[d.truong], tenGiaTri(d.truong))).join(' ')).join(' · ')
   const cuaSo: SP = laBoard ? { dang, tuan: days[0] } : { dang, thang }
   const lien = (doi: SP) => url({ ...cuaSo, ...doi })
-  const chip = (href: string, chon: boolean, nhan: ReactNode, key?: string) => (
-    <Button key={key} asChild size="sm" variant={chon ? 'secondary' : 'outline'}>
-      <Link href={href} aria-current={chon ? 'true' : undefined}>{nhan}</Link>
-    </Button>
+  const thangLui = (n: number) => iso(new Date(Date.UTC(namLich, thangLich - 1 + n, 1))).slice(0, 7)
+  const truongLoc = TRUONG_LICH_KT.filter((x) => KHOA_GIU.includes(x.id)).map((x) => ({ ...x, tuyChon: tuyChonLoc[x.id] }))
+  const dieuHuong = laBoard ? (
+    <DieuHuongLich
+      nhan={`${hienNgay(days[0]).slice(0, 5)} – ${hienNgay(days[6])}`}
+      homNay={days.includes(homNay)}
+      homNayHref={lien({ tuan: undefined })}
+      truoc={lien({ tuan: cong(days[0], -7) })}
+      sau={lien({ tuan: cong(days[0], 7) })}
+      ngayChon={days[0]}
+      thamSo="tuan"
+    />
+  ) : (
+    <DieuHuongLich
+      nhan={`Tháng ${thangLich}/${namLich}`}
+      homNay={thang === homNay.slice(0, 7)}
+      homNayHref={lien({ thang: undefined })}
+      truoc={lien({ thang: thangLui(-1) })}
+      sau={lien({ thang: thangLui(1) })}
+      ngayChon={`${thang}-01`}
+      thamSo="thang"
+    />
   )
-  const mot = (id: string) => {
-    const d = dkCua(id)
-    return d?.phep === 'la' && d.giaTri.length === 1 ? d.giaTri[0] : undefined
-  }
 
   return (
     <ManV2>
-      <TrangDuLieu className="max-w-5xl space-y-4">
-        <PageHeader
+      <TrangDuLieu className="flex flex-col gap-3">
+        <DataViewToolbar
           tieuDe="Lịch"
-          meta={['Chuyến đã gán cho kỹ thuật và lượt bảo trì chưa xếp (ô viền đứt — bấm để gán).']}
-          hanhDong={<>{chuyenDang}{nutGan}</>}
+          nutChinh={<>{chuyenDang}{nutGan}</>}
+          tabs={dieuHuong}
+          dangXem="danh-sach"
+          loc={<NutLocLich truong={truongLoc} dieuKien={dk} />}
         />
-
-        <Collapsible className="rounded-xl border border-border bg-card">
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="h-auto w-full justify-start gap-2 rounded-xl px-3 py-2.5 text-left">
-              <CaretDown aria-hidden className="shrink-0" />
-              <span>Bộ lọc chuyến</span>
-              {locDangDung && <span className="min-w-0 truncate font-normal text-muted-foreground">{locDangDung}</span>}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-3 border-t border-border p-3">
-            {dsTinh.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">Tỉnh</span>
-                {chip(lien({ tinh: undefined, kt: undefined }), !dkCua('tinh'), 'Tất cả')}
-                {dsTinh.map((t) => chip(lien({ tinh: t, kt: undefined }), mot('tinh') === t, t, t))}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-1.5">
-              {chip(lien({ kt: undefined }), !dkKt, 'Tất cả KT')}
-              {ktTrongTinh.map((k) =>
-                chip(
-                  lien({ kt: k.id }),
-                  ktMot === k.id,
-                  <>
-                    {k.ten}
-                    {k.tinh && !dkCua('tinh') && <span className="text-muted-foreground"> · {k.tinh}</span>}
-                  </>,
-                  k.id,
-                ),
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">Loại việc</span>
-              {chip(lien({ loai: undefined }), !dkCua('loai'), 'Tất cả')}
-              {LOAI_VIEC_KT.map((lv) => chip(lien({ loai: lv.v }), mot('loai') === lv.v, lv.nhan, lv.v))}
-            </div>
-            {locDangDung && (
-              <Button variant="ghost" size="sm" asChild>
-                <Link href={lien({ kt: undefined, tinh: undefined, loai: undefined })}>Xoá bộ lọc</Link>
-              </Button>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
-
         {laBoard ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button asChild variant="outline" size="sm"><Link href={lien({ tuan: cong(days[0], -7) })}>← Tuần trước</Link></Button>
-              <span className="text-sm text-muted-foreground">Tuần {hienNgay(days[0])} – {hienNgay(days[6])}</span>
-              <Button asChild variant="outline" size="sm"><Link href={lien({ tuan: cong(days[0], 7) })}>Tuần sau →</Link></Button>
-            </div>
-            <BangDieuPhoiKT kts={ktHang} rows={rows} days={days} chuaXep={chuaXep} />
-          </>
+          <DieuPhoiKT
+            kts={ktHang}
+            rows={rows}
+            days={days}
+            homNay={homNay}
+            chuaXep={hienChuaXep ? chuaXep : undefined}
+          />
         ) : (
           <LichKyThuatCalendar
             thang={thang}
