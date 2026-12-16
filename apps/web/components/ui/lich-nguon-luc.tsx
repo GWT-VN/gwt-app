@@ -14,7 +14,8 @@ import {
   useSensors,
   type Announcements,
 } from '@dnd-kit/core'
-import { CaretRight } from '@phosphor-icons/react/ssr'
+import Link from 'next/link'
+import { CaretRight, Plus } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { useDsPortal } from './ds-root'
@@ -40,10 +41,17 @@ export type KhoiLich = {
   /** Tên ngắn cho câu đọc kéo thả + nhãn. */
   ten: string
   dong1: ReactNode
-  dong2?: ReactNode
+  /** Mảng = nhiều dòng phụ (dạng thẻ: mỗi phần một dòng, không cắt — thẻ "chi tiết"). */
+  dong2?: ReactNode | ReactNode[]
+  /** Dạng thẻ: tên việc, dòng đậm ngay dưới `dong1`. */
+  viec?: ReactNode
+  /** Dạng thẻ: dòng cuối màu cảnh báo (vd "Quá hạn 19/10"). */
+  canhBao?: ReactNode
   mau?: s.MauKhoi
   /** Kéo sang ô khác được (mặc định có). */
   keoDuoc?: boolean
+  /** Chân thẻ (dạng ngày): vd avatar + tên người làm. */
+  chan?: ReactNode
 }
 
 export type ChoXep = {
@@ -77,6 +85,14 @@ export type PropsLichNguonLuc = {
   rongCho?: ReactNode
   /** Panel chờ xếp mở sẵn (mặc định thu gọn thành dải — lưới đủ chỗ cho 7 ngày). */
   moChoMacDinh?: boolean
+  /**
+   * `false` = dạng NGÀY kiểu Asana Calendar: không chia hàng người, mỗi ngày một cột cao hết màn, khối thành thẻ xếp
+   * chồng (có `chan`). Kéo thẻ sang cột khác = đổi ngày, GIỮ người (`dich.hang` = hàng cũ); thả mục chờ vào cột →
+   * `onXep(id, { hang: '', ngay })` (bên gọi hỏi người).
+   */
+  theoNguoi?: boolean
+  /** Dạng ngày: link "+ …" cuối mỗi cột (vd "+ Xếp chuyến" → trang tạo với ngày điền sẵn). */
+  them?: { nhan: string; /** Câu đọc (thêm ngày phía sau), mặc định = `nhan`. */ nhanDoc?: string; href: (ngay: string) => string }
   className?: string
 }
 
@@ -87,6 +103,10 @@ const tachO = (id: string): Dich | null => {
   const [k, hang, ngay] = id.split('|')
   return k === 'o' && hang && ngay ? { hang, ngay } : null
 }
+/** Mã "hàng" của cột ngày ở dạng ngày (không có người). */
+const TAT_CA = '*'
+/** Dòng phụ dạng mảng → một dòng nối " · " (khối hẹp, tooltip, bóng kéo). */
+const noi = (d: ReactNode | ReactNode[]) => (Array.isArray(d) ? d.filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x])) : d)
 const nhanNgay = (iso: string) => `${THU[thuCua(iso)]} ${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`
 
 /**
@@ -115,6 +135,8 @@ export function LichNguonLuc({
   onXep,
   rongCho = 'Không còn việc chờ xếp.',
   moChoMacDinh = false,
+  theoNguoi = true,
+  them,
   className,
 }: PropsLichNguonLuc) {
   const id = useId()
@@ -139,7 +161,7 @@ export function LichNguonLuc({
   const tenHang = (h: string) => hang.find((x) => x.id === h)?.ten ?? h
   const tenO = (x: string) => {
     const d = tachO(x)
-    return d ? `${tenHang(d.hang)}, ${nhanNgay(d.ngay)}` : x
+    return d ? (d.hang === TAT_CA ? nhanNgay(d.ngay) : `${tenHang(d.hang)}, ${nhanNgay(d.ngay)}`) : x
   }
 
   const announcements: Announcements = {
@@ -172,16 +194,65 @@ export function LichNguonLuc({
         if (!d) return
         const k = timKhoi(a)
         if (k) {
-          if (k.hang !== d.hang || k.ngay !== d.ngay) onDoi?.(k.id, d)
+          const dich = d.hang === TAT_CA ? { hang: k.hang, ngay: d.ngay } : d
+          if (k.hang !== dich.hang || k.ngay !== dich.ngay) onDoi?.(k.id, dich)
           return
         }
         const c = timCho(a)
-        if (c) onXep?.(c.id, d)
+        if (c) onXep?.(c.id, d.hang === TAT_CA ? { hang: '', ngay: d.ngay } : d)
       }}
       onDragCancel={xong}
     >
       <div data-slot="lich-nguon-luc" className={cn(s.vo, className)}>
         <div className={s.khung} role="region" aria-label="Lịch điều phối" tabIndex={0}>
+          {!theoNguoi ? (
+            <div role="grid" aria-label="Lịch điều phối" className={s.luoiNgay} style={{ '--so-ngay': ngay.length } as CSSProperties}>
+              <div role="row" className="contents">
+                {ngay.map((d) => (
+                  <div
+                    key={d}
+                    role="columnheader"
+                    aria-label={nhanNgay(d)}
+                    className={s.dauNgay}
+                    data-cuoi-tuan={[0, 6].includes(thuCua(d)) || undefined}
+                    aria-current={d === homNay ? 'date' : undefined}
+                  >
+                    {THU[thuCua(d)]}
+                    <span className={s.dauSo} data-hom-nay={d === homNay || undefined}>
+                      {Number(d.slice(8))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div role="row" className="contents">
+                {ngay.map((d) => (
+                  <O
+                    key={d}
+                    ma={maO(TAT_CA, d)}
+                    thaDuoc
+                    tren={tren === maO(TAT_CA, d)}
+                    cuoiTuan={[0, 6].includes(thuCua(d))}
+                    homNay={d === homNay}
+                    className={s.cot}
+                  >
+                    {khoi
+                      .filter((k) => k.ngay === d)
+                      .map((k) => (
+                        <Khoi key={k.id} k={k} dangKeo={keo === `k|${k.id}`} onMo={onMo} keoTat={!onDoi} the />
+                      ))}
+                    {them && (
+                      <Button asChild variant="ghost" size="xs" className={s.them}>
+                        <Link href={them.href(d)} aria-label={`${them.nhanDoc ?? them.nhan} ${nhanNgay(d)}`}>
+                          <Plus aria-hidden="true" />
+                          {them.nhan}
+                        </Link>
+                      </Button>
+                    )}
+                  </O>
+                ))}
+              </div>
+            </div>
+          ) : (
           <div role="grid" aria-label="Lịch điều phối" className={s.luoi} style={{ '--so-ngay': ngay.length } as CSSProperties}>
             <div role="row" className="contents">
               <div role="columnheader" className={s.goc}>{nhanHang}</div>
@@ -227,6 +298,7 @@ export function LichNguonLuc({
               </div>
             ))}
           </div>
+          )}
         </div>
 
         {choXep && !moCho && (
@@ -261,7 +333,7 @@ export function LichNguonLuc({
             {dangKeo ? (
               <div className={cn(s.khoi, s.mauKhoi[dangKeo.mau ?? 'hen'], s.khoiBong)}>
                 <span className={s.khoiDong1}>{dangKeo.dong1}</span>
-                {dangKeo.dong2 && <span className={s.khoiDong2}>{dangKeo.dong2}</span>}
+                {dangKeo.dong2 && <span className={s.khoiDong2}>{noi(dangKeo.dong2)}</span>}
               </div>
             ) : choKeo ? (
               <div className={cn(s.cho, s.choBong)}>
@@ -284,6 +356,7 @@ function O({
   tren,
   cuoiTuan,
   homNay,
+  className = s.o,
   children,
 }: {
   ma: string
@@ -291,6 +364,7 @@ function O({
   tren: boolean
   cuoiTuan: boolean
   homNay: boolean
+  className?: string
   children: ReactNode
 }) {
   const { setNodeRef } = useDroppable({ id: ma, disabled: !thaDuoc })
@@ -298,7 +372,7 @@ function O({
     <div
       ref={setNodeRef}
       role="gridcell"
-      className={s.o}
+      className={className}
       data-tren={(tren && thaDuoc) || undefined}
       data-cuoi-tuan={cuoiTuan || undefined}
       data-hom-nay={homNay || undefined}
@@ -308,12 +382,12 @@ function O({
   )
 }
 
-function Khoi({ k, dangKeo, onMo, keoTat }: { k: KhoiLich; dangKeo: boolean; onMo?: (id: string) => void; keoTat: boolean }) {
+function Khoi({ k, dangKeo, onMo, keoTat, the }: { k: KhoiLich; dangKeo: boolean; onMo?: (id: string) => void; keoTat: boolean; the?: boolean }) {
   const keoDuoc = !keoTat && k.keoDuoc !== false
   const { setNodeRef, listeners, attributes } = useDraggable({ id: `k|${k.id}`, disabled: !keoDuoc })
   // Cột hẹp cắt chữ → rê / focus khối hiện đủ khách · nơi · việc (mẫu P9 "hover preview" của nghiên cứu 16/12).
   return (
-    <TooltipNhanh content={k.dong2 ? <>{k.dong1} · {k.dong2}</> : k.dong1}>
+    <TooltipNhanh content={noi([k.dong1, k.viec, ...[k.dong2].flat(), k.canhBao])}>
     <button
       ref={setNodeRef}
       type="button"
@@ -325,11 +399,16 @@ function Khoi({ k, dangKeo, onMo, keoTat }: { k: KhoiLich; dangKeo: boolean; onM
       data-slot="lich-khoi"
       data-keo={dangKeo || undefined}
       data-keo-duoc={keoDuoc}
-      className={cn(s.khoi, s.mauKhoi[k.mau ?? 'hen'])}
+      className={cn(s.khoi, s.mauKhoi[k.mau ?? 'hen'], the && s.khoiThe)}
       onClick={() => onMo?.(k.id)}
     >
-      <span className={s.khoiDong1}>{k.dong1}</span>
-      {k.dong2 && <span className={s.khoiDong2}>{k.dong2}</span>}
+      <span className={the ? s.khoiDong1The : s.khoiDong1}>{k.dong1}</span>
+      {the && k.viec && <span className={s.khoiViec}>{k.viec}</span>}
+      {Array.isArray(k.dong2) && the
+        ? k.dong2.map((d, i) => <span key={i} className={s.khoiDongPhu}>{d}</span>)
+        : k.dong2 && <span className={s.khoiDong2}>{noi(k.dong2)}</span>}
+      {the && k.canhBao && <span className={s.khoiCanhBao}>{k.canhBao}</span>}
+      {the && k.chan && <span className={s.khoiChan}>{k.chan}</span>}
     </button>
     </TooltipNhanh>
   )

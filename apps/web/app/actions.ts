@@ -2302,7 +2302,7 @@ async function phanLoaiVisit(visitIds: string[]): Promise<Map<string, LoaiMay>> 
  * (đã kiểm bên trong `kyThuatCuaToi()`); xem của người khác hoặc cả đội mới cần `xep_lich`
  * — **y hệt rào cũ**, không nới cho ai thêm.
  */
-export type LuotChuaXep = { visit_id: string; ngay: string; lan_thu: number | null; customer_id: string; ten_khach: string | null; bo_may: string | null }
+export type LuotChuaXep = { visit_id: string; ngay: string; lan_thu: number | null; customer_id: string; ten_khach: string | null; tinh: string | null; bo_may: string | null }
 
 /**
  * Lượt bảo trì chưa làm, tới hạn trong [tu, den], CHƯA nằm trong chuyến KT nào còn hiệu lực (chuyến huỷ không tính) — ô
@@ -2332,11 +2332,12 @@ export async function baoTriChuaXep(tu: string, den: string): Promise<LuotChuaXe
   const goi = new Map(((p ?? []) as { id: string; customer_id: string | null; bo_may: string | null }[]).map((x) => [x.id, x]))
   const con = vs.filter((x) => !daXep.has(x.id) && x.plan_id && goi.get(x.plan_id)?.customer_id)
   const cusIds = [...new Set(con.map((x) => goi.get(x.plan_id!)!.customer_id!))]
-  const { data: kh } = cusIds.length ? await db.from('cs_customers').select('id, full_name').in('id', cusIds) : { data: [] }
-  const ten = new Map(((kh ?? []) as { id: string; full_name: string | null }[]).map((k) => [k.id, k.full_name]))
+  const { data: kh } = cusIds.length ? await db.from('cs_customers').select('id, full_name, province').in('id', cusIds) : { data: [] }
+  const ten = new Map(((kh ?? []) as { id: string; full_name: string | null; province: string | null }[]).map((k) => [k.id, k]))
   return con.map((x) => {
     const g = goi.get(x.plan_id!)!
-    return { visit_id: x.id, ngay: x.due_date, lan_thu: x.lan_thu, customer_id: g.customer_id!, ten_khach: ten.get(g.customer_id!) ?? null, bo_may: g.bo_may }
+    const k = ten.get(g.customer_id!)
+    return { visit_id: x.id, ngay: x.due_date, lan_thu: x.lan_thu, customer_id: g.customer_id!, ten_khach: k?.full_name ?? null, tinh: k?.province ?? null, bo_may: g.bo_may }
   })
 }
 

@@ -39,9 +39,9 @@ export const TAB_LICH_KT = [
  */
 export type DangLich = 'danh-sach' | 'dieu-phoi' | 'lich-thang'
 export const DANG_LICH: { v: DangLich; ten: string }[] = [
-  { v: 'dieu-phoi', ten: 'Điều phối' },
+  { v: 'dieu-phoi', ten: 'Tuần' },
   { v: 'danh-sach', ten: 'Danh sách' },
-  { v: 'lich-thang', ten: 'Lịch tháng' },
+  { v: 'lich-thang', ten: 'Tháng' },
 ]
 /** Không có `dang`: URL mang tham số riêng của Danh sách (tab `view=…`, tìm, trạng thái, ngày, sắp) → Danh sách (bookmark cũ). */
 export function docDang(dang: string | undefined, viewCu: string | undefined, coThamSoDs = false): DangLich {

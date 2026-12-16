@@ -37,7 +37,7 @@ export default async function KyThuatPage({
 
         {prefill && <Alert color="info"><AlertDescription>Đã tạo sẵn 1 việc từ liên kết nhanh — chọn kỹ thuật + ngày rồi tạo chuyến (thêm việc khác nếu cần).</AlertDescription></Alert>}
 
-        <KyThuatBang suaDs={suaDs} dsKt={dsKt} prefill={prefill} />
+        <KyThuatBang suaDs={suaDs} dsKt={dsKt} prefill={prefill} ngayMacDinh={/^\d{4}-\d{2}-\d{2}$/.test(ngay ?? '') ? ngay : undefined} />
       </TrangDuLieu>
     </ManV2>
   )

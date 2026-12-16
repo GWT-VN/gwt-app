@@ -10,7 +10,11 @@ const { taoLichKyThuat, boiCanhKhach } = vi.hoisted(() => ({
   taoLichKyThuat: vi.fn(async () => ({ ok: true as const, id: 'moi' })),
   boiCanhKhach: vi.fn(async () => ({ dia_chi: '12 Lý Thường Kiệt', tinh: 'Hà Nội', plans: [], visits: [], machines: [], tickets: [] })),
 }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/ky-thuat/lich',
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/app/actions', () => ({ taoLichKyThuat, boiCanhKhach, doiLichKyThuat: vi.fn(), datTrangThaiLichKT: vi.fn() }))
 
 const days = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']
@@ -19,18 +23,20 @@ const rows = [
   { id: 'c1', ky_thuat_id: 'k1', ngay: '2026-12-15', ten_khach: 'Khách A', viec: [{ loai_viec: 'bao_tri' }], tinh: 'Bắc Ninh', trang_thai: 'hen' },
   { id: 'c2', ky_thuat_id: null, ngay: '2026-12-16', ten_khach: 'Khách B', viec: [], tinh: null, trang_thai: 'xong' },
 ] as unknown as LichKyThuatRow[]
-const luot = { visit_id: 'v9', ngay: '2026-12-16', lan_thu: 4, customer_id: 'kh1', ten_khach: 'Khách D', bo_may: 'WH15A' }
+const luot = { visit_id: 'v9', ngay: '2026-12-17', lan_thu: 4, customer_id: 'kh1', ten_khach: 'Khách D', tinh: 'Hà Nội', bo_may: 'WH15A' }
+const quaHan = { visit_id: 'v8', ngay: '2026-11-02', lan_thu: 2, customer_id: 'kh2', ten_khach: 'Khách E', tinh: null, bo_may: null }
 
-test('điều phối = lưới KTV × ngày: khối đúng ô (khách · tỉnh · loại việc), hàng "Chưa giao KTV" khi có chuyến chưa giao', () => {
+test('lịch tuần kiểu Asana: mỗi ngày một cột, thẻ đúng ngày (khách · tỉnh · việc · KTV), "+ Xếp chuyến" điền sẵn ngày', () => {
   render(<DsRoot><DieuPhoiKT kts={kts} rows={rows} days={days} homNay="2026-12-16" /></DsRoot>)
   const luoi = screen.getByRole('grid', { name: 'Lịch điều phối' })
-  expect(within(luoi).getAllByRole('columnheader')).toHaveLength(8)
+  expect(within(luoi).getAllByRole('columnheader')).toHaveLength(7)
   expect(within(luoi).getByRole('columnheader', { name: 'T4 16/12' }).getAttribute('aria-current')).toBe('date')
-  const hang = within(luoi).getAllByRole('row')
-  expect(within(hang[1]).getByRole('rowheader').textContent).toContain('Anh Tâm')
-  const o = within(hang[1]).getAllByRole('gridcell')
-  expect(within(o[1]).getByRole('button').textContent).toBe('Khách ABắc Ninh · Bảo trì')
-  expect(within(hang[2]).getByRole('rowheader').textContent).toContain('Chưa giao KTV')
+  expect(within(luoi).queryByRole('rowheader')).toBeNull()
+  const cot = within(luoi).getAllByRole('gridcell')
+  expect(cot).toHaveLength(7)
+  expect(cot[1].querySelector('[data-slot="lich-khoi"]')?.textContent).toBe('Khách ABắc Ninh · Bảo trìTAnh Tâm')
+  expect(cot[2].querySelector('[data-slot="lich-khoi"]')?.textContent).toBe('Khách BChưa giao KTV')
+  expect(within(cot[3]).getByRole('link', { name: 'Xếp chuyến T5 17/12' }).getAttribute('href')).toBe('/ky-thuat?ngay=2026-12-17')
   // Không có panel khi không truyền chuaXep (bộ lọc đang loại lượt bảo trì).
   expect(screen.queryByRole('complementary')).toBeNull()
 })
@@ -41,14 +47,15 @@ test('màu chuyến: hẹn đã qua ngày = cảnh báo; xong / huỷ theo trạ
   expect(mauChuyen({ trang_thai: 'xong', ngay: '2026-12-01' } as LichKyThuatRow, '2026-12-16')).toBe('xong')
 })
 
-test('panel Chưa xếp: bấm Xếp → hộp tạo chuyến điền sẵn ngày hạn + địa chỉ khách; chưa chọn KTV thì báo lỗi, không tạo', async () => {
+test('lượt bảo trì chưa xếp = thẻ viền đứt trong cột ngày hạn (quá hạn dồn vào hôm nay); bấm → hộp tạo chuyến điền sẵn; chưa chọn KTV thì báo lỗi', async () => {
   const user = userEvent.setup()
-  render(<DsRoot><DieuPhoiKT kts={kts} rows={[]} days={days} homNay="2026-12-16" chuaXep={[luot]} /></DsRoot>)
-  // Panel mặc định thu gọn thành dải có số → bấm mở.
-  await user.click(screen.getByRole('button', { name: 'Chưa xếp: 1' }))
-  const panel = screen.getByRole('complementary', { name: 'Chưa xếp' })
-  expect(panel.textContent).toContain('Bảo trì lượt 4 · WH15A · hạn 16/12')
-  await user.click(within(panel).getByRole('button', { name: 'Xếp bảo trì lượt 4 của Khách D' }))
+  render(<DsRoot><DieuPhoiKT kts={kts} rows={[]} days={days} homNay="2026-12-16" chuaXep={[luot, quaHan]} /></DsRoot>)
+  expect(screen.queryByRole('complementary')).toBeNull()
+  const cot = within(screen.getByRole('grid', { name: 'Lịch điều phối' })).getAllByRole('gridcell')
+  const d = cot[3].querySelector('[data-slot="lich-khoi"]')!
+  expect([...d.children].map((x) => x.textContent)).toEqual(['Khách D', 'Bảo trì · lượt 4', 'WH15A · Hà Nội', 'Chưa xếp · hạn 17/12'])
+  expect([...cot[2].querySelector('[data-slot="lich-khoi"]')!.children].map((x) => x.textContent)).toEqual(['Khách E', 'Bảo trì · lượt 2', expect.stringMatching(/^Quá hạn /)])
+  await user.click(within(cot[3]).getByRole('button', { name: /Khách D/ }))
   const hop = await screen.findByRole('dialog', { name: 'Xếp chuyến bảo trì' })
   await waitFor(() => expect((within(hop).getByLabelText('Địa chỉ') as HTMLInputElement).value).toBe('12 Lý Thường Kiệt'))
   await user.click(within(hop).getByRole('button', { name: 'Tạo chuyến' }))

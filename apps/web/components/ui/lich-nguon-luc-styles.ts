@@ -68,6 +68,10 @@ export const mauKhoi = {
   xong: 'bg-(--alpha-02) border-l-(--color-text-success) text-(--color-text-tertiary)',
   huy: 'bg-(--alpha-02) border-l-(--alpha-15) text-(--color-text-tertiary) line-through',
   canhBao: 'bg-(--color-background-warning-surface) border-l-(--color-text-warning) text-foreground',
+  /** Việc CHƯA xếp người (vd lượt bảo trì tới hạn chưa có chuyến): thẻ viền đứt, không bóng — "chỗ trống chờ điền". */
+  cho: 'border border-dashed border-(--alpha-15) bg-card text-foreground [box-shadow:none] hover:[box-shadow:var(--shadow-100)]',
+  /** Như `cho` nhưng đã quá hạn: viền đứt màu cảnh báo. */
+  choQuaHan: 'border border-dashed border-(--color-text-warning) bg-card text-foreground [box-shadow:none] hover:[box-shadow:var(--shadow-100)]',
 } as const
 export type MauKhoi = keyof typeof mauKhoi
 /** Dòng 1 khối: 500, một dòng cắt "…". Dòng 2: tertiary/kế thừa, một dòng cắt. */
@@ -106,3 +110,39 @@ export const benGon = [
   '[writing-mode:vertical-rl] max-[1023px]:w-full max-[1023px]:flex-row max-[1023px]:[writing-mode:horizontal-tb] max-[1023px]:py-2',
 ].join(' ')
 export const benGonDem = `${khongVien} text-(--color-text-tertiary) tabular-nums`
+
+/* ---- Dạng NGÀY (`theoNguoi={false}`) — mẫu Asana Calendar, CEO chọn 16/12: mỗi ngày một cột cao hết màn, thẻ việc xếp
+   chồng trong cột, không chia hàng theo người (người = bộ lọc + avatar trên thẻ). Chỉ kẻ dọc giữa các cột. ---- */
+
+/** Lưới ngày: N cột chia đều, tối thiểu 88 (khung 1440 khi panel mở rộng 656 → 7 cột × 93, đo 16/12); hẹp hơn thì cuộn ngang. */
+export const luoiNgay = `${khongVien} grid grid-cols-[repeat(var(--so-ngay),minmax(88px,1fr))]`
+
+/** Đầu cột ngày: thứ (12/18 tertiary) trên, số ngày dưới; dính đỉnh. Kẻ phải giữa các cột + kẻ dưới. */
+export const dauNgay = [
+  `${khongVien} sticky top-0 z-2 flex flex-col items-start gap-0.5 bg-card px-2.5 pt-2.5 pb-2 text-[12px] leading-[18px]`,
+  'text-(--color-text-tertiary) [box-shadow:inset_-1px_0_0_var(--border),inset_0_-1px_0_var(--border)]',
+  'last:[box-shadow:inset_0_-1px_0_var(--border)] data-cuoi-tuan:bg-(--alpha-02)',
+].join(' ')
+
+/** Cột ngày (ô thả): cao tối thiểu gần hết màn (≤ 1023 panel xuống dưới → cột chỉ 256 để thấy panel), đệm 6, thẻ cách 6; kẻ phải. Cuối tuần / hôm nay nền alpha-02; kéo trên như `o`. */
+export const cot = [
+  `${khongVien} flex min-h-[calc(100dvh-15rem)] flex-col gap-1.5 p-1.5 max-[1023px]:min-h-64 transition-[background-color,box-shadow] duration-150 ease-[ease]`,
+  '[box-shadow:inset_-1px_0_0_var(--border)] last:[box-shadow:none]',
+  'data-cuoi-tuan:bg-(--alpha-02) data-hom-nay:bg-(--alpha-02)',
+  'data-tren:bg-(--alpha-05) data-tren:[box-shadow:inset_0_0_0_1px_var(--alpha-10)]',
+].join(' ')
+
+/** Thẻ (ghép sau `khoi`): bo radius-lg, đệm 6/8, các dòng cách 2; tên khách tối đa 2 dòng. */
+export const khoiThe = '@container gap-0.5 rounded-(--radius-lg) py-1.5 pl-2'
+export const khoiDong1The = `${khongVien} w-full line-clamp-2 break-words font-medium`
+/** Thẻ: các dòng phụ khi `dong2` là mảng — mỗi phần một dòng, xuống dòng (không cắt "…"). */
+export const khoiDongPhu = `${khongVien} w-full break-words opacity-75`
+/** Thẻ: dòng tên việc ngay dưới dòng 1 — đậm, không mờ (CEO 16/12 "tên công việc rõ hơn"). */
+export const khoiViec = `${khongVien} w-full break-words font-medium`
+/** Thẻ: dòng cảnh báo cuối (vd "Quá hạn 19/10") — chữ màu cảnh báo. */
+export const khoiCanhBao = `${khongVien} w-full break-words text-(--color-text-warning)`
+/** Chân thẻ: avatar người + tên, mờ như dòng 2. Thẻ hẹp < 120 (khung 1440 khi panel mở) chỉ còn avatar — tên cắt cụt 3 chữ khó đọc hơn. */
+export const khoiChan = `${khongVien} mt-0.5 flex w-full min-w-0 items-center gap-1.5 opacity-75 [&>span:last-child]:truncate @max-[120px]:[&>span:last-child]:hidden`
+
+/** Nút "+ …" cuối cột (như "+ Add task" của Asana): ghost xs rộng hết cột, chữ tertiary, canh trái. */
+export const them = 'w-full shrink-0 justify-start overflow-hidden text-(--color-text-tertiary) [&_svg]:shrink-0'

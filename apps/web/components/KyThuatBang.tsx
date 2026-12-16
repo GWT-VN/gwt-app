@@ -26,12 +26,14 @@ const HOM_NAY = () => new Date().toISOString().slice(0, 10)
  * Quản lý kỹ thuật + GÁN CHUYẾN ĐI (1 chuyến nhiều việc).
  * Kỹ thuật gồm nhân viên + cộng tác viên. Việc "Khác" bắt buộc ghi cụ thể.
  */
-export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
+export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
   dsKt: KyThuat[]
   // Trang này CHỈ gán lịch (Hiệp 19/11/2026). Thêm / sửa / xoá thợ làm ở /danh-sach-nguoi?tab=kt (chỉ vai trò "Sửa danh sách người");
   // `suaDs` = hiện link sang đó.
   suaDs?: boolean
   prefill?: { khachId: string; ctx: BoiCanhKhach; ngay?: string; viec?: ViecInput[] }
+  /** Ngày điền sẵn khi không có prefill khách (nút "+ Xếp chuyến" của cột ngày ở Lịch). */
+  ngayMacDinh?: string
 }) {
   const router = useRouter()
   const ktHoatDong = dsKt.filter((k) => k.hoat_dong)
@@ -41,7 +43,7 @@ export function KyThuatBang({ dsKt, prefill, suaDs = false }: {
 
   // tạo chuyến
   const [ktId, setKtId] = useState('')
-  const [ngay, setNgay] = useState(prefill?.ngay ?? HOM_NAY())
+  const [ngay, setNgay] = useState(prefill?.ngay ?? ngayMacDinh ?? HOM_NAY())
   const [tuan, setTuan] = useState<TuanKyThuat | null>(null)
 
   async function loadTuan(kt: string, ng: string) {

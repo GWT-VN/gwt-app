@@ -1,8 +1,11 @@
 'use client'
 
-// Điều phối tuần (/ky-thuat/lich, dạng mặc định — CEO chốt 16/12 theo nghiên cứu docs/rework/2026-12-16-research-lich-dieu-phoi.md):
-// lưới KTV × 7 ngày (DS LichNguonLuc) + panel "Chưa xếp" lượt bảo trì. Kéo chuyến sang ô khác = dời người/ngày (có Hoàn
-// tác); kéo / bấm "Xếp" lượt bảo trì = hộp tạo chuyến điền sẵn. Bấm chuyến = hộp chi tiết (đường không kéo).
+// Lịch tuần (/ky-thuat/lich, dạng mặc định). Bản KTV × ngày (16/12 sáng) bị CEO chê "nhìn thô, không giống lịch" → đổi
+// sang kiểu Asana Calendar (CEO chọn phương án A cùng ngày): DS LichNguonLuc `theoNguoi={false}` — mỗi ngày một cột, thẻ
+// chuyến xếp chồng (avatar KTV ở chân), "+ Thêm" cuối cột. Kéo thẻ sang cột khác = dời ngày, giữ KTV (có Hoàn tác); bấm
+// thẻ = hộp chi tiết (đổi KTV / ngày ở đó).
+// Lượt bảo trì chưa xếp: panel bên phải bị CEO hỏi "chưa hiểu mục đích" (16/12) → phương án B: thẻ viền đứt ngay trong cột
+// ngày hạn (quá hạn dồn vào cột hôm nay); bấm / kéo sang ngày khác = hộp tạo chuyến điền sẵn ngày.
 import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -16,6 +19,7 @@ import {
   type LuotChuaXep,
 } from '@/app/actions'
 import { ChonTinh } from '@/components/ChonTinh'
+import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
@@ -30,6 +34,8 @@ import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { linkNgayDanhSach, NHAN_TT_LICH } from './truong-lich-kt'
 
 const CHUA_GIAO = '_'
+/** Tiền tố id thẻ lượt bảo trì chưa xếp (phân biệt với id chuyến). */
+const CX = 'cx:'
 const tenChuyen = (r: LichKyThuatRow) => r.ten_khach ?? r.dia_chi ?? 'Chuyến chưa gắn khách'
 const nhanViec = (r: LichKyThuatRow) => [...new Set(r.viec.map((v) => NHAN_LOAI_VIEC[v.loai_viec] ?? v.loai_viec))].join(', ')
 
@@ -58,10 +64,11 @@ export function DieuPhoiKT({
   rows: LichKyThuatRow[]
   days: string[]
   homNay: string
-  /** `undefined` = không có panel (bộ lọc đang loại lượt bảo trì). */
+  /** Lượt bảo trì chưa xếp — thẻ viền đứt trong cột ngày. `undefined` = không hiện (bộ lọc đang loại lượt bảo trì). */
   chuaXep?: LuotChuaXep[]
 }) {
   const router = useRouter()
+  const tenKt = (id: string) => kts.find((k) => k.id === id)?.ten ?? 'kỹ thuật'
   // Dời lạc quan: id → chỗ mới; gắn với `rows` lúc ghi — server trả dữ liệu mới (rows khác) thì tự bỏ.
   const [lacQuan, setLacQuan] = useState<{ goc: LichKyThuatRow[]; m: Record<string, Dich> }>({ goc: rows, m: {} })
   const doi = lacQuan.goc === rows ? lacQuan.m : {}
@@ -85,10 +92,42 @@ export function DieuPhoiKT({
     dong1: tenChuyen(r),
     dong2: dong2Chuyen(r),
     mau: mauChuyen(r, homNay),
-    keoDuoc: r.trang_thai === 'hen',
+    // Dạng ngày kéo = đổi ngày giữ KTV → chuyến chưa giao KTV không kéo được (giao trong hộp chi tiết).
+    keoDuoc: r.trang_thai === 'hen' && !!r.ky_thuat_id,
+    chan: r.ky_thuat_id ? (
+      <>
+        <Avatar size="sm" aria-hidden="true">
+          <AvatarFallback>{chuCaiDau(r.ten_ky_thuat ?? tenKt(r.ky_thuat_id))}</AvatarFallback>
+        </Avatar>
+        <span>{r.ten_ky_thuat ?? tenKt(r.ky_thuat_id)}</span>
+      </>
+    ) : (
+      <span>Chưa giao KTV</span>
+    ),
   }))
+  // Lượt chưa xếp: đúng cột ngày hạn; quá hạn (trước hôm nay) dồn vào cột hôm nay — tuần không chứa hôm nay thì không hiện.
+  for (const l of chuaXep ?? []) {
+    const quaHan = l.ngay < homNay
+    const ngay = quaHan ? homNay : l.ngay
+    if (!days.includes(ngay)) continue
+    khoi.push({
+      id: CX + l.visit_id,
+      hang: CHUA_GIAO,
+      ngay,
+      ten: `bảo trì lượt ${l.lan_thu ?? '?'} của ${l.ten_khach ?? 'khách'}`,
+      dong1: l.ten_khach ?? 'Khách',
+      // Thẻ chi tiết (CEO 16/12): khách · tên việc đậm · bộ máy + tỉnh · hạn (quá hạn = chữ cảnh báo).
+      viec: `Bảo trì · lượt ${l.lan_thu ?? '?'}`,
+      dong2: [[l.bo_may, l.tinh?.trim()].filter(Boolean).join(' · ') || null, quaHan ? null : `Chưa xếp · hạn ${hienNgay(l.ngay)}`].filter(Boolean),
+      canhBao: quaHan ? `Quá hạn ${hienNgay(l.ngay)}` : undefined,
+      mau: quaHan ? 'choQuaHan' : 'cho',
+    })
+  }
+  const moXep = (id: string, dich?: Dich) => {
+    const l = chuaXep?.find((x) => CX + x.visit_id === id)
+    if (l) setXep({ l, dich })
+  }
 
-  const tenKt = (id: string) => kts.find((k) => k.id === id)?.ten ?? 'kỹ thuật'
 
   async function doiCho(r: LichKyThuatRow, dich: Dich, hoanTac = false) {
     const cu = { hang: r.ky_thuat_id ?? CHUA_GIAO, ngay: r.ngay }
@@ -114,26 +153,15 @@ export function DieuPhoiKT({
         homNay={homNay}
         khoi={khoi}
         nhanHang="Kỹ thuật"
+        theoNguoi={false}
+        them={{ nhan: 'Thêm', nhanDoc: 'Xếp chuyến', href: (d) => `/ky-thuat?ngay=${d}` }}
         onDoi={(id, dich) => {
+          // Kéo lượt chưa xếp sang ngày khác = xếp chuyến ngày đó (hỏi KTV trong hộp).
+          if (id.startsWith(CX)) return moXep(id, { hang: '', ngay: dich.ngay })
           const r = rows.find((x) => x.id === id)
           if (r && dich.hang !== CHUA_GIAO) void doiCho(r, dich)
         }}
-        onMo={(id) => setMo(rows.find((x) => x.id === id) ?? null)}
-        choXep={chuaXep?.map((l) => ({
-          id: l.visit_id,
-          ten: `bảo trì lượt ${l.lan_thu ?? '?'} của ${l.ten_khach ?? 'khách'}`,
-          dong1: l.ten_khach ?? 'Khách',
-          dong2: [`Bảo trì lượt ${l.lan_thu ?? '?'}`, l.bo_may, `${l.ngay < homNay ? 'quá hạn ' : 'hạn '}${hienNgay(l.ngay)}`]
-            .filter(Boolean)
-            .join(' · '),
-        }))}
-        tieuDeCho="Chưa xếp"
-        moTaCho="Lượt bảo trì tới hạn chưa có chuyến. Kéo vào ô kỹ thuật × ngày, hoặc bấm Xếp."
-        rongCho="Mọi lượt bảo trì tới hạn đã có chuyến."
-        onXep={(id, dich) => {
-          const l = chuaXep?.find((x) => x.visit_id === id)
-          if (l) setXep({ l, dich: dich?.hang === CHUA_GIAO ? undefined : dich })
-        }}
+        onMo={(id) => (id.startsWith(CX) ? moXep(id) : setMo(rows.find((x) => x.id === id) ?? null))}
       />
       <HopXep
         xep={xep}
