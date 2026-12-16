@@ -677,7 +677,7 @@ function LienKet({ c }: { c: Ctx }) {
                     <span className={HANG}>
                       {ds.map((l) => {
                         const chip = nhanChip(l)
-                        const href = chip.treo ? null : duongDanLink(l)
+                        const href = chip.treo ? null : duongDanLink(l, { cung: ct.links, tuSinh: ct.task.origin === 'auto_erp' })
                         return (
                           <span key={l.id} className={CUM}>
                             {href ? (

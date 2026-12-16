@@ -182,6 +182,15 @@ describe('duongDanLink', () => {
   it('dich=cs mà thiếu id -> không có đường dẫn, không dựng /khach/undefined', () => {
     expect(duongDanLink({ loai: 'khach', ma: 'KH-03', dich: 'cs', khach_id: null })).toBeNull()
   })
+
+  it('việc có ticket + khách CSKH: cả hai chip mở trang khách tab Máy & ticket, ticket mở sẵn; việc tự sinh → tab Máy & ticket', () => {
+    const tk = { loai: 'ticket', ma: 'TK-7', dich: null } as const
+    const kh = { loai: 'khach', ma: 'KH-9', dich: 'cs', khach_id: 'u-9' } as const
+    expect(duongDanLink(tk, { cung: [tk, kh] })).toBe('/khach/u-9?tab=ticket&ticket=TK-7')
+    expect(duongDanLink(kh, { cung: [tk, kh] })).toBe('/khach/u-9?tab=ticket&ticket=TK-7')
+    expect(duongDanLink(kh, { cung: [kh], tuSinh: true })).toBe('/khach/u-9?tab=ticket')
+    expect(duongDanLink(tk, { cung: [tk] })).toBe('/ticket/TK-7')
+  })
 })
 
 describe('catChip', () => {

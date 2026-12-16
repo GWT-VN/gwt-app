@@ -49,12 +49,22 @@ import {
 } from './DangXemViec'
 import { KhungThaoTacViec, ThanhHangLoatViec } from './HangLoat'
 
-type Tab = 'moi' | 'gap' | 'lau'
+type Nguon = 'ticket' | 'bh' | 'bao_tri' | 'loi'
+type Tab = 'moi' | 'gap' | 'lau' | Nguon
+// Tab theo NGUỒN (đề xuất menu 15/12, lát 2): việc cần làm gom về khu Việc, mỗi nguồn một tab.
 const TAB: { v: Tab; ten: string }[] = [
   { v: 'moi', ten: 'Mọi người' },
   { v: 'gap', ten: 'Gấp' },
   { v: 'lau', ten: 'Lâu không đụng' },
+  { v: 'ticket', ten: 'Ticket' },
+  { v: 'bh', ten: 'Kích hoạt BH' },
+  { v: 'bao_tri', ten: 'Bảo trì' },
+  { v: 'loi', ten: 'Thay lõi' },
 ]
+const TIEN_TO: Record<string, Nguon> = { ticket: 'ticket', serial: 'bh', visit: 'bao_tri', plan: 'bao_tri', loi: 'loi' }
+/** Nguồn của việc: việc tự sinh theo `origin_ref`; việc tay gắn ticket cũng tính là Ticket. HÀM THUẦN. */
+export const nguonViec = (v: Pick<ViecTeamRow, 'origin_ref' | 'links'>): Nguon | null =>
+  TIEN_TO[(v.origin_ref ?? '').split(':')[0]] ?? (v.links?.some((l) => l.loai === 'ticket') ? 'ticket' : null)
 /** Ngưỡng "Lâu không đụng" (canvas WkBangLau): chưa xong và ≥ 14 ngày không ai sửa / ghi nhật ký / bình luận. */
 const NGAY_LAU = 14
 const XONG = new Set(['done', 'cancelled'])
@@ -168,9 +178,9 @@ export function BangTeam({
 
   // ── Lọc + sắp ──
   const tim = boDau(q.trim())
-  const nguon = { moi: rows, gap: rows.filter(laGap), lau: rows.filter(laLau) }
+  const nguon = (t: Tab) => (t === 'moi' ? rows : t === 'gap' ? rows.filter(laGap) : t === 'lau' ? rows.filter(laLau) : rows.filter((v) => nguonViec(v) === t))
   const dong = lv
-    .loc(nguon[tab])
+    .loc(nguon(tab))
     .filter((v) => !tim || chuoiTim(v).includes(tim))
     .sort(soSanh(sap))
   const thamSo = {

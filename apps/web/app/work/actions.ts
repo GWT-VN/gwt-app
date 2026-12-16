@@ -42,6 +42,8 @@ export type ViecTeamRow = Omit<ViecRow, 'description' | 'start_at' | 'my_role'> 
   sort_order: number
   /** Lần ĐỤNG cuối (sửa dòng việc · nhật ký có người làm · bình luận) — work_18. Tab "Lâu không đụng", cột "Cập nhật". */
   touched_at?: string | null
+  /** Nguồn việc tự sinh ('ticket:<mã>' · 'serial:' · 'visit:' / 'plan:' · 'loi:') — work_21. Tab theo nguồn ở Bảng team. */
+  origin_ref?: string | null
 }
 
 export type NenTang = {

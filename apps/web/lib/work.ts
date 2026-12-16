@@ -250,14 +250,23 @@ export function nhanChip(l: Pick<LienKet, 'ma' | 'nhan' | 'nhan_luc_gan'>): {
  * theo mã, còn `/khach/[id]` đi theo uuid. Đưa nhầm mã vào đường sau là 404.
  * Mã không còn ở bảng nào (khách bị gộp/xoá) thì trả null — chip vẫn hiện để
  * không mất dấu, chỉ là không bấm được.
+ *
+ * `cung` = mọi liên kết của CÙNG việc (đề xuất menu 15/12: ticket đi theo khách). Việc có cả ticket lẫn khách CSKH → cả
+ * hai chip mở trang khách, tab "Máy & ticket", ticket đó mở sẵn. Việc tự sinh (bảo trì, lõi, kích hoạt BH) → chip khách
+ * mở thẳng tab "Máy & ticket" (`tuSinh`).
  */
 export function duongDanLink(
   l: Pick<LienKet, 'loai' | 'ma' | 'dich' | 'khach_id'>,
+  ngu: { cung?: Pick<LienKet, 'loai' | 'ma' | 'dich' | 'khach_id'>[]; tuSinh?: boolean } = {},
 ): string | null {
+  const khach = l.loai === 'khach' ? l : ngu.cung?.find((x) => x.loai === 'khach' && x.dich === 'cs' && x.khach_id)
+  const ticket = l.loai === 'ticket' ? l : ngu.cung?.find((x) => x.loai === 'ticket')
+  if ((l.loai === 'ticket' || l.dich === 'cs') && khach?.dich === 'cs' && khach.khach_id && ticket)
+    return `/khach/${khach.khach_id}?tab=ticket&ticket=${encodeURIComponent(ticket.ma)}`
   if (l.loai === 'ticket') return `/ticket/${l.ma}`
   if (l.loai === 'don') return `/sales/don/${l.ma}`
   if (l.dich === 'sales') return `/sales/khach/${l.ma}`
-  if (l.dich === 'cs' && l.khach_id) return `/khach/${l.khach_id}`
+  if (l.dich === 'cs' && l.khach_id) return `/khach/${l.khach_id}${ngu.tuSinh ? '?tab=ticket' : ''}`
   return null
 }
 
