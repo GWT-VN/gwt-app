@@ -135,12 +135,15 @@ export const cot = [
 /** Thẻ (ghép sau `khoi`): bo radius-lg, đệm 6/8, các dòng cách 2; tên khách tối đa 2 dòng. */
 export const khoiThe = '@container gap-0.5 rounded-(--radius-lg) py-1.5 pl-2'
 export const khoiDong1The = `${khongVien} w-full line-clamp-2 break-words font-medium`
-/** Thẻ: các dòng phụ khi `dong2` là mảng — mỗi phần một dòng, xuống dòng (không cắt "…"). */
-export const khoiDongPhu = `${khongVien} w-full break-words opacity-75`
-/** Thẻ: dòng tên việc ngay dưới dòng 1 — đậm, không mờ (CEO 16/12 "tên công việc rõ hơn"). */
-export const khoiViec = `${khongVien} w-full break-words font-medium`
-/** Thẻ: dòng cảnh báo cuối (vd "Quá hạn 19/10") — chữ màu cảnh báo. */
-export const khoiCanhBao = `${khongVien} w-full break-words text-(--color-text-warning)`
+/*
+ * Nhịp chữ của thẻ (CEO chốt 16/12): tên đậm rõ · tên việc đậm mờ · các dòng phụ nét mảnh (300) mờ.
+ */
+/** Thẻ: các dòng phụ khi `dong2` là mảng — mỗi phần một dòng, xuống dòng (không cắt "…"); nét mảnh, mờ. */
+export const khoiDongPhu = `${khongVien} w-full break-words font-light opacity-75`
+/** Thẻ: dòng tên việc ngay dưới dòng 1 — đậm, mờ. */
+export const khoiViec = `${khongVien} w-full break-words font-medium opacity-75`
+/** Thẻ: dòng cảnh báo cuối (vd "Quá hạn 19/10") — nét mảnh, chữ màu cảnh báo. */
+export const khoiCanhBao = `${khongVien} w-full break-words font-light text-(--color-text-warning)`
 /** Chân thẻ: avatar người + tên, mờ như dòng 2. Thẻ hẹp < 120 (khung 1440 khi panel mở) chỉ còn avatar — tên cắt cụt 3 chữ khó đọc hơn. */
 export const khoiChan = `${khongVien} mt-0.5 flex w-full min-w-0 items-center gap-1.5 opacity-75 [&>span:last-child]:truncate @max-[120px]:[&>span:last-child]:hidden`
 
