@@ -18,6 +18,7 @@ import { chuanThang } from '@/lib/loi/tanSuatTrang'
 import { ChuyenDangLich } from './_chuyen-dang'
 import { DieuHuongLich, NutLocLich } from './_cong-cu-lich'
 import { DieuPhoiKT } from './_dieu-phoi'
+import { NutTaoChuyen } from './_tao-chuyen'
 import { docDang, DU_LIEU_LICH_KT, NHAN_TT_LICH, TRUONG_LICH_KT, type DangLich } from './truong-lich-kt'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
@@ -135,7 +136,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
     'dieu-phoi': url({ dang: 'dieu-phoi', tuan: laBoard ? days[0] : undefined }),
     'lich-thang': url({ dang: 'lich-thang', thang }),
   }
-  const nutGan = <Button asChild><Link href="/ky-thuat">Gán lịch kỹ thuật</Link></Button>
+  const nutGan = <NutTaoChuyen kts={dsKt.filter((k) => k.hoat_dong)} ngay={homNay} />
   const chuyenDang = <ChuyenDangLich dang={dang} href={hrefDang} />
 
   if (laList) {

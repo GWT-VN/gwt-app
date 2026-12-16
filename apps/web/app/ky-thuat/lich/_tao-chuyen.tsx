@@ -3,6 +3,7 @@
 // Panel "Xếp chuyến" của Lịch (CEO 16/12 "phần add thêm việc thì phải mở panel chứ"): nút "+ Thêm" cuối cột ngày không sang
 // trang Gán lịch nữa mà mở panel bám phải — khuôn panel Tạo ticket (XemNhanh `coDinh phu`, ⤢ toàn trang), ngày điền theo cột.
 import { useId, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { boiCanhKhach, taoLichKyThuat, type BoiCanhKhach, type KyThuat, type ViecInput } from '@/app/actions'
 import { ChonTinh } from '@/components/ChonTinh'
 import { DuongVe } from '@/components/khung/DuongVe'
@@ -15,6 +16,8 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { thongBao } from '@/components/ui/sonner'
+import { XemNhanh } from '@/components/ui/xem-nhanh'
 
 export function ChonKt({ id, kts, value, onChange, loi }: { id: string; kts: KyThuat[]; value: string; onChange: (v: string) => void; loi?: string }) {
   return (
@@ -37,6 +40,27 @@ export function ChonKt({ id, kts, value, onChange, loi }: { id: string; kts: KyT
       </Select>
       {loi && <FieldError>{loi}</FieldError>}
     </Field>
+  )
+}
+
+/** Nút chính "Gán lịch kỹ thuật" trên thanh công cụ Lịch (mọi dạng xem): mở panel Xếp chuyến, ngày = hôm nay (CEO 16/12). */
+export function NutTaoChuyen({ kts, ngay }: { kts: KyThuat[]; ngay: string }) {
+  const router = useRouter()
+  const [mo, setMo] = useState<string | null>(null)
+  const the = useTheTaoChuyen({
+    ngay: mo,
+    kts,
+    dong: () => setMo(null),
+    onTao: () => {
+      setMo(null)
+      thongBao.xong('Đã tạo chuyến')
+      router.refresh()
+    },
+  })
+  return (
+    <XemNhanh coDinh phu the={the} onDong={() => setMo(null)}>
+      <Button onClick={() => setMo(ngay)}>Gán lịch kỹ thuật</Button>
+    </XemNhanh>
   )
 }
 
