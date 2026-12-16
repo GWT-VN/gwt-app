@@ -82,9 +82,9 @@ link/bookmark cũ không gãy. `/ticket/<mã>` → trang khách, tab Máy & tick
 
 ## 5. Làm theo lát (mỗi lát tự demo được)
 
-1. **Khách hàng**: view Cần dọn · Nghi trùng · Kênh cần soát; ô tìm nhận mã ticket/serial; bỏ 3 mục menu; chuyển hướng URL cũ.
+1. ✅ *(15/12)* **Khách hàng**: view Cần dọn · Nghi trùng · Kênh cần soát; ô tìm nhận mã ticket/serial; bỏ 3 mục menu; chuyển hướng URL cũ.
    (Không phụ thuộc câu hỏi nào bên dưới.)
-2. **Việc ← nguồn**: luật tự sinh mỗi ticket mở một Việc (chốt A), đóng ticket → việc xong + thay lõi đến hạn; view theo nguồn ở Bảng team; bấm việc → trang
+2. ✅ *(16/12 — luật `ticket_mo`, `thay_loi_toi_han`, lượt bảo trì là việc con theo gói; migration `work_20`/`work_21` chưa áp prod)* **Việc ← nguồn**: luật tự sinh mỗi ticket mở một Việc (chốt A), đóng ticket → việc xong + thay lõi đến hạn; view theo nguồn ở Bảng team; bấm việc → trang
    khách đúng tab.
 3. **Việc › Lịch**: chuyến KT + lượt bảo trì + Map + 2 nút; Hồ sơ nước vào trang khách.
 4. **Dọn menu CSKH**: bỏ Tổng quan, Ticket, Máy đã lắp, Chờ kích hoạt, Lịch lõi, Lịch bảo trì…; Danh mục; rà quyền từng view.
