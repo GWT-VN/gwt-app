@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi, cheDo, tenBanTin, bangGiao, duKienGiao } from './ban-tin-logic.mjs'
+import { gioBanTinKeTiep, chonMuc, dinhDang, capNhatDaBao, canhBaoKey, nhanTrangThai, trangThaiMoi, cheDo, tenBanTin, bangGiao, duKienGiao, tenGon, dvvc } from './ban-tin-logic.mjs'
 const NGAY = 86400e3
 
 // Giờ VN = UTC+7. vn(2026,10,5,7,0) → ms của 07:00 05/10/2026 giờ VN.
@@ -359,10 +359,18 @@ test('🚚 dòng đang giao: ĐVVC, giờ lấy, ngày dự kiến; quá dự ki
   const m = chonMuc(dons, { nowMs: now, trangThai: rong() })
   const t = dinhDang({ dangGiao: m.dangGiao }, { nowMs: now }).join('\n')
   assert.match(t, /🚚 \*\*Đang giao — dự kiến tới khách\*\* \(3\)/)
-  assert.match(t, /HOMNAY.*dự kiến ~15\/12$/m) // dự kiến hôm nay: chưa ghi "đã quá" dù đã qua giờ ước
-  assert.match(t, /DI.*SPX - Hàng Cồng Kềnh · lấy 15:00 14\/12 · dự kiến ~17\/12/)
-  assert.match(t, /TRE.*dự kiến ~11\/12 \(đã quá\)/)
+  assert.match(t, /HOMNAY.*dự kiến ~15\/12$/m) // dự kiến hôm nay: chưa ghi "trễ" dù đã qua giờ ước
+  assert.match(t, /^• `DI` · Máy lọc nước CTD50 nóng lạnh ×1 · SPX · lấy 14\/12 · dự kiến ~17\/12$/m) // 1 dòng gọn, bỏ "Hàng Cồng Kềnh"
+  assert.match(t, /TRE.*dự kiến ~11\/12 · ⚠️ trễ 4 ngày$/m)
   assert.ok(t.indexOf('TRE') < t.indexOf('DI')) // xếp theo ngày dự kiến
+})
+
+test('tên SP gọn theo mã GE; lõi giữ chữ Lõi; tên lạ giữ nguyên', () => {
+  assert.equal(tenGon('Máy lọc nước để bàn GE CTD50 - Hai chế độ nóng lạnh'), 'GE CTD50')
+  assert.equal(tenGon('Lõi lọc CFNC thay thế cho GE CTS10'), 'Lõi GE CTS10')
+  assert.equal(tenGon('Máy lọc CTD50'), 'Máy lọc CTD50')
+  assert.equal(dvvc('GHN - Hàng Cồng Kềnh'), 'GHN')
+  assert.equal(dvvc('SPX Express'), 'SPX Express')
 })
 
 test('file trạng thái cũ (chưa có layTre/huy/hoan) vẫn chạy', () => {

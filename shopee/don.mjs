@@ -3,7 +3,7 @@
 // chat_id) — đã chấp nhận: người cố "dụ" Bắp moi được trạng thái đơn, không có thông tin khách. Thông tin người nhận chỉ
 // có trong PHIẾU VẬN ĐƠN, đi qua rào cứng của duyet.mjs (người có quyền + Reply xác nhận) — spec 2026-10-06.
 import { z } from 'zod'
-import { CHO_XU_LY, nhanTrangThai, gioNgay, bangGiao, duKienGiao, quaNgay } from './ban-tin-logic.mjs'
+import { CHO_XU_LY, nhanTrangThai, gioNgay, bangGiao, duKienGiao, chuTre, tenGon, dvvc } from './ban-tin-logic.mjs'
 import { duocTra, kenhChaMacDinh } from './kenh.mjs'
 
 const TU_CHOI = 'Chỉ tra đơn Shopee ở kênh #e-com. Bảo người hỏi sang #e-com hỏi nhé.'
@@ -61,9 +61,9 @@ const sach = (t) => String(t || '').replace(/(\+?84|0)[\d .]{8,12}\d/g, '***').s
 // Mới nhất trước, bỏ mốc trùng (ĐVVC hay đẩy 2 lần cùng giờ cùng chữ — đo 15/12).
 const moiNhat = (ev) => [...new Map(ev.map((e) => [`${e.update_time}|${e.description}`, e])).values()].sort((a, b) => b.update_time - a.update_time)
 const chuDuKien = (dk, nowMs) => (!dk ? 'chưa rõ ngày dự kiến'
-  : `dự kiến ${dk.nguon === 'ước' ? '~' : ''}${gioNgay(dk.ms).slice(6)}${quaNgay(dk.ms, nowMs) ? ' (đã quá)' : ''}`)
+  : `dự kiến ${dk.nguon === 'ước' ? '~' : ''}${gioNgay(dk.ms).slice(6)}${chuTre(dk.ms, nowMs)}`)
 const goiCua = (d) => (d.package_list || [])[0]?.package_number
-const spCua = (d) => { const i = (d.item_list || [])[0]; return i ? `${String(i.item_name).slice(0, 40)} ×${i.model_quantity_purchased ?? 1}` : '?' }
+const spCua = (d) => { const i = (d.item_list || [])[0]; return i ? `${tenGon(i.item_name)} ×${i.model_quantity_purchased ?? 1}` : '?' }
 const GHI_CHU_DU_KIEN = 'Ngày dự kiến có dấu ~ là Bắp ước theo thời gian giao thực tế của ĐVVC 30 ngày qua (Shopee không trả ngày dự kiến).'
 
 export async function xuLyDangGiao(khach, { chat_id, order_sn }, nowMs = Date.now(), { kenhCha = kenhChaMacDinh, duoc = null } = {}) {
@@ -77,7 +77,7 @@ export async function xuLyDangGiao(khach, { chat_id, order_sn }, nowMs = Date.no
       const d = ds.find((x) => x.order_sn === sn) || (await khach.orderDetails([sn]))[0]
       if (!d) return chu(`Không thấy đơn ${sn} trên shop GWT.`)
       const ev = moiNhat(await khach.hanhTrinh(sn, goiCua(d)))
-      const dau = [`Đơn ${sn} · ${nhanTrangThai(d.order_status)}`, d.shipping_carrier, ms(d.pickup_done_time) && `ĐVVC lấy ${gioNgay(ms(d.pickup_done_time))}`,
+      const dau = [`Đơn ${sn} · ${nhanTrangThai(d.order_status)}`, dvvc(d.shipping_carrier), ms(d.pickup_done_time) && `ĐVVC lấy ${gioNgay(ms(d.pickup_done_time))}`,
         DANG_DI.has(d.order_status) && chuDuKien(duKienGiao(d, bang), nowMs)].filter(Boolean).join(' · ')
       if (!ev.length) return chu(`${dau}\nChưa có hành trình (ĐVVC chưa lấy hàng hoặc chưa cập nhật).`)
       return chu([dau, `Hành trình (mới nhất trước${ev.length > 25 ? ', 25 mốc gần nhất' : ''}):`,
@@ -93,7 +93,7 @@ export async function xuLyDangGiao(khach, { chat_id, order_sn }, nowMs = Date.no
     for (const { d, dk } of giao.slice(0, 20)) {
       let moi = ''
       try { const e = moiNhat(await khach.hanhTrinh(d.order_sn, goiCua(d)))[0]; if (e) moi = ` · mới nhất: ${sach(e.description)} (${gioNgay(ms(e.update_time))})` } catch {}
-      dong.push(['•', `\`${d.order_sn}\``, '·', spCua(d), d.shipping_carrier && `· ${d.shipping_carrier}`,
+      dong.push(['•', `\`${d.order_sn}\``, '·', spCua(d), d.shipping_carrier && `· ${dvvc(d.shipping_carrier)}`,
         ms(d.pickup_done_time) && `· lấy ${gioNgay(ms(d.pickup_done_time))}`, `· ${chuDuKien(dk, nowMs)}`].filter(Boolean).join(' ') + moi)
     }
     return chu(`${giao.length} đơn đang trên đường giao${giao.length > 20 ? ' (hiện 20 đơn tới sớm nhất)' : ''}:\n${dong.join('\n')}${duoi}\n${GHI_CHU_DU_KIEN}`)

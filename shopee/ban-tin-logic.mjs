@@ -68,7 +68,11 @@ export function bangGiao(dons) {
   return { theoDvvc: Object.fromEntries(Object.entries(g).filter(([, a]) => a.length >= 3).map(([k, a]) => [k, tv(a)])), chung: tat.length ? tv(tat) : 3 * NGAY }
 }
 /** Đã qua hết NGÀY dự kiến (giờ VN)? So theo ngày: dự kiến hôm nay thì chưa tính là trễ dù đã qua giờ ước. */
-export const quaNgay = (ms, nowMs) => { const d = vnDate(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - VN <= nowMs }
+const ngayVN = (ms) => Math.floor((ms + VN) / 86400e3)
+/** Số ngày (theo lịch VN) đã qua ngày dự kiến; 0 = chưa trễ (hôm nay vẫn tính là kịp). */
+export const ngayTre = (ms, nowMs) => Math.max(0, ngayVN(nowMs) - ngayVN(ms))
+/** " · trễ N ngày" khi đã qua ngày dự kiến mà chưa giao tới (Dũng 16/12: "(đã quá)" khó hiểu). */
+export const chuTre = (ms, nowMs) => (ngayTre(ms, nowMs) ? ` · ⚠️ trễ ${ngayTre(ms, nowMs)} ngày` : '')
 /** Ngày dự kiến tới khách: edt Shopee nếu có, không thì lúc lấy + thời gian giao điển hình. Chưa lấy → null. */
 export function duKienGiao(d, bang) {
   if (msS(d.edt_to)) return { ms: msS(d.edt_to), nguon: 'Shopee' }
@@ -132,11 +136,20 @@ export function capNhatDaBao(tt, muc, nowMs) {
   } }
 }
 
-// Tên SP: ghép được plan → tên gọn theo mã ("GE CTD50", "Lõi CFNC GE CTS10"); không thì 40 ký tự đầu tên Shopee.
+// Tên Shopee dài ("Máy lọc nước để bàn GE CTD50 - Hai chế độ…") → mã "GE CTD50" (lõi: "Lõi GE CTS10"); không có mã GE thì 40 ký tự đầu.
+export function tenGon(ten) {
+  ten = String(ten || '')
+  const ma = /\bGE\s+[A-Z]+\d+[A-Z0-9]*/.exec(ten)?.[0]
+  return ma ? `${/^\s*lõi/i.test(ten) ? 'Lõi ' : ''}${ma}` : ten.slice(0, 40)
+}
+// Tên ĐVVC bỏ đuôi loại dịch vụ: "GHN - Hàng Cồng Kềnh" → "GHN" (Dũng 16/12).
+export const dvvc = (c) => String(c || '').replace(/\s*-\s*hàng cồng kềnh/i, '').trim()
+
+// Tên SP: ghép được plan → tên gọn theo plan ("GE CTD50", "Lõi CFNC GE CTS10"); không thì tenGon.
 function tenSp(d) {
   const items = d.item_list || []
   if (!items[0]) return '(không rõ SP)'
-  const ten = d._tien?.plan.ten || String(items[0].item_name || '').slice(0, 40)
+  const ten = d._tien?.plan.ten || tenGon(items[0].item_name)
   return `${ten} ×${items[0].model_quantity_purchased ?? 1}${items.length > 1 ? ` (+${items.length - 1} SP khác)` : ''}`
 }
 function mocDon(d, nowMs, kieu) {
@@ -152,21 +165,21 @@ const conGio = (ms, nowMs) => (ms < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(ms)}` :
 function chiTiet(d, nowMs, kieu) {
   if (kieu === 'layTre') return d.order_status === 'READY_TO_SHIP'
     ? `chưa chuẩn bị · đặt ${gioNgay(msS(d.create_time))} · ${conGio(msS(d.ship_by_date), nowMs)} → chuẩn bị ngay`
-    : `đã chuẩn bị, ĐVVC chưa lấy${d.shipping_carrier ? ` (${d.shipping_carrier})` : ''} · ${conGio(msS(d.ship_by_date), nowMs)} → gọi ĐVVC hoặc mang ra bưu cục`
+    : `đã chuẩn bị, ĐVVC chưa lấy${d.shipping_carrier ? ` (${dvvc(d.shipping_carrier)})` : ''} · ${conGio(msS(d.ship_by_date), nowMs)} → gọi ĐVVC hoặc mang ra bưu cục`
   if (kieu === 'huy') {
     const lyDo = d.buyer_cancel_reason || d.cancel_reason
     if (d.order_status === 'IN_CANCEL') return `Khách xin huỷ${lyDo ? ` · ${lyDo}` : ''} → đồng ý/từ chối trên Seller Center`
     if (/fail/i.test(String(d.cancel_reason))) return `Đã huỷ · giao thất bại, hàng hoàn về shop`
     return ['Đã huỷ', BOI[d.cancel_by] && `bởi ${BOI[d.cancel_by]}`, lyDo].filter(Boolean).join(' · ')
   }
-  if (kieu === 'layHut') return `${d.shipping_carrier || 'ĐVVC'} tới lấy không thành công lúc ${gioNgay(msS(d._suKien.update_time))} (lần ${d._lanHut}, shop hẹn lại) · ${conGio(msS(d.ship_by_date), nowMs)} → đóng gói sẵn chờ lấy lại hoặc mang ra bưu cục`
+  if (kieu === 'layHut') return `${dvvc(d.shipping_carrier) || 'ĐVVC'} tới lấy không thành công lúc ${gioNgay(msS(d._suKien.update_time))} (lần ${d._lanHut}, shop hẹn lại) · ${conGio(msS(d.ship_by_date), nowMs)} → đóng gói sẵn chờ lấy lại hoặc mang ra bưu cục`
   if (kieu === 'hoan' && d._suKien?.kieu === 'se_hoan') return `Giao thất bại, ĐVVC sẽ hoàn hàng về shop (${gioNgay(msS(d._suKien.update_time))})`
   if (kieu === 'hoan' && d._suKien) return `Giao không thành công lúc ${gioNgay(msS(d._suKien.update_time))} — ĐVVC sẽ giao lại`
   if (kieu === 'hoan') return `Khách yêu cầu trả hàng/hoàn tiền${d._lyDoTra ? ` · ${d._lyDoTra}` : ''} → xử lý trên Seller Center`
   if (kieu === 'dangGiao') {
     const dk = d._duKien
-    return [d.shipping_carrier, msS(d.pickup_done_time) && `lấy ${gioNgay(msS(d.pickup_done_time))}`,
-      dk ? `dự kiến ${dk.nguon === 'ước' ? '~' : ''}${ngayThang(dk.ms)}${quaNgay(dk.ms, nowMs) ? ' (đã quá)' : ''}` : 'chưa rõ ngày dự kiến'].filter(Boolean).join(' · ')
+    return [dvvc(d.shipping_carrier), msS(d.pickup_done_time) && `lấy ${ngayThang(msS(d.pickup_done_time))}`,
+      dk ? `dự kiến ${dk.nguon === 'ước' ? '~' : ''}${ngayThang(dk.ms)}${chuTre(dk.ms, nowMs)}` : 'chưa rõ ngày dự kiến'].filter(Boolean).join(' · ')
   }
   return null
 }

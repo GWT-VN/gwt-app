@@ -110,7 +110,7 @@ test('don_dang_giao: liệt kê đơn đang giao — ĐVVC, lúc lấy, dự ki�
   const khach = { donGanDay: async () => [giao('A'), giao('B', { pickup_done_time: s(now - 5 * NGAY) }), don('C', 'TO_CONFIRM_RECEIVE'), don('D', 'READY_TO_SHIP')], hanhTrinh }
   const t = (await xuLyDangGiao(khach, { chat_id: ECOM }, now)).content[0].text
   assert.match(t, /^2 đơn đang trên đường giao/)
-  assert.match(t, /`B`.*SPX · lấy 10:00 30\/09 · dự kiến ~03\/10 \(đã quá\)/)
+  assert.match(t, /`B`.*SPX · lấy 10:00 30\/09 · dự kiến ~03\/10 · ⚠️ trễ \d+ ngày/)
   assert.match(t, /`A`.*dự kiến ~07\/10 · mới nhất: Shipper Tuấn \*\*\* đang giao hàng \(09:00 05\/10\)/)
   assert.ok(t.indexOf('`B`') < t.indexOf('`A`'))
   assert.match(t, /\+ 1 đơn đã giao tới/); assert.doesNotMatch(t, /0912|`D`|Nguyễn Văn A|Láng Hạ/)
