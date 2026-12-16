@@ -26,7 +26,8 @@ const rows = [
 const luot = { visit_id: 'v9', ngay: '2026-12-17', lan_thu: 4, customer_id: 'kh1', ten_khach: 'Khách D', tinh: 'Hà Nội', bo_may: 'WH15A' }
 const quaHan = { visit_id: 'v8', ngay: '2026-11-02', lan_thu: 2, customer_id: 'kh2', ten_khach: 'Khách E', tinh: null, bo_may: null }
 
-test('lịch tuần kiểu Asana: mỗi ngày một cột, thẻ đúng ngày (khách · tỉnh · việc · KTV), "+ Xếp chuyến" điền sẵn ngày', () => {
+test('lịch tuần kiểu Asana: mỗi ngày một cột, thẻ đúng ngày (khách · tỉnh · việc · KTV), "+ Thêm" mở panel Xếp chuyến điền sẵn ngày', async () => {
+  const user = userEvent.setup()
   render(<DsRoot><DieuPhoiKT kts={kts} rows={rows} days={days} homNay="2026-12-16" /></DsRoot>)
   const luoi = screen.getByRole('grid', { name: 'Lịch điều phối' })
   expect(within(luoi).getAllByRole('columnheader')).toHaveLength(7)
@@ -36,9 +37,13 @@ test('lịch tuần kiểu Asana: mỗi ngày một cột, thẻ đúng ngày (k
   expect(cot).toHaveLength(7)
   expect(cot[1].querySelector('[data-slot="lich-khoi"]')?.textContent).toBe('Khách ABắc Ninh · Bảo trìTAnh Tâm')
   expect(cot[2].querySelector('[data-slot="lich-khoi"]')?.textContent).toBe('Khách BChưa giao KTV')
-  expect(within(cot[3]).getByRole('link', { name: 'Xếp chuyến T5 17/12' }).getAttribute('href')).toBe('/ky-thuat?ngay=2026-12-17')
-  // Không có panel khi không truyền chuaXep (bộ lọc đang loại lượt bảo trì).
-  expect(screen.queryByRole('complementary')).toBeNull()
+  await user.click(within(cot[3]).getByRole('button', { name: 'Xếp chuyến T5 17/12' }))
+  const panel = await screen.findByRole('complementary', { name: 'Xếp chuyến' })
+  expect(within(panel).getByText('Chuyến mới')).toBeTruthy()
+  expect(panel.querySelector('[id$=-ngay]')?.textContent).toContain('17/12')
+  await user.click(screen.getByRole('button', { name: 'Tạo chuyến' }))
+  expect(await within(panel).findByText('Chọn kỹ thuật.')).toBeTruthy()
+  expect(taoLichKyThuat).not.toHaveBeenCalled()
 })
 
 test('màu chuyến: hẹn đã qua ngày = cảnh báo; xong / huỷ theo trạng thái', () => {

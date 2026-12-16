@@ -26,11 +26,12 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { LichNguonLuc, type HangLich, type KhoiLich } from '@/components/ui/lich-nguon-luc'
+import { XemNhanh } from '@/components/ui/xem-nhanh'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { thongBao } from '@/components/ui/sonner'
 import { NHAN_LOAI_VIEC } from '@/lib/danhSach'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { ChonKt, useTheTaoChuyen } from './_tao-chuyen'
 import { linkNgayDanhSach, NHAN_TT_LICH } from './truong-lich-kt'
 
 const CHUA_GIAO = '_'
@@ -76,6 +77,18 @@ export function DieuPhoiKT({
     setLacQuan((x) => ({ goc: rows, m: f(x.goc === rows ? x.m : {}) }))
   const [xep, setXep] = useState<{ l: LuotChuaXep; dich?: Dich } | null>(null)
   const [mo, setMo] = useState<LichKyThuatRow | null>(null)
+  // "+ Thêm" cuối cột ngày → panel Xếp chuyến (CEO 16/12), ngày = cột bấm.
+  const [taoNgay, setTaoNgay] = useState<string | null>(null)
+  const theTao = useTheTaoChuyen({
+    ngay: taoNgay,
+    kts,
+    dong: () => setTaoNgay(null),
+    onTao: () => {
+      setTaoNgay(null)
+      thongBao.xong('Đã tạo chuyến')
+      router.refresh()
+    },
+  })
 
   const dem = new Map<string, number>()
   for (const r of rows) if (r.trang_thai !== 'huy') dem.set(r.ky_thuat_id ?? CHUA_GIAO, (dem.get(r.ky_thuat_id ?? CHUA_GIAO) ?? 0) + 1)
@@ -146,7 +159,7 @@ export function DieuPhoiKT({
   }
 
   return (
-    <>
+    <XemNhanh coDinh phu the={theTao} onDong={() => setTaoNgay(null)}>
       <LichNguonLuc
         hang={hang}
         ngay={days}
@@ -154,7 +167,7 @@ export function DieuPhoiKT({
         khoi={khoi}
         nhanHang="Kỹ thuật"
         theoNguoi={false}
-        them={{ nhan: 'Thêm', nhanDoc: 'Xếp chuyến', href: (d) => `/ky-thuat?ngay=${d}` }}
+        them={{ nhan: 'Thêm', nhanDoc: 'Xếp chuyến', onThem: setTaoNgay }}
         onDoi={(id, dich) => {
           // Kéo lượt chưa xếp sang ngày khác = xếp chuyến ngày đó (hỏi KTV trong hộp).
           if (id.startsWith(CX)) return moXep(id, { hang: '', ngay: dich.ngay })
@@ -185,29 +198,7 @@ export function DieuPhoiKT({
           router.refresh()
         }}
       />
-    </>
-  )
-}
-
-function ChonKt({ id, kts, value, onChange, loi }: { id: string; kts: KyThuat[]; value: string; onChange: (v: string) => void; loi?: string }) {
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>Kỹ thuật</FieldLabel>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} aria-invalid={!!loi || undefined}>
-          <SelectValue placeholder="Chọn kỹ thuật" />
-        </SelectTrigger>
-        <SelectContent>
-          {kts.map((k) => (
-            <SelectItem key={k.id} value={k.id}>
-              {k.ten}
-              {k.tinh ? ` · ${k.tinh}` : ''}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {loi && <FieldError>{loi}</FieldError>}
-    </Field>
+    </XemNhanh>
   )
 }
 

@@ -72,9 +72,6 @@ export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
     if (c.tinh) setTinh(c.tinh)
   }
 
-  function setViecAt(i: number, patch: Partial<ViecInput>) {
-    setViec((vs) => vs.map((v, j) => (j === i ? { ...v, ...patch } : v)))
-  }
   async function taoChuyen() {
     setBusy(true); setErr(null); setMsg(null)
     const r = await taoLichKyThuat({ kyThuatId: ktId, ngay, customerId: khachId || undefined, diaChi: diaChi || undefined, tinh: tinh || undefined, ghiChu: ghiChu || undefined, viec })
@@ -152,6 +149,60 @@ export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
 
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">Việc trong chuyến (1 chuyến nhiều việc):</p>
+          <ViecChuyenNhap viec={viec} setViec={setViec} ctx={ctx} />
+          <Button onClick={() => setViec((vs) => [...vs, { loai_viec: 'khac', mo_ta: '', ref: '' }])} variant="ghost" size="sm">+ thêm việc</Button>
+          {!khachId && <p className="text-[11px] text-(--color-text-warning)">Chọn khách ở trên để hiện danh sách bộ/máy/ticket cho từng việc (không chọn vẫn nhập tay được).</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Input aria-label="Ghi chú chuyến" value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú chuyến (tuỳ chọn)" className="flex-1" />
+          <Button disabled={busy || !ktId} onClick={taoChuyen} size="sm">Tạo chuyến</Button>
+        </div>
+      </Card>
+
+      {/* Danh sách thợ: chỉ xem. Sửa ở trang Danh sách người. */}
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-medium text-foreground">Kỹ thuật ({ktHoatDong.length})</h2>
+          {suaDs && <Link href="/danh-sach-nguoi?tab=kt" className="text-(--color-text-info) underline underline-offset-2">Sửa danh sách →</Link>}
+        </div>
+        {/* Danh sách chỉ xem vài người, nằm trong trang form gán chuyến → bảng DS thường, không khuôn F (không lọc/tab). */}
+        {ktHoatDong.length === 0 ? (
+          <EmptyState size="sm" tieuDe="Chưa có kỹ thuật" moTa="Thêm thợ ở trang Danh sách người." />
+        ) : (
+          <TableWrap vien tabIndex={0} role="region" aria-label="Vùng cuộn danh sách kỹ thuật">
+            <Table aria-label="Kỹ thuật">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Kỹ thuật</TableHead>
+                  <TableHead>Loại</TableHead>
+                  <TableHead>SĐT</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ktHoatDong.map((k) => (
+                  <TableRow key={k.id}>
+                    <TableCell className="font-medium">{k.ten}</TableCell>
+                    <TableCell>{k.la_ctv ? <Badge variant="soft" color="discovery">CTV</Badge> : 'Nhân viên'}</TableCell>
+                    <TableCell className="tabular-nums">{k.sdt}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableWrap>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** Các dòng việc của một chuyến (loại + lượt / máy / lõi / ticket / tiền theo khách đã chọn) — dùng ở trang Gán lịch và panel Xếp chuyến của Lịch. */
+export function ViecChuyenNhap({ viec, setViec, ctx }: { viec: ViecInput[]; setViec: (f: (vs: ViecInput[]) => ViecInput[]) => void; ctx: BoiCanhKhach | null }) {
+  function setViecAt(i: number, patch: Partial<ViecInput>) {
+    setViec((vs) => vs.map((v, j) => (j === i ? { ...v, ...patch } : v)))
+  }
+  return (
+    <>
           {viec.map((v, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <NativeSelect aria-label="Loại việc" value={v.loai_viec} onChange={(e) => setViecAt(i, { loai_viec: e.target.value, ref: '', mo_ta: '', so_tien: undefined })}>
@@ -201,48 +252,6 @@ export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
               {viec.length > 1 && <Button onClick={() => setViec((vs) => vs.filter((_, j) => j !== i))} variant="ghost" size="icon-sm" aria-label={`Bỏ việc ${i + 1}`} className="text-destructive"><X aria-hidden="true" /></Button>}
             </div>
           ))}
-          <Button onClick={() => setViec((vs) => [...vs, { loai_viec: 'khac', mo_ta: '', ref: '' }])} variant="ghost" size="sm">+ thêm việc</Button>
-          {!khachId && <p className="text-[11px] text-(--color-text-warning)">Chọn khách ở trên để hiện danh sách bộ/máy/ticket cho từng việc (không chọn vẫn nhập tay được).</p>}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Ghi chú chuyến" value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú chuyến (tuỳ chọn)" className="flex-1" />
-          <Button disabled={busy || !ktId} onClick={taoChuyen} size="sm">Tạo chuyến</Button>
-        </div>
-      </Card>
-
-      {/* Danh sách thợ: chỉ xem. Sửa ở trang Danh sách người. */}
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-medium text-foreground">Kỹ thuật ({ktHoatDong.length})</h2>
-          {suaDs && <Link href="/danh-sach-nguoi?tab=kt" className="text-(--color-text-info) underline underline-offset-2">Sửa danh sách →</Link>}
-        </div>
-        {/* Danh sách chỉ xem vài người, nằm trong trang form gán chuyến → bảng DS thường, không khuôn F (không lọc/tab). */}
-        {ktHoatDong.length === 0 ? (
-          <EmptyState size="sm" tieuDe="Chưa có kỹ thuật" moTa="Thêm thợ ở trang Danh sách người." />
-        ) : (
-          <TableWrap vien tabIndex={0} role="region" aria-label="Vùng cuộn danh sách kỹ thuật">
-            <Table aria-label="Kỹ thuật">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kỹ thuật</TableHead>
-                  <TableHead>Loại</TableHead>
-                  <TableHead>SĐT</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ktHoatDong.map((k) => (
-                  <TableRow key={k.id}>
-                    <TableCell className="font-medium">{k.ten}</TableCell>
-                    <TableCell>{k.la_ctv ? <Badge variant="soft" color="discovery">CTV</Badge> : 'Nhân viên'}</TableCell>
-                    <TableCell className="tabular-nums">{k.sdt}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableWrap>
-        )}
-      </Card>
-    </div>
+    </>
   )
 }

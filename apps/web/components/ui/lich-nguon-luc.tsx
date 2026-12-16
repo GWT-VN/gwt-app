@@ -14,7 +14,6 @@ import {
   useSensors,
   type Announcements,
 } from '@dnd-kit/core'
-import Link from 'next/link'
 import { CaretRight, Plus } from '@phosphor-icons/react/ssr'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
@@ -91,8 +90,8 @@ export type PropsLichNguonLuc = {
    * `onXep(id, { hang: '', ngay })` (bên gọi hỏi người).
    */
   theoNguoi?: boolean
-  /** Dạng ngày: link "+ …" cuối mỗi cột (vd "+ Xếp chuyến" → trang tạo với ngày điền sẵn). */
-  them?: { nhan: string; /** Câu đọc (thêm ngày phía sau), mặc định = `nhan`. */ nhanDoc?: string; href: (ngay: string) => string }
+  /** Dạng ngày: nút "+ …" cuối mỗi cột (vd "+ Thêm" → bên gọi mở panel tạo với ngày điền sẵn). */
+  them?: { nhan: string; /** Câu đọc (thêm ngày phía sau), mặc định = `nhan`. */ nhanDoc?: string; onThem: (ngay: string) => void }
   className?: string
 }
 
@@ -241,11 +240,9 @@ export function LichNguonLuc({
                         <Khoi key={k.id} k={k} dangKeo={keo === `k|${k.id}`} onMo={onMo} keoTat={!onDoi} the />
                       ))}
                     {them && (
-                      <Button asChild variant="ghost" size="xs" className={s.them}>
-                        <Link href={them.href(d)} aria-label={`${them.nhanDoc ?? them.nhan} ${nhanNgay(d)}`}>
-                          <Plus aria-hidden="true" />
-                          {them.nhan}
-                        </Link>
+                      <Button variant="ghost" size="xs" className={s.them} aria-label={`${them.nhanDoc ?? them.nhan} ${nhanNgay(d)}`} onClick={() => them.onThem(d)}>
+                        <Plus aria-hidden="true" />
+                        {them.nhan}
                       </Button>
                     )}
                   </O>
