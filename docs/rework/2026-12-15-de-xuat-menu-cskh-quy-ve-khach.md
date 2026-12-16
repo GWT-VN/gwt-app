@@ -86,7 +86,7 @@ link/bookmark cũ không gãy. `/ticket/<mã>` → trang khách, tab Máy & tick
    (Không phụ thuộc câu hỏi nào bên dưới.)
 2. ✅ *(16/12 — luật `ticket_mo`, `thay_loi_toi_han`, lượt bảo trì là việc con theo gói; migration `work_20`/`work_21` chưa áp prod)* **Việc ← nguồn**: luật tự sinh mỗi ticket mở một Việc (chốt A), đóng ticket → việc xong + thay lõi đến hạn; view theo nguồn ở Bảng team; bấm việc → trang
    khách đúng tab.
-3. **Việc › Lịch**: chuyến KT + lượt bảo trì + Map + 2 nút; Hồ sơ nước vào trang khách.
+3. ✅ *(16/12 — Lịch về khu Việc; lượt bảo trì chưa xếp hiện ô viền đứt ở lịch tháng + điều phối, bấm → Gán lịch điền sẵn. Map khách = màn ghép Asana↔khách, dời sang lát 4; Hồ sơ nước chờ CEO)* **Việc › Lịch**: chuyến KT + lượt bảo trì + Map + 2 nút; Hồ sơ nước vào trang khách.
 4. **Dọn menu CSKH**: bỏ Tổng quan, Ticket, Máy đã lắp, Chờ kích hoạt, Lịch lõi, Lịch bảo trì…; Danh mục; rà quyền từng view.
 
 ## 6. Cần CEO chốt

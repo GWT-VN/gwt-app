@@ -44,7 +44,7 @@ function mo() {
 
 test('danh sách chuyến = bảng khuôn: cột Khách ghim, ô trống không "—", một nhãn trạng thái, việc đầu ở ô', () => {
   mo()
-  const table = screen.getByRole('table', { name: 'Lịch kỹ thuật' })
+  const table = screen.getByRole('table', { name: 'Lịch' })
   expect(within(table).getByRole('columnheader', { name: /Khách/ }).hasAttribute('data-ghim')).toBe(true)
   expect(table.textContent).not.toContain('—')
   expect(within(table).getByText('Chưa gán')).toBeTruthy()
@@ -57,7 +57,7 @@ test('danh sách chuyến = bảng khuôn: cột Khách ghim, ô trống không 
 test('bấm tên khách → panel Xem nhanh (?xem=), thuộc tính = cột, tab Việc mỗi việc một dòng, ⤢ = hồ sơ khách', () => {
   localStorage.setItem('gwt:xem-nhanh', '1') // công tắc Xem nhanh bật
   mo()
-  fireEvent.click(within(screen.getByRole('table', { name: 'Lịch kỹ thuật' })).getByRole('link', { name: 'Khách A' }))
+  fireEvent.click(within(screen.getByRole('table', { name: 'Lịch' })).getByRole('link', { name: 'Khách A' }))
   expect(replace).toHaveBeenLastCalledWith(expect.stringContaining('xem=c1'), { scroll: false })
   const the = screen.getByRole('complementary', { name: 'Xem nhanh Chuyến' })
   expect(within(the).getByText('Kỹ thuật')).toBeTruthy()
@@ -72,7 +72,7 @@ test('ô Trạng thái sửa tại chỗ (thay nút ✓ xong / huỷ / mở lạ
   const user = userEvent.setup()
   datTrangThaiLichKT.mockClear()
   mo()
-  await user.click(within(screen.getByRole('table', { name: 'Lịch kỹ thuật' })).getByRole('button', { name: 'Sửa trạng thái Khách A' }))
+  await user.click(within(screen.getByRole('table', { name: 'Lịch' })).getByRole('button', { name: 'Sửa trạng thái Khách A' }))
   await user.click(await screen.findByRole('menuitemradio', { name: 'Huỷ' }))
   // Lưu theo dòng (CEO 09/12): chọn xong chưa gọi server — bấm Lưu ở mép phải dòng mới ghi.
   expect(datTrangThaiLichKT).not.toHaveBeenCalled()

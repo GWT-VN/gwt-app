@@ -24,7 +24,7 @@ test('khu theo quyền: không vào CS/Sales/Kho thì không có khu đó; Quả
 test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì bỏ hẳn', () => {
   const cs = (v: DauVaoKhung) => lapKhu(v).find((k) => k.id === 'cskh')!.menu
   expect(cs(dv()).some((x) => x.id === 'ky-thuat')).toBe(false)
-  expect(hrefs(cs(dv(['cs.ky_thuat.xep_lich'])))).toContain('/ky-thuat/lich')
+  expect(hrefs(cs(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so'])))).not.toContain('/ky-thuat/lich')
   expect(hrefs(cs(dv()))).not.toContain('/bao-tri/map')
   expect(hrefs(cs(dv(['cs.bao_tri.tao_plan'])))).toContain('/bao-tri/map')
   expect(hrefs(cs(dv([], { suaDs: true })))).toContain('/danh-sach-nguoi')
@@ -32,6 +32,10 @@ test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì b
   const viec = (v: DauVaoKhung) => hrefs(lapKhu(v)[0].menu)
   expect(viec(dv())).toEqual(['/work', '/work/team'])
   expect(viec(dv(['work.luat_tu_sinh']))).toContain('/work/tu-sinh')
+  // Lịch kỹ thuật ở khu Việc, chỉ khi đủ CẢ hai quyền trang gác.
+  expect(viec(dv(['cs.ky_thuat.xep_lich']))).not.toContain('/ky-thuat/lich')
+  expect(viec(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so']))).toEqual(['/work', '/work/team', '/ky-thuat/lich'])
+  expect(khuCuaDuong('/ky-thuat/lich', lapKhu(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so'])))).toBe('viec')
 })
 
 test('mục đang ở: trùng hẳn > tiền tố dài nhất > bảng CHA; "/work/team" không làm sáng "/work"', () => {

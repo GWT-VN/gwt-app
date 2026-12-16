@@ -1,7 +1,7 @@
 // Trường lọc + tab + dạng xem của Lịch kỹ thuật (khuôn 08/12 — docs/rework/2026-12-08-khuon-bang-panel.md). File THƯỜNG:
 // page (server) lọc bằng `apLoc` trên cùng định nghĩa, LichKyThuatList (client) dựng nút Lọc + tab.
 // Tham số URL giữ tên cũ (`kt`, `tinh`, `loai`) — lịch tuần / lịch tháng vẫn đọc chung, đổi dạng không mất lọc.
-import type { LichKyThuatRow } from '@/app/actions'
+import type { LichKyThuatRow, LuotChuaXep } from '@/app/actions'
 import type { KieuTruong, TruongDuLieu } from '@/bang/locTruong'
 
 export const TRUONG_LICH_KT: { id: string; ten: string; kieu: KieuTruong }[] = [
@@ -52,3 +52,13 @@ export function docDang(dang: string | undefined, viewCu: string | undefined): D
 /** Link sang Danh sách thu hẹp đúng MỘT ngày (chip ở cột Ngày, bỏ được) — từ ô điều phối / lịch tháng. */
 export const linkNgayDanhSach = (ngay: string, loc: Record<string, string> = {}) =>
   `/ky-thuat/lich?${new URLSearchParams({ ...loc, ngay: `khoang~${ngay}..${ngay}` })}`
+
+/** Ô "Chưa xếp" → Gán lịch kỹ thuật điền sẵn khách + việc bảo trì đúng lượt + ngày hẹn. */
+export const linkGanBaoTri = (l: LuotChuaXep) =>
+  `/ky-thuat?${new URLSearchParams({ kh: l.customer_id, loai: 'bao_tri', ref: l.visit_id, mota: `Lượt ${l.lan_thu ?? '?'}`, ngay: l.ngay })}`
+
+/** Nhãn ô "Chưa xếp": lượt + khách. */
+export const nhanChuaXep = (l: LuotChuaXep) => `BT lượt ${l.lan_thu ?? '?'} · ${l.ten_khach ?? 'khách'}`
+
+/** Chip "Chưa xếp": viền đứt, chữ nhạt — khác chuyến đã gán (nền màu trạng thái). */
+export const CHIP_CHUA_XEP = 'border border-dashed border-border text-muted-foreground hover:bg-muted'

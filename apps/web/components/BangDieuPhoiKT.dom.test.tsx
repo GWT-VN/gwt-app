@@ -23,3 +23,19 @@ test('điều phối = lưới người × ngày bằng Table DS: cột Kỹ thu
   expect(new URLSearchParams('ngay=khoang%7E2026-11-24..2026-11-24').get('ngay')).toBe('khoang~2026-11-24..2026-11-24')
   expect(within(hang[2]).getByRole('cell', { name: 'Chưa gán KT' })).toBeTruthy()
 })
+
+test('lượt bảo trì chưa xếp: hàng riêng, đúng ngày, bấm → Gán lịch điền sẵn khách + lượt + ngày', () => {
+  const days = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']
+  render(
+    <BangDieuPhoiKT
+      kts={[{ id: 'k1', ten: 'Anh Tâm' } as KyThuat]}
+      rows={[]}
+      days={days}
+      chuaXep={[{ visit_id: 'v9', ngay: '2026-12-16', lan_thu: 4, customer_id: 'c1', ten_khach: 'Khách D', bo_may: 'WH15A' }]}
+    />,
+  )
+  const hang = screen.getByRole('row', { name: /Bảo trì chưa xếp/ })
+  const o = within(hang).getAllByRole('cell')
+  expect(o[3].textContent).toContain('Khách D') // T4 16/12 = cột thứ 3 sau cột tên
+  expect(within(o[3]).getByRole('link').getAttribute('href')).toBe('/ky-thuat?kh=c1&loai=bao_tri&ref=v9&mota=L%C6%B0%E1%BB%A3t+4&ngay=2026-12-16')
+})

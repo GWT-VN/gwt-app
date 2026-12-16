@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { CaretDown } from '@phosphor-icons/react/ssr'
-import { dsKyThuat, dsLichKyThuat, listTabView, type LichKyThuatRow } from '@/app/actions'
+import { baoTriChuaXep, dsKyThuat, dsLichKyThuat, listTabView, type LichKyThuatRow } from '@/app/actions'
 import { boDau, KhungChon, sapXepHopLe, ThanhDaChon, soSanh } from '@/bang'
 import { apLoc, docTatCa, nhanChip } from '@/bang/locTruong'
 import { BangDieuPhoiKT } from '@/components/BangDieuPhoiKT'
@@ -86,11 +86,17 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
             // URL cũ `tu`/`den` (bookmark) vẫn đọc làm cửa sổ.
             : [NGAY.test(sp.tu ?? '') ? sp.tu! : cong(now, -7), NGAY.test(sp.den ?? '') ? sp.den! : cong(now, 45)]
 
-  const [dsKt, rowsAll, tabRieng, quyen] = await Promise.all([
+  // Lượt bảo trì chưa xếp chuyến (đề xuất menu 15/12, lát 3) — chỉ ở điều phối / lịch tháng, và chỉ khi bộ lọc không loại
+  // nó: chưa có kỹ thuật / tỉnh để khớp; lọc loại việc thì chỉ khi có "Bảo trì".
+  const dkLoai = dkCua('loai')
+  const hienChuaXep = !laList && !dkKt && !dkCua('tinh')
+    && (!dkLoai || (dkLoai.phep === 'la' && dkLoai.giaTri.includes('bao_tri')))
+  const [dsKt, rowsAll, tabRieng, quyen, chuaXep] = await Promise.all([
     dsKyThuat(true),
     dsLichKyThuat(tu, den, ktMot),
     laList ? listTabView('lich_kt_tab') : Promise.resolve([]),
-    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], baoTri: ['cs.bao_tri.tao_plan', 'QUANLY'] }),
+    hienChuaXep ? baoTriChuaXep(tu, den) : Promise.resolve([]),
   ])
 
   const tuKhoa = boDau(q)
@@ -189,8 +195,8 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
     <ManV2>
       <TrangDuLieu className="max-w-5xl space-y-4">
         <PageHeader
-          tieuDe="Lịch kỹ thuật"
-          meta={['Xem các chuyến đã gán cho kỹ thuật. Gán chuyến mới ở nút Gán lịch kỹ thuật.']}
+          tieuDe="Lịch"
+          meta={['Chuyến đã gán cho kỹ thuật và lượt bảo trì chưa xếp (ô viền đứt — bấm để gán).']}
           hanhDong={<>{chuyenDang}{nutGan}</>}
         />
 
@@ -244,10 +250,16 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
               <span className="text-sm text-muted-foreground">Tuần {hienNgay(days[0])} – {hienNgay(days[6])}</span>
               <Button asChild variant="outline" size="sm"><Link href={lien({ tuan: cong(days[0], 7) })}>Tuần sau →</Link></Button>
             </div>
-            <BangDieuPhoiKT kts={ktHang} rows={rows} days={days} />
+            <BangDieuPhoiKT kts={ktHang} rows={rows} days={days} chuaXep={chuaXep} />
           </>
         ) : (
-          <LichKyThuatCalendar thang={thang} rows={rows} loc={giu} />
+          <LichKyThuatCalendar
+            thang={thang}
+            rows={rows}
+            loc={giu}
+            chuaXep={chuaXep}
+            nutLenLich={quyen.baoTri && <Button asChild variant="link" size="sm"><Link href="/bao-tri/len-lich">Lên lịch bảo trì &amp; gói</Link></Button>}
+          />
         )}
       </TrangDuLieu>
     </ManV2>

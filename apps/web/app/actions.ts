@@ -2285,6 +2285,44 @@ async function phanLoaiVisit(visitIds: string[]): Promise<Map<string, LoaiMay>> 
  * (đã kiểm bên trong `kyThuatCuaToi()`); xem của người khác hoặc cả đội mới cần `xep_lich`
  * — **y hệt rào cũ**, không nới cho ai thêm.
  */
+export type LuotChuaXep = { visit_id: string; ngay: string; lan_thu: number | null; customer_id: string; ten_khach: string | null; bo_may: string | null }
+
+/**
+ * Lượt bảo trì chưa làm, tới hạn trong [tu, den], CHƯA nằm trong chuyến KT nào còn hiệu lực (chuyến huỷ không tính) — ô
+ * "Chưa xếp" của Việc › Lịch (đề xuất menu 15/12, lát 3). Chuyến giữ lượt qua `lich_ky_thuat_viec.ref` (= id lượt). Chỉ
+ * lượt của gói ĐÃ gắn khách: chưa gắn khách thì không gán chuyến được (việc của Map khách).
+ */
+export async function baoTriChuaXep(tu: string, den: string): Promise<LuotChuaXep[]> {
+  await requireStaff()
+  await doQuyen('cs.ky_thuat.xep_lich')
+  const db = dataClient()
+  const { data: v } = await db.from('maintenance_visit')
+    .select('id, plan_id, lan_thu, due_date').is('completed_at', null)
+    .gte('due_date', tu).lte('due_date', den).order('due_date')
+  const vs = (v ?? []) as { id: string; plan_id: string | null; lan_thu: number | null; due_date: string }[]
+  if (!vs.length) return []
+  const planIds = [...new Set(vs.map((x) => x.plan_id).filter(Boolean))] as string[]
+  const [{ data: p }, { data: viec }] = await Promise.all([
+    planIds.length ? db.from('maintenance_plan').select('id, customer_id, bo_may').in('id', planIds) : Promise.resolve({ data: [] }),
+    db.from('lich_ky_thuat_viec').select('lich_id, ref').eq('loai_viec', 'bao_tri').in('ref', vs.map((x) => x.id)),
+  ])
+  const vv = (viec ?? []) as { lich_id: string; ref: string }[]
+  const { data: lich } = vv.length
+    ? await db.from('lich_ky_thuat').select('id').in('id', [...new Set(vv.map((x) => x.lich_id))]).neq('trang_thai', 'huy')
+    : { data: [] }
+  const conHieuLuc = new Set(((lich ?? []) as { id: string }[]).map((x) => x.id))
+  const daXep = new Set(vv.filter((x) => conHieuLuc.has(x.lich_id)).map((x) => x.ref))
+  const goi = new Map(((p ?? []) as { id: string; customer_id: string | null; bo_may: string | null }[]).map((x) => [x.id, x]))
+  const con = vs.filter((x) => !daXep.has(x.id) && x.plan_id && goi.get(x.plan_id)?.customer_id)
+  const cusIds = [...new Set(con.map((x) => goi.get(x.plan_id!)!.customer_id!))]
+  const { data: kh } = cusIds.length ? await db.from('cs_customers').select('id, full_name').in('id', cusIds) : { data: [] }
+  const ten = new Map(((kh ?? []) as { id: string; full_name: string | null }[]).map((k) => [k.id, k.full_name]))
+  return con.map((x) => {
+    const g = goi.get(x.plan_id!)!
+    return { visit_id: x.id, ngay: x.due_date, lan_thu: x.lan_thu, customer_id: g.customer_id!, ten_khach: ten.get(g.customer_id!) ?? null, bo_may: g.bo_may }
+  })
+}
+
 export async function dsLichKyThuat(tu: string, den: string, kyThuatId?: string): Promise<LichKyThuatRow[]> {
   await requireStaff()
   const cuaChinhMinh = !!kyThuatId && (await kyThuatCuaToi())?.id === kyThuatId

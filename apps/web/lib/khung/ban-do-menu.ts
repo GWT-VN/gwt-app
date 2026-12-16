@@ -45,7 +45,13 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     id: 'viec',
     ten: 'Việc',
     mau: '#0e8c9a',
-    menu: [m('Việc của tôi', '/work'), m('Bảng team', '/work/team'), ...(co('work.luat_tu_sinh') ? [m('Việc tự sinh', '/work/tu-sinh')] : [])],
+    menu: [
+      m('Việc của tôi', '/work'),
+      m('Bảng team', '/work/team'),
+      // Lịch kỹ thuật về khu Việc (đề xuất menu 15/12, lát 3): chuyến KT là một loại Việc. Trang gác CẢ hai quyền.
+      ...(co('cs.ky_thuat.xep_lich') && co('cs.ky_thuat.ho_so') ? [m('Lịch', '/ky-thuat/lich')] : []),
+      ...(co('work.luat_tu_sinh') ? [m('Việc tự sinh', '/work/tu-sinh')] : []),
+    ],
   }
   const cskh: KhuBanDo = {
     id: 'cskh',
@@ -75,7 +81,6 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
           ]),
           ...nhom('ky-thuat', 'Kỹ thuật', [
             ...(co('cs.ky_thuat.ho_so') ? [m('Gán lịch kỹ thuật', '/ky-thuat')] : []),
-            ...(co('cs.ky_thuat.xep_lich') ? [m('Xem lịch kỹ thuật', '/ky-thuat/lich')] : []),
           ]),
           m('Báo cáo lỗi', '/bao-cao-loi'),
           m('Danh mục lỗi', '/danh-muc-loi'),

@@ -215,7 +215,7 @@ export function LichKyThuatList({
   return (
     <>
     <BangDanhSachF
-      tieuDe="Lịch kỹ thuật"
+      tieuDe="Lịch"
       nhan="chuyến"
       timKiem={{ placeholder: 'Khách, kỹ thuật, địa chỉ, ghi chú…', nhan: 'Tìm chuyến kỹ thuật' }}
       rows={rows}
