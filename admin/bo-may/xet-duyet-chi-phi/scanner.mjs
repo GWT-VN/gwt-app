@@ -708,6 +708,11 @@ export function parseEntry(item, { soTienAnh } = {}) {
     // chỉ là ngoại tệ → xử lý TRƯỚC các nhánh "thiếu số tiền". Kênh Trang: tiền tố thu/chi VẪN bắt buộc (có $ mà
     // thiếu tiền tố → ⚠️ như mọi khoản, không đoán hướng). Có tiền tố (hoặc kênh Hiền) → dựng dòng memo bên dưới.
     const usd = extractUsd(text);
+    // CHỦ KÊNH (cfg.chuKenh = chị Trang) không số tiền → hướng dẫn, IM kể cả kèm ảnh (Dũng chốt 2026-12-17: "nhớ note
+    // các khoản vào sổ nhé" + ảnh chụp bị ⚠️, tag chị và nhắc lại mỗi tối 7 ngày). Đổi lại: chị tự nộp bill quên số thì
+    // không được nhắc. Có số trơn/$ vẫn ⚠️ như mọi người. Tin từng ⚠️ theo luật cũ → lượt quét kế tự dọn (donBaoSai).
+    if (item.cfg?.loaiTuTienTo && !loai && item.cfg.chuKenh && String(item.authorId) === item.cfg.chuKenh && !/\d{4,}/.test(text) && !usd)
+      return { skip: true, silent: true, reason: "kênh Trang: tin của chủ kênh không có số tiền — hướng dẫn, không ghi sổ" };
     if (item.cfg?.loaiTuTienTo && !loai)
       return (/\d{4,}/.test(text) || hasImg || usd)
         ? { skip: true, silent: false, reason: usd ? "kênh Trang: có số $ nhưng thiếu tiền tố 'thu'/'chi' đầu tin" : "kênh Trang thiếu cả tiền tố lẫn số tiền đọc được" }
