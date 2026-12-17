@@ -87,7 +87,7 @@ link/bookmark cũ không gãy. `/ticket/<mã>` → trang khách, tab Máy & tick
 2. ✅ *(16/12 — luật `ticket_mo`, `thay_loi_toi_han`, lượt bảo trì là việc con theo gói; migration `work_20`/`work_21` chưa áp prod)* **Việc ← nguồn**: luật tự sinh mỗi ticket mở một Việc (chốt A), đóng ticket → việc xong + thay lõi đến hạn; view theo nguồn ở Bảng team; bấm việc → trang
    khách đúng tab.
 3. ✅ *(16/12 — Lịch về khu Việc; lượt bảo trì chưa xếp hiện ô viền đứt ở lịch tháng + điều phối, bấm → Gán lịch điền sẵn. Map khách = màn ghép Asana↔khách, dời sang lát 4; Hồ sơ nước chờ CEO)* **Việc › Lịch**: chuyến KT + lượt bảo trì + Map + 2 nút; Hồ sơ nước vào trang khách.
-4. **Dọn menu CSKH**: bỏ Tổng quan, Ticket, Máy đã lắp, Chờ kích hoạt, Lịch lõi, Lịch bảo trì…; Danh mục; rà quyền từng view.
+4. ✅ *(17/12 — menu CSKH = Ticket (giữ, CEO chốt) · Khách hàng · nhóm tạm **Theo dõi** (Tổng quan, Máy đã lắp, Chờ kích hoạt BH, Lịch bảo trì, Lịch thay lõi — CEO chốt "bổ sung rồi chuyển": chỗ mới đủ tính năng trang nào thì chuyển hướng trang đó) · **Danh mục** (Kho serial, Danh mục lỗi, Báo cáo lỗi, Hồ sơ nước mọi khách, Kênh / đối tác); Danh sách người → Quản trị; Đăng ký BH = nút ở Kho serial; Map + Lên lịch = menu ⋯ ở Lịch; nước một khách = dòng trong ô Bảo trì tab Insight)* **Dọn menu CSKH**: bỏ Tổng quan, Ticket, Máy đã lắp, Chờ kích hoạt, Lịch lõi, Lịch bảo trì…; Danh mục; rà quyền từng view.
 
 ## 6. Cần CEO chốt
 
@@ -96,5 +96,5 @@ link/bookmark cũ không gãy. `/ticket/<mã>` → trang khách, tab Máy & tick
      Việc ticket có hạn, nhắc, người nhận như mọi việc khác; dùng đúng khuôn `auto_rule` + `task_link` đang có.
    - **B:** khu Việc hiện thẳng danh sách ticket đang mở, không tạo Việc riêng. Ít đồng bộ hơn, nhưng ticket không có hạn/nhắc
      của Việc, và một hàng đợi lẫn hai kiểu dòng.
-2. **Hồ sơ nước** trong trang khách: tab riêng, hay khối trong tab Tổng quan / Insight?
-3. **Kho serial** để ở Danh mục CSKH, hay chuyển hẳn sang khu **Kho** (đã có Tồn kho, Nhật ký nhập/xuất)?
+2. **Hồ sơ nước** trong trang khách → **CEO chốt 17/12: trong tab Insight** (làm thành dòng trong ô Bảo trì).
+3. **Kho serial** → **CEO chốt 17/12: Danh mục CSKH.**
