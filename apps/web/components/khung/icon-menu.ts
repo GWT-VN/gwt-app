@@ -1,10 +1,10 @@
 // Icon khu + icon mục menu cấp 1 — dùng chung cho sidebar (KhungGwt) và đường dẫn đầu trang (DuongVe), để một chỗ thì
 // hai nơi luôn cùng icon. Ở client vì component Phosphor không đi qua ranh giới server (ban-do-menu.ts không icon).
 import {
-  AddressBook, ArrowsClockwise, BookOpen, BugBeetle, CalendarCheck, ChartBar, ChartPieSlice, CheckCircle, CheckSquare,
-  ClipboardText, ClockCountdown, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, HardHat, Headset, House,
-  IdentificationBadge, Kanban, Lifebuoy, ListChecks, Megaphone, Package, PresentationChart, Receipt, Repeat, ShieldCheck,
-  ShoppingBag, ShoppingCart, Stack, Swap, Tag, User, Users, Wrench, type Icon,
+  AddressBook, ArrowsClockwise, Binoculars, BookOpen, BugBeetle, CalendarCheck, ChartBar, CheckCircle, CheckSquare,
+  ClipboardText, ClockCountdown, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, Headset, House,
+  FolderSimple, IdentificationBadge, Kanban, Lifebuoy, ListChecks, Megaphone, Package, PresentationChart, Receipt, Repeat,
+  ShoppingBag, ShoppingCart, Stack, Swap, Tag, User, Users, type Icon,
 } from '@phosphor-icons/react'
 import type { IdKhu } from '@/lib/khung/ban-do-menu'
 
@@ -29,7 +29,7 @@ export const ICON_KHU: Record<IdKhu, Icon> = {
 export const ICON_MUC: Record<string, Icon> = {
   '/work': CheckSquare, '/work/team': Kanban, '/work/tu-sinh': Repeat,
   '/ky-thuat/cua-toi': CalendarCheck,
-  '/tong-quan': ChartPieSlice, '/ticket': Lifebuoy, khach: User, may: ShieldCheck, 'bao-tri': Wrench, 'ky-thuat': HardHat,
+  '/ticket': Lifebuoy, '/khach-hang': User, 'theo-doi': Binoculars, 'danh-muc': FolderSimple,
   '/bao-cao-loi': ChartBar, '/danh-muc-loi': BugBeetle, '/danh-sach-nguoi': AddressBook,
   '/sales': ShoppingBag, '/sales/khach': User, '/sales/ctkm': Tag, '/sales/gia': CurrencyCircleDollar,
   '/kho': Stack, '/kho/nhat-ky': Swap, '/kho/cho-duyet': ClockCountdown, '/kho/bao-cao': ChartBar,

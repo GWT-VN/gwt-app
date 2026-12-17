@@ -60,31 +60,27 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     menu: v.chiKyThuat
       ? [m('Lịch của tôi', '/ky-thuat/cua-toi')]
       : [
-          m('Tổng quan', '/tong-quan'),
+          // Lát 4 đề xuất menu (CEO 17/12): mỗi đối tượng một mục; Khách cần dọn · Gộp trùng · Soát kênh = tab của Khách hàng.
+          // Đăng ký BH = nút ở Kho serial; Map khách · Lên lịch & gói = nút ở Việc › Lịch; Gán lịch KT = panel ở Lịch.
           m('Ticket', '/ticket'),
-          ...nhom('khach', 'Khách hàng', [
-            // Khách cần dọn · Gộp khách trùng · Soát kênh khách = tab của bảng Khách hàng (CEO 15/12).
-            m('Khách hàng', '/khach-hang'),
-            m('Kênh / đối tác', '/kenh'),
-          ]),
-          ...nhom('may', 'Máy & bảo hành', [
+          m('Khách hàng', '/khach-hang'),
+          // "Theo dõi" = trang cũ còn tính năng mà chỗ mới chưa có (CEO 17/12 "bổ sung rồi chuyển"): bổ sung xong trang nào thì
+          // chuyển hướng trang đó sang Việc / Kho serial và bỏ khỏi nhóm này.
+          ...nhom('theo-doi', 'Theo dõi', [
+            m('Tổng quan', '/tong-quan'),
             m('Máy đã lắp', '/'),
-            m('Kho serial', '/serial'),
-            m('Đăng ký BH', '/dang-ky-bh'),
             m('Chờ kích hoạt BH', '/bh-cho-kich-hoat'),
-          ]),
-          ...nhom('bao-tri', 'Bảo trì & thay lõi', [
             m('Lịch bảo trì', '/bao-tri'),
             m('Lịch thay lõi', '/loi'),
+          ]),
+          ...nhom('danh-muc', 'Danh mục', [
+            m('Kho serial', '/serial'),
+            m('Danh mục lỗi', '/danh-muc-loi'),
+            m('Báo cáo lỗi', '/bao-cao-loi'),
+            // Hồ sơ nước MỌI khách theo tỉnh (CEO 31/08) là báo cáo; nước của MỘT khách ở tab Insight trang khách.
             m('Hồ sơ nước', '/nuoc'),
-            ...(co('cs.bao_tri.tao_plan') ? [m('Map khách', '/bao-tri/map'), m('Lên lịch & gói', '/bao-tri/len-lich')] : []),
+            m('Kênh / đối tác', '/kenh'),
           ]),
-          ...nhom('ky-thuat', 'Kỹ thuật', [
-            ...(co('cs.ky_thuat.ho_so') ? [m('Gán lịch kỹ thuật', '/ky-thuat')] : []),
-          ]),
-          m('Báo cáo lỗi', '/bao-cao-loi'),
-          m('Danh mục lỗi', '/danh-muc-loi'),
-          ...(v.suaDs ? [m('Danh sách người', '/danh-sach-nguoi')] : []),
         ],
   }
   const sales: KhuBanDo = {
@@ -123,6 +119,7 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
       ...(co('he_thong.catalog') ? [m('Đồng bộ catalog', '/dong-bo-catalog')] : []),
       ...(co('he_thong.nhat_ky') ? [m('Nhật ký thao tác', '/audit')] : []),
       ...(co('he_thong.nhan_su.xem') ? [m('Nhân viên', '/nhan-vien')] : []),
+      ...(v.suaDs ? [m('Danh sách người', '/danh-sach-nguoi')] : []),
     ],
   }
   return [

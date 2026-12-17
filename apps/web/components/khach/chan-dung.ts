@@ -27,6 +27,8 @@ import { homNayVN } from '@/bang/locDb'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { DongLoiMay } from '@/lib/khach/thong-ke-loi'
 import { maMayNgan } from '@/lib/may/ten-ngan'
+import { dinhDangSo } from '@/lib/dinh-dang-so'
+import { coDoNuoc, type DoNuoc } from '@/lib/nuoc'
 
 /** Nguồn của một giá trị — chỉ 'ai' hiện nhãn (03/12: nhãn nguồn trên mọi dòng rối mắt). */
 export type NguonCD = 'ticket' | 'may' | 'bao-tri' | 'sales' | 'cs' | 'ai'
@@ -106,7 +108,7 @@ export type DauVaoCD = {
   may: MayCD[]
   tickets: TicketCD[]
   dongLoi: DongLoiMay[]
-  baoTri: { lan: number | null; ngay: string | null; xong: string | null; boMay: string | null }[]
+  baoTri: { lan: number | null; ngay: string | null; xong: string | null; boMay: string | null; doNuoc?: DoNuoc | null }[]
   /** `vaiTro` đã đổi sang nhãn (Chủ nhà…). */
   lienHe: { ten: string | null; vaiTro: string | null; chinh: boolean; zalo?: boolean; ghiChu?: string | null }[]
   ghiChu?: { luc: string }[]
@@ -260,11 +262,33 @@ export function tinhChanDung(dv: DauVaoCD, homNay = homNayVN()): OCD[] {
     .filter((v) => !v.xong && v.ngay && ngayVN(v.ngay) >= homNay)
     .sort((a, b) => ngayVN(a.ngay!).localeCompare(ngayVN(b.ngay!)))[0]
   const goi = [...new Set(baoTri.map((v) => v.boMay).filter(Boolean))].join(' · ')
+  // Nước của khách = lần đo gần nhất (đo lúc bảo trì). Lát 4 menu (CEO 17/12): hồ sơ nước của MỘT khách nằm ở Insight;
+  // để trong ô Bảo trì (không thêm ô) vì số đo lấy từ lượt bảo trì, và lưới bento giữ kín hàng. Ghi chú KTV (có khi cả đoạn) ở
+  // đợt bảo trì tab Máy & ticket, không chép vào đây.
+  const doGanNhat = baoTri
+    .filter((v) => v.xong && coDoNuoc(v.doNuoc))
+    .sort((a, b) => ngayVN(b.xong!).localeCompare(ngayVN(a.xong!)))[0]
+  const d = doGanNhat?.doNuoc
+  const chiSoNuoc = d
+    ? (
+        [
+          ['TDS', d.tds_truoc, d.tds_sau],
+          ['pH', d.ph_truoc, d.ph_sau],
+          ['Độ cứng', d.do_cung_truoc, d.do_cung_sau],
+          ['Clo', d.clo_truoc, d.clo_sau],
+        ] as const
+      )
+        .filter(([, t, s]) => t != null || s != null)
+        .map(([n, t, s]) => `${n} ${t == null ? '—' : dinhDangSo(t)} → ${s == null ? '—' : dinhDangSo(s)}`)
+    : []
   const dongBaoTri: DongCD[] = baoTri.length
     ? [
         { icon: CheckCircle, chu: `Đã làm ${daLam}/${baoTri.length} lượt` },
         ...(keTiep ? [{ icon: CalendarCheck, chu: `Kỳ tới ${ngay(ngayVN(keTiep.ngay!))} · còn ${cach(homNay, ngayVN(keTiep.ngay!))} ngày` }] : []),
         ...(goi ? [{ icon: Wrench, chu: `Gói: ${goi}` }] : []),
+        ...(doGanNhat
+          ? [{ icon: Drop, chu: [`Nước đo ${ngay(ngayVN(doGanNhat.xong!))}`, ...chiSoNuoc].join(' · ') }]
+          : []),
       ]
     : []
 

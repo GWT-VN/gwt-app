@@ -8,7 +8,10 @@ import { LichKyThuatList, ThaoTacLichKT } from '@/components/LichKyThuatList'
 import { ManV2 } from '@/components/khung/ManV2'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { CalendarPlus, DotsThree, MapTrifold } from '@phosphor-icons/react/ssr'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { TooltipNhanh } from '@/components/ui/tooltip'
 import { DataViewToolbar, TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { LOAI_VIEC_KT } from '@/lib/danhSach'
@@ -138,6 +141,32 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
   }
   const nutGan = <NutTaoChuyen kts={dsKt.filter((k) => k.hoat_dong)} ngay={homNay} />
   const chuyenDang = <ChuyenDangLich dang={dang} href={hrefDang} />
+  // Map khách · Lên lịch & gói: thao tác bảo trì, bỏ khỏi menu CSKH (lát 4, CEO 17/12) → menu "⋯" cạnh nút chính, mọi dạng xem.
+  const menuKhac = quyen.baoTri && (
+    <DropdownMenu>
+      <TooltipNhanh content="Lên lịch bảo trì, ghép lịch với khách">
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Thao tác khác">
+            <DotsThree weight="bold" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+      </TooltipNhanh>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href="/bao-tri/len-lich">
+            <CalendarPlus aria-hidden="true" />
+            Lên lịch bảo trì &amp; gói
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/bao-tri/map">
+            <MapTrifold aria-hidden="true" />
+            Map khách (ghép lịch với khách)
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 
   if (laList) {
     return (
@@ -157,7 +186,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
                   tabRieng={tabRieng}
                   quyenTabChung={quyen.viewChung}
                   tuyChonLoc={tuyChonLoc}
-                  nutChinh={<>{chuyenDang}{nutGan}</>}
+                  nutChinh={<>{chuyenDang}{menuKhac}{nutGan}</>}
                   ghiChuLoc={!dkNgay && `Đang xem chuyến từ ${hienNgay(tu)} đến ${hienNgay(den)} — lọc cột Ngày để xem khoảng khác.`}
                   thanhDaChon={<ThanhDaChon nhan="chuyến"><ThaoTacLichKT /></ThanhDaChon>}
                 />
@@ -207,7 +236,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
       <TrangDuLieu className="flex flex-col gap-3">
         <DataViewToolbar
           tieuDe="Lịch"
-          nutChinh={<>{chuyenDang}{nutGan}</>}
+          nutChinh={<>{chuyenDang}{menuKhac}{nutGan}</>}
           tabs={dieuHuong}
           dangXem="danh-sach"
           loc={<NutLocLich truong={truongLoc} dieuKien={dk} />}
@@ -226,7 +255,6 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
             rows={rows}
             loc={giu}
             chuaXep={chuaXep}
-            nutLenLich={quyen.baoTri && <Button asChild variant="link" size="sm"><Link href="/bao-tri/len-lich">Lên lịch bảo trì &amp; gói</Link></Button>}
           />
         )}
       </TrangDuLieu>

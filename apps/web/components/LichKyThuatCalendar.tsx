@@ -19,13 +19,11 @@ const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
  * lọc kỹ thuật + loại việc đang chọn. Bấm chip → thấy đúng chuyến đó kèm đủ nút.
  */
 export function LichKyThuatCalendar(
-  { thang, rows, chuaXep = [], nutLenLich, loc: locVao = {} }: {
+  { thang, rows, chuaXep = [], loc: locVao = {} }: {
     thang: string
     rows: LichKyThuatRow[]
     /** Lượt bảo trì tới hạn chưa nằm trong chuyến nào — ô viền đứt, bấm → Gán lịch điền sẵn. */
     chuaXep?: LuotChuaXep[]
-    /** Nút "Lên lịch bảo trì" (chỉ người có quyền) — đứng cạnh số lượt chưa xếp. */
-    nutLenLich?: React.ReactNode
     /** Bộ lọc đang dùng (`kt` / `tinh` / `loai`) — mang theo khi đổi tháng / sang Danh sách. */
     loc?: Record<string, string | undefined>
   }
@@ -55,11 +53,10 @@ export function LichKyThuatCalendar(
 
   return (
     <div className="space-y-3">
-      {/* Điều hướng tháng nằm ở thanh công cụ của trang (DieuHuongLich) — ở đây chỉ còn số đếm + lối lên lịch. */}
+      {/* Điều hướng tháng + "Lên lịch bảo trì" (menu ⋯) nằm ở thanh công cụ của trang — ở đây chỉ còn số đếm. */}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span>{rows.length} chuyến{chuaXep.length > 0 && ` · ${chuaXep.length} lượt bảo trì chưa xếp`}</span>
-          {nutLenLich}
         </div>
       </div>
 

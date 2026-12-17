@@ -17,11 +17,12 @@ test('dsCungDanhSach: chỉ bản ghi cùng kiểu, giữ thứ tự, bỏ trùn
 
 const KHU = lapKhu({ co: () => true, chiKyThuat: false, vaoCS: true, vaoSales: true, suaDs: false })
 
-test('capCua: danh sách trong nhóm → khu CSKH (trang đầu Tổng quan) + mục, icon lấy theo nhóm', () => {
+test('capCua: danh sách → khu CSKH (trang đầu Ticket) + mục; mục trong nhóm lấy icon theo nhóm', () => {
   expect(capCua('/khach-hang', KHU)).toEqual({
-    khu: { id: 'cskh', ten: 'CSKH', href: '/tong-quan', iconId: 'cskh' },
-    muc: { ten: 'Khách hàng', href: '/khach-hang', iconId: 'khach' },
+    khu: { id: 'cskh', ten: 'CSKH', href: '/ticket', iconId: 'cskh' },
+    muc: { ten: 'Khách hàng', href: '/khach-hang', iconId: '/khach-hang' },
   })
+  expect(capCua('/serial', KHU)?.muc).toEqual({ ten: 'Kho serial', href: '/serial', iconId: 'danh-muc' })
   expect(capCua('/ticket', KHU)?.muc).toEqual({ ten: 'Ticket', href: '/ticket', iconId: '/ticket' })
   expect(capCua('/sales/khach', KHU)?.khu.ten).toBe('Sales')
   expect(capCua('/khong-co', KHU)).toBeNull()

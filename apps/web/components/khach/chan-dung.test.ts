@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { tinhChanDung, tuoi, type DauVaoCD, type LoiCD, type MayCD, type OCD } from './chan-dung'
+import type { DoNuoc } from '@/lib/nuoc'
 
 const HOM_NAY = '2026-12-03'
 const may = (p: Partial<MayCD> = {}): MayCD => ({
@@ -133,6 +134,22 @@ describe('tinhChanDung', () => {
       ],
     })
     expect(chu(o(ds, 'bao-tri'))).toEqual(['Đã làm 1/3 lượt', 'Kỳ tới 12/12/26 · còn 9 ngày', 'Gói: GN610'])
+  })
+
+  it('7b. Bảo trì: dòng nước = lần đo GẦN NHẤT có số (bỏ lượt không đo, bỏ chỉ số trống)', () => {
+    const nuoc = (x: Partial<DoNuoc>): DoNuoc => ({
+      tds_truoc: null, tds_sau: null, ph_truoc: null, ph_sau: null, do_cung_truoc: null, do_cung_sau: null, clo_truoc: null, clo_sau: null,
+      ket_qua_ghi_chu: null, ...x,
+    })
+    const ds = tinh({
+      baoTri: [
+        { lan: 1, ngay: '2026-03-01', xong: '2026-03-02', boMay: 'WH30A', doNuoc: nuoc({ tds_truoc: 400, tds_sau: 20 }) },
+        { lan: 2, ngay: '2026-06-01', xong: '2026-06-03', boMay: 'WH30A', doNuoc: nuoc({ tds_truoc: 320, tds_sau: 15, ph_sau: 7.2 }) },
+        { lan: 3, ngay: '2026-09-01', xong: '2026-09-02', boMay: 'WH30A', doNuoc: nuoc({}) },
+      ],
+    })
+    expect(chu(o(ds, 'bao-tri')).at(-1)).toBe('Nước đo 03/06/26 · TDS 320 → 15 · pH — → 7,2')
+    expect(chu(o(tinh({ baoTri: [{ lan: 1, ngay: '2026-03-01', xong: '2026-03-02', boMay: null }] }), 'bao-tri'))).toEqual(['Đã làm 1/1 lượt'])
   })
 
   it('8. Liên hệ: người chính + vai trò · Zalo · ghi chú nguyên văn · người khác · đại diện DN', () => {

@@ -114,7 +114,13 @@ export default async function SerialPage({
                 dsTrangThai={dsTT}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
-                nutChinh={quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
+                // Đăng ký BH bỏ khỏi menu CSKH (lát 4, CEO 17/12) → nút ở đây, cạnh Nhập kho (máy là chỗ đăng ký BH bắt đầu).
+                nutChinh={
+                  <>
+                    <Button asChild variant={quyen.kho ? 'outline' : 'default'}><Link href="/dang-ky-bh">Đăng ký BH</Link></Button>
+                    {quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
+                  </>
+                }
                 congCu={<MenuKhoSerial cauHinh={quyen.trangThai} />}
                 thanhDaChon={<ThanhDaChon nhan="serial" />}
               />
