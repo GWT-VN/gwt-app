@@ -651,12 +651,17 @@ for (const [tag, cond, want] of [
   ["forward-ảnh-không-số→im", (() => { const r = parseEntry({ content: "Đây có khoản này c ạ, nếu c chỉnh lại có hóa đơn thì viết ngoài ngoặc", images: [{ url: "x" }], hasDirectImg: false, cfg: CFG_TRANG, date: "2026-07-15" }); return !!(r.skip && r.silent); })(), true],
   // Ảnh ĐÍNH TRỰC TIẾP + caption thuần chữ, không số → vẫn ⚠️ (nộp bill quên số). hasDirectImg:true.
   ["ảnh-trực-tiếp-không-số→⚠️", (() => { const r = parseEntry({ content: "Đây có khoản này c ạ", images: [{ url: "x" }], hasDirectImg: true, cfg: CFG_TRANG, date: "2026-07-15" }); return !!(r.skip && !r.silent); })(), true],
+  // CHỦ KÊNH (chị Trang, cfg.chuKenh) gửi ảnh + chữ không số → hướng dẫn, IM (Dũng chốt 2026-12-17: "nhớ note các khoản vào
+  // sổ nhé" + ảnh bị ⚠️ và nhắc lại mỗi tối). Chủ kênh mà có số nghi là tiền → vẫn ⚠️; người khác → vẫn ⚠️.
+  ["chủ-kênh-ảnh-không-số→im", (() => { const r = parseEntry({ content: "nhớ note các khoản vào sổ nhé", images: [{ url: "x" }], hasDirectImg: true, cfg: { ...CFG_TRANG, chuKenh: "999" }, authorId: "999", date: "2026-12-15" }); return !!(r.skip && r.silent); })(), true],
+  ["chủ-kênh-ảnh-số-trơn→⚠️", (() => { const r = parseEntry({ content: "mua giấy 45000", images: [{ url: "x" }], hasDirectImg: true, cfg: { ...CFG_TRANG, chuKenh: "999" }, authorId: "999", date: "2026-12-15" }); return !!(r.skip && !r.silent); })(), true],
+  ["người-khác-ảnh-không-số→⚠️", (() => { const r = parseEntry({ content: "nhớ note các khoản vào sổ nhé", images: [{ url: "x" }], hasDirectImg: true, cfg: { ...CFG_TRANG, chuKenh: "999" }, authorId: "123", date: "2026-12-15" }); return !!(r.skip && !r.silent); })(), true],
 ]) {
   if (cond === want) pass++;
   else fails.push({ tag, input: tag, want, got: cond });
 }
 
-const total = CASES.length + HD_CASES.length + QUY_CASES.length + ROUTE_CASES.length + REP_CASES.length + DAY_CASES.length + TIENTO_CASES.length + DATE_CASES.length + REPLY_CASES.length + IMLANG_CASES.length + USD_CASES.length + ANH_CASES.length + NENREP_CASES.length + 9;
+const total = CASES.length + HD_CASES.length + QUY_CASES.length + ROUTE_CASES.length + REP_CASES.length + DAY_CASES.length + TIENTO_CASES.length + DATE_CASES.length + REPLY_CASES.length + IMLANG_CASES.length + USD_CASES.length + ANH_CASES.length + NENREP_CASES.length + 12;
 for (const f of fails) console.log(`HỎNG [${f.tag}] "${f.input.slice(0, 56)}"\n     mong=${f.want}  thực=${f.got}`);
 console.log(`\n${pass}/${total} đạt${fails.length ? ` · ${fails.length} HỎNG (${[...new Set(fails.map((f) => f.tag))].join(", ")})` : ""}`);
 process.exit(fails.length ? 1 : 0);

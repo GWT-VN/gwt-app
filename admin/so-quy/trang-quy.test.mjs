@@ -19,6 +19,7 @@ const rt = (cfg, content, de) => { const x = it(cfg, content); return route(x, p
 test('channels.json: Trang tab default "Quỹ chị Trang" + tienmat "Quỹ tiền mặt", cờ quyTienMatTuChu, không splitQuy', () => {
   assert.deepEqual(CH._books.trang.tabs, { default: 'Quỹ chị Trang', tienmat: 'Quỹ tiền mặt' })
   assert.equal(TRANG.quyTienMatTuChu, true); assert.equal(TRANG.splitQuy, undefined)
+  assert.equal(TRANG.chuKenh, '1479777814046834750') // chị Trang: tin của chị không số tiền = hướng dẫn, im
 })
 
 test('cột I: Quỹ chị Trang — MỌI dòng chi "Chưa", thu "—"; Quỹ tiền mặt Trang + Hiền giữ luật cũ (Chi + HĐ Có)', () => {

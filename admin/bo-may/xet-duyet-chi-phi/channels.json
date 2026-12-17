@@ -13,5 +13,5 @@
   },
   "1524362785373552660": { "name": "sổ-thu-chị-hiền", "route": "fund", "book": "hien", "loai": "thu", "splitQuy": true },
   "1524362634768547851": { "name": "sổ-chi-chị-hiền", "route": "fund", "book": "hien", "loai": "chi", "splitQuy": true },
-  "1524362923881791509": { "name": "sổ-chị-trang", "route": "fund", "book": "trang", "loaiTuTienTo": true, "quyTienMatTuChu": true }
+  "1524362923881791509": { "name": "sổ-chị-trang", "route": "fund", "book": "trang", "loaiTuTienTo": true, "quyTienMatTuChu": true, "chuKenh": "1479777814046834750" }
 }
