@@ -33,6 +33,13 @@ export const dvGoc = cn(kv, '@container')
 /** `.b-dau`: hàng, căn giữa, xuống dòng được, cách 12. */
 export const dvDau = cn(kv, 'flex flex-wrap items-center gap-3')
 
+/**
+ * Cụm nút chính (vd "Đăng ký BH" + "Nhập kho"): một khối xuống dòng CÙNG nhau ở khổ hẹp (đo 17/12: 390 thì nút thứ hai rơi
+ * một mình xuống hàng dưới, tách khỏi nút kia); cụm quá rộng (Lịch: chuyển dạng + ⋯ + nút) thì tự xuống dòng bên trong cụm.
+ * Cách 12 = khoảng của `.b-dau` → khổ rộng không đổi.
+ */
+export const dvNutChinh = cn(kv, 'flex min-w-0 flex-wrap items-center gap-3')
+
 /** `.b-h1`: 24/28 600, margin 0 (nguồn gõ 24px — tiêu đề màn dữ liệu). */
 export const dvTieuDe = cn(kv, 'm-0 text-[24px] leading-[28px] font-semibold tracking-normal')
 

@@ -53,6 +53,7 @@ import {
   dvBoCuc,
   dvCongCu,
   dvDau,
+  dvNutChinh,
   dvGoc,
   dvNgan,
   dvTabs,
@@ -231,7 +232,11 @@ export function DataViewToolbar({
             {timKiem}
           </div>
         )}
-        <Khe>{nutChinh}</Khe>
+        {nutChinh && (
+          <div data-slot="data-view-actions" className={dvNutChinh}>
+            <Khe>{nutChinh}</Khe>
+          </div>
+        )}
       </header>
       <div className={dvThanh}>
         <div className={dvTabs}>{tabs}</div>
