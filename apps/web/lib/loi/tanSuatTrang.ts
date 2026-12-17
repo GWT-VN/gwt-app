@@ -10,11 +10,11 @@ export function chuanThang(v: string | undefined | null): string | null {
 
 const thangStr = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`
 
-/** 6 tháng gần nhất (gồm tháng hiện tại) theo giờ Việt Nam (UTC+7). */
-export function khoangMacDinh(now: Date): { tu: string; den: string } {
+/** `n` tháng gần nhất (mặc định 6, gồm tháng hiện tại) theo giờ Việt Nam (UTC+7). */
+export function khoangMacDinh(now: Date, n = 6): { tu: string; den: string } {
   const vn = new Date(now.getTime() + 7 * 3_600_000)
   const y = vn.getUTCFullYear(), m = vn.getUTCMonth() + 1
-  const t = y * 12 + (m - 1) - 5
+  const t = y * 12 + (m - 1) - (n - 1)
   return { tu: thangStr(Math.floor(t / 12), (t % 12) + 1), den: thangStr(y, m) }
 }
 

@@ -7,16 +7,10 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
+  MAU_CHUOI as MAU,
   type ChartConfig,
 } from '@/components/ui/chart'
 import { BienThe, KhoiHang } from '../_khung/tam'
-
-/**
- * Thứ tự 5 màu chuỗi (ramp token DS — DS chưa có `--chart-1..5`). Đã chạy bộ kiểm dataviz (validate_palette.js) trên
- * nền sáng #ffffff và tối #212121: cùng 5 token qua cả hai theme — dải sáng, độ bão hoà, khác biệt mù màu cặp kề ΔE ≥ 15.5,
- * mắt thường ≥ 15.6, tương phản ≥ 3:1. Đổi thứ tự/bậc = chạy lại bộ kiểm (README Chart).
- */
-const MAU = ['var(--blue-400)', 'var(--orange-500)', 'var(--pink-600)', 'var(--purple-400)', 'var(--green-600)'] as const
 
 /** Dữ liệu demo — số giả, không phải doanh số thật (triệu đồng). */
 const THANG = [

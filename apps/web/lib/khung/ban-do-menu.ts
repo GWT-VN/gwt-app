@@ -62,12 +62,13 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
       : [
           // Lát 4 đề xuất menu (CEO 17/12): mỗi đối tượng một mục; Khách cần dọn · Gộp trùng · Soát kênh = tab của Khách hàng.
           // Đăng ký BH = nút ở Kho serial; Map khách · Lên lịch & gói = nút ở Việc › Lịch; Gán lịch KT = panel ở Lịch.
+          // Tổng quan = dashboard toàn cảnh cho vận hành (CEO 17/12), đứng đầu → bấm khu CSKH vào thẳng đây.
+          m('Tổng quan', '/tong-quan'),
           m('Ticket', '/ticket'),
           m('Khách hàng', '/khach-hang'),
           // "Theo dõi" = trang cũ còn tính năng mà chỗ mới chưa có (CEO 17/12 "bổ sung rồi chuyển"): bổ sung xong trang nào thì
           // chuyển hướng trang đó sang Việc / Kho serial và bỏ khỏi nhóm này.
           ...nhom('theo-doi', 'Theo dõi', [
-            m('Tổng quan', '/tong-quan'),
             m('Máy đã lắp', '/'),
             m('Chờ kích hoạt BH', '/bh-cho-kich-hoat'),
             m('Lịch bảo trì', '/bao-tri'),

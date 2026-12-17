@@ -1,7 +1,7 @@
 // Icon khu + icon mục menu cấp 1 — dùng chung cho sidebar (KhungGwt) và đường dẫn đầu trang (DuongVe), để một chỗ thì
 // hai nơi luôn cùng icon. Ở client vì component Phosphor không đi qua ranh giới server (ban-do-menu.ts không icon).
 import {
-  AddressBook, ArrowsClockwise, Binoculars, BookOpen, BugBeetle, CalendarCheck, ChartBar, CheckCircle, CheckSquare,
+  AddressBook, ArrowsClockwise, Binoculars, BookOpen, BugBeetle, CalendarCheck, ChartBar, ChartPieSlice, CheckCircle, CheckSquare,
   ClipboardText, ClockCountdown, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, Headset, House,
   FolderSimple, IdentificationBadge, Kanban, Lifebuoy, ListChecks, Megaphone, Package, PresentationChart, Receipt, Repeat,
   ShoppingBag, ShoppingCart, Stack, Swap, Tag, User, Users, type Icon,
@@ -29,7 +29,7 @@ export const ICON_KHU: Record<IdKhu, Icon> = {
 export const ICON_MUC: Record<string, Icon> = {
   '/work': CheckSquare, '/work/team': Kanban, '/work/tu-sinh': Repeat,
   '/ky-thuat/cua-toi': CalendarCheck,
-  '/ticket': Lifebuoy, '/khach-hang': User, 'theo-doi': Binoculars, 'danh-muc': FolderSimple,
+  '/tong-quan': ChartPieSlice, '/ticket': Lifebuoy, '/khach-hang': User, 'theo-doi': Binoculars, 'danh-muc': FolderSimple,
   '/bao-cao-loi': ChartBar, '/danh-muc-loi': BugBeetle, '/danh-sach-nguoi': AddressBook,
   '/sales': ShoppingBag, '/sales/khach': User, '/sales/ctkm': Tag, '/sales/gia': CurrencyCircleDollar,
   '/kho': Stack, '/kho/nhat-ky': Swap, '/kho/cho-duyet': ClockCountdown, '/kho/bao-cao': ChartBar,

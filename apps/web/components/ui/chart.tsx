@@ -28,6 +28,14 @@ import { cn } from '@/lib/utils'
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '[data-ds="v2"][data-theme="dark"]' } as const
 
+/**
+ * Thứ tự 5 màu chuỗi (ramp token DS — DS chưa có `--chart-1..5`). Đã chạy bộ kiểm dataviz (validate_palette.js) trên
+ * nền sáng #ffffff và tối #212121: cùng 5 token qua cả hai theme — dải sáng, độ bão hoà, khác biệt mù màu cặp kề ΔE ≥ 15.5,
+ * mắt thường ≥ 15.6, tương phản ≥ 3:1. Đổi thứ tự/bậc = chạy lại bộ kiểm (README Chart). Màn gán chuỗi → màu theo THỨ TỰ
+ * cố định (chuỗi X luôn một màu ở mọi biểu đồ).
+ */
+export const MAU_CHUOI = ['var(--blue-400)', 'var(--orange-500)', 'var(--pink-600)', 'var(--purple-400)', 'var(--green-600)'] as const
+
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
 

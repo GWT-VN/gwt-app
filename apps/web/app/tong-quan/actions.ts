@@ -3,6 +3,11 @@
 import { listKhachChoDuyet, listToFix, maintenanceCounts, searchTickets } from '@/app/actions'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { coQuyenHienNut } from '@/lib/nen-tang/kiem-quyen'
+import { danhMucLoi, duLieuTanSuat } from '@/app/ticket/loi-actions'
+import { dataClient } from '@/lib/nen-tang/db'
+import { docHetView } from '@/lib/nen-tang/doc-het'
+import type { LoiDanhMuc } from '@/lib/loi/kieu'
+import type { CaDash, GhiChuXuLy, LuotBaoTri } from '@/lib/tong-quan/dashboard'
 export type SoLieuTongQuan = {
   /** null = người này không có quyền duyệt khách chờ, nên KHÔNG hiện ô đó. */
   bhChoDuyet: number | null
@@ -38,4 +43,42 @@ export async function soLieuTongQuan(): Promise<SoLieuTongQuan> {
     baoTriCanLam: (dem['QUÁ HẠN'] ?? 0) + (dem['sắp đến hạn (≤30 ngày)'] ?? 0),
     canDon: canDon.tong,
   }
+}
+
+export type DuLieuDashboard = {
+  /** null = thiếu quyền `cs.ticket.xem` → ẩn khối lỗi + máy lắp. */
+  loi: { ca: CaDash[]; danhMuc: LoiDanhMuc[]; ghiChu: GhiChuXuLy[]; may: { install_date: string | null }[] } | null
+  /** null = thiếu quyền `cs.bao_tri.xem` → ẩn biểu đồ bảo trì. */
+  baoTri: LuotBaoTri[] | null
+}
+
+/**
+ * Dữ liệu biểu đồ + bảng của dashboard. Khối lỗi đọc ĐÚNG hàm Báo cáo lỗi (`duLieuTanSuat`) và danh mục lỗi ST
+ * (`chiSt` — cùng nguồn mã lỗi với `v_loi_ca`). Hỏi quyền trước rồi mới đọc: các hàm đọc tự gác bằng `doQuyen`,
+ * gọi khi thiếu quyền là bị đá khỏi trang (bẫy đã gặp với `listKhachChoDuyet`).
+ */
+export async function duLieuDashboard(): Promise<DuLieuDashboard> {
+  await requireStaff()
+  const [xemLoi, xemBaoTri] = await Promise.all([
+    coQuyenHienNut('cs.ticket.xem', 'NHANVIEN'),
+    coQuyenHienNut('cs.bao_tri.xem', 'NHANVIEN'),
+  ])
+  const db = dataClient()
+  const [loi, baoTri] = await Promise.all([
+    xemLoi
+      ? Promise.all([
+          duLieuTanSuat(),
+          danhMucLoi(false, true),
+          docHetView(db, 'ticket_lan_loi', ['id'], 'ticket_code, xu_ly, ngay'),
+          docHetView(db, 'installed_base', ['serial'], 'install_date'),
+        ]).then(([ts, danhMuc, ghiChu, may]) => ({
+          ca: ts.ca as CaDash[], danhMuc,
+          ghiChu: ghiChu as GhiChuXuLy[], may: may as { install_date: string | null }[],
+        }))
+      : Promise.resolve(null),
+    xemBaoTri
+      ? docHetView(db, 'v_maintenance_due', ['visit_id'], 'due_date, completed_at, tinh_trang').then((r) => r as LuotBaoTri[])
+      : Promise.resolve(null),
+  ])
+  return { loi, baoTri }
 }

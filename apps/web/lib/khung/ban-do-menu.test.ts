@@ -24,7 +24,7 @@ test('khu theo quyền: không vào CS/Sales/Kho thì không có khu đó; Quả
 test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì bỏ hẳn', () => {
   const cs = (v: DauVaoKhung) => lapKhu(v).find((k) => k.id === 'cskh')!.menu
   // Lát 4 (CEO 17/12): Ticket · Khách hàng · Theo dõi · Danh mục; nút thay mục menu (Đăng ký BH, Map, Lên lịch, Gán lịch KT).
-  expect(cs(dv()).map((x) => x.id)).toEqual(['/ticket', '/khach-hang', 'theo-doi', 'danh-muc'])
+  expect(cs(dv()).map((x) => x.id)).toEqual(['/tong-quan', '/ticket', '/khach-hang', 'theo-doi', 'danh-muc'])
   const tat = hrefs(cs(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so', 'cs.bao_tri.tao_plan'], { suaDs: true })))
   for (const bo of ['/ky-thuat/lich', '/ky-thuat', '/bao-tri/map', '/bao-tri/len-lich', '/dang-ky-bh', '/danh-sach-nguoi']) expect(tat).not.toContain(bo)
   // Danh sách người về Quản trị (chỉ người sửa danh sách) — Quản trị hiện cả khi không có trang quản trị nào khác.
