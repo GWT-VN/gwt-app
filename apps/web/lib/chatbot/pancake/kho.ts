@@ -64,14 +64,19 @@ export function taoKhoPancake(sb: SupabaseClient): KhoPancake {
       const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
       return { lanChayCuoi: iso(d.lan_chay_cuoi), tokenLoiLuc: iso(d.token_loi_luc) };
     },
+    // Update có điều kiện trước (dòng page đã có = 1 lệnh/lượt, 18/12 giảm gọi DB); trúng 0 dòng → có thể là page mới: upsert dòng rồi thử lại.
     async giuKhoa(pageId, now) {
-      const { error: e1 } = await bang("pancake_sync_state").upsert({ page_id: pageId }, { onConflict: "page_id", ignoreDuplicates: true });
-      if (e1) throw loi("giu_khoa");
       const cu = new Date(now.getTime() - KHOA_CHET_MS).toISOString();
-      const { data, error } = await bang("pancake_sync_state").update({ dang_chay_tu: now.toISOString() })
-        .eq("page_id", pageId).or(`dang_chay_tu.is.null,dang_chay_tu.lt.${cu}`).select("page_id");
+      const chiem = async () => {
+        const { data, error } = await bang("pancake_sync_state").update({ dang_chay_tu: now.toISOString() })
+          .eq("page_id", pageId).or(`dang_chay_tu.is.null,dang_chay_tu.lt.${cu}`).select("page_id");
+        if (error) throw loi("giu_khoa");
+        return (data ?? []).length > 0;
+      };
+      if (await chiem()) return true;
+      const { error } = await bang("pancake_sync_state").upsert({ page_id: pageId }, { onConflict: "page_id", ignoreDuplicates: true });
       if (error) throw loi("giu_khoa");
-      return (data ?? []).length > 0;
+      return chiem();
     },
     // ponytail: nhả khoá không kiểm người giữ — một lượt chạy quá 5 phút có thể nhả khoá của lượt chiếm sau; đủ cho 1 job/page, thêm token khoá nếu chạy nhiều máy.
     async nhaKhoa(pageId, p) {
