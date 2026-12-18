@@ -192,7 +192,9 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
 
     // ---- Pha B: soạn + gửi ----
     let luotGui = 0, loiGui = 0;
-    for (const d of await p.kho.dsCho(p.pageId)) {
+    const cho = await p.kho.dsCho(p.pageId); // đọc sau pha A, vòng B không đẻ dòng 'cho' mới → đủ để biết có dòng quá hạn không
+    const hanCho = nowMs - 7 * NGAY;
+    for (const d of cho) {
       if (luotGui >= TOI_DA_GUI || loiGui >= TOI_DA_LOI_GUI) break;
       if (p.ch.chiKhach && !p.ch.chiKhach.has(d.conversationId.split("_")[1] ?? "")) continue; // dòng chờ cũ của khách ngoài đợt thử
       const luc = Date.parse(d.tinKhachLuc);
@@ -380,7 +382,8 @@ export async function chayMotLuot(p: PhuThuocLuot): Promise<KetQua> {
       return hong && hong !== NV_VAO_GIUA ? "loi_gui" : "gui";
     }
 
-    await p.kho.hetHanCho(p.pageId, new Date(nowMs - 7 * NGAY));
+    // Chỉ PATCH khi dsCho có dòng quá 7 ngày (18/12: trước gọi mỗi lượt, ~5.000 PATCH rỗng/ngày).
+    if (cho.some((d) => Date.parse(d.tinKhachLuc) < hanCho)) await p.kho.hetHanCho(p.pageId, new Date(hanCho));
   } catch (e) {
     ghiLoi(e);
   } finally {

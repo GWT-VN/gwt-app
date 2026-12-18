@@ -41,17 +41,29 @@ const hangDb = (conversationId: string) => ({
 const idsLon = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
 
 describe("taoKhoPancake", () => {
-  it("giuKhoa: upsert dòng rồi update có điều kiện khoá cũ/null; có dòng trả về → true", async () => {
-    const a = sbGia({}, { data: [{ page_id: "P1" }] });
+  it("giuKhoa: dòng page đã có → CHỈ một lệnh update có điều kiện khoá cũ/null (18/12: bỏ upsert mỗi lượt, giảm gọi DB)", async () => {
+    const a = sbGia({ data: [{ page_id: "P1" }] });
     const now = new Date("2026-10-14T03:00:00Z");
     expect(await taoKhoPancake(a.sb).giuKhoa("P1", now)).toBe(true);
+    expect(a.nhatKy).toHaveLength(1);
     expect(a.nhatKy[0].bang).toBe("pancake_sync_state");
-    expect(goiCua(a.nhatKy[0], "upsert")[0]).toEqual([{ page_id: "P1" }, { onConflict: "page_id", ignoreDuplicates: true }]);
-    expect(goiCua(a.nhatKy[1], "update")[0]).toEqual([{ dang_chay_tu: now.toISOString() }]);
-    expect(goiCua(a.nhatKy[1], "or")[0]).toEqual([`dang_chay_tu.is.null,dang_chay_tu.lt.${new Date(now.getTime() - 300_000).toISOString()}`]);
-    expect(goiCua(a.nhatKy[1], "eq")).toContainEqual(["page_id", "P1"]);
-    expect(goiCua(a.nhatKy[1], "select")[0]).toEqual(["page_id"]);
-    expect(await taoKhoPancake(sbGia({}, { data: [] }).sb).giuKhoa("P1", now)).toBe(false);
+    expect(goiCua(a.nhatKy[0], "upsert")).toHaveLength(0);
+    expect(goiCua(a.nhatKy[0], "update")[0]).toEqual([{ dang_chay_tu: now.toISOString() }]);
+    expect(goiCua(a.nhatKy[0], "or")[0]).toEqual([`dang_chay_tu.is.null,dang_chay_tu.lt.${new Date(now.getTime() - 300_000).toISOString()}`]);
+    expect(goiCua(a.nhatKy[0], "eq")).toContainEqual(["page_id", "P1"]);
+    expect(goiCua(a.nhatKy[0], "select")[0]).toEqual(["page_id"]);
+  });
+
+  it("giuKhoa: update trúng 0 dòng → upsert dòng (page mới) rồi update lại; vẫn 0 dòng (lượt khác giữ khoá) → false", async () => {
+    const now = new Date("2026-10-14T03:00:00Z");
+    const moi = sbGia({ data: [] }, {}, { data: [{ page_id: "P1" }] });
+    expect(await taoKhoPancake(moi.sb).giuKhoa("P1", now)).toBe(true);
+    expect(moi.nhatKy).toHaveLength(3);
+    expect(goiCua(moi.nhatKy[1], "upsert")[0]).toEqual([{ page_id: "P1" }, { onConflict: "page_id", ignoreDuplicates: true }]);
+    expect(goiCua(moi.nhatKy[2], "update")[0]).toEqual([{ dang_chay_tu: now.toISOString() }]);
+    expect(goiCua(moi.nhatKy[2], "or")[0]).toEqual([`dang_chay_tu.is.null,dang_chay_tu.lt.${new Date(now.getTime() - 300_000).toISOString()}`]);
+    expect(await taoKhoPancake(sbGia({ data: [] }, {}, { data: [] }).sb).giuKhoa("P1", now)).toBe(false);
+    await expect(taoKhoPancake(sbGia({ error: { message: "x" } }).sb).giuKhoa("P1", now)).rejects.toThrow("kho_pancake_giu_khoa");
   });
 
   it("nhaKhoa: luôn nhả dang_chay_tu = null, chỉ ghi thêm trường được truyền", async () => {

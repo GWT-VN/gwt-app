@@ -615,3 +615,28 @@ describe("chayMotLuot", () => {
     expect(so?.doan).toEqual({ gioi: "nam", ten: "Hùng" });
   });
 });
+
+describe("hetHanCho chỉ gọi khi có dòng chờ quá 7 ngày (18/12: bỏ PATCH rỗng mỗi lượt)", () => {
+  const dongCho = (id: string, giay: number, baoLuc: string | null): DongHoiThoai => ({
+    pageId: PAGE, conversationId: id, tenKhach: "Hùng", tinKhach: "cũ", tinKhachLuc: lui(giay), coSdt: false, nhom: "hoi_gia", gap: false,
+    tomTat: "x", maMay: null, phanLoaiLuc: lui(giay), trangThai: "cho", discordThreadId: null, discordBaoLuc: baoLuc, discordDongLuc: null, soCuoc: null,
+  });
+
+  it("không có dòng chờ nào quá 7 ngày → KHÔNG gọi hetHanCho", async () => {
+    const kho = khoGia();
+    const het = vi.spyOn(kho, "hetHanCho");
+    kho.hang.set("c8", dongCho("c8", 6 * 86400, lui(6 * 86400 - 60))); // 6 ngày, đã báo → vòng B bỏ qua, vẫn 'cho'
+    const r = await dung({ kho }).chay();
+    expect(r.viec).toBe("xong");
+    expect(het).not.toHaveBeenCalled();
+  });
+
+  it("có dòng chờ quá 7 ngày (đã báo nên vòng B bỏ qua) → gọi hetHanCho đúng mốc now - 7 ngày", async () => {
+    const kho = khoGia();
+    const het = vi.spyOn(kho, "hetHanCho");
+    kho.hang.set("c9", dongCho("c9", 8 * 86400, lui(8 * 86400 - 60)));
+    await dung({ kho }).chay();
+    expect(het).toHaveBeenCalledTimes(1);
+    expect(het).toHaveBeenCalledWith(PAGE, new Date(NOW.getTime() - 7 * 86_400_000));
+  });
+});
