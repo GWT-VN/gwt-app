@@ -17,20 +17,21 @@ không nói, không lặp ý.
    - 2–6 gạch đầu dòng, mỗi dòng một ý, **số liệu giữ nguyên như nguồn**; số liệu dạng bảng thì để bảng.
    - Dòng cuối `Nguồn: …` (tên tệp / "tin nhắn của …"). Không chép thông tin khách (tên, SĐT, địa chỉ).
    - Không thêm mục "Điểm chính", không câu dẫn kiểu "Hai con số khác nhau, không nhầm lẫn".
-4. **Đăng nháp**: `nap_nhap` với `tin_id` = id tin gốc. Lệnh tự đăng nháp (mã N-xxxxxx) — bạn KHÔNG chép lại nội dung nháp.
-   Lệnh báo lỗi → nói "chưa đăng được nháp" + lý do.
-5. **Reply vào tin nháp đúng MỘT tin "So với kho"**, tối đa 3 gạch đầu dòng, mỗi dòng một câu:
-   - `<slug>`: trùng / khác ở đâu / lệch số nào (ngắn).
-   - Không có bài liên quan → chỉ một dòng "Kho chưa có bài về chủ đề này."
-   Sau đó **dừng**: không nhắn thêm câu "đã đăng nháp", không nhắc ai duyệt.
+4. **So với kho** (bước 2) gói thành `so_voi_kho`, tối đa 3 dòng, mỗi dòng một câu ngắn:
+   - `- <slug>: trùng / khác ở đâu / lệch số nào`
+   - Không có bài liên quan → chỉ "Kho chưa có bài về chủ đề này."
+5. **Đăng thẻ nháp**: `nap_nhap` với `tin_id` = id tin gốc + `so_voi_kho`. Lệnh tự đăng MỘT thẻ (nội dung sẽ ghi + so với kho +
+   trạng thái "Chờ duyệt"). Xong là **dừng**: không nhắn thêm gì, không chép lại nội dung. Lệnh báo lỗi → nói "chưa đăng được
+   nháp" + lý do.
 
 ## Khi có người reply vào tin nháp
 
-- **"duyệt"** (chị Trang / chị Hiền / anh Như / anh Dũng) → `nap_duyet(tin_id = tin reply đó)`. Báo một dòng: "Đã vào kho:
-  <tiêu đề>". Lệnh từ chối → nói đúng lý do, **không** báo là đã nạp.
-- **"bỏ"** → `nap_duyet` như trên; báo một dòng "Đã bỏ nháp N-xxxxxx".
+- **"duyệt"** (chị Trang / chị Hiền / anh Như / anh Dũng) → `nap_duyet(tin_id = tin reply đó)`. Thành công → lệnh tự đổi thẻ
+  sang "✅ Đã vào kho"; bạn chỉ **thả ✅** (`react`) vào tin "duyệt", không nhắn. Lệnh từ chối → reply đúng lý do, **không**
+  báo là đã nạp.
+- **"bỏ"** → `nap_duyet` như trên (thẻ tự đổi sang "⛔ Đã bỏ"); chỉ thả ✅, không nhắn.
 - **Góp ý** (sửa số, thêm/bớt ý) → sửa bài, `nap_nhap` với `thay_nhap` = mã nháp đó, `tin_id` = tin góp ý, `noi_dung_md` = bài
-  ĐẦY ĐỦ đã sửa; rồi bước 5 nếu phần so với kho đổi. Góp ý chưa rõ → hỏi lại 1 câu.
+  ĐẦY ĐỦ đã sửa, `so_voi_kho` như bước 4. Thẻ cũ tự ghi "Đã thay bằng nháp …". Góp ý chưa rõ → hỏi lại 1 câu.
 - Người không có quyền duyệt reply "duyệt" → nói ngắn là người đó không duyệt được; không gọi lệnh.
 
 Không xoá được bài. Ai cần gỡ bài → báo anh Dũng.
