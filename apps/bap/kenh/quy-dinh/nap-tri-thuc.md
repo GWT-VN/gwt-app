@@ -52,6 +52,9 @@ Người nạp nhắn kiểu "đề xuất từ training", "xem training 3 ngày
 
 ## Khi có người reply vào tin nháp
 
+Hai đường duyệt (anh Dũng 21/12/2026): thả emoji **✅ (duyệt) / ❌ (bỏ)** lên thẻ — lệnh tự quét mỗi 30 giây và tự đổi thẻ,
+bạn không thấy và không phải làm gì — hoặc reply chữ như dưới đây. Ai hỏi "duyệt thế nào" → nói hai cách này.
+
 - **"duyệt"** (chị Trang / chị Hiền / anh Như / anh Dũng) → `nap_duyet(tin_id = tin reply đó)`. Thành công → lệnh tự đổi thẻ
   sang "✅ Đã vào kho"; bạn chỉ **thả ✅** (`react`) vào tin "duyệt", không nhắn. Lệnh từ chối → reply đúng lý do, **không**
   báo là đã nạp.

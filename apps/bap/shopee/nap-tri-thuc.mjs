@@ -85,7 +85,7 @@ const MAU = { cho: 0xf1c40f, duyet: 0x2ecc71, bo: 0x95a5a6 }
 export function theNhap(n, trang = { loai: 'cho' }) {
   const [p0] = chiaTin(bangGon(n.noi_dung_md), TRAN_THE)
   const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
-    bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}` }[trang.loai]
+    bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}`, loi: `⚠️ Chưa ghi được: ${trang.ai}` }[trang.loai]
   return {
     author: { name: `📝 Nháp ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
     title: n.tieu_de.slice(0, 256), description: p0,
@@ -98,7 +98,9 @@ export function theNhap(n, trang = { loai: 'cho' }) {
   }
 }
 
-export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat('bap-nap.env', 'BAP_NAP_URL'), cauHinh = cauHinhNap(), now = () => Date.now() }) {
+// henGio: hẹn quét emoji định kỳ (test truyền hàm giữ lại để gọi tay).
+export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat('bap-nap.env', 'BAP_NAP_URL'), cauHinh = cauHinhNap(),
+  now = () => Date.now(), henGio = (fn) => setInterval(fn, 30e3).unref() }) {
   if (!cauHinh.kenh.has(String(kenhId))) return false
   const thuMuc = join(kenhDir, 'nap-nhap')
   const tepNhap = (ma) => join(thuMuc, `${ma}.json`)
@@ -184,6 +186,50 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
     }
   })
 
+  // Ghi / bỏ một nháp — dùng chung cho reply "duyệt"/"bỏ" (nap_duyet) và emoji ✅/❌ (quetCamXuc). Lỗi → ném Error.
+  const dangLam = new Set()
+  const boNhap = async (nhap, ai) => { unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'bo', ai }) }
+  const ghiNhap = async (nhap, ai) => {
+    if (dangLam.has(nhap.ma)) throw new Error('Nháp đang được ghi.')
+    dangLam.add(nhap.ma)
+    try {
+      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${ai} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc ?? kenhId}/${nhap.tin_goc}${nhap.tin_hoi ? ` · câu hỏi https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc}/${nhap.tin_hoi}` : ''}\n\n${nhap.noi_dung_md}`
+      const kq = nhap.ghi_de
+        ? await truyVan('update chatbot.knowledge_docs set title = $2, doc_type = $3, content_md = $4 where slug = $1 returning slug', [nhap.slug, nhap.tieu_de, nhap.loai, nd])
+        : await truyVan("insert into chatbot.knowledge_docs (slug, title, doc_type, content_md, source) values ($1, $2, $3, $4, 'discord_nap') on conflict (slug) do nothing returning slug", [nhap.slug, nhap.tieu_de, nhap.loai, nd])
+      if (!kq.length) throw new Error(nhap.ghi_de ? `Không còn bài ${nhap.slug} để ghi đè.` : `Bài ${nhap.slug} đã có trong kho — cần nháp ghi đè (slug_cu).`)
+      unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'duyet', ai })
+    } finally { dangLam.delete(nhap.ma) }
+  }
+
+  // Duyệt bằng emoji (anh Dũng 21/12/2026): plugin Discord không báo reaction → tiến trình MCP tự quét thẻ của nháp đang chờ.
+  // ❌ của người duyệt → bỏ; ✅ của người duyệt → ghi. Emoji của người khác bị bỏ qua. Lỗi ghi → lưu vào nháp, không thử lại.
+  const quetCamXuc = async () => {
+    let tep = []
+    try { tep = readdirSync(thuMuc).filter((f) => f.endsWith('.json')) } catch { return }
+    for (const f of tep) {
+      const n = docNhap(f.slice(0, -5))
+      if (!n || n.loi_emoji) continue
+      const tin = [].concat(n.tin_nhap)[0]
+      try {
+        const r = await api('GET', `/channels/${kenhId}/messages/${tin}`)
+        if (r.status !== 200) continue
+        for (const [emoji, lam] of [['❌', boNhap], ['✅', ghiNhap]]) {
+          if (!(r.json.reactions ?? []).some((x) => x.emoji?.name === emoji && x.count > 0)) continue
+          const u = await api('GET', `/channels/${kenhId}/messages/${tin}/reactions/${encodeURIComponent(emoji)}?limit=100`)
+          const ai = (u.status === 200 ? u.json : []).map((x) => cauHinh.duyet[String(x.id)]).find(Boolean)
+          if (!ai) continue
+          try { await lam(n, ai) } catch (e) {
+            const loi = String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)
+            writeFileSync(tepNhap(n.ma), JSON.stringify({ ...n, loi_emoji: loi }, null, 2)); await doiThe(n, { loai: 'loi', ai: loi })
+          }
+          break
+        }
+      } catch {}
+    }
+  }
+  henGio(quetCamXuc)
+
   server.registerTool('nap_duyet', {
     description: `Xử lý tin của người duyệt (${tenDuyet}) REPLY vào tin nháp N-xxxxxx: chữ "duyệt" → ghi nháp vào kho; "bỏ" → huỷ nháp. `
       + 'tin_id = id tin reply đó. Reply là góp ý (không phải duyệt/bỏ) → KHÔNG gọi lệnh này, sửa bằng nap_nhap thay_nhap. '
@@ -198,16 +244,11 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       if (!nhap) return chu('Tin này không reply vào tin nháp nào đang chờ (nháp đã duyệt/bỏ/được thay bằng nháp mới?).', true)
       const lenh = khongDau(tin.content).trim().toLowerCase()
       if (/^bo\b/.test(lenh)) {
-        unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'bo', ai: nguoiDuyet })
+        await boNhap(nhap, nguoiDuyet)
         return chu(`Đã bỏ nháp ${nhap.ma} theo ${nguoiDuyet}, thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "bỏ", không nhắn thêm.`)
       }
       if (!/^duyet\b/.test(lenh)) return chu('Tin này không phải "duyệt"/"bỏ" — nếu là góp ý thì sửa bằng nap_nhap với thay_nhap.', true)
-      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc ?? kenhId}/${nhap.tin_goc}${nhap.tin_hoi ? ` · câu hỏi https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc}/${nhap.tin_hoi}` : ''}\n\n${nhap.noi_dung_md}`
-      const kq = nhap.ghi_de
-        ? await truyVan('update chatbot.knowledge_docs set title = $2, doc_type = $3, content_md = $4 where slug = $1 returning slug', [nhap.slug, nhap.tieu_de, nhap.loai, nd])
-        : await truyVan("insert into chatbot.knowledge_docs (slug, title, doc_type, content_md, source) values ($1, $2, $3, $4, 'discord_nap') on conflict (slug) do nothing returning slug", [nhap.slug, nhap.tieu_de, nhap.loai, nd])
-      if (!kq.length) return chu(nhap.ghi_de ? `Không còn bài ${nhap.slug} để ghi đè.` : `Bài ${nhap.slug} đã có trong kho — cần nháp ghi đè (slug_cu).`, true)
-      unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'duyet', ai: nguoiDuyet })
+      await ghiNhap(nhap, nguoiDuyet)
       return chu(`Đã ghi ${nhap.slug} vào kho (${nhap.ghi_de ? 'ghi đè' : 'bài mới'}), duyệt bởi ${nguoiDuyet}; thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "duyệt", không nhắn thêm.`)
     } catch (e) {
       return chu(`Chưa ghi được: ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)}. Đừng báo là đã nạp.`, true)
