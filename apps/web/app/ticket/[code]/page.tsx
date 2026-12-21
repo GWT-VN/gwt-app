@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { getTicket, listCatalogItems, listTicketItems } from '@/app/actions'
+import { getTicket, listCatalogItems, listTicketItems, ticketTypes } from '@/app/actions'
 import { danhMucLoi, dongMayTheoTickets, mayCuaCacKhach, type MayKhach } from '@/app/ticket/loi-actions'
 import { dsTrangThai } from '@/app/ticket/trang-thai-actions'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
@@ -9,6 +9,7 @@ import { canhBaoTuQuery } from '@/lib/loi/canhBao'
 import { docAnToan, kemDongMayAnToan } from '@/lib/loi/anToan'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangTicket } from './trang-ticket'
+import { docThemTicket } from '@/app/ticket/dau-ticket-actions'
 
 /**
  * /ticket/[mã] = TRANG CHI TIẾT ticket (CEO 09/12 "bấm ticket thì vào trang chi tiết của ticket luôn thay vì sideview" — chọn
@@ -27,30 +28,37 @@ export default async function TicketPage({
   const sp = await searchParams
   const ma = decodeURIComponent(code)
   const md = cskhNguon() === 'md'
-  const [t0, quyen, nhanVien, { data: dsLoi }, { data: trangThai }] = await Promise.all([
+  const [t0, quyen, nhanVien, { data: dsLoi }, { data: trangThai }, { data: loaiList }] = await Promise.all([
     getTicket(ma),
     hoiQuyen({ sua: ['cs.ticket.tao_sua', 'NHANVIEN'], chiPhi: ['cs.ticket.chi_phi', 'QUANLY'] }),
     listStaff(),
     docAnToan('danhMucLoi', () => danhMucLoi(), []),
     // CSKH_NGUON=md: option trạng thái kiểu Notion (như /ticket). Đọc lỗi → 3 trạng thái cũ.
     md ? docAnToan('dsTrangThai', () => dsTrangThai().then((ds) => ({ ds })), undefined) : Promise.resolve({ data: undefined }),
+    // Loại ticket sửa tại chỗ (CEO 18/12 "sao ko cho phép chỉnh sửa") — cùng danh sách form Tạo ticket.
+    docAnToan('ticketTypes', ticketTypes, [] as string[]),
   ])
   if (!t0) notFound()
   // Dòng máy (tên lỗi ở tiêu đề, máy ở nhãn) như hàng của bảng /ticket; máy của khách cho ô đổi máy.
   const khachId = t0.customer_id
-  const [[t], { data: mayKhach }, { data: vatTu }] = await Promise.all([
+  const [[t], { data: mayKhach }, { data: vatTu }, { data: them }] = await Promise.all([
     kemDongMayAnToan([t0], dongMayTheoTickets),
     khachId ? docAnToan('mayCuaCacKhach', () => mayCuaCacKhach([khachId]), {}) : Promise.resolve({ data: {} as Record<string, MayKhach[]> }),
     // Tab Vật tư ghi được vật tư / chi phí (khối của trang chi tiết cũ) — chỉ người có quyền chi phí; đọc lỗi → tab như panel.
     quyen.chiPhi
       ? docAnToan('vatTuTicket', () => Promise.all([listTicketItems(ma), listCatalogItems()]).then(([items, catalog]) => ({ items, catalog })), null)
       : Promise.resolve({ data: null }),
+    // Ngày khách báo lần 1 (cột ngay_bao 17/11) — DB chưa có cột → null, dòng vẫn hiện ngày tạo.
+    docAnToan('docThemTicket', () => docThemTicket(ma), null),
   ])
   return (
     <ManV2>
       <TrangTicket
         t={t}
         nhanVien={nhanVien.map((n) => ({ gt: n.id, nhan: n.ten, anMa: true }))}
+        loaiList={loaiList}
+        ngayBao={them?.ngay_bao ?? null}
+        coNgayBao={!!them}
         quyenSua={quyen.sua}
         ttDs={trangThai?.ds}
         dsLoi={dsLoi.map((d) => ({ code: d.code, ten: d.ten, ma_may: d.ma_may, ngung: d.trang_thai === 'ngung', choDuyet: d.trang_thai === 'cho_duyet' }))}

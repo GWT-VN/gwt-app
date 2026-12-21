@@ -22,7 +22,7 @@ import { maMayNgan } from '@/lib/may/ten-ngan'
 import type { Ticket } from '@/app/actions'
 import { ChipTT, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
-import type { DuLieuTicket } from '@/app/ticket/_danh-sach/chung'
+import { mucLoai, type DuLieuTicket } from '@/app/ticket/_danh-sach/chung'
 import { luuTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
@@ -61,7 +61,7 @@ import type { ChanDungThem, LoiCD } from './chan-dung'
 import type { DoNuoc } from '@/lib/nuoc'
 const CHAN_DUNG_RONG: ChanDungThem = { loi: null, sales: null, taoLuc: null }
 import type { ThongTinKhac } from '@/app/khach/[id]/thong-tin-khac-actions'
-import { suaDiaChiKhachAction, suaLienHe } from '@/app/actions'
+import { suaDiaChiKhachAction, suaLienHe, ticketTypes } from '@/app/actions'
 import { datDiaChiMacDinh, datSdtMacDinh, suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
 import { NhanCskh, useLuotBan } from './LoaiKhach'
 import { ChipThuocTinh, HangChipThuocTinh, coChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
@@ -319,6 +319,8 @@ export function HoSoKhach({
   const [hienDsTk, setHienDsTk] = useState(true)
   // Danh sách nhân viên cho ô Phụ trách / Kỹ thuật của panel — nạp một lần khi có quyền sửa (như /ticket: gt = staff.id).
   const [nhanVien, setNhanVien] = useState<{ gt: string; nhan: string; anMa: boolean }[] | null>(null)
+  // Loại ticket cho ô Loại sửa tại chỗ (CEO 18/12) — nạp cùng lúc với nhân viên.
+  const [loaiTk, setLoaiTk] = useState<string[]>([])
   // Thuộc tính panel ticket: trang khách không có bảng ticket → bộ cột riêng của trang (mất khi tải lại).
   // ponytail: chưa đồng bộ với bảng /ticket — cần lưu view (bang_view, thiết kế trường tuỳ biến) mới chung được.
   const cotTk = useCotBang(COT_F)
@@ -327,6 +329,7 @@ export function HoSoKhach({
     void listStaff()
       .then((nv) => setNhanVien(nv.map((x) => ({ gt: x.id, nhan: x.ten, anMa: true }))))
       .catch(() => setNhanVien([]))
+    void ticketTypes().then(setLoaiTk).catch(() => setLoaiTk([]))
   }, [suaTicket, nhanVien])
   // Hồ sơ = nguồn của các tab ticket (CEO 07/12): đưa sẵn cho panel, khỏi đọc lại.
   const hoSo: HoSoNguon = { demo, khach, lienHe, diaChiPhu, thongTinKhac, may, baoTri, ghiChu, ghiChuTicket, tickets }
@@ -334,12 +337,12 @@ export function HoSoKhach({
     return {
       // Panel = ĐÚNG thẻ Xem nhanh ticket của /ticket (CEO 07/12 "hiển thị tab giống phần ở ticket vì 2 cái này vẫn nên liên
       // kết với nhau"): cùng thuộc tính, cùng tab, cùng nguồn. Có quyền sửa ticket → sửa Trạng thái · Phụ trách · Kỹ thuật như
-      // /ticket (CEO 07/12 khoanh "Kỹ thuật — ko add được"), cùng đường lưu `luuTicket`; Loại chỉ đọc (chưa nạp danh mục loại).
+      // /ticket (CEO 07/12 khoanh "Kỹ thuật — ko add được"), cùng đường lưu `luuTicket`; Loại sửa được (CEO 18/12).
       ...theXemNhanhF({
         t,
         rows: tickets,
         nhanVien: nhanVien ?? [],
-        loai: [],
+        loai: mucLoai(loaiTk),
         luu: suaTicket
           ? async (patch) => {
               await luuTicket(t.ticket_code, patch)

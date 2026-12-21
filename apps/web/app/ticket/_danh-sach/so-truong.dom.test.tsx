@@ -42,14 +42,14 @@ const T = {
 const theoId = new Map(SO_TRUONG_F.map((f) => [f.id, f]))
 
 describe('mọi dạng xem sinh từ sổ: cùng id · tên · vai', () => {
-  test('Bảng (COT): Máy (khoá, ghim) · Mã (khoá) · Loại lỗi (chính) — CEO 08/12; cột chính Bảng khai ở `bang.chinh`', () => {
+  test('Bảng (COT): Mã (khoá, ghim) · Máy (khoá) · Loại lỗi (chính) — CEO 18/12; cột chính Bảng khai ở `bang.chinh`', () => {
     for (const c of COT) {
       const f = theoId.get(c.id)!
       expect(c.ten).toBe(f.ten)
       expect(!!c.chinh).toBe(f.bang?.chinh ?? f.vai === 'chinh')
     }
-    expect(COT.slice(0, 3).map((c) => c.id)).toEqual(['may', 'ma', 'loi'])
-    expect(COT.slice(0, 2)).toMatchObject([{ id: 'may', khoa: true }, { id: 'ma', khoa: true }])
+    expect(COT.slice(0, 3).map((c) => c.id)).toEqual(['ma', 'may', 'loi'])
+    expect(COT.slice(0, 2)).toMatchObject([{ id: 'ma', khoa: true }, { id: 'may', khoa: true }])
     expect(COT.filter((c) => c.chinh).map((c) => c.id)).toEqual(['loi'])
   })
   test('ListView (COT_DS): ô gộp lấy tên các trường; dòng tên "MÃ · Tên khách" khai trong sổ', () => {

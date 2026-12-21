@@ -121,9 +121,15 @@ export const SO_TRUONG_F: TruongMan<Ticket>[] = [
   // Bảng (CEO 08/12 "Mã ticket cho ở đầu… cột tên lỗi sau đó đến tên KH", rồi "cho cột mã máy lên trước cột lỗi" — thay
   // 30/11 Khách cột đầu), 08/12 "mã máy lên trước" (như nhãn trên tiêu đề Xem nhanh): Máy (khoá, ghim) · Mã (khoá) · Loại lỗi =
   // cột CHÍNH (tên ticket = tiêu đề Xem nhanh) · Khách.
+  // 18/12 CEO "Cho mã ticket ở đầu, rồi đến mã máy, mã lỗi": Mã (khoá, ghim) · Máy (khoá) · Loại lỗi · Khách.
   // ListView giữ dòng tên "MÃ · Tên khách" (vai chính của sổ = Khách) — NGOẠI LỆ của riêng ticket (CEO 26/11, 30/11).
   // Máy · Loại lỗi = MỘT CẶP của dòng máy đầu (CEO 26/11). Máy = mã NGẮN "CTS20" ở MỌI dạng xem (CEO 30/11 "Tên ngắn");
   // tên đủ + serial (hoặc mọi dòng máy) ở title. Lọc: chọn NHIỀU mã máy có sẵn trong dữ liệu (CEO 27/11).
+  {
+    id: 'ma', ten: 'Mã ticket', icon: Hash, hien: (t) => t.ticket_code,
+    bang: { kieu: 'thuong', khoa: true },
+    loc: { kieu: 'chu', lay: (t) => t.ticket_code },
+  },
   {
     id: 'may', ten: 'Máy', icon: Cube, the: true,
     hien: (t) => khongGach(maMayDong(t)),
@@ -131,11 +137,6 @@ export const SO_TRUONG_F: TruongMan<Ticket>[] = [
     bang: { kieu: 'thuong', khoa: true, rongToiDa: 240 },
     ds: { rong: 'minmax(0,1.2fr)', anKhiHep: true, dienThoai: 'duoi', gop: ['may', 'loi'], noi: ' · ' },
     loc: { kieu: 'chon', lay: (t) => maMayNgan(t) },
-  },
-  {
-    id: 'ma', ten: 'Mã ticket', icon: Hash, hien: (t) => t.ticket_code,
-    bang: { kieu: 'thuong', khoa: true },
-    loc: { kieu: 'chu', lay: (t) => t.ticket_code },
   },
   // Chỉ TÊN lỗi, bỏ tiền tố máy (cột Máy đã có — CEO 30/11); lọc theo MÃ lỗi (DB: v_tickets_loi.loi_codes), `lay` chỉ cho Demo.
   {

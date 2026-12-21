@@ -19,7 +19,8 @@ import { useCotBang } from '@/components/ui/use-cot-bang'
 import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
-import { tenKhach, type DuLieuTicket } from '../_danh-sach/chung'
+import { mucLoai, tenKhach, type DuLieuTicket } from '../_danh-sach/chung'
+import { datNgayBao } from '../dau-ticket-actions'
 import { luuTicket } from '../_danh-sach/luu-ticket'
 import { luuMay } from '../_danh-sach/sua-ticket'
 import { COT_F } from '../_danh-sach/truong-f'
@@ -35,6 +36,9 @@ import { VatTuTicket } from './vat-tu'
 export function TrangTicket({
   t,
   nhanVien,
+  loaiList,
+  ngayBao,
+  coNgayBao,
   quyenSua,
   ttDs,
   dsLoi,
@@ -45,6 +49,11 @@ export function TrangTicket({
 }: {
   t: Ticket
   nhanVien: { gt: string; nhan: string; anMa?: boolean }[]
+  /** Loại ticket có trong dữ liệu (ticketTypes) — ô Loại sửa tại chỗ. */
+  loaiList: string[]
+  /** tickets.ngay_bao; `coNgayBao` false = DB chưa có cột → dòng chỉ đọc (ngày tạo). */
+  ngayBao: string | null
+  coNgayBao: boolean
   quyenSua: boolean
   ttDs?: OptionTT[]
   dsLoi: DuLieuTicket['dsLoi']
@@ -65,7 +74,18 @@ export function TrangTicket({
     t,
     rows: [t],
     nhanVien,
-    loai: [],
+    loai: mucLoai(loaiList),
+    ngayBao: {
+      value: ngayBao,
+      onLuu:
+        quyenSua && coNgayBao
+          ? async (ngay) => {
+              const r = await datNgayBao(ma, ngay)
+              if (!r.ok) throw new Error(r.error)
+              router.refresh()
+            }
+          : null,
+    },
     luu: quyenSua
       ? async (patch) => {
           await luuTicket(ma, patch)

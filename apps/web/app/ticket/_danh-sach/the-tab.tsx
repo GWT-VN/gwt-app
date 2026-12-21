@@ -67,15 +67,16 @@ const Loi = ({ chu }: { chu: string }) => <EmptyState size="sm" tieuDe="Chưa đ
  *   (2 mốc gộp); mốc đầu tạo dòng lần 1 (mang mô tả + ghi chú sang).
  */
 /** `serial` = đang nằm trong thẻ MỘT máy (hồ sơ khách) → lần thêm mới gắn máy đó; không có (Xem nhanh) → server lấy máy lần gần nhất. */
-export function LanLoiThat({ t, serial }: { t: Ticket; serial?: string }) {
+/** `ngayBao` = tickets.ngay_bao (trang chi tiết nạp) — Lần 1 lấy ngày khách báo thay ngày tạo (CEO 18/12 "Lấy theo"). */
+export function LanLoiThat({ t, serial, ngayBao }: { t: Ticket; serial?: string; ngayBao?: string | null }) {
   const ma = t.ticket_code
   const router = useRouter()
   // Khoá kèm `state`: đóng ticket (hộp đóng ghi xử lý + đóng luôn lần còn mở) / mở lại → đọc lại lần lỗi theo DB.
   // docMoc / nguoiMoc tự trả rỗng khi nguồn ST (không gọi MD) — chạy song song để MD không thêm một vòng chờ.
-  const kq = useDoc(`${ma}#${t.state}`, () => Promise.all([docLanLoi(ma), docMoc(ma), nguoiMoc().catch(() => ({ ds: [], toi: null }))]))
+  const kq = useDoc(`${ma}#${t.state}#${ngayBao ?? ''}`, () => Promise.all([docLanLoi(ma), docMoc(ma), nguoiMoc().catch(() => ({ ds: [], toi: null }))]))
   if (!kq) return <DangTai />
   // Ngày lần 1 = ngày tạo ticket theo giờ VN (ticket tạo 0–7h VN không lùi về hôm trước).
-  const ngay1 = ngayVNHomNay(new Date(t.created_at))
+  const ngay1 = ngayBao ?? ngayVNHomNay(new Date(t.created_at))
   const lan1: LanThe = { so: 1, ngay: ngay1, khach: t.description, xuLy: t.last_note, vatTu: [] }
   const [r, m, nguoi] = kq.data ?? []
   if (r?.md && m) {
