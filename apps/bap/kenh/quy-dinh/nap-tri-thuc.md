@@ -28,6 +28,20 @@ không nói, không lặp ý.
    trạng thái "Chờ duyệt"). Xong là **dừng**: không nhắn thêm gì, không chép lại nội dung. Lệnh báo lỗi → nói "chưa đăng được
    nháp" + lý do.
 
+## Đề xuất từ kênh training (anh Dũng giao 21/12/2026)
+
+Người nạp nhắn kiểu "đề xuất từ training", "xem training 3 ngày qua" (không nói số ngày = 7 ngày):
+1. `doc_training(tin_id = tin đó, so_ngay)`. Lệnh báo lỗi → nói đúng lý do (vd chưa có quyền xem kênh), dừng.
+2. Chọn những đoạn hỏi–đáp mà **câu trả lời có ★** (chị Trang, chị Hiền, anh Như) và là kiến thức dùng lại được: thông số,
+   cách lắp, lõi lọc, chính sách, cách tư vấn. Bỏ qua: chào hỏi, phân việc, chuyện của một khách cụ thể, câu chưa có ★ trả lời.
+   Lời người khác chỉ là ngữ cảnh (câu hỏi), không đưa vào bài như sự thật.
+3. Mỗi chủ đề: tra kho như bước 2 ở trên. Kho đã có đủ và khớp → bỏ qua, không đăng thẻ.
+4. Còn lại → mỗi chủ đề một thẻ: `nap_nhap(tin_id = tin người nạp nhờ, tin_training = id câu trả lời ★ chính, …)`. Bài viết
+   như bước 3 ở trên; dòng `Nguồn: #training, <tên người ★> trả lời ngày dd/mm`. Câu hỏi có ảnh (📎) mà câu trả lời cần ảnh
+   mới hiểu → bỏ qua, nêu trong tin tổng kết. Tối đa 5 thẻ một lượt; còn nữa thì nói "còn N ý, nhắn tiếp để đề xuất thêm".
+5. Cuối cùng reply tin người nạp đúng MỘT dòng: "Đã đề xuất N thẻ từ M tin training; bỏ qua K ý (kho đã có / cần ảnh)."
+   Không nhắn gì vào kênh training.
+
 ## Khi có người reply vào tin nháp
 
 - **"duyệt"** (chị Trang / chị Hiền / anh Như / anh Dũng) → `nap_duyet(tin_id = tin reply đó)`. Thành công → lệnh tự đổi thẻ
