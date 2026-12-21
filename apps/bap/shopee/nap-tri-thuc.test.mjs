@@ -22,7 +22,8 @@ const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệ
 
 // tins: id → tin Discord trong KENH. Tin bot đăng (POST) lấy id 900001, 900002…
 // training: danh sách tin kênh training, MỚI → CŨ như Discord trả; trainCode: mã HTTP cho lệnh đọc danh sách.
-async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200 } = {}) {
+// camXuc: id tin → { '✅': [id người], '❌': [...] } — reaction trên tin trong KENH.
+async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200, camXuc = {} } = {}) {
   const sql = [], dang = [], sua = []
   let so = 900000
   const api = async (m, path, body) => {
@@ -37,17 +38,23 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
       const x = training.find((y) => y.id === path.split('/').pop())
       return x ? { status: 200, json: x } : { status: 404, json: {} }
     }
+    const rx = path.match(new RegExp(`^/channels/${KENH}/messages/(\\d+)/reactions/([^?]+)`))
+    if (m === 'GET' && rx) return { status: 200, json: (camXuc[rx[1]]?.[decodeURIComponent(rx[2])] ?? []).map((id) => ({ id })) }
+    const idTin = path.split('/').pop()
+    if (m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && camXuc[idTin])
+      return { status: 200, json: { id: idTin, author: { id: '1', bot: true }, reactions: Object.entries(camXuc[idTin]).map(([name, ds]) => ({ emoji: { name }, count: ds.length })) } }
     const tin = m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && tins[path.split('/').pop()]
     return tin ? { status: 200, json: tin } : { status: 404, json: {} }
   }
   const truyVan = async (q, p) => { sql.push({ q, p }); return kqDb }
   const kenhDir = mkdtempSync(join(tmpdir(), 'nap-'))
   const [a, b] = InMemoryTransport.createLinkedPair()
-  await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z') } }).connect(a)
+  let quet = null
+  await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z'), henGio: (fn) => { quet = fn } } }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   const goi = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
   const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
-  return { c, sql, dang, sua, goi, nhap, tins }
+  return { c, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
 }
 const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
 const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
@@ -255,4 +262,35 @@ test('nap_nhap tin_hoi: câu trả lời không reply thẳng → truyền tin_h
   assert.match(m.dang[0].embeds[0].fields.at(-1).value, /\[Câu hỏi\]\(.*\/800005\) · \[Trả lời\]\(.*\/800006\)/)
   assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800006', tin_hoi: '800099', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
   assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tin_hoi: '800005', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
+})
+
+// ── Duyệt bằng emoji ────────────────────────────────────────────────────────
+test('emoji: ✅ của người duyệt → ghi kho + thẻ xanh; ✅ của người khác bị bỏ qua', async () => {
+  const m = await moi({ tins: tinGoc() })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'Lõi lọc CTS10', noi_dung_md: ND })
+  m.camXuc['900001'] = { '✅': [LA] }
+  await m.quet()
+  assert.equal(m.sql.length, 0); assert.equal(m.nhap().length, 1)
+  m.camXuc['900001'] = { '✅': [LA, HIEN] }
+  await m.quet()
+  assert.equal(m.sql.length, 1); assert.match(m.sql[0].p[3], /duyệt bởi Chị Hiền/)
+  assert.equal(m.nhap().length, 0)
+  assert.match(m.sua.at(-1).embeds[0].footer.text, /^✅ Đã vào kho · duyệt bởi Chị Hiền/)
+  await m.quet() // nháp đã hết → không ghi lần hai
+  assert.equal(m.sql.length, 1)
+})
+
+test('emoji: ❌ của người duyệt → bỏ, không ghi; ghi lỗi → thẻ báo lỗi, không thử lại', async () => {
+  const m = await moi({ tins: tinGoc() })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
+  m.camXuc['900001'] = { '❌': [TRANG], '✅': [HIEN] }
+  await m.quet()
+  assert.equal(m.sql.length, 0); assert.equal(m.nhap().length, 0)
+  assert.match(m.sua.at(-1).embeds[0].footer.text, /^⛔ Đã bỏ · Chị Trang/)
+  const m2 = await moi({ tins: tinGoc(), kqDb: [] })
+  await m2.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
+  m2.camXuc['900001'] = { '✅': [HIEN] }
+  await m2.quet(); await m2.quet()
+  assert.equal(m2.sql.length, 1)
+  assert.match(m2.sua.at(-1).embeds[0].footer.text, /^⚠️ Chưa ghi được: Bài .* đã có trong kho/)
 })
