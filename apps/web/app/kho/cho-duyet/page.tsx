@@ -88,7 +88,7 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
                 qty: <span className="font-semibold">{sl(d.qty)}</span>,
                 purpose: <span className="text-muted-foreground">{d.purpose ?? ''}</span>,
                 goi_y: d.suggest_code
-                  ? <><span className="font-mono">{d.suggest_code}</span><div className="text-xs text-muted-foreground">{d.suggest_name ?? ''}</div></>
+                  ? <><span className="tabular-nums">{d.suggest_code}</span><div className="text-xs text-muted-foreground">{d.suggest_name ?? ''}</div></>
                   : null,
                 keeper: d.keeper ?? '',
                 ghi_luc: <span className="text-muted-foreground">{ngayVN(d.ghi_luc)}</span>,

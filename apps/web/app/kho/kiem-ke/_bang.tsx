@@ -95,7 +95,7 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                 {ketQua.map((x) => (
                   <TableRow key={x.internal_code}>
                     <TableCell className="min-w-36 whitespace-normal">
-                      <div className="font-mono">{x.internal_code}</div>
+                      <div className="tabular-nums">{x.internal_code}</div>
                       <div className="text-muted-foreground">{tenCua(x.internal_code)}</div>
                     </TableCell>
                     <TableCell phai className={cn('font-semibold', x.chenh > 0 ? 'text-(--color-text-success)' : x.chenh < 0 ? 'text-destructive' : 'text-muted-foreground')}>
@@ -146,8 +146,8 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                 const chenh = n !== null && Number.isFinite(n) ? n - (d.ton ?? 0) : null
                 return (
                   <TableRow key={d.ma} chon={v !== ''}>
-                    <TableCell className="font-mono">{d.ma}</TableCell>
-                    <TableCell className="whitespace-normal">{d.ten ?? ''}</TableCell>
+                    <TableCell className="tabular-nums">{d.ma}</TableCell>
+                    <TableCell className="min-w-56 whitespace-normal">{d.ten ?? ''}</TableCell>
                     <TableCell className="text-muted-foreground">{d.don_vi ?? ''}</TableCell>
                     <TableCell phai className={cn(d.ton !== null && d.ton < 0 && 'text-destructive')}>{d.ton === null ? <span className="text-muted-foreground">0 (mới)</span> : so(d.ton)}</TableCell>
                     <TableCell phai>

@@ -40,7 +40,7 @@ export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: s
  */
 export function BangDungSan({
   tieuDe, nhan, bang, tabCoDinh, tabRieng, quyenTabChung, viDuTen, khu,
-  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, rong, ghiChu, sapXep,
+  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, rong, ghiChu, canhBao, sapXep,
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "mã hàng", "dòng sổ"… */
@@ -72,6 +72,8 @@ export function BangDungSan({
   rong?: { tieuDe: string; moTa?: ReactNode; kieu?: 'loc' | 'loi' }
   /** Ghi chú của màn, dưới bảng. */
   ghiChu?: ReactNode
+  /** Cảnh báo của cả màn — ngay DƯỚI thanh công cụ, trên bảng (như `BangLoi`), không đè lên tiêu đề trang. */
+  canhBao?: ReactNode
   /**
    * Thứ tự đang áp (server đã sắp theo `?cot=&chieu=`) → nút ⇅ + menu sắp ở nhãn cột `kieu: 'sap'`. `cot: ''` = thứ tự gốc
    * của nguồn (chưa chọn). Bỏ trống = nguồn không sắp được (RPC phân trang thứ tự cố định) → không có ⇅.
@@ -223,6 +225,7 @@ export function BangDungSan({
             />
           }
         />
+        {canhBao}
         <div ref={khungRef} className="border-none border-current">
           {!laBang ? (
             dong.length > 0 && (

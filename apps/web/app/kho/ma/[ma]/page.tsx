@@ -41,8 +41,8 @@ export default async function KhoTheKhoPage({ params, searchParams }: { params: 
             <O>{d.raw_name}</O>
             <O phai cls={`font-semibold ${mauLoai(d.loai)}`}>{d.loai === 'Xuất' ? '−' : d.loai === 'Nhập' ? '+' : ''}{sl(d.qty)}</O>
             <O phai cls={`font-semibold ${d.so_du < 0 ? 'text-destructive' : ''}`}>{sl(d.so_du)}</O>
-            <O cls="max-w-[220px] text-muted-foreground">{d.purpose ?? ''}</O>
-            <O cls="max-w-[220px] text-xs text-muted-foreground">{d.note ?? ''}</O>
+            <O cls="max-w-[220px] truncate text-muted-foreground"><span title={d.purpose ?? undefined}>{d.purpose ?? ''}</span></O>
+            <O cls="max-w-[220px] truncate text-xs text-muted-foreground"><span title={d.note ?? undefined}>{d.note ?? ''}</span></O>
             <O cls="whitespace-nowrap">{d.keeper ?? ''}</O>
             <O><LinkTin id={d.discord_msg_id} /></O>
           </TableRow>
@@ -71,15 +71,15 @@ function SerialCuaMa({ ds }: { ds: Awaited<ReturnType<typeof serialTheoMa>> }) {
         {ds.map((d) => (
           <TableRow key={d.serial}>
             <O cls="whitespace-nowrap">
-              {d.cho_duyet ? <span className="font-mono">{d.serial}</span>
-                : <Link href={`/may/${encodeURIComponent(d.serial)}`} className="font-mono text-(--color-text-info) hover:underline">{d.serial}</Link>}
+              {d.cho_duyet ? <span className="tabular-nums">{d.serial}</span>
+                : <Link href={`/may/${encodeURIComponent(d.serial)}`} className="tabular-nums hover:underline">{d.serial}</Link>}
             </O>
             <O cls="whitespace-nowrap">{d.cho_duyet
               ? <Badge asChild variant="soft" color="warning"><Link href="/serial?tab=cho">Chờ duyệt</Link></Badge>
               : d.trang_thai_nhan}</O>
             <O cls="whitespace-nowrap">{nhanSuKien(d.su_kien_cuoi)}</O>
             <O cls="whitespace-nowrap">{d.luc_cuoi ? ngayVN(d.luc_cuoi) : ''}</O>
-            <O cls="max-w-[420px] text-xs text-muted-foreground">{d.ghi_chu_cuoi ?? ''}</O>
+            <O cls="max-w-[420px] truncate text-xs text-muted-foreground"><span title={d.ghi_chu_cuoi ?? undefined}>{d.ghi_chu_cuoi ?? ''}</span></O>
           </TableRow>
         ))}
       </Bang>

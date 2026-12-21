@@ -48,6 +48,19 @@ Lỗi nghiệp vụ từ DB (`raise exception` tiếng Việt, vd "Mã X không 
   tài khoản ai@gwt.vn được sửa"). Gác ở `app/kho/_gac.ts` (`chanKho`, `coTheSuaKho`) + `app/kho/actions.ts`, menu ở `components/TopNav*.tsx`
   (mục "Kiểm kê" chỉ hiện khi có `kho.so.sua`). Prod cần dòng `quyen_vai_tro ('admin','kho.so.sua')` khi bật `MA_TRAN_QUYEN`.
 
+## Chạy local
+Kho KHÔNG nằm ở DB local của app (`supabase_db_gwt-platform`, cổng 54322) mà ở DB **Masterdata local** (`supabase_db_GWT-Masterdata`,
+cổng **54342**, dựng bằng `npx supabase start` trong repo GWT-Masterdata — có đủ hàm `wh_*` + vài dòng sổ mẫu từ `supabase/seed.sql`).
+Thêm vào `apps/web/.env.local` (và `.env.local.dev` để `npm run env:local` không xoá):
+
+```
+KHO_DB_URL=postgresql://postgres:postgres@127.0.0.1:54342/postgres?sslmode=disable
+```
+
+`sslmode=disable` bắt buộc — Postgres local không có SSL (`lib/kho/doc.ts` đọc cờ này). Sửa / duyệt / kiểm kê ở local chỉ ghi vào
+Masterdata local. Đổi env → khởi động lại `next dev`. **Đừng** trỏ local vào `kho_app_doc` của production: tài khoản `dev.admin` có
+`kho.so.sua`, bấm thử là ghi thẳng sổ kho thật.
+
 ## Bật lần đầu
 1. ✅ 03/11/2026: áp migration `20261103090112_wh_kho_app_doc.sql` lên GWT-Masterdata (CI db-reset xanh) + ghi ledger.
 2. ✅ 03/11/2026: `kho_app_doc` bật login (mật khẩu đặt bằng bản băm SCRAM; chuỗi kết nối lưu ở Mac mini

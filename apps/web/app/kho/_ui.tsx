@@ -37,14 +37,16 @@ export function KhungKho({ tieuDe, moTa, phai, children, kho = 'NX' }: { tieuDe:
   return (
     <ManV2>
       <CauHinhBangDs>
-        <TrangDuLieu className="max-w-[1200px] space-y-4">
+        <TrangDuLieu className="space-y-4">
+          {/* Rộng bằng màn danh sách kho (không chặn 1200). Nút phụ ở hàng riêng: đầu trang chi tiết chỉ chứa 1 nút, nhiều nút sẽ ép
+              tiêu đề ở khổ 900. */}
           <PageHeader tieuDe={tieuDe} meta={[tenKho(kho), ...(moTa ? [moTa] : [])]} hanhDong={nutSheet} />
           <div className="flex flex-wrap items-center gap-2">
             <TuLamMoi />
             {phai}
           </div>
-          <Alert color="info"><AlertDescription><GhiChuBot /></AlertDescription></Alert>
           {children}
+          <Alert color="info"><AlertDescription><GhiChuBot /></AlertDescription></Alert>
         </TrangDuLieu>
       </CauHinhBangDs>
     </ManV2>
@@ -129,7 +131,7 @@ export function TheSo({ nhan, so, phu, mau = '' }: { nhan: string; so: number | 
 
 export function LinkMa({ ma, kho = 'NX' }: { ma: string | null; kho?: string }) {
   if (!ma) return null
-  return <Link href={`/kho/ma/${encodeURIComponent(ma)}${kho !== 'NX' ? `?kho=${kho}` : ''}`} className="font-mono text-(--color-text-info) hover:underline">{ma}</Link>
+  return <Link href={`/kho/ma/${encodeURIComponent(ma)}${kho !== 'NX' ? `?kho=${kho}` : ''}`} className="tabular-nums hover:underline">{ma}</Link>
 }
 
 export function LinkTin({ id }: { id: string | null }) {

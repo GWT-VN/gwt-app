@@ -69,8 +69,6 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
 
   return (
     <KhungBangKho>
-      {/* Cảnh báo số liệu chưa chốt đầu kỳ: banner của cả trang (đặt trên đầu bảng để không chìm dưới vài trăm dòng). */}
-      {tt?.canhBao && <Alert color="danger" className="mb-4"><AlertDescription>{tt.canhBao}</AlertDescription></Alert>}
       <Suspense>
         <BangDungSan
           tieuDe="Tồn kho"
@@ -88,6 +86,8 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
           dienThoai={{ tren: 'ten', duoi: 'ma', duoiPhai: 'ton' }}
           tong={loc.length}
           nutChinh={<NutDauKho kho={k} />}
+          // Số liệu chưa chốt đầu kỳ: cảnh báo cả màn, dưới thanh công cụ (không đè lên tiêu đề, không chìm dưới bảng).
+          canhBao={tt?.canhBao && <Alert color="danger" className="mb-3"><AlertDescription>{tt.canhBao}</AlertDescription></Alert>}
           dong={loc.map((d) => ({
             khoa: d.internal_code,
             href: `/kho/ma/${encodeURIComponent(d.internal_code)}${k !== 'NX' ? `?kho=${k}` : ''}`,

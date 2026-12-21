@@ -141,8 +141,11 @@ export async function layPoolKho(): Promise<Pool> {
     // KHO_DB_CA (PEM chứng chỉ gốc Supabase, tải ở Database Settings › SSL) có thì XÁC MINH máy chủ; chưa có thì vẫn
     // mã hoá đường truyền nhưng không xác minh — đặt KHO_DB_CA trên Vercel để chặn giả mạo máy chủ.
     const ca = process.env.KHO_DB_CA?.replace(/\\n/g, '\n').trim()
+    // `sslmode=disable` trong URL = Postgres local không có SSL (DB Masterdata local cổng 54342, docs/kho/README.md › Chạy local).
+    const khongSsl = /[?&]sslmode=disable(&|$)/.test(url)
     pool = new P({ connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''), max: 2, idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 8_000, statement_timeout: 15_000, ssl: ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false } })
+      connectionTimeoutMillis: 8_000, statement_timeout: 15_000,
+      ssl: khongSsl ? false : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false } })
   }
   return pool
 }
