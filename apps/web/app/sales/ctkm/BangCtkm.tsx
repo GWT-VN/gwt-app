@@ -6,28 +6,14 @@ import type { TabView } from '@/app/actions'
 import type { SapXep } from '@/bang'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import type { TruongLoc } from '@/components/ui/bo-loc-truong'
+import { BangDanhSachF, type CotF, type TruongF } from '@/components/BangDanhSachF'
 import type { CotDanhSach } from '@/components/ui/list-view'
-import type { CotBang } from '@/components/ui/use-cot-bang'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
-import { BangF } from '../_bang-f'
 import { nhanKieuGiam, nhanNhomKhach } from '../_ctkm'
 import { fmtVnd } from '../_ui'
 import { NHAN_TT_CTKM, TAB_CTKM } from '../truong-sales'
 import type { CtkmRow } from './actions'
 import { CtkmActions } from './CtkmActions'
-
-const COT: CotBang[] = [
-  { id: 'ten', ten: 'Chương trình', kieu: 'sap', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 320, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
-  { id: 'ma', ten: 'Mã', kieu: 'thuong' },
-  { id: 'ngay', ten: 'Thời gian', kieu: 'sap', ngay: true, nghia: { tang: 'Bắt đầu sớm trước', giam: 'Bắt đầu muộn trước' } },
-  { id: 'tt', ten: 'Trạng thái', kieu: 'thuong' },
-  { id: 'giam', ten: 'Giảm giá', kieu: 'thuong', rongToiDa: 260 },
-  { id: 'sp', ten: 'Áp dụng', kieu: 'thuong', rongToiDa: 260 },
-  { id: 'kenh', ten: 'Kênh', kieu: 'thuong', rongToiDa: 360 },
-  { id: 'qua', ten: 'Quà kèm', kieu: 'thuong' },
-  { id: 'tac', ten: 'Thao tác', kieu: 'thuong', batBuoc: true },
-]
 
 const MAU_TT = { ban_hanh: 'success', nhap: 'warning', ket_thuc: 'secondary' } as const
 const MO_TA_TT: Record<string, string> = { nhap: 'Nháp — chưa áp cho đơn nào' }
@@ -60,7 +46,7 @@ function Kenh({ c }: { c: CtkmRow }) {
   )
 }
 
-/** Danh sách chương trình khuyến mãi — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
+/** Danh sách chương trình khuyến mãi — khung bảng chung (khuôn Ticket F, docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangCtkm(p: {
   rows: CtkmRow[]
   tong: number
@@ -69,10 +55,10 @@ export function BangCtkm(p: {
   sapXep: SapXep
   tabRieng: TabView[]
   quyenTabChung: boolean
-  truong: TruongLoc[]
+  truong: TruongF[]
   quyen: { soan: boolean; duyet: boolean }
   ghiChu?: ReactNode
-  chanTrang?: ReactNode
+  ghiChuLoc?: ReactNode
 }) {
   const { quyen } = p
   const ten = (c: CtkmRow) =>
@@ -88,39 +74,54 @@ export function BangCtkm(p: {
     { id: 'tac', ten: '', rong: '40px', dienThoai: 'duoiPhai', o: (c) => <CtkmActions id={c.id} ten={c.ten} trangThai={c.trang_thai} quyen={quyen} /> },
   ]
 
+  const cot: CotF<CtkmRow>[] = [
+    {
+      id: 'ten', ten: 'Chương trình', kieu: 'sap', khoa: true, chinh: true, toiThieu: 160, rongToiDa: 320, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' },
+      o: ten, title: (c) => c.ten,
+    },
+    { id: 'ma', ten: 'Mã', kieu: 'thuong', o: (c) => <span className="tabular-nums">{c.ma}</span> },
+    { id: 'ngay', ten: 'Thời gian', kieu: 'sap', ngay: true, nghia: { tang: 'Bắt đầu sớm trước', giam: 'Bắt đầu muộn trước' }, o: (c, k) => thoiGian(c, k) },
+    { id: 'tt', ten: 'Trạng thái', kieu: 'thuong', o: (c) => <TrangThai c={c} choDuyet={!quyen.duyet} /> },
+    {
+      id: 'giam', ten: 'Giảm giá', kieu: 'thuong', rongToiDa: 260,
+      o: (c) => (
+        <>
+          {nhanKieuGiam(c.kieu_giam, c.muc_chung)}
+          {c.kieu_giam === 'PCT' && c.giam_toi_da != null && <span className="text-muted-foreground"> (tối đa {fmtVnd(c.giam_toi_da)})</span>}
+        </>
+      ),
+    },
+    { id: 'sp', ten: 'Áp dụng', kieu: 'thuong', rongToiDa: 260, o: (c) => `${nhanNhomKhach(c.nhom_khach)} · ${c.so_sp === 0 ? 'mọi sản phẩm' : `${c.so_sp} sản phẩm`}` },
+    { id: 'kenh', ten: 'Kênh', kieu: 'thuong', rongToiDa: 360, o: (c) => <Kenh c={c} />, title: (c) => c.kenh_nhan.join(', ') || undefined },
+    { id: 'qua', ten: 'Quà kèm', kieu: 'thuong', o: (c) => (c.so_qua === 0 ? 'không có' : `${c.so_qua} món`) },
+    { id: 'tac', ten: 'Thao tác', kieu: 'thuong', batBuoc: true, o: (c) => <CtkmActions id={c.id} ten={c.ten} trangThai={c.trang_thai} quyen={quyen} /> },
+  ]
+
   return (
-    <BangF<CtkmRow>
-      {...p}
+    <BangDanhSachF<CtkmRow>
       tieuDe="Chương trình khuyến mãi"
       nhan="chương trình"
       timKiem={{ placeholder: 'Tên hoặc mã chương trình…', nhan: 'Tìm chương trình' }}
-      nutChinh={quyen.soan && <Button asChild><Link href="/sales/ctkm/moi">Tạo chương trình</Link></Button>}
-      bang="sales_ctkm_tab"
-      coDinh={TAB_CTKM}
-      viDuTen="VD: Khuyến mãi tháng 12"
-      cot={COT}
-      o={(c, id, ngay) =>
-        id === 'ten' ? ten(c)
-        : id === 'ma' ? <span className="font-mono text-muted-foreground">{c.ma}</span>
-        : id === 'ngay' ? thoiGian(c, ngay(id))
-        : id === 'tt' ? <TrangThai c={c} choDuyet={!quyen.duyet} />
-        : id === 'giam' ? (
-          <>
-            {nhanKieuGiam(c.kieu_giam, c.muc_chung)}
-            {c.kieu_giam === 'PCT' && c.giam_toi_da != null && <span className="text-muted-foreground"> (tối đa {fmtVnd(c.giam_toi_da)})</span>}
-          </>
-        )
-        : id === 'sp' ? `${nhanNhomKhach(c.nhom_khach)} · ${c.so_sp === 0 ? 'mọi sản phẩm' : `${c.so_sp} sản phẩm`}`
-        : id === 'kenh' ? <Kenh c={c} />
-        : id === 'qua' ? (c.so_qua === 0 ? 'không có' : `${c.so_qua} món`)
-        : <CtkmActions id={c.id} ten={c.ten} trangThai={c.trang_thai} quyen={quyen} />
-      }
-      tieuDeO={(c, id) => (id === 'ten' ? c.ten : id === 'kenh' ? c.kenh_nhan.join(', ') || undefined : undefined)}
-      cotDs={cotDs}
+      rows={p.rows}
+      tong={p.tong}
+      trang={p.trang}
+      soTrang={p.soTrang}
+      sapXep={p.sapXep}
       khoa={(c) => c.id}
-      ma={(c) => c.ma}
-      hrefMo={quyen.soan ? (c) => `/sales/ctkm/${c.id}` : undefined}
-      rong={{ loc: 'Không có chương trình nào khớp', that: { tieuDe: 'Chưa có chương trình nào', moTa: 'Chương trình khuyến mãi theo kênh sẽ hiện ở đây.' } }}
+      moTa={(c) => c.ten}
+      cot={cot}
+      cotDs={cotDs}
+      hrefDong={quyen.soan ? (c) => `/sales/ctkm/${c.id}` : undefined}
+      maDong={(c) => c.ma}
+      tenMa="mã chương trình"
+      tab={{ bang: 'sales_ctkm_tab', coDinh: TAB_CTKM, rieng: p.tabRieng, quyenChung: p.quyenTabChung, khu: 'Sales', viDuTen: 'VD: Khuyến mãi tháng 12' }}
+      truong={p.truong}
+      nutChinh={quyen.soan && <Button asChild><Link href="/sales/ctkm/moi">Tạo chương trình</Link></Button>}
+      ghiChu={p.ghiChu}
+      ghiChuLoc={p.ghiChuLoc}
+      xemNhanh={{ boQua: ['ma'] }}
+      rong={{ tieuDe: 'Chưa có chương trình nào', moTa: 'Chương trình khuyến mãi theo kênh sẽ hiện ở đây.' }}
+      rongLoc={{ tieuDe: 'Không có chương trình nào khớp', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
     />
   )
 }

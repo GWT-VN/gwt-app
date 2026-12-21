@@ -38,13 +38,15 @@ export type CotF<T> = CotBang & {
   o: (r: T, kieuNgay: KieuNgay) => ReactNode
   title?: (r: T) => string | null | undefined
 }
-/** Trường Lọc ▸ (bang/locTruong): `cot` dùng phía server, client chỉ cần id/ten/kieu. */
-export type TruongF = { id: string; ten: string; kieu: KieuTruong }
+/** Trường Lọc ▸ (bang/locTruong): `cot` dùng phía server, client cần id/ten/kieu (+ giá trị nếu màn đã gắn sẵn). */
+export type TruongF = { id: string; ten: string; kieu: KieuTruong } & Partial<Pick<TruongLoc, 'tuyChon' | 'nhom'>>
+/** Cờ lọc bật/tắt (`?<id>=1`, tab cố định đặt) — tab đang chọn đã nói (khuôn F: không chip); vẫn vào tóm tắt khi lưu tab. */
+export type CoLoc = { id: string; nhan: string; giaTri: string }
 
 export function BangDanhSachF<T>({
   tieuDe, nhan, timKiem, rows, khoa, moTa, cot, cotDs, hrefDong, tenMo = 'Mở chi tiết', maDong, tenMa = 'mã', tong, trang = 1,
   soTrang = 1, sapXep, choChon = false, tab, truong = [], locCot = {}, tuyChonLoc = {}, nutChinh, congCu, thanhDaChon, rong,
-  rongLoc, ghiChuLoc, lopDong, sauDong, xemNhanh = {}, menuThem,
+  rongLoc, ghiChuLoc, lopDong, sauDong, xemNhanh = {}, menuThem, co = [], ghiChu,
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "serial", "khách"… (bộ đếm, ô chọn, xác nhận xoá tab). */
@@ -101,6 +103,9 @@ export function BangDanhSachF<T>({
   xemNhanh?: { boQua?: string[]; tab?: (r: T) => { macDinh: string; ds: TabXemNhanh[] } | undefined } | false
   /** Thao tác GHI của màn ở cuối menu chuột phải (vd Duyệt · Từ chối · Xoá) — `ContextMenuItem`; null = dòng không có. */
   menuThem?: (r: T) => ReactNode
+  co?: CoLoc[]
+  /** Ghi chú đi kèm bộ lọc đang áp, NGAY TRÊN bảng (vd lọc sản phẩm thì cột Tổng chỉ cộng dòng khớp). */
+  ghiChu?: ReactNode
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -115,7 +120,7 @@ export function BangDanhSachF<T>({
 
   const q = params.get('q')
   const dk = docTatCa(params, truong)
-  const truongLoc: TruongLoc[] = truong.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: tuyChonLoc[x.id] ?? [] }))
+  const truongLoc: TruongLoc[] = truong.map((x) => ({ ...x, tuyChon: tuyChonLoc[x.id] ?? x.tuyChon ?? [] }))
   const tenGiaTri = (id: string) => (g: string) => tuyChonLoc[id]?.find((x) => x.giaTri === g)?.nhan ?? g
   const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
   const truongCua = (cotId: string) => locCot[cotId] ?? cotId
@@ -129,6 +134,7 @@ export function BangDanhSachF<T>({
     viDuTen: tab.viDuTen,
     dieuKien: [
       ...(q ? [{ nhan: 'Tìm', giaTri: q }] : []),
+      ...co.filter((x) => params.get(x.id) === '1').map(({ nhan: n, giaTri }) => ({ nhan: n, giaTri })),
       ...dk.map((d) => {
         const x = truongLoc.find((y) => y.id === d.truong)!
         const n = nhanChip(d, x.ten, tenGiaTri(d.truong))
@@ -262,6 +268,7 @@ export function BangDanhSachF<T>({
             />
           }
         />
+        <Khe>{ghiChu}</Khe>
         <div ref={khungRef} className="border-none border-current">
           {hep ? (
             rows.length > 0 && (

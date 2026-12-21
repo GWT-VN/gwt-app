@@ -26,6 +26,14 @@ function taiCsvUtf16(text: string, ten: string) {
   URL.revokeObjectURL(url)
 }
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const oCsv = (v: unknown) => {
+  const s = v == null ? '' : String(v)
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+/** Tải bảng đã có sẵn ở client (hàng đầu = tiêu đề) thành CSV Excel đọc được — cho thao tác hàng loạt "Xuất" các dòng đã chọn. */
+export function taiBangCsv(hang: readonly (readonly unknown[])[], tenFile: string) {
+  taiCsvUtf16(hang.map((h) => h.map(oCsv).join(',')).join('\r\n'), `${tenFile}_${HOM_NAY()}.csv`)
+}
 
 /**
  * Nút "Xuất Excel" DÙNG CHUNG cho mọi bảng: bấm mở dropdown chọn trường (cuộn được

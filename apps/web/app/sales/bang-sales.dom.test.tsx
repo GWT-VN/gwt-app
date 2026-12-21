@@ -23,6 +23,10 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/app/actions', () => ({ luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn() }))
 vi.mock('./ctkm/actions', () => ({ banHanh: vi.fn(), ketThucSom: vi.fn(), nhanBan: vi.fn(), xoaNhap: vi.fn() }))
+const hl = vi.hoisted(() => ({ xoaDon: vi.fn(async () => ({ ok: true })), taiBangCsv: vi.fn(), xong: vi.fn(), loi: vi.fn() }))
+vi.mock('./actions', () => ({ xoaDon: hl.xoaDon }))
+vi.mock('@/components/NutXuat', () => ({ taiBangCsv: hl.taiBangCsv }))
+vi.mock('@/components/ui/sonner', async (goc) => ({ ...(await goc<object>()), thongBao: { xong: hl.xong, loi: hl.loi } }))
 
 beforeEach(() => {
   nav.push.mockReset()
@@ -118,6 +122,36 @@ test('Đơn hàng: không có đơn khi đang lọc → trạng thái rỗng ki�
   nav.query = 'q=khong-co'
   khung(<BangDon {...chung} tong={0} rows={[]} sapXep={{ cot: 'ngay', tang: false, macDinh: true }} truong={[]} />)
   expect(screen.getByRole('heading', { name: 'Không có đơn nào khớp' })).toBeTruthy()
+})
+
+test('Đơn hàng: tick dòng → thanh hàng loạt Xuất Excel (cả 2 đơn) + Xoá đơn app (bỏ qua đơn Sheet)', async () => {
+  nav.path = '/sales'
+  nav.query = ''
+  const user = userEvent.setup()
+  const donSheet = { ...don, order_code: 'ORD-2', customer_name: 'Khách B', is_app: false }
+  render(
+    <DsRoot>
+      <CauHinhBangDs>
+        <KhungChon khoaTrang={['ORD-1', 'ORD-2']} tong={2} bat thamSo={{}}>
+          <BangDon {...chung} tong={2} rows={[don, donSheet]} sapXep={{ cot: 'ngay', tang: false, macDinh: true }} truong={[]} />
+        </KhungChon>
+      </CauHinhBangDs>
+    </DsRoot>,
+  )
+  await user.click(screen.getByRole('checkbox', { name: 'Chọn đơn ORD-1' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Chọn đơn ORD-2' }))
+  await user.click(screen.getByRole('button', { name: 'Xuất Excel' }))
+  const [hang, ten] = hl.taiBangCsv.mock.calls[0]
+  expect(ten).toBe('don_hang')
+  expect(hang.map((h: unknown[]) => h[0])).toEqual(['Mã đơn', 'ORD-1', 'ORD-2'])
+
+  await user.click(screen.getByRole('button', { name: 'Xoá đơn app' }))
+  expect(await screen.findByRole('heading', { name: 'Xoá 1 đơn tạo trên app?' })).toBeTruthy()
+  expect(screen.getByText(/1 đơn từ Google Sheet được bỏ qua/)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Xoá đơn' }))
+  expect(hl.xoaDon).toHaveBeenCalledTimes(1)
+  expect(hl.xoaDon).toHaveBeenCalledWith('ORD-1')
+  expect(hl.xong).toHaveBeenCalledWith('Đã xoá 1 đơn.')
 })
 
 test('Khách Sales: tab "Trùng SĐT" (không số — khuôn F), bấm → lọc trùng + xếp theo SĐT', async () => {

@@ -78,18 +78,16 @@ export default async function CtkmPage({ searchParams }: { searchParams: Promise
                     </Alert>
                   )
                 }
-                chanTrang={
-                  <div className="space-y-1 text-xs text-muted-foreground">
-                    <p>
-                      Khuyến mãi cho <b>khách lẻ</b> theo kênh. Khách đã gán bậc đại lý hưởng giá theo bậc, không ăn chương trình ở đây.
-                    </p>
+                ghiChuLoc={
+                  <>
+                    Khuyến mãi cho <b>khách lẻ</b> theo kênh. Khách đã gán bậc đại lý hưởng giá theo bậc, không ăn chương trình ở đây.
                     {!quyen.duyet && (
-                      <p>
-                        Bạn soạn và sửa được chương trình, nhưng <b>ban hành</b> phải do người có quyền duyệt. Soạn xong bấm{' '}
+                      <>
+                        {' '}Bạn soạn và sửa được chương trình, nhưng <b>ban hành</b> phải do người có quyền duyệt. Soạn xong bấm{' '}
                         <b>Lưu nháp</b> rồi báo để duyệt.
-                      </p>
+                      </>
                     )}
-                  </div>
+                  </>
                 }
               />
             </Suspense>

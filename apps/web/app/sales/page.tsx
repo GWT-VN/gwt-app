@@ -77,7 +77,13 @@ export default async function SalesDonPage({ searchParams }: { searchParams: Pro
     <ManV2>
       <TrangDuLieu>
         <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
-          <KhungChon khoaTrang={rows.map((r) => r.order_code)} tong={tong} bat={false} thamSo={{}}>
+          {/* Ô chọn + thanh hàng loạt (CEO 21/12, như Ticket). Đổi bộ lọc/tab/sắp → bỏ chọn; sang trang khác thì giữ. */}
+          <KhungChon
+            khoaTrang={rows.map((r) => r.order_code)}
+            tong={tong}
+            bat
+            thamSo={{ view: sp.view, q: sp.q, nhom, cot: sp.cot, chieu: sp.chieu, ...Object.fromEntries(TRUONG_DON.map((x) => [x.id, sp[x.id]])) }}
+          >
             {/* Bảng đọc useSearchParams -> BẮT BUỘC bọc Suspense, thiếu là `next build` fail. */}
             <Suspense>
               <BangDon
