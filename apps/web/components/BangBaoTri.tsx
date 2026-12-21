@@ -90,8 +90,10 @@ const O: Record<string, (r: MaintenanceDue, kieuNgay: KieuNgay) => { o: ReactNod
   // Dòng "chưa khớp khách" = lịch từ Asana chưa gắn được vào hồ sơ khách (tên công trình ở cột Công trình).
   customer_name: (r) => ({
     o: (
-      <span className="inline-flex min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{r.customer_name}</span>
+      // `flex` (không inline-flex): nằm trong nút block → hết khe đường chân chữ, badge đúng tâm dòng. Tên rỗng thì không
+      // vẽ ô tên — khỏi khe gap-2 đẩy badge lệch 8px khỏi mép chữ tiêu đề.
+      <span className="flex min-w-0 items-center gap-2">
+        {r.customer_name && <span className="truncate font-medium">{r.customer_name}</span>}
         {r.chua_khop_khach && <Badge variant="soft" color="warning">Chưa khớp khách</Badge>}
       </span>
     ),

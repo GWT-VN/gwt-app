@@ -1202,8 +1202,10 @@ function OSuaBat({ congTac, ma, truong, value, onLuu, disabled }: PropsBat & { c
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma}: ${truong} → ${congTac ? (v ? 'bật' : 'tắt') : v ? 'có' : 'không'}`)
   const O = congTac ? Switch : Checkbox
   return (
-    <NeoO>
-      <O aria-label={`Sửa ${truong} ${ma}`} checked={gt} disabled={disabled} onCheckedChange={(v) => luu(v === true)} />
+    // Đứng MỘT MÌNH trong ô (không nhãn chữ bên cạnh) → bỏ `top-px` canh-theo-chữ của Checkbox, neo canh giữa dòng: tâm ô tick
+    // = tâm dòng (trước lệch xuống 1,5px ở bảng Nhân viên).
+    <NeoO className="align-middle">
+      <O aria-label={`Sửa ${truong} ${ma}`} checked={gt} disabled={disabled} onCheckedChange={(v) => luu(v === true)} className="top-0" />
     </NeoO>
   )
 }

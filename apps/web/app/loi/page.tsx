@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
-import { coreForecast, khoaTatCaLoi, listTabView } from '@/app/actions'
-import { KhungChon, ThanhDaChon } from '@/bang'
+import { coreForecast, listTabView } from '@/app/actions'
+import { KhungChon } from '@/bang'
 import { docTatCa } from '@/bang/locTruong'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ExportLoiButton } from '@/components/ExportLoiButton'
@@ -26,7 +26,6 @@ export default async function LoiPage({
   const [{ rows, tong, soTrang, sapXep }, quyen, tabRieng] = await Promise.all([
     coreForecast(tt, q, { trang, cot, chieu, han }),
     hoiQuyen({
-      hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
       viewChung: ['he_thong.view_chung', 'QUANLY'],
       xuat: ['cs.bao_cao.xuat', 'QUANLY'],
     }),
@@ -43,9 +42,8 @@ export default async function LoiPage({
           <KhungChon
             khoaTrang={rows.map((r) => `${r.serial}-${r.filter_code}`)}
             tong={tong}
-            bat={quyen.hangLoat}
+            bat={false}
             thamSo={{ q, tt, han, cot, chieu }}
-            layTatCaKhoa={khoaTatCaLoi}
           >
             <Suspense>
               <BangLoi
@@ -54,7 +52,7 @@ export default async function LoiPage({
                 trang={trang}
                 soTrang={soTrang}
                 sapXep={sapXep}
-                choChon={quyen.hangLoat}
+                choChon={false}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 canhBao={
@@ -70,7 +68,6 @@ export default async function LoiPage({
                   )
                 }
                 xuatExcel={quyen.xuat && <ExportLoiButton tt={tt} q={q} {...khoangXuat(han)} />}
-                thanhDaChon={<ThanhDaChon nhan="dòng lõi" />}
               />
             </Suspense>
           </KhungChon>

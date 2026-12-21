@@ -77,7 +77,7 @@ export const th = cn(
   'border-0 border-y [border-style:solid_none] border-current border-y-(--border)',
   'text-left align-middle text-[12px] leading-[18px] font-semibold text-(--color-text-tertiary) whitespace-nowrap',
   'uppercase **:uppercase tracking-wide',
-  '[&:not(:has(input[type=checkbox],[role=checkbox]))]:px-5',
+  '[&:not(:has(>input[type=checkbox],>[role=checkbox]))]:px-5',
   oTick,
 )
 /** `.b-bang td`: cao 44, đệm ngang 10, kẻ dưới alpha-05, không xuống dòng, tối đa 280 (`.b-bang-c`: đệm 6, không trần, cắt). */
@@ -87,8 +87,9 @@ export const hangNhap = '[&>td]:bg-(--alpha-05)!'
 
 export const td = cn(
   'h-(--control-size-2xl) max-w-[280px] align-middle whitespace-nowrap',
-  // Đệm ngang 20 (khuôn F — thẳng chữ tiêu đề, xem `th`). Trừ cột ô chọn.
-  '[&:not(:has(input[type=checkbox],[role=checkbox]))]:px-5',
+  // Đệm ngang 20 (khuôn F — thẳng chữ tiêu đề, xem `th`). Trừ cột ô chọn: ô tick là CON TRỰC TIẾP của ô (`>`) — ô tick nằm
+  // sâu trong nội dung (vd "Nhớ tên" trong form Duyệt ở Chờ duyệt mã) không được xoá đệm của cả ô.
+  '[&:not(:has(>input[type=checkbox],>[role=checkbox]))]:px-5',
   'border-0 border-b [border-style:none_none_solid] border-current border-b-(--border)',
   'in-data-[layout=fixed]:max-w-none in-data-[layout=fixed]:overflow-hidden',
   // `.b-bang-c tbody .ui-badge`: badge trong ô cao 22 (= avatar) → mọi phần tử trong dòng thẳng hàng.
@@ -186,8 +187,11 @@ export const thSort = cn(
   // `.b-th-an`: mũi tên mở menu ẩn, hiện 50% khi rê ô.
   '[&_[data-an]]:opacity-0 in-[th:hover]:[&_[data-an]]:opacity-50 in-[[role=columnheader]:hover]:[&_[data-an]]:opacity-50',
 )
-/** Cột căn phải: chữ dồn phải trong nút phủ kín ô. */
-export const thSortPhai = 'justify-end'
+/**
+ * Cột căn phải: chữ dồn phải trong nút phủ kín ô. Đảo thứ tự (`row-reverse` + `justify-start` = dồn phải): mũi menu/sắp nằm
+ * BÊN TRÁI chữ → chữ tiêu đề thẳng mép phải số trong ô (trước đây mũi ẩn 12 + gap 4 chiếm mép phải → chữ lùi 16px).
+ */
+export const thSortPhai = 'flex-row-reverse justify-start'
 /**
  * Nhãn cột ĐANG LỌC = chip (CEO 27/11): nền info-surface, chữ text-info, icon lọc DS (Phosphor regular, cỡ 12 của tiêu đề);
  * đệm 8 TOẢ RA NGOÀI (-ml-2) lấp đúng phần đệm 8 của nút tiêu đề `thSort` → chữ nhãn vẫn thẳng chữ ô (CEO 27/11 ảnh Figma

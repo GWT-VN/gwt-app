@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import {
-  searchSerialsTrang, listSerialPending, khoaTatCaSerial, catalogChon, dsTrangThai, listTabView,
-  searchMachines, machineModels, khoaTatCaMay,
+  searchSerialsTrang, listSerialPending, catalogChon, dsTrangThai, listTabView,
+  searchMachines, machineModels,
   type CatalogChon, type SerialPending,
 } from '@/app/actions'
 import { tabSerial } from './truong-serial'
@@ -11,7 +11,7 @@ import { khoangXuat } from '@/app/may/truong-may'
 import { tenModel } from '@/lib/danhSach'
 import { BangMay } from '@/components/BangMay'
 import { ExportMayButton } from '@/components/ExportMayButton'
-import { KhungChon, ThanhDaChon } from '@/bang'
+import { KhungChon } from '@/bang'
 import { BangSerial, MenuKhoSerial } from '@/components/BangSerial'
 import { SerialTao } from '@/components/SerialTao'
 import { SerialPendingList } from '@/components/SerialPendingList'
@@ -48,7 +48,6 @@ export default async function SerialPage({
     kho: ['cs.serial.kho', 'QUANLY'],
     trangThai: ['cs.may.trang_thai', 'QUANLY'],
     duyet: ['cs.serial.duyet', 'QUANLY'],
-    hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
     viewChung: ['he_thong.view_chung', 'QUANLY'],
     xuat: ['cs.bao_cao.xuat', 'QUANLY'],
   })
@@ -119,9 +118,8 @@ export default async function SerialPage({
             <KhungChon
               khoaTrang={rows.map((m) => m.serial)}
               tong={tong}
-              bat={quyen.hangLoat}
+              bat={false}
               thamSo={{ view, q, sp, bh, lap, cot, chieu }}
-              layTatCaKhoa={khoaTatCaMay}
             >
               <Suspense>
                 <BangMay
@@ -130,7 +128,7 @@ export default async function SerialPage({
                   trang={trang}
                   soTrang={soTrang}
                   sapXep={sapXep}
-                  choChon={quyen.hangLoat}
+                  choChon={false}
                   tabRieng={tabRieng}
                   quyenTabChung={quyen.viewChung}
                   tuyChonSp={models.map((m) => ({ giaTri: m.internal_code, nhan: tenModel(m.product_name, m.internal_code) }))}
@@ -138,7 +136,6 @@ export default async function SerialPage({
                     {quyen.xuat && <ExportMayButton q={q} sp={sp} bh={bh} {...khoangXuat(lap)} />}
                     <MenuKhoSerial cauHinh={quyen.trangThai} />
                   </>}
-                  thanhDaChon={<ThanhDaChon nhan="máy" />}
                   tieuDe="Kho serial"
                   tab={{ bang: 'serial_tab', coDinh: tabSerial(dsTT) }}
                   nutChinh={nutChinh}
@@ -163,9 +160,8 @@ export default async function SerialPage({
           <KhungChon
             khoaTrang={rows.map((s) => s.serial)}
             tong={tong}
-            bat={quyen.hangLoat}
+            bat={false}
             thamSo={{ q, tt, cot, chieu }}
-            layTatCaKhoa={khoaTatCaSerial}
           >
             <Suspense>
               <BangSerial
@@ -174,14 +170,13 @@ export default async function SerialPage({
                 trang={trang}
                 soTrang={soTrang}
                 sapXep={sapXep}
-                choChon={quyen.hangLoat}
+                choChon={false}
                 choDoiTrangThai={quyen.kho}
                 dsTrangThai={dsTT}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 nutChinh={nutChinh}
                 congCu={<MenuKhoSerial cauHinh={quyen.trangThai} />}
-                thanhDaChon={<ThanhDaChon nhan="serial" />}
               />
             </Suspense>
           </KhungChon>

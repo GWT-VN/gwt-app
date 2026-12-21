@@ -20,6 +20,8 @@ export const oSua = [
   // Trần rộng = 100% + 12: lề âm −6 hai bên làm hộp viền rộng hơn hộp lề 12px; bundle.css để max-width 100% → trong
   // khung co theo nội dung (neo inline-flex) ô bị cắt … 12px dù còn chỗ (đo 20/11: "Kiều Trang" còn "Kiều Tr…").
   'group/osua relative inline-flex items-center gap-1.5 max-w-[calc(100%+12px)] min-h-[30px] -mx-1.5 py-0.5 pl-1.5 pr-[22px]',
+  // Ô căn phải (cột số/ngày `phai`): đảo đệm — chỗ mũi ▾ sang TRÁI chữ → chữ thẳng mép phải tiêu đề cột (như tiêu đề `thSortPhai`).
+  'in-[td.text-right]:pl-[22px] in-[td.text-right]:pr-1.5',
   'border-none border-current rounded-(--radius-md) bg-transparent text-inherit [font:inherit] text-left cursor-pointer',
   'hover:bg-(--alpha-05) aria-expanded:bg-(--alpha-05)',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring',
@@ -43,7 +45,7 @@ export const oSuaNhan = [
 
 /** `.b-osua-mui`: ▾ / bút 12px, tuyệt đối phải 6, màu tertiary, ẩn tới khi rê / mở / focus phím. */
 export const oSuaMui = [
-  'absolute right-1.5 size-3 shrink-0 text-(--color-text-tertiary) opacity-0',
+  'absolute right-1.5 size-3 shrink-0 text-(--color-text-tertiary) opacity-0 in-[td.text-right]:right-auto in-[td.text-right]:left-1.5',
   'group-hover/osua:opacity-100 group-aria-expanded/osua:opacity-100 group-focus-visible/osua:opacity-100',
 ].join(' ')
 

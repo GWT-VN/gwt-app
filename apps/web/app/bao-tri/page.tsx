@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { maintenanceDue, khoaTatCaBaoTri, listTabView, baoTriTheoThang } from '@/app/actions'
-import { KhungChon, ThanhDaChon } from '@/bang'
+import { maintenanceDue, listTabView, baoTriTheoThang } from '@/app/actions'
+import { KhungChon } from '@/bang'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ExportBaoTriButton } from '@/components/ExportBaoTriButton'
 import { BangBaoTri } from '@/components/BangBaoTri'
@@ -40,7 +40,6 @@ export default async function BaoTriPage({
       : maintenanceDue(tt, q, { trang, cot, chieu, han }),
     listTabView('bao_tri_tab'),
     hoiQuyen({
-      hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
       viewChung: ['he_thong.view_chung', 'QUANLY'],
       xuat: ['cs.bao_cao.xuat', 'QUANLY'],
     }),
@@ -54,9 +53,8 @@ export default async function BaoTriPage({
           <KhungChon
             khoaTrang={rows.map((r) => r.visit_id)}
             tong={tong}
-            bat={!laLich && quyen.hangLoat}
+            bat={false}
             thamSo={{ q, tt, han, cot, chieu }}
-            layTatCaKhoa={khoaTatCaBaoTri}
           >
             <Suspense>
               <BangBaoTri
@@ -65,7 +63,7 @@ export default async function BaoTriPage({
                 trang={trang}
                 soTrang={soTrang}
                 sapXep={sapXep}
-                choChon={!laLich && quyen.hangLoat}
+                choChon={false}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 lich={laLich ? <LichBaoTriThang thang={thang} rows={lichRows} ngay={ngayOk} /> : undefined}
@@ -78,7 +76,6 @@ export default async function BaoTriPage({
                   </Alert>
                 }
                 xuatExcel={quyen.xuat && <ExportBaoTriButton tt={tt} q={q} {...khoangXuat(han)} />}
-                thanhDaChon={<ThanhDaChon nhan="lượt bảo trì" />}
               />
             </Suspense>
           </KhungChon>

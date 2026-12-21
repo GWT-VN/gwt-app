@@ -91,8 +91,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                   luc: <span className="text-muted-foreground">{hienNgay(r.luc, 'gio')}</span>,
                   actor: r.actor ?? null,
                   hanh_dong: nhanHanhDong(r.hanh_dong),
-                  doi_tuong: <span className="font-mono text-xs text-muted-foreground">{r.doi_tuong}</span>,
-                  chi_tiet: <span className="font-mono text-xs text-muted-foreground" title={chiTiet(r.chi_tiet)}>{chiTiet(r.chi_tiet)}</span>,
+                  doi_tuong: <span className="tabular-nums">{r.doi_tuong}</span>,
+                  chi_tiet: <span className="tabular-nums" title={chiTiet(r.chi_tiet)}>{chiTiet(r.chi_tiet)}</span>,
                   ket_qua: <Badge variant="soft" color={r.ket_qua === 'ok' ? 'success' : 'danger'}>{r.ket_qua}</Badge>,
                 },
               }))}

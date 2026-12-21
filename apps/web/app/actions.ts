@@ -5378,16 +5378,6 @@ export async function timGop(q: string): Promise<KetQuaTimGop> {
 // truyền thẳng từ Server Component xuống Client Component làm Server Action.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function khoaTatCaMay(t: ThamSoLoc): Promise<string[]> {
-  return gomKhoa(
-    (trang, moiTrang) => searchMachines(t.q ?? '', {
-      trang, moiTrang, cot: t.cot, chieu: t.chieu, maSanPham: t.sp, tinhTrangBH: t.bh, lap: t.lap,
-    }),
-    (r) => r.serial,
-    TOI_DA_CHON
-  )
-}
-
 export async function khoaTatCaTicket(t: ThamSoLoc): Promise<string[]> {
   const onlyKhan = t.khan === '1'
   const isMine = t.mine === '1'
@@ -5408,15 +5398,6 @@ export async function khoaTatCaTicket(t: ThamSoLoc): Promise<string[]> {
   )
 }
 
-export async function khoaTatCaLoi(t: ThamSoLoc): Promise<string[]> {
-  return gomKhoa(
-    (trang, moiTrang) => coreForecast(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, han: t.han }),
-    // Khoá ghép: một máy có nhiều lõi nên riêng serial không định danh được 1 dòng.
-    (r) => `${r.serial}-${r.filter_code}`,
-    TOI_DA_CHON
-  )
-}
-
 /** "Chọn tất cả khớp bộ lọc" của Khách cần dọn — gọi lại ĐÚNG listToFix (cùng tìm + lọc + sắp). */
 export async function khoaTatCaKhach(t: ThamSoLoc): Promise<string[]> {
   return gomKhoa(
@@ -5425,22 +5406,6 @@ export async function khoaTatCaKhach(t: ThamSoLoc): Promise<string[]> {
       loc: Object.fromEntries(TRUONG_KHACH_DON.map((x) => [x.id, t[x.id]])),
     }),
     (r) => r.id,
-    TOI_DA_CHON
-  )
-}
-
-export async function khoaTatCaBaoTri(t: ThamSoLoc): Promise<string[]> {
-  return gomKhoa(
-    (trang, moiTrang) => maintenanceDue(t.tt ?? '', t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu, han: t.han }),
-    (r) => r.visit_id,
-    TOI_DA_CHON
-  )
-}
-
-export async function khoaTatCaSerial(t: ThamSoLoc): Promise<string[]> {
-  return gomKhoa(
-    (trang, moiTrang) => searchSerialsTrang(t.q ?? '', { trang, moiTrang, cot: t.cot, chieu: t.chieu }, t.tt),
-    (r) => r.serial,
     TOI_DA_CHON
   )
 }
