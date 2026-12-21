@@ -47,7 +47,7 @@ test('Shopee: Bắp gọi đúng các lệnh đã duyệt (sửa shop từ 2026-
     'tim_san_pham', 'xem_giam_gia', 'xem_cach_giao', 'de_xuat_sua_shop', 'thuc_hien_sua_shop', 'bao_cao_ban_hang', 'xuat_don_hang', 'chuyen_cho_dung', 'suc_khoe_shop', 'quang_cao', 'xem_voucher', 'xem_gian_hang']
   // Phiếu vận đơn có thông tin người nhận: Bắp chỉ GỬI file qua hook, không được đọc nội dung ra chữ (review I3).
   for (const t of ['Read', 'Grep']) for (const d of ['van-don', 'xuat'])
-    assert.ok(settings.permissions.deny.includes(`${t}(//Users/*/Bots/GWT-Agent-Team/shopee/${d}/**)`), `thiếu deny ${t} ${d}`)
+    assert.ok(settings.permissions.deny.includes(`${t}(//Users/*/Bots/bap/apps/bap/shopee/${d}/**)`), `thiếu deny ${t} ${d}`)
   for (const t of BAP) assert.ok(allow.includes(`mcp__bap__${t}`), `thiếu allow mcp__bap__${t}`)
   assert.ok(!allow.some((t) => t.startsWith('mcp__bap__') && !BAP.includes(t.slice(10))), 'không allow lệnh bap nào khác')
   assert.ok(!allow.some((t) => t.startsWith('mcp__shopee__')), 'tên cũ mcp__shopee__ phải bỏ')
@@ -295,7 +295,7 @@ test('cai-launchd --in: in plist ra stdout, không ghi file; --chi chỉ in đú
   const home = mkdtempSync(join(tmpdir(), 'h-'))
   const tat = run(home, '--in')
   assert.equal(tat.status, 0)
-  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 19)
+  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 14) // 19 − 5 lịch agent (Dâu, Bơ, Nho ×3) bỏ 21/12/2026
   assert.ok(!co(join(home, 'Library')), '--in không được ghi gì vào HOME')
   const mot = run(home, '--in', '--chi', 'com.gwt.bap.ton')
   assert.deepEqual([...mot.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].map((m) => m[1]), ['com.gwt.bap.ton'])
@@ -395,13 +395,6 @@ test('sao-luu.sh: tar lỗi → ghi dòng {"ngay","loi"} vào log, thoát khác 
   const j = JSON.parse(readFileSync(join(repo, 'logs/sao-luu.log'), 'utf8').trim().split('\n').at(-1))
   assert.equal(j.ngay, '2026-11-20'); assert.ok(j.loi)
   assert.deepEqual(readdirSync(join(home, 'Bots/.sao-luu-dem')), [])
-})
-
-test('Nho quét kênh: nhãn com.gwt.agent.nho.quet 8h/17h gọi chay/api/quet-kenh.mjs, có trong cả hai vòng for n', () => {
-  const cai = doc('mac/cai-launchd.sh')
-  assert.match(cai, /viet com\.gwt\.agent\.nho\.quet lich:8,17 false \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" nhoquet/)
-  assert.equal(cai.match(/^for n in .*com\.gwt\.agent\.nho\.quet com\.gwt\.agent\.nho\.rasoat; do/gm)?.length, 2)
-  assert.match(doc('mac/chay-dinh-ky.sh'), /nhoquet\)\s+node chay\/api\/quet-kenh\.mjs; exec node chay\/api\/nhac-viec\.mjs ;;/)
 })
 
 test('cai-launchd --in: mọi plist (cả Bắp lẫn Admin) qua được plutil -lint (25/11: KeepAlive từng in ra chữ \\n → plist hỏng)', { skip: process.platform !== 'darwin' }, async () => {

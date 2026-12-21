@@ -27,7 +27,7 @@ const DENY_PHAI_CO = [
 // Khớp mẫu đường dẫn như luật Read/Grep của Claude Code (docs permissions, gitignore): `//x` = tuyệt đối, `~/x` = HOME,
 // `/x` = gốc settings (ở đây = cwd), `x`/`./x` = neo ở cwd. Mẫu không có `/` (tên trần) khớp mọi cấp DƯỚI gốc của nó.
 // `**` = mọi cấp, `*` = một cấp, `**/` đầu = không hoặc nhiều thư mục.
-const HOME = '/Users/gwtai', CWD = `${HOME}/Bots/GWT-Agent-Team/admin/bot` // phiên chạy ở admin/bot (start-bot.sh: cd admin/bot)
+const HOME = '/Users/gwtai', CWD = `${HOME}/Bots/bap/apps/bap/admin/bot` // phiên chạy ở admin/bot (start-bot.sh: cd admin/bot)
 function khop(mau, duong, cwd = CWD) {
   let goc, m
   if (mau.startsWith('//')) [goc, m] = ['', mau.slice(2)]
@@ -51,13 +51,13 @@ test('bộ khớp mẫu đường dẫn đúng như docs (không thì phép th�
   // Tương đối = neo ở cwd: KHÔNG với tới file ngoài admin/bot — đúng lỗ hổng review I1.
   assert.ok(khop('**/.env*', `${CWD}/hooks/.env.local`)); assert.ok(khop('.env', `${CWD}/a/.env`))
   assert.ok(!khop('**/.env*', `${HOME}/.claude/channels/discord-admin/.env`))
-  assert.ok(!khop('**/token.json', `${HOME}/Bots/GWT-Agent-Team/admin/bo-may/token.json`))
-  assert.ok(khop('//**/token.json', `${HOME}/Bots/GWT-Agent-Team/admin/bo-may/token.json`))
+  assert.ok(!khop('**/token.json', `${HOME}/Bots/bap/apps/bap/admin/bo-may/token.json`))
+  assert.ok(khop('//**/token.json', `${HOME}/Bots/bap/apps/bap/admin/bo-may/token.json`))
 })
 
 test('bí mật ngoài cwd bị chặn cả Read lẫn Grep: token Discord Admin, token/creds Google ở admin/bo-may', () => {
-  for (const f of [`${HOME}/.claude/channels/discord-admin/.env`, `${HOME}/Bots/GWT-Agent-Team/admin/bo-may/token.json`,
-    `${HOME}/Bots/GWT-Agent-Team/admin/bo-may/credentials.json`, `${HOME}/Bots/.secrets/admin.env`])
+  for (const f of [`${HOME}/.claude/channels/discord-admin/.env`, `${HOME}/Bots/bap/apps/bap/admin/bo-may/token.json`,
+    `${HOME}/Bots/bap/apps/bap/admin/bo-may/credentials.json`, `${HOME}/Bots/.secrets/admin.env`])
     for (const cong of ['Read', 'Grep']) assert.ok(biChan(f, cong), `${cong} ${f} chưa bị chặn`)
 })
 

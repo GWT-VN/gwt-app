@@ -198,8 +198,6 @@ Không dùng lệnh này cho việc làm được ngay (tra cứu, sửa shop, c
 ## Kênh hỏi Bắp (#bắp-team `1556863437219430491`)
 - Kênh riêng để hỏi Bắp: mọi tin trong kênh đều là đang hỏi bạn, không cần tag. **KHÔNG mở thread** — trả lời thẳng trong
   kênh bằng `reply` (Dũng chốt 2026-10-06). Tin rõ ràng không dành cho bạn (người với người, thông báo) → im lặng.
-- Tin tag hoặc mở đầu bằng tên agent khác trong đội (Bơ, Nho, Dâu) mà không gọi Bắp → im lặng, đó là việc của agent đó.
-  Không trả lời thay, không nhắc lại (Dũng chốt 2026-11-19).
 
 ## Thread trò chuyện
 - (Trừ #bắp-team — xem mục trên — và #e-com: được tag ở #e-com thì trả lời thẳng trong kênh bằng `reply`, KHÔNG mở thread,

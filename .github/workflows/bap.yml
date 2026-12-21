@@ -1,0 +1,33 @@
+name: Bắp (apps/bap)
+# Chuyển từ CI của repo GWT-Agent-Team (21/12/2026). Chỉ chạy ở PR đụng apps/bap; bỏ PR chỉ sửa tài liệu.
+# macOS: một số test của bot dùng plutil/launchd/BSD date (Mac mini là môi trường thật).
+on:
+  pull_request:
+    branches: [rework/v2.0.0, main]
+    paths:
+      - 'apps/bap/**'
+      - '!apps/bap/docs/**'
+      - '!apps/bap/**/*.md'
+      - '.github/workflows/bap.yml'
+concurrency:
+  group: bap-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  kiem:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apps/bap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/bap/shopee/package-lock.json
+            apps/bap/admin/package-lock.json
+            apps/bap/tro-ly/package-lock.json
+      - run: zsh tools/kiem.sh

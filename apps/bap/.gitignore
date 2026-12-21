@@ -29,8 +29,4 @@ admin/bo-may/token-script.json
 # Plan giá từ artifact: đẩy thẳng lên Mac mini (scripts/day-gia-len-mac.sh), không qua git
 shopee/gia-plan.json
 
-# Nhật ký chạy của chuyen.mjs trên Mac mini (runtime, không theo dõi)
-chay/phien/chuyen-nha/nhat-ky.md
 
-# SDK của bộ chạy API (cài bằng cd chay/api && npm ci)
-chay/api/node_modules/

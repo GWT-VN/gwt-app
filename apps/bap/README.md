@@ -1,28 +1,27 @@
-# GWT-Agent-Team
+# Bắp — bot Discord của GWT (`gwt-app/apps/bap`)
 
-Đội agent GWT: Bắp (điều phối) và các agent con, tách từ `gwt-discord-bot` ngày 18/11/2026 (giữ nguyên lịch sử git). Bước 1: bố cục cũ chạy như cũ, khung mới (`agents/`, `ket-noi/`, `chay/`...) chưa dùng.
+Bắp là agent duy nhất (Dâu, Bơ, Nho đã bỏ ngày 21/12/2026). Thư mục này cũng chứa bot Admin (`admin/`: chấm công, sổ quỹ, kho).
 
-- Thiết kế: [`../gwt-app/docs/rework/2026-11-18-gwt-agent-team-design.md`](../gwt-app/docs/rework/2026-11-18-gwt-agent-team-design.md)
-- Quy tắc phát triển (bắt buộc Superpowers, luật DB, bí mật): [`PHAT-TRIEN.md`](PHAT-TRIEN.md)
-- Prompt hệ thống của Bắp vẫn là [`CLAUDE.md`](CLAUDE.md) — không sửa nếu không có chủ ý đổi hành vi bot.
+- Vận hành trên Mac mini: [`RUNBOOK.md`](RUNBOOK.md) · Quy tắc phát triển: [`PHAT-TRIEN.md`](PHAT-TRIEN.md)
+- Prompt hệ thống của Bắp là [`CLAUDE.md`](CLAUDE.md), không phải hướng dẫn cho dev. Đừng sửa nếu không có chủ ý đổi hành vi bot.
+- Kiểm trên máy: `zsh tools/kiem.sh` (CI: `.github/workflows/bap.yml` ở gốc gwt-app, chạy khi PR đụng `apps/bap/**`).
 
-## ⚠️ Repo cũ `gwt-discord-bot` đã NGỪNG — mọi việc làm ở đây
+## Lịch sử
 
-Từ 18/11 đến 20/11/2026 vẫn có người làm tiếp trên `gwt-discord-bot` (bot Hannah Olala, kho NX "dấu vân tay" giảm egress
-Supabase) → hai repo lệch nhau. Ngày 23/11/2026 toàn bộ `gwt-discord-bot/main` (đến `4478888`) đã được gộp vào đây, và
-`GWT-VN/gwt-discord-bot` được **archive** (chỉ đọc, không push được). Tài liệu cũ nào còn ghi `gwt-discord-bot` = đọc là repo này.
+`gwt-discord-bot` → `GWT-VN/GWT-Agent-Team` (18/11/2026) → `gwt-app/apps/bap` nhánh `rework/v2.0.0` (21/12/2026, nhập bằng
+`git subtree`, giữ lịch sử). Hai repo cũ đã archive. Tài liệu cũ ghi `GWT-Agent-Team` hay `gwt-discord-bot` = thư mục này.
 
-Còn nhánh đang dở trong bản clone cũ → chuyển sang đây (chung lịch sử git, không phải viết lại):
+## Trên Mac mini
+
+Bắp chạy từ `~/Bots/bap`: một bản clone **riêng** của gwt-app (origin = bare `~/Bots/gwt-app.git`), sparse-checkout chỉ `apps/bap/`.
+Thư mục làm việc là `~/Bots/bap/apps/bap`. Bot Pancake có bản clone riêng của nó ở `~/Bots/gwt-app`, nên kéo code cho Bắp không đụng Pancake.
+
+Sparse-checkout là bắt buộc: Claude Code đọc mọi `CLAUDE.md` từ thư mục làm việc ngược lên gốc. Nếu checkout đủ, phiên Bắp sẽ nạp
+luôn `CLAUDE.md` dev của gwt-app ở gốc repo.
+
+Cập nhật code (qua SSH được, không cần Keychain):
 
 ```
-git remote set-url origin https://github.com/GWT-VN/GWT-Agent-Team.git
-git fetch origin
-git checkout <nhánh> && git rebase origin/main
-git push -u origin <nhánh>          # rồi mở PR vào main của repo này
+git push gwtai@bella-mac-mini.tail0de2dd.ts.net:Bots/gwt-app.git origin/rework/v2.0.0:refs/heads/rework/v2.0.0
+ssh gwtai@bella-mac-mini.tail0de2dd.ts.net 'cd ~/Bots/bap && git pull --no-rebase --no-edit'
 ```
-
-**Bẫy trên Mac mini:** `mac/cai-launchd.sh` của repo cũ và repo này dùng CÙNG tên lịch (`com.gwt.bap.*`) và cùng token
-Bắp — chạy ở thư mục nào thì lịch trỏ về thư mục đó, thay luôn bên kia. Đến 25/11/2026 kho NX và phiên Admin vẫn chạy
-từ thư mục repo cũ; từ 25/11 mọi lịch `com.gwt.*` chạy từ `~/Bots/GWT-Agent-Team`. Trước khi cài lịch: xem lịch đang trỏ đâu
-(`for f in ~/Library/LaunchAgents/com.gwt.*.plist; do print "${f:t:r} → $(grep -o 'Bots/[^/<]*' $f | head -1)"; done`),
-cài từng nhãn bằng `--chi <nhãn>`, và chỉ cài cả bộ khi chủ dự án chốt chuyển hẳn.
