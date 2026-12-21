@@ -111,7 +111,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       + `duyệt (${tenDuyet}) reply "duyệt" vào tin nháp. Lệnh tự đăng nháp có mã N-xxxxxx, bạn KHÔNG chép lại nội dung nháp. `
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
       + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
-      + 'so_voi_kho: tối đa 3 dòng "- <slug>: trùng/khác/lệch gì" (hoặc "Kho chưa có bài về chủ đề này.") — hiện trong thẻ nháp.',
+      + 'so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
     inputSchema: {
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
