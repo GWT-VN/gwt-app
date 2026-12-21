@@ -10,8 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowSquareOut, ChatText, LinkSimple, Plus } from '@phosphor-icons/react/ssr'
 import { addTicketNote, listTicketItems, listTicketNotes, ticketsOfCustomer, ticketsOfSerial, type Ticket } from '@/app/actions'
 import { docLanLoi, docMoc, nguoiMoc, suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
-import { ganErp, taoViec, timViec, viecGanErp, type ViecTeamRow } from '@/app/work/actions'
-import { Badge, BadgeDot } from '@/components/ui/badge'
+import { ganErp, taoViec, timViec } from '@/app/work/actions'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
@@ -26,7 +25,8 @@ import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
-import { mayLoi, ngayNgan, tenKhach } from './chung'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { mayLoi, tenKhach } from './chung'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
 import { DongThoiGianLoi } from '@/components/ticket/DongThoiGianLoi'
 import { mocGop } from '@/lib/loi/moc'
@@ -191,7 +191,7 @@ export function VatTuThat({ t }: { t: Ticket }) {
               <ItemTitle>{x.loai === 'doi_may' ? `Đổi máy ${x.serial_cu ?? '?'} → ${x.serial_moi ?? '?'}` : (x.mo_ta ?? x.catalog_code ?? 'Chi phí')}</ItemTitle>
               <ItemDescription>
                 <span className="tabular-nums">
-                  {[x.catalog_code, x.so_luong != null && `${x.so_luong} cái`, x.so_tien != null && `${x.so_tien.toLocaleString('vi-VN')} đ`, ngayNgan(x.created_at)]
+                  {[x.catalog_code, x.so_luong != null && `${x.so_luong} cái`, x.so_tien != null && `${x.so_tien.toLocaleString('vi-VN')} đ`, hienNgay(x.created_at)]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -233,7 +233,7 @@ export function TicketKhacThat({ t, moDuoc, onMo }: { t: Ticket; moDuoc: (ma: st
                 <span className="tabular-nums">{x.ticket_code}</span> · {mayLoi(x)}
               </ItemTitle>
               <ItemDescription>
-                <span className="tabular-nums">Tạo {ngayNgan(x.created_at)}</span> · {x.cungMay ? 'Cùng máy' : 'Cùng khách'}
+                <span className="tabular-nums">Tạo {hienNgay(x.created_at)}</span> · {x.cungMay ? 'Cùng máy' : 'Cùng khách'}
               </ItemDescription>
             </ItemContent>
             <ItemActions>
@@ -256,42 +256,6 @@ export function TicketKhacThat({ t, moDuoc, onMo }: { t: Ticket; moDuoc: (ma: st
           </Item>
         )
       })}
-    </ItemGroup>
-  )
-}
-
-const TT_VIEC: Record<string, string> = { todo: 'Cần làm', doing: 'Đang làm', review: 'Chờ duyệt', done: 'Xong', cancelled: 'Huỷ' }
-
-/** Việc (khu Work) đang gắn ticket này: tiêu đề · hạn · trạng thái, link /work?xem=<id>. Hạn theo dõi ở Work. */
-export function ViecDaGan({ t, lan }: { t: Ticket; lan: number }) {
-  const kq = useDoc(`${t.ticket_code}#${lan}`, () => viecGanErp('ticket', t.ticket_code).then((r) => (r.ok ? r.duLieu : Promise.reject(new Error(r.loi)))))
-  if (!kq) return <DangTai />
-  if (kq.loi) return <Loi chu={kq.loi} />
-  const ds = kq.data ?? []
-  if (!ds.length) return <p className="m-0 ds-text-sm text-muted-foreground">Chưa gắn việc nào.</p>
-  return (
-    <ItemGroup className="gap-2">
-      {ds.map((v: ViecTeamRow) => (
-        <Item key={v.id} size="sm" variant="outline" asChild>
-          <Link href={`/work?xem=${v.id}`} prefetch={false}>
-            <ItemContent>
-              <ItemTitle>{v.title}</ItemTitle>
-              <ItemDescription>
-                <span className="tabular-nums">
-                  {v.ref}
-                  {v.due_at ? ` · hạn ${ngayNgan(v.due_at)}` : ' · chưa hạn'}
-                </span>
-              </ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <Badge variant="soft" color={v.status === 'done' ? 'success' : undefined}>
-                <BadgeDot />
-                {TT_VIEC[v.status] ?? v.status}
-              </Badge>
-            </ItemActions>
-          </Link>
-        </Item>
-      ))}
     </ItemGroup>
   )
 }

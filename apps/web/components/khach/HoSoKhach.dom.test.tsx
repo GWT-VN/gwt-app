@@ -48,7 +48,6 @@ vi.mock("@/app/ticket/_danh-sach/the-tab", () => ({
   NhatKyThat: () => null,
   VatTuThat: () => null,
   TicketKhacThat: () => null,
-  ViecDaGan: () => null,
 }));
 
 const ticket = (

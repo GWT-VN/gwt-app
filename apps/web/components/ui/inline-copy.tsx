@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Check, Copy } from '@phosphor-icons/react/ssr'
+import { chepChu } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { TooltipNhanh } from './tooltip'
@@ -40,12 +41,7 @@ export function InlineCopy({
 
   async function chep(e: MouseEvent) {
     e.stopPropagation()
-    let ok = true
-    try {
-      await navigator.clipboard.writeText(chu)
-    } catch {
-      ok = false
-    }
+    const ok = await chepChu(chu)
     // Bấm lại trong 1,5s → huỷ hẹn cũ để dấu ✓ không tắt sớm.
     clearTimeout(hen.current)
     setKq(ok ? 'chep' : 'loi')

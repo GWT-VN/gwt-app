@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ticket } from '@/app/actions'
-import { bhCua, locCua, loiHopVoiMay, ngayGioNgan, ngayNgan, maMayDong, queryTab, soDongThem } from './truong-f'
+import { bhCua, locCua, loiHopVoiMay, ngayGioNgan, maMayDong, queryTab, soDongThem } from './truong-f'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 describe('tab = bộ lọc chọn sẵn', () => {
   it('locCua: chỉ khoá lọc, sắp theo khoá, bỏ rỗng', () => {
@@ -48,10 +49,10 @@ describe('loiHopVoiMay — pop Loại lỗi theo máy cùng hàng (ILIKE như DB
 
 describe('ngày (giờ VN) — CEO 26/11 "ngày tháng format 14/08/24" → "mặc định dd/mm đi" (chi tiết: lib/dinh-dang-ngay.test)', () => {
   it('khác năm hiện tại kèm yy, giờ dd/MM/yy HH:mm, 00:30 VN không lệch ngày, trống', () => {
-    expect(ngayNgan('2024-08-14T03:00:00Z')).toBe('14/08/24')
+    expect(hienNgay('2024-08-14T03:00:00Z')).toBe('14/08/24')
     expect(ngayGioNgan('2026-11-25T17:30:00Z')).toBe('26/11/26 00:30')
-    expect(ngayNgan('2025-01-02T10:00:00+07:00')).toBe('02/01/25')
-    expect(ngayNgan(null)).toBe('')
+    expect(hienNgay('2025-01-02T10:00:00+07:00')).toBe('02/01/25')
+    expect(hienNgay(null)).toBe('')
     expect(ngayGioNgan(undefined)).toBe(null)
   })
 })

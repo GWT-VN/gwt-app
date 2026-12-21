@@ -6,7 +6,7 @@ import { markMaintenanceDone, unmarkMaintenanceDone, ghiKetQuaBaoTri, deXuatDoiL
 import { coDoNuoc, type DoNuoc } from '@/lib/nuoc'
 import { ChiSoNuoc } from '@/components/ChiSoNuoc'
 import { XacNhanDoiLich } from '@/components/XacNhanDoiLich'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { docBoSo } from '@/lib/so'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
@@ -148,7 +148,7 @@ export function BaoTriDoneButton({ visitId, completedAt, doNuoc }: {
   if (completedAt) {
     return (
       <div className="flex items-center gap-1.5">
-        <span className="text-xs text-emerald-700 whitespace-nowrap">✓ {vnDate(completedAt.slice(0, 10))}</span>
+        <span className="text-xs text-emerald-700 whitespace-nowrap">✓ {hienNgay(completedAt.slice(0, 10))}</span>
         {coDoNuoc(doNuoc) && <ChiSoNuoc d={doNuoc!} gonMotDong />}
         <button onClick={() => {
             setMoKQ(true)

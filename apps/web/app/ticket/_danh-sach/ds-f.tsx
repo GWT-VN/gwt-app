@@ -29,11 +29,12 @@ import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { Button } from '@/components/ui/button'
 import { CaiDatHienThi, DataViewToolbar, TrangDuLieu, type CaiDatRef, type DangXem } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
-import { OSuaChon, OSuaNguoi, type MucTrangThai } from '@/components/ui/inline-edit'
+import { chuDau, OSuaChon, OSuaNguoi, type MucTrangThai } from '@/components/ui/inline-edit'
 import { ChipTT, mucCuaTicket, OTrangThai } from '@/components/ticket/TrangThaiTicket'
 import { useHopDong } from '@/components/ticket/HopDongTicket'
 import type { MucChon } from '@/bang/OChonGoiY'
 import { CHUA_PHAN_LOAI } from '@/lib/loi/dongMay'
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { MUC_TT_CU, mucTrangThai, tuyChonLocTT, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { keoTrangThai, luuLoi, luuMay, luuTicket, taoLoiMoi } from './sua-ticket'
 import { tenLoiNgan } from '@/lib/may/ten-ngan'
@@ -95,14 +96,6 @@ export const laKhan = (t: Ticket) => t.khan && t.state === 'Open'
 export function SrKhan() {
   return <span className="sr-only">Khẩn: </span>
 }
-
-const chuDau = (ten: string) =>
-  ten
-    .split(/\s+/)
-    .slice(-2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
 
 function NguoiPhuTrach({ ten }: { ten: string | null }) {
   return ten ? (
@@ -169,10 +162,6 @@ const NGHIA = Object.fromEntries(
   COT_SAP_SO.map((c) => [c.id, { asc: c.nghia.tang.toLocaleLowerCase('vi'), desc: c.nghia.giam.toLocaleLowerCase('vi') }]),
 )
 type Sap = { cot: string; tang: boolean }
-/** Ngày hôm nay giờ VN (yyyy-mm-dd). Hàm ngoài component: `doiMay` đi qua theXemNhanhF (gọi lúc render) nên lint React
- *  (purity) chặn `Date.now()` viết thẳng trong thân nó — dù chỉ chạy khi người dùng đổi máy. */
-const homNayVN = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)
-
 /** Ngữ cảnh ô: mở Xem nhanh + dữ liệu chọn của ô sửa được (null = chỉ đọc: không quyền cs.ticket.tao_sua). */
 type NgCanhO = {
   mo: (ma: string) => void
@@ -637,7 +626,7 @@ export function TicketF({
     if (m) {
       const d = dongDau(t)
       const veCpl = !!d && !d.chuaPhanLoai && !loiHopVoiMay(dsLoi.find((x) => x.code === d.loi_code) ?? { code: d.loi_code }, m.internal_code)
-      const homNay = homNayVN()
+      const homNay = ngayVNHomNay()
       setSua((s) => ({
         ...s,
         [ma]: {

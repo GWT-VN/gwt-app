@@ -28,7 +28,6 @@ import {
 } from '@phosphor-icons/react/ssr'
 import { boDau, isoNgay, useDaChon } from '@/bang'
 import { hienNgay } from '@/bang/ngay'
-import type { MucChon } from '@/bang/OChonGoiY'
 import {
   hangLoat,
   xemTruocXoa,
@@ -41,7 +40,6 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
-import { ComboboxPanel } from '@/components/ui/combobox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   ContextMenuItem,
@@ -63,11 +61,9 @@ import {
   MenuTimKiem,
 } from '@/components/ui/dropdown-menu'
 import { TuFocusMenuCon } from '@/components/ui/menu-them'
-import { menuContent } from '@/components/ui/menu-styles'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { thongBao } from '@/components/ui/sonner'
 import { saoChep } from '@/lib/sao-chep'
-import { cn } from '@/lib/utils'
 import { hanLuu, TT, UU, VAI } from './chung'
 
 type Input = Parameters<typeof hangLoat>[1]
@@ -87,48 +83,6 @@ function bao(moTa: string, kq: KQ<KetQuaHangLoat>) {
   )
 }
 
-/** Pop chọn một mục (Popover + ComboboxPanel — > 10 mục bắt buộc gõ để tìm, CHUAN-FILTER luật 2). */
-export function ChonMuc({
-  nut,
-  nhan,
-  options,
-  onChon,
-  goiY = 'Gõ tên hoặc email…',
-  side = 'top',
-}: {
-  nut: ReactNode
-  nhan: string
-  options: MucChon[]
-  onChon: (m: MucChon) => void
-  goiY?: string
-  side?: 'top' | 'bottom'
-}) {
-  const [mo, setMo] = useState(false)
-  return (
-    <Popover open={mo} onOpenChange={setMo}>
-      <PopoverTrigger asChild>{nut}</PopoverTrigger>
-      <PopoverContent
-        aria-label={nhan}
-        side={side}
-        align="start"
-        className={cn(
-          menuContent,
-          'w-auto min-w-[240px] max-w-[calc(100vw-16px)] max-h-(--radix-popover-content-available-height)',
-        )}
-      >
-        <ComboboxPanel
-          value={null}
-          options={options}
-          searchPlaceholder={goiY}
-          onSelect={(m) => {
-            setMo(false)
-            onChon(m)
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 /** Đổi hạn: lịch DS trong pop (mặt như DatePicker). Chỉ ngày → 17:00 ngày đó (`hanLuu`); "Xoá hạn" → bỏ hạn. */
 function DoiHan({ dang, chay }: { dang: boolean; chay: (input: Input, moTa: string) => void }) {

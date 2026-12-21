@@ -1,7 +1,7 @@
 import { nuocCuaKhach } from '@/app/actions'
 import { coDoNuoc } from '@/lib/nuoc'
 import { ChiSoNuoc } from '@/components/ChiSoNuoc'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /**
  * Lịch sử chất lượng nước của MỘT khách — mỗi lần kiểm tra một dòng (CEO yêu cầu 31/08/2026).
@@ -20,7 +20,7 @@ export async function NuocCuaKhach({ customerId }: { customerId: string }) {
         {rows.map((r) => (
           <div key={r.visit_id} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
             <div className="flex flex-wrap items-baseline gap-2 text-xs">
-              <span className="font-medium text-slate-800">{r.ngay ? vnDate(r.ngay) : 'chưa rõ ngày'}</span>
+              <span className="font-medium text-slate-800">{r.ngay ? hienNgay(r.ngay) : 'chưa rõ ngày'}</span>
               {r.lan_thu ? <span className="text-slate-400">lần {r.lan_thu}</span> : null}
               {r.bo_may && <span className="text-slate-500">{r.bo_may}</span>}
             </div>

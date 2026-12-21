@@ -22,9 +22,6 @@ export type MoHopDong = (ma: string, o: OptionTT, kd: KhiDong) => Promise<LanDon
  *  tay (sang nhóm Open) trong hạn toast, thì trả trạng thái cũ trong cùng RPC (undo_close_ticket). */
 export type DongTicket = { mo: MoHopDong; daDong: Map<string, LanDong[]> }
 
-/** Ticket người dùng vừa MỞ LẠI trong phiên này (tới khi tải lại trang) — dải gợi ý đóng không hiện ngay sau khi mở lại. */
-export const moLaiTrongPhien = new Set<string>()
-
 /** Hạn của luật "mở lại tay sang Open" theo từng dấu `daDong` (= lúc đóng + thời gian toast). Hoàn tác KHÔNG xét hạn: toast
  *  dừng hẹn giờ khi rê chuột / focus (sonner.tsx `giu`) nên còn nút là còn trả. */
 const hetLuc = new WeakMap<LanDong[], number>()
@@ -67,7 +64,6 @@ export async function luuTrangThai(ma: string, o: OptionTT, dong?: DongTicket, t
   const r = await (tra ? doiTrangThai(ma, o.id, { traLan: tra }) : doiTrangThai(ma, o.id))
   if (!r.ok) throw new Error(r.error)
   if (o.nhom !== 'Done') dong?.daDong.delete(ma)
-  if (o.nhom === 'Open' && r.doiNhom) moLaiTrongPhien.add(ma)
 }
 
 /** Kéo thẻ Kanban sang cột option (md, nhóm theo Trạng thái): bản lạc quan (state = nhóm của option) + lưu doiTrangThai.

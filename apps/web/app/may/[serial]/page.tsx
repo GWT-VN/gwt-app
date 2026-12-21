@@ -6,7 +6,8 @@ import { duongHoSoKhach } from '@/lib/khach/duong'
 import { notFound } from 'next/navigation'
 import { getMachine, mayKhoInfo, ticketsOfSerial, lichSuSerial, dsTrangThai, daiLyCuaMay, donDaiLyChon, doiTacChon } from '@/app/actions'
 import { NHAN_DO_CHAC } from '@/lib/danhSach'
-import { WarrantyBadge, vnDate } from '@/components/Badge'
+import { WarrantyBadge } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { ActivateForm } from '@/components/ActivateForm'
 import { TicketList } from '@/components/TicketList'
 import { LoiCuaMay } from '@/components/LoiCuaMay'
@@ -98,7 +99,7 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
       label: 'Ngày bắt đầu BH',
       value: (
         <>
-          {vnDate(m.warranty_start ?? m.install_date)}
+          {hienNgay(m.warranty_start ?? m.install_date)}
           {/* Ngày đoán phải nhìn ra ngay — nếu không, CS đọc hạn BH rồi báo chắc nịch
               cho khách trong khi mốc gốc chỉ là ước lượng. */}
           {m.ngay_lap_do_chac && m.ngay_lap_do_chac !== 'chinh_xac' && (
@@ -110,8 +111,8 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
       ),
     },
     { label: 'Trạng thái máy', value: m.status },
-    { label: 'Hết BH máy', value: vnDate(m.warranty_full_end) },
-    { label: 'Hết BH linh kiện', value: vnDate(m.warranty_core_end) },
+    { label: 'Hết BH máy', value: hienNgay(m.warranty_full_end) },
+    { label: 'Hết BH linh kiện', value: hienNgay(m.warranty_core_end) },
     ...(m.ghi_chu ? [{ label: 'Ghi chú', value: m.ghi_chu }] : []),
   ]
   // Chỉ vẽ khi BH đang tính thật (đã kích hoạt + có chính sách) — cùng điều kiện với WarrantyBadge; "còn/hết" lấy cờ

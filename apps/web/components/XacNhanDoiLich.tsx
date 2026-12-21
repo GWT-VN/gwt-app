@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { apDungDoiLich, type DoiLichMuc } from '@/app/actions'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /**
  * Hỏi lại trước khi dời lịch các lượt bảo trì SAU.
@@ -48,9 +48,9 @@ export function XacNhanDoiLich({
         {deXuat.map((m) => (
           <li key={m.id}>
             Lượt {m.lan_thu ?? '?'}:{' '}
-            <span className="line-through opacity-60">{m.cu ? vnDate(m.cu) : 'chưa có ngày'}</span>
+            <span className="line-through opacity-60">{m.cu ? hienNgay(m.cu) : 'chưa có ngày'}</span>
             {' → '}
-            <strong>{vnDate(m.moi)}</strong>
+            <strong>{hienNgay(m.moi)}</strong>
           </li>
         ))}
       </ul>

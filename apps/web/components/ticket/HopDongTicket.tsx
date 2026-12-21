@@ -4,20 +4,17 @@
 // xu_ly / Việc tiếp đã xong — luật MD 20261130115846; hoặc ticket CHƯA có lần lỗi nào → tạo lần 1) → hộp hỏi xử lý từng lần;
 // chữ gõ ghi thành MỐC xu_ly của lần đó (dòng thời gian lần lỗi, Task 12) — không ghi đè ô handling cũ.
 // Lần chờ / đang xử lý: UI không còn trạng thái từng lần → đóng ticket luôn gửi `dongLan` (RPC chuyển "đã xử lý", Hoàn tác
-// trả lại); không hỏi riêng. Không thiếu gì → đóng thẳng (luuTrangThai). Ticket KHÔNG tự đóng: dải gợi ý (GoiYDongTicket).
+// trả lại); không hỏi riêng. Không thiếu gì → đóng thẳng (luuTrangThai). Ticket KHÔNG tự đóng.
 // Mọi đường đổi trạng thái gọi luuTrangThai(…, dong) với `dong` của useHopDong.
 import { useRef, useState } from 'react'
 import { themLanLoiMd, themMoc } from '@/app/ticket/lan-loi-md-actions'
 import { doiTrangThai, lanKhiDong, type KhiDong, type LanDong, type LanThieu } from '@/app/ticket/trang-thai-actions'
-import { luuTrangThai, moLaiTrongPhien, type DongTicket } from '@/app/ticket/_danh-sach/luu-ticket'
-import { Alert, AlertActions, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { type DongTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { GIOI_HAN_LAN_LOI } from '@/lib/loi/lanLoi'
-import { trangThaiHieuLuc, type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { type OptionTT } from '@/lib/tuy-bien/trang-thai'
 
 const chuLoi = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Không thực hiện được — thử lại.')
 export const laHuy = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
@@ -150,38 +147,4 @@ export function useHopDong() {
     <HopDongTicket ma={hoi.ma} option={hoi.o} kd={hoi.kd} onXong={(d) => ket(d)} onHuy={() => ket(false)} />
   )
   return { dong, hop }
-}
-
-/**
- * Dải gợi ý đóng ở trang chi tiết (bên gọi đã kiểm goiYDong): "Đóng ticket" = mặc định nhóm Done, qua cùng kiểm xử lý.
- * Ticket người dùng vừa mở lại trong phiên này (moLaiTrongPhien) → không hiện tới khi tải lại trang.
- */
-export function GoiYDongTicket({ ma, ds }: { ma: string; ds: readonly OptionTT[] }) {
-  const { dong, hop } = useHopDong()
-  const [dang, setDang] = useState(false)
-  if (moLaiTrongPhien.has(ma)) return null
-  const o = trangThaiHieuLuc('Done', null, ds)
-  const bam = async () => {
-    setDang(true)
-    try {
-      await luuTrangThai(ma, o, dong)
-      thongBao.xong(`${ma} → ${o.nhan}`)
-    } catch (e) {
-      if (!laHuy(e)) thongBao.loi(`${ma}: chưa đóng được — ${chuLoi(e)}`)
-    } finally {
-      setDang(false)
-    }
-  }
-  return (
-    <Alert color="success">
-      <AlertTitle>Mọi lần lỗi đã xử lý — đóng ticket?</AlertTitle>
-      <AlertDescription>Ticket không tự đóng. Kiểm lại với khách rồi bấm đóng.</AlertDescription>
-      <AlertActions>
-        <Button variant="outline" size="sm" loading={dang} onClick={bam}>
-          Đóng ticket
-        </Button>
-      </AlertActions>
-      {hop}
-    </Alert>
-  )
 }

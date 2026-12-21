@@ -31,7 +31,7 @@ import { xnNhanMa } from '@/components/ui/data-view-styles'
 import { DongCot, ThuocTinhCot, TuyChinhCot, type QuanLyCot } from '@/components/ui/thuoc-tinh-cot'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import type { XemNhanh } from '@/components/ui/xem-nhanh'
-import { chuaLuu, laDemo, mayLoi, mucLoai, ngayNgan, tenKhach, type DuLieuTicket } from './chung'
+import { chuaLuu, laDemo, mayLoi, mucLoai, tenKhach, type DuLieuTicket } from './chung'
 import { LanLoiThat, NhatKyThat, TicketKhacThat, VatTuThat } from './the-tab'
 import { MayVaLanLoi, NhatKyHoSo, TicketKhacHoSo } from './the-tab-ho-so'
 import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
@@ -304,7 +304,7 @@ function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc
                     <span className="tabular-nums">{x.ma}</span> · {x.viec}
                   </ItemTitle>
                   <ItemDescription>
-                    <span className="tabular-nums">Khách báo {ngayNgan(x.ngay)}</span> · {x.vi}
+                    <span className="tabular-nums">Khách báo {hienNgay(x.ngay)}</span> · {x.vi}
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions>
@@ -331,7 +331,7 @@ function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc
                 <span className="tabular-nums">{x.ticket_code}</span> · {mayLoi(x)}
               </ItemTitle>
               <ItemDescription>
-                <span className="tabular-nums">Tạo {ngayNgan(x.created_at)}</span> · {t.serial && x.serial === t.serial ? 'Cùng máy' : 'Cùng khách'}
+                <span className="tabular-nums">Tạo {hienNgay(x.created_at)}</span> · {t.serial && x.serial === t.serial ? 'Cùng máy' : 'Cùng khách'}
               </ItemDescription>
             </ItemContent>
             <ItemActions>

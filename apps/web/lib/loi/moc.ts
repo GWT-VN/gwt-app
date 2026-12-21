@@ -38,19 +38,6 @@ export const mocCuaLan = (moc: readonly MocLoi[], so: number) =>
 
 export const viecMo = (moc: readonly MocLoi[]) => moc.filter((x) => x.kieu === 'viec' && !x.xongLuc)
 
-/**
- * Luật đóng — khớp set_ticket_status MD (20261130115846): ticket phải có ≥ 1 lần; mỗi lần (trừ 'khong_loi') có ≥ 1 mốc của
- * CSKH/KT — handling cũ (mốc gộp), mốc xu_ly, hoặc Việc tiếp đã xong. null = đóng được.
- */
-export function lyDoChuaDong(lan: readonly LanMoc[], moc: readonly MocLoi[]): string | null {
-  if (!lan.length) return 'Chưa có lần lỗi nào ghi xử lý.'
-  for (const l of [...lan].sort((a, b) => a.so - b.so)) {
-    if (l.status === 'khong_loi') continue
-    if (!mocCuaLan(moc, l.so).some((x) => x.vai !== 'khach')) return `Lần ${l.so} chưa có mốc xử lý của CSKH/KT.`
-  }
-  return null
-}
-
 type LanCu = { id: string; report_no: number; reported_on: string | null; created_at: string; customer_said: string | null; handling: string | null }
 /** Dữ liệu cũ của một lần → tối đa 2 mốc gộp (khách báo · xử lý), cùng ngày khách báo (không có → ngày tạo lần). */
 export function mocGop(r: LanCu): MocLoi[] {

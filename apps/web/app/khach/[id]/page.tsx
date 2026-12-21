@@ -11,7 +11,8 @@ import { GopKhachButton } from '@/components/GopKhachButton'
 import { GanKenh } from '@/components/GanKenh'
 import { KhachTabs } from '@/components/KhachTabs'
 import { TicketList } from '@/components/TicketList'
-import { WarrantyBadge, vnDate } from '@/components/Badge'
+import { WarrantyBadge } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { NutQuayLai } from '@/components/NutQuayLai'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ManV2 } from '@/components/khung/ManV2'
@@ -71,7 +72,7 @@ async function TrangKhachCu({ id }: { id: string }) {
                   {m.product_name ?? m.serial}
                 </Link>
                 <div className="tabular-nums text-xs text-muted-foreground">{m.serial}</div>
-                <div className="text-xs text-muted-foreground">Lắp: {vnDate(m.install_date)}</div>
+                <div className="text-xs text-muted-foreground">Lắp: {hienNgay(m.install_date)}</div>
               </div>
               <WarrantyBadge m={m} />
             </li>
@@ -112,11 +113,11 @@ async function TrangKhachCu({ id }: { id: string }) {
               <li key={v.visit_id} className="px-3 py-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-foreground">
-                    <span className="text-muted-foreground">Lần {v.lan_thu ?? '?'}</span> · {vnDate(v.due_date)}
+                    <span className="text-muted-foreground">Lần {v.lan_thu ?? '?'}</span> · {hienNgay(v.due_date)}
                     {v.bo_may && <span className="text-muted-foreground"> · {v.bo_may}</span>}
                   </span>
                   {v.completed_at
-                    ? <span className="text-xs text-(--color-text-success)">✓ đã làm {vnDate(v.completed_at.slice(0, 10))}</span>
+                    ? <span className="text-xs text-(--color-text-success)">✓ đã làm {hienNgay(v.completed_at.slice(0, 10))}</span>
                     : <span className="text-xs text-(--color-text-warning)">chưa làm</span>}
                 </div>
                 {(doNuoc || v.ket_qua_ghi_chu) && <div className="text-[11px] text-muted-foreground mt-0.5">💧 {doNuoc}{v.ket_qua_ghi_chu ? ` · ${v.ket_qua_ghi_chu}` : ''}</div>}

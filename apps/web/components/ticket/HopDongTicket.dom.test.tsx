@@ -18,10 +18,9 @@ vi.mock('@/app/ticket/lan-loi-md-actions', () => ({
 
 import { doiTrangThai, lanKhiDong, type KhiDong } from '@/app/ticket/trang-thai-actions'
 import { suaLanLoiMd, themLanLoiMd, themMoc } from '@/app/ticket/lan-loi-md-actions'
-import { moLaiTrongPhien } from '@/app/ticket/_danh-sach/luu-ticket'
 import { DsRoot } from '@/components/ui/ds-root'
-import { goiYDong, type OptionTT } from '@/lib/tuy-bien/trang-thai'
-import { GoiYDongTicket, HopDongTicket } from './HopDongTicket'
+import { type OptionTT } from '@/lib/tuy-bien/trang-thai'
+import { HopDongTicket } from './HopDongTicket'
 import { OTrangThai } from './TrangThaiTicket'
 
 const o = (id: string, nhan: string, nhom: OptionTT['nhom'], macDinh = false): OptionTT =>
@@ -194,25 +193,5 @@ describe('OTrangThai — chọn option nhóm Done đi qua kiểm đóng', () => 
     await user.click(await screen.findByRole('menuitemradio', { name: 'Mới tiếp nhận' }))
     await waitFor(() => expect(doiTrangThai).toHaveBeenCalledWith('TK-1', DS[0].id))
     expect(lanKhiDong).not.toHaveBeenCalled()
-  })
-})
-
-describe('goiYDong + dải gợi ý', () => {
-  test('theo luật mốc (lyDoChuaDong): Open + mọi lần đã có mốc xử lý (≥1 lần cần xử lý) → true; còn lý do / toàn không lỗi / đã đóng → false', () => {
-    // Trạng thái từng lần (chờ / đang xử lý) KHÔNG còn quyết định — chỉ còn 'khong_loi'.
-    expect(goiYDong([{ status: 'cho_xu_ly' }, { status: 'khong_loi' }], null, 'Open')).toBe(true)
-    expect(goiYDong([{ status: 'cho_xu_ly' }], 'Lần 1 chưa có mốc xử lý của CSKH/KT.', 'Open')).toBe(false)
-    expect(goiYDong([], 'Chưa có lần lỗi nào ghi xử lý.', 'Open')).toBe(false)
-    expect(goiYDong([{ status: 'khong_loi' }, { status: 'khong_loi' }], null, 'Open')).toBe(false)
-    expect(goiYDong([{ status: 'da_xu_ly' }], null, 'Done')).toBe(false)
-  })
-  test('dải gợi ý ẩn với ticket người dùng vừa mở lại trong phiên (tới khi tải lại trang)', () => {
-    const { unmount } = render(<DsRoot><GoiYDongTicket ma="TK-7" ds={DS} /></DsRoot>)
-    expect(screen.getByText('Mọi lần lỗi đã xử lý — đóng ticket?')).toBeTruthy()
-    unmount()
-    moLaiTrongPhien.add('TK-7')
-    render(<DsRoot><GoiYDongTicket ma="TK-7" ds={DS} /></DsRoot>)
-    expect(screen.queryByText('Mọi lần lỗi đã xử lý — đóng ticket?')).toBeNull()
-    moLaiTrongPhien.delete('TK-7')
   })
 })

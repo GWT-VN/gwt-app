@@ -1,13 +1,7 @@
 // Tab + trường lọc của "Khách cần dọn dữ liệu" (khuôn Ticket F — docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). File
-// THƯỜNG: listToFix (app/actions.ts) lọc ở DB bằng `dieuKienKhachDon`, BangKhachDon (client) dựng nút Lọc + tab.
+// THƯỜNG: listToFix (app/actions.ts) lọc ở DB bằng `dieuKienKhachDon`, tab "Cần dọn" của bảng Khách hàng dùng.
 import type { DieuKienLoc, KieuTruong } from '@/bang/locTruong'
 import { chon } from '@/bang/locDb'
-
-/** Giá trị của trường `thieu` — hai lý do một khách nằm trong danh sách. */
-export const THIEU_KHACH_DON = [
-  { giaTri: 'sdt', nhan: 'SĐT (thiếu / sai)' },
-  { giaTri: 'dia_chi', nhan: 'Địa chỉ' },
-]
 
 /** Lọc ▸ trường: `thieu` (SĐT / địa chỉ), `tinh` = tỉnh/TP (cột `province`, danh mục TINH_VN như ô sửa tỉnh). */
 export const TRUONG_KHACH_DON: { id: string; ten: string; kieu: KieuTruong }[] = [
@@ -34,5 +28,3 @@ export function dieuKienKhachDon(d: DieuKienLoc): string[] {
   // Mọi khách ở đây đều thiếu ít nhất một mục: "trống" = không dòng nào, "có giá trị" = không lọc.
   return d.phep === 'trong' ? ['id.is.null'] : []
 }
-
-export const TAB_KHACH_DON =[{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]

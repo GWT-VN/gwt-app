@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { suaReplacement, deleteReplacement } from '@/app/actions'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 type Row = { id: string; filter_code: string; replaced_at: string; note: string | null }
 type KetQua = { ok: true; applied: boolean } | { ok: false; error: string }
@@ -61,7 +61,7 @@ export function LichSuThayLoi({ serial, items }: { serial: string; items: Row[] 
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600">
-                  {vnDate(h.replaced_at)} — <span className="font-mono">{h.filter_code}</span>
+                  {hienNgay(h.replaced_at)} — <span className="font-mono">{h.filter_code}</span>
                   {h.note && <span className="text-slate-400"> · {h.note}</span>}
                 </span>
                 <span className="flex gap-2 flex-none">

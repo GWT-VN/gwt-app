@@ -43,11 +43,9 @@ export const DEMO_KHONG_LUU = 'Demo — không lưu'
 
 export const chuaLuu = () => thongBao.xong('Chưa lưu — hành động này chưa nối dữ liệu')
 
-/** SĐT che, chỉ giữ 4 số cuối. */
-export const cheSdt = (s: string | null) => (s ? `•••${s.replace(/\D/g, '').slice(-4)}` : null)
 
 
-export { mayLoi, ngayGioNgan, ngayNgan, tenKhach } from './truong-f'
+export { mayLoi, ngayGioNgan, tenKhach } from './truong-f'
 
 /** Ghi tham số URL (giữ mọi tham số khác, đổi lọc → bỏ `trang`). */
 export function useDatUrl() {

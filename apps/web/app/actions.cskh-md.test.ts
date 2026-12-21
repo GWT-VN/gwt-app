@@ -32,7 +32,7 @@ vi.mock('@/lib/nen-tang/kiem-quyen', () => ({
 }))
 
 import { getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial } from './actions'
-import { danhMucLoi, doiMayTicket, dongMayCuaTicket, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay } from './ticket/loi-actions'
+import { danhMucLoi, doiMayTicket, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay } from './ticket/loi-actions'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
 import { suaLanLoi, themLanLoi, xoaLanLoi } from './ticket/lan-loi-actions'
 import { LAN_LOI_O_MD } from '@/lib/loi/lanLoi'
@@ -174,37 +174,6 @@ describe('danhMucLoi(…, chiSt) — trang danh mục đọc đúng nguồn nó 
     duLieu = { 'st:public.loi_danh_muc': [{ code: 'E3', ten: 'Lỗi E3' }] }
     expect(await danhMucLoi(false, true)).toEqual([{ code: 'E3', ten: 'Lỗi E3' }])
     expect(goi).toEqual(['st:public.loi_danh_muc'])
-  })
-})
-
-const lanMd = (o: Record<string, unknown>) => ({
-  id: 'r', ticket_code: 'TK-1', report_no: 1, serial: 'S1', source_serial: null, internal_code: 'CTS20', issue_code: 'E3',
-  customer_said: null, handling: null, handling_source: null, status: 'dang_xu_ly', created_at: '2026-11-20T02:00:00Z',
-  issue_codes: { name: 'Lỗi E3' }, ...o,
-})
-
-describe('dongMayCuaTicket (trang chi tiết) theo CSKH_NGUON', () => {
-  it('md: MỘT dòng mỗi máy (lần mới nhất của máy, giữ thứ tự xuất hiện); cho_xu_ly giữ nguyên', async () => {
-    vi.stubEnv('CSKH_NGUON', 'md')
-    duLieu = {
-      'md:customer_care.issue_reports': [
-        lanMd({ id: 'r1', report_no: 1, serial: 'S1', status: 'da_xu_ly' }),
-        lanMd({ id: 'r2', report_no: 2, serial: null, status: 'cho_xu_ly', issue_code: 'CHUA_PHAN_LOAI' }),
-        lanMd({ id: 'r3', report_no: 3, serial: 'S1', status: 'cho_xu_ly' }),
-      ],
-    }
-    const ds = await dongMayCuaTicket('TK-1')
-    expect(ds.map((d) => [d.id, d.serial, d.trang_thai])).toEqual([['r3', 'S1', 'cho_xu_ly'], ['r2', null, 'cho_xu_ly']])
-    expect(goi.filter((g) => g.startsWith('st:'))).toEqual([])
-  })
-
-  it('st: mọi dòng ticket_may như cũ', async () => {
-    vi.stubEnv('CSKH_NGUON', '')
-    duLieu = { 'st:public.ticket_may': [
-      { id: 'a', ticket_code: 'TK-1', serial: 'S1', loi_danh_muc: null },
-      { id: 'b', ticket_code: 'TK-1', serial: 'S1', loi_danh_muc: null },
-    ] }
-    expect((await dongMayCuaTicket('TK-1')).map((d) => d.id)).toEqual(['a', 'b'])
   })
 })
 

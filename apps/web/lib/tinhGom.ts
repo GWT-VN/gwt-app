@@ -9,14 +9,11 @@
  * Bảng bí danh dưới đây **chép từ dữ liệu THẬT đo ngày 21/08/2026**, không phải đoán.
  * Thêm bí danh mới thì đo lại rồi thêm, đừng bịa.
  */
+import { boDau } from '@/bang/timkiem'
 
 /** Bỏ dấu + hạ chữ thường + bỏ tiền tố hành chính + gộp khoảng trắng/gạch nối. */
 function chuanHoa(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase()
+  return boDau(s)
     .replace(/^(tp\.?|thanh pho|tinh)\s+/, '')
     .replace(/[\s\-.]+/g, ' ')
     .trim()

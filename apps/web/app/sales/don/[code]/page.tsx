@@ -13,7 +13,8 @@ import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chiTietDon } from '../../actions'
 import { OrderActions } from '../../OrderActions'
-import { Field, SalesScreen, StatusBadge, TabBadge, fmtDate, fmtQty, fmtVnd } from '../../_ui'
+import { Field, SalesScreen, StatusBadge, TabBadge, fmtQty, fmtVnd } from '../../_ui'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import {
   nhanVat, NHAN_O_SHEET, KHOI_O_SHEET, O_TICK, O_TIEN, O_NGAY,
 } from '../../_types'
@@ -195,7 +196,7 @@ export default async function ChiTietDonPage({
           <div className="space-y-4">
             <Card>
               <PropertyList>
-                <Field label="Ngày" value={fmtDate(don.order_date)} />
+                <Field label="Ngày" value={hienNgay(don.order_date)} />
                 <Field
                   label="Khách"
                   value={
@@ -232,7 +233,7 @@ export default async function ChiTietDonPage({
                   <Field label="Địa chỉ" value={don.address} />
                   <Field label="Mã đơn đối tác" value={don.partner_order_code} />
                   <Field label="Mã vận đơn" value={don.shipping_code} />
-                  <Field label="Ngày lắp đặt" value={fmtDate(don.install_date)} />
+                  <Field label="Ngày lắp đặt" value={hienNgay(don.install_date)} />
                 </PropertyList>
               </Card>
             )}
@@ -255,7 +256,7 @@ function coGiaTri(v: unknown): boolean {
 function hienGiaTri(khoa: string, v: unknown) {
   if (O_TICK.has(khoa)) return <span className="text-(--color-text-success)">✓ có</span>
   if (O_TIEN.has(khoa)) return fmtVnd(Number(v) || 0)
-  if (O_NGAY.has(khoa)) return fmtDate(String(v))
+  if (O_NGAY.has(khoa)) return hienNgay(String(v))
   const chu = String(v)
   // Link tracking bấm được — dán vào rồi mà phải copy tay thì thà không lưu.
   if (khoa === 'tracking_url' && /^https?:\/\//.test(chu)) {

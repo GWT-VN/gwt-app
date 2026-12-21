@@ -6,7 +6,6 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { Bubble, BubbleContent, BubbleReactions } from './bubble'
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from './carousel'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from './chart'
-import { DirectionProvider, useDirection } from './direction'
 import { Marker, MarkerContent, MarkerIcon } from './marker'
 import { Message, MessageAvatar, MessageContent, MessageFooter, MessageHeader } from './message'
 import {
@@ -229,16 +228,4 @@ test('Marker: biến thể separator/border, icon aria-hidden', () => {
   expect(a.className).toContain('before:bg-border')
   expect(b.className).toContain('border-b border-border pb-2')
   expect(container.querySelector('[data-slot="marker-icon"]')!.getAttribute('aria-hidden')).toBe('true')
-})
-
-test('DirectionProvider: prop direction (shadcn) đè dir', () => {
-  function Doc() {
-    return <span>{useDirection()}</span>
-  }
-  render(
-    <DirectionProvider dir="ltr" direction="rtl">
-      <Doc />
-    </DirectionProvider>,
-  )
-  expect(screen.getByText('rtl')).toBeTruthy()
 })

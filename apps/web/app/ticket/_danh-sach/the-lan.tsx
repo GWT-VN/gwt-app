@@ -17,7 +17,7 @@ import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Textarea } from '@/components/ui/textarea'
 import { TheGap } from '@/components/ui/the-gap'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
-import { ngayNgan } from './chung'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /** Một lần trên thẻ. */
 export type LanThe = {
@@ -75,7 +75,7 @@ function TheLan({ lan, nguoi, moSan, vuaThem }: { lan: LanThe; nguoi: string; mo
       tieuDe={
         <>
           Lần {so}
-          <span className="font-normal tabular-nums text-muted-foreground">· khách báo {ngayNgan(lan.ngay)}</span>
+          <span className="font-normal tabular-nums text-muted-foreground">· khách báo {hienNgay(lan.ngay)}</span>
         </>
       }
     >

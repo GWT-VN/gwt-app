@@ -15,7 +15,8 @@ import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chiTietKhach } from '../../actions'
 import { isAppCustomer } from '../../_db'
 import { CustomerActions } from '../../CustomerActions'
-import { Field, SalesScreen, TabBadge, fmtDate, fmtPhone, fmtQty } from '../../_ui'
+import { Field, SalesScreen, TabBadge, fmtPhone, fmtQty } from '../../_ui'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { TabHoSo } from './tab-ho-so'
 
 export const metadata = { title: 'Hồ sơ khách · GWT Sales' }
@@ -59,7 +60,7 @@ export default async function ChiTietKhachPage({
           <TableBody>
             {purchases.map((p) => (
               <TableRow key={p.key}>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDate(p.order_date)}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{hienNgay(p.order_date)}</TableCell>
                 <TableCell className="whitespace-nowrap">
                   {p.order_code ? (
                     <Link href={`/sales/don/${encodeURIComponent(p.order_code)}`} className="inline-flex items-center gap-1.5 text-(--color-text-info) hover:underline">
@@ -112,8 +113,8 @@ export default async function ChiTietKhachPage({
         <Card>
           <PropertyList tieuDe="Thông tin bán hàng">
             <Field label="Số đơn" value={`${c.total_orders ?? 0}${c.total_gift_orders ? ` (+${c.total_gift_orders} tặng)` : ''}`} />
-            <Field label="Mua lần đầu" value={fmtDate(c.first_order_date)} />
-            <Field label="Mua gần nhất" value={fmtDate(c.last_order_date)} />
+            <Field label="Mua lần đầu" value={hienNgay(c.first_order_date)} />
+            <Field label="Mua gần nhất" value={hienNgay(c.last_order_date)} />
             <Field label="Kênh" value={c.kenh} />
             <Field label="Sales phụ trách" value={c.sales_owner} />
             <Field label="Mã khách (hệ mới)" value={c.ma_kh} />

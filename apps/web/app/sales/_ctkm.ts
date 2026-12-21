@@ -7,6 +7,7 @@
  *  · KHUYẾN MÃI KHÁCH LẺ — theo KÊNH của đơn, theo khoảng ngày.
  *  · Khách đã có bậc thì KHÔNG ăn khuyến mãi khách lẻ (CEO chốt 21/08/2026).
  */
+import { dinhDangSo } from '@/lib/dinh-dang-so'
 
 /** `KHONG` = chương trình không giảm giá, chỉ tặng quà (CEO chốt 24/08/2026). */
 export type KieuGiam = 'PCT' | 'TIEN' | 'CON' | 'KHONG'
@@ -238,16 +239,14 @@ export function capGiaVaPct(
   return { pct: Math.round((1 - v / ny) * 1000) / 10, gia: Math.round(v) }
 }
 
-const vndCt = new Intl.NumberFormat('vi-VN')
-
 /** Nhãn mức giảm cho danh sách: "Giảm 12%" · "Giảm 5.000.000 ₫" · "Giá còn 29.900.000 ₫". */
 export function nhanKieuGiam(kieu: KieuGiam, muc: number | null | undefined): string {
   if (kieu === 'KHONG') return 'Chỉ tặng quà'
   if (muc == null || !Number.isFinite(Number(muc))) return 'Chưa đặt mức giảm'
   const m = Number(muc)
   if (kieu === 'PCT') return `Giảm ${m}%`
-  if (kieu === 'TIEN') return `Giảm ${vndCt.format(Math.round(m))} ₫`
-  return `Giá còn ${vndCt.format(Math.round(m))} ₫`
+  if (kieu === 'TIEN') return `Giảm ${dinhDangSo(Math.round(m))} ₫`
+  return `Giá còn ${dinhDangSo(Math.round(m))} ₫`
 }
 
 export const NHAN_NHOM_KHACH: Record<string, string> = {

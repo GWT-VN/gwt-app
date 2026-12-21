@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addTicketItem, deleteTicketItem, type TicketMuc, type CatalogItem } from '@/app/actions'
 import { SerialPicker } from '@/components/SerialPicker'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 const HOM_NAY = () => new Date().toISOString().slice(0, 10)
 /** Chỉ giữ chữ số — dùng cho ô SL / Thành tiền (chặn ký tự lạ ngay khi gõ). */
@@ -120,7 +120,7 @@ export function TicketItems(
                         {it.tinh_phi ? 'Thu phí' : 'Miễn phí'}
                       </Badge>
                       {it.tinh_phi && it.ngay_thu_phi && (
-                        <span className="text-xs text-muted-foreground">· thu {vnDate(it.ngay_thu_phi)}</span>
+                        <span className="text-xs text-muted-foreground">· thu {hienNgay(it.ngay_thu_phi)}</span>
                       )}
                     </div>
                     {it.catalog_code && <span className="font-mono text-[10px] text-muted-foreground">{it.catalog_code}</span>}

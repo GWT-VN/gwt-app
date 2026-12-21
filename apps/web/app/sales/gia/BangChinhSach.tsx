@@ -12,10 +12,10 @@ import { Table, TableWrap, TableHeader, TableBody, TableRow, TableHead, TableCel
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState, useTransition } from 'react'
+import { dinhDangSo } from '@/lib/dinh-dang-so'
 import { luuOChinhSach, luuHangLoat, type DongChinhSach, type DongLichSuGia } from './actions'
 import { capGiaVaPct, type Bac } from '../_ctkm'
 
-const vnd = new Intl.NumberFormat('vi-VN')
 const BAC: { ma: Bac; nhan: string }[] = [
   { ma: 'NPP', nhan: 'Cấp 1 · NPP' },
   { ma: 'DAI_LY', nhan: 'Cấp 2 · Đại lý' },
@@ -173,7 +173,7 @@ export function BangChinhSach({
                     <div className="font-mono text-[11px] text-muted-foreground">{d.ma}</div>
                   </TableCell>
                   <TableCell phai className="whitespace-nowrap font-semibold tabular-nums text-foreground">
-                    {vnd.format(d.niem_yet)} ₫
+                    {dinhDangSo(d.niem_yet)} ₫
                   </TableCell>
                   {BAC.map((b) => (
                     <TableCell key={b.ma} className="border-l border-border" colSpan={2}>
@@ -243,7 +243,7 @@ export function BangChinhSach({
                       </TableCell>
                       <TableCell>{BAC.find((b) => b.ma === h.bac)?.nhan ?? h.bac}</TableCell>
                       <TableCell phai className="tabular-nums">{h.giam_pct == null ? '—' : `${h.giam_pct}%`}</TableCell>
-                      <TableCell phai className="whitespace-nowrap tabular-nums">{h.gia_ban == null ? '—' : `${vnd.format(h.gia_ban)} ₫`}</TableCell>
+                      <TableCell phai className="whitespace-nowrap tabular-nums">{h.gia_ban == null ? '—' : `${dinhDangSo(h.gia_ban)} ₫`}</TableCell>
                       <TableCell className="whitespace-nowrap tabular-nums">{h.hieu_luc_tu}</TableCell>
                       <TableCell className="whitespace-nowrap tabular-nums">
                         {cu ? h.hieu_luc_den

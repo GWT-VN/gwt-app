@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChatCircleDots, Drop, NotePencil, Plus, PushPin, Sparkle, Ticket as TicketIcon, Wrench, X } from '@phosphor-icons/react/ssr'
 import { addTicketNote, type Ticket } from '@/app/actions'
 import { isoNgay } from '@/bang/ngay'
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/components/ui/composer'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -37,7 +38,7 @@ type SuKien = {
   ticket?: string
 }
 
-const ngayVN = (luc: string) => new Date(Date.parse(luc) + 7 * 3600e3).toISOString().slice(0, 10)
+const ngayVN = (luc: string) => ngayVNHomNay(new Date(luc))
 
 /** Ghi chú → mục: icon + chữ nói NGUỒN (gõ tay · AI tóm tắt · Pancake). */
 const suKienGhiChu = (g: GhiChuKH): SuKien => ({

@@ -2,7 +2,6 @@
 // Nguồn MD: customization.field_options + view v_ticket_status (Ruling 2). Dùng được cả client lẫn server.
 // MỘT chỗ cho nhãn / màu / thứ tự trạng thái — nơi khác không tự khai lại {Open: 'Đang mở'…}.
 import type { MucTrangThai } from '@/components/ui/inline-edit'
-import type { TrangThaiLanMd } from '@/lib/loi/lanLoi'
 import { mauBadge, type MauOption } from './mau'
 
 export type NhomTT = 'Open' | 'Done' | 'Cancel'
@@ -117,9 +116,3 @@ export function trangThaiKhiTao(id: string, ds: readonly OptionTT[]): { state: N
   const o = ds.find((x) => x.id === id) ?? macDinhTao(ds)
   return { state: o.nhom, ghiThem: trangThaiHieuLuc(o.nhom, null, ds).id === o.id ? null : o }
 }
-
-/** Dải gợi ý "Mọi lần lỗi đã xử lý — đóng ticket?" (spec quyết định 9 — ticket KHÔNG tự đóng): ticket đang mở và luật mốc
- *  cho đóng (`lyDo` = `lyDoChuaDong` của lib/loi/moc.ts — khớp RPC MD; trạng thái chờ / đang xử lý từng lần không còn quyết
- *  định, Task 12) + có ≥ 1 lần cần xử lý (toàn "không lỗi" → không gợi ý: câu "đã xử lý" sai nghĩa). */
-export const goiYDong = (lan: readonly { status?: TrangThaiLanMd }[], lyDo: string | null, state: NhomTT): boolean =>
-  state === 'Open' && lyDo === null && lan.some((l) => l.status !== 'khong_loi')

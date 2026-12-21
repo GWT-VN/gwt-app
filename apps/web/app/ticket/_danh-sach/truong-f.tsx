@@ -29,8 +29,6 @@ export const KHAN_KHONG = 'khong'
 /** Giá trị "Chưa giao" của Phụ trách (tên người không bao giờ là "-"). */
 export const CHUA_GIAO = '-'
 // Ngày của danh sách ticket F — CEO 26/11 "ngày tháng format 14/08/24": dd/MM/yy (cần giờ: dd/MM/yy HH:mm), giờ VN.
-/** Ngày mặc định toàn app (dd/MM, khác năm dd/MM/yy — lib/dinh-dang-ngay); trống → "—". */
-export const ngayNgan = (iso: string | null | undefined) => hienNgay(iso)
 /** dd/MM/yy HH:mm (giờ VN); trống → null. */
 export const ngayGioNgan = (iso: string | null | undefined) => (iso ? hienNgay(iso, 'gio') : null)
 
@@ -182,7 +180,7 @@ export const SO_TRUONG_F: TruongMan<Ticket>[] = [
     loc: { kieu: 'chon', lay: (t) => t.province },
   },
   {
-    id: 'tao', ten: 'Ngày tạo', icon: CalendarBlank, hien: (t) => ngayNgan(t.created_at),
+    id: 'tao', ten: 'Ngày tạo', icon: CalendarBlank, hien: (t) => hienNgay(t.created_at),
     bang: { kieu: 'sap', anMacDinh: true, ngay: true, nghia: { tang: 'Cũ nhất trước', giam: 'Mới tạo trước' } },
     loc: { kieu: 'ngay', lay: (t) => t.created_at },
   },

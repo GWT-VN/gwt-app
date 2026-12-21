@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { timGop } from '@/app/actions'
-import { WarrantyBadge, vnDate } from '@/components/Badge'
+import { WarrantyBadge } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { StateBadge, KhanBadge, vnDateTime } from '@/components/TicketBadge'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
@@ -84,7 +85,7 @@ export default async function TimGopPage({
                             ) : (m.customer_name ?? '—')}
                             {' · '}
                             {m.primary_phone ?? <span className="text-(--color-text-warning)">thiếu SĐT</span>}
-                            {' · lắp '}{vnDate(m.install_date)}
+                            {' · lắp '}{hienNgay(m.install_date)}
                           </p>
                         </div>
                         <WarrantyBadge m={m} />

@@ -69,7 +69,7 @@ export function ChipLuotBan({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className={oSuaNhan} aria-label={`Lượt bán: ${m.nhan}`}>
-          {/* Bọc `contents` như TrangThaiBan: viền rê của `oSuaNhan` vẽ lên CHÁU (chip), không lên từng con của nhãn. */}
+          {/* Bọc `contents`: viền rê của `oSuaNhan` vẽ lên CHÁU (chip), không lên từng con của nhãn. */}
           <span className="contents">
             <ChipTrangThai muc={m} value={{ tt: m.gt }} caret className={chipClass} />
           </span>

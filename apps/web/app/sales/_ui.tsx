@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { PropertyRow } from '@/components/ui/property-list'
 import { cn } from '@/lib/utils'
 // Helper hiển thị + badge dùng chung cho khu Sales. Thuần trình bày (render ở server).
-import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { dinhDangSo } from '@/lib/dinh-dang-so'
 
 export function SalesScreen({ className, ...props }: ComponentProps<'main'>) {
   return (
@@ -14,20 +14,16 @@ export function SalesScreen({ className, ...props }: ComponentProps<'main'>) {
   )
 }
 
-const vnd = new Intl.NumberFormat('vi-VN')
-
 export function fmtVnd(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return ''
-  return vnd.format(Math.round(Number(n))) + ' ₫'
+  return dinhDangSo(Math.round(Number(n))) + ' ₫'
 }
 
 export function fmtQty(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return ''
-  return vnd.format(Number(n))
+  return dinhDangSo(Number(n))
 }
 
-/** order_date lưu 'YYYY-MM-DD' → mặc định `hienNgay` (dd/MM, khác năm dd/MM/yy), không lệch múi giờ. */
-export const fmtDate = (d: string | null | undefined): string => hienNgay(d)
 
 /** SĐT có thể mất số 0 đầu (lưu dạng số) → thêm lại khi thấy 9 chữ số. */
 export function fmtPhone(raw: string | null | undefined): string {

@@ -5115,16 +5115,6 @@ export async function ticketsInGroup(groupCode: string): Promise<TicketIssue[]> 
   return (data ?? []) as TicketIssue[]
 }
 
-/** Nhóm lỗi của MỘT ticket — nhúng vào trang chi tiết ticket. */
-export async function groupsOfTicket(ticketCode: string): Promise<TicketIssue[]> {
-  await requireStaff()
-  await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
-    .from('v_ticket_issue').select('*').eq('ticket_code', ticketCode)
-  if (error) throw new Error(error.message)
-  return ((data ?? []) as TicketIssue[]).sort((a, b) => UU_TIEN[a.muc_do] - UU_TIEN[b.muc_do])
-}
-
 export type ChuaPhanNhom = {
   ticket_code: string
   state: string

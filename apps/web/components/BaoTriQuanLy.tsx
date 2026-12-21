@@ -17,7 +17,7 @@ import { dangCo, type KhachDayDu } from '@/lib/gopKhach'
 import { sinhLichBaoTri, vungTheoTinh, macDinhTheoBoMay, type Vung } from '@/lib/lichBaoTri'
 import { tinCayThap } from '@/lib/khopPlanKhach'
 import { KhachPicker } from '@/components/KhachPicker'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /** Nhãn trên ô (chữ nhỏ muted, ô DS ngay dưới). */
 const NHAN = 'flex flex-col gap-1 text-xs text-muted-foreground'
@@ -174,7 +174,7 @@ export function BaoTriQuanLy({ chuaMap, daMap, sapHet, phan = 'all', moTaoKhach 
                 <span>
                   <Link href={`/khach/${s.customer_id}`} prefetch={false} className="text-foreground underline">{s.ten_khach ?? '(khách)'}</Link>
                   <span className="text-xs text-muted-foreground font-mono"> · {s.primary_phone ?? '—'}</span>
-                  <span className="text-xs text-muted-foreground"> · {s.bo_may ?? '—'} · còn {s.con_lai} lượt{s.luot_cuoi ? ` · lượt cuối ${vnDate(s.luot_cuoi)}` : ''}</span>
+                  <span className="text-xs text-muted-foreground"> · {s.bo_may ?? '—'} · còn {s.con_lai} lượt{s.luot_cuoi ? ` · lượt cuối ${hienNgay(s.luot_cuoi)}` : ''}</span>
                 </span>
               </li>
             ))}
@@ -437,7 +437,7 @@ export function BaoTriQuanLy({ chuaMap, daMap, sapHet, phan = 'all', moTaoKhach 
                         </span>
                       )}
                       <span>· đã lên {p.so_visit} lượt</span>
-                      {p.ngay_bat_dau && <span>· bắt đầu {vnDate(p.ngay_bat_dau)}</span>}
+                      {p.ngay_bat_dau && <span>· bắt đầu {hienNgay(p.ngay_bat_dau)}</span>}
                       {p.chu_ky_thang && <span>· mỗi {p.chu_ky_thang} tháng</span>}
                     </div>
                   </div>
@@ -494,7 +494,7 @@ export function BaoTriQuanLy({ chuaMap, daMap, sapHet, phan = 'all', moTaoKhach 
                         <p className="text-[10px] text-muted-foreground mb-1">Mốc luôn nằm đúng tháng của chu kỳ; ngày có thể lệch vài hôm vì tháng ngắn/dài khác nhau và phải né T7/CN.</p>
                         <div className="flex flex-wrap gap-1">
                           {preview.map((d, i) => (
-                            <span key={d + i} className="px-1.5 py-0.5 rounded bg-card border text-foreground">L{i + 1}: {vnDate(d)}</span>
+                            <span key={d + i} className="px-1.5 py-0.5 rounded bg-card border text-foreground">L{i + 1}: {hienNgay(d)}</span>
                           ))}
                         </div>
                       </div>

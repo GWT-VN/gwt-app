@@ -12,6 +12,7 @@
  * Ngày thao tác bằng UTC (Date.UTC/getUTCDay) để KHÔNG lệch múi giờ — đầu vào/ra đều
  * là chuỗi 'YYYY-MM-DD'.
  */
+import { boDau } from '@/bang/timkiem'
 
 export type Vung = 'bac' | 'nam'
 
@@ -48,11 +49,6 @@ export function loaiMayTheoBoMay(boMay: string | null | undefined): 'POU' | 'POE
   return s.includes('WH15A') || s.includes('WH30A') ? 'POE' : null
 }
 
-/** Bỏ dấu + thường hoá để so tên tỉnh. */
-function boDau(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim()
-}
-
 /** Tỉnh/TP thuộc vùng 'nam' (chỉ nghỉ CN). Còn lại (gồm miền Bắc + Đà Nẵng) là 'bac'. */
 const TINH_NAM = new Set([
   'ho chi minh', 'tp ho chi minh', 'tphcm', 'hcm', 'sai gon',
@@ -64,7 +60,7 @@ const TINH_NAM = new Set([
 /** Suy vùng từ tỉnh của khách. Mặc định 'bac' (nghiêm hơn) khi trống/không rõ; cho ghi đè tay. */
 export function vungTheoTinh(province: string | null | undefined): Vung {
   if (!province) return 'bac'
-  const p = boDau(province)
+  const p = boDau(province).trim()
   for (const nam of TINH_NAM) if (p.includes(nam)) return 'nam'
   return 'bac'
 }

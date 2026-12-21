@@ -129,7 +129,6 @@ export const tr = cn(
   'not-data-[state=selected]:data-con-tro:[--nen-dong:var(--alpha-04)]',
   '[outline:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-(--ring)',
 )
-export const tfootTd = 'bg-muted font-semibold border-t border-solid border-(--border) border-b-0'
 /** `TableCaption`: shadcn `mt-4 text-sm text-muted-foreground` → 14/20 muted (artifact chưa có). */
 export const caption = cn(kv, 'mt-4 text-[14px] leading-5 text-muted-foreground')
 /** `.b-phai`. */

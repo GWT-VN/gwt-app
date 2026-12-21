@@ -771,7 +771,8 @@ export function OSuaHan({
 // ======================= Người (chủ, người làm) =======================
 
 /** Chữ cái avatar: chữ đầu của 2 từ cuối ("Kiều Trang" → "KT"). */
-const chuDau = (ten: string) =>
+/** Chữ avatar của ô người: chữ đầu HAI TỪ CUỐI ("Nguyễn Thu Hiền" → "TH"). Khác `chuCaiDau` (avatar.tsx: từ đầu + cuối). */
+export const chuDau = (ten: string) =>
   ten
     .trim()
     .split(/\s+/)

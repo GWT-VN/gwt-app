@@ -254,16 +254,6 @@ export async function phanLoaiLai(chayThu: boolean): Promise<{ ok: true; baoCao:
 
 // ───────────────────────── Dòng máy ─────────────────────────
 
-export async function dongMayCuaTicket(code: string): Promise<DongMay[]> {
-  const ds = (await dongMayTheoTickets([code]))[code] ?? []
-  if (cskhNguon() !== 'md') return ds
-  // MD: mỗi LẦN là một dòng → trang chi tiết gom MỘT dòng mỗi máy (serial), giữ thứ tự máy xuất hiện, lấy lần mới nhất
-  // của máy đó (trạng thái / lỗi hiện tại). Dòng "chưa rõ máy" gom một.
-  const theoMay = new Map<string | null, DongMay>()
-  for (const d of ds) theoMay.set(d.serial ?? d.source_serial ?? null, d)
-  return [...theoMay.values()]
-}
-
 export async function dongMayTheoTickets(codes: string[]): Promise<Record<string, DongMay[]>> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { chepChu } from '@/lib/sao-chep'
 
 /**
  * Ô hiện mật khẩu ban đầu vừa cấp — CEO chốt 21/08: hệ thống không tự gửi email,
@@ -28,14 +29,9 @@ export function MatKhauVuaCap({ email, matKhau }: { email: string; matKhau: stri
 
   async function chep(gi: 'mk' | 'tin') {
     setLoi(null)
-    try {
-      await navigator.clipboard.writeText(gi === 'mk' ? matKhau : tinNhan)
-      setDaChep(gi)
-    } catch {
-      // Trình duyệt chặn clipboard (thường vì trang không chạy https) — không im
-      // lặng, vì admin sẽ tưởng đã chép được rồi dán ra một tin nhắn trống.
-      setLoi('Trình duyệt không cho chép tự động — bôi đen rồi Ctrl/Cmd+C.')
-    }
+    if (await chepChu(gi === 'mk' ? matKhau : tinNhan)) setDaChep(gi)
+    // Bị chặn — không im lặng, vì admin sẽ tưởng đã chép được rồi dán ra một tin nhắn trống.
+    else setLoi('Trình duyệt không cho chép tự động — bôi đen rồi Ctrl/Cmd+C.')
   }
 
   return (

@@ -21,14 +21,14 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition, useId } from 'react'
 import { luuNhap, banHanh, timKhachChoCtkm, type CtkmInput, type KhachCtkm } from './actions'
 import { OChonTimXa } from '@/bang'
+import { dinhDangSo } from '@/lib/dinh-dang-so'
 import { Combobox } from '@/components/ui/combobox'
 import { giaSauGiam, mucApDung, type KieuGiam, type NhomTru } from '../_ctkm'
 
 type Kenh = { id: number; l1: string; l2: string }
 type Sp = { ma: string; ten: string; gia: number | null }
 
-const vnd = new Intl.NumberFormat('vi-VN')
-const tien = (n: number | null | undefined) => (n == null ? '—' : vnd.format(Math.round(n)) + ' ₫')
+const tien = (n: number | null | undefined) => (n == null ? '—' : dinhDangSo(Math.round(n)) + ' ₫')
 
 
 /** Mức mặc định khi đổi kiểu giảm — 12% và 12 đồng là hai thứ khác hẳn nhau. */

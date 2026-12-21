@@ -1,7 +1,7 @@
 import { coreForecast, replacementsOfSerial } from '@/app/actions'
 import { ThayLoiButton } from '@/components/ThayLoiButton'
 import { LichSuThayLoi } from '@/components/LichSuThayLoi'
-import { vnDate } from '@/components/Badge'
+import { hienNgay } from '@/lib/dinh-dang-ngay'
 
 /** Lõi của 1 máy: cần thay khi nào + lịch sử đã thay. Nhúng vào trang chi tiết máy. */
 export async function LoiCuaMay({ serial }: { serial: string }) {
@@ -27,8 +27,8 @@ export async function LoiCuaMay({ serial }: { serial: string }) {
               <p className="text-sm text-slate-900">{r.filter_name}</p>
               <p className="font-mono text-xs text-slate-500">{r.filter_code} · {r.chu_ky_raw}</p>
               <p className="text-xs text-slate-500">
-                Đến hạn <strong>{vnDate(r.han_som)}</strong>
-                {r.han_muon !== r.han_som && <> (muộn nhất {vnDate(r.han_muon)})</>}
+                Đến hạn <strong>{hienNgay(r.han_som)}</strong>
+                {r.han_muon !== r.han_som && <> (muộn nhất {hienNgay(r.han_muon)})</>}
                 {' · '}
                 {r.tinh_trang === 'QUÁ HẠN'
                   ? <span className="text-red-600">quá {Math.abs(r.con_bao_nhieu_ngay ?? 0)} ngày</span>
@@ -37,7 +37,7 @@ export async function LoiCuaMay({ serial }: { serial: string }) {
                     : <span className="text-slate-400">không rõ</span>}
               </p>
               <p className="text-[10px] text-slate-400">
-                tính từ {r.lan_thay_gan_nhat ? `lần thay ${vnDate(r.lan_thay_gan_nhat)}` : `ngày lắp ${vnDate(r.install_date)} — chưa có log thay`}
+                tính từ {r.lan_thay_gan_nhat ? `lần thay ${hienNgay(r.lan_thay_gan_nhat)}` : `ngày lắp ${hienNgay(r.install_date)} — chưa có log thay`}
               </p>
             </div>
             <ThayLoiButton serial={serial} filterCode={r.filter_code} filterName={r.filter_name} />
