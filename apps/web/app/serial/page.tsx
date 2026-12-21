@@ -3,8 +3,14 @@ import { Suspense } from 'react'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import {
   searchSerialsTrang, listSerialPending, khoaTatCaSerial, catalogChon, dsTrangThai, listTabView,
+  searchMachines, machineModels, khoaTatCaMay,
   type CatalogChon, type SerialPending,
 } from '@/app/actions'
+import { tabSerial } from './truong-serial'
+import { khoangXuat } from '@/app/may/truong-may'
+import { tenModel } from '@/lib/danhSach'
+import { BangMay } from '@/components/BangMay'
+import { ExportMayButton } from '@/components/ExportMayButton'
 import { KhungChon, ThanhDaChon } from '@/bang'
 import { BangSerial, MenuKhoSerial } from '@/components/BangSerial'
 import { SerialTao } from '@/components/SerialTao'
@@ -27,9 +33,12 @@ const TRANG_CON: Record<string, string> = { nhap: 'Nhập kho serial', cho: 'Ser
 export default async function SerialPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tab?: string; trang?: string; tt?: string; cot?: string; chieu?: string }>
+  searchParams: Promise<{
+    q?: string; tab?: string; trang?: string; tt?: string; cot?: string; chieu?: string
+    view?: string; sp?: string; bh?: string; lap?: string
+  }>
 }) {
-  const { q = '', tab = '', trang: trangRaw, tt, cot, chieu } = await searchParams
+  const { q = '', tab = '', trang: trangRaw, tt, cot, chieu, view, sp, bh, lap } = await searchParams
   const trang = Math.max(1, Number(trangRaw) || 1)
   const con = Object.hasOwn(TRANG_CON, tab) ? tab : null
   // Hỏi quyền TRƯỚC. listSerialPending() tự gác bằng cs.serial.duyet và ĐÁ VỀ
@@ -41,6 +50,7 @@ export default async function SerialPage({
     duyet: ['cs.serial.duyet', 'QUANLY'],
     hangLoat: ['cs.hang_loat.cap_nhat', 'QUANLY'],
     viewChung: ['he_thong.view_chung', 'QUANLY'],
+    xuat: ['cs.bao_cao.xuat', 'QUANLY'],
   })
   const [pending, catalog, dsTT] = await Promise.all([
     // Danh sách chờ duyệt chỉ đọc ở trang con — nút không còn số đếm (bộ đếm duy nhất là PhanTrang).
@@ -86,6 +96,61 @@ export default async function SerialPage({
     )
   }
 
+  // Đăng ký BH bỏ khỏi menu CSKH (lát 4, CEO 17/12) → nút ở đây, cạnh Nhập kho (máy là chỗ đăng ký BH bắt đầu).
+  const nutChinh = (
+    <>
+      <Button asChild variant={quyen.kho ? 'outline' : 'default'}><Link href="/dang-ky-bh">Đăng ký BH</Link></Button>
+      {quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
+    </>
+  )
+
+  // Tab "Đã lắp" = bảng Máy đã lắp dời nguyên sang (CEO 17/12 "dời nguyên bảng"): đọc installed_base, đủ cột SĐT · ngày
+  // lắp · bảo hành, lọc sản phẩm / BH / ngày lắp, xuất Excel, sửa hàng loạt — Kho serial cũ chỉ có trạng thái serial.
+  if (view === 'da_lap') {
+    const [{ rows, tong, soTrang, sapXep }, models, tabRieng] = await Promise.all([
+      searchMachines(q, { trang, cot, chieu, maSanPham: sp, tinhTrangBH: bh, lap }),
+      machineModels(),
+      listTabView('serial_tab'),
+    ])
+    return (
+      <ManV2>
+        <TrangDuLieu>
+          <CauHinhBangDs giaoDien={{ ...O_TIM_PILL, ...CHON_BANG_GHIM }} thanhHangLoat="surface">
+            <KhungChon
+              khoaTrang={rows.map((m) => m.serial)}
+              tong={tong}
+              bat={quyen.hangLoat}
+              thamSo={{ view, q, sp, bh, lap, cot, chieu }}
+              layTatCaKhoa={khoaTatCaMay}
+            >
+              <Suspense>
+                <BangMay
+                  rows={rows}
+                  tong={tong}
+                  trang={trang}
+                  soTrang={soTrang}
+                  sapXep={sapXep}
+                  choChon={quyen.hangLoat}
+                  tabRieng={tabRieng}
+                  quyenTabChung={quyen.viewChung}
+                  tuyChonSp={models.map((m) => ({ giaTri: m.internal_code, nhan: tenModel(m.product_name, m.internal_code) }))}
+                  xuatExcel={<>
+                    {quyen.xuat && <ExportMayButton q={q} sp={sp} bh={bh} {...khoangXuat(lap)} />}
+                    <MenuKhoSerial cauHinh={quyen.trangThai} />
+                  </>}
+                  thanhDaChon={<ThanhDaChon nhan="máy" />}
+                  tieuDe="Kho serial"
+                  tab={{ bang: 'serial_tab', coDinh: tabSerial(dsTT) }}
+                  nutChinh={nutChinh}
+                />
+              </Suspense>
+            </KhungChon>
+          </CauHinhBangDs>
+        </TrangDuLieu>
+      </ManV2>
+    )
+  }
+
   const [{ rows, tong, soTrang, sapXep }, tabRieng] = await Promise.all([
     searchSerialsTrang(q, { trang, cot, chieu }, tt),
     listTabView('serial_tab'),
@@ -114,13 +179,7 @@ export default async function SerialPage({
                 dsTrangThai={dsTT}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
-                // Đăng ký BH bỏ khỏi menu CSKH (lát 4, CEO 17/12) → nút ở đây, cạnh Nhập kho (máy là chỗ đăng ký BH bắt đầu).
-                nutChinh={
-                  <>
-                    <Button asChild variant={quyen.kho ? 'outline' : 'default'}><Link href="/dang-ky-bh">Đăng ký BH</Link></Button>
-                    {quyen.kho && <Button asChild><Link href="/serial?tab=nhap">Nhập kho</Link></Button>}
-                  </>
-                }
+                nutChinh={nutChinh}
                 congCu={<MenuKhoSerial cauHinh={quyen.trangThai} />}
                 thanhDaChon={<ThanhDaChon nhan="serial" />}
               />

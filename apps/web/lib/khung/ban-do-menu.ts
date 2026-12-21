@@ -49,7 +49,12 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
       m('Việc của tôi', '/work'),
       m('Bảng team', '/work/team'),
       // Lịch kỹ thuật về khu Việc (đề xuất menu 15/12, lát 3): chuyến KT là một loại Việc. Trang gác CẢ hai quyền.
-      ...(co('cs.ky_thuat.xep_lich') && co('cs.ky_thuat.ho_so') ? [m('Lịch', '/ky-thuat/lich')] : []),
+      // Bảo trì · Thay lõi · Kích hoạt BH: bảng của nhóm "Theo dõi" CSKH dời nguyên sang đây (CEO 17/12 "dời nguyên bảng"),
+      // cùng URL cũ, mỗi trang tự gác — chỉ người vào được CS mới thấy.
+      ...nhom('lich', 'Lịch', [
+        ...(co('cs.ky_thuat.xep_lich') && co('cs.ky_thuat.ho_so') ? [m('Chuyến kỹ thuật', '/ky-thuat/lich')] : []),
+        ...(v.vaoCS && !v.chiKyThuat ? [m('Bảo trì', '/bao-tri'), m('Thay lõi', '/loi'), m('Kích hoạt BH', '/bh-cho-kich-hoat')] : []),
+      ]),
       ...(co('work.luat_tu_sinh') ? [m('Việc tự sinh', '/work/tu-sinh')] : []),
     ],
   }
@@ -66,14 +71,7 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
           m('Tổng quan', '/tong-quan'),
           m('Ticket', '/ticket'),
           m('Khách hàng', '/khach-hang'),
-          // "Theo dõi" = trang cũ còn tính năng mà chỗ mới chưa có (CEO 17/12 "bổ sung rồi chuyển"): bổ sung xong trang nào thì
-          // chuyển hướng trang đó sang Việc / Kho serial và bỏ khỏi nhóm này.
-          ...nhom('theo-doi', 'Theo dõi', [
-            m('Máy đã lắp', '/'),
-            m('Chờ kích hoạt BH', '/bh-cho-kich-hoat'),
-            m('Lịch bảo trì', '/bao-tri'),
-            m('Lịch thay lõi', '/loi'),
-          ]),
+          // Nhóm "Theo dõi" đã gỡ (17/12): Máy đã lắp = tab Kho serial; Bảo trì · Thay lõi · Kích hoạt BH = Việc › Lịch.
           ...nhom('danh-muc', 'Danh mục', [
             m('Kho serial', '/serial'),
             m('Danh mục lỗi', '/danh-muc-loi'),
@@ -137,7 +135,7 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
 
 // Trang chi tiết → mục cha nào sáng (khi không có mục nào là tiền tố). Khớp theo thứ tự: find() lấy cái đầu.
 const CHA: ReadonlyArray<readonly [string, string]> = [
-  ['/may/', '/'],
+  ['/may/', '/serial'], // Máy đã lắp = tab "Đã lắp" của Kho serial (17/12)
   ['/ticket/', '/ticket'],
   ['/khach/moi', '/khach-hang'],
   ['/khach/', '/khach-hang'],

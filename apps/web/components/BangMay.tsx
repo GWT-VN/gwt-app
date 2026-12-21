@@ -8,7 +8,8 @@ import type { Machine, TabView } from '@/app/actions'
 import { BH_MAY, TAB_MAY, TRUONG_MAY } from '@/app/may/truong-may'
 import { OChonDong, OChonTatCa, OTimKiem, PhanTrang, useDaChon, type SapXep } from '@/bang'
 import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTruong'
-import { useHangTab } from '@/components/HangTab'
+import { useHangTab, type TabCoDinh } from '@/components/HangTab'
+import type { BangTab } from '@/lib/tab-view'
 import { Badge } from '@/components/ui/badge'
 import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -162,9 +163,13 @@ const O_DS: Partial<Record<string, VeO<Machine>>> = {
 export const COT_DS_MAY: CotDanhSach<Machine>[] = cotDanhSachTu(SO_MAY, O_DS)
 const COT_DS = COT_DS_MAY
 
-/** Máy đã lắp `/` — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
+/**
+ * Máy đã lắp — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Từ 17/12 (CEO "dời nguyên bảng")
+ * là tab "Đã lắp" của Kho serial: `/serial` truyền `tieuDe` + `tab` (hàng tab Kho serial) + `nutChinh`.
+ */
 export function BangMay({
   rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, tuyChonSp, xuatExcel, thanhDaChon,
+  tieuDe = 'Máy đã lắp', tab = { bang: 'may_tab', coDinh: TAB_MAY }, nutChinh,
 }: {
   rows: Machine[]
   tong: number
@@ -178,6 +183,10 @@ export function BangMay({
   tuyChonSp: { giaTri: string; nhan: string }[]
   xuatExcel?: ReactNode
   thanhDaChon?: ReactNode
+  tieuDe?: string
+  /** Hàng tab: mặc định của trang Máy đã lắp; Kho serial truyền hàng tab của mình (Tất cả · Tồn kho · Đã lắp · Khác). */
+  tab?: { bang: BangTab; coDinh: readonly TabCoDinh[] }
+  nutChinh?: ReactNode
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -205,8 +214,8 @@ export function BangMay({
   ]
   const dangLoc = dieuKienTat.length > 0
   const hangTab = useHangTab({
-    bang: 'may_tab',
-    coDinh: TAB_MAY,
+    bang: tab.bang,
+    coDinh: tab.coDinh,
     tabRieng,
     quyenTabChung,
     nhan: 'máy',
@@ -256,7 +265,8 @@ export function BangMay({
       {/* Đầu + thanh lọc + bảng là MỘT khối (Ticket F: bảng sát thanh công cụ). */}
       <div className="border-none border-current">
       <DataViewToolbar
-        tieuDe="Máy đã lắp"
+        tieuDe={tieuDe}
+        nutChinh={nutChinh}
         timKiem={<OTimKiem placeholder="Serial, tên khách, SĐT…" aria-label="Tìm máy" />}
         tabs={hangTab.tabs}
         {...boCuc.xem}

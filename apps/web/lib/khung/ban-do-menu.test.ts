@@ -23,8 +23,8 @@ test('khu theo quyền: không vào CS/Sales/Kho thì không có khu đó; Quả
 
 test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì bỏ hẳn', () => {
   const cs = (v: DauVaoKhung) => lapKhu(v).find((k) => k.id === 'cskh')!.menu
-  // Lát 4 (CEO 17/12): Ticket · Khách hàng · Theo dõi · Danh mục; nút thay mục menu (Đăng ký BH, Map, Lên lịch, Gán lịch KT).
-  expect(cs(dv()).map((x) => x.id)).toEqual(['/tong-quan', '/ticket', '/khach-hang', 'theo-doi', 'danh-muc'])
+  // Lát 4 (CEO 17/12): Tổng quan · Ticket · Khách hàng · Danh mục; nhóm Theo dõi đã dời (Kho serial tab Đã lắp, Việc › Lịch).
+  expect(cs(dv()).map((x) => x.id)).toEqual(['/tong-quan', '/ticket', '/khach-hang', 'danh-muc'])
   const tat = hrefs(cs(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so', 'cs.bao_tri.tao_plan'], { suaDs: true })))
   for (const bo of ['/ky-thuat/lich', '/ky-thuat', '/bao-tri/map', '/bao-tri/len-lich', '/dang-ky-bh', '/danh-sach-nguoi']) expect(tat).not.toContain(bo)
   // Danh sách người về Quản trị (chỉ người sửa danh sách) — Quản trị hiện cả khi không có trang quản trị nào khác.
@@ -32,11 +32,14 @@ test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì b
   expect(hrefs(qt.menu)).toEqual(['/danh-sach-nguoi'])
   expect(hrefs(cs(dv([], { chiKyThuat: true })))).toEqual(['/ky-thuat/cua-toi'])
   const viec = (v: DauVaoKhung) => hrefs(lapKhu(v)[0].menu)
-  expect(viec(dv())).toEqual(['/work', '/work/team'])
+  expect(viec(dv())).toEqual(['/work', '/work/team', '/bao-tri', '/loi', '/bh-cho-kich-hoat'])
+  // Ngoài CS (Sales, Marketing…) không thấy bảng bảo trì / lõi / BH.
+  expect(viec(dv([], { vaoCS: false }))).toEqual(['/work', '/work/team'])
+  expect(khuCuaDuong('/bao-tri', lapKhu(dv()))).toBe('viec')
   expect(viec(dv(['work.luat_tu_sinh']))).toContain('/work/tu-sinh')
   // Lịch kỹ thuật ở khu Việc, chỉ khi đủ CẢ hai quyền trang gác.
   expect(viec(dv(['cs.ky_thuat.xep_lich']))).not.toContain('/ky-thuat/lich')
-  expect(viec(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so']))).toEqual(['/work', '/work/team', '/ky-thuat/lich'])
+  expect(viec(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so']))).toEqual(['/work', '/work/team', '/ky-thuat/lich', '/bao-tri', '/loi', '/bh-cho-kich-hoat'])
   expect(khuCuaDuong('/ky-thuat/lich', lapKhu(dv(['cs.ky_thuat.xep_lich', 'cs.ky_thuat.ho_so'])))).toBe('viec')
 })
 
@@ -48,7 +51,7 @@ test('mục đang ở: trùng hẳn > tiền tố dài nhất > bảng CHA; "/wo
   expect(mucCuaDuong('/kho/ma/ABC', menu('kho'))?.href).toBe('/kho')
   expect(mucCuaDuong('/khach/gop', menu('cskh'))?.href).toBe('/khach-hang')
   expect(mucCuaDuong('/khach/123', menu('cskh'))?.href).toBe('/khach-hang')
-  expect(mucCuaDuong('/may/SN-1', menu('cskh'))?.href).toBe('/')
+  expect(mucCuaDuong('/may/SN-1', menu('cskh'))?.href).toBe('/serial')
   expect(mucCuaDuong('/ticket/TK-1', menu('cskh'))?.href).toBe('/ticket')
   expect(mucCuaDuong('/tim', menu('cskh'))).toBeUndefined()
   const d = danhDauDangO(menu('cskh'), '/serial')

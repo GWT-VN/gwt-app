@@ -66,9 +66,10 @@ test('dấu vết hỏng → null', () => {
 test('noiVe: về nơi vừa đến nếu là danh sách trong menu (CEO 14/12), không thì danh sách cố định', () => {
   const kh = { nhan: 'Khách hàng', href: '/khach-hang' }
   const t = (path: string, url = path) => ({ path, url })
-  // Mở khách từ một tab của bảng khách (Cần dọn…) / Máy đã lắp → về đúng đó, giữ ?lọc + tab.
+  // Mở khách từ một tab của bảng khách (Cần dọn…) / Kho serial tab Đã lắp → về đúng đó, giữ ?lọc + tab.
   expect(noiVe(kh, t('/khach-hang', '/khach-hang?view=can-don&can_don=1'), '/khach/a', KHU)).toEqual({ url: '/khach-hang?view=can-don&can_don=1', tenDs: 'Khách hàng' })
-  expect(noiVe(kh, t('/', '/?bh=con_han_may'), '/khach/a', KHU)).toEqual({ url: '/?bh=con_han_may', tenDs: 'Máy đã lắp' })
+  const daLap = '/serial?tt=da_lap&view=da_lap&bh=con_han_may'
+  expect(noiVe(kh, t('/serial', daLap), '/khach/a', KHU)).toEqual({ url: daLap, tenDs: 'Kho serial' })
   // Ticket mở từ bảng Ticket → về Ticket (bỏ luật 09/12 cố định Khách hàng).
   expect(noiVe(kh, t('/ticket', '/ticket?view=khan'), '/ticket/TK-1', KHU)).toEqual({ url: '/ticket?view=khan', tenDs: 'Ticket' })
   // Đúng danh sách cố định → về url có lọc của nó.

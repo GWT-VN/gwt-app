@@ -123,7 +123,7 @@ export default async function MachinePage({ params }: { params: Promise<{ serial
       {/* Khung trang chi tiết dùng chung (trang khách / ticket): thanh trên dính "‹ danh sách / … / serial" + thao tác, cột danh
           sách vừa mở. Máy thuộc khách → "‹ Khách hàng / tên khách / serial" như ticket (CEO 09/12); chưa lắp → "‹ Máy đã lắp / serial". */}
       <KhungTrangChiTiet
-        ve={m.customer_id ? { nhan: 'Khách hàng', href: '/khach-hang' } : { nhan: 'Máy đã lắp', href: '/' }}
+        ve={m.customer_id ? { nhan: 'Khách hàng', href: '/khach-hang' } : { nhan: 'Kho serial', href: '/serial?tt=da_lap&view=da_lap' }}
         tenDs="Máy"
         nhanDs="máy"
         giua={m.customer_id ? <MucGiua href={duongHoSoKhach(m.customer_id)}>{m.customer_name ?? 'Khách'}</MucGiua> : null}
