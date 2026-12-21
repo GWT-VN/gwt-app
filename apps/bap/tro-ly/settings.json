@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "WebSearch",
+      "mcp__troly__tim_tri_thuc", "mcp__troly__doc_tai_lieu", "mcp__troly__so_lieu_may", "mcp__troly__doc_khuyen_mai",
+      "mcp__troly__tra_don", "mcp__troly__don_can_xu_ly", "mcp__troly__tim_san_pham", "mcp__troly__xem_giam_gia",
+      "mcp__troly__bao_cao_ban_hang", "mcp__troly__xuat_don_hang"
+    ],
+    "deny": ["Bash", "PowerShell", "Edit", "Write", "Read", "Grep", "Glob", "WebFetch", "NotebookEdit", "Agent", "Skill",
+      "Workflow", "Artifact", "SendUserFile", "CronCreate", "RemoteTrigger"]
+  }
+}

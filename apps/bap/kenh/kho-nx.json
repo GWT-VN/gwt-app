@@ -1,0 +1,29 @@
+{
+  "_help": "Bot đọc kênh kho → sổ kho v2 (admin/kho/nx-chay.mjs, launchd com.gwt.bap.khonx 5 phút). che_do 'test': đọc kenh_test, tin của MỌI người, dòng sổ gắn nhãn test_batch (dọn bằng: node admin/kho/nx-chay.mjs don-test). che_do 'that': đọc kenh_that, chỉ tin của nguoi_that (2 anh kỹ thuật). Đổi che_do → lượt sau bot tự đặt mốc mới = lúc đổi (không ghi lại tin cũ). CHUYỂN SANG THẬT: chạy don-test rồi đổi che_do thành 'that'.",
+  "che_do": "that",
+  "kenh_test": "1566765911690575983",
+  "test_batch": "kenh-test",
+  "kenh_that": "1484056527173062737",
+  "nguoi_that": [
+    "592039352138203139",
+    "1484044185479811234"
+  ],
+  "_nguoi_that": "Ngọc Bình, DPLinh",
+  "drive_goc": "1MjQ-6tLBq3BVn2-XgWHPXlMu0bZ8qQVE",
+  "_drive_goc": "Thư mục \"7. Tồn kho\" (chủ: tk@gwt.vn). Ảnh/video/chứng từ: <Kho>[ (TEST)] / YYYY / MM/YYYY / DD/MM / <ngày>_<loại>_<người>_<id tin>",
+  "ten_kho": "Nguyễn Xiển",
+  "video_toi_da_mb": 200,
+  "serial_bat": true,
+  "_serial_bat": "Đợt 2 (04/11/2026): đọc serial trong phiếu + tin tình trạng máy → lịch sử máy trên app (DB app, role kho_bot_serial, ~/Bots/.secrets/kho-bot-serial.env)",
+  "dot3_bat": true,
+  "_dot3_bat": "Đợt 3 (04/11/2026): sửa hai chiều Sheet ↔ app + lịch sử sửa (migration GWT-Masterdata 20261104140000_wh_sua_hai_chieu đã áp)",
+  "bao_don_bat": true,
+  "_bao_don_bat": "Báo đơn mới (Sheet Sales + app) vào #chăm-sóc-khách-hàng — admin/sales/bao-don.mjs, hàm bot_ds_don đã áp 04/11",
+  "bao_don_kenh": "1517122864766124122",
+  "_bao_don_kenh": "Kênh báo đơn mới + tổng kết 20:00. Thử ở Kho test 05/11 (mẫu tin + tổng kết dựng thử đạt) → 05/11 Hiệp duyệt: CHẠY THẬT #chăm-sóc-khách-hàng. Thử lại: đặt 1566765911690575983 (Kho test).",
+  "tong_ket_kenh": "1517122864766124122",
+  "doanh_so_kenh": ["1566765911690575983", "1517122864766124122"],
+  "_doanh_so_kenh": "Kênh Bắp được tra doanh số (lệnh doanh_so, admin/sales/doanh-so.mjs). 10/11/2026 Hiệp duyệt: thử Kho test trước; duyệt xong thêm 1517122864766124122 (#báo-cáo-doanh-thu) + bật nghe phiên nhóm.",
+  "_tong_ket_kenh": "Tin tổng kết doanh số 20:00 → #báo-cáo-doanh-thu (09/11/2026 Hiệp). Bot chưa có quyền kênh này → tự gửi tạm #chăm-sóc-khách-hàng + log cảnh báo. Bỏ khoá này → tổng kết về lại bao_don_kenh.",
+  "_che_do_05_11": "05/11/2026 ~17h30: Hiệp duyệt → CHẠY THẬT kênh kho NX (2 anh kỹ thuật), đã don-test 16 dòng kenh-test. Tên gọi \"gas den\"→GASDEN, \"loi pcf 610\"→GT-PCF10-F02G đã sửa tay 04/11. Thử lại: che_do \"test\"."
+}

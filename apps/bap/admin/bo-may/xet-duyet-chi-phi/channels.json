@@ -1,0 +1,17 @@
+{
+  "_help": "Kênh Discord TẠO TAY → đăng ký channelId vào đây. Kênh KHÔNG có ở đây = bot bỏ qua. Mỗi kênh trỏ tới 1 'book' (1 file Sheet) trong _books; book có nhiều 'tabs'. splitQuy=true → tab chọn theo lời khai trong tin (detectQuy): 'tạm ứng'/'có hóa đơn' → tabs.tamung; 'tiền mặt'/'không hóa đơn' → tabs.tienmat; không khai → mặc định tabs.tienmat; khai CẢ HAI → ⚠️ không ghi. quyTienMatTuChu=true (kênh Trang, 2026-10-23): KHÔNG ghi gì → tabs.tienmat 'Quỹ tiền mặt' (công ty trả); ghi rõ 'quỹ chị Trang' → tabs.default 'Quỹ chị Trang' (tiền chị Trang tự ứng, công ty phải hoàn); có cả 'tiền mặt' lẫn 'quỹ chị Trang' → ⚠️ mâu thuẫn; hóa đơn chỉ điền cột, không chọn quỹ; thiếu tabs.tienmat → luôn tabs.default. CẤM chữ tắt TM.",
+  "guildId": "1484009253831315456",
+  "_persons": {
+    "1481522492966305882": "Chị Hiền",
+    "1479777814046834750": "Chị Trang"
+  },
+  "_payers": ["1481522492966305882"],
+  "_payers_help": "Người THANH TOÁN: reply KÈM ẢNH của họ = chứng từ thanh toán, đính vào folder giao dịch GỐC (không tạo dòng sổ mới). Mặc định chỉ chị Hiền; thêm chị Trang thì thêm id 1479777814046834750 vào mảng này.",
+  "_books": {
+    "trang": { "label": "Quỹ chị Trang", "kenhBaoCao": "1524362923881791509", "sheetId": "1cQVJYbYRdDTGBydLhODBit6XIvYrQtWs4uGr8SwBl0U", "folderId": "1a8hREt-ChQEyRCWyrE9TSwpMd4n3xTxt", "tabs": { "default": "Quỹ chị Trang", "tienmat": "Quỹ tiền mặt" } },
+    "hien": { "label": "Quỹ chị Hiền", "kenhBaoCao": "1524362634768547851", "sheetId": "1voWwLTu0rRnCrbbgUikf_kX48ic1f053oijrKEMbJpk", "folderId": "1aQMTFjYiByMcb3Fgsw5tTeYOfw_s4p4Y", "tabs": { "tienmat": "Sổ tiền mặt", "tamung": "Sổ tạm ứng" } }
+  },
+  "1524362785373552660": { "name": "sổ-thu-chị-hiền", "route": "fund", "book": "hien", "loai": "thu", "splitQuy": true },
+  "1524362634768547851": { "name": "sổ-chi-chị-hiền", "route": "fund", "book": "hien", "loai": "chi", "splitQuy": true },
+  "1524362923881791509": { "name": "sổ-chị-trang", "route": "fund", "book": "trang", "loaiTuTienTo": true, "quyTienMatTuChu": true, "chuKenh": "1479777814046834750" }
+}
