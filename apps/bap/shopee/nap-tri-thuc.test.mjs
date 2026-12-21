@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from './mcp-kenh.mjs'
-import { slugTu, chiaTin } from './nap-tri-thuc.mjs'
+import { slugTu, chiaTin, bangGon } from './nap-tri-thuc.mjs'
 
 const KENH = '1600000000000000009', TRANG = '1479777814046834750', HIEN = '1481522492966305882', DUNG = '1199368921485164674'
 const LA = '999999999999999'
@@ -21,10 +21,11 @@ const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệ
 
 // tins: id → tin Discord trong KENH. Tin bot đăng (POST) lấy id 900001, 900002…
 async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH } = {}) {
-  const sql = [], dang = []
+  const sql = [], dang = [], sua = []
   let so = 900000
   const api = async (m, path, body) => {
     if (m === 'POST' && path === `/channels/${KENH}/messages`) { const id = String(++so); dang.push({ id, ...body }); return { status: 200, json: { id } } }
+    if (m === 'PATCH') { sua.push({ id: path.split('/').pop(), ...body }); return { status: 200, json: {} } }
     const tin = m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && tins[path.split('/').pop()]
     return tin ? { status: 200, json: tin } : { status: 404, json: {} }
   }
@@ -35,7 +36,7 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH } = {}) {
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   const goi = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
   const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
-  return { c, sql, dang, goi, nhap, tins }
+  return { c, sql, dang, sua, goi, nhap, tins }
 }
 const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
 const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
@@ -62,17 +63,32 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   assert.equal(r.loi, false, r.text)
   assert.equal(sql.length, 0)
   assert.equal(nhap().length, 1)
-  // Gọn (anh Dũng 21/12): MỘT tin = dòng đầu ngắn + tiêu đề + bài; không slug, không câu hướng dẫn duyệt.
+  // Thẻ (anh Dũng 21/12): MỘT tin embed = tiêu đề + nội dung sẽ ghi + so với kho + chân thẻ trạng thái; không slug.
   assert.equal(dang.length, 1)
-  assert.match(dang[0].content, /^📝 \*\*Nháp N-[0-9a-f]{6}\*\* · Chị Trang\n\*\*Lõi lọc CTS10\*\*\n/)
-  assert.ok(dang[0].content.includes('Lõi PP thay 6 tháng'))
-  assert.doesNotMatch(dang[0].content, /nap\/|reply|duyệt/i)
+  const e = dang[0].embeds[0]
+  assert.match(e.author.name, /^📝 Nháp N-[0-9a-f]{6} · bài mới$/)
+  assert.equal(e.title, 'Lõi lọc CTS10')
+  assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
+  assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
+  assert.equal(e.fields, undefined)
+  assert.doesNotMatch(JSON.stringify(e), /nap\/|reply/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
+})
+
+test('so_voi_kho hiện thành mục "So với kho" trong thẻ', async () => {
+  const { dang, goi } = await moi({ tins: tinGoc() })
+  await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, so_voi_kho: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
+  assert.deepEqual(dang[0].embeds[0].fields, [{ name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' }])
+})
+
+test('bảng markdown → khối đều cột, nhiều cột hơn dòng thì xoay dọc; chữ thường giữ nguyên', () => {
+  const ra = bangGon('Bảng:\n| Mức | 25 °C | 45 °C |\n|---|---|---|\n| Ra vòi | 1,5 | 0,8 |\nhết')
+  assert.equal(ra, 'Bảng:\n```\nMức    Ra vòi\n25 °C  1,5\n45 °C  0,8\n```\nhết')
 })
 
 test('nháp dài chia nhiều tin (phần sau reply phần đầu); reply vào phần nào cũng duyệt được', async () => {
   const m = await moi({ tins: tinGoc() })
-  const dai = Array.from({ length: 80 }, (_, i) => `- ý ${i} ${'x'.repeat(40)}`).join('\n')
+  const dai = Array.from({ length: 120 }, (_, i) => `- ý ${i} ${'x'.repeat(40)}`).join('\n')
   assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'Bài dài', noi_dung_md: dai })).loi, false)
   assert.ok(m.dang.length > 1 && m.dang.slice(1).every((d) => d.message_reference?.message_id === m.dang[0].id))
   m.tins['700070'] = reply('700070', HIEN, 'duyệt', m.dang.at(-1).id)
@@ -111,6 +127,9 @@ test('duyệt: người duyệt reply "duyệt" vào tin nháp → insert đúng
   assert.match(m.sql[0].p[3], /^> Nạp bởi Anh Dũng · duyệt bởi Chị Hiền · 2026-12-21 · tin gốc https:\/\/discord\.com\/channels\/1484009253831315456\/1600000000000000009\/123456\n\n/)
   assert.ok(m.sql[0].p[3].endsWith(ND))
   assert.equal(m.nhap().length, 0)
+  assert.equal(m.sua[0].id, '900001')
+  assert.equal(m.sua[0].embeds[0].footer.text, '✅ Đã vào kho · duyệt bởi Chị Hiền · nạp bởi Anh Dũng')
+  assert.equal(m.sua[0].embeds[0].color, 0x2ecc71)
 })
 
 test('duyệt bài sửa (slug_cu) → update', async () => {
@@ -144,6 +163,7 @@ test('bỏ: reply "bỏ" → xoá nháp, không ghi', async () => {
   assert.equal((await m.goi('nap_duyet', { tin_id: '700006' })).loi, false)
   assert.equal(m.sql.length, 0)
   assert.equal(m.nhap().length, 0)
+  assert.match(m.sua[0].embeds[0].footer.text, /^⛔ Đã bỏ · Chị Trang/)
 })
 
 test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc); duyệt nháp cũ không còn được', async () => {
@@ -154,7 +174,8 @@ test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc);
   const r2 = await m.goi('nap_nhap', { tin_id: '700004', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND + '\n- Tốc độ vòi 1 L/phút.' })
   assert.equal(r2.loi, false, r2.text)
   assert.equal(m.nhap().length, 1)
-  const tinMoi = m.dang.find((d) => d.content.includes('Nháp') && d.id !== '900001').id
+  const tinMoi = m.dang.find((d) => d.embeds?.[0]?.author && d.id !== '900001').id
+  assert.match(m.sua[0].embeds[0].footer.text, new RegExp(`^↪️ Đã thay bằng nháp ${/N-[0-9a-f]{6}/.exec(r2.text)[0]}`))
   m.tins['700007'] = reply('700007', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700007' })).loi, true)
   m.tins['700008'] = reply('700008', HIEN, 'duyệt', tinMoi)

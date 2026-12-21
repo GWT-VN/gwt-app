@@ -46,6 +46,39 @@ export function chiaTin(s, tran = TRAN_TIN) {
   return phan
 }
 
+/** Hiển thị trên thẻ Discord (không đổi nội dung lưu kho): bảng markdown → khối chữ đều cột; bảng nhiều cột hơn dòng thì
+ *  xoay dọc cho vừa màn hình điện thoại. Discord không vẽ bảng markdown. */
+export function bangGon(md) {
+  const ra = [], dong = String(md).split('\n')
+  for (let i = 0; i < dong.length;) {
+    if (!/^\s*\|/.test(dong[i])) { ra.push(dong[i++]); continue }
+    const hang = []
+    while (i < dong.length && /^\s*\|/.test(dong[i])) hang.push(dong[i++])
+    let o = hang.filter((h) => !/^\s*\|[\s:|-]+\|?\s*$/.test(h)).map((h) => h.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((x) => x.trim()))
+    const cot = Math.max(...o.map((r) => r.length))
+    if (cot > o.length) o = Array.from({ length: cot }, (_, j) => o.map((r) => r[j] ?? ''))
+    const rong = o[0].map((_, j) => Math.max(...o.map((r) => (r[j] ?? '').length)))
+    ra.push('```', ...o.map((r) => r.map((x, j) => (x ?? '').padEnd(rong[j])).join('  ').trimEnd()), '```')
+  }
+  return ra.join('\n')
+}
+
+const TRAN_THE = 3900 // mô tả embed tối đa 4096
+const MAU = { cho: 0xf1c40f, duyet: 0x2ecc71, bo: 0x95a5a6 }
+/** Thẻ nháp: tiêu đề · nội dung sẽ ghi · "So với kho" · chân thẻ trạng thái. trang: { loai: cho|duyet|bo|thay, ai?, moi? } */
+export function theNhap(n, trang = { loai: 'cho' }) {
+  const [p0] = chiaTin(bangGon(n.noi_dung_md), TRAN_THE)
+  const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
+    bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}` }[trang.loai]
+  return {
+    author: { name: `📝 Nháp ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
+    title: n.tieu_de.slice(0, 256), description: p0,
+    color: MAU[trang.loai] ?? MAU.bo,
+    ...(n.so_voi_kho ? { fields: [{ name: 'So với kho', value: n.so_voi_kho.slice(0, 1000) }] } : {}),
+    footer: { text: `${tt} · nạp bởi ${n.nguoi}` },
+  }
+}
+
 export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat('bap-nap.env', 'BAP_NAP_URL'), cauHinh = cauHinhNap(), now = () => Date.now() }) {
   if (!cauHinh.kenh.has(String(kenhId))) return false
   const thuMuc = join(kenhDir, 'nap-nhap')
@@ -62,17 +95,23 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
     if (r.json.author?.bot) throw new Error('Tin phải do người gửi, không phải bot.')
     return r.json
   }
-  const dang = async (content, ref) => {
-    const r = await api('POST', `/channels/${kenhId}/messages`, { content, allowed_mentions: { parse: [] }, ...(ref ? { message_reference: { message_id: ref } } : {}) })
+  const dang = async (embed, ref) => {
+    const r = await api('POST', `/channels/${kenhId}/messages`, { embeds: [embed], allowed_mentions: { parse: [] }, ...(ref ? { message_reference: { message_id: ref } } : {}) })
     if (r.status !== 200 || !r.json.id) throw new Error(`Không đăng được tin nháp (Discord ${r.status}).`)
     return r.json.id
+  }
+
+  const doiThe = async (n, trang) => {
+    if (!n.the) return
+    try { await api('PATCH', `/channels/${kenhId}/messages/${[].concat(n.tin_nhap)[0]}`, { embeds: [theNhap(n, trang)] }) } catch {}
   }
 
   server.registerTool('nap_nhap', {
     description: 'ĐĂNG BẢN NHÁP bài kiến thức sản phẩm (markdown) vào kênh để người duyệt xem. CHƯA ghi vào kho: chỉ ghi khi người '
       + `duyệt (${tenDuyet}) reply "duyệt" vào tin nháp. Lệnh tự đăng nháp có mã N-xxxxxx, bạn KHÔNG chép lại nội dung nháp. `
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
-      + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa.',
+      + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
+      + 'so_voi_kho: tối đa 3 dòng "- <slug>: trùng/khác/lệch gì" (hoặc "Kho chưa có bài về chủ đề này.") — hiện trong thẻ nháp.',
     inputSchema: {
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
@@ -80,15 +119,16 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       loai: z.enum(['san_pham', 'so_sanh', 'loi_loc', 'huong_dan', 'faq', 'chinh_sach']).optional(),
       slug_cu: z.string().regex(/^nap\/[a-z0-9-]+$/).optional(),
       thay_nhap: z.string().regex(MA).optional(),
+      so_voi_kho: z.string().min(5).max(600).optional(),
     },
   }, async (a) => {
     try {
       const tin = await docTin(a.tin_id)
       const tacGia = cauHinh.nguoi[String(tin.author?.id)]
       if (!tacGia) return chu('Người gửi tin này chưa có quyền nạp kiến thức (kenh/nap.json nguoi_nap).', true)
-      let goc = { nguoi: tacGia, tin_goc: a.tin_id }
+      let goc = { nguoi: tacGia, tin_goc: a.tin_id }, cu = null
       if (a.thay_nhap) {
-        const cu = docNhap(a.thay_nhap)
+        cu = docNhap(a.thay_nhap)
         if (!cu) return chu(`Không có nháp ${a.thay_nhap} đang chờ (đã duyệt, đã bỏ hoặc sai mã).`, true)
         goc = { nguoi: cu.nguoi, tin_goc: cu.tin_goc }
       }
@@ -98,14 +138,14 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const slug = a.slug_cu ?? slugTu(a.tieu_de, goc.tin_goc)
       const ma = `N-${randomBytes(3).toString('hex')}`
       const nd = a.noi_dung_md.replace(/^> Nạp bởi .*\n\n/, '')
-      const dau = `📝 **Nháp ${ma}**${a.slug_cu ? ' · sửa bài cũ' : ''}${a.thay_nhap ? ` · thay ${a.thay_nhap}` : ''} · ${goc.nguoi}`
-      const [p0, ...con] = chiaTin(`${dau}\n**${a.tieu_de}**\n${nd}`)
-      const tinNhap = [await dang(p0)]
-      for (const p of con) tinNhap.push(await dang(p, tinNhap[0]))
+      const n = { ma, ...goc, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, so_voi_kho: a.so_voi_kho ?? null, the: true, tao: now() }
+      const [, ...con] = chiaTin(bangGon(nd), TRAN_THE)
+      const tinNhap = [await dang(theNhap(n))]
+      for (const p of con) tinNhap.push(await dang({ description: p, color: MAU.cho }, tinNhap[0]))
       mkdirSync(thuMuc, { recursive: true })
-      writeFileSync(tepNhap(ma), JSON.stringify({ ma, tin_nhap: tinNhap, ...goc, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, tao: now() }, null, 2))
-      if (a.thay_nhap) try { unlinkSync(tepNhap(a.thay_nhap)) } catch {}
-      return chu(`Đã đăng nháp ${ma}. Chưa ghi vào kho. KHÔNG nhắn thêm câu báo đã đăng nháp hay nhắc cách duyệt — chỉ reply phần so với kho.`)
+      writeFileSync(tepNhap(ma), JSON.stringify({ ...n, tin_nhap: tinNhap }, null, 2))
+      if (cu) { try { unlinkSync(tepNhap(cu.ma)) } catch {}; await doiThe(cu, { loai: 'thay', moi: ma }) }
+      return chu(`Đã đăng thẻ nháp ${ma}. Chưa ghi vào kho. KHÔNG nhắn thêm gì (thẻ đã có nội dung + so với kho + trạng thái).`)
     } catch (e) {
       return chu(`Chưa đăng được nháp: ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)}`, true)
     }
@@ -124,15 +164,18 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const nhap = tin.message_reference?.message_id && timNhapTheoTin(String(tin.message_reference.message_id))
       if (!nhap) return chu('Tin này không reply vào tin nháp nào đang chờ (nháp đã duyệt/bỏ/được thay bằng nháp mới?).', true)
       const lenh = khongDau(tin.content).trim().toLowerCase()
-      if (/^bo\b/.test(lenh)) { unlinkSync(tepNhap(nhap.ma)); return chu(`Đã bỏ nháp ${nhap.ma} theo ${nguoiDuyet}. Không ghi gì vào kho.`) }
+      if (/^bo\b/.test(lenh)) {
+        unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'bo', ai: nguoiDuyet })
+        return chu(`Đã bỏ nháp ${nhap.ma} theo ${nguoiDuyet}, thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "bỏ", không nhắn thêm.`)
+      }
       if (!/^duyet\b/.test(lenh)) return chu('Tin này không phải "duyệt"/"bỏ" — nếu là góp ý thì sửa bằng nap_nhap với thay_nhap.', true)
       const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${kenhId}/${nhap.tin_goc}\n\n${nhap.noi_dung_md}`
       const kq = nhap.ghi_de
         ? await truyVan('update chatbot.knowledge_docs set title = $2, doc_type = $3, content_md = $4 where slug = $1 returning slug', [nhap.slug, nhap.tieu_de, nhap.loai, nd])
         : await truyVan("insert into chatbot.knowledge_docs (slug, title, doc_type, content_md, source) values ($1, $2, $3, $4, 'discord_nap') on conflict (slug) do nothing returning slug", [nhap.slug, nhap.tieu_de, nhap.loai, nd])
       if (!kq.length) return chu(nhap.ghi_de ? `Không còn bài ${nhap.slug} để ghi đè.` : `Bài ${nhap.slug} đã có trong kho — cần nháp ghi đè (slug_cu).`, true)
-      unlinkSync(tepNhap(nhap.ma))
-      return chu(`Đã ghi ${nhap.slug} vào kho (${nhap.ghi_de ? 'ghi đè' : 'bài mới'}, ${nd.length} ký tự), duyệt bởi ${nguoiDuyet}.`)
+      unlinkSync(tepNhap(nhap.ma)); await doiThe(nhap, { loai: 'duyet', ai: nguoiDuyet })
+      return chu(`Đã ghi ${nhap.slug} vào kho (${nhap.ghi_de ? 'ghi đè' : 'bài mới'}), duyệt bởi ${nguoiDuyet}; thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "duyệt", không nhắn thêm.`)
     } catch (e) {
       return chu(`Chưa ghi được: ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)}. Đừng báo là đã nạp.`, true)
     }
