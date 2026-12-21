@@ -52,7 +52,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   const tepNhap = (ma) => join(thuMuc, `${ma}.json`)
   const docNhap = (ma) => { try { return JSON.parse(readFileSync(tepNhap(ma), 'utf8')) } catch { return null } }
   const timNhapTheoTin = (tinId) => {
-    try { for (const f of readdirSync(thuMuc)) if (f.endsWith('.json')) { const n = docNhap(f.slice(0, -5)); if (n?.tin_nhap === tinId) return n } } catch {}
+    try { for (const f of readdirSync(thuMuc)) if (f.endsWith('.json')) { const n = docNhap(f.slice(0, -5)); if (n && [].concat(n.tin_nhap).includes(tinId)) return n } } catch {}
     return null
   }
   const tenDuyet = Object.values(cauHinh.duyet).join(', ') || '(chưa có ai)'
@@ -98,15 +98,14 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const slug = a.slug_cu ?? slugTu(a.tieu_de, goc.tin_goc)
       const ma = `N-${randomBytes(3).toString('hex')}`
       const nd = a.noi_dung_md.replace(/^> Nạp bởi .*\n\n/, '')
-      const dau = `📝 **Nháp ${ma}** · ${a.slug_cu ? 'ghi đè bài' : 'bài mới'} \`${slug}\` · loại ${loai} · nạp bởi ${goc.nguoi}`
-        + `${a.thay_nhap ? ` · thay nháp ${a.thay_nhap}` : ''}\n**${a.tieu_de}**\n`
-        + `${tenDuyet}: **reply vào tin này** \`duyệt\` để ghi vào kho · \`bỏ\` để huỷ · hoặc góp ý để Bắp sửa thành nháp mới.`
-      const tinNhap = await dang(dau)
-      for (const p of chiaTin(nd)) await dang(p, tinNhap)
+      const dau = `📝 **Nháp ${ma}**${a.slug_cu ? ' · sửa bài cũ' : ''}${a.thay_nhap ? ` · thay ${a.thay_nhap}` : ''} · ${goc.nguoi}`
+      const [p0, ...con] = chiaTin(`${dau}\n**${a.tieu_de}**\n${nd}`)
+      const tinNhap = [await dang(p0)]
+      for (const p of con) tinNhap.push(await dang(p, tinNhap[0]))
       mkdirSync(thuMuc, { recursive: true })
       writeFileSync(tepNhap(ma), JSON.stringify({ ma, tin_nhap: tinNhap, ...goc, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, tao: now() }, null, 2))
       if (a.thay_nhap) try { unlinkSync(tepNhap(a.thay_nhap)) } catch {}
-      return chu(`Đã đăng nháp ${ma} (tin ${tinNhap}). Chưa ghi vào kho — chờ người duyệt reply "duyệt" vào tin nháp.`)
+      return chu(`Đã đăng nháp ${ma}. Chưa ghi vào kho. KHÔNG nhắn thêm câu báo đã đăng nháp hay nhắc cách duyệt — chỉ reply phần so với kho.`)
     } catch (e) {
       return chu(`Chưa đăng được nháp: ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)}`, true)
     }
