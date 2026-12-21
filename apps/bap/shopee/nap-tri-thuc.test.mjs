@@ -62,12 +62,23 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   assert.equal(r.loi, false, r.text)
   assert.equal(sql.length, 0)
   assert.equal(nhap().length, 1)
-  assert.match(dang[0].content, /Nháp N-[0-9a-f]{6}/)
-  assert.match(dang[0].content, /nap\/loi-loc-cts10-123456/)
-  assert.match(dang[0].content, /reply/i)
+  // Gọn (anh Dũng 21/12): MỘT tin = dòng đầu ngắn + tiêu đề + bài; không slug, không câu hướng dẫn duyệt.
+  assert.equal(dang.length, 1)
+  assert.match(dang[0].content, /^📝 \*\*Nháp N-[0-9a-f]{6}\*\* · Chị Trang\n\*\*Lõi lọc CTS10\*\*\n/)
+  assert.ok(dang[0].content.includes('Lõi PP thay 6 tháng'))
+  assert.doesNotMatch(dang[0].content, /nap\/|reply|duyệt/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
-  assert.ok(dang.slice(1).some((d) => d.content.includes('Lõi PP thay 6 tháng')))
-  assert.ok(dang.slice(1).every((d) => d.message_reference?.message_id === dang[0].id))
+})
+
+test('nháp dài chia nhiều tin (phần sau reply phần đầu); reply vào phần nào cũng duyệt được', async () => {
+  const m = await moi({ tins: tinGoc() })
+  const dai = Array.from({ length: 80 }, (_, i) => `- ý ${i} ${'x'.repeat(40)}`).join('\n')
+  assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'Bài dài', noi_dung_md: dai })).loi, false)
+  assert.ok(m.dang.length > 1 && m.dang.slice(1).every((d) => d.message_reference?.message_id === m.dang[0].id))
+  m.tins['700070'] = reply('700070', HIEN, 'duyệt', m.dang.at(-1).id)
+  const r = await m.goi('nap_duyet', { tin_id: '700070' })
+  assert.equal(r.loi, false, r.text)
+  assert.ok(m.sql[0].p[3].endsWith(dai))
 })
 
 test('nap_nhap: tác giả không có quyền / bot / tin ngoài kênh → không đăng', async () => {
