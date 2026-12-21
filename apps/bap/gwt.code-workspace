@@ -1,0 +1,7 @@
+{
+  "folders": [
+    { "path": "." },
+    { "path": "../gwt-app" },
+    { "path": "../GWT-Masterdata" }
+  ]
+}

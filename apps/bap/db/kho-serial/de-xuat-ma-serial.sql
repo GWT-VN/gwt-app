@@ -1,0 +1,44 @@
+-- ĐỀ XUẤT, CHƯA ÁP. Danh sách mã máy nguyên chiếc nên bật quản lý serial — lọc từ tab "Danh mục SP" của file
+-- "202604_Form NXT Kho_Nguyễn Xiển" (306 mã), theo tên "Máy…/Thiết bị…" + phân loại POE/POU, KHÔNG chỉ theo tiền tố.
+-- Quản trị xác nhận từng dòng (bỏ dòng không đúng), rồi bật CHẾ ĐỘ CHUẨN BỊ qua bot (`kho_de_xuat` kieu cau_hinh_ma,
+-- che_do chuan_bi — có lý do + nhật ký) hoặc chạy khối dưới với service_role. Chuẩn bị KHÔNG chặn Portal; chỉ chuyển
+-- bat_buoc sau khi đối soát xong (xem README bước 6). Mã không có trong catalog_item sẽ bị FK chặn — thêm mã vào masterdata trước.
+--
+-- Cần anh Dũng xem kỹ:
+--   * Cặp có/không đuôi -G (GTEF-30A01-G / GTEF-30A01, GTEC-30A01-G / GTEC-30A01): cùng máy hay 2 lô khác? Nếu cùng máy, chỉ
+--     bật một mã và gộp mã ở danh mục trước, kẻo một máy có hai hồ sơ model.
+--   * 30A02 vs 30A01 (README kho v2 đã ghi nghi lệch version).
+--   * Hàng trưng bày có mã riêng: GTEC-35A01, GTEF-30A02, GTUN-8600VNHP.
+--   * GTEP-50A01-G / GTEP-00X00 (thiết bị tiền lọc) có serial riêng trên thân máy không?
+--   * GFEC-15A01 trong file tổng hợp ghi ĐVT "cuộn"; GTCH-00S01 (CTS20) và GEUT-00C02 (CTD20) cũng ghi "cuộn" — kiểm lại.
+
+-- insert into public.wh_ma_serial (internal_code, ghi_chu, cap_nhat_boi) values   -- che_do mặc định 'chuan_bi'
+--   -- POE: lọc / làm mềm trung tâm, tiền lọc
+--   ('GTEF-15A01-G', 'Lọc trung tâm GE 15A', 'de-xuat'),
+--   ('GTEC-15A01-G', 'Làm mềm trung tâm GE 15A', 'de-xuat'),
+--   ('GTEF-15A02-G', 'Lọc trung tâm GE 15A (02)', 'de-xuat'),
+--   ('GTEC-15A02-G', 'Làm mềm trung tâm GE 15A (02)', 'de-xuat'),
+--   ('GTEF-30A01-G', 'Lọc trung tâm GE 30A', 'de-xuat'),
+--   ('GTEC-30A01-G', 'Làm mềm trung tâm GE 30A', 'de-xuat'),
+--   ('GTEF-30A02-G', 'Lọc trung tâm GE 30A (02)', 'de-xuat'),
+--   ('GTEC-30A02-G', 'Làm mềm trung tâm GE 30A (02)', 'de-xuat'),
+--   ('GTEF-30A01',   'Lọc trung tâm GE 30A (không -G)', 'de-xuat'),
+--   ('GTEC-30A01',   'Làm mềm trung tâm GE 30A (không -G)', 'de-xuat'),
+--   ('GTEC-35A01',   'Làm mềm trung tâm 30A (trưng bày)', 'de-xuat'),
+--   ('GTEF-30A02',   'Lọc trung tâm 30A (trưng bày)', 'de-xuat'),
+--   ('GFEC-15A01',   'WHS05 central whole house conditioning', 'de-xuat'),
+--   ('GTEP-50A01-G', 'Thiết bị tiền lọc GE 50A', 'de-xuat'),
+--   ('GTEP-00X00',   'Thiết bị tiền lọc UPF10', 'de-xuat'),
+--   ('GTUN-7800EX',  'Máy lọc GTUN-7800EX', 'de-xuat'),
+--   -- POU để bàn
+--   ('CTS10NW', 'CTS10 trắng', 'de-xuat'), ('CTS10NB', 'CTS10 đen', 'de-xuat'),
+--   ('CTS20NG', 'CTS20', 'de-xuat'), ('CTD50NG', 'CTD50', 'de-xuat'),
+--   ('GTCH-00S01', 'CTS20 cold/hot/sparkling', 'de-xuat'), ('GEUT-00C02', 'CTD20 cold/hot', 'de-xuat'),
+--   ('GEUT-50B04-G', 'B04', 'de-xuat'), ('GEUT-50VNB10', 'B10', 'de-xuat'),
+--   -- POU âm tủ
+--   ('GTUN-8600HP-G', 'USH10', 'de-xuat'), ('GPUN-4000XEN-G', 'GN610', 'de-xuat'), ('GPUN-4000EN', 'GPUN-4000EN', 'de-xuat'),
+--   ('GTUN-5800EN-G', 'GN620', 'de-xuat'), ('GTUN-8500XDS-G', 'DN810', 'de-xuat'), ('GTUN-8500VNDS', 'GTUN-8500VNDS', 'de-xuat'),
+--   ('GTUN-8500VNXDS', 'GTUN-8500VNXDS', 'de-xuat'), ('GTUN-8600VNHP', 'Nóng 8600 (trưng bày)', 'de-xuat'),
+--   -- POU đứng
+--   ('GCUN-150B3', 'Văn phòng nóng lạnh', 'de-xuat'), ('FSD20', 'Văn phòng nóng 4G', 'de-xuat')
+-- on conflict (internal_code) do nothing;

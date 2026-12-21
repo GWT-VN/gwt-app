@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Trước khi đẩy lên GitHub: chạy đủ bộ kiểm như CI trên máy (tools/kiem.sh --nhanh). Đỏ → không đẩy.
+# Bỏ qua một lần (khẩn cấp, có lý do): KHONG_KIEM=1 git push …
+[[ -n $KHONG_KIEM ]] && { print "pre-push: bỏ qua kiểm (KHONG_KIEM=1)"; exit 0 }
+exec zsh "${0:A:h:h}/tools/kiem.sh" --nhanh

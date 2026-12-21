@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "deny": [
+      "WebFetch",
+      "mcp__plugin_discord_discord__edit_message",
+      "mcp__plugin_discord_discord__download_attachment",
+      "mcp__plugin_pdf-viewer_pdf",
+      "Bash",
+      "PowerShell",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Agent",
+      "Skill",
+      "Workflow",
+      "Artifact",
+      "SendUserFile",
+      "CronCreate",
+      "RemoteTrigger",
+      "Read(**/.env*)",
+      "Read(//c:/Users/**)",
+      "Read(//C:/Users/**)",
+      "Grep(//c:/Users/**)",
+      "Grep(//C:/Users/**)",
+      "mcp__computer-use",
+      "mcp__claude-in-chrome",
+      "mcp__terminal",
+      "mcp__scheduled-tasks",
+      "mcp__apify",
+      "mcp__higgsfield",
+      "mcp__codegraph",
+      "mcp__davinci-resolve",
+      "mcp__plugin_small-business_gmail",
+      "mcp__plugin_small-business_google-calendar",
+      "mcp__plugin_small-business_google-drive",
+      "mcp__plugin_small-business_shopify",
+      "mcp__ui-skills"
+    ]
+  }
+}

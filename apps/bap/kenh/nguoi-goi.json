@@ -1,0 +1,16 @@
+{
+  "_help": "ID Discord được gọi Bắp ở kênh riêng MỚI mở (allowFrom của access.json kênh). Chỉ áp lúc mở kênh; kênh đã mở thì sửa ~/.claude/channels/discord-kenh-<id>/access.json (plugin đọc lại mỗi tin). Mặc định 2026-10-19 = members.json chấm công + người sửa shop thiếu trong đó.",
+  "ids": [
+    "1484052850106695774",
+    "601197794828615702",
+    "1479862507488149617",
+    "1481522492966305882",
+    "592039352138203139",
+    "1199368921485164674",
+    "1484044185479811234",
+    "751262484253507614",
+    "1479777814046834750",
+    "598530482224889856"
+  ],
+  "_598530482224889856": "Hồ Tùng Hiệp (thêm 10/11/2026: phiên nhóm thiếu, kênh Kho test đã có)"
+}

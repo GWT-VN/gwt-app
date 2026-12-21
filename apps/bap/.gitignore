@@ -1,0 +1,36 @@
+logs/
+du-lieu/
+**/.env
+*.key
+*.pem
+.venv/
+shopee/node_modules/
+shopee/.trang-thai.json
+shopee/.lich-ban-tin.json*
+shopee/.nguoi-sua.json*
+shopee/.cach-giao.json*
+shopee/mcp.json
+shopee/van-don/
+shopee/.cho-sua.json
+shopee/.bao-cao.json
+shopee/xuat/
+shopee/.dinh-ky.json
+tro-ly/node_modules/
+tro-ly/phien/*
+!tro-ly/phien/.gitkeep
+.superpowers/
+admin/node_modules/
+admin/bot/mcp.json
+admin/bo-may/**/tmp/
+admin/**/token.json
+admin/**/credentials.json
+admin/bo-may/token-script.json
+
+# Plan giá từ artifact: đẩy thẳng lên Mac mini (scripts/day-gia-len-mac.sh), không qua git
+shopee/gia-plan.json
+
+# Nhật ký chạy của chuyen.mjs trên Mac mini (runtime, không theo dõi)
+chay/phien/chuyen-nha/nhat-ky.md
+
+# SDK của bộ chạy API (cài bằng cd chay/api && npm ci)
+chay/api/node_modules/

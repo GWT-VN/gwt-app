@@ -1,0 +1,12 @@
+{
+  "_help": "Đơn Hannah Olala (admin/sales/hannah.mjs, chạy trong vòng bot kho vào các giờ gio_quet, giờ VN). Đọc link file HO ở tab HANNAH_FILE của sheet_link (sổ Sales thật; mỗi campaign một dòng: Tháng | Tên campaign | Link | Ghi chú). File tháng trước chỉ rà trong ngay_ra_thang_cu ngày đầu tháng, mỗi ngày một lần (khung giờ đầu tiên), báo đơn mới vào kenh_bao, ghi đơn từ ĐANG ĐÓNG GÓI trở đi vào sheet_dich. Bộ nhớ: ~/Bots/.state/hannah.json (đổi sheet_dich → bot đọc lại từ đầu). bao_don_cu true = lượt đầu báo cả đơn đang có (dùng khi thử); false = lượt đầu chỉ ghi nhớ.",
+  "bat": true,
+  "sheet_link": "1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk",
+  "sheet_dich": "1Ih-aXvN2nmqQ5LjNBmhQ4BQ4H3MzQ9qS57263yL2Hpk",
+  "kenh_bao": "1517122864766124122",
+  "bao_don_cu": false,
+  "ngay_nhac": 3,
+  "gio_quet": [9, 11, 15, 17],
+  "ngay_ra_thang_cu": 5,
+  "_giai_doan": "CHẠY THẬT từ 25/11/2026 (Hiệp duyệt): ghi sổ Sales thật, báo #báo-cáo-doanh-thu, lượt đầu chỉ ghi nhớ đơn đang có (bao_don_cu false). Đổi sheet_dich nên bot tự đọc lại từ đầu. Trước đó THỬ 19–25/11 trên bản sao sổ Sales 1unk7NsbTq2cpVBL3ywreadJSf4W_5glXXmU8S9N-B6E + kênh Kho test."
+}

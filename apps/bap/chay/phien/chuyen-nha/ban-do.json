@@ -1,0 +1,400 @@
+{
+ "ghi_chu": "Bản đồ chuyển Bắp từ repo cũ sang GWT-Agent-Team. dot=đợt; ghi=job ghi dữ liệu; cai=bộ cài launchd (mac=mac/cai-launchd.sh, admin=admin/mac/cai-launchd.sh); phien_tmux=phiên tmux job giữ sống (có * là tiền tố); tien_trinh=regex nhận ra tiến trình của job trong ps. trang_thai (trong job)=file/thư mục job ghi, chuyenJob chép sau khi bản cũ đã hết, trước khi cài (chỉ khi ghi=true); danh sách chung ở cuối là toàn bộ kiểm kê.",
+ "jobs": [
+  {
+   "nhan": "com.gwt.wiki.dongbo",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh wiki( |$)",
+    "dong-bo-wiki\\.sh"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.khuyenmai",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh khuyenmai( |$)",
+    "xuat-khuyen-mai\\.py"
+   ],
+   "trang_thai": [
+    "du-lieu/"
+   ]
+  },
+  {
+   "nhan": "com.gwt.bap.gia",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh gia( |$)",
+    "dinh-ky\\.mjs gia( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
+   ]
+  },
+  {
+   "nhan": "com.gwt.bap.ton",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh ton( |$)",
+    "dinh-ky\\.mjs ton( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
+   ]
+  },
+  {
+   "nhan": "com.gwt.bap.tuan",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh tuan( |$)",
+    "dinh-ky\\.mjs tuan( |$)"
+   ],
+   "trang_thai": [
+    "shopee/.dinh-ky.json"
+   ]
+  },
+  {
+   "nhan": "com.gwt.bap.tondb",
+   "dot": 1,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh tondb( |$)",
+    "ton-db\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.saoluu",
+   "dot": 1,
+   "ghi": false,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh saoluu( |$)",
+    "sao-luu\\.sh"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.shopee",
+   "dot": 2,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh shopee( |$)",
+    "shopee/ban-tin\\.mjs"
+   ],
+   "trang_thai": [
+    "shopee/.trang-thai.json",
+    "shopee/.lich-ban-tin.json"
+   ]
+  },
+  {
+   "nhan": "com.gwt.admin.watchdog",
+   "dot": 3,
+   "ghi": false,
+   "cai": "admin",
+   "phien_tmux": [
+    "admin"
+   ],
+   "tien_trinh": [
+    "admin/mac/watchdog\\.sh"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.admin.soquy",
+   "dot": 3,
+   "ghi": true,
+   "cai": "admin",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh soquy( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.admin.soquy-bu",
+   "dot": 3,
+   "ghi": true,
+   "cai": "admin",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh soquy-bu( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.admin.soquy-app",
+   "dot": 3,
+   "ghi": true,
+   "cai": "admin",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh soquy-app( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.admin.chamcong",
+   "dot": 3,
+   "ghi": true,
+   "cai": "admin",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh chamcong( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.khonx",
+   "dot": 4,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh khonx( |$)",
+    "nx-chay\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.khohcm",
+   "dot": 4,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh khohcm( |$)",
+    "hcm-chay\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.bap.watchdog",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "bap"
+   ],
+   "tien_trinh": [
+    "mac/watchdog\\.sh"
+   ],
+   "trang_thai": [
+    "shopee/.bao-cao.json",
+    "shopee/.cach-giao.json",
+    "shopee/.cho-sua.json",
+    "shopee/.nguoi-sua.json",
+    "shopee/van-don/",
+    "shopee/xuat/"
+   ]
+  },
+  {
+   "nhan": "com.gwt.bap.kenh",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "kenh-bap-*",
+    "nhomcv",
+    "nhomcv-bao"
+   ],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh (kenh|nhomcv)( |$)",
+    "kenh/(phat-hien|nhom-cv)\\.mjs",
+    "kenh/start-nhom\\.sh"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.bo",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-bo"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh bo( |$)",
+    "chay/phien/start-agent\\.sh bo( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.nho",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-nho"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh nho( |$)",
+    "chay/phien/start-agent\\.sh nho( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.nho.quet",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay/api/quet-kenh\\.mjs"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.nho.rasoat",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay/api/quet-kenh\\.mjs --ra-soat"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.agent.dau",
+   "dot": null,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "agent-dau"
+   ],
+   "tien_trinh": [
+    "chay/phien/watchdog-agent\\.sh dau( |$)",
+    "chay/phien/start-agent\\.sh dau( |$)"
+   ],
+   "trang_thai": []
+  },
+  {
+   "nhan": "com.gwt.troly",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [
+    "troly"
+   ],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh troly( |$)",
+    "tro-ly/worker\\.mjs"
+   ],
+   "trang_thai": [
+    "tro-ly/phien/"
+   ]
+  },
+  {
+   "nhan": "com.gwt.pancake",
+   "dot": 5,
+   "ghi": true,
+   "cai": "mac",
+   "phien_tmux": [],
+   "tien_trinh": [
+    "chay-dinh-ky\\.sh pancake( |$)",
+    "pancake-doc-bao\\.sh"
+   ],
+   "trang_thai": []
+  }
+ ],
+ "go_han": [
+  "com.gwt.bap.erp"
+ ],
+ "trang_thai": [
+  {
+   "duong_dan": "shopee/.bao-cao.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/.cach-giao.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/.cho-sua.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/.dinh-ky.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "shopee/.lich-ban-tin.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "shopee/.trang-thai.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "shopee/gia-plan.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "du-lieu/",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "admin/bo-may/credentials.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "admin/bo-may/token.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "admin/bo-may/token-script.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "admin/bot/mcp.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": ".venv/",
+   "bat_buoc": false,
+   "tao_lai": true
+  },
+  {
+   "duong_dan": "shopee/.nguoi-sua.json",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/mcp.json",
+   "bat_buoc": true
+  },
+  {
+   "duong_dan": "shopee/van-don/",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "shopee/xuat/",
+   "bat_buoc": false
+  },
+  {
+   "duong_dan": "tro-ly/phien/",
+   "bat_buoc": false
+  }
+ ]
+}
