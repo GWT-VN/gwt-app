@@ -11,21 +11,32 @@ import { taoServer } from './mcp-kenh.mjs'
 import { slugTu, chiaTin, bangGon } from './nap-tri-thuc.mjs'
 
 const KENH = '1600000000000000009', TRANG = '1479777814046834750', HIEN = '1481522492966305882', DUNG = '1199368921485164674'
-const LA = '999999999999999'
+const LA = '999999999999999', TRAIN = '1484057657043189860', NHU = '1479862507488149617'
 const cauHinh = {
   kenh: new Set([KENH]), guild: '1484009253831315456',
   nguoi: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền', [DUNG]: 'Anh Dũng' },
   duyet: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền' },
+  training: TRAIN, nguon: { [TRANG]: 'Chị Trang', [NHU]: 'Anh Như (Donald)' },
 }
 const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệu.'
 
 // tins: id → tin Discord trong KENH. Tin bot đăng (POST) lấy id 900001, 900002…
-async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH } = {}) {
+// training: danh sách tin kênh training, MỚI → CŨ như Discord trả; trainCode: mã HTTP cho lệnh đọc danh sách.
+async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200 } = {}) {
   const sql = [], dang = [], sua = []
   let so = 900000
   const api = async (m, path, body) => {
     if (m === 'POST' && path === `/channels/${KENH}/messages`) { const id = String(++so); dang.push({ id, ...body }); return { status: 200, json: { id } } }
     if (m === 'PATCH') { sua.push({ id: path.split('/').pop(), ...body }); return { status: 200, json: {} } }
+    if (m === 'GET' && path.startsWith(`/channels/${TRAIN}/messages?`)) {
+      const truoc = new URLSearchParams(path.split('?')[1]).get('before')
+      const tu = truoc ? training.findIndex((x) => x.id === truoc) + 1 : 0
+      return { status: trainCode, json: training.slice(tu, tu + 100) }
+    }
+    if (m === 'GET' && path.startsWith(`/channels/${TRAIN}/messages/`)) {
+      const x = training.find((y) => y.id === path.split('/').pop())
+      return x ? { status: 200, json: x } : { status: 404, json: {} }
+    }
     const tin = m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && tins[path.split('/').pop()]
     return tin ? { status: 200, json: tin } : { status: 404, json: {} }
   }
@@ -191,4 +202,46 @@ test('góp ý từ người ngoài danh sách nạp → không sửa nháp', asy
   const ma = /N-[0-9a-f]{6}/.exec((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).text)[0]
   m.tins['700009'] = reply('700009', LA, 'sửa đi')
   assert.equal((await m.goi('nap_nhap', { tin_id: '700009', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND })).loi, true)
+})
+
+// ── Đề xuất từ kênh training ────────────────────────────────────────────────
+const tt = (id, author, content, ngay, ref) => ({ id, author: { id: author, global_name: author === LA ? 'Giang' : undefined },
+  content, timestamp: `${ngay}T02:00:00.000Z`, ...(ref ? { message_reference: { message_id: ref } } : {}) })
+const TRAINING = [ // mới → cũ
+  tt('800004', NHU, 'CTS20 cần áp lực 0.1–0.4 mPa, dưới thì lắp bơm tăng áp', '2026-12-20', '800003'),
+  tt('800003', LA, 'Khách nhà tầng cao nước yếu có lắp CTS20 được không?', '2026-12-20'),
+  { ...tt('800002', LA, 'bot nói', '2026-12-19'), author: { id: LA, bot: true } },
+  tt('800001', TRANG, 'Tin cũ quá 7 ngày', '2026-12-01'),
+]
+
+test('doc_training: đọc tin trong N ngày, cũ → mới, ★ nguồn chuẩn, ↪ trả lời, bỏ tin bot', async () => {
+  const m = await moi({ tins: tinGoc(), training: TRAINING })
+  const r = await m.goi('doc_training', { tin_id: '123456' })
+  assert.equal(r.loi, false, r.text)
+  assert.match(r.text, /^2 tin:\n\[800003\] 20\/12 09:00 Giang: Khách nhà tầng cao.*\n\[800004\] 20\/12 09:00 Anh Như \(Donald\) ★ ↪800003: CTS20 cần áp lực/)
+  assert.doesNotMatch(r.text, /bot nói|Tin cũ/)
+  assert.equal(m.dang.length, 0)
+})
+
+test('doc_training: người ngoài danh sách nạp bị từ chối; Discord 403 → nói rõ cần bật quyền', async () => {
+  assert.equal((await (await moi({ tins: tinGoc(LA), training: TRAINING })).goi('doc_training', { tin_id: '123456' })).loi, true)
+  const r = await (await moi({ tins: tinGoc(), trainCode: 403 })).goi('doc_training', { tin_id: '123456' })
+  assert.equal(r.loi, true); assert.match(r.text, /View Channel/)
+})
+
+test('nap_nhap tin_training: nguồn chuẩn → thẻ ghi người trả lời (#training), duyệt ghi link tin ở kênh training', async () => {
+  const m = await moi({ tins: tinGoc(DUNG), training: TRAINING })
+  const r = await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800004', tieu_de: 'CTS20 áp lực nước', noi_dung_md: ND })
+  assert.equal(r.loi, false, r.text)
+  assert.match(m.dang[0].embeds[0].footer.text, /nạp bởi Anh Như \(Donald\) \(#training\)$/)
+  m.tins['700080'] = reply('700080', HIEN, 'duyệt', '900001')
+  assert.equal((await m.goi('nap_duyet', { tin_id: '700080' })).loi, false)
+  assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004\n`))
+})
+
+test('nap_nhap tin_training: lời người hỏi (không ★) bị từ chối, không đăng gì', async () => {
+  const m = await moi({ tins: tinGoc(), training: TRAINING })
+  const r = await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800003', tieu_de: 'abc', noi_dung_md: ND })
+  assert.equal(r.loi, true); assert.match(r.text, /nguồn chuẩn/)
+  assert.equal(m.dang.length, 0)
 })

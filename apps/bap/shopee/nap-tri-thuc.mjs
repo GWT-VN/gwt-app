@@ -5,6 +5,9 @@
 //               Góp ý → gọi lại với thay_nhap = mã cũ: nháp mới thay nháp cũ (giữ người nạp + tin gốc), phải duyệt lại.
 //   nap_duyet — người duyệt (nguoi_duyet: chị Trang, chị Hiền, anh Như) REPLY vào tin nháp: "duyệt" → ghi ĐÚNG nội dung đã
 //               lưu; "bỏ" → huỷ. Người duyệt, tin được reply, chữ duyệt đều do code kiểm qua Discord REST, không tin lời Claude.
+//   doc_training — người nạp nhờ "đề xuất từ training" → đọc tin N ngày qua của kênh #training-sales-và-cskh (kenh_training)
+//               qua REST; Bắp KHÔNG được bật ở kênh đó (không nhận tin, không trả lời). Câu trả lời của nguồn chuẩn
+//               (nguon_training) thành thẻ nháp bằng nap_nhap tin_training = id câu trả lời (code kiểm tác giả).
 // Rào DB: role Postgres `bap_nap` (Masterdata 20261221050434) chỉ thêm/sửa dòng source='discord_nap', slug 'nap/…', không xoá.
 // Chuỗi kết nối BAP_NAP_URL ở ~/Bots/.secrets/bap-nap.env — Bắp bị deny đọc thư mục đó, chỉ tiến trình MCP đọc.
 import { readFileSync, writeFileSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs'
@@ -22,12 +25,25 @@ const ngayVN = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10)
 export const TRAN_ND = 30000
 const TRAN_TIN = 1900
 
-/** kenh/nap.json: kenh_nap, guild (dựng link tin), nguoi_nap { id: tên } (được nạp), nguoi_duyet { id: tên } (được duyệt). */
+/** kenh/nap.json: kenh_nap, guild (dựng link tin), nguoi_nap { id: tên } (được nạp), nguoi_duyet { id: tên } (được duyệt),
+ *  kenh_training (kênh đọc đề xuất), nguon_training { id: tên } (chỉ lời những người này mới thành nháp). */
 export function cauHinhNap(file = FILE_CAU_HINH) {
   try {
     const c = JSON.parse(readFileSync(file, 'utf8'))
-    return { kenh: new Set((c.kenh_nap ?? []).map(String)), guild: String(c.guild ?? ''), nguoi: c.nguoi_nap ?? {}, duyet: c.nguoi_duyet ?? {} }
-  } catch { return { kenh: new Set(), guild: '', nguoi: {}, duyet: {} } }
+    return { kenh: new Set((c.kenh_nap ?? []).map(String)), guild: String(c.guild ?? ''), nguoi: c.nguoi_nap ?? {}, duyet: c.nguoi_duyet ?? {},
+      training: String(c.kenh_training ?? ''), nguon: c.nguon_training ?? {} }
+  } catch { return { kenh: new Set(), guild: '', nguoi: {}, duyet: {}, training: '', nguon: {} } }
+}
+
+const gioVN = (iso) => new Date(Date.parse(iso) + 7 * 3600e3).toISOString().replace(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$2/$1 $3')
+/** Tin Discord (mới → cũ như API trả) → dòng gọn cũ → mới; ★ = nguồn chuẩn. */
+export function dongTraining(tins, nguon) {
+  return [...tins].reverse().filter((m) => !m.author?.bot && (m.content || m.attachments?.length)).map((m) => {
+    const ten = nguon[String(m.author?.id)] ? `${nguon[String(m.author.id)]} ★` : (m.author?.global_name || m.author?.username || '?')
+    const ref = m.message_reference?.message_id ? ` ↪${m.message_reference.message_id}` : ''
+    const tep = m.attachments?.length ? ` (📎 ${m.attachments.length} tệp)` : ''
+    return `[${m.id}] ${gioVN(m.timestamp)} ${ten}${ref}: ${String(m.content ?? '').replace(/\s+/g, ' ').slice(0, 600)}${tep}`
+  })
 }
 
 export const slugTu = (tieuDe, tinId) =>
@@ -89,8 +105,8 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
     return null
   }
   const tenDuyet = Object.values(cauHinh.duyet).join(', ') || '(chưa có ai)'
-  const docTin = async (tinId) => {
-    const r = await api('GET', `/channels/${kenhId}/messages/${tinId}`)
+  const docTin = async (tinId, kenh = kenhId) => {
+    const r = await api('GET', `/channels/${kenh}/messages/${tinId}`)
     if (r.status !== 200) throw new Error(`Không đọc được tin ${tinId} trong kênh này (Discord ${r.status}).`)
     if (r.json.author?.bot) throw new Error('Tin phải do người gửi, không phải bot.')
     return r.json
@@ -111,7 +127,8 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       + `duyệt (${tenDuyet}) reply "duyệt" vào tin nháp. Lệnh tự đăng nháp có mã N-xxxxxx, bạn KHÔNG chép lại nội dung nháp. `
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
       + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
-      + 'so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
+      + 'Đề xuất từ kênh training: tin_id = tin người nạp nhờ đề xuất, tin_training = id câu trả lời của nguồn chuẩn (★ trong '
+      + 'doc_training). so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
     inputSchema: {
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
@@ -120,6 +137,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       slug_cu: z.string().regex(/^nap\/[a-z0-9-]+$/).optional(),
       thay_nhap: z.string().regex(MA).optional(),
       so_voi_kho: z.string().min(5).max(600).optional(),
+      tin_training: z.string().regex(ID).optional(),
     },
   }, async (a) => {
     try {
@@ -127,10 +145,17 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const tacGia = cauHinh.nguoi[String(tin.author?.id)]
       if (!tacGia) return chu('Người gửi tin này chưa có quyền nạp kiến thức (kenh/nap.json nguoi_nap).', true)
       let goc = { nguoi: tacGia, tin_goc: a.tin_id }, cu = null
+      if (a.tin_training) {
+        if (!cauHinh.training) return chu('Chưa cấu hình kênh training (kenh/nap.json kenh_training).', true)
+        const tt = await docTin(a.tin_training, cauHinh.training)
+        const nguon = cauHinh.nguon[String(tt.author?.id)]
+        if (!nguon) return chu('tin_training phải là lời của nguồn chuẩn (★ trong doc_training), không phải người hỏi.', true)
+        goc = { nguoi: `${nguon} (#training)`, tin_goc: a.tin_training, kenh_goc: cauHinh.training }
+      }
       if (a.thay_nhap) {
         cu = docNhap(a.thay_nhap)
         if (!cu) return chu(`Không có nháp ${a.thay_nhap} đang chờ (đã duyệt, đã bỏ hoặc sai mã).`, true)
-        goc = { nguoi: cu.nguoi, tin_goc: cu.tin_goc }
+        goc = { nguoi: cu.nguoi, tin_goc: cu.tin_goc, ...(cu.kenh_goc ? { kenh_goc: cu.kenh_goc } : {}) }
       }
       if (a.slug_cu && !(await truyVan('select slug from chatbot.knowledge_docs where slug = $1', [a.slug_cu])).length)
         return chu(`Không có bài ${a.slug_cu} do kênh nạp tạo — bỏ slug_cu để nạp thành bài mới.`, true)
@@ -169,7 +194,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
         return chu(`Đã bỏ nháp ${nhap.ma} theo ${nguoiDuyet}, thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "bỏ", không nhắn thêm.`)
       }
       if (!/^duyet\b/.test(lenh)) return chu('Tin này không phải "duyệt"/"bỏ" — nếu là góp ý thì sửa bằng nap_nhap với thay_nhap.', true)
-      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${kenhId}/${nhap.tin_goc}\n\n${nhap.noi_dung_md}`
+      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc ?? kenhId}/${nhap.tin_goc}\n\n${nhap.noi_dung_md}`
       const kq = nhap.ghi_de
         ? await truyVan('update chatbot.knowledge_docs set title = $2, doc_type = $3, content_md = $4 where slug = $1 returning slug', [nhap.slug, nhap.tieu_de, nhap.loai, nd])
         : await truyVan("insert into chatbot.knowledge_docs (slug, title, doc_type, content_md, source) values ($1, $2, $3, $4, 'discord_nap') on conflict (slug) do nothing returning slug", [nhap.slug, nhap.tieu_de, nhap.loai, nd])
@@ -178,6 +203,37 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       return chu(`Đã ghi ${nhap.slug} vào kho (${nhap.ghi_de ? 'ghi đè' : 'bài mới'}), duyệt bởi ${nguoiDuyet}; thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "duyệt", không nhắn thêm.`)
     } catch (e) {
       return chu(`Chưa ghi được: ${String(e?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, '***').slice(0, 200)}. Đừng báo là đã nạp.`, true)
+    }
+  })
+  server.registerTool('doc_training', {
+    description: 'Đọc tin N ngày qua (mặc định 7) của kênh #training-sales-và-cskh để ĐỀ XUẤT kiến thức (xem quy định). tin_id = tin '
+      + 'người nạp vừa nhờ. Trả mỗi tin một dòng "[id] ngày giờ Tên: nội dung", ★ = nguồn chuẩn, ↪id = trả lời tin id. Chỉ lời có ★ '
+      + 'mới được thành nháp (nap_nhap tin_training). Chỉ đọc, không nhắn gì vào kênh training.',
+    inputSchema: { tin_id: z.string().regex(ID), so_ngay: z.number().int().min(1).max(30).optional() },
+  }, async (a) => {
+    try {
+      const tin = await docTin(a.tin_id)
+      if (!cauHinh.nguoi[String(tin.author?.id)]) return chu('Người gửi tin này chưa có quyền nạp kiến thức (kenh/nap.json nguoi_nap).', true)
+      if (!cauHinh.training) return chu('Chưa cấu hình kênh training (kenh/nap.json kenh_training).', true)
+      const moc = now() - (a.so_ngay ?? 7) * 86400e3
+      const tins = []
+      let truoc = '', cat = false
+      for (let trang = 0; trang < 10; trang++) { // ponytail: ≤ 1000 tin, không đọc thread; cần thread thì thêm GET /threads
+        const r = await api('GET', `/channels/${cauHinh.training}/messages?limit=100${truoc ? `&before=${truoc}` : ''}`)
+        if (r.status === 403) return chu('Bắp chưa được xem kênh training (Discord 403): cần bật quyền View Channel + Read Message History cho Bắp ở kênh đó.', true)
+        if (r.status !== 200) throw new Error(`Discord ${r.status}`)
+        const moi = (r.json ?? []).filter((m) => Date.parse(m.timestamp) >= moc)
+        tins.push(...moi)
+        if (moi.length < 100 || r.json.length < 100) { cat = false; break }
+        truoc = r.json.at(-1).id; cat = true
+      }
+      const dong = dongTraining(tins, cauHinh.nguon)
+      if (!dong.length) return chu(`Kênh training không có tin nào trong ${a.so_ngay ?? 7} ngày qua.`)
+      let ra = dong.join('\n')
+      if (ra.length > TRAN_ND) ra = `(cắt bớt, chỉ giữ phần mới nhất)\n${ra.slice(-TRAN_ND)}`
+      return chu(`${dong.length} tin${cat ? ' (còn tin cũ hơn chưa đọc)' : ''}:\n${ra}`)
+    } catch (e) {
+      return chu(`Chưa đọc được kênh training: ${String(e?.message ?? e).slice(0, 200)}`, true)
     }
   })
   return true
