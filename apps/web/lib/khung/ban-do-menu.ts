@@ -15,6 +15,8 @@ export type DauVaoKhung = {
   vaoSales: boolean
   /** Vai trò "Sửa danh sách người" → mục Danh sách người (khớp chặn ở /danh-sach-nguoi). */
   suaDs: boolean
+  /** Menu khu Wiki dựng ở server từ dữ liệu wiki (`menuWiki()`); thiếu → chỉ "Trang chủ Wiki". */
+  menuWiki?: MucBanDo[]
 }
 
 /** (mã quyền, luật cũ) server phải hỏi để dựng menu — dùng chung cho Khung.tsx và _gac của từng trang. */
@@ -105,7 +107,7 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     id: 'wiki',
     ten: 'Wiki',
     mau: '#8a52b8',
-    menu: [m('Trang chủ Wiki', '/wiki'), m('Sản phẩm', '/wiki/san-pham'), m('Marketing', '/wiki/marketing')],
+    menu: v.menuWiki ?? [m('Trang chủ Wiki', '/wiki')],
   }
   const quanTri: KhuBanDo = {
     id: 'quan-tri',

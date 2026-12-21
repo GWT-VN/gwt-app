@@ -4,6 +4,7 @@ import { coTheVaoCS, coTheVaoSales, laChiKyThuatVien } from '@/lib/nen-tang/gac-
 import { quyenChoMan } from '@/lib/nen-tang/kiem-quyen'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { lapKhu, QUYEN_MENU } from '@/lib/khung/ban-do-menu'
+import { menuWiki } from '@/lib/wiki/nav'
 import { KhungGwt } from './KhungGwt'
 
 /**
@@ -20,7 +21,7 @@ export async function Khung({ children }: { children: ReactNode }) {
     quyenChoMan(QUYEN_MENU),
     coSuaDanhSach(),
   ])
-  const khu = lapKhu({ co: (ma) => quyen[ma] === true, chiKyThuat, vaoCS, vaoSales, suaDs })
+  const khu = lapKhu({ co: (ma) => quyen[ma] === true, chiKyThuat, vaoCS, vaoSales, suaDs, menuWiki: menuWiki() })
   const md = user.user_metadata as { full_name?: string; name?: string } | undefined
   const email = user.email ?? null
   const ten = md?.full_name || md?.name || email?.split('@')[0] || 'Tài khoản'

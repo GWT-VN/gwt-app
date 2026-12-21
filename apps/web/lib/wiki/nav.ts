@@ -1,4 +1,5 @@
 import type { IconName } from "../marketing/icons";
+import type { MucBanDo } from "../khung/ban-do-menu";
 import { NAV as NAV_MARKETING } from "../marketing/nav";
 import { SAN_PHAM, TAI_LIEU } from "./data/san-pham";
 import { NHOM, phanCuaNhom } from "./kieu";
@@ -155,6 +156,26 @@ export function navCuaKhu(khu: Khu | null): NavGroup[] {
   if (khu?.ma === "san-pham") return navSanPham();
   if (khu) return navTaiLieu(khu.ma);
   return [];
+}
+
+/**
+ * Menu khu Wiki trong menu app (CEO 21/12: gộp cột menu riêng của Wiki vào menu app). Mỗi khu wiki = một nhóm mở/đóng;
+ * con = "Tổng quan" (trang khu) + các trang của khu, gộp phẳng các nhóm của sidebar cũ (menu app chỉ có MỘT cấp con).
+ * Sản phẩm chỉ liệt kê từng máy: Tra cứu + nhóm thông tin mở từ trang máy (mục máy vẫn sáng nhờ khớp tiền tố).
+ * Chạy ở server (Khung.tsx) — dữ liệu sản phẩm không vào bundle client.
+ */
+export function menuWiki(): MucBanDo[] {
+  const muc = (ten: string, href: string): MucBanDo => ({ id: href, ten, href });
+  return [
+    muc("Trang chủ Wiki", "/wiki"),
+    ...KHU.filter((k) => k.href).map((k) => {
+      const trang =
+        k.ma === "san-pham"
+          ? SAN_PHAM.map((sp) => muc(sp.ten, `/wiki/san-pham/${sp.ma}`))
+          : navCuaKhu(k).flatMap((g) => g.items).filter((i) => i.href !== k.href).map((i) => muc(i.label, i.href));
+      return { id: `wiki:${k.ma}`, ten: k.ten, con: [muc("Tổng quan", k.href!), ...trang] };
+    }),
+  ];
 }
 
 /** Breadcrumb: khớp đường dẫn dài nhất, để trang con vẫn nhận đúng mục cha. */

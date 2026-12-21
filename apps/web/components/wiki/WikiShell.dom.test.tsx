@@ -1,37 +1,40 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import WikiShell from './WikiShell'
 import { DsRoot } from '@/components/ui/ds-root'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { menuWiki } from '@/lib/wiki/nav'
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/wiki/marketing',
-  useRouter: () => ({ push: vi.fn() }),
-}))
+const duong = vi.hoisted(() => ({ p: '/wiki/marketing/khung/5a' }))
+vi.mock('next/navigation', () => ({ usePathname: () => duong.p, useRouter: () => ({ push: vi.fn() }) }))
 
-test('menu Wiki trên màn hẹp có điều hướng và trả focus khi bấm Escape', async () => {
-  const user = userEvent.setup()
-  render(<DsRoot><WikiShell counts={{ analyses: null, ideas: null }} searchIndex={[]}>Nội dung</WikiShell></DsRoot>)
-  const trigger = screen.getByRole('button', { name: 'Mở menu khu Wiki' })
-  await user.click(trigger)
-  const dialog = screen.getByRole('dialog', { name: 'Điều hướng Wiki' })
-  expect(within(dialog).getByRole('link', { name: /Wiki GWT/ }).getAttribute('href')).toBe('/wiki')
-  await user.keyboard('{Escape}')
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(document.activeElement).toBe(trigger)
+const ve = () => render(<DsRoot><WikiShell menu={menuWiki()} searchIndex={[]}>Nội dung</WikiShell></DsRoot>)
+
+test('đường dẫn Wiki dựng từ menu app: Wiki › khu › trang; Tổng quan khu không lặp tên trang', () => {
+  ve()
+  const nav = screen.getByRole('navigation', { name: /breadcrumb|đường dẫn/i })
+  expect(within(nav).getByRole('link', { name: 'Wiki' }).getAttribute('href')).toBe('/wiki')
+  expect(within(nav).getByRole('link', { name: 'Marketing video' }).getAttribute('href')).toBe('/wiki/marketing')
+  expect(within(nav).getByText('Chiến lược 5A').getAttribute('aria-current')).toBe('page')
 })
 
-// jsdom KHÔNG nạp wiki.css → test trên chỉ chứng minh nút + Sheet chạy, không chứng minh nút HIỆN trên màn hẹp
-// (lỗi 26/11: `.wiki-menu-trigger{display:none}` ở mọi khổ, điện thoại mất lối vào mục con). Chốt luật CSS bằng chữ:
-// trong khối ≤860 (đo theo bề rộng vùng wiki) sidebar ẩn VÀ nút menu hiện; ngoài khối đó nút ẩn.
-test('wiki.css: ≤860 ẩn sidebar thì phải hiện nút menu', () => {
-  const css = readFileSync(join(process.cwd(), 'app/wiki/wiki.css'), 'utf8').replace(/\s+/g, '')
-  const khoi = css.match(/@container\(max-width:860px\)\{((?:[^{}]*\{[^{}]*\})*)\}/)?.[1] ?? ''
-  expect(khoi).toContain('[data-khu="wiki"].sidebar{display:none}')
-  expect(khoi).toMatch(/\[data-khu="wiki"\]\.wiki-menu-trigger\{display:inline-flex\}/)
-  expect(css.replace(khoi, '')).not.toMatch(/\.wiki-menu-trigger\{display:(?!none)/)
-  expect(css).toContain('[data-khu="wiki"].mkt-root{container-type:inline-size}')
+test('trang khu (Tổng quan) và trang con sâu của máy: không có mục thứ ba thừa', () => {
+  duong.p = '/wiki/marketing'
+  const { unmount } = ve()
+  let nav = screen.getByRole('navigation', { name: /breadcrumb|đường dẫn/i })
+  expect(within(nav).getByText('Marketing video').getAttribute('aria-current')).toBe('page')
+  expect(within(nav).getAllByRole('listitem').filter((li) => li.textContent).length).toBe(2)
+  unmount()
+  duong.p = '/wiki/san-pham/ush10/tra-cuu'
+  ve()
+  nav = screen.getByRole('navigation', { name: /breadcrumb|đường dẫn/i })
+  expect(within(nav).getByRole('link', { name: 'Sản phẩm' })).toBeTruthy()
+})
+
+test('menu Wiki: mỗi khu có nội dung là một nhóm, mở đầu bằng Tổng quan, href không trùng', () => {
+  const m = menuWiki()
+  expect(m[0]).toMatchObject({ href: '/wiki' })
+  const hrefs = m.flatMap((x) => (x.con ? x.con.map((c) => c.href) : [x.href]))
+  expect(new Set(hrefs).size).toBe(hrefs.length)
+  for (const g of m.slice(1)) expect(g.con?.[0]?.ten).toBe('Tổng quan')
 })

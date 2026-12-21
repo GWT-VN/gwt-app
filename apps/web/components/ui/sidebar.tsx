@@ -361,7 +361,7 @@ function Trai({
                 Gần đây
               </div>
               {ganHien?.map((m) => (
-                <Muc key={m.id} m={m} ganDay />
+                <Muc key={m.id} m={m} />
               ))}
               {ganDay.length > GAN_DAY_HIEN && (
                 <button type="button" data-slot="khung-xem-them" className={s.xemThem} aria-expanded={xemThem} onClick={() => setXemThem((v) => !v)}>
@@ -384,7 +384,7 @@ function TenTip({ ten }: { ten: string }) {
   return <span aria-hidden="true">{ten}</span>
 }
 
-function Muc({ m, ganDay }: { m: MucMenu; ganDay?: boolean }) {
+function Muc({ m }: { m: MucMenu }) {
   const I = m.icon
   return (
     <Link
@@ -393,9 +393,11 @@ function Muc({ m, ganDay }: { m: MucMenu; ganDay?: boolean }) {
       data-muc={m.id}
       className={s.item}
       aria-current={m.dangO ? 'page' : undefined}
+      title={m.ten}
     >
       {I && <I aria-hidden="true" />}
-      {ganDay ? <span className={s.cat}>{m.ten}</span> : m.ten}
+      {/* Mục cao cố định 30px: tên dài (tài liệu Wiki) phải cắt một dòng, xuống dòng là đè mục dưới. */}
+      <span className={s.cat}>{m.ten}</span>
       {m.dem !== undefined && <span data-slot="khung-dem" className={s.so}>{m.dem}</span>}
     </Link>
   )

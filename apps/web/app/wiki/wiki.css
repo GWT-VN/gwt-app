@@ -13,11 +13,6 @@
   --accent-strong:var(--color-text-info);
   --accent-soft:var(--color-background-info-surface);
   --accent-ink:var(--color-text-info-surface);
-  --sidebar-bg:var(--sidebar);
-  --sidebar-ink:var(--sidebar-foreground);
-  --sidebar-ink-2:var(--muted-foreground);
-  --sidebar-active:var(--sidebar-accent);
-  --sidebar-highlight:var(--sidebar-accent-foreground);
 
   --a1:#c98a12; --a1-bg:#fbeecf; --a1-ink:#7a5306;
   --a2:#2f6fd6; --a2-bg:#dbe8fb; --a2-ink:#1c477f;
@@ -52,59 +47,13 @@
 [data-khu="wiki"] :is(h1,h2,h3,h4,tr)[id]{scroll-margin-top:64px}
 [data-khu="wiki"] ::selection{background:var(--accent-soft);color:var(--accent-ink)}
 
-/* ============ APP SHELL ============ */
-/* Wiki cuộn trong vùng nội dung của KhungApp, KHÔNG phải cả trang: vùng đó thấp hơn màn đúng 9px (`.pD-main` cách đỉnh
-   8 + kẻ trên 1, sidebar-styles.ts `main`). Đo 27/11 ở 1440×900: 100dvh làm sidebar cao 900 trong vùng cuộn 891 → cuộn
-   hết trang thì sidebar bị đẩy lên, mất 9px; trang ngắn vẫn cuộn thừa 9px. Sidebar wiki chỉ hiện khi vùng wiki >860
-   (màn ≥1201 → luôn có khoảng 9px này); ≤767 thanh trên 52 nhưng lúc đó sidebar đã ẩn. */
-[data-khu="wiki"]{--wiki-cao:calc(100dvh - 9px)}
-[data-khu="wiki"] .app-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:var(--wiki-cao)}
-
-[data-khu="wiki"] .sidebar{
-  background:var(--sidebar-bg);color:var(--sidebar-ink);border-right:1px solid var(--sidebar-border);
-  display:flex;flex-direction:column;
-  position:sticky;top:0;height:var(--wiki-cao);overflow-y:auto;
-}
-[data-khu="wiki"] .sidebar-brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px}
-[data-khu="wiki"] .sidebar-brand .brand-name{color:var(--sidebar-ink)}
-[data-khu="wiki"] .sidebar-brand .brand-sub{color:var(--sidebar-ink-2)}
-[data-khu="wiki"] .nav-group{padding:6px 10px}
-[data-khu="wiki"] .nav-group h4{
-  font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;
-  color:var(--sidebar-ink-2);font-weight:700;margin:12px 10px 5px;
-}
-[data-khu="wiki"] .nav-item{
-  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-  background:none;border:none;color:var(--sidebar-ink);text-decoration:none;
-  padding:8px 11px;border-radius:9px;cursor:pointer;font-size:.86rem;font-weight:500;
-  transition:background .13s,color .13s;
-}
-[data-khu="wiki"] .nav-item:hover{background:var(--sidebar-active);color:var(--sidebar-highlight)}
-[data-khu="wiki"] .nav-item.active{background:var(--sidebar-active);color:var(--sidebar-highlight);font-weight:600}
-[data-khu="wiki"] .nav-item.active .ni-ic{color:var(--sidebar-highlight)}
-[data-khu="wiki"] .ni-ic{flex:none;width:18px;height:18px;color:var(--sidebar-ink-2);display:grid;place-items:center}
-[data-khu="wiki"] .ni-ic svg{width:17px;height:17px;stroke-width:1.8}
-
-/* topbar */
-[data-khu="wiki"] .main{min-width:0;display:flex;flex-direction:column;min-height:var(--wiki-cao)}
-[data-khu="wiki"] .topbar{
-  position:sticky;top:0;z-index:20;
-  display:flex;align-items:center;gap:14px;
-  padding:12px 26px;background:var(--surface);
-  border-bottom:1px solid var(--line);
-}
-/* Nút mở menu khu: chỉ hiện khi sidebar ẩn (khối @container ≤860 ở mục responsive). */
-[data-khu="wiki"] .wiki-menu-trigger{display:none}
-[data-khu="wiki"] .crumb{font-size:.8rem;color:var(--ink-3);font-weight:500}
-[data-khu="wiki"] .crumb b{color:var(--ink);font-weight:700}
-[data-khu="wiki"] .topbar-spacer{flex:1}
+/* Vỏ wiki = TrangDuLieu + menu app (CEO 21/12 bỏ cột menu riêng): không còn sidebar/topbar/crumb ở đây. */
 [data-khu="wiki"] .wiki-search{width:min(280px,100%)}
 [data-khu="wiki"] .searchbox{position:relative}
 [data-khu="wiki"] .searchbox > span{color:var(--muted-foreground);position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none}
 [data-khu="wiki"] .searchbox svg{width:16px;height:16px}
 [data-khu="wiki"] .wiki-search-input{padding-left:36px}
 
-[data-khu="wiki"] .content{padding:26px 30px 60px;flex:1}
 [data-khu="wiki"] .view{display:block;animation:wiki-fade .25s ease}
 @keyframes wiki-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){[data-khu="wiki"] .view{animation:none}}
@@ -242,20 +191,8 @@
 [data-khu="wiki"] .case p{margin:.3em 0 0;font-size:.82rem;color:var(--ink-3);line-height:1.5}
 [data-khu="wiki"] .case .cv{font-family:var(--font-mono);font-size:.72rem;color:var(--ink-2);margin-top:9px}
 
-/* responsive — đo theo BỀ RỘNG VÙNG WIKI (container), không theo màn hình: Wiki nằm trong KhungApp đã có thanh
-   trái riêng (rail 52 + panel 288 từ 768px), nên màn 861–1200 mà đo theo viewport thì còn hai cột điều hướng
-   chồng cạnh nhau, nội dung bị ép còn ~270–610px. ≤860 (vùng wiki) → sidebar wiki ẩn, nút menu mở Sheet thay. */
+/* responsive đo theo BỀ RỘNG VÙNG WIKI (container), không theo màn hình: vùng nội dung nằm cạnh menu app. */
 [data-khu="wiki"].mkt-root{container-type:inline-size}
-@container (max-width:860px){
-  [data-khu="wiki"] .app-shell{grid-template-columns:1fr}
-  [data-khu="wiki"] .sidebar{display:none}
-  [data-khu="wiki"] .wiki-menu-trigger{display:inline-flex}
-  [data-khu="wiki"] .crumb,
-  [data-khu="wiki"] .topbar-spacer{display:none}
-  [data-khu="wiki"] .topbar{padding:10px 16px;gap:10px}
-  [data-khu="wiki"] .wiki-search{flex:1;width:auto}
-  [data-khu="wiki"] .content{padding:20px 16px 50px}
-}
 
 /* ============ MARKDOWN (trang luật QC + trang khung) ============ */
 [data-khu="wiki"] .prose{max-width:78ch;color:var(--ink-2);font-size:.92rem}
@@ -294,29 +231,6 @@
  * NHÁNH SẢN PHẨM — thêm cho Product Wiki (PKB từng máy).
  * Vẫn nằm trong [data-khu="wiki"]: không được rò ra khu khác.
  * =========================================================================== */
-
-/* ---- Danh sách khu trong sidebar ---- */
-[data-khu="wiki"] .wiki-khu-ds{
-  padding:2px 10px 12px;margin-bottom:4px;border-bottom:1px solid var(--sidebar-border);
-}
-[data-khu="wiki"] .wiki-khu-ds h4{
-  margin:6px 8px 6px;font-size:.66rem;font-weight:700;letter-spacing:.08em;
-  text-transform:uppercase;color:var(--sidebar-ink-2);opacity:.75;
-}
-[data-khu="wiki"] .wiki-khu-nut{
-  display:flex;align-items:center;gap:8px;
-  padding:6px 9px;border-radius:8px;text-decoration:none;
-  font-size:.81rem;font-weight:600;color:var(--sidebar-ink-2);
-  border:1px solid transparent;transition:background .15s,color .15s;
-}
-[data-khu="wiki"] a.wiki-khu-nut:hover{background:var(--sidebar-active);color:var(--sidebar-highlight)}
-[data-khu="wiki"] .wiki-khu-nut.active{background:var(--sidebar-active);color:var(--sidebar-highlight);border-color:var(--sidebar-border)}
-/* Khu chưa có nội dung: vẫn hiện để biết chỗ đó đang trống, nhưng không bấm được. */
-[data-khu="wiki"] .wiki-khu-nut.trong{opacity:.42;cursor:default}
-[data-khu="wiki"] .wiki-khu-nut.trong em{
-  margin-left:auto;font-style:normal;font-size:.64rem;letter-spacing:.03em;
-  padding:1px 6px;border-radius:999px;border:1px solid currentColor;opacity:.8;
-}
 
 /* ---- Thẻ khu chưa có nội dung ở trang chủ ---- */
 [data-khu="wiki"] .wiki-khu-luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
@@ -380,11 +294,9 @@
 
 /* ---- Bảng tra dữ kiện ---- */
 /* Bảng rộng phải tự cuộn trong khung của nó — không được đẩy cả trang cuộn ngang. */
+/* Đệm ngang + kẻ lấy của DS (`tdThuong`, đệm 12 thẳng chữ tiêu đề cột); ở đây chỉ thêm đệm dọc cho ô nhiều dòng. */
 [data-khu="wiki"] .wiki-bang td,
-[data-khu="wiki"] .wiki-bang tbody th{
-  padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;
-  text-align:left;font-weight:400;line-height:1.5;
-}
+[data-khu="wiki"] .wiki-bang tbody th{padding-block:9px;vertical-align:top;text-align:left;font-weight:400;line-height:1.5}
 [data-khu="wiki"] .wiki-bang tbody th{white-space:nowrap;font-weight:700;color:var(--ink)}
 /* Vạch màu đầu dòng: dùng box-shadow inset trên ô ĐẦU TIÊN, không dùng border trên <tr>.
    Với border-collapse:collapse thì border của <tr> không vẽ đáng tin, và luật nền
@@ -404,6 +316,8 @@
 @container (max-width:640px){
   [data-khu="wiki"] .wiki-chu-giai{grid-template-columns:1fr}
   [data-khu="wiki"] .wiki-nhanh-so{font-size:.72rem}
+  /* Ô tìm xuống dòng riêng dưới đường dẫn (WikiShell flex-wrap) → rộng hết hàng. */
+  [data-khu="wiki"] .wiki-search{width:100%}
 }
 
 /* Nhãn hạng tin cậy của tài liệu (A/B/C/D) — cùng thang với cột "Hạng" của PKB. */

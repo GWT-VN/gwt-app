@@ -2,7 +2,7 @@ import { ManV2 } from "@/components/khung/ManV2";
 import WikiShell from "@/components/wiki/WikiShell";
 import { requireNhanSu } from "@/lib/nen-tang/phien";
 import { buildSearchIndex } from "@/lib/wiki/search-index";
-import { getCounts } from "@/lib/marketing/supabase-mkt";
+import { menuWiki } from "@/lib/wiki/nav";
 import "./wiki.css";
 
 export const metadata = { title: "Wiki · GWT" };
@@ -18,13 +18,12 @@ export const metadata = { title: "Wiki · GWT" };
  */
 export default async function WikiLayout({ children }: { children: React.ReactNode }) {
   await requireNhanSu();
-  const counts = await getCounts();
   const searchIndex = buildSearchIndex();
 
   return (
     <ManV2>
       <div data-khu="wiki" className="mkt-root">
-        <WikiShell counts={counts} searchIndex={searchIndex}>
+        <WikiShell menu={menuWiki()} searchIndex={searchIndex}>
           {children}
         </WikiShell>
       </div>

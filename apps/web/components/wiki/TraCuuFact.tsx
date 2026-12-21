@@ -6,6 +6,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from "@/components/ui/table";
+import { tdThuong } from "@/components/ui/table-styles";
+import { cn } from "@/lib/utils";
 
 import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -170,7 +172,7 @@ export default function TraCuuFact({ facts, congBoBanDau }: { facts: Fact[]; con
             <TableBody>
               {ketQua.map((f) => (
                 <TableRow key={f.ma} id={f.ma} className={CONG_BO[f.congBo]?.lop}>
-                  <th scope="row" className="mono">{f.ma}</th>
+                  <th scope="row" className={cn(tdThuong, "mono")}>{f.ma}</th>
                   <TableCell className="whitespace-normal align-top"><O>{f.duKien}</O></TableCell>
                   <TableCell className="whitespace-normal align-top"><O>{f.giaTri}</O></TableCell>
                   <TableCell className="whitespace-normal align-top"><O>{f.nguon}</O></TableCell>

@@ -180,7 +180,6 @@ export default function AdsResultsView({ weeks, tabRieng = [], coTab = false, qu
         .section-head { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; font-size: .76rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3) }
         .section-head::after { content: ''; flex: 1; height: 1px; background: var(--line) }
         .section-head.active { color: var(--good) }
-        .cpr-pill { display: inline-block; font-family: var(--font-mono); font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; font-variant-numeric: tabular-nums; white-space: nowrap }
         .ads-delta { font-weight: 700; font-size: .8rem }
         .ads-delta-good { color: var(--good) }
         .ads-delta-bad { color: var(--color-text-danger) }
@@ -196,7 +195,6 @@ export default function AdsResultsView({ weeks, tabRieng = [], coTab = false, qu
         .ads-stat .lab { font-size: .72rem; color: var(--ink-3); font-weight: 500; margin-top: 2px }
         @media (max-width: 640px) {
           .ads-stats { grid-template-columns: repeat(2, 1fr) }
-          .cpr-pill { font-size: .66rem; padding: 2px 5px }
         }
       `}</style>
       <DecisionPanel judged={judged} periodLabel={latestLabel} onOpen={open} />

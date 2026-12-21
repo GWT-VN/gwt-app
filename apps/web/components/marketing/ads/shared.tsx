@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { NutMoTen } from "@/components/ui/list-view";
 import { chuChinh } from "@/components/ui/table-styles";
 import { cn } from "@/lib/utils";
@@ -50,20 +51,15 @@ export function toneOf(cpr: number, benchmark: number): Tone {
   return "bad";
 }
 
-const TONE_VARS: Record<Tone, [string, string]> = {
-  good: ["var(--good-bg)", "var(--a3-ink)"],
-  ok: ["var(--a2-bg)", "var(--a2-ink)"],
-  warn: ["var(--warn-bg)", "var(--a1-ink)"],
-  bad: ["var(--a4-bg)", "var(--a4-ink)"],
-};
+/** Màu token semantic của DS Badge (trước 21/12 là viên tự vẽ `.cpr-pill` + màu wiki riêng). */
+const TONE_MAU = { good: "success", ok: "info", warn: "warning", bad: "danger" } as const satisfies Record<Tone, string>;
 
 export function CprPill({ cpr, benchmark }: { cpr: number | null; benchmark: number }) {
   if (cpr == null) return null;
-  const [bg, ink] = TONE_VARS[toneOf(cpr, benchmark)];
   return (
-    <span className="cpr-pill" style={{ background: bg, color: ink }}>
+    <Badge variant="soft" color={TONE_MAU[toneOf(cpr, benchmark)]} className="tabular-nums">
       {money(cpr)}
-    </span>
+    </Badge>
   );
 }
 
