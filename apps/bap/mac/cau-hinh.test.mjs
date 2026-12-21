@@ -224,7 +224,7 @@ test('Kênh riêng: start-kenh.sh — state discord-kenh-<id>, BAP_REPO, dontAsk
   assert.match(sh, /DISCORD_STATE_DIR="\$HOME\/\.claude\/channels\/discord-kenh-\$ID"/)
   assert.match(sh, /BAP_REPO="\$REPO"/); assert.match(sh, /unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE/)
   assert.match(sh, /--permission-mode dontAsk/); assert.match(sh, /--tools "WebSearch,Read"/)
-  // Mặc định bot-settings.json; chỉ kênh nạp (kenh/nap.json) dùng bản sinh từ nó (bỏ deny tải tệp, thêm nap_tri_thuc).
+  // Mặc định bot-settings.json; chỉ kênh nạp (kenh/nap.json) dùng bản sinh từ nó (bỏ deny tải tệp, thêm nap_nhap + nap_duyet).
   assert.match(sh, /SETTINGS="\$REPO\/kenh\/bot-settings\.json"/); assert.match(sh, /--settings "\$SETTINGS"/); assert.match(sh, /shopee\/mcp-kenh\.mjs/)
   // --add-dir DUY NHẤT: inbox tệp tải về của kênh nạp (trong nhánh VAI == nap) — kênh khác Read chỉ trong thư mục kênh.
   assert.doesNotMatch(sh.replace('THEM=(--add-dir "$DISCORD_STATE_DIR/inbox")', ''), /shopee\/mcp\.mjs|--strict-mcp-config|--add-dir/)

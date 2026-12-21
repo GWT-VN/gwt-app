@@ -1,12 +1,21 @@
 {
-  "_help": "Kênh hỏi đáp / nạp kiến thức sản phẩm (anh Dũng giao 21/12/2026). kenh_nap: phiên kênh có lệnh nap_tri_thuc (ghi Masterdata qua role bap_nap) + tải tệp đính kèm. kenh_hoi: phiên kênh chỉ đọc, chép kenh/quy-dinh/hoi-san-pham.md. nguoi_nap: tác giả tin được nạp = nguồn kiến thức chuẩn (chị Trang, chị Hiền, anh Như) + anh Dũng. allowFrom ở ~/.claude/channels/discord-kenh-<id>/access.json phải khớp.",
+  "_help": "Kênh hỏi đáp / nạp kiến thức sản phẩm (anh Dũng giao 21/12/2026). kenh_nap: phiên kênh có lệnh nap_nhap + nap_duyet (cổng duyệt; ghi Masterdata qua role bap_nap) + tải tệp đính kèm. kenh_hoi: phiên kênh chỉ đọc, chép kenh/quy-dinh/hoi-san-pham.md. nguoi_nap: tác giả tin được nạp (đăng nháp) = nguồn kiến thức chuẩn (chị Trang, chị Hiền, anh Như) + anh Dũng. nguoi_duyet: người reply 'duyệt' vào nháp để ghi vào kho — chỉ 3 nguồn chuẩn (anh Dũng chốt 21/12/2026). allowFrom ở ~/.claude/channels/discord-kenh-<id>/access.json phải gồm cả nguoi_nap và nguoi_duyet.",
   "guild": "1484009253831315456",
-  "kenh_hoi": ["1584435014551081010"],
-  "kenh_nap": ["1584435235335045151"],
+  "kenh_hoi": [
+    "1584435014551081010"
+  ],
+  "kenh_nap": [
+    "1584435235335045151"
+  ],
   "nguoi_nap": {
     "1479777814046834750": "Chị Trang",
     "1481522492966305882": "Chị Hiền",
     "1479862507488149617": "Anh Như (Donald)",
     "1199368921485164674": "Anh Dũng"
+  },
+  "nguoi_duyet": {
+    "1479777814046834750": "Chị Trang",
+    "1481522492966305882": "Chị Hiền",
+    "1479862507488149617": "Anh Như (Donald)"
   }
 }

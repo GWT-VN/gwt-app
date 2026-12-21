@@ -1,59 +1,162 @@
-// node --test shopee/nap-tri-thuc.test.mjs : lệnh nap_tri_thuc (Discord giả, DB giả — rào thật ở role bap_nap, smoke Masterdata).
+// node --test shopee/nap-tri-thuc.test.mjs : cổng duyệt nạp kiến thức — nap_nhap (đăng nháp) + nap_duyet (Discord giả, DB giả;
+// rào DB thật ở role bap_nap, smoke Masterdata).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from './mcp-kenh.mjs'
-import { slugTu } from './nap-tri-thuc.mjs'
+import { slugTu, chiaTin } from './nap-tri-thuc.mjs'
 
-const KENH = '1600000000000000009', NGUON = '1479777814046834750', LA = '999999999999999'
-const cauHinh = { kenh: new Set([KENH]), guild: '1484009253831315456', nguoi: { [NGUON]: 'Chị Trang' } }
-
-async function moi(tin, kqDb = [{ slug: 'x' }], kenhId = KENH) {
-  const sql = []
-  const api = async (m, path) => (path === `/channels/${KENH}/messages/123456` ? { status: 200, json: tin } : { status: 404, json: {} })
-  const truyVan = async (q, p) => { sql.push({ q, p }); return kqDb }
-  const [a, b] = InMemoryTransport.createLinkedPair()
-  await taoServer({ kenhId, kenhDir: mkdtempSync(join(tmpdir(), 'nap-')), api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z') } }).connect(a)
-  const c = new Client({ name: 't', version: '1' }); await c.connect(b)
-  const goi = async (args) => { const r = await c.callTool({ name: 'nap_tri_thuc', arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
-  return { c, sql, goi }
+const KENH = '1600000000000000009', TRANG = '1479777814046834750', HIEN = '1481522492966305882', DUNG = '1199368921485164674'
+const LA = '999999999999999'
+const cauHinh = {
+  kenh: new Set([KENH]), guild: '1484009253831315456',
+  nguoi: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền', [DUNG]: 'Anh Dũng' },
+  duyet: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền' },
 }
 const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệu.'
 
-test('slug: bỏ dấu, nap/ + id tin', () => assert.equal(slugTu('Lõi lọc CTS10 — chu kỳ', '123'), 'nap/loi-loc-cts10-chu-ky-123'))
-
-test('chỉ kênh nạp mới có lệnh', async () => {
-  const { c } = await moi({}, [], '1600000000000000001')
-  assert.ok(!(await c.listTools()).tools.some((t) => t.name === 'nap_tri_thuc'))
-})
-
-test('người có quyền: insert source discord_nap, đầu bài ghi người nạp lấy từ tác giả tin', async () => {
-  const { sql, goi } = await moi({ id: '123456', author: { id: NGUON } })
-  const r = await goi({ tin_id: '123456', tieu_de: 'Lõi lọc CTS10', noi_dung_md: ND })
-  assert.equal(r.loi, false, r.text)
-  assert.match(sql[0].q, /^insert into chatbot\.knowledge_docs .*'discord_nap'/)
-  assert.equal(sql[0].p[0], 'nap/loi-loc-cts10-123456')
-  assert.match(sql[0].p[3], /^> Nạp bởi Chị Trang · 2026-12-21 · tin gốc https:\/\/discord\.com\/channels\/1484009253831315456\/1600000000000000009\/123456\n\n/)
-})
-
-test('tác giả không có quyền / bot / tin ngoài kênh → không ghi', async () => {
-  for (const tin of [{ author: { id: LA } }, { author: { id: NGUON, bot: true } }]) {
-    const { sql, goi } = await moi(tin)
-    assert.equal((await goi({ tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
-    assert.equal(sql.length, 0)
+// tins: id → tin Discord trong KENH. Tin bot đăng (POST) lấy id 900001, 900002…
+async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH } = {}) {
+  const sql = [], dang = []
+  let so = 900000
+  const api = async (m, path, body) => {
+    if (m === 'POST' && path === `/channels/${KENH}/messages`) { const id = String(++so); dang.push({ id, ...body }); return { status: 200, json: { id } } }
+    const tin = m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && tins[path.split('/').pop()]
+    return tin ? { status: 200, json: tin } : { status: 404, json: {} }
   }
-  const { sql, goi } = await moi({ author: { id: NGUON } })
-  assert.equal((await goi({ tin_id: '777777', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
-  assert.equal(sql.length, 0)
+  const truyVan = async (q, p) => { sql.push({ q, p }); return kqDb }
+  const kenhDir = mkdtempSync(join(tmpdir(), 'nap-'))
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z') } }).connect(a)
+  const c = new Client({ name: 't', version: '1' }); await c.connect(b)
+  const goi = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
+  const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
+  return { c, sql, dang, goi, nhap, tins }
+}
+const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
+const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
+
+test('slug: bỏ dấu, nap/ + id tin', () => assert.equal(slugTu('Lõi lọc CTS10 — chu kỳ', '123'), 'nap/loi-loc-cts10-chu-ky-123'))
+test('chia tin dài theo dòng, mỗi phần ≤ 1900 ký tự', () => {
+  const p = chiaTin(Array.from({ length: 100 }, (_, i) => `dòng ${i} ${'x'.repeat(50)}`).join('\n'))
+  assert.ok(p.length > 1 && p.every((x) => x.length <= 1900))
+  assert.equal(p.join('\n').split('\n').length, 100)
 })
 
-test('slug_cu → update; 0 dòng → báo lỗi', async () => {
-  const { sql, goi } = await moi({ author: { id: NGUON } }, [])
-  const r = await goi({ tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, slug_cu: 'nap/abc-1' })
-  assert.match(sql[0].q, /^update chatbot\.knowledge_docs/)
+test('chỉ kênh nạp mới có lệnh; không còn lệnh ghi thẳng nap_tri_thuc', async () => {
+  const { c } = await moi({ kenhId: '1600000000000000001' })
+  const ten = (await c.listTools()).tools.map((t) => t.name)
+  assert.ok(!ten.includes('nap_nhap') && !ten.includes('nap_duyet'))
+  const { c: c2 } = await moi()
+  const ten2 = (await c2.listTools()).tools.map((t) => t.name)
+  assert.ok(ten2.includes('nap_nhap') && ten2.includes('nap_duyet') && !ten2.includes('nap_tri_thuc'))
+})
+
+test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () => {
+  const { sql, dang, goi, nhap } = await moi({ tins: tinGoc() })
+  const r = await goi('nap_nhap', { tin_id: '123456', tieu_de: 'Lõi lọc CTS10', noi_dung_md: ND })
+  assert.equal(r.loi, false, r.text)
+  assert.equal(sql.length, 0)
+  assert.equal(nhap().length, 1)
+  assert.match(dang[0].content, /Nháp N-[0-9a-f]{6}/)
+  assert.match(dang[0].content, /nap\/loi-loc-cts10-123456/)
+  assert.match(dang[0].content, /reply/i)
+  assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
+  assert.ok(dang.slice(1).some((d) => d.content.includes('Lõi PP thay 6 tháng')))
+  assert.ok(dang.slice(1).every((d) => d.message_reference?.message_id === dang[0].id))
+})
+
+test('nap_nhap: tác giả không có quyền / bot / tin ngoài kênh → không đăng', async () => {
+  for (const tins of [tinGoc(LA), { '123456': { id: '123456', author: { id: TRANG, bot: true } } }]) {
+    const { dang, goi } = await moi({ tins })
+    assert.equal((await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
+    assert.equal(dang.length, 0)
+  }
+  const { dang, goi } = await moi({ tins: tinGoc() })
+  assert.equal((await goi('nap_nhap', { tin_id: '777777', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
+  assert.equal(dang.length, 0)
+})
+
+test('nap_nhap slug_cu: bài không có (hoặc không phải bài nạp) → báo lỗi, không đăng', async () => {
+  const { sql, dang, goi } = await moi({ tins: tinGoc(), kqDb: [] })
+  const r = await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, slug_cu: 'nap/abc-1' })
   assert.equal(r.loi, true)
+  assert.match(sql[0].q, /^select slug from chatbot\.knowledge_docs where slug = \$1/)
+  assert.equal(dang.length, 0)
+})
+
+test('duyệt: người duyệt reply "duyệt" vào tin nháp → insert đúng nội dung đã lưu, xoá nháp', async () => {
+  const m = await moi({ tins: tinGoc(DUNG) })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'Lõi lọc CTS10', noi_dung_md: ND })
+  m.tins['7000555'] = reply('7000555', HIEN, 'Duyệt nhé')
+  const r = await m.goi('nap_duyet', { tin_id: '7000555' })
+  assert.equal(r.loi, false, r.text)
+  assert.match(m.sql[0].q, /^insert into chatbot\.knowledge_docs .*'discord_nap'/)
+  assert.equal(m.sql[0].p[0], 'nap/loi-loc-cts10-123456')
+  assert.match(m.sql[0].p[3], /^> Nạp bởi Anh Dũng · duyệt bởi Chị Hiền · 2026-12-21 · tin gốc https:\/\/discord\.com\/channels\/1484009253831315456\/1600000000000000009\/123456\n\n/)
+  assert.ok(m.sql[0].p[3].endsWith(ND))
+  assert.equal(m.nhap().length, 0)
+})
+
+test('duyệt bài sửa (slug_cu) → update', async () => {
+  const m = await moi({ tins: tinGoc() })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, slug_cu: 'nap/abc-1' })
+  m.tins['7000555'] = reply('7000555', TRANG, 'duyệt', '900001')
+  const r = await m.goi('nap_duyet', { tin_id: '7000555' })
+  assert.equal(r.loi, false, r.text)
+  assert.match(m.sql.at(-1).q, /^update chatbot\.knowledge_docs set/)
+  assert.equal(m.sql.at(-1).p[0], 'nap/abc-1')
+})
+
+test('không duyệt được: người ngoài danh sách duyệt (kể cả anh Dũng), không reply đúng tin nháp, góp ý', async () => {
+  const m = await moi({ tins: tinGoc() })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
+  m.tins['700001'] = reply('700001', DUNG, 'duyệt')
+  m.tins['700002'] = reply('700002', HIEN, 'duyệt', '123456')
+  m.tins['700003'] = { id: '700003', author: { id: HIEN }, content: 'duyệt' }
+  m.tins['700004'] = reply('700004', HIEN, 'sửa lại tốc độ vòi 1 L/phút')
+  m.tins['700005'] = reply('700005', HIEN, 'duyệt', '900001')
+  m.tins['700005'].author.bot = true
+  for (const id of ['700001', '700002', '700003', '700004', '700005']) assert.equal((await m.goi('nap_duyet', { tin_id: id })).loi, true, id)
+  assert.equal(m.sql.length, 0)
+  assert.equal(m.nhap().length, 1)
+})
+
+test('bỏ: reply "bỏ" → xoá nháp, không ghi', async () => {
+  const m = await moi({ tins: tinGoc() })
+  await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
+  m.tins['700006'] = reply('700006', TRANG, 'Bỏ')
+  assert.equal((await m.goi('nap_duyet', { tin_id: '700006' })).loi, false)
+  assert.equal(m.sql.length, 0)
+  assert.equal(m.nhap().length, 0)
+})
+
+test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc); duyệt nháp cũ không còn được', async () => {
+  const m = await moi({ tins: tinGoc(DUNG) })
+  const r1 = await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
+  const ma = /N-[0-9a-f]{6}/.exec(r1.text)[0]
+  m.tins['700004'] = reply('700004', HIEN, 'sửa lại tốc độ vòi 1 L/phút')
+  const r2 = await m.goi('nap_nhap', { tin_id: '700004', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND + '\n- Tốc độ vòi 1 L/phút.' })
+  assert.equal(r2.loi, false, r2.text)
+  assert.equal(m.nhap().length, 1)
+  const tinMoi = m.dang.find((d) => d.content.includes('Nháp') && d.id !== '900001').id
+  m.tins['700007'] = reply('700007', HIEN, 'duyệt', '900001')
+  assert.equal((await m.goi('nap_duyet', { tin_id: '700007' })).loi, true)
+  m.tins['700008'] = reply('700008', HIEN, 'duyệt', tinMoi)
+  const r = await m.goi('nap_duyet', { tin_id: '700008' })
+  assert.equal(r.loi, false, r.text)
+  assert.match(m.sql[0].p[3], /^> Nạp bởi Anh Dũng · duyệt bởi Chị Hiền/)
+  assert.match(m.sql[0].p[3], /Tốc độ vòi 1 L\/phút/)
+  assert.equal(m.sql[0].p[0], 'nap/abc-123456')
+})
+
+test('góp ý từ người ngoài danh sách nạp → không sửa nháp', async () => {
+  const m = await moi({ tins: tinGoc() })
+  const ma = /N-[0-9a-f]{6}/.exec((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).text)[0]
+  m.tins['700009'] = reply('700009', LA, 'sửa đi')
+  assert.equal((await m.goi('nap_nhap', { tin_id: '700009', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND })).loi, true)
 })
