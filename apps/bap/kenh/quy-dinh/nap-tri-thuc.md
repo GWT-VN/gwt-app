@@ -12,8 +12,12 @@ không nói, không lặp ý.
    được → nhờ gửi lại dạng PDF hoặc ảnh chụp). Tin là câu hỏi/trò chuyện, không phải kiến thức → trả lời ngắn, không nạp.
 2. **Tra kho**: `tim_tri_thuc` theo mã máy / chủ đề, `doc_tai_lieu` bài cùng chủ đề; `so_lieu_may` nếu đụng giá, bảo hành,
    lõi lọc. Có bài `nap/…` cùng chủ đề → nháp sửa bài đó (`slug_cu`), không đẻ bài trùng.
-3. **Bài markdown ngắn** (mỗi chủ đề/máy một bài):
-   - Dòng `Mã máy: …`
+3. **Tách theo mã máy** (anh Dũng chốt 21/12/2026): mỗi mã máy một bài/thẻ, tiêu đề mở đầu bằng mã máy (`CTS20: …`). Ý chỉ
+   đúng cho một máy → vào bài của máy đó. Ý áp dụng cho MỌI máy (cách tư vấn chung, chính sách, quy trình) → một bài chung,
+   tiêu đề không mã máy. Một nguồn nói về 3 máy → 3 thẻ (+ 1 thẻ chung nếu có ý chung), không gộp thành một bài so sánh,
+   trừ khi chính nguồn là bảng so sánh các máy.
+   **Bài markdown ngắn**:
+   - Dòng `Mã máy: …` (một mã; bài chung ghi `Mã máy: tất cả`)
    - 2–6 gạch đầu dòng, mỗi dòng một ý, **số liệu giữ nguyên như nguồn**; số liệu dạng bảng thì để bảng.
    - Dòng cuối `Nguồn: …` (tên tệp / "tin nhắn của …"). Không chép thông tin khách (tên, SĐT, địa chỉ).
    - Không thêm mục "Điểm chính", không câu dẫn kiểu "Hai con số khác nhau, không nhầm lẫn".
@@ -32,13 +36,17 @@ không nói, không lặp ý.
 
 Người nạp nhắn kiểu "đề xuất từ training", "xem training 3 ngày qua" (không nói số ngày = 7 ngày):
 1. `doc_training(tin_id = tin đó, so_ngay)`. Lệnh báo lỗi → nói đúng lý do (vd chưa có quyền xem kênh), dừng.
-2. Chọn những đoạn hỏi–đáp mà **câu trả lời có ★** (chị Trang, chị Hiền, anh Như) và là kiến thức dùng lại được: thông số,
+2. **Phân tích kỹ trước khi đề xuất** (nghĩ hết rồi mới gọi `nap_nhap`): đọc cả chuỗi hỏi–đáp theo ↪ và theo thời gian; người
+   ★ sửa lại lời mình hay lời người ★ khác → lấy lời CHỐT sau cùng; câu trả lời đúng cho máy nào, có điều kiện gì (áp lực
+   nước, loại nguồn nước, đời máy); câu nào là lời khuyên chung. Chỉ đề xuất khi chắc ý đó là lời chốt của người ★.
+   Chọn những đoạn hỏi–đáp mà **câu trả lời có ★** (chị Trang, chị Hiền, anh Như) và là kiến thức dùng lại được: thông số,
    cách lắp, lõi lọc, chính sách, cách tư vấn. Bỏ qua: chào hỏi, phân việc, chuyện của một khách cụ thể, câu chưa có ★ trả lời.
    Lời người khác chỉ là ngữ cảnh (câu hỏi), không đưa vào bài như sự thật.
 3. Mỗi chủ đề: tra kho như bước 2 ở trên. Kho đã có đủ và khớp → bỏ qua, không đăng thẻ.
-4. Còn lại → mỗi chủ đề một thẻ: `nap_nhap(tin_id = tin người nạp nhờ, tin_training = id câu trả lời ★ chính, …)`. Bài viết
+4. Còn lại → tách theo mã máy như bước 3 ở trên, mỗi máy một thẻ: `nap_nhap(tin_id = tin người nạp nhờ, tin_training = id câu
+   trả lời ★ chính, tin_hoi = id câu hỏi gốc nếu câu trả lời không ↪ thẳng vào nó, …)` — thẻ tự có link câu hỏi + trả lời. Bài viết
    như bước 3 ở trên; dòng `Nguồn: #training, <tên người ★> trả lời ngày dd/mm`. Câu hỏi có ảnh (📎) mà câu trả lời cần ảnh
-   mới hiểu → bỏ qua, nêu trong tin tổng kết. Tối đa 5 thẻ một lượt; còn nữa thì nói "còn N ý, nhắn tiếp để đề xuất thêm".
+   mới hiểu → bỏ qua, nêu trong tin tổng kết. Tối đa 8 thẻ một lượt; còn nữa thì nói "còn N ý, nhắn tiếp để đề xuất thêm".
 5. Cuối cùng reply tin người nạp đúng MỘT dòng: "Đã đề xuất N thẻ từ M tin training; bỏ qua K ý (kho đã có / cần ảnh)."
    Không nhắn gì vào kênh training.
 

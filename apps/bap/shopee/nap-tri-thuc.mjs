@@ -90,7 +90,10 @@ export function theNhap(n, trang = { loai: 'cho' }) {
     author: { name: `📝 Nháp ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
     title: n.tieu_de.slice(0, 256), description: p0,
     color: MAU[trang.loai] ?? MAU.bo,
-    ...(n.so_voi_kho ? { fields: [{ name: 'So với kho', value: n.so_voi_kho.slice(0, 1000) }] } : {}),
+    fields: [
+      ...(n.so_voi_kho ? [{ name: 'So với kho', value: n.so_voi_kho.slice(0, 1000) }] : []),
+      ...(n.lien_ket ? [{ name: 'Tin gốc', value: n.lien_ket }] : []),
+    ],
     footer: { text: `${tt} · nạp bởi ${n.nguoi}` },
   }
 }
@@ -128,7 +131,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
       + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
       + 'Đề xuất từ kênh training: tin_id = tin người nạp nhờ đề xuất, tin_training = id câu trả lời của nguồn chuẩn (★ trong '
-      + 'doc_training). so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
+      + 'doc_training); tin_hoi = id câu hỏi gốc nếu câu trả lời không reply thẳng vào nó (reply thẳng thì lệnh tự lấy). so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
     inputSchema: {
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
@@ -138,6 +141,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       thay_nhap: z.string().regex(MA).optional(),
       so_voi_kho: z.string().min(5).max(600).optional(),
       tin_training: z.string().regex(ID).optional(),
+      tin_hoi: z.string().regex(ID).optional(),
     },
   }, async (a) => {
     try {
@@ -150,12 +154,14 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
         const tt = await docTin(a.tin_training, cauHinh.training)
         const nguon = cauHinh.nguon[String(tt.author?.id)]
         if (!nguon) return chu('tin_training phải là lời của nguồn chuẩn (★ trong doc_training), không phải người hỏi.', true)
-        goc = { nguoi: `${nguon} (#training)`, tin_goc: a.tin_training, kenh_goc: cauHinh.training }
-      }
+        const hoi = a.tin_hoi ?? tt.message_reference?.message_id
+        if (hoi && a.tin_hoi) await docTin(a.tin_hoi, cauHinh.training) // ném lỗi nếu không có ở kênh training
+        goc = { nguoi: `${nguon} (#training)`, tin_goc: a.tin_training, kenh_goc: cauHinh.training, ...(hoi ? { tin_hoi: String(hoi) } : {}) }
+      } else if (a.tin_hoi) return chu('tin_hoi chỉ dùng kèm tin_training.', true)
       if (a.thay_nhap) {
         cu = docNhap(a.thay_nhap)
         if (!cu) return chu(`Không có nháp ${a.thay_nhap} đang chờ (đã duyệt, đã bỏ hoặc sai mã).`, true)
-        goc = { nguoi: cu.nguoi, tin_goc: cu.tin_goc, ...(cu.kenh_goc ? { kenh_goc: cu.kenh_goc } : {}) }
+        goc = { nguoi: cu.nguoi, tin_goc: cu.tin_goc, ...(cu.kenh_goc ? { kenh_goc: cu.kenh_goc } : {}), ...(cu.tin_hoi ? { tin_hoi: cu.tin_hoi } : {}) }
       }
       if (a.slug_cu && !(await truyVan('select slug from chatbot.knowledge_docs where slug = $1', [a.slug_cu])).length)
         return chu(`Không có bài ${a.slug_cu} do kênh nạp tạo — bỏ slug_cu để nạp thành bài mới.`, true)
@@ -163,7 +169,9 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const slug = a.slug_cu ?? slugTu(a.tieu_de, goc.tin_goc)
       const ma = `N-${randomBytes(3).toString('hex')}`
       const nd = a.noi_dung_md.replace(/^> Nạp bởi .*\n\n/, '')
-      const n = { ma, ...goc, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, so_voi_kho: a.so_voi_kho ?? null, the: true, tao: now() }
+      const lk = (id) => `https://discord.com/channels/${cauHinh.guild}/${goc.kenh_goc ?? kenhId}/${id}`
+      const lien_ket = goc.tin_hoi ? `[Câu hỏi](${lk(goc.tin_hoi)}) · [Trả lời](${lk(goc.tin_goc)})` : `[Tin gốc](${lk(goc.tin_goc)})`
+      const n = { ma, ...goc, lien_ket, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, so_voi_kho: a.so_voi_kho ?? null, the: true, tao: now() }
       const [, ...con] = chiaTin(bangGon(nd), TRAN_THE)
       const tinNhap = [await dang(theNhap(n))]
       for (const p of con) tinNhap.push(await dang({ description: p, color: MAU.cho }, tinNhap[0]))
@@ -194,7 +202,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
         return chu(`Đã bỏ nháp ${nhap.ma} theo ${nguoiDuyet}, thẻ đã đổi trạng thái. Chỉ thả ✅ vào tin "bỏ", không nhắn thêm.`)
       }
       if (!/^duyet\b/.test(lenh)) return chu('Tin này không phải "duyệt"/"bỏ" — nếu là góp ý thì sửa bằng nap_nhap với thay_nhap.', true)
-      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc ?? kenhId}/${nhap.tin_goc}\n\n${nhap.noi_dung_md}`
+      const nd = `> Nạp bởi ${nhap.nguoi} · duyệt bởi ${nguoiDuyet} · ${ngayVN(now())} · tin gốc https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc ?? kenhId}/${nhap.tin_goc}${nhap.tin_hoi ? ` · câu hỏi https://discord.com/channels/${cauHinh.guild}/${nhap.kenh_goc}/${nhap.tin_hoi}` : ''}\n\n${nhap.noi_dung_md}`
       const kq = nhap.ghi_de
         ? await truyVan('update chatbot.knowledge_docs set title = $2, doc_type = $3, content_md = $4 where slug = $1 returning slug', [nhap.slug, nhap.tieu_de, nhap.loai, nd])
         : await truyVan("insert into chatbot.knowledge_docs (slug, title, doc_type, content_md, source) values ($1, $2, $3, $4, 'discord_nap') on conflict (slug) do nothing returning slug", [nhap.slug, nhap.tieu_de, nhap.loai, nd])

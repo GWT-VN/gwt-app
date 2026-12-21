@@ -27,11 +27,14 @@ print -r -- "{\"mcpServers\":{\"kenh\":{\"command\":\"node\",\"args\":[\"$REPO/s
 # download_attachment + Read/Grep ~/.claude/** (tệp tải về nằm ở $DISCORD_STATE_DIR/inbox; dontAsk vẫn chỉ cho Read trong cwd và
 # thư mục inbox), cho phép nap_nhap + nap_duyet (cổng duyệt) + doc_training (đọc kênh training). Ghi DB rào ở role bap_nap, không ở đây.
 VAI=$(node -e 'const c=require(process.argv[1]),i=process.argv[2];process.stdout.write((c.kenh_nap??[]).includes(i)?"nap":(c.kenh_hoi??[]).includes(i)?"hoi":"")' "$REPO/kenh/nap.json" "$ID" 2>/dev/null)
-SETTINGS="$REPO/kenh/bot-settings.json"; THEM=()
+SETTINGS="$REPO/kenh/bot-settings.json"; THEM=(); MODEL=claude-sonnet-5-5
 if [[ $VAI == nap ]]; then
+  # Kênh nạp: Opus 5.5 + suy luận sâu để phân tích/phân loại trước khi đề xuất (anh Dũng 21/12/2026) — ít tin, cần kỹ.
+  # Kênh hỏi đáp và các kênh khác giữ Sonnet.
+  MODEL=claude-opus-5-5; THEM+=(--effort high)
   mkdir -p "$DISCORD_STATE_DIR/inbox"
   node -e 'const fs=require("fs"),[,v,r]=process.argv,s=JSON.parse(fs.readFileSync(v,"utf8")),bo=new Set(["mcp__plugin_discord_discord__download_attachment","Read(//Users/*/.claude/**)","Grep(//Users/*/.claude/**)"]);s.permissions.deny=s.permissions.deny.filter((x)=>!bo.has(x));s.permissions.allow.push("mcp__plugin_discord_discord__download_attachment","mcp__kenh__nap_nhap","mcp__kenh__nap_duyet","mcp__kenh__doc_training");fs.writeFileSync(r,JSON.stringify(s,null,2))' "$SETTINGS" "$DISCORD_STATE_DIR/settings.json" || exit 1
-  SETTINGS="$DISCORD_STATE_DIR/settings.json"; THEM=(--add-dir "$DISCORD_STATE_DIR/inbox")
+  SETTINGS="$DISCORD_STATE_DIR/settings.json"; THEM+=(--add-dir "$DISCORD_STATE_DIR/inbox")
 fi
 cho=15
 while true; do
@@ -52,7 +55,7 @@ while true; do
   # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
   bd=$SECONDS
-  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
+  claude --channels plugin:discord@claude-plugins-official --model "$MODEL" \
     --tools "WebSearch,Read" \
     --settings "$SETTINGS" "${THEM[@]}" \
     --mcp-config "$DISCORD_STATE_DIR/mcp.json" \

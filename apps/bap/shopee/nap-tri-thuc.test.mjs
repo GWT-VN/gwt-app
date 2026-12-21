@@ -81,7 +81,7 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   assert.equal(e.title, 'Lõi lọc CTS10')
   assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
   assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
-  assert.equal(e.fields, undefined)
+  assert.deepEqual(e.fields, [{ name: 'Tin gốc', value: `[Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
   assert.doesNotMatch(JSON.stringify(e), /nap\/|reply/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
 })
@@ -89,7 +89,7 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
 test('so_voi_kho hiện thành mục "So với kho" trong thẻ', async () => {
   const { dang, goi } = await moi({ tins: tinGoc() })
   await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, so_voi_kho: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
-  assert.deepEqual(dang[0].embeds[0].fields, [{ name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' }])
+  assert.deepEqual(dang[0].embeds[0].fields[0], { name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
 })
 
 test('bảng markdown → khối đều cột, nhiều cột hơn dòng thì xoay dọc; chữ thường giữ nguyên', () => {
@@ -234,9 +234,11 @@ test('nap_nhap tin_training: nguồn chuẩn → thẻ ghi người trả lời 
   const r = await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800004', tieu_de: 'CTS20 áp lực nước', noi_dung_md: ND })
   assert.equal(r.loi, false, r.text)
   assert.match(m.dang[0].embeds[0].footer.text, /nạp bởi Anh Như \(Donald\) \(#training\)$/)
+  const g = `https://discord.com/channels/1484009253831315456/${TRAIN}`
+  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Tin gốc', value: `[Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
   m.tins['700080'] = reply('700080', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700080' })).loi, false)
-  assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004\n`))
+  assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004 · câu hỏi https://discord.com/channels/1484009253831315456/${TRAIN}/800003\n`))
 })
 
 test('nap_nhap tin_training: lời người hỏi (không ★) bị từ chối, không đăng gì', async () => {
@@ -244,4 +246,13 @@ test('nap_nhap tin_training: lời người hỏi (không ★) bị từ chối,
   const r = await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800003', tieu_de: 'abc', noi_dung_md: ND })
   assert.equal(r.loi, true); assert.match(r.text, /nguồn chuẩn/)
   assert.equal(m.dang.length, 0)
+})
+
+test('nap_nhap tin_hoi: câu trả lời không reply thẳng → truyền tin_hoi; tin_hoi lạ hay thiếu tin_training bị từ chối', async () => {
+  const tr = [tt('800006', TRANG, 'Lõi CTS10 thay 6 tháng', '2026-12-20'), tt('800005', LA, 'Lõi CTS10 bao lâu thay?', '2026-12-20')]
+  const m = await moi({ tins: tinGoc(), training: tr })
+  assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800006', tin_hoi: '800005', tieu_de: 'abc', noi_dung_md: ND })).loi, false)
+  assert.match(m.dang[0].embeds[0].fields.at(-1).value, /\[Câu hỏi\]\(.*\/800005\) · \[Trả lời\]\(.*\/800006\)/)
+  assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tin_training: '800006', tin_hoi: '800099', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
+  assert.equal((await m.goi('nap_nhap', { tin_id: '123456', tin_hoi: '800005', tieu_de: 'abc', noi_dung_md: ND })).loi, true)
 })
