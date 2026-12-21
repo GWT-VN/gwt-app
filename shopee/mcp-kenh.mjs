@@ -7,6 +7,7 @@
 //   luu_tasklist · ghi_nho   ghi đè KENH_DIR/tasklist.md · nho.md
 //   tim_tri_thuc · doc_tai_lieu · so_lieu_may   (tri-thuc.mjs, như MCP bap)
 //   kho_*   kho theo serial (kho.mjs) — chỉ ở kênh trong kenh/kho.json
+//   nap_tri_thuc   ghi bài kiến thức sản phẩm vào Masterdata (nap-tri-thuc.mjs) — chỉ ở kênh trong kenh/nap.json kenh_nap
 //   doanh_so   doanh số theo khoảng ngày (admin/sales/doanh-so.mjs) — chỉ ở kênh trong kenh/kho-nx.json doanh_so_kenh (cả phiên nhóm)
 // Phiên NHÓM công việc (kenh/nhom-cv.mjs, env KENH_IDS = "id,id,…"): một phiên nhiều kênh. chat_id / kenh_id BẮT BUỘC và phải
 // thuộc danh sách; nhớ/tasklist ở KENH_DIR/<id>/; không lệnh đơn tặng / kho.
@@ -21,6 +22,7 @@ import * as triThuc from './tri-thuc.mjs'
 import { dangKyDonTang } from '../admin/hang-tang/mcp.mjs'
 import { dangKyKho } from './kho.mjs'
 import { dangKyDoanhSo } from '../admin/sales/doanh-so.mjs'
+import { dangKyNap } from './nap-tri-thuc.mjs'
 
 const ID = /^\d{5,25}$/
 export const TRAN = { 'tasklist.md': 20000, 'nho.md': 6000 }
@@ -70,7 +72,7 @@ export function ghiFile(kenhDir, ten, noiDung) {
   return chu(`Đã lưu (${noiDung.length} ký tự).`)
 }
 
-export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt, donTang, kho, doanhSo } = {}) {
+export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt, donTang, kho, doanhSo, nap } = {}) {
   const s = new McpServer({ name: 'kenh', version: '1.0.0' })
   const nhom = Array.isArray(kenhIds)
   // Phiên nhóm: thư mục con theo kênh, kenh_id bắt buộc và phải thuộc danh sách (rào trong lệnh, không trong hướng dẫn).
@@ -100,6 +102,7 @@ export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt
   if (!nhom) {
     dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
     dangKyKho(s, { kenhId, kenhDir, api, ...kho })
+    dangKyNap(s, { kenhId, api, ...nap })
   }
   return s
 }

@@ -146,13 +146,14 @@ export function cauHinhSsl(docCa = () => readFileSync(FILE_CA, 'utf8')) {
 }
 
 // Kết nối thật, mở lười ở lệnh đầu tiên (Bắp khởi động không cần DB; thiếu file bí mật thì chỉ lệnh này báo lỗi).
-export function truyVanThat() {
+// tep/bien: bap-doc.env/BAP_DOC_URL (chỉ đọc, mặc định) · bap-nap.env/BAP_NAP_URL (nap-tri-thuc.mjs, ghi hẹp).
+export function truyVanThat(tep = 'bap-doc.env', bien = 'BAP_DOC_URL') {
   let pool
   return async (sql, ts = []) => {
     if (!pool) {
-      const env = readFileSync(join(homedir(), 'Bots', '.secrets', 'bap-doc.env'), 'utf8')
-      const url = /^BAP_DOC_URL=(.+)$/m.exec(env)?.[1]?.trim()
-      if (!url) throw new Error('thiếu BAP_DOC_URL trong ~/Bots/.secrets/bap-doc.env')
+      const env = readFileSync(join(homedir(), 'Bots', '.secrets', tep), 'utf8')
+      const url = new RegExp(`^${bien}=(.+)$`, 'm').exec(env)?.[1]?.trim()
+      if (!url) throw new Error(`thiếu ${bien} trong ~/Bots/.secrets/${tep}`)
       const { default: pg } = await import('pg')
       const { ssl, canhBao } = cauHinhSsl()
       if (canhBao) process.stderr.write(`[tri-thuc] ${canhBao}\n`)

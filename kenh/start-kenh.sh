@@ -23,6 +23,16 @@ mkdir -p "$REPO/logs"
 cd "$KD"
 # MCP kenh: sinh mỗi lần start để đường dẫn tuyệt đối luôn đúng máy. KHÔNG nạp MCP bap (Shopee) ở phiên kênh.
 print -r -- "{\"mcpServers\":{\"kenh\":{\"command\":\"node\",\"args\":[\"$REPO/shopee/mcp-kenh.mjs\"],\"env\":{\"KENH_ID\":\"$ID\",\"KENH_DIR\":\"$KD\"}}}}" > "$DISCORD_STATE_DIR/mcp.json"
+# Kênh hỏi đáp / nạp kiến thức sản phẩm (kenh/nap.json). Kênh nạp: settings riêng sinh từ bot-settings.json — bỏ deny
+# download_attachment + Read/Grep ~/.claude/** (tệp tải về nằm ở $DISCORD_STATE_DIR/inbox; dontAsk vẫn chỉ cho Read trong cwd và
+# thư mục inbox), cho phép nap_tri_thuc. Ghi DB rào ở role bap_nap, không ở đây.
+VAI=$(node -e 'const c=require(process.argv[1]),i=process.argv[2];process.stdout.write((c.kenh_nap??[]).includes(i)?"nap":(c.kenh_hoi??[]).includes(i)?"hoi":"")' "$REPO/kenh/nap.json" "$ID" 2>/dev/null)
+SETTINGS="$REPO/kenh/bot-settings.json"; THEM=()
+if [[ $VAI == nap ]]; then
+  mkdir -p "$DISCORD_STATE_DIR/inbox"
+  node -e 'const fs=require("fs"),[,v,r]=process.argv,s=JSON.parse(fs.readFileSync(v,"utf8")),bo=new Set(["mcp__plugin_discord_discord__download_attachment","Read(//Users/*/.claude/**)","Grep(//Users/*/.claude/**)"]);s.permissions.deny=s.permissions.deny.filter((x)=>!bo.has(x));s.permissions.allow.push("mcp__plugin_discord_discord__download_attachment","mcp__kenh__nap_tri_thuc");fs.writeFileSync(r,JSON.stringify(s,null,2))' "$SETTINGS" "$DISCORD_STATE_DIR/settings.json" || exit 1
+  SETTINGS="$DISCORD_STATE_DIR/settings.json"; THEM=(--add-dir "$DISCORD_STATE_DIR/inbox")
+fi
 cho=15
 while true; do
   # Hướng dẫn chung chép VÀO thư mục kênh: import ra ngoài cwd bật hộp thoại duyệt → kẹt trong tmux (S9). Chép mỗi lần để
@@ -35,13 +45,16 @@ while true; do
     # Kênh kho serial (spec docs/superpowers/specs/2026-11-02-kho-serial-design.md): lệnh kho_* do mcp-kenh tự bật theo kho.json.
     cp "$REPO/kenh/quy-dinh/kho.md" "$KD/quy-dinh.md"
     [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
+  elif [[ -n $VAI ]]; then
+    cp "$REPO/kenh/quy-dinh/$([[ $VAI == nap ]] && echo nap-tri-thuc || echo hoi-san-pham).md" "$KD/quy-dinh.md"
+    [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
   fi
   # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
   bd=$SECONDS
   claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
     --tools "WebSearch,Read" \
-    --settings "$REPO/kenh/bot-settings.json" \
+    --settings "$SETTINGS" "${THEM[@]}" \
     --mcp-config "$DISCORD_STATE_DIR/mcp.json" \
     --permission-mode dontAsk
   ma=$?
