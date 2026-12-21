@@ -7,7 +7,7 @@
 //   luu_tasklist · ghi_nho   ghi đè KENH_DIR/tasklist.md · nho.md
 //   tim_tri_thuc · doc_tai_lieu · so_lieu_may   (tri-thuc.mjs, như MCP bap)
 //   kho_*   kho theo serial (kho.mjs) — chỉ ở kênh trong kenh/kho.json
-//   nap_tri_thuc   ghi bài kiến thức sản phẩm vào Masterdata (nap-tri-thuc.mjs) — chỉ ở kênh trong kenh/nap.json kenh_nap
+//   nap_nhap · nap_duyet   nạp kiến thức sản phẩm vào Masterdata qua cổng duyệt (nap-tri-thuc.mjs) — chỉ ở kênh trong kenh/nap.json kenh_nap
 //   doanh_so   doanh số theo khoảng ngày (admin/sales/doanh-so.mjs) — chỉ ở kênh trong kenh/kho-nx.json doanh_so_kenh (cả phiên nhóm)
 // Phiên NHÓM công việc (kenh/nhom-cv.mjs, env KENH_IDS = "id,id,…"): một phiên nhiều kênh. chat_id / kenh_id BẮT BUỘC và phải
 // thuộc danh sách; nhớ/tasklist ở KENH_DIR/<id>/; không lệnh đơn tặng / kho.
@@ -102,7 +102,7 @@ export function taoServer({ kenhId, kenhIds, kenhDir, api = apiThat, triThuc: tt
   if (!nhom) {
     dangKyDonTang(s,{kenhId,kenhDir,api,writer:donTang})
     dangKyKho(s, { kenhId, kenhDir, api, ...kho })
-    dangKyNap(s, { kenhId, api, ...nap })
+    dangKyNap(s, { kenhId, kenhDir, api, ...nap })
   }
   return s
 }

@@ -63,6 +63,12 @@ test('sửa tin, tải tệp bị chặn', () => {
   assert.ok(xet({ tool_name: 'mcp__plugin_discord_discord__edit_message', tool_input: {} }))
   assert.ok(xet({ tool_name: 'mcp__plugin_discord_discord__download_attachment', tool_input: {} }))
 })
+test('tải tệp: chỉ kênh nạp kiến thức (kenh/nap.json) được, kênh khác vẫn chặn', () => {
+  const D = 'mcp__plugin_discord_discord__download_attachment', kenhTaiTep = new Set(['158'])
+  assert.equal(xet({ tool_name: D, tool_input: { chat_id: '158', message_id: '1' } }, { kenhTaiTep }), null)
+  assert.ok(xet({ tool_name: D, tool_input: { chat_id: '999', message_id: '1' } }, { kenhTaiTep }))
+  assert.ok(xet({ tool_name: D, tool_input: { message_id: '1' } }, { kenhTaiTep }))
+})
 test('câu thường, câu web có Nguồn + link, react, fetch đi qua', () => {
   assert.equal(xet({ tool_name: R, tool_input: { text: 'CTD50 bảo hành 24 tháng (nguồn: CTD50NG.md)', files: [] } }), null)
   assert.equal(xet({ tool_name: R, tool_input: { text: 'Nguồn: https://example.com (web, không phải tri thức GWT)' } }), null)

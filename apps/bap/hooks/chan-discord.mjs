@@ -1,6 +1,6 @@
 // Hook PreToolUse cho công cụ Discord của bot (nạp qua bot-settings.json).
 // Chặn: đính kèm file (plugin tự đọc file trên máy, lách deny Read) — trừ file do lệnh Bắp tạo (xem laFileDuocGui), mention (ping người/role/@everyone),
-// tự viết theo khuôn câu trả lời ERP (giả mạo nguồn), sửa tin, tải tệp đính kèm.
+// tự viết theo khuôn câu trả lời ERP (giả mạo nguồn), sửa tin, tải tệp đính kèm (trừ kênh nạp kiến thức — anh Dũng cho phép 21/12/2026).
 // FAIL-CLOSED: input hỏng hay hook tự lỗi đều exit 2 (hook mặc định không fail-closed).
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { realpathSync, readFileSync } from 'node:fs'
@@ -33,14 +33,21 @@ export function laFileDuocGui(f, { thuMucVanDon = THU_MUC_VAN_DON, thuMucXuat = 
   return trongThuMuc(f, thuMucVanDon, TEN_PHIEU, chatId, now) || trongThuMuc(f, thuMucXuat, TEN_XUAT, chatId, now)
 }
 
+// Kênh nạp kiến thức (kenh/nap.json kenh_nap) được tải ảnh/tệp đính kèm để bóc kiến thức; settings kênh đó cũng đã mở (start-kenh.sh).
+const FILE_NAP = join(dirname(dirname(fileURLToPath(import.meta.url))), 'kenh', 'nap.json')
+export function kenhNap(file = FILE_NAP) {
+  try { return new Set((JSON.parse(readFileSync(file, 'utf8')).kenh_nap ?? []).map(String)) } catch { return new Set() }
+}
+
 const KHUON_ERP = [/m[aã]\s*:\s*L-\d+/i, /·\s*H[aạ]ng\s+[A-D]\b/i, /T[aà]i li[eệ]u đ[aã] duy[eệ]t/i, /\bGWT ERP\b/i]
 const MENTION = /<@|@everyone|@here/i
 
-export function xet(e, { thuMucVanDon = THU_MUC_VAN_DON, thuMucXuat = THU_MUC_XUAT } = {}) {
+export function xet(e, { thuMucVanDon = THU_MUC_VAN_DON, thuMucXuat = THU_MUC_XUAT, kenhTaiTep = kenhNap() } = {}) {
   if (!e || typeof e !== 'object' || typeof e.tool_name !== 'string') return 'input hook không hợp lệ'
   const t = e.tool_name
   if (t.endsWith('__edit_message')) return 'bot không được sửa tin đã gửi'
-  if (t.endsWith('__download_attachment')) return 'bot không được tải tệp đính kèm'
+  if (t.endsWith('__download_attachment'))
+    return kenhTaiTep.has(String(e.tool_input?.chat_id ?? '')) ? null : 'bot không được tải tệp đính kèm (chỉ kênh nạp kiến thức)'
   if (t.endsWith('__reply')) {
     const i = e.tool_input
     if (!i || typeof i !== 'object') return 'input reply không hợp lệ'
