@@ -73,8 +73,12 @@ export const deOPop = 'w-[calc(var(--radix-popover-trigger-width)+16px)] min-w-[
 /** Dòng đầu popup đè ô của menu nhãn / trạng thái: giá trị đang chọn nằm đúng chỗ cũ (Notion), không bấm được. */
 export const deODau = 'flex h-[30px] items-center px-2 border-none border-current *:translate-y-px'
 
-/** `.b-osua-chu`: ô chữ trọn bề ngang ô, tối đa 280 (bundle.css gõ 280px). */
+/** `.b-osua-chu`: ô chữ trọn bề ngang ô, tối đa 280 (bundle.css gõ 280px). Chỉ khi đè ô (PropertyRow — neo `flex w-full` có bề
+ * rộng xác định). */
 export const oSuaChu = 'w-full max-w-[280px]'
+/** Ô chữ trong ô bảng / ListView: neo `inline-flex` co theo nội dung → `w-full` + lề âm 6×2 của `oSua` làm nút hụt 12px, chữ bị
+ * cắt "…" (đo 21/12 ở bảng Chính sách giá: "420.000" còn "420…"). Nút ôm theo chữ, tối đa 280. */
+export const oSuaChuO = 'max-w-[280px]'
 
 /** `.b-osua-input`: ô nhập tại chỗ cao 30, rộng tối thiểu 240 (bundle.css gõ hai số này). Ghép sau Input qua cn(). */
 export const oSuaInput = 'h-[30px] min-w-[240px]'

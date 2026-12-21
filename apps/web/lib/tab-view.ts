@@ -13,7 +13,7 @@ import { KHOA_LOC_AUDIT } from '@/app/audit/truong-audit'
 import { KHOA_LOC_MAY } from '@/app/may/truong-may'
 import { KHOA_LOC_LOI } from '@/app/loi/truong-loi'
 import { KHOA_LOC_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
-import { KHOA_LOC_CTKM, KHOA_LOC_DON, KHOA_LOC_GIA, KHOA_LOC_KHACH_SALES } from '@/app/sales/truong-sales'
+import { KHOA_LOC_CHINH_SACH, KHOA_LOC_CTKM, KHOA_LOC_DON, KHOA_LOC_GIA, KHOA_LOC_KHACH_SALES } from '@/app/sales/truong-sales'
 import { KHOA_LOC as KHOA_LOC_TICKET } from '@/app/ticket/_danh-sach/truong-f'
 import { KHOA_LOC_ADS, KHOA_LOC_HOOK, KHOA_LOC_SAU, KHOA_LOC_VIDEO, KHOA_LOC_Y_TUONG } from '@/app/wiki/marketing/du-lieu/truong-mkt'
 import { KHOA_LOC_SERIAL } from '@/app/serial/truong-serial'
@@ -47,6 +47,8 @@ export const TAB_VIEW = {
   sales_don_tab: { khoaLoc: KHOA_LOC_DON, duongDan: '/sales' },
   sales_khach_tab: { khoaLoc: KHOA_LOC_KHACH_SALES, duongDan: '/sales/khach' },
   sales_gia_tab: { khoaLoc: KHOA_LOC_GIA, duongDan: '/sales/gia' },
+  sales_chinh_sach_tab: { khoaLoc: KHOA_LOC_CHINH_SACH, duongDan: '/sales/gia/chinh-sach' },
+  sales_doi_tac_tab: { khoaLoc: KHOA_LOC_CHINH_SACH, duongDan: '/sales/gia/doi-tac' },
   sales_ctkm_tab: { khoaLoc: KHOA_LOC_CTKM, duongDan: '/sales/ctkm' },
   mkt_video_tab: { khoaLoc: KHOA_LOC_VIDEO, duongDan: '/wiki/marketing/du-lieu/phan-tich-video' },
   mkt_hook_tab: { khoaLoc: KHOA_LOC_HOOK, duongDan: '/wiki/marketing/du-lieu/kho-hook' },

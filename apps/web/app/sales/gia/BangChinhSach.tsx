@@ -1,223 +1,158 @@
 'use client'
 
-import { Checkbox } from '@/components/ui/checkbox'
-
-import { Alert, AlertDescription } from '@/components/ui/alert'
+// Chính sách giá đại lý — khuôn bảng F (components/BangDanhSachF, như Nhân viên): mỗi mã một dòng, 3 bậc × (% giảm · Giá bán)
+// là 6 cột sửa tại chỗ (OSuaChu). CEO chốt: điền một ô, ô kia tự tính (server lưu cả hai — app/sales/_ctkm capGiaVaPct);
+// xoá trắng = bỏ chính sách; tick nhiều mã → thanh hàng loạt đặt cùng một % (22/08); lịch sử thay đổi xem được (22/08).
+import { useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { ClockCounterClockwise } from '@phosphor-icons/react/ssr'
+import type { TabView } from '@/app/actions'
+import { ThanhDaChon, useDaChon, type SapXep } from '@/bang'
+import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { OSuaChu } from '@/components/ui/inline-edit'
 import { Input } from '@/components/ui/input'
+import type { CotDanhSach } from '@/components/ui/list-view'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-
-import { Table, TableWrap, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-
-import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
-import { dinhDangSo } from '@/lib/dinh-dang-so'
-import { luuOChinhSach, luuHangLoat, type DongChinhSach, type DongLichSuGia } from './actions'
-import { capGiaVaPct, type Bac } from '../_ctkm'
+import { thongBao } from '@/components/ui/sonner'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
+import { TooltipNhanh } from '@/components/ui/tooltip'
+import { dinhDangSo, docSo } from '@/lib/dinh-dang-so'
+import { TAB_GIA } from '../truong-sales'
+import type { Bac } from '../_ctkm'
+import { luuHangLoat, luuOChinhSach, type DongChinhSach, type DongLichSuGia } from './actions'
 
 const BAC: { ma: Bac; nhan: string }[] = [
-  { ma: 'NPP', nhan: 'Cấp 1 · NPP' },
-  { ma: 'DAI_LY', nhan: 'Cấp 2 · Đại lý' },
-  { ma: 'GIOI_THIEU', nhan: 'Cấp 3 · Giới thiệu' },
+  { ma: 'NPP', nhan: 'NPP' },
+  { ma: 'DAI_LY', nhan: 'Đại lý' },
+  { ma: 'GIOI_THIEU', nhan: 'Giới thiệu' },
+]
+const nhanBac = (b: Bac) => BAC.find((x) => x.ma === b)?.nhan ?? b
+
+/** Chữ người gõ → số; trống = null (bỏ chính sách). Gõ sai → ném lỗi, ô sửa báo + giữ giá trị cũ. */
+export function docO(v: string, kieu: 'pct' | 'gia'): number | null {
+  const t = v.trim()
+  if (!t) return null
+  const so = kieu === 'gia' ? docSo(t) : Number(t.replace('%', '').replace(',', '.'))
+  if (so == null || !Number.isFinite(so)) throw new Error('Không phải số.')
+  return so
+}
+
+function OGia({ d, bac, kieu, sua }: { d: DongChinhSach; bac: Bac; kieu: 'pct' | 'gia'; sua: boolean }) {
+  const router = useRouter()
+  const c = d.bac[bac]
+  const v = kieu === 'pct' ? c?.giam_pct : c?.gia_ban
+  const value = v == null ? '' : kieu === 'pct' ? String(v) : dinhDangSo(v)
+  if (!sua) return value || null
+  return (
+    <OSuaChu
+      ma={d.ma}
+      truong={`${nhanBac(bac)} · ${kieu === 'pct' ? '% giảm' : 'giá bán'}`}
+      value={value}
+      them={kieu === 'pct' ? '%' : 'giá'}
+      choXoa
+      onLuu={async (moi) => {
+        const r = await luuOChinhSach(bac, d.ma, kieu === 'pct' ? 'PCT' : 'GIA', docO(moi, kieu), d.niem_yet)
+        if (!r.ok) throw new Error(r.error)
+        router.refresh()
+      }}
+    />
+  )
+}
+
+function cotCua(sua: boolean): CotF<DongChinhSach>[] {
+  return [
+    {
+      id: 'ten', ten: 'Sản phẩm', kieu: 'sap', khoa: true, chinh: true, rongToiDa: 280,
+      nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' }, title: (d) => d.ten, o: (d) => d.ten,
+    },
+    { id: 'ma', ten: 'Mã', kieu: 'sap', nghia: { tang: 'Mã từ A đến Z', giam: 'Mã từ Z đến A' }, o: (d) => d.ma },
+    {
+      id: 'niem_yet', ten: 'Niêm yết', kieu: 'sap', phai: true, nghia: { tang: 'Rẻ trước', giam: 'Đắt trước' },
+      o: (d) => `${dinhDangSo(d.niem_yet)} ₫`,
+    },
+    ...BAC.flatMap((b): CotF<DongChinhSach>[] => [
+      { id: `${b.ma}_pct`, ten: `${b.nhan} · % giảm`, kieu: 'thuong', phai: true, o: (d) => <OGia d={d} bac={b.ma} kieu="pct" sua={sua} /> },
+      { id: `${b.ma}_gia`, ten: `${b.nhan} · Giá bán`, kieu: 'thuong', phai: true, o: (d) => <OGia d={d} bac={b.ma} kieu="gia" sua={sua} /> },
+    ]),
+  ]
+}
+
+/** Khung hẹp (< 640): ListView chỉ đọc — tên · niêm yết · giá bán các bậc đã đặt; sửa ở khổ rộng. */
+const giaBac = (d: DongChinhSach) =>
+  BAC.flatMap((b) => (d.bac[b.ma]?.gia_ban == null ? [] : [`${b.nhan} ${dinhDangSo(d.bac[b.ma]!.gia_ban!)}`])).join(' · ') || null
+const COT_DS: CotDanhSach<DongChinhSach>[] = [
+  { id: 'ten', ten: 'Sản phẩm', rong: 'minmax(0,2fr)', dienThoai: 'tren', o: (d) => d.ten },
+  { id: 'niem_yet', ten: 'Niêm yết', rong: 'minmax(0,1fr)', phai: true, dienThoai: 'trenPhai', o: (d) => `${dinhDangSo(d.niem_yet)} ₫` },
+  { id: 'gia', ten: 'Giá theo bậc', rong: 'minmax(0,2fr)', dienThoai: 'duoi', o: giaBac },
 ]
 
-export function BangChinhSach({
-  ds, lichSu, coQuyenSoan,
-}: { ds: DongChinhSach[]; lichSu: DongLichSuGia[]; coQuyenSoan: boolean }) {
+/** Nút trong thanh hàng loạt: đặt cùng một % giảm ở một bậc cho các mã đang chọn. */
+function DatHangLoat() {
+  const { daChon, soDong, boChonHet } = useDaChon()
   const router = useRouter()
-  const [dangChay, batDau] = useTransition()
-  const giaKhiFocus = useRef('')
-  const oChuaLuu = useRef(new Set<string>())
+  const [mo, setMo] = useState(false)
+  const [bac, setBac] = useState<Bac>('DAI_LY')
+  const [pct, setPct] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
-  /** Giá trị đang gõ, chưa lưu — khoá `${ma}|${bac}|${pct|gia}`. */
-  const [nhap, setNhap] = useState<Record<string, string>>({})
-  /** Mã đang tick để sửa hàng loạt. */
-  const [tick, setTick] = useState<Set<string>>(new Set())
-  const [bacHL, setBacHL] = useState<Bac>('DAI_LY')
-  const [pctHL, setPctHL] = useState('')
-  const [xemLichSu, setXemLichSu] = useState(false)
-
-  function doiTick(ma: string) {
-    setTick((t) => { const n = new Set(t); if (n.has(ma)) n.delete(ma); else n.add(ma); return n })
-  }
-  const tickHet = ds.length > 0 && tick.size === ds.length
-
-  function apHangLoat() {
-    const v = pctHL.trim()
-    const so = v === '' ? null : Number(v)
-    if (v !== '' && !Number.isFinite(so)) { setLoi('Mức giảm không phải số.'); return }
-    setLoi(null)
-    batDau(async () => {
-      const r = await luuHangLoat(bacHL, [...tick], 'PCT', so)
-      if (!r.ok) setLoi(r.error)
-      else { setTick(new Set()); setPctHL(''); setNhap({}); oChuaLuu.current.clear(); router.refresh() }
-    })
-  }
-
-  const khoa = (ma: string, bac: Bac, o: 'pct' | 'gia') => `${ma}|${bac}|${o}`
-
-  function o(dong: DongChinhSach, bac: Bac, kieu: 'pct' | 'gia'): string {
-    const k = khoa(dong.ma, bac, kieu)
-    if (k in nhap) return nhap[k]
-    const c = dong.bac[bac]
-    if (!c) return ''
-    const v = kieu === 'pct' ? c.giam_pct : c.gia_ban
-    return v == null ? '' : String(v)
-  }
-
-  function goVao(dong: DongChinhSach, bac: Bac, kieu: 'pct' | 'gia', v: string) {
-    const so = v === '' ? null : Number(v)
-    const cap = capGiaVaPct(dong.niem_yet, kieu === 'pct' ? 'PCT' : 'GIA', so)
-    setNhap((n) => ({
-      ...n,
-      [khoa(dong.ma, bac, kieu)]: v,
-      // Ô kia tự tính theo — CEO chốt: điền một ô, ô còn lại tự ra.
-      [khoa(dong.ma, bac, kieu === 'pct' ? 'gia' : 'pct')]:
-        v === '' ? '' : String(kieu === 'pct' ? (cap.gia ?? '') : (cap.pct ?? '')),
-    }))
-  }
-
-  function luu(dong: DongChinhSach, bac: Bac, kieu: 'pct' | 'gia') {
-    if (!coQuyenSoan) return
-    const v = o(dong, bac, kieu)
-    const idO = khoa(dong.ma, bac, kieu)
-    if (v === giaKhiFocus.current && !oChuaLuu.current.has(idO)) return
-    const so = v === '' ? null : Number(v)
-    setLoi(null)
-    batDau(async () => {
-      const r = await luuOChinhSach(bac, dong.ma, kieu === 'pct' ? 'PCT' : 'GIA', so, dong.niem_yet)
-      if (!r.ok) {
-        oChuaLuu.current.add(idO)
-        setLoi(`${r.error} Rời ô giá vừa sửa để thử lại.`)
-      } else {
-        oChuaLuu.current.delete(idO)
-        router.refresh()
-      }
-    })
-  }
-
-  const inpO = 'text-right tabular-nums'
-
   return (
-    <div className="space-y-2">
-      {loi && <Alert color="danger"><AlertDescription>{loi}</AlertDescription></Alert>}
+    <>
+      <Button variant="ghost" size="sm" onClick={() => { setLoi(null); setMo(true) }}>Đặt % giảm cho {soDong} mã</Button>
+      <ConfirmDialog
+        open={mo}
+        onOpenChange={setMo}
+        tieuDe={`Đặt % giảm cho ${soDong} mã`}
+        nutXacNhan={pct.trim() ? 'Áp' : 'Bỏ chính sách'}
+        loi={loi}
+        onXacNhan={async () => {
+          let so: number | null
+          try { so = docO(pct, 'pct') } catch (e) { setLoi((e as Error).message); throw e }
+          const r = await luuHangLoat(bac, [...daChon], 'PCT', so)
+          if (!r.ok) { setLoi(r.error); throw new Error(r.error) }
+          thongBao.xong(so == null ? `Đã bỏ chính sách ${nhanBac(bac)} của ${soDong} mã.` : `Đã đặt ${nhanBac(bac)} giảm ${so}% cho ${soDong} mã.`)
+          boChonHet()
+          setPct('')
+          router.refresh()
+        }}
+      >
+        <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="hl-bac">Bậc</FieldLabel>
+          <NativeSelect id="hl-bac" value={bac} onChange={(e) => setBac(e.target.value as Bac)}>
+            {BAC.map((b) => <NativeSelectOption key={b.ma} value={b.ma}>{b.nhan}</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="hl-pct">% giảm</FieldLabel>
+          <Input id="hl-pct" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="VD: 15" />
+          <FieldDescription>Để trống = bỏ chính sách của các mã này ở bậc trên. Bản cũ vẫn nằm trong lịch sử.</FieldDescription>
+        </Field>
+        </FieldGroup>
+      </ConfirmDialog>
+    </>
+  )
+}
 
-      {/* SỬA HÀNG LOẠT — CEO chốt 22/08: các mã thường giống nhau, phải đặt được một lượt. */}
-      {coQuyenSoan && (
-        <div className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 transition ${
-          tick.size ? 'border-(--color-border-info-surface) bg-(--color-background-info-surface)' : 'border-border bg-card'}`}>
-          <span className="text-sm font-semibold text-foreground">
-            {tick.size ? `Đã chọn ${tick.size} mã` : 'Sửa hàng loạt'}
-          </span>
-          {tick.size === 0 ? (
-            <span className="text-xs text-muted-foreground">Tick vào các mã bên dưới để đặt cùng một mức giảm.</span>
-          ) : (
-            <>
-              <span className="text-sm text-muted-foreground">đặt</span>
-              <div className="min-w-40"><NativeSelect aria-label="Bậc áp hàng loạt" value={bacHL}
-                onChange={(e) => setBacHL(e.target.value as Bac)}>
-                {BAC.map((b) => <NativeSelectOption key={b.ma} value={b.ma}>{b.nhan}</NativeSelectOption>)}
-              </NativeSelect></div>
-              <span className="text-sm text-muted-foreground">giảm</span>
-              <Input type="number" className="w-24 text-right tabular-nums"
-                aria-label="Mức giảm áp hàng loạt" placeholder="%" value={pctHL} onChange={(e) => setPctHL(e.target.value)} />
-              <Button disabled={dangChay} onClick={apHangLoat}>
-                {dangChay ? 'Đang áp…' : `Áp cho ${tick.size} mã`}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setTick(new Set())}>Bỏ chọn</Button>
-              <span className="w-full text-xs text-muted-foreground">
-                Để trống ô % rồi bấm Áp = <b>bỏ chính sách</b> của {tick.size} mã này ở bậc trên. Bản cũ vẫn nằm trong lịch sử.
-              </span>
-            </>
-          )}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <TableWrap tabIndex={0} aria-label="Bảng chính sách giá">
-          <Table variant="thuong" aria-label="Chính sách giá theo sản phẩm và cấp đại lý">
-            <TableHeader>
-              <TableRow>
-                {coQuyenSoan && (
-                  <TableHead rowSpan={2} className="border-b border-border align-bottom">
-                    <Checkbox checked={tickHet}
-                      aria-label={tickHet ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
-                      onCheckedChange={() => setTick(tickHet ? new Set() : new Set(ds.map((d) => d.ma)))} />
-                  </TableHead>
-                )}
-                <TableHead rowSpan={2} className="border-b border-border align-bottom font-bold">Sản phẩm</TableHead>
-                <TableHead phai rowSpan={2} className="border-b border-border align-bottom font-bold">Niêm yết</TableHead>
-                {BAC.map((b) => (
-                  <TableHead key={b.ma} colSpan={2} className="border-b border-l border-border text-center font-bold">{b.nhan}</TableHead>
-                ))}
-              </TableRow>
-              <TableRow>
-                {BAC.map((b) => (
-                  <TableHead key={b.ma} className="border-b border-l border-border text-center" colSpan={2}>
-                    <span className="mr-6">% giảm</span><span>Giá bán</span>
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ds.map((d) => (
-                <TableRow key={d.ma} className={tick.has(d.ma) ? 'bg-(--color-background-info-surface)' : 'hover:bg-muted'}>
-                  {coQuyenSoan && (
-                    <TableCell>
-                      <Checkbox aria-label={`Chọn ${d.ten}`} checked={tick.has(d.ma)} onCheckedChange={() => doiTick(d.ma)} />
-                    </TableCell>
-                  )}
-                  <TableCell>
-                    <div className="font-medium text-foreground">{d.ten}</div>
-                    <div className="font-mono text-[11px] text-muted-foreground">{d.ma}</div>
-                  </TableCell>
-                  <TableCell phai className="whitespace-nowrap font-semibold tabular-nums text-foreground">
-                    {dinhDangSo(d.niem_yet)} ₫
-                  </TableCell>
-                  {BAC.map((b) => (
-                    <TableCell key={b.ma} className="border-l border-border" colSpan={2}>
-                      <div className="flex items-center justify-center gap-1.5">
-                        <Input
-                          type="number" className={inpO + ' w-[86px]'} disabled={!coQuyenSoan || dangChay}
-                          aria-label={`${d.ten} (${d.ma}) · ${b.nhan} · % giảm`}
-                          value={o(d, b.ma, 'pct')}
-                          onFocus={(e) => { giaKhiFocus.current = e.currentTarget.value }}
-                          onChange={(e) => goVao(d, b.ma, 'pct', e.target.value)}
-                          onBlur={() => luu(d, b.ma, 'pct')}
-                          placeholder="%"
-                        />
-                        <Input
-                          type="number" className={inpO + ' w-[118px]'} disabled={!coQuyenSoan || dangChay}
-                          aria-label={`${d.ten} (${d.ma}) · ${b.nhan} · Giá bán`}
-                          value={o(d, b.ma, 'gia')}
-                          onFocus={(e) => { giaKhiFocus.current = e.currentTarget.value }}
-                          onChange={(e) => goVao(d, b.ma, 'gia', e.target.value)}
-                          onBlur={() => luu(d, b.ma, 'gia')}
-                          placeholder="₫"
-                        />
-                      </div>
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableWrap>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        📌 <b>Điền một ô, ô kia tự tính.</b> Gõ % giảm → ra giá bán; gõ giá bán → ra % giảm.
-        Rời khỏi ô là lưu. Xoá trắng ô = bỏ chính sách của mã đó ở bậc đó.
-      </p>
-      {/* LỊCH SỬ PHIÊN BẢN — CEO chốt 22/08: phải biết đã đổi những gì, khi nào. */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <Button type="button" variant="ghost" shape="rounded" aria-expanded={xemLichSu} onClick={() => setXemLichSu((v) => !v)}
-          className="h-auto w-full justify-between rounded-none px-4 py-3 font-semibold">
-          <span>Lịch sử thay đổi <span className="ml-1 font-normal text-muted-foreground">({lichSu.length} bản ghi)</span></span>
-          <span className="text-muted-foreground">{xemLichSu ? '▲' : '▼'}</span>
+/** Nút icon "Lịch sử thay đổi" (CEO 22/08: phải biết đã đổi gì, khi nào) → hộp thoại bảng phiên bản. */
+function LichSuGia({ lichSu }: { lichSu: DongLichSuGia[] }) {
+  const [mo, setMo] = useState(false)
+  return (
+    <>
+      <TooltipNhanh content="Lịch sử thay đổi">
+        <Button variant="ghost" size="icon" aria-label="Lịch sử thay đổi" onClick={() => setMo(true)}>
+          <ClockCounterClockwise aria-hidden="true" />
         </Button>
-        {xemLichSu && (
-          <div className="overflow-x-auto border-t border-border">
+      </TooltipNhanh>
+      <Dialog open={mo} onOpenChange={setMo}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Lịch sử thay đổi ({lichSu.length})</DialogTitle>
+          </DialogHeader>
+          <TableWrap tabIndex={0} aria-label="Lịch sử chính sách giá">
             <Table variant="thuong">
               <TableHeader>
                 <TableRow>
@@ -232,37 +167,64 @@ export function BangChinhSach({
               </TableHeader>
               <TableBody>
                 {lichSu.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Chưa có thay đổi nào được ghi lại.</TableCell></TableRow>
-                ) : lichSu.map((h, i) => {
-                  const cu = h.trang_thai === 'thay_the'
-                  return (
-                    <TableRow key={i} className={cu ? 'text-muted-foreground' : 'hover:bg-muted'}>
-                      <TableCell>
-                        <div className={cu ? '' : 'text-foreground'}>{h.ten}</div>
-                        <div className="font-mono text-[11px] text-muted-foreground">{h.ma}</div>
-                      </TableCell>
-                      <TableCell>{BAC.find((b) => b.ma === h.bac)?.nhan ?? h.bac}</TableCell>
-                      <TableCell phai className="tabular-nums">{h.giam_pct == null ? '—' : `${h.giam_pct}%`}</TableCell>
-                      <TableCell phai className="whitespace-nowrap tabular-nums">{h.gia_ban == null ? '—' : `${dinhDangSo(h.gia_ban)} ₫`}</TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">{h.hieu_luc_tu}</TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">
-                        {cu ? h.hieu_luc_den
-                            : <Badge variant="soft" color="success">đang áp</Badge>}
-                      </TableCell>
-                      <TableCell className="text-xs">{h.boi}</TableCell>
-                    </TableRow>
-                  )
-                })}
+                  <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Chưa có thay đổi nào.</TableCell></TableRow>
+                ) : lichSu.map((h, i) => (
+                  <TableRow key={i} className={h.trang_thai === 'thay_the' ? 'text-muted-foreground' : undefined}>
+                    <TableCell title={h.ma}>{h.ten}</TableCell>
+                    <TableCell>{nhanBac(h.bac)}</TableCell>
+                    <TableCell phai className="tabular-nums">{h.giam_pct == null ? null : `${h.giam_pct}%`}</TableCell>
+                    <TableCell phai className="tabular-nums">{h.gia_ban == null ? null : `${dinhDangSo(h.gia_ban)} ₫`}</TableCell>
+                    <TableCell className="tabular-nums">{h.hieu_luc_tu}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {h.trang_thai === 'thay_the' ? h.hieu_luc_den : <Badge variant="soft" color="success">đang áp</Badge>}
+                    </TableCell>
+                    <TableCell>{h.boi}</TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
-          </div>
-        )}
-      </div>
+          </TableWrap>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
 
-      <p className="text-xs text-muted-foreground">
-        📌 App lưu <b>cả hai</b> con số kèm ghi nhớ ô nào bạn gõ — để số hiển thị luôn đúng thứ đã duyệt,
-        không lệch vài đồng vì tính lại từ phần trăm.
-      </p>
-    </div>
+export function BangChinhSach(p: {
+  rows: DongChinhSach[]
+  tong: number
+  trang: number
+  soTrang: number
+  sapXep: SapXep
+  tabRieng: TabView[]
+  quyenTabChung: boolean
+  lichSu: DongLichSuGia[]
+  coQuyenSoan: boolean
+  lienKet: ReactNode
+}) {
+  return (
+    <BangDanhSachF<DongChinhSach>
+      tieuDe="Chính sách giá đại lý"
+      nhan="mã"
+      timKiem={{ placeholder: 'Tên, mã sản phẩm…', nhan: 'Tìm sản phẩm' }}
+      rows={p.rows}
+      khoa={(d) => d.ma}
+      moTa={(d) => `${d.ten} (${d.ma})`}
+      maDong={(d) => d.ma}
+      cot={cotCua(p.coQuyenSoan)}
+      cotDs={COT_DS}
+      tong={p.tong}
+      trang={p.trang}
+      soTrang={p.soTrang}
+      sapXep={p.sapXep}
+      choChon={p.coQuyenSoan}
+      tab={{ bang: 'sales_chinh_sach_tab', coDinh: TAB_GIA, rieng: p.tabRieng, quyenChung: p.quyenTabChung, khu: 'sales', viDuTen: 'VD: Máy lọc tổng' }}
+      nutChinh={p.lienKet}
+      congCu={<LichSuGia lichSu={p.lichSu} />}
+      thanhDaChon={p.coQuyenSoan ? <ThanhDaChon nhan="mã"><DatHangLoat /></ThanhDaChon> : undefined}
+      xemNhanh={false}
+      ghiChuLoc="Điền % giảm hoặc giá bán, ô kia tự tính khi lưu · xoá trắng = bỏ chính sách · khách không gán bậc là khách lẻ · rebate 5% cuối quý không trừ vào đơn."
+      rong={{ tieuDe: 'Chưa có sản phẩm', moTa: 'Sản phẩm có giá niêm yết sẽ hiện ở đây.' }}
+    />
   )
 }

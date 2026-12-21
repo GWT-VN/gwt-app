@@ -257,7 +257,8 @@ export async function timKhachChoBac(q: string): Promise<{ gt: string; nhan: str
   return ((data ?? []) as Array<Record<string, unknown>>).map((k) => ({
     gt: k.customer_code as string,
     nhan: (k.name as string) ?? (k.customer_code as string),
-    phu: [k.phone_chuan, k.province].filter(Boolean).join(' · ') || undefined,
+    // SĐT chỉ 4 số cuối như RecordPicker DS — ô gợi ý không lộ đủ số khách.
+    phu: [k.phone_chuan && `SĐT •••${String(k.phone_chuan).slice(-4)}`, k.province].filter(Boolean).join(' · ') || undefined,
   }))
 }
 

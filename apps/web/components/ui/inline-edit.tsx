@@ -59,6 +59,7 @@ import {
   nguoi,
   oSua,
   oSuaChu,
+  oSuaChuO,
   oSuaInput,
   oSuaMui,
   oSuaDeO,
@@ -538,6 +539,7 @@ export function OSuaChu({
   onMacDinh?: (moi: string) => unknown
 }) {
   const { gt, luu } = useLacQuan(value, onLuu, ma, truong, (v) => `${ma}: ${truong} → ${v}`)
+  const deO = useDeO()
   const id = useId()
   const [sua, setSua] = useState(false)
   const [nhap, setNhap] = useState('')
@@ -687,7 +689,7 @@ export function OSuaChu({
         <button
           ref={nutRef}
           type="button"
-          className={cn(oSua, xuongDong ? 'min-h-0 w-[calc(100%+12px)] items-start' : oSuaChu)}
+          className={cn(oSua, xuongDong ? 'min-h-0 w-[calc(100%+12px)] items-start' : deO ? oSuaChu : oSuaChuO)}
           aria-label={ten}
           aria-describedby={id}
           onClick={mo}

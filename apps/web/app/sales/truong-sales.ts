@@ -38,6 +38,8 @@ export const TAB_KHACH_SALES = [
 
 /** Bảng giá niêm yết: tìm + lọc Thuế (`thue`). */
 export const KHOA_LOC_GIA = ['q', 'thue', 'cot', 'chieu']
+/** Chính sách giá + Đối tác đại lý: chỉ tìm + sắp. */
+export const KHOA_LOC_CHINH_SACH = ['q', 'cot', 'chieu']
 export const TAB_GIA = [{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]
 
 /** Chương trình khuyến mãi. `ngay` = thời gian chạy (giao nhau hai khoảng), thay `ngtu`/`ngden`. */
