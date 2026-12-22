@@ -2,7 +2,7 @@
 // Đo thật 2026-10-07 (plan Task 0): luật deny Read chặn nạp CLAUDE.md → hướng dẫn đi bằng --append-system-prompt-file;
 // --setting-sources project + --strict-mcp-config + --disable-slash-commands: không nạp hook/plugin/skill/MCP của máy.
 // Câu hỏi KHÔNG nằm trong cờ: worker đưa qua stdin (chữ bắt đầu bằng "-" sẽ bị hiểu là cờ).
-export const MODEL = 'claude-sonnet-5-5'
+export const MODEL = 'claude-sonnet-5-6'
 
 export function thamSoClaude({ sessionId, moi, mcpPath, settingsPath, huongDanPath }) {
   return ['-p', moi ? '--session-id' : '--resume', sessionId,

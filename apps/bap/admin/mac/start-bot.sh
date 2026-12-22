@@ -43,7 +43,7 @@ gui_quet_bu() {
 }
 while true; do
   gui_quet_bu &
-  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
+  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6 \
     --tools "Read" \
     --add-dir "$INBOX" \
     --settings bot-settings.json \

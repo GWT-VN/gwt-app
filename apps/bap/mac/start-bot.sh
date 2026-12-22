@@ -14,7 +14,7 @@ while true; do
   # Vá plugin Discord: thread do chính Bắp tạo không cần tag (mac/va-plugin.mjs). Trong vòng lặp vì plugin tự cập nhật
   # sẽ ghi đè bản vá; không vá được thì Bắp vẫn chạy, chỉ là trong thread phải tag như cũ.
   node "$DIR/mac/va-plugin.mjs" >> "$DIR/logs/va-plugin.log" 2>&1
-  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
+  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6 \
     --tools "WebSearch,Read,Glob,Grep" \
     --settings "$DIR/bot-settings.json" \
     --mcp-config "$DIR/shopee/mcp.json" \

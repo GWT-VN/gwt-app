@@ -18,7 +18,7 @@ while true; do
   cd "$KD"
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
   bd=$SECONDS
-  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 \
+  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6 \
     --tools "WebSearch,Read" \
     --settings "$REPO/kenh/bot-settings.json" \
     --mcp-config "$DISCORD_STATE_DIR/mcp.json" \
