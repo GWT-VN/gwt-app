@@ -26,7 +26,7 @@ const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệ
 // training: danh sách tin kênh training, MỚI → CŨ như Discord trả; trainCode: mã HTTP cho lệnh đọc danh sách.
 // camXuc: id tin → { '✅': [id người], '❌': [...] } — reaction trên tin trong KENH.
 async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200, camXuc = {}, kenhKhac = {}, marketingKit } = {}) {
-  const sql = [], dang = [], sua = []
+  const sql = [], dang = [], sua = [], doc = []
   let so = 900000
   const api = async (m, path, body) => {
     if (m === 'POST' && path === `/channels/${KENH}/messages`) { const id = String(++so); dang.push({ id, ...body }); return { status: 200, json: { id } } }
@@ -44,6 +44,7 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
     if (kk && kenhKhac[kk[1]]) { const o = kenhKhac[kk[1]]; const x = !kk[2] ? o : kk[4] ? o.tins?.find((y) => y.id === kk[4]) : (o.tins ?? []); return x ? { status: 200, json: x } : { status: 404, json: {} } }
     const rx = path.match(new RegExp(`^/channels/${KENH}/messages/(\\d+)/reactions/([^?]+)`))
     if (m === 'GET' && rx) return { status: 200, json: (camXuc[rx[1]]?.[decodeURIComponent(rx[2])] ?? []).map((id) => ({ id })) }
+    if (m === 'GET' && path.startsWith(`/channels/${KENH}/messages?limit=100`)) { doc.push(path); return { status: 200, json: Object.entries(camXuc).map(([id, cx]) => ({ id, reactions: Object.entries(cx).map(([name, ds]) => ({ emoji: { name }, count: ds.length })) })) } }
     const idTin = path.split('/').pop()
     if (m === 'GET' && path.startsWith(`/channels/${KENH}/messages/`) && camXuc[idTin])
       return { status: 200, json: { id: idTin, author: { id: '1', bot: true }, reactions: Object.entries(camXuc[idTin]).map(([name, ds]) => ({ emoji: { name }, count: ds.length })) } }
@@ -58,7 +59,7 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   const goi = async (name, args) => { const r = await c.callTool({ name, arguments: name === 'nap_nhap' ? { cho_khach: true, ...args } : args }); return { loi: !!r.isError, text: r.content[0].text } }
   const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
-  return { c, goc, kenhDir, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
+  return { c, doc, goc, kenhDir, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
 }
 const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
 const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
@@ -408,4 +409,12 @@ test('thẻ: khung thuần nội dung — ẩn mã máy khi tiêu đề đã có
   assert.equal(n.noi_dung_md, md)
   assert.match(theNhap({ ...n, tieu_de: 'Tốc độ ra vòi' }).description, /^-# 📝 KT-001 · bài mới · máy CTS20 \(CTS20NG\)\n/)
   assert.match(theNhap({ ...n, tieu_de: 'Chung', noi_dung_md: 'Mã máy: tất cả\n- Ý' }).description, /^-# 📝 KT-001 · bài mới\n/)
+})
+
+test('quét emoji: 16 thẻ chờ chỉ tốn MỘT lần đọc danh sách tin, thẻ cuối vẫn được duyệt', async () => {
+  const camXuc = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [String(900001 + i), {}])); camXuc['900016'] = { '✅': [TRANG] }
+  const m = await moi({ tins: tinGoc(), camXuc })
+  for (let i = 0; i < 16; i++) await m.goi('nap_nhap', { tin_id: '123456', tieu_de: `CTS10: bài ${i}`, noi_dung_md: ND })
+  await m.quet()
+  assert.equal(m.doc.length, 1); assert.equal(m.nhap().length, 15); assert.equal(m.sql.length, 1)
 })

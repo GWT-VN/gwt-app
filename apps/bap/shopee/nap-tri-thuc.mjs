@@ -258,15 +258,24 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   const quetCamXuc = async () => {
     let tep = []
     try { tep = readdirSync(thuMuc).filter((f) => f.endsWith('.json')) } catch { return }
-    for (const f of tep) {
-      const n = docNhap(f.slice(0, -5))
-      if (!n || n.loi_emoji) continue
-      const tin = [].concat(n.tin_nhap)[0]
+    const cho = tep.map((f) => docNhap(f.slice(0, -5))).filter((n) => n && !n.loi_emoji)
+    if (!cho.length) return
+    // Đọc theo TRANG tin, không GET từng thẻ: 16 thẻ chờ → 11 lần 429, emoji bị bỏ sót (đo 22/12/2026).
+    const theoId = new Map(), cuNhat = cho.map((n) => BigInt([].concat(n.tin_nhap)[0])).reduce((a, b) => (a < b ? a : b))
+    let truoc = ''
+    for (let i = 0; i < 5; i++) { // ponytail: ≤ 500 tin gần nhất; nháp cũ hơn thì duyệt bằng reply chữ
+      const r = await api('GET', `/channels/${kenhId}/messages?limit=100${truoc ? `&before=${truoc}` : ''}`).catch(() => null)
+      if (r?.status !== 200 || !r.json.length) break
+      for (const m of r.json) theoId.set(String(m.id), m)
+      truoc = r.json.at(-1).id
+      if (r.json.length < 100 || BigInt(truoc) <= cuNhat) break
+    }
+    for (const n of cho) {
+      const tin = [].concat(n.tin_nhap)[0], m = theoId.get(String(tin))
+      if (!m) continue
       try {
-        const r = await api('GET', `/channels/${kenhId}/messages/${tin}`)
-        if (r.status !== 200) continue
         for (const [emoji, lam] of [['❌', boNhap], ['✅', ghiNhap]]) {
-          if (!(r.json.reactions ?? []).some((x) => x.emoji?.name === emoji && x.count > 0)) continue
+          if (!(m.reactions ?? []).some((x) => x.emoji?.name === emoji && x.count > 0)) continue
           const u = await api('GET', `/channels/${kenhId}/messages/${tin}/reactions/${encodeURIComponent(emoji)}?limit=100`)
           const ai = (u.status === 200 ? u.json : []).map((x) => cauHinh.duyet[String(x.id)]).find(Boolean)
           if (!ai) continue
