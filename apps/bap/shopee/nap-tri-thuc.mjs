@@ -91,6 +91,7 @@ export function theNhap(n, trang = { loai: 'cho' }) {
     title: n.tieu_de.slice(0, 256), description: p0,
     color: MAU[trang.loai] ?? MAU.bo,
     fields: [
+      { name: 'Ai được biết', value: n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)' },
       ...(n.so_voi_kho ? [{ name: 'So với kho', value: n.so_voi_kho.slice(0, 1000) }] : []),
       ...(n.lien_ket ? [{ name: 'Tin gốc', value: n.lien_ket }] : []),
     ],
@@ -138,6 +139,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
       noi_dung_md: z.string().min(20).max(TRAN_ND).describe('Bài đầy đủ đã bóc tách: mã máy liên quan, thông số/điểm chính, nguồn tài liệu.'),
+      cho_khach: z.boolean().describe('true = khách được biết (thông số, tính năng, cách dùng máy). false = chỉ nội bộ (quy trình, cách tư vấn/chốt, lưu ý cho nhân viên). Không chắc → false.'),
       loai: z.enum(['san_pham', 'so_sanh', 'loi_loc', 'huong_dan', 'faq', 'chinh_sach']).optional(),
       slug_cu: z.string().regex(/^nap\/[a-z0-9-]+$/).optional(),
       thay_nhap: z.string().regex(MA).optional(),
@@ -167,7 +169,8 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       }
       if (a.slug_cu && !(await truyVan('select slug from chatbot.knowledge_docs where slug = $1', [a.slug_cu])).length)
         return chu(`Không có bài ${a.slug_cu} do kênh nạp tạo — bỏ slug_cu để nạp thành bài mới.`, true)
-      const loai = a.loai ?? 'san_pham'
+      // doc_type 'noi_bo' = bot trả lời khách KHÔNG được đọc (anh Dũng 22/12/2026). Thiếu cờ → nội bộ.
+      const loai = a.cho_khach === true ? a.loai ?? 'san_pham' : 'noi_bo'
       const slug = a.slug_cu ?? slugTu(a.tieu_de, goc.tin_goc)
       const ma = `N-${randomBytes(3).toString('hex')}`
       const nd = a.noi_dung_md.replace(/^> Nạp bởi .*\n\n/, '')
