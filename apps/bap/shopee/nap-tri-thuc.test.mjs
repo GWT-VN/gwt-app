@@ -88,11 +88,11 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   // Thẻ (anh Dũng 21/12): MỘT tin embed = tiêu đề + nội dung sẽ ghi + so với kho + chân thẻ trạng thái; không slug.
   assert.equal(dang.length, 1)
   const e = dang[0].embeds[0]
-  assert.match(e.author.name, /^📝 KT-001 · bài mới$/)
+  assert.match(e.description, /^-# 📝 KT-001 · bài mới\n```/); assert.equal(e.author, undefined)
   assert.equal(e.title, 'Lõi lọc CTS10')
   assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
   assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
-  assert.deepEqual(e.fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `-# [Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
+  assert.deepEqual(e.fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Nguồn', value: `-# [Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
   assert.doesNotMatch(JSON.stringify(e), /nap\/|reply/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
 })
@@ -209,7 +209,7 @@ test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc);
   const r2 = await m.goi('nap_nhap', { tin_id: '700004', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND + '\n- Tốc độ vòi 1 L/phút.' })
   assert.equal(r2.loi, false, r2.text)
   assert.equal(m.nhap().length, 1)
-  const tinMoi = m.dang.find((d) => d.embeds?.[0]?.author && d.id !== '900001').id
+  const tinMoi = m.dang.find((d) => d.embeds?.[0]?.title && d.id !== '900001').id
   assert.match(m.sua[0].embeds[0].footer.text, new RegExp(`^↪️ Đã thay bằng nháp ${/KT-\d{3}(-v\d+)?/.exec(r2.text)[0]}`))
   m.tins['700007'] = reply('700007', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700007' })).loi, true)
@@ -259,7 +259,7 @@ test('nap_nhap tin_training: nguồn chuẩn → thẻ ghi người trả lời 
   assert.equal(r.loi, false, r.text)
   assert.match(m.dang[0].embeds[0].footer.text, /nạp bởi Anh Như \(Donald\) \(#training\)$/)
   const g = `https://discord.com/channels/1484009253831315456/${TRAIN}`
-  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `-# [Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
+  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Nguồn', value: `-# [Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
   m.tins['700080'] = reply('700080', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700080' })).loi, false)
   assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004 · câu hỏi https://discord.com/channels/1484009253831315456/${TRAIN}/800003\n`))
@@ -313,12 +313,12 @@ test('emoji: ❌ của người duyệt → bỏ, không ghi; ghi lỗi → th�
 })
 
 test('thẻ: nội dung nằm trọn trong khung, bài dài mỗi phần một khung, không vỡ vì ``` trong bài; icon sáng', () => {
-  assert.deepEqual(khungNd('## Tốc độ\n- **Lọc**: 0,26\n```\nx\n```\na ``` b'), ["```\nTốc độ\n• Lọc: 0,26\nx\na ''' b\n```"])
+  assert.deepEqual(khungNd('## Tốc độ\n- **Lọc**: 0,26\n```\nx\n```\na ``` b'), ["```\nTốc độ\n\n• Lọc: 0,26\n\nx\na ''' b\n```"])
   const dai = khungNd(Array.from({ length: 200 }, (_, i) => `- dòng ${i} ${'x'.repeat(40)}`).join('\n'))
   assert.ok(dai.length > 1)
   for (const p of dai) { assert.ok(p.length <= 4096); assert.match(p, /^```\n[^`]+\n```$/) }
   const e = theNhap({ ma: 'N-1', tieu_de: 'CTS20: x', noi_dung_md: 'Mã máy: CTS20', nguoi: 'A', so_voi_kho: '➕ Thêm mới: a\n🟰 Đã có: b' })
-  assert.equal(e.description, '```\nMã máy: CTS20\n```')
+  assert.match(e.description, /\n```\nMã máy: CTS20\n```$/)
   assert.equal(e.fields.find((f) => f.name === 'So với kho').value, '-# 🟢 Thêm mới: a\n-# 🔵 Đã có: b')
   assert.equal(theNhap({ ma: 'KT-1', tieu_de: 'x', noi_dung_md: 'x', nguoi: 'A', so_voi_kho: '⚠️ Khác kho: a' }).fields[1].value, '⚠️ Khác kho: a')
 })
@@ -390,4 +390,22 @@ test('Marketing Kit: tìm không dấu, đọc đúng tệp theo phần, chỉ 3
   assert.match(d1, /phần 1\/2/); assert.ok(!d1.includes('base64'))
   assert.match((await m.goi('doc_marketing_kit', { tep: 'san-pham/Máy CTD50/HDSD (1).md', phan: 2 })).text, /cuối$/)
   for (const tep of ['du-an/x.md', '../x.md', '--help.md']) assert.equal((await m.goi('doc_marketing_kit', { tep })).loi, true)
+})
+
+test('khung nội dung: mỗi ý chính cách nhau một dòng trống, ý con sát ý mẹ, bảng không bị giãn', () => {
+  assert.equal(khungNd('Mã máy: X\n- Ý một\n- Ý hai\n  - con a\n  - con b\n- Ý ba\nNguồn: y')[0],
+    '```\nMã máy: X\n\n• Ý một\n\n• Ý hai\n  • con a\n  • con b\n\n• Ý ba\n\nNguồn: y\n```')
+  assert.equal(khungNd('- Ý\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |')[0], '```\n• Ý\n\nA  B\n1  2\n3  4\n```')
+})
+
+test('thẻ: khung thuần nội dung — ẩn mã máy khi tiêu đề đã có, nguồn ra ngoài khung kèm link; bài lưu giữ đủ', () => {
+  const md = '**Mã máy:** CTS20 (CTS20NG)\n- Ý một\n- Ý hai\n\nNguồn: ảnh bảng đo'
+  const n = { ma: 'KT-001', tieu_de: 'CTS20: x', noi_dung_md: md, nguoi: 'A', lien_ket: '[Tin gốc](u)' }
+  const e = theNhap(n)
+  assert.equal(e.description, '-# 📝 KT-001 · bài mới\n```\n• Ý một\n\n• Ý hai\n```')
+  assert.deepEqual(e.fields.map((f) => f.name), ['Ai được biết', 'Nguồn'])
+  assert.equal(e.fields[1].value, '-# ảnh bảng đo\n-# [Tin gốc](u)')
+  assert.equal(n.noi_dung_md, md)
+  assert.match(theNhap({ ...n, tieu_de: 'Tốc độ ra vòi' }).description, /^-# 📝 KT-001 · bài mới · máy CTS20 \(CTS20NG\)\n/)
+  assert.match(theNhap({ ...n, tieu_de: 'Chung', noi_dung_md: 'Mã máy: tất cả\n- Ý' }).description, /^-# 📝 KT-001 · bài mới\n/)
 })
