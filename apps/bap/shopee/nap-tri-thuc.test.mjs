@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from './mcp-kenh.mjs'
-import { slugTu, chiaTin, bangGon, khungNd, theNhap } from './nap-tri-thuc.mjs'
+import { slugTu, chiaTin, bangGon, khungNd, theNhap, maKe } from './nap-tri-thuc.mjs'
 
 const KENH = '1600000000000000009', TRANG = '1479777814046834750', HIEN = '1481522492966305882', DUNG = '1199368921485164674'
 const LA = '999999999999999', TRAIN = '1484057657043189860', NHU = '1479862507488149617'
@@ -84,11 +84,11 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   // Thẻ (anh Dũng 21/12): MỘT tin embed = tiêu đề + nội dung sẽ ghi + so với kho + chân thẻ trạng thái; không slug.
   assert.equal(dang.length, 1)
   const e = dang[0].embeds[0]
-  assert.match(e.author.name, /^📝 Nháp N-[0-9a-f]{6} · bài mới$/)
+  assert.match(e.author.name, /^📝 KT-001 · bài mới$/)
   assert.equal(e.title, 'Lõi lọc CTS10')
   assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
   assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
-  assert.deepEqual(e.fields, [{ name: 'Ai được biết', value: '👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `[Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
+  assert.deepEqual(e.fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `-# [Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
   assert.doesNotMatch(JSON.stringify(e), /nap\/|reply/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
 })
@@ -109,7 +109,7 @@ test('cho_khach false → thẻ ghi "Chỉ nội bộ", nháp lưu loại noi_bo
 test('so_voi_kho hiện thành mục "So với kho" trong thẻ', async () => {
   const { dang, goi } = await moi({ tins: tinGoc() })
   await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, so_voi_kho: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
-  assert.deepEqual(dang[0].embeds[0].fields[1], { name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
+  assert.deepEqual(dang[0].embeds[0].fields[1], { name: 'So với kho', value: '-# san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
 })
 
 test('bảng markdown → khối đều cột, nhiều cột hơn dòng thì xoay dọc; chữ thường giữ nguyên', () => {
@@ -200,13 +200,13 @@ test('bỏ: reply "bỏ" → xoá nháp, không ghi', async () => {
 test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc); duyệt nháp cũ không còn được', async () => {
   const m = await moi({ tins: tinGoc(DUNG) })
   const r1 = await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })
-  const ma = /N-[0-9a-f]{6}/.exec(r1.text)[0]
+  const ma = /KT-\d{3}(-v\d+)?/.exec(r1.text)[0]
   m.tins['700004'] = reply('700004', HIEN, 'sửa lại tốc độ vòi 1 L/phút')
   const r2 = await m.goi('nap_nhap', { tin_id: '700004', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND + '\n- Tốc độ vòi 1 L/phút.' })
   assert.equal(r2.loi, false, r2.text)
   assert.equal(m.nhap().length, 1)
   const tinMoi = m.dang.find((d) => d.embeds?.[0]?.author && d.id !== '900001').id
-  assert.match(m.sua[0].embeds[0].footer.text, new RegExp(`^↪️ Đã thay bằng nháp ${/N-[0-9a-f]{6}/.exec(r2.text)[0]}`))
+  assert.match(m.sua[0].embeds[0].footer.text, new RegExp(`^↪️ Đã thay bằng nháp ${/KT-\d{3}(-v\d+)?/.exec(r2.text)[0]}`))
   m.tins['700007'] = reply('700007', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700007' })).loi, true)
   m.tins['700008'] = reply('700008', HIEN, 'duyệt', tinMoi)
@@ -219,7 +219,7 @@ test('góp ý → nháp mới thay nháp cũ (giữ người nạp + tin gốc);
 
 test('góp ý từ người ngoài danh sách nạp → không sửa nháp', async () => {
   const m = await moi({ tins: tinGoc() })
-  const ma = /N-[0-9a-f]{6}/.exec((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).text)[0]
+  const ma = /KT-\d{3}(-v\d+)?/.exec((await m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND })).text)[0]
   m.tins['700009'] = reply('700009', LA, 'sửa đi')
   assert.equal((await m.goi('nap_nhap', { tin_id: '700009', thay_nhap: ma, tieu_de: 'abc', noi_dung_md: ND })).loi, true)
 })
@@ -255,7 +255,7 @@ test('nap_nhap tin_training: nguồn chuẩn → thẻ ghi người trả lời 
   assert.equal(r.loi, false, r.text)
   assert.match(m.dang[0].embeds[0].footer.text, /nạp bởi Anh Như \(Donald\) \(#training\)$/)
   const g = `https://discord.com/channels/1484009253831315456/${TRAIN}`
-  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Ai được biết', value: '👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `[Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
+  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Ai được biết', value: '-# 👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `-# [Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
   m.tins['700080'] = reply('700080', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700080' })).loi, false)
   assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004 · câu hỏi https://discord.com/channels/1484009253831315456/${TRAIN}/800003\n`))
@@ -315,5 +315,11 @@ test('thẻ: nội dung nằm trọn trong khung, bài dài mỗi phần một k
   for (const p of dai) { assert.ok(p.length <= 4096); assert.match(p, /^```\n[^`]+\n```$/) }
   const e = theNhap({ ma: 'N-1', tieu_de: 'CTS20: x', noi_dung_md: 'Mã máy: CTS20', nguoi: 'A', so_voi_kho: '➕ Thêm mới: a\n🟰 Đã có: b' })
   assert.equal(e.description, '```\nMã máy: CTS20\n```')
-  assert.equal(e.fields.find((f) => f.name === 'So với kho').value, '🟢 Thêm mới: a\n🔵 Đã có: b')
+  assert.equal(e.fields.find((f) => f.name === 'So với kho').value, '-# 🟢 Thêm mới: a\n-# 🔵 Đã có: b')
+  assert.equal(theNhap({ ma: 'KT-1', tieu_de: 'x', noi_dung_md: 'x', nguoi: 'A', so_voi_kho: '⚠️ Khác kho: a' }).fields[1].value, '⚠️ Khác kho: a')
+})
+test('mã nháp: số chạy, góp ý lên phiên bản, nháp mã cũ N-… nhận số mới', () => {
+  let so = 11; const lay = () => ++so
+  assert.equal(maKe(undefined, lay), 'KT-012'); assert.equal(maKe('KT-012', lay), 'KT-012-v2'); assert.equal(maKe('KT-012-v2', lay), 'KT-012-v3')
+  assert.equal(maKe('N-3bb349', lay), 'KT-013'); assert.equal(maKe(undefined, () => 1234), 'KT-1234')
 })

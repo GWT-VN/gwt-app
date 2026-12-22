@@ -11,14 +11,20 @@
 // Rào DB: role Postgres `bap_nap` (Masterdata 20261221050434) chỉ thêm/sửa dòng source='discord_nap', slug 'nap/…', không xoá.
 // Chuỗi kết nối BAP_NAP_URL ở ~/Bots/.secrets/bap-nap.env — Bắp bị deny đọc thư mục đó, chỉ tiến trình MCP đọc.
 import { readFileSync, writeFileSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs'
-import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { khongDau, truyVanThat } from './tri-thuc.mjs'
 
 const ID = /^\d{5,25}$/
-const MA = /^N-[0-9a-f]{6}$/
+// Mã nháp theo cách của Marketing Kit (anh Dũng 22/12/2026): KT-<số chạy>, mã không chứa nội dung; góp ý → giữ số, thêm -v2, -v3.
+// N-xxxxxx = nháp cũ còn chờ duyệt lúc đổi cách đặt mã.
+const MA = /^(KT-\d{3,}(-v\d+)?|N-[0-9a-f]{6})$/
+/** Mã kế tiếp: có nháp cũ KT-… thì lên phiên bản, không thì lấy số mới (laySo). */
+export function maKe(maCu, laySo) {
+  const m = /^(KT-\d+)(?:-v(\d+))?$/.exec(maCu ?? '')
+  return m ? `${m[1]}-v${Number(m[2] ?? 1) + 1}` : `KT-${String(laySo()).padStart(3, '0')}`
+}
 const chu = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 const FILE_CAU_HINH = fileURLToPath(new URL('../kenh/nap.json', import.meta.url))
 const ngayVN = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10)
@@ -90,19 +96,21 @@ export function khungNd(md) {
 // ➕ 🟰 hiện xám đậm trên nền tối Discord → chấm màu sáng (đổi cả khi Bắp quen tay viết dấu cũ).
 const iconSang = (s) => s.replace(/➕/g, '🟢').replace(/🟰/g, '🔵')
 const MAU = { cho: 0xf1c40f, duyet: 0x2ecc71, bo: 0x95a5a6 }
+// Tên mục Discord tự in sáng đậm; giá trị in mờ bằng "-# " (anh Dũng 22/12/2026). Dòng ⚠️ Khác kho giữ sáng: người duyệt phải thấy.
+const mo = (s) => s.split('\n').map((d) => (!d.trim() || d.startsWith('⚠️') ? d : `-# ${d.replace(/^[-*] /, '')}`)).join('\n')
 /** Thẻ nháp: tiêu đề · nội dung sẽ ghi · "So với kho" · chân thẻ trạng thái. trang: { loai: cho|duyet|bo|thay, ai?, moi? } */
 export function theNhap(n, trang = { loai: 'cho' }) {
   const [p0] = khungNd(n.noi_dung_md)
   const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
     bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}`, loi: `⚠️ Chưa ghi được: ${trang.ai}` }[trang.loai]
   return {
-    author: { name: `📝 Nháp ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
+    author: { name: `📝 ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
     title: n.tieu_de.slice(0, 256), description: p0,
     color: MAU[trang.loai] ?? MAU.bo,
     fields: [
-      { name: 'Ai được biết', value: n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)' },
-      ...(n.so_voi_kho ? [{ name: 'So với kho', value: iconSang(n.so_voi_kho).slice(0, 1000) }] : []),
-      ...(n.lien_ket ? [{ name: 'Tin gốc', value: n.lien_ket }] : []),
+      { name: 'Ai được biết', value: mo(n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)') },
+      ...(n.so_voi_kho ? [{ name: 'So với kho', value: mo(iconSang(n.so_voi_kho)).slice(0, 1000) }] : []),
+      ...(n.lien_ket ? [{ name: 'Tin gốc', value: mo(n.lien_ket) }] : []),
     ],
     footer: { text: `${tt} · nạp bởi ${n.nguoi}` },
   }
@@ -118,6 +126,14 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   const timNhapTheoTin = (tinId) => {
     try { for (const f of readdirSync(thuMuc)) if (f.endsWith('.json')) { const n = docNhap(f.slice(0, -5)); if (n && [].concat(n.tin_nhap).includes(tinId)) return n } } catch {}
     return null
+  }
+  // Số chạy lưu cạnh thư mục nháp: nháp duyệt/bỏ xong bị xoá nên không đếm theo file được. Số đã cấp không dùng lại.
+  const laySo = () => {
+    const f = join(kenhDir, 'nap-so.json')
+    let so = 0
+    try { so = Number(JSON.parse(readFileSync(f, 'utf8')).so) || 0 } catch {}
+    mkdirSync(kenhDir, { recursive: true }); writeFileSync(f, JSON.stringify({ so: so + 1 }))
+    return so + 1
   }
   const tenDuyet = Object.values(cauHinh.duyet).join(', ') || '(chưa có ai)'
   const docTin = async (tinId, kenh = kenhId) => {
@@ -139,7 +155,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
 
   server.registerTool('nap_nhap', {
     description: 'ĐĂNG BẢN NHÁP bài kiến thức sản phẩm (markdown) vào kênh để người duyệt xem. CHƯA ghi vào kho: chỉ ghi khi người '
-      + `duyệt (${tenDuyet}) reply "duyệt" vào tin nháp. Lệnh tự đăng nháp có mã N-xxxxxx, bạn KHÔNG chép lại nội dung nháp. `
+      + `duyệt (${tenDuyet}) reply "duyệt" vào tin nháp. Lệnh tự đăng nháp có mã KT-001 (sửa theo góp ý → KT-001-v2), bạn KHÔNG chép lại nội dung nháp. `
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
       + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
       + 'Đề xuất từ kênh training: tin_id = tin người nạp nhờ đề xuất, tin_training = id câu trả lời của nguồn chuẩn (★ trong '
@@ -181,7 +197,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       // doc_type 'noi_bo' = bot trả lời khách KHÔNG được đọc (anh Dũng 22/12/2026). Thiếu cờ → nội bộ.
       const loai = a.cho_khach === true ? a.loai ?? 'san_pham' : 'noi_bo'
       const slug = a.slug_cu ?? slugTu(a.tieu_de, goc.tin_goc)
-      const ma = `N-${randomBytes(3).toString('hex')}`
+      const ma = maKe(cu?.ma, laySo)
       const nd = a.noi_dung_md.replace(/^> Nạp bởi .*\n\n/, '')
       const lk = (id) => `https://discord.com/channels/${cauHinh.guild}/${goc.kenh_goc ?? kenhId}/${id}`
       const lien_ket = goc.tin_hoi ? `[Câu hỏi](${lk(goc.tin_hoi)}) · [Trả lời](${lk(goc.tin_goc)})` : `[Tin gốc](${lk(goc.tin_goc)})`
@@ -243,7 +259,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   henGio(quetCamXuc)
 
   server.registerTool('nap_duyet', {
-    description: `Xử lý tin của người duyệt (${tenDuyet}) REPLY vào tin nháp N-xxxxxx: chữ "duyệt" → ghi nháp vào kho; "bỏ" → huỷ nháp. `
+    description: `Xử lý tin của người duyệt (${tenDuyet}) REPLY vào tin nháp KT-…: chữ "duyệt" → ghi nháp vào kho; "bỏ" → huỷ nháp. `
       + 'tin_id = id tin reply đó. Reply là góp ý (không phải duyệt/bỏ) → KHÔNG gọi lệnh này, sửa bằng nap_nhap thay_nhap. '
       + 'Lệnh báo lỗi → nói đúng lý do, KHÔNG báo là đã ghi.',
     inputSchema: { tin_id: z.string().regex(ID) },
