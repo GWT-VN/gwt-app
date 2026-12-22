@@ -15,7 +15,7 @@ $erp = "D:\01_WORKS\03_GWT\10. Claude-workspace\gwt-discord-bot-erp\docs"
 $wiki = "D:\01_WORKS\03_GWT\10. Claude-workspace\gwt-discord-bot-erp\lib\wiki\noi-dung"
 # Vòng lặp: bot thoát/chết thì 15s sau tự chạy lại. Muốn tắt hẳn = .\stop-bot.ps1 (hoặc đóng cửa sổ nếu chạy tay).
 while ($true) {
-  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5 `
+  claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6 `
     --tools "WebSearch,Read,Glob,Grep" `
     --add-dir "$erp\chatbot-knowledge" "$erp\chatbot-product-docs" "$wiki" `
     --settings "$PSScriptRoot\bot-settings.json" `

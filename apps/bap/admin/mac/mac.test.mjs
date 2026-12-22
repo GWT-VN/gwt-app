@@ -87,7 +87,7 @@ test('start-bot: thư mục Discord riêng, unset token, timeout MCP, cờ claud
   assert.match(sb, /unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE/)
   assert.match(sb, /export MCP_TOOL_TIMEOUT=360000/)
   assert.match(sb, /cd "\$ADMIN\/bot"/)
-  assert.match(sb, /claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-5/)
+  assert.match(sb, /claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6/)
   for (const c of ['--tools "Read"', '--add-dir "$INBOX"', '--settings bot-settings.json', '--mcp-config mcp.json', '--permission-mode dontAsk'])
     assert.ok(sb.includes(c), `thiếu ${c}`)
   assert.match(sb, /tmux send-keys -t admin -l "\$QUET_BU"/)

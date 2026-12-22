@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dongTin } from '../shopee/mcp-kenh.mjs'
 
 const REPO = dirname(dirname(fileURLToPath(import.meta.url)))
-const MODEL = 'claude-sonnet-5-5'
+const MODEL = 'claude-sonnet-5-6'
 const TRAN_TIN = 1900, TRAN_CHU = 200_000
 const VN = 7 * 3600e3
 
