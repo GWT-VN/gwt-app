@@ -19,7 +19,7 @@ không nói, không lặp ý.
    **Bài markdown ngắn**:
    - Dòng `Mã máy: …` (một mã; bài chung ghi `Mã máy: tất cả`)
    - 2–6 gạch đầu dòng, mỗi dòng một ý, **số liệu giữ nguyên như nguồn**; số liệu dạng bảng thì để bảng.
-   - Mỗi gạch đầu dòng một câu ngắn. Ý có danh sách bên trong ("cần gửi: A; B; C") → tách A, B, C thành gạch con thụt 2 dấu cách.
+   - Mỗi gạch đầu dòng viết kiểu `Tiêu đề ngắn: nội dung` khi được (thẻ in tiêu đề sáng ở trên, nội dung dòng dưới), nội dung một câu ngắn. Ý có danh sách bên trong ("cần gửi: A; B; C") → tách A, B, C thành gạch con thụt 2 dấu cách.
    - Dòng `Mã máy` và `Nguồn` bắt buộc có, mỗi thứ một dòng riêng: thẻ tự ẩn mã máy (đã ở tiêu đề) và đưa nguồn ra ngoài khung.
      Không nhắc lại mã máy hay nguồn trong các gạch đầu dòng.
    - Dòng cuối `Nguồn: …` (tên tệp / "tin nhắn của …"). Không chép thông tin khách (tên, SĐT, địa chỉ).

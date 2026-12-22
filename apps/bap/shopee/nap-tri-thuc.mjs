@@ -71,32 +71,71 @@ export function chiaTin(s, tran = TRAN_TIN) {
   return phan
 }
 
+// Khung thẻ trên máy tính chứa ~56 ký tự (đo ảnh chụp 22/12/2026). ponytail: ngắt theo máy tính; điện thoại hẹp hơn sẽ bẻ thêm.
+const RONG_KHUNG = 54
+/** Ngắt theo từ, mỗi dòng ≤ w ký tự; từ dài hơn w thì cắt cứng. */
+function ngat(s, w) {
+  const ra = ['']
+  for (let tu of String(s).split(/\s+/).filter(Boolean)) {
+    if (ra.at(-1) && ra.at(-1).length + 1 + tu.length <= w) { ra[ra.length - 1] += ` ${tu}`; continue }
+    if (ra.at(-1)) ra.push('')
+    while (tu.length > w) { ra[ra.length - 1] = tu.slice(0, w); ra.push(''); tu = tu.slice(w) }
+    ra[ra.length - 1] = tu
+  }
+  return ra
+}
 /** Hiển thị trên thẻ Discord (không đổi nội dung lưu kho): bảng markdown → chữ đều cột (nằm trong khung của khungNd); bảng nhiều cột hơn dòng thì
  *  xoay dọc cho vừa màn hình điện thoại. Discord không vẽ bảng markdown. */
-export function bangGon(md) {
+export function bangGon(md, sang = (x) => x, toi = (x) => x) {
   const ra = [], dong = String(md).split('\n')
   for (let i = 0; i < dong.length;) {
     if (!/^\s*\|/.test(dong[i])) { ra.push(dong[i++]); continue }
     const hang = []
     while (i < dong.length && /^\s*\|/.test(dong[i])) hang.push(dong[i++])
     let o = hang.filter((h) => !/^\s*\|[\s:|-]+\|?\s*$/.test(h)).map((h) => h.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((x) => x.trim()))
+    if (!o.length) continue
     const cot = Math.max(...o.map((r) => r.length))
     if (cot > o.length) o = Array.from({ length: cot }, (_, j) => o.map((r) => r[j] ?? ''))
     const rong = o[0].map((_, j) => Math.max(...o.map((r) => (r[j] ?? '').length)))
-    ra.push(...o.map((r) => r.map((x, j) => (x ?? '').padEnd(rong[j])).join('  ').trimEnd()))
+    // Rộng hơn khung thì Discord tự bẻ dòng, chữ cột cuối rơi về đầu hàng (anh Dũng 22/12/2026) → chia lại độ rộng cột, ngắt chữ
+    // TRONG ô. Cột hẹp giữ nguyên, cột dài chia nhau phần còn lại.
+    let con = RONG_KHUNG - 2 * (rong.length - 1)
+    if (rong.reduce((a, b) => a + b, 0) > con) {
+      rong.map((r, j) => [r, j]).sort((a, b) => a[0] - b[0]).forEach(([r, j], k) => { rong[j] = Math.min(r, Math.max(4, Math.floor(con / (rong.length - k)))); con -= rong[j] })
+    }
+    const o2 = o.map((r) => rong.map((w, j) => ngat(r[j] ?? '', w))), thua = o2.slice(1).filter((r) => r.some((x) => x.length > 1)).length * 3 > o2.length - 1
+    o2.forEach((r, i) => {
+      for (let k = 0; k < Math.max(...r.map((x) => x.length)); k++) ra.push(r.map((x, j) => { const c = j === r.length - 1 ? x[k] ?? '' : (x[k] ?? '').padEnd(rong[j]); return !c.trim() ? c : i && j ? toi(c) : sang(c) }).join('  ').trimEnd())
+      if (thua && i < o2.length - 1) ra.push('')
+    })
   }
   return ra.join('\n')
 }
 
 const TRAN_THE = 3900 // mô tả embed tối đa 4096
-/** Nội dung bài → các khung (khối chữ) cho thẻ, mỗi phần một khung (anh Dũng 22/12/2026). Trong khung Discord không vẽ markdown
- *  nên bỏ dấu **, #, hàng rào ```; chỉ đổi cách hiện, bài lưu kho giữ nguyên. */
+// Màu trong khung ```ansi, đo trên ảnh chụp Discord của anh Dũng 22/12/2026: chữ KHÔNG tô sáng nhất (201), mã 37 dịu hơn ~10% (182).
+// → tiêu đề: đậm, không tô màu; nội dung dưới tiêu đề và ô bảng: 37; ý không có tiêu đề: để nguyên. App điện thoại có thể không tô.
+const SANG = (x) => `\x1b[1m${x}\x1b[0m`
+const MO = (x) => `\x1b[37m${x}\x1b[0m`
+const can = (x) => x.split('"').length % 2 === 1 && x.split('(').length === x.split(')').length
+/** "Tiêu đề: nội dung" → tiêu đề đậm sáng ở trên, nội dung dịu ngay dòng dưới; không có tiêu đề → chữ thường. */
+function tachY(y) {
+  const m = /^(.{3,70}?):(?:\s+(.+))?$/.exec(y)
+  if (!m || !can(m[1])) return [y]
+  return [SANG(m[1]), ...(m[2] ? [MO(m[2].charAt(0).toUpperCase() + m[2].slice(1))] : [])]
+}
+/** Nội dung bài → các khung cho thẻ, mỗi phần một khung (anh Dũng 22/12/2026, chốt theo thẻ KT-004 và KT-006): mỗi ý một cụm cách nhau
+ *  dòng trống, không dấu đầu dòng. Trong khung Discord không vẽ markdown; chỉ đổi cách hiện, bài lưu kho giữ nguyên. */
 export function khungNd(md) {
-  const s = bangGon(String(md).replace(/^\s*```.*$\n?/gm, '').replace(/```/g, "'''"))
-    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^([ \t]*)[-*]\s+/gm, '$1• ')
-    // Dòng trống quanh mỗi ý chính: dòng dài tự xuống hàng sát lề nên các ý dính vào nhau (anh Dũng 22/12/2026). Ý con giữ sát ý mẹ.
-    .replace(/\n+(?=• )/g, '\n\n').replace(/^(• .*(?:\n[ \t]+\S.*)*)\n(?=\S)/gm, '$1\n\n').trim()
-  return chiaTin(s, TRAN_THE).map((p) => `\`\`\`\n${p}\n\`\`\``)
+  const sach = String(md).normalize('NFC').replace(/\x1b/g, '').replace(/^\s*```.*$\n?/gm, '').replace(/```/g, "'''").replace(/\*\*(.+?)\*\*/g, '$1')
+  const ra = []
+  let trongY = false
+  for (const d of bangGon(sach, SANG, MO).split('\n')) {
+    const y = /^[-*]\s+(.*)/.exec(d), con = /^\s+[-*]\s+(.*)/.exec(d), h = /^#{1,6}\s+(.*)/.exec(d)
+    if (y || h) { ra.push('', ...(h ? [SANG(h[1])] : tachY(y[1]))); trongY = !!y } else if (con) ra.push(MO(con[1]))
+    else { if (trongY && d.trim() && !/^\s/.test(d)) { ra.push(''); trongY = false } ra.push(d) }
+  }
+  return chiaTin(ra.join('\n').replace(/\n{3,}/g, '\n\n').trim(), TRAN_THE).map((p) => `\`\`\`ansi\n${p}\n\`\`\``)
 }
 /** Tách dòng "Mã máy:" và "Nguồn:" khỏi phần trong khung (anh Dũng 22/12/2026): khung chỉ còn nội dung. Chỉ đổi cách hiện — bài lưu
  *  kho giữ đủ hai dòng (doc_tai_lieu và bot khách tìm máy theo dòng "Mã máy"). */
@@ -119,13 +158,13 @@ const mo = (s) => s.split('\n').map((d) => (!d.trim() || d.startsWith('⚠️') 
 export function theNhap(n, trang = { loai: 'cho' }) {
   const { than, may, nguon } = tachThe(n.noi_dung_md), [p0] = khungNd(than)
   // Mã máy đã có ở tiêu đề → không lặp; tiêu đề thiếu mã thì ghi ở dòng mã nháp để người duyệt thấy bài gắn vào máy nào.
-  // Mã nháp nằm ở dòng mờ dưới tiêu đề: ô author của embed luôn in sáng đậm (anh Dũng 22/12/2026).
   const ma1 = /[A-Z0-9-]*\d[A-Z0-9-]*/i.exec(may)?.[0], thieuMa = ma1 && !n.tieu_de.toUpperCase().includes(ma1.toUpperCase())
   const nguonThe = [nguon.slice(0, 400), n.lien_ket].filter(Boolean).join('\n')
   const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
     bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}`, loi: `⚠️ Chưa ghi được: ${trang.ai}` }[trang.loai]
   return {
-    title: n.tieu_de.slice(0, 256), description: `-# 📝 ${n.ma} · ${n.ghi_de ? 'sửa bài đã có' : 'bài mới'}${thieuMa ? ` · máy ${may.slice(0, 80)}` : ''}\n${p0}`,
+    author: { name: `📝 ${n.ma} · ${n.ghi_de ? 'sửa bài đã có' : 'bài mới'}${thieuMa ? ` · máy ${may.slice(0, 80)}` : ''}` }, // sáng, trên cùng: dễ rà soát
+    title: n.tieu_de.slice(0, 256), description: p0,
     color: MAU[trang.loai] ?? MAU.bo,
     fields: [
       { name: 'Ai được biết', value: mo(n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)') },
