@@ -1,5 +1,5 @@
 {
-  "_help": "Kênh hỏi đáp / nạp kiến thức sản phẩm (anh Dũng giao 21/12/2026). kenh_nap: phiên kênh có lệnh nap_nhap + nap_duyet (cổng duyệt; ghi Masterdata qua role bap_nap) + tải tệp đính kèm. kenh_hoi: phiên kênh chỉ đọc, chép kenh/quy-dinh/hoi-san-pham.md. nguoi_nap: tác giả tin được nạp (đăng nháp) = nguồn kiến thức chuẩn (chị Trang, chị Hiền, anh Như) + anh Dũng. nguoi_duyet: người reply 'duyệt' vào nháp để ghi vào kho — 3 nguồn chuẩn (anh Dũng chốt 21/12/2026) + anh Dũng (thêm 21/12/2026 để thử duyệt/bỏ). allowFrom ở ~/.claude/channels/discord-kenh-<id>/access.json phải gồm cả nguoi_nap và nguoi_duyet. kenh_training: #training-sales-và-cskh, chỉ ĐỌC qua lệnh doc_training (người nạp nhờ 'đề xuất từ training'); Bắp không được bật ở kênh đó. nguon_training: chỉ lời những người này mới thành nháp (anh Dũng chốt 04/12 + 21/12/2026).",
+  "_help": "Kênh hỏi đáp / nạp kiến thức sản phẩm (anh Dũng giao 21/12/2026). kenh_nap: phiên kênh có lệnh nap_nhap + nap_duyet (cổng duyệt; ghi Masterdata qua role bap_nap) + tải tệp đính kèm. kenh_hoi: phiên kênh chỉ đọc, chép kenh/quy-dinh/hoi-san-pham.md. nguoi_nap: tác giả tin được nạp (đăng nháp) = nguồn kiến thức chuẩn (chị Trang, chị Hiền, anh Như) + anh Dũng. nguoi_duyet: người reply 'duyệt' vào nháp để ghi vào kho — 3 nguồn chuẩn (anh Dũng chốt 21/12/2026) + anh Dũng (thêm 21/12/2026 để thử duyệt/bỏ). allowFrom ở ~/.claude/channels/discord-kenh-<id>/access.json phải gồm cả nguoi_nap và nguoi_duyet. kenh_training: #training-sales-và-cskh, chỉ ĐỌC qua lệnh doc_training (người nạp nhờ 'đề xuất từ training'); Bắp không được bật ở kênh đó. nguon_training: chỉ lời những người này mới thành nháp (anh Dũng chốt 04/12 + 21/12/2026). nguoi_quan_ly_kenh: người được thêm/bớt kênh bằng cách gửi id vào kênh nạp (lệnh quan_ly_kenh; danh sách thêm ở ~/Bots/bap-kenh/kenh-them.json). kenh_cam: kênh không bao giờ thêm được (chấm công, thu tiền khách, công nợ, 2 kênh bot NP), ngoài các kênh chi phí.",
   "guild": "1484009253831315456",
   "kenh_hoi": [
     "1584435014551081010"
@@ -24,5 +24,15 @@
     "1479777814046834750": "Chị Trang",
     "1481522492966305882": "Chị Hiền",
     "1479862507488149617": "Anh Như (Donald)"
-  }
+  },
+  "nguoi_quan_ly_kenh": [
+    "1199368921485164674"
+  ],
+  "kenh_cam": [
+    "1484054475051237536",
+    "1484056858489655326",
+    "1506957895772803142",
+    "1511655994252460113",
+    "1555865072205824091"
+  ]
 }

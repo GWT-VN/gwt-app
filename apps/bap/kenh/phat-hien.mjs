@@ -58,7 +58,10 @@ const docJson = (f) => JSON.parse(readFileSync(f, 'utf8'))
 // bo-qua.txt phủ). Đọc access.json chung lỗi → ném lỗi, cả lượt không làm gì (thà không mở còn hơn mở trùng kênh phiên chung).
 function boQuaHet(io, boQua) {
   const chiPhi = Object.keys(docJson(join(io.repo, 'admin', 'bo-may', 'xet-duyet-chi-phi', 'channels.json'))).filter((k) => /^\d+$/.test(k))
-  return new Set([...boQua, ...Object.keys(docJson(join(io.chung, 'access.json')).groups ?? {}), ...chiPhi])
+  // Kênh hỏi đáp anh Dũng thêm từ kênh nạp (quan_ly_kenh, kenh-them.json) được mở dù nằm trong bo-qua.txt; KHÔNG vượt được
+  // kênh phiên chung và kênh chi phí.
+  const them = existsSync(join(io.goc, 'kenh-them.json')) ? Object.keys(docJson(join(io.goc, 'kenh-them.json')).hoi ?? {}) : []
+  return new Set([...[...boQua].filter((id) => !them.includes(id)), ...Object.keys(docJson(join(io.chung, 'access.json')).groups ?? {}), ...chiPhi])
 }
 // Map id → đã gỡ (có .da-go). Chỉ thư mục tên số; .tao-<id> dở dang bị bỏ qua.
 function dsThuMuc(io) {
@@ -139,11 +142,11 @@ export async function chay(io, { dry = false } = {}) {
   const boQua = docBoQua(io)
   if (!boQua) return lam('chua-chup', null, () => {}) // chưa chụp → không mở phiên cho hơn chục kênh cũ (kể cả kênh chi phí)
   const boHan = boQuaHet(io, boQua)
-  try { await quet(io, boHan, lam) } catch (e) { io.log({ ts: new Date().toISOString(), viec: 'loi-api', loi: String(e?.message ?? e).slice(0, 200) }) }
+  try { await quet(io, boHan, lam, boQua) } catch (e) { io.log({ ts: new Date().toISOString(), viec: 'loi-api', loi: String(e?.message ?? e).slice(0, 200) }) }
   giuSong(io, boHan, lam)
 }
 
-async function quet(io, boHan, lam) {
+async function quet(io, boHan, lam, boQua) {
   const ds = await lietKe(io), thuMuc = dsThuMuc(io)
   const song = new Set([...thuMuc].filter(([id, daGo]) => !daGo && !boHan.has(id)).map(([id]) => id))
   const xet = async (k) => {
@@ -173,7 +176,7 @@ async function quet(io, boHan, lam) {
     if (boHan.has(k.id) || thuMuc.has(k.id) || await xet(k) !== 'co') continue
     if (song.size >= TRAN_KENH) {
       await lam('vuot-tran', k.id, async () => {
-        appendFileSync(join(io.goc, 'bo-qua.txt'), `${k.id}  # vượt trần ${ngayVN()}, xoá dòng này để mở\n`)
+        if (!boQua.has(k.id)) appendFileSync(join(io.goc, 'bo-qua.txt'), `${k.id}  # vượt trần ${ngayVN()}, xoá dòng này để mở\n`)
         await bao(io, `⚠️ Bắp vừa được thêm vào <#${k.id}> nhưng đã đủ ${TRAN_KENH} phiên riêng → chưa mở. Mở: xoá dòng của kênh trong ~/Bots/bap-kenh/bo-qua.txt trên Mac mini.`)
       })
       continue
@@ -189,7 +192,9 @@ async function quet(io, boHan, lam) {
 // Chạy cả khi API Discord lỗi: phiên đã mở mà tmux chết (máy khởi động lại, claude văng) thì mở lại. `=` = khớp đúng tên.
 function giuSong(io, boHan, lam) {
   for (const [id, daGo] of dsThuMuc(io)) {
-    const co = io.tmux(['has-session', '-t', `=${tenTmux(id)}`]) === 0
+    let co = io.tmux(['has-session', '-t', `=${tenTmux(id)}`]) === 0
+    const moLai = join(io.goc, id, '.mo-lai') // quan_ly_kenh đổi vai kênh → khởi động lại để nạp quy định mới
+    if (existsSync(moLai)) lam('mo-lai-phien', id, () => { rmSync(moLai, { force: true }); if (co) io.tmux(['kill-session', '-t', `=${tenTmux(id)}`]); co = false })
     if (daGo || boHan.has(id)) { if (co) lam('tat', id, () => io.tmux(['kill-session', '-t', `=${tenTmux(id)}`])) }
     else if (!co) lam('giu-song', id, () => io.tmux(['new-session', '-d', '-s', tenTmux(id), '-c', join(io.goc, id),
       `/bin/zsh '${join(io.repo, 'kenh', 'start-kenh.sh')}' ${id}`]))
