@@ -93,8 +93,22 @@ const TRAN_THE = 3900 // mô tả embed tối đa 4096
  *  nên bỏ dấu **, #, hàng rào ```; chỉ đổi cách hiện, bài lưu kho giữ nguyên. */
 export function khungNd(md) {
   const s = bangGon(String(md).replace(/^\s*```.*$\n?/gm, '').replace(/```/g, "'''"))
-    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^(\s*)[-*]\s+/gm, '$1• ').trim()
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^([ \t]*)[-*]\s+/gm, '$1• ')
+    // Dòng trống quanh mỗi ý chính: dòng dài tự xuống hàng sát lề nên các ý dính vào nhau (anh Dũng 22/12/2026). Ý con giữ sát ý mẹ.
+    .replace(/\n+(?=• )/g, '\n\n').replace(/^(• .*(?:\n[ \t]+\S.*)*)\n(?=\S)/gm, '$1\n\n').trim()
   return chiaTin(s, TRAN_THE).map((p) => `\`\`\`\n${p}\n\`\`\``)
+}
+/** Tách dòng "Mã máy:" và "Nguồn:" khỏi phần trong khung (anh Dũng 22/12/2026): khung chỉ còn nội dung. Chỉ đổi cách hiện — bài lưu
+ *  kho giữ đủ hai dòng (doc_tai_lieu và bot khách tìm máy theo dòng "Mã máy"). */
+export function tachThe(md) {
+  const ra = { may: '', nguon: [] }
+  const than = String(md).split('\n').filter((d) => {
+    const m = /^[\s>*_-]*(Mã máy|Nguồn)[\s*_]*:[\s*_]*(.*?)[\s*_]*$/i.exec(d)
+    if (!m) return true
+    if (/^m/i.test(m[1])) ra.may = m[2]; else if (m[2]) ra.nguon.push(m[2])
+    return false
+  }).join('\n').trim()
+  return { than: than || String(md), may: ra.may, nguon: ra.nguon.join('; ') }
 }
 // ➕ 🟰 hiện xám đậm trên nền tối Discord → chấm màu sáng (đổi cả khi Bắp quen tay viết dấu cũ).
 const iconSang = (s) => s.replace(/➕/g, '🟢').replace(/🟰/g, '🔵')
@@ -103,17 +117,20 @@ const MAU = { cho: 0xf1c40f, duyet: 0x2ecc71, bo: 0x95a5a6 }
 const mo = (s) => s.split('\n').map((d) => (!d.trim() || d.startsWith('⚠️') ? d : `-# ${d.replace(/^[-*] /, '')}`)).join('\n')
 /** Thẻ nháp: tiêu đề · nội dung sẽ ghi · "So với kho" · chân thẻ trạng thái. trang: { loai: cho|duyet|bo|thay, ai?, moi? } */
 export function theNhap(n, trang = { loai: 'cho' }) {
-  const [p0] = khungNd(n.noi_dung_md)
+  const { than, may, nguon } = tachThe(n.noi_dung_md), [p0] = khungNd(than)
+  // Mã máy đã có ở tiêu đề → không lặp; tiêu đề thiếu mã thì ghi ở dòng mã nháp để người duyệt thấy bài gắn vào máy nào.
+  // Mã nháp nằm ở dòng mờ dưới tiêu đề: ô author của embed luôn in sáng đậm (anh Dũng 22/12/2026).
+  const ma1 = /[A-Z0-9-]*\d[A-Z0-9-]*/i.exec(may)?.[0], thieuMa = ma1 && !n.tieu_de.toUpperCase().includes(ma1.toUpperCase())
+  const nguonThe = [nguon.slice(0, 400), n.lien_ket].filter(Boolean).join('\n')
   const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
     bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}`, loi: `⚠️ Chưa ghi được: ${trang.ai}` }[trang.loai]
   return {
-    author: { name: `📝 ${n.ma}${n.ghi_de ? ' · sửa bài đã có' : ' · bài mới'}` },
-    title: n.tieu_de.slice(0, 256), description: p0,
+    title: n.tieu_de.slice(0, 256), description: `-# 📝 ${n.ma} · ${n.ghi_de ? 'sửa bài đã có' : 'bài mới'}${thieuMa ? ` · máy ${may.slice(0, 80)}` : ''}\n${p0}`,
     color: MAU[trang.loai] ?? MAU.bo,
     fields: [
       { name: 'Ai được biết', value: mo(n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)') },
       ...(n.so_voi_kho ? [{ name: 'So với kho', value: mo(iconSang(n.so_voi_kho)).slice(0, 1000) }] : []),
-      ...(n.lien_ket ? [{ name: 'Tin gốc', value: mo(n.lien_ket) }] : []),
+      ...(nguonThe ? [{ name: 'Nguồn', value: mo(nguonThe) }] : []),
     ],
     footer: { text: `${tt} · nạp bởi ${n.nguoi}` },
   }
@@ -208,7 +225,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const lk = (id) => `https://discord.com/channels/${cauHinh.guild}/${goc.kenh_goc ?? kenhId}/${id}`
       const lien_ket = goc.tin_hoi ? `[Câu hỏi](${lk(goc.tin_hoi)}) · [Trả lời](${lk(goc.tin_goc)})` : `[Tin gốc](${lk(goc.tin_goc)})`
       const n = { ma, ...goc, lien_ket, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, so_voi_kho: a.so_voi_kho ?? null, the: true, tao: now() }
-      const [, ...con] = khungNd(nd)
+      const [, ...con] = khungNd(tachThe(nd).than)
       const tinNhap = [await dang(theNhap(n))]
       for (const p of con) tinNhap.push(await dang({ description: p, color: MAU.cho }, tinNhap[0]))
       mkdirSync(thuMuc, { recursive: true })
@@ -241,15 +258,24 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   const quetCamXuc = async () => {
     let tep = []
     try { tep = readdirSync(thuMuc).filter((f) => f.endsWith('.json')) } catch { return }
-    for (const f of tep) {
-      const n = docNhap(f.slice(0, -5))
-      if (!n || n.loi_emoji) continue
-      const tin = [].concat(n.tin_nhap)[0]
+    const cho = tep.map((f) => docNhap(f.slice(0, -5))).filter((n) => n && !n.loi_emoji)
+    if (!cho.length) return
+    // Đọc theo TRANG tin, không GET từng thẻ: 16 thẻ chờ → 11 lần 429, emoji bị bỏ sót (đo 22/12/2026).
+    const theoId = new Map(), cuNhat = cho.map((n) => BigInt([].concat(n.tin_nhap)[0])).reduce((a, b) => (a < b ? a : b))
+    let truoc = ''
+    for (let i = 0; i < 5; i++) { // ponytail: ≤ 500 tin gần nhất; nháp cũ hơn thì duyệt bằng reply chữ
+      const r = await api('GET', `/channels/${kenhId}/messages?limit=100${truoc ? `&before=${truoc}` : ''}`).catch(() => null)
+      if (r?.status !== 200 || !r.json.length) break
+      for (const m of r.json) theoId.set(String(m.id), m)
+      truoc = r.json.at(-1).id
+      if (r.json.length < 100 || BigInt(truoc) <= cuNhat) break
+    }
+    for (const n of cho) {
+      const tin = [].concat(n.tin_nhap)[0], m = theoId.get(String(tin))
+      if (!m) continue
       try {
-        const r = await api('GET', `/channels/${kenhId}/messages/${tin}`)
-        if (r.status !== 200) continue
         for (const [emoji, lam] of [['❌', boNhap], ['✅', ghiNhap]]) {
-          if (!(r.json.reactions ?? []).some((x) => x.emoji?.name === emoji && x.count > 0)) continue
+          if (!(m.reactions ?? []).some((x) => x.emoji?.name === emoji && x.count > 0)) continue
           const u = await api('GET', `/channels/${kenhId}/messages/${tin}/reactions/${encodeURIComponent(emoji)}?limit=100`)
           const ai = (u.status === 200 ? u.json : []).map((x) => cauHinh.duyet[String(x.id)]).find(Boolean)
           if (!ai) continue
