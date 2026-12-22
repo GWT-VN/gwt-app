@@ -3,7 +3,6 @@
     "deny": [
       "WebFetch",
       "mcp__plugin_discord_discord__edit_message",
-      "mcp__plugin_discord_discord__download_attachment",
       "mcp__plugin_pdf-viewer_pdf",
       "Bash",
       "PowerShell",

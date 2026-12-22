@@ -32,9 +32,26 @@ test('chặn đọc chỗ chứa bí mật trên Mac', () => {
     assert.ok(deny.includes(d), `thiếu deny ${d}`)
 })
 
+test('Xem ảnh: mọi phiên Bắp tải được tệp, đọc đúng inbox của mình; bí mật trong ~/.claude vẫn deny', () => {
+  const D = 'mcp__plugin_discord_discord__download_attachment'
+  for (const f of ['bot-settings.json', 'kenh/bot-settings.json']) {
+    const { allow, deny } = JSON.parse(doc(f)).permissions
+    assert.ok(allow.includes(D) && !deny.includes(D), f)
+    for (const t of ['Read', 'Grep']) {
+      assert.ok(!deny.includes(`${t}(//Users/*/.claude/**)`), `${f}: deny nguyên cụm ~/.claude che luôn ảnh inbox`)
+      for (const p of ['//**/.env*', '//Users/*/.claude/*.json*', '//Users/*/.claude/.credentials*', '//Users/*/.claude/channels/*/*.json*', '//Users/*/.claude/projects/**'])
+        assert.ok(deny.includes(`${t}(${p})`), `${f}: thiếu deny ${t} ${p}`)
+    }
+  }
+  assert.ok(!JSON.parse(doc('.claude/settings.json')).permissions.deny.includes(D), 'Bắp chung chạy trong repo: deny ở đây cũng chặn')
+  assert.match(doc('mac/start-bot.sh'), /INBOX="\$HOME\/\.claude\/channels\/discord\/inbox"/)
+  assert.match(doc('kenh/start-nhom.sh'), /--add-dir "\$DISCORD_STATE_DIR\/inbox"/)
+  for (const f of ['CLAUDE.md', 'kenh/huong-dan.md', 'kenh/huong-dan-nhom.md']) assert.match(doc(f), /download_attachment\(chat_id, message_id\)/, f)
+})
+
 // Chuyển hẳn sang Masterdata (2026-10-06): tri thức chỉ qua 3 lệnh bap_doc; bản sao file ERP không còn là nguồn của Bắp.
 test('Tri thức chỉ từ Masterdata: không còn --add-dir bản sao ERP, không còn lịch com.gwt.bap.erp, CLAUDE.md không trỏ thư mục file', () => {
-  assert.doesNotMatch(doc('mac/start-bot.sh'), /--add-dir|gwt-discord-bot-erp/)
+  assert.doesNotMatch(doc('mac/start-bot.sh').replace('--add-dir "$INBOX"', ''), /--add-dir|gwt-discord-bot-erp/)
   assert.doesNotMatch(doc('mac/cai-launchd.sh'), /viet com\.gwt\.bap\.erp\b/)
   const c = doc('CLAUDE.md')
   assert.doesNotMatch(c, /gwt-discord-bot-erp|dự phòng/)
@@ -200,7 +217,7 @@ test('Kênh riêng: allow lệnh chung, DON_TANG và kho serial, deny ⊇ deny c
   const KENH = ['doc_lich_su_kenh', 'luu_tasklist', 'ghi_nho', 'tim_tri_thuc', 'doc_tai_lieu', 'so_lieu_may', 'xem_so_don_tang', 'xem_tin_don_tang', 'ghi_don_tang', 'doanh_so',
     'kho_tra_serial', 'kho_ton', 'kho_may_can_xu_ly', 'kho_doi_chieu_so', 'kho_tim_ma', 'kho_dia_diem', 'kho_kiem_ke_doi_chieu', 'kho_nhat_ky',
     'kho_kiem_ke_nhap', 'kho_kiem_ke_tu_sheet', 'kho_phan_tich', 'kho_de_xuat', 'kho_xac_nhan', 'kho_dong_bo']
-  assert.deepEqual([...kenhSt.permissions.allow].sort(), ['WebSearch', ...['reply', 'fetch_messages', 'react'].map((t) => `mcp__plugin_discord_discord__${t}`),
+  assert.deepEqual([...kenhSt.permissions.allow].sort(), ['WebSearch', ...['reply', 'fetch_messages', 'react', 'download_attachment'].map((t) => `mcp__plugin_discord_discord__${t}`),
     ...KENH.map((t) => `mcp__kenh__${t}`)].sort())
   for (const d of settings.permissions.deny) assert.ok(kenhSt.permissions.deny.includes(d), `thiếu deny ${d}`)
   assert.equal(kenhSt.permissions.defaultMode, 'dontAsk')
@@ -224,10 +241,10 @@ test('Kênh riêng: start-kenh.sh — state discord-kenh-<id>, BAP_REPO, dontAsk
   assert.match(sh, /DISCORD_STATE_DIR="\$HOME\/\.claude\/channels\/discord-kenh-\$ID"/)
   assert.match(sh, /BAP_REPO="\$REPO"/); assert.match(sh, /unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE/)
   assert.match(sh, /--permission-mode dontAsk/); assert.match(sh, /--tools "WebSearch,Read"/)
-  // Mặc định bot-settings.json; chỉ kênh nạp (kenh/nap.json) dùng bản sinh từ nó (bỏ deny tải tệp, thêm nap_nhap + nap_duyet).
+  // Mặc định bot-settings.json; chỉ kênh nạp (kenh/nap.json) dùng bản sinh từ nó (thêm nap_nhap + nap_duyet + doc_training).
   assert.match(sh, /SETTINGS="\$REPO\/kenh\/bot-settings\.json"/); assert.match(sh, /--settings "\$SETTINGS"/); assert.match(sh, /shopee\/mcp-kenh\.mjs/)
-  // --add-dir DUY NHẤT: inbox tệp tải về của kênh nạp (trong nhánh VAI == nap) — kênh khác Read chỉ trong thư mục kênh.
-  assert.doesNotMatch(sh.replace('THEM+=(--add-dir "$DISCORD_STATE_DIR/inbox")', ''), /shopee\/mcp\.mjs|--strict-mcp-config|--add-dir/)
+  // --add-dir DUY NHẤT: inbox ảnh tải về của đúng kênh này.
+  assert.doesNotMatch(sh.replace('THEM=(--add-dir "$DISCORD_STATE_DIR/inbox")', ''), /shopee\/mcp\.mjs|--strict-mcp-config|--add-dir/)
   const vong = sh.indexOf('while true'), va = sh.indexOf('mac/va-plugin.mjs'), cl = sh.indexOf('claude --channels')
   assert.ok(vong > 0 && vong < va && va < cl, 'vá plugin trong vòng lặp, trước claude')
   assert.ok(sh.indexOf('huong-dan.md', vong) < cl, 'chép huong-dan.md trước claude')
@@ -242,7 +259,7 @@ test('Kênh riêng: launchd com.gwt.bap.kenh mỗi 120 giây, có trong cả hai
   assert.equal(vong.length, 2)
   for (const v of vong) assert.match(v, /\bcom\.gwt\.bap\.kenh\b/)
   const dk = doc('mac/chay-dinh-ky.sh')
-  assert.match(dk, /kenh\)\s+node kenh\/phat-hien\.mjs; exec \/bin\/zsh mac\/chay-dinh-ky\.sh nhomcv/)
+  assert.match(dk, /kenh\)[\s\S]*?-mtime \+7 -delete 2>\/dev\/null\s+node kenh\/phat-hien\.mjs; exec \/bin\/zsh mac\/chay-dinh-ky\.sh nhomcv/)
   // Phiên nhóm công việc: tmux tên đúng (=), KHÔNG bắt đầu bằng "bap" (watchdog/stop-bot khớp tiền tố).
   assert.match(dk, /has-session -t '=nhomcv' 2/); assert.match(dk, /has-session -t '=nhomcv-bao' 2/)
   assert.match(dk, /kenh\/nhom-cv\.mjs bao --lich/)

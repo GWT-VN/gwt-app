@@ -31,7 +31,10 @@ case "$1" in
   troly)     tmux has-session -t troly 2>/dev/null || exec tmux new-session -d -s troly -c "$DIR" \
                ". mac/env.sh; while true; do node tro-ly/worker.mjs >> logs/com.gwt.troly.log 2>&1; sleep 5; done" ;;
   pancake)   exec /bin/zsh mac/pancake-doc-bao.sh ;;
-  kenh)      node kenh/phat-hien.mjs; exec /bin/zsh mac/chay-dinh-ky.sh nhomcv ;;
+  kenh)      # Dọn ảnh Bắp tải về quá 7 ngày (chỉ inbox của Bắp; bot admin / np tự lo).
+             find "$HOME/.claude/channels" -type f \( -path '*/channels/discord/inbox/*' -o -path '*/discord-kenh-*/inbox/*' \
+               -o -path '*/discord-nhom-cv/inbox/*' \) -mtime +7 -delete 2>/dev/null
+             node kenh/phat-hien.mjs; exec /bin/zsh mac/chay-dinh-ky.sh nhomcv ;;
   nhomcv)    if node kenh/nhom-cv.mjs nghe-bat; then
                tmux has-session -t '=nhomcv' 2>/dev/null || tmux new-session -d -s nhomcv -c "$DIR" "/bin/zsh '$DIR/kenh/start-nhom.sh'"
              else tmux kill-session -t '=nhomcv' 2>/dev/null; fi

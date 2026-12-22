@@ -7,7 +7,7 @@ source "$REPO/mac/env.sh"
 unset DISCORD_BOT_TOKEN DISCORD_ACCESS_MODE
 export DISCORD_STATE_DIR="$HOME/.claude/channels/discord-nhom-cv" BAP_REPO="$REPO"
 KD="$HOME/Bots/bap-kenh/nhom-cv"
-mkdir -p "$REPO/logs"
+mkdir -p "$REPO/logs" "$DISCORD_STATE_DIR/inbox"
 cho=15
 while true; do
   # Dựng lại state + thư mục mỗi lần (đổi nhom-cv.json là lần chạy sau có hiệu lực); không xoá nhớ/tasklist cũ.
@@ -20,7 +20,7 @@ while true; do
   bd=$SECONDS
   claude --channels plugin:discord@claude-plugins-official --model claude-sonnet-5-6 \
     --tools "WebSearch,Read" \
-    --settings "$REPO/kenh/bot-settings.json" \
+    --settings "$REPO/kenh/bot-settings.json" --add-dir "$DISCORD_STATE_DIR/inbox" \
     --mcp-config "$DISCORD_STATE_DIR/mcp.json" \
     --permission-mode dontAsk
   ma=$?
