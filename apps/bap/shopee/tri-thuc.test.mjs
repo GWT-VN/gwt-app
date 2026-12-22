@@ -118,3 +118,18 @@ test('mặc định (Bắp trên Discord): vẫn tìm và đọc được bài w
   assert.match((await t.docTaiLieu({ ma: 'wiki/kien-thuc-nen/clo-du' })).content[0].text, /0,3 mg\/l/)
   assert.match((await t.timTriThuc({ tu_khoa: 'clo du' })).content[0].text, /wiki\/kien-thuc-nen\/clo-du/)
 })
+
+// 22/12/2026: bài CTS20 đã duyệt vào kho nhưng Bắp đọc theo mã máy vẫn báo "chưa có dữ liệu" tốc độ ra vòi.
+test('doc_tai_lieu theo mã máy: kèm bài nạp của đúng máy đó, tên ngắn khớp mã đầy đủ', async () => {
+  const nap = (slug, may, md) => ({ slug, title: slug, hang: null, thay_boi: null, content_md: `> Nạp bởi A · duyệt bởi B\n\nMã máy: ${may}\n\n${md}` })
+  const bai = [nap('nap/voi', 'CTS20', 'ra vòi 1,5'), nap('nap/hai-may', '**CTD50 (CTD50NG)**, CTS20NG', 'hai máy'), nap('nap/khac', 'CTS10', 'máy khác'),
+    nap('nap/chung', 'tất cả', 'chung'), { ...nap('wiki/x', 'CTS20', 'bài wiki') }]
+  const truyVan = async (sql, ts = []) => /knowledge_docs/.test(sql) ? (/slug = \$1/.test(sql) ? bai.filter((b) => b.slug === ts[0]) : bai)
+    : /product_code_alias/.test(sql) ? [{ alias_norm: 'CTS20', internal_code: 'CTS20NG' }]
+    : [{ internal_code: 'CTS20NG', chatbot_doc_md: 'Tốc độ lọc: 0.26 L/phút' }]
+  for (const ma of ['CTS20', 'san-pham/CTS20NG']) {
+    const t = (await taoTriThuc({ truyVan }).docTaiLieu({ ma })).content[0].text
+    assert.match(t, /nap\/voi[\s\S]*ra vòi 1,5[\s\S]*hai máy[\s\S]*san-pham\/CTS20NG[\s\S]*0\.26/)
+    assert.doesNotMatch(t, /máy khác|chung|bài wiki/)
+  }
+})
