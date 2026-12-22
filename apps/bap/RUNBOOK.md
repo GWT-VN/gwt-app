@@ -39,7 +39,7 @@ marketing đăng nhập riêng, không liên quan. Các file `.ps1` là bản Wi
 - Token Bắp đã RESET 2026-10-05 khi chuyển sang Mac mini: bản Windows cũ không đăng nhập được nữa (khỏi lo trả lời đôi). PC chạy lại thì vẫn nên tắt 3 task Windows + hook SessionStart `autostart.ps1` cho sạch.
 - Gọi bot: @Bắp, Reply vào tin của bot, hoặc tin BẮT ĐẦU bằng "Bắp"/"bap" (`mentionPatterns` trong `access.json`; plugin dựng regex cờ `i` KHÔNG có `u` nên không dùng `\p{L}`; thử bằng mô phỏng trước khi sửa).
 - Quyền + hook nằm ở `bot-settings.json` (nạp bằng `--settings`), không trông vào `.claude/settings.json`.
-- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin, tải tệp; lỗi gì cũng chặn. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs mac/va-plugin.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
+- Hook `hooks/chan-discord.mjs` chặn đính kèm file, mention, giả khuôn câu trả lời ERP, sửa tin; lỗi gì cũng chặn. Tải ảnh/tệp đính kèm được ở mọi phiên Bắp (22/12/2026): file về `~/.claude/channels/<state>/inbox`, mỗi phiên chỉ đọc inbox của mình (`--add-dir`), launchd `com.gwt.bap.kenh` xoá file quá 7 ngày. Sửa hook hay cấu hình thì chạy `node --test hooks/chan-discord.test.mjs mac/cau-hinh.test.mjs mac/va-plugin.test.mjs` (phải xanh hết; `node --test hooks/` trơn KHÔNG chạy được trên Node ≥ 22).
 
 ## Thêm / bớt kênh hoặc người
 
