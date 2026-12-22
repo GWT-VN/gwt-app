@@ -89,7 +89,7 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   // Thẻ (anh Dũng 21/12): MỘT tin embed = tiêu đề + nội dung sẽ ghi + so với kho + chân thẻ trạng thái; không slug.
   assert.equal(dang.length, 1)
   const e = dang[0].embeds[0]
-  assert.match(e.description, /^-# 📝 KT-001 · bài mới\n```/); assert.equal(e.author, undefined)
+  assert.equal(e.author.name, '📝 KT-001 · bài mới')
   assert.equal(e.title, 'Lõi lọc CTS10')
   assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
   assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
@@ -314,12 +314,12 @@ test('emoji: ❌ của người duyệt → bỏ, không ghi; ghi lỗi → th�
 })
 
 test('thẻ: nội dung nằm trọn trong khung, bài dài mỗi phần một khung, không vỡ vì ``` trong bài; icon sáng', () => {
-  assert.deepEqual(khungNd('## Tốc độ\n- **Lọc**: 0,26\n```\nx\n```\na ``` b'), ["```\nTốc độ\n\n• Lọc: 0,26\n\nx\na ''' b\n```"])
+  assert.deepEqual(khungNd('## Tốc độ\n- **Lọc**: 0,26\n```\nx\n```\na ``` b'), ["```ansi\n\x1b[1mTốc độ\x1b[0m\n\n\x1b[1mLọc\x1b[0m\n\x1b[37m0,26\x1b[0m\n\nx\na ''' b\n```"])
   const dai = khungNd(Array.from({ length: 200 }, (_, i) => `- dòng ${i} ${'x'.repeat(40)}`).join('\n'))
   assert.ok(dai.length > 1)
-  for (const p of dai) { assert.ok(p.length <= 4096); assert.match(p, /^```\n[^`]+\n```$/) }
+  for (const p of dai) { assert.ok(p.length <= 4096); assert.match(p, /^```ansi\n[^`]+\n```$/) }
   const e = theNhap({ ma: 'N-1', tieu_de: 'CTS20: x', noi_dung_md: 'Mã máy: CTS20', nguoi: 'A', so_voi_kho: '➕ Thêm mới: a\n🟰 Đã có: b' })
-  assert.match(e.description, /\n```\nMã máy: CTS20\n```$/)
+  assert.equal(e.description, '```ansi\nMã máy: CTS20\n```')
   assert.equal(e.fields.find((f) => f.name === 'So với kho').value, '-# 🟢 Thêm mới: a\n-# 🔵 Đã có: b')
   assert.equal(theNhap({ ma: 'KT-1', tieu_de: 'x', noi_dung_md: 'x', nguoi: 'A', so_voi_kho: '⚠️ Khác kho: a' }).fields[1].value, '⚠️ Khác kho: a')
 })
@@ -395,20 +395,20 @@ test('Marketing Kit: tìm không dấu, đọc đúng tệp theo phần, chỉ 3
 
 test('khung nội dung: mỗi ý chính cách nhau một dòng trống, ý con sát ý mẹ, bảng không bị giãn', () => {
   assert.equal(khungNd('Mã máy: X\n- Ý một\n- Ý hai\n  - con a\n  - con b\n- Ý ba\nNguồn: y')[0],
-    '```\nMã máy: X\n\n• Ý một\n\n• Ý hai\n  • con a\n  • con b\n\n• Ý ba\n\nNguồn: y\n```')
-  assert.equal(khungNd('- Ý\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |')[0], '```\n• Ý\n\nA  B\n1  2\n3  4\n```')
+    '```ansi\nMã máy: X\n\nÝ một\n\nÝ hai\n\x1b[37mcon a\x1b[0m\n\x1b[37mcon b\x1b[0m\n\nÝ ba\n\nNguồn: y\n```')
+  assert.equal(khungNd('- Ý\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |')[0], '```ansi\nÝ\n\n\x1b[1mA\x1b[0m  \x1b[1mB\x1b[0m\n\x1b[1m1\x1b[0m  \x1b[37m2\x1b[0m\n\x1b[1m3\x1b[0m  \x1b[37m4\x1b[0m\n```')
 })
 
 test('thẻ: khung thuần nội dung — ẩn mã máy khi tiêu đề đã có, nguồn ra ngoài khung kèm link; bài lưu giữ đủ', () => {
   const md = '**Mã máy:** CTS20 (CTS20NG)\n- Ý một\n- Ý hai\n\nNguồn: ảnh bảng đo'
   const n = { ma: 'KT-001', tieu_de: 'CTS20: x', noi_dung_md: md, nguoi: 'A', lien_ket: '[Tin gốc](u)' }
   const e = theNhap(n)
-  assert.equal(e.description, '-# 📝 KT-001 · bài mới\n```\n• Ý một\n\n• Ý hai\n```')
+  assert.equal(e.description, '```ansi\nÝ một\n\nÝ hai\n```'); assert.equal(e.author.name, '📝 KT-001 · bài mới')
   assert.deepEqual(e.fields.map((f) => f.name), ['Ai được biết', 'Nguồn'])
   assert.equal(e.fields[1].value, '-# ảnh bảng đo\n-# [Tin gốc](u)')
   assert.equal(n.noi_dung_md, md)
-  assert.match(theNhap({ ...n, tieu_de: 'Tốc độ ra vòi' }).description, /^-# 📝 KT-001 · bài mới · máy CTS20 \(CTS20NG\)\n/)
-  assert.match(theNhap({ ...n, tieu_de: 'Chung', noi_dung_md: 'Mã máy: tất cả\n- Ý' }).description, /^-# 📝 KT-001 · bài mới\n/)
+  assert.match(theNhap({ ...n, tieu_de: 'Tốc độ ra vòi' }).author.name, /bài mới · máy CTS20 \(CTS20NG\)$/)
+  assert.match(theNhap({ ...n, tieu_de: 'Chung', noi_dung_md: 'Mã máy: tất cả\n- Ý' }).author.name, /bài mới$/)
 })
 
 test('quét emoji: 16 thẻ chờ chỉ tốn MỘT lần đọc danh sách tin, thẻ cuối vẫn được duyệt', async () => {
@@ -417,4 +417,15 @@ test('quét emoji: 16 thẻ chờ chỉ tốn MỘT lần đọc danh sách tin,
   for (let i = 0; i < 16; i++) await m.goi('nap_nhap', { tin_id: '123456', tieu_de: `CTS10: bài ${i}`, noi_dung_md: ND })
   await m.quet()
   assert.equal(m.doc.length, 1); assert.equal(m.nhap().length, 15); assert.equal(m.sql.length, 1)
+})
+
+test('khung: "Tiêu đề: nội dung" → tiêu đề đậm sáng, nội dung dịu dòng dưới; bảng rộng vẫn là bảng, ngắt chữ trong ô, ≤ 54 ký tự', () => {
+  const tran = (s) => s.replace(/\x1b\[[\d;]*m/g, '')
+  assert.equal(khungNd('- Vòi tự chảy: ống bí áp\n- Hỏi "có: không" rồi làm\n- Cần gửi:\n  - model')[0],
+    '```ansi\n\x1b[1mVòi tự chảy\x1b[0m\n\x1b[37mỐng bí áp\x1b[0m\n\nHỏi "có: không" rồi làm\n\n\x1b[1mCần gửi\x1b[0m\n\x1b[37mmodel\x1b[0m\n```')
+  const b = khungNd('| Mã | Nghĩa | Cách xử lý |\n|---|---|---|\n| C1 | Đang xả rửa lần đầu | Chạm nút lấy nước, chờ khoảng 16 phút |\n| C2 | Đang xả rửa sau khi reset lõi | Chạm nút nước thường, chờ 8 phút |')[0]
+  const d = tran(b).split('\n')
+  assert.ok(d.every((x) => x.length <= 54)); assert.match(d[1], /^Mã {2}Nghĩa +Cách xử lý$/)
+  const c1 = d.findIndex((x) => x.startsWith('C1')); assert.equal(d[c1 + 1].indexOf('khoảng'), d[c1].indexOf('Chạm'), 'dòng ngắt nằm đúng cột')
+  assert.ok(b.includes('\x1b[1mC1\x1b[0m') && b.includes('\x1b[1mMã\x1b[0m') && b.includes('\x1b[37mĐang'), 'mã và tên cột sáng, ô dịu')
 })
