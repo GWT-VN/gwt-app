@@ -62,7 +62,7 @@ export function chiaTin(s, tran = TRAN_TIN) {
   return phan
 }
 
-/** Hiển thị trên thẻ Discord (không đổi nội dung lưu kho): bảng markdown → khối chữ đều cột; bảng nhiều cột hơn dòng thì
+/** Hiển thị trên thẻ Discord (không đổi nội dung lưu kho): bảng markdown → chữ đều cột (nằm trong khung của khungNd); bảng nhiều cột hơn dòng thì
  *  xoay dọc cho vừa màn hình điện thoại. Discord không vẽ bảng markdown. */
 export function bangGon(md) {
   const ra = [], dong = String(md).split('\n')
@@ -74,16 +74,25 @@ export function bangGon(md) {
     const cot = Math.max(...o.map((r) => r.length))
     if (cot > o.length) o = Array.from({ length: cot }, (_, j) => o.map((r) => r[j] ?? ''))
     const rong = o[0].map((_, j) => Math.max(...o.map((r) => (r[j] ?? '').length)))
-    ra.push('```', ...o.map((r) => r.map((x, j) => (x ?? '').padEnd(rong[j])).join('  ').trimEnd()), '```')
+    ra.push(...o.map((r) => r.map((x, j) => (x ?? '').padEnd(rong[j])).join('  ').trimEnd()))
   }
   return ra.join('\n')
 }
 
 const TRAN_THE = 3900 // mô tả embed tối đa 4096
+/** Nội dung bài → các khung (khối chữ) cho thẻ, mỗi phần một khung (anh Dũng 22/12/2026). Trong khung Discord không vẽ markdown
+ *  nên bỏ dấu **, #, hàng rào ```; chỉ đổi cách hiện, bài lưu kho giữ nguyên. */
+export function khungNd(md) {
+  const s = bangGon(String(md).replace(/^\s*```.*$\n?/gm, '').replace(/```/g, "'''"))
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^(\s*)[-*]\s+/gm, '$1• ').trim()
+  return chiaTin(s, TRAN_THE).map((p) => `\`\`\`\n${p}\n\`\`\``)
+}
+// ➕ 🟰 hiện xám đậm trên nền tối Discord → chấm màu sáng (đổi cả khi Bắp quen tay viết dấu cũ).
+const iconSang = (s) => s.replace(/➕/g, '🟢').replace(/🟰/g, '🔵')
 const MAU = { cho: 0xf1c40f, duyet: 0x2ecc71, bo: 0x95a5a6 }
 /** Thẻ nháp: tiêu đề · nội dung sẽ ghi · "So với kho" · chân thẻ trạng thái. trang: { loai: cho|duyet|bo|thay, ai?, moi? } */
 export function theNhap(n, trang = { loai: 'cho' }) {
-  const [p0] = chiaTin(bangGon(n.noi_dung_md), TRAN_THE)
+  const [p0] = khungNd(n.noi_dung_md)
   const tt = { cho: '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho', duyet: `✅ Đã vào kho · duyệt bởi ${trang.ai}`,
     bo: `⛔ Đã bỏ · ${trang.ai}`, thay: `↪️ Đã thay bằng nháp ${trang.moi}`, loi: `⚠️ Chưa ghi được: ${trang.ai}` }[trang.loai]
   return {
@@ -92,7 +101,7 @@ export function theNhap(n, trang = { loai: 'cho' }) {
     color: MAU[trang.loai] ?? MAU.bo,
     fields: [
       { name: 'Ai được biết', value: n.loai === 'noi_bo' ? '🔒 Chỉ nội bộ (Bắp trả lời nhân viên)' : '👥 Cả khách (bot trả lời khách được dùng)' },
-      ...(n.so_voi_kho ? [{ name: 'So với kho', value: n.so_voi_kho.slice(0, 1000) }] : []),
+      ...(n.so_voi_kho ? [{ name: 'So với kho', value: iconSang(n.so_voi_kho).slice(0, 1000) }] : []),
       ...(n.lien_ket ? [{ name: 'Tin gốc', value: n.lien_ket }] : []),
     ],
     footer: { text: `${tt} · nạp bởi ${n.nguoi}` },
@@ -134,7 +143,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       + 'Bài mới: tin_id = id tin gốc chứa kiến thức (người nạp lấy từ tác giả tin, phải có quyền). Sửa bài đã có trong kho: thêm '
       + 'slug_cu (nap/…). Sửa nháp theo góp ý: thay_nhap = mã nháp cũ, tin_id = tin góp ý, noi_dung_md = bài ĐẦY ĐỦ đã sửa. '
       + 'Đề xuất từ kênh training: tin_id = tin người nạp nhờ đề xuất, tin_training = id câu trả lời của nguồn chuẩn (★ trong '
-      + 'doc_training); tin_hoi = id câu hỏi gốc nếu câu trả lời không reply thẳng vào nó (reply thẳng thì lệnh tự lấy). so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "➕ Thêm mới:" / "🟰 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
+      + 'doc_training); tin_hoi = id câu hỏi gốc nếu câu trả lời không reply thẳng vào nó (reply thẳng thì lệnh tự lấy). so_voi_kho: tối đa 4 dòng, mỗi dòng mở đầu "⚠️ Khác kho:" / "🟢 Thêm mới:" / "🔵 Đã có:" (xem quy định) — hiện trong thẻ nháp.',
     inputSchema: {
       tin_id: z.string().regex(ID),
       tieu_de: z.string().min(3).max(200),
@@ -177,7 +186,7 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
       const lk = (id) => `https://discord.com/channels/${cauHinh.guild}/${goc.kenh_goc ?? kenhId}/${id}`
       const lien_ket = goc.tin_hoi ? `[Câu hỏi](${lk(goc.tin_hoi)}) · [Trả lời](${lk(goc.tin_goc)})` : `[Tin gốc](${lk(goc.tin_goc)})`
       const n = { ma, ...goc, lien_ket, tieu_de: a.tieu_de, loai, slug, ghi_de: !!a.slug_cu, noi_dung_md: nd, so_voi_kho: a.so_voi_kho ?? null, the: true, tao: now() }
-      const [, ...con] = chiaTin(bangGon(nd), TRAN_THE)
+      const [, ...con] = khungNd(nd)
       const tinNhap = [await dang(theNhap(n))]
       for (const p of con) tinNhap.push(await dang({ description: p, color: MAU.cho }, tinNhap[0]))
       mkdirSync(thuMuc, { recursive: true })

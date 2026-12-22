@@ -28,9 +28,9 @@ không nói, không lặp ý.
 4. **So với kho** (bước 2) gói thành `so_voi_kho`: tối đa 4 dòng, mỗi dòng MỞ ĐẦU bằng đúng một nhãn, theo thứ tự này
    (nhãn nào không có thì bỏ dòng đó):
    - `⚠️ Khác kho: <slug> ghi "<số/chữ đang có>" → nháp ghi "<số/chữ mới>"` (lệch số liệu, người duyệt phải xem kỹ nhất)
-   - `➕ Thêm mới: <ý kho chưa có>`
-   - `🟰 Đã có: <ý trùng> (<slug>)`
-   - Không có bài liên quan → chỉ "➕ Thêm mới: kho chưa có bài về chủ đề này."
+   - `🟢 Thêm mới: <ý kho chưa có>`
+   - `🔵 Đã có: <ý trùng> (<slug>)`
+   - Không có bài liên quan → chỉ "🟢 Thêm mới: kho chưa có bài về chủ đề này."
    Chép đúng chữ/số trong kho ở trong ngoặc kép, không diễn giải ("kho không nói…", "dễ bị hiểu là…").
 5. **Đăng thẻ nháp**: `nap_nhap` với `tin_id` = id tin gốc + `so_voi_kho`. Lệnh tự đăng MỘT thẻ (nội dung sẽ ghi + so với kho +
    trạng thái "Chờ duyệt"). Xong là **dừng**: không nhắn thêm gì, không chép lại nội dung. Lệnh báo lỗi → nói "chưa đăng được

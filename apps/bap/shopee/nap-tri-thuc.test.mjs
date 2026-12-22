@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { taoServer } from './mcp-kenh.mjs'
-import { slugTu, chiaTin, bangGon } from './nap-tri-thuc.mjs'
+import { slugTu, chiaTin, bangGon, khungNd, theNhap } from './nap-tri-thuc.mjs'
 
 const KENH = '1600000000000000009', TRANG = '1479777814046834750', HIEN = '1481522492966305882', DUNG = '1199368921485164674'
 const LA = '999999999999999', TRAIN = '1484057657043189860', NHU = '1479862507488149617'
@@ -114,7 +114,7 @@ test('so_voi_kho hiện thành mục "So với kho" trong thẻ', async () => {
 
 test('bảng markdown → khối đều cột, nhiều cột hơn dòng thì xoay dọc; chữ thường giữ nguyên', () => {
   const ra = bangGon('Bảng:\n| Mức | 25 °C | 45 °C |\n|---|---|---|\n| Ra vòi | 1,5 | 0,8 |\nhết')
-  assert.equal(ra, 'Bảng:\n```\nMức    Ra vòi\n25 °C  1,5\n45 °C  0,8\n```\nhết')
+  assert.equal(ra, 'Bảng:\nMức    Ra vòi\n25 °C  1,5\n45 °C  0,8\nhết')
 })
 
 test('nháp dài chia nhiều tin (phần sau reply phần đầu); reply vào phần nào cũng duyệt được', async () => {
@@ -306,4 +306,14 @@ test('emoji: ❌ của người duyệt → bỏ, không ghi; ghi lỗi → th�
   await m2.quet(); await m2.quet()
   assert.equal(m2.sql.length, 1)
   assert.match(m2.sua.at(-1).embeds[0].footer.text, /^⚠️ Chưa ghi được: Bài .* đã có trong kho/)
+})
+
+test('thẻ: nội dung nằm trọn trong khung, bài dài mỗi phần một khung, không vỡ vì ``` trong bài; icon sáng', () => {
+  assert.deepEqual(khungNd('## Tốc độ\n- **Lọc**: 0,26\n```\nx\n```\na ``` b'), ["```\nTốc độ\n• Lọc: 0,26\nx\na ''' b\n```"])
+  const dai = khungNd(Array.from({ length: 200 }, (_, i) => `- dòng ${i} ${'x'.repeat(40)}`).join('\n'))
+  assert.ok(dai.length > 1)
+  for (const p of dai) { assert.ok(p.length <= 4096); assert.match(p, /^```\n[^`]+\n```$/) }
+  const e = theNhap({ ma: 'N-1', tieu_de: 'CTS20: x', noi_dung_md: 'Mã máy: CTS20', nguoi: 'A', so_voi_kho: '➕ Thêm mới: a\n🟰 Đã có: b' })
+  assert.equal(e.description, '```\nMã máy: CTS20\n```')
+  assert.equal(e.fields.find((f) => f.name === 'So với kho').value, '🟢 Thêm mới: a\n🔵 Đã có: b')
 })
