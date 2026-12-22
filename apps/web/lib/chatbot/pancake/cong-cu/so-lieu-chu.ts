@@ -150,3 +150,30 @@ export function khoiThongSo(doan: DoanThongSo[]): string {
   return ["THÔNG SỐ MASTERDATA (chính xác, ưu tiên hơn đoạn tài liệu):",
     ...[...dong.values()].map((d) => `- ${nhieuMa ? `${d.ma} · ` : ""}${d.muc}: ${d.noiDung.trim()}`)].join("\n");
 }
+
+/** Một bài kiến thức đã duyệt ở kênh nạp Discord của Bắp (chatbot.knowledge_docs, source = discord_nap). */
+export type BaiNap = { title: string; doc_type: string | null; content_md: string | null };
+
+const chuanMa = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/**
+ * Bài ghi "Mã máy: CTS20" khớp mã CTS20NG: mã đầy đủ = tên trong bài + tối đa 2 chữ đuôi (màu / phiên bản: NG, NB, NW, G).
+ * Chặt hơn `napCuaMay` của Bắp (chỉ xét tiền tố): WH15A không được dính WH15AECO — hai máy khác nhau, đây là câu trả lời khách.
+ */
+function laBaiCuaMay(md: string, ma: readonly string[]): boolean {
+  const dong = /^[^\p{L}\n]*Mã máy[^\p{L}\n:]*:(.*)$/imu.exec(md)?.[1] ?? "";
+  const ten = (dong.toUpperCase().replace(/[ -]+ECO\b/g, "ECO").match(/[A-Z0-9-]+/g) ?? []).map(chuanMa).filter((x) => x.length >= 4 && /\d/.test(x));
+  return ma.map(chuanMa).some((m) => ten.some((t) => m.startsWith(t) && /^[A-Z]{0,2}$/.test(m.slice(t.length))));
+}
+
+// Dòng mang tên nhân viên / link nội bộ: "> Nạp bởi … · duyệt bởi …", "Nguồn: …", mọi dòng có link Discord. "Nguồn điện:", "Nguồn nước:" giữ.
+const DONG_NOI_BO = /^[^\p{L}\n]*(?:Nạp bởi|Nguồn(?: tài liệu| tin| gốc)?[^\p{L}\n:]*:)|discord(?:app)?\.(?:com|gg)/iu;
+
+/** Bài đã duyệt của máy đang tra, đã bỏ bài nội bộ và dòng nội bộ. Chuỗi rỗng khi không có. */
+export function khoiBaiNap(bai: readonly BaiNap[], ma: readonly string[]): string {
+  const ds = bai.filter((b) => b.doc_type && b.doc_type !== "noi_bo").flatMap((b) => {
+    const md = (b.content_md ?? "").normalize("NFC");
+    if (!laBaiCuaMay(md, ma)) return [];
+    return [`### ${b.title}\n${md.split("\n").filter((d) => !DONG_NOI_BO.test(d)).join("\n").replace(/\n{3,}/g, "\n\n").trim()}`];
+  });
+  return ds.length ? ["BÀI ĐÃ DUYỆT về máy này (mới hơn, ưu tiên hơn thông số và đoạn tài liệu khi khác nhau; giá và khuyến mãi vẫn theo SỐ LIỆU MASTERDATA):", ...ds].join("\n") : "";
+}
