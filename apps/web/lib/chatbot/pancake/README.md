@@ -107,6 +107,16 @@ https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM, **không** lấy từ sheet C
 - View chỉ thấy tháng hiện tại: đã chép sẵn tháng 11 và tháng 12/2026. Sang tháng mới, hoặc artifact đổi giá, phải ghi lại
   `chatbot.promotions` (Data → `execute_sql`) — không thì bot báo giá niêm yết, không quà.
 
+## Bài đã duyệt từ kênh nạp Discord (Bắp)
+
+anh Dũng 2026-12-22: khách cũng được trả lời theo thông số mới nạp. `tra_may` kèm các bài `chatbot.knowledge_docs` có
+`source = 'discord_nap'`, chưa bị thay (`thay_boi` trống), dòng `Mã máy:` khớp máy đang tra (`khoiBaiNap` trong `cong-cu/so-lieu-chu.ts`).
+Duyệt xong là bot dùng ngay ở lượt sau, không cần deploy.
+
+- `doc_type = 'noi_bo'` không bao giờ đưa cho bot. Dòng `> Nạp bởi …`, `Nguồn: …` và dòng có link Discord bị bỏ trước khi đưa cho model.
+- Bài ghi `Mã máy: tất cả` chưa được đọc (chỉ bài của đúng máy).
+- Gỡ một bài khỏi bot: đổi `doc_type` thành `noi_bo` hoặc đặt `thay_boi`.
+
 ## Kiểm bằng SQL
 
 ```sql

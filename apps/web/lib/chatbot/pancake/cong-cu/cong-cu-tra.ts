@@ -10,7 +10,7 @@ import { MA_MAY, NGUNG_BAN, nhomBaoGia } from "./danh-muc.ts";
 import { tapGiaDayDu } from "../gia-the.ts";
 import { docSoLieuMay } from "./masterdata.ts";
 import { retrieveChunks, type RpcFn } from "./retrieve.ts";
-import { khoiSoLieu, khoiThongSo, traLoiGiaDanhMuc, type DoanThongSo } from "./so-lieu-chu.ts";
+import { khoiBaiNap, khoiSoLieu, khoiThongSo, traLoiGiaDanhMuc, type BaiNap, type DoanThongSo } from "./so-lieu-chu.ts";
 import { tomTatTon, type DongTon } from "./ton-kho.ts";
 
 export type NhomGia = "de_ban" | "am_tu" | "loc_tong" | "tat_ca";
@@ -60,6 +60,15 @@ export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
       }));
     } catch { return []; }
   };
+  // Bài đã duyệt ở kênh nạp Discord (anh Dũng 2026-12-22: khách cũng được trả lời theo thông số mới). Hỏng → không có bài, số liệu vẫn trả.
+  // ponytail: đọc hết bài rồi khớp mã máy trong code — bảng mới có vài bài; tới hàng trăm bài thì thêm cột mã máy để lọc ở DB.
+  const docBaiNap = async (): Promise<BaiNap[]> => {
+    try {
+      const { data, error } = await sb.from("knowledge_docs").select("title,doc_type,content_md")
+        .eq("source", "discord_nap").is("thay_boi", null).neq("doc_type", "noi_bo").order("updated_at", { ascending: false });
+      return error ? [] : ((data ?? []) as BaiNap[]);
+    } catch { return []; }
+  };
   let gia: Promise<ReadonlySet<number>> | undefined; // một lần mỗi bộ công cụ (mỗi lượt chạy)
   return {
     giaDanhMuc: () => (gia ??= Promise.all([...MA_MAY].map(async (m) => [m, await docMay(m).catch(() => null)] as const)).then(tapGiaDayDu)),
@@ -67,8 +76,8 @@ export function taoCongCuTra(sb: SupabaseClient): CongCuTra {
       .map((c) => ({ tieuDe: c.documentTitle, noiDung: c.content })),
     traMay: async (ma) => {
       const sl = await docMay(ma);
-      const ts = sl ? khoiThongSo(await docThongSo(sl.maNoiBo)) : "";
-      const khoi = [khoiSoLieu(sl), ts].filter(Boolean).join("\n");
+      const [ts, nap] = sl ? await Promise.all([docThongSo(sl.maNoiBo).then(khoiThongSo), docBaiNap().then((b) => khoiBaiNap(b, [...sl.maNoiBo, ma]))]) : ["", ""];
+      const khoi = [khoiSoLieu(sl), ts, nap].filter(Boolean).join("\n");
       // Máy ngừng bán: số liệu vẫn trả (lõi, bảo hành cho khách cũ), kèm một dòng để model không báo giá máy như còn bán.
       return khoi && NGUNG_BAN.has(ma.trim().toUpperCase()) ? `LƯU Ý: máy ${ma.trim().toUpperCase()} đã NGỪNG BÁN — vẫn bán lõi, vẫn bảo hành; không báo giá máy.\n${khoi}` : khoi;
     },

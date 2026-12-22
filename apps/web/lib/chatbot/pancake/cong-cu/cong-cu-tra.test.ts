@@ -137,3 +137,80 @@ describe("traMay kèm thông số", () => {
     expect(r).not.toContain("THÔNG SỐ");
   });
 });
+
+describe("traMay kèm bài đã duyệt từ kênh nạp Discord", () => {
+  beforeEach(() => { quenMasterdata(); });
+  const bai = (title: string, md: string, doc_type: string | null = "san_pham") => ({ title, doc_type, content_md: md });
+  const CTS20 = bai("CTS20: Lưu lượng ra vòi theo mức nhiệt", [
+    "> Nạp bởi Anh Dũng · duyệt bởi Chị Trang · 2026-12-22 · tin gốc https://discord.com/channels/1/2/3", "",
+    "Mã máy: CTS20", "", "- 0,26 L/phút là tốc độ lọc của lõi.", "- Nguồn điện: 220 V", "",
+    "| Mức | 25 °C | 85 °C |", "|---|---|---|", "| Ra vòi (L/phút) | 1,5 | 0,55 |", "",
+    "Xem thêm https://discord.com/channels/1/2/9", "**Nguồn:** ảnh do anh Dũng gửi (22/12/2026)",
+  ].join("\n"));
+
+  // Client giả trả NGUYÊN mọi dòng, không áp bộ lọc: code phải tự chặn noi_bo dù câu truy vấn có hỏng. `loc` ghi bộ lọc đã gọi.
+  function sbNap(ma: string, ten: string, kq: { data: unknown; error: unknown } | "nem") {
+    const { sb } = sbGia({
+      alias: [{ alias_norm: ten, internal_code: ma }],
+      bang: { chatbot_price: [{ internal_code: ma, product_name: `GE ${ten}`, gia_ban: 20000000 }] },
+    });
+    const loc: unknown[][] = [];
+    (sb as { from?: unknown }).from = (bang: string) => {
+      if (bang === "knowledge_docs" && kq === "nem") throw new Error("mất mạng");
+      const q: Record<string, unknown> = { then: (res: (v: unknown) => void) => res(bang === "knowledge_docs" ? kq : { data: [], error: null }) };
+      for (const f of ["select", "eq", "neq", "is", "in", "order"]) q[f] = (...a: unknown[]) => { if (bang === "knowledge_docs") loc.push([f, ...a]); return q; };
+      return q;
+    };
+    return { cc: taoCongCuTra(sb), loc };
+  }
+  const tra = (ma: string, ten: string, ds: unknown[], hoi = ten) => sbNap(ma, ten, { data: ds, error: null }).cc.traMay(hoi);
+
+  it("bài đúng máy: tên ngắn CTS20 khớp mã CTS20NG, giữ số liệu và bảng", async () => {
+    const r = await tra("CTS20NG", "CTS20", [CTS20]);
+    expect(r).toContain("20.000.000 đ");
+    expect(r).toContain("CTS20: Lưu lượng ra vòi theo mức nhiệt");
+    expect(r).toContain("0,26 L/phút là tốc độ lọc của lõi");
+    expect(r).toContain("| Ra vòi (L/phút) | 1,5 | 0,55 |");
+  });
+
+  it("máy có mã nội bộ khác hẳn tên bán (GN610 → GPUN-4000XEN-G) vẫn khớp theo tên khách hỏi", async () => {
+    expect(await tra("GPUN-4000XEN-G", "GN610", [bai("B", "Mã máy: GN610\n\n- ý riêng")])).toContain("ý riêng");
+  });
+
+  it("bài máy khác không lẫn vào, kể cả mã gần giống (CTS2, WH15A ↔ WH15A ECO)", async () => {
+    const r = await tra("CTS20NG", "CTS20", [bai("A", "Mã máy: CTS10\n\n- cts10"), bai("B", "Mã máy: CTS2\n\n- cts2"), bai("C", "Có nhắc CTS20, không có dòng mã")]);
+    expect(r).not.toContain("BÀI ĐÃ DUYỆT");
+    quenMasterdata();
+    const WH = [bai("Thường", "Mã máy: WH15A\n\n- bản thường"), bai("Eco", "Mã máy: WH15A ECO\n\n- bản eco")];
+    const thuong = await tra("WH15A", "WH15A", WH);
+    expect(thuong).toContain("- bản thường");
+    expect(thuong).not.toContain("- bản eco");
+    quenMasterdata();
+    const eco = await tra("WH15AECO", "WH15AECO", WH);
+    expect(eco).toContain("- bản eco");
+    expect(eco).not.toContain("- bản thường");
+  });
+
+  it("bài noi_bo (và bài thiếu loại) không bao giờ ra, câu truy vấn cũng lọc sẵn", async () => {
+    const { cc, loc } = sbNap("CTS20NG", "CTS20", { data: [bai("Nội bộ", "Mã máy: CTS20\n\n- bí mật", "noi_bo"), bai("Thiếu", "Mã máy: CTS20\n\n- thiếu loại", null)], error: null });
+    const r = await cc.traMay("CTS20");
+    expect(r).toContain("20.000.000 đ");
+    expect(r).not.toMatch(/bí mật|thiếu loại|BÀI ĐÃ DUYỆT/);
+    expect(loc).toEqual(expect.arrayContaining([["eq", "source", "discord_nap"], ["is", "thay_boi", null], ["neq", "doc_type", "noi_bo"]]));
+  });
+
+  it("bỏ dòng người nạp/duyệt, dòng Nguồn, link Discord; giữ dòng Nguồn điện", async () => {
+    const r = await tra("CTS20NG", "CTS20", [CTS20]);
+    expect(r).not.toMatch(/Anh Dũng|anh Dũng|Chị Trang|Nạp bởi|discord|Nguồn:/);
+    expect(r).toContain("Nguồn điện: 220 V");
+  });
+
+  it("đọc bài nạp hỏng (lỗi DB hoặc ném) → vẫn trả số liệu như cũ", async () => {
+    for (const kq of [{ data: null, error: { message: "x" } }, "nem"] as const) {
+      quenMasterdata();
+      const r = await sbNap("CTS20NG", "CTS20", kq).cc.traMay("CTS20");
+      expect(r).toContain("20.000.000 đ");
+      expect(r).not.toContain("BÀI ĐÃ DUYỆT");
+    }
+  });
+});
