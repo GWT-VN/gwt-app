@@ -9,12 +9,12 @@ const dong = (p: Partial<DongTanSuat>): DongTanSuat => ({ nhom_ten: 'Rò nước
   theo_thang: { '2026-10': 2 }, so_ca: 2, ban_luy_ke: 100, nhap_luy_ke: null, ty_le_ban: 2, ty_le_nhap: null, trung_vi_ngay_chay: 41, so_may_lap_lai: 1, ...p })
 
 describe('BangTanSuat', () => {
-  it('cột tháng, tổng, tỷ lệ, "—" khi null, liên kết sang ticket', () => {
+  it('cột tháng, tổng, tỷ lệ, ô trống khi null, liên kết sang ticket', () => {
     const h = renderToStaticMarkup(<BangTanSuat rows={[dong({})]} thang={['2026-10', '2026-11']} />)
-    expect(h).toContain('10/2026'); expect(h).toContain('11/2026')
+    expect(h).toContain('10/26'); expect(h).toContain('11/26')
     expect(h).toContain('Rò đáy'); expect(h).toContain('CTS20NG')
     expect(h).toContain('2%'); expect(h).toContain('41 ngày')
-    expect(h).toContain('—')
+    expect(h).not.toContain('—')
     expect(h).toContain('/ticket?loi=L1')
   })
   it('tháng 0 để trống, không in "0"', () => {

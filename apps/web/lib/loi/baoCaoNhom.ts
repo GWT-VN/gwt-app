@@ -11,6 +11,8 @@ export const NHOM_CHINH = [
   { code: 'APP', ten: 'App', mo: 'Wifi, app' },
 ] as const
 export const KHONG_PHAI_LOI = 'KHONG-PHAI-LOI'
+/** Dòng máy chưa ghi mã (view v_loi_ca). */
+export const CHUA_RO_MA = '(chưa rõ)'
 const LA_CHINH = new Set<string>(NHOM_CHINH.map((n) => n.code))
 export const laLoiChinh = (c: Pick<CaBaoCao, 'nhom'>) => c.nhom != null && LA_CHINH.has(c.nhom)
 export const tenNhom = (code: string) => NHOM_CHINH.find((n) => n.code === code)?.ten ?? code
@@ -49,6 +51,12 @@ export function theoSku(ca: CaBaoCao[]) {
   return [...gom(ca, (c) => c.internal_code)]
     .map(([sku, r]) => ({ sku, ticket: soTicket(r), may: soMay(r), dangMo: soMo(r), con: conCua(r) }))
     .sort((x, y) => y.ticket - x.ticket || x.sku.localeCompare(y.sku))
+}
+
+/** Máy nhiều ticket nhất cho câu tiêu đề; đồng hạng (hoặc nhất là dòng chưa rõ mã) → null, tiêu đề không kết luận. `rows` đã sắp giảm dần. */
+export function mayDungDau<T extends { sku: string; ticket: number }>(rows: T[]): T | null {
+  const r = rows.filter((x) => x.sku !== CHUA_RO_MA)
+  return r[0] && r[0].ticket > (r[1]?.ticket ?? 0) ? r[0] : null
 }
 
 /** Bảng máy: máy đang chạy, máy từng lỗi, tỷ lệ, ticket, theo nhóm — chỉ lỗi thuộc 4 nhóm chính. */

@@ -13,6 +13,7 @@ vi.mock('@/app/ticket/loi-actions', () => ({
   duLieuTanSuat,
   soMayDangChay,
 }))
+vi.mock('next/navigation', async (goc) => ({ ...(await goc<typeof import('next/navigation')>()), usePathname: () => '/bao-cao-loi', useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/lib/nen-tang/kiem-quyen', () => ({
   hoiQuyen: async () => ({ sua: true }),
 }))
@@ -49,7 +50,7 @@ it('vẫn hiện bảng Theo máy nếu riêng số máy đang chạy chưa tả
   soMayDangChay.mockRejectedValueOnce(new Error('running counts unavailable'))
   const page = await BaoCaoLoiPage({ searchParams: Promise.resolve({ tab: 'may' }) })
   const html = renderToStaticMarkup(page)
-  expect(html).toContain('Máy nào hay lỗi')
+  expect(html).toContain('0 máy có ticket lỗi')
   expect(html).toContain('Chưa tải được số máy đang chạy')
   expect(html).not.toContain('Chưa tải được báo cáo lỗi')
 })

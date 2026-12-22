@@ -1,161 +1,220 @@
+'use client'
+
+// Báo cáo lỗi "Theo nhóm lỗi" / "Theo máy": bảng mở chi tiết NGAY DƯỚI DÒNG (khuôn tab Đơn hàng / Máy của hồ sơ khách —
+// `BangMoRong`). Đang xem nhóm / máy nào giữ ở state (mở tức thì), ghi theo lên URL (?n=&s= / ?m=&mn=) để gửi link được.
 import Link from 'next/link'
+import { useState, type ReactNode } from 'react'
+import { AN_HEP, AN_RAT_HEP, BangMoRong, DAU, DauCotMo, DongMoRong } from '@/components/khach/dong-mo-rong'
 import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { theoMay, theoSerial, theoSku, tenNhom, tomTatNhom, type CaBaoCao } from '@/lib/loi/baoCaoNhom'
+import { StatCard, StatGrid } from '@/components/ui/stat-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
+import { Tabs, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TheGap } from '@/components/ui/the-gap'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
+import { mayDungDau, theoMay, theoSerial, theoSku, tenNhom, tomTatNhom, type CaBaoCao } from '@/lib/loi/baoCaoNhom'
+import { MUC_TT_CU } from '@/lib/tuy-bien/trang-thai'
+import { cn } from '@/lib/utils'
 
-// Báo cáo lỗi theo 4 nhóm: server component, đi sâu bằng link (?n=…&s=… / ?m=…&mn=…), không cần JS.
-export type Href = (doi: Record<string, string | null>) => string
+/** replaceState: không gọi lại server, `useSearchParams` của thanh lọc vẫn thấy giá trị mới. */
+function ghiUrl(doi: Record<string, string | null>) {
+  const u = new URL(window.location.href)
+  for (const [k, v] of Object.entries(doi)) if (v) u.searchParams.set(k, v)
+  else u.searchParams.delete(k)
+  window.history.replaceState(null, '', u)
+}
 
-const MAU: Record<string, { o: string; cham: string; thanh: string }> = {
-  MAIN: { o: 'border-orange-500 ring-orange-500', cham: 'bg-orange-500', thanh: 'bg-orange-400' },
-  'RO-RI-NUOC': { o: 'border-sky-600 ring-sky-600', cham: 'bg-sky-600', thanh: 'bg-sky-500' },
-  'CHAT-LUONG-NUOC': { o: 'border-emerald-600 ring-emerald-600', cham: 'bg-emerald-600', thanh: 'bg-emerald-500' },
-  APP: { o: 'border-violet-600 ring-violet-600', cham: 'bg-violet-600', thanh: 'bg-violet-500' },
-}
-const TT: Record<string, { nhan: string; color: 'warning' | 'success' | 'secondary' }> = {
-  Open: { nhan: 'Đang mở', color: 'warning' },
-  Done: { nhan: 'Đã xong', color: 'success' },
-  Cancel: { nhan: 'Đã huỷ', color: 'secondary' },
-}
 const ngayVN = (d: string) => hienNgay(d.slice(0, 10))
-const ChipTT = ({ st }: { st: string }) => <Badge variant="soft" color={TT[st]?.color ?? 'secondary'}>{TT[st]?.nhan ?? st}</Badge>
-const LinkTicket = ({ ma }: { ma: string }) => <Link href={`/ticket/${encodeURIComponent(ma)}`} prefetch={false} className="font-mono text-xs text-[var(--color-text-info)] underline underline-offset-2">{ma}</Link>
-const Vach = ({ phan, lop }: { phan: number; lop: string }) => (
-  <div className="h-2 min-w-16 rounded bg-muted overflow-hidden"><div className={`h-full ${lop}`} style={{ width: `${Math.round(phan * 100)}%` }} /></div>
+function TrangThai({ st }: { st: string }) {
+  const m = MUC_TT_CU.find((x) => x.gt === st)
+  return <Badge variant="soft" color={m?.color ?? 'secondary'}>{m?.nhan ?? st}</Badge>
+}
+const LinkTicket = ({ ma }: { ma: string }) => (
+  <Link href={`/ticket/${encodeURIComponent(ma)}`} prefetch={false} className="font-medium whitespace-nowrap text-foreground tabular-nums hover:underline">{ma}</Link>
 )
-const Th = ({ children, so }: { children?: React.ReactNode; so?: boolean }) => <TableHead scope="col" phai={so} className="whitespace-nowrap">{children}</TableHead>
+const BangCon = ({ nhan, children }: { nhan: string; children: ReactNode }) => (
+  <TableWrap vien><Table variant="thuong" aria-label={nhan}>{children}</Table></TableWrap>
+)
+/** Ô chữ dài: một dòng, cắt …, rê thấy đủ. */
+const OCat = ({ chu, ke }: { chu: string; ke?: string }) => (
+  <TableCell className={cn('max-w-0 text-muted-foreground', AN_HEP, ke)}><span className="block truncate" title={chu}>{chu}</span></TableCell>
+)
 
-export function TheoNhom({ ca, n, s, href }: { ca: CaBaoCao[]; n: string | null; s: string | null; href: Href }) {
+export function TheoNhom({ ca, n, s }: { ca: CaBaoCao[]; n: string | null; s: string | null }) {
+  const [nhom, setNhom] = useState(n)
+  const [mo, setMo] = useState(s)
   const t = tomTatNhom(ca)
-  const a = n ? ca.filter((c) => c.nhom === n) : []
+  // Chưa chọn (hoặc mã lạ trên URL) → nhóm nhiều ticket nhất, vào trang là thấy số ngay.
+  const g = t.nhom.find((x) => x.code === nhom) ?? t.nhom.reduce((a, b) => (b.ticket > a.ticket ? b : a))
+  const a = ca.filter((c) => c.nhom === g.code)
   const may = theoSku(a)
-  const maxT = Math.max(1, ...may.map((m) => m.ticket))
-  const tk = s ? a.filter((c) => c.internal_code === s).sort((x, y) => y.ngay_bao.localeCompare(x.ngay_bao)) : []
+  const dau = mayDungDau(may)
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {t.nhom.map((g) => (
-          <Link key={g.code} href={href({ n: n === g.code ? null : g.code, s: null })} prefetch={false} aria-current={n === g.code ? 'true' : undefined}
-            className={`rounded-xl border bg-card p-4 flex flex-col gap-1.5 min-w-0 hover:border-ring ${n === g.code ? `ring-2 ${MAU[g.code].o}` : ''}`}>
-            <span className="flex items-center gap-2 font-semibold text-foreground"><i className={`h-2.5 w-2.5 rounded-sm ${MAU[g.code].cham}`} />{g.ten}</span>
-            <span className="text-3xl font-bold tabular-nums text-foreground">{g.ticket}</span>
-            <span className="text-xs text-muted-foreground">ticket · {g.may} máy · {g.dangMo} đang mở</span>
-            <span className="flex flex-wrap gap-1">
-              {g.con.slice(0, 4).map((c) => <span key={c.ten} className="rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{c.ten} {c.so}</span>)}
-            </span>
-          </Link>
+      {/* 2 cột ở khổ hẹp: 4 thẻ xếp dọc đẩy bảng ra khỏi màn. */}
+      <StatGrid className="grid-cols-2 lg:grid-cols-4">
+        {t.nhom.map((x) => (
+          <StatCard
+            key={x.code} nhan={x.ten} giaTri={x.ticket} donVi="ticket" chan={`${x.dangMo} đang mở`}
+            href={`/bao-cao-loi?tab=nhom&n=${x.code}`} aria-current={x.code === g.code ? 'true' : undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return // mở tab mới như link thường
+              e.preventDefault()
+              setNhom(x.code)
+              setMo(null)
+              ghiUrl({ n: x.code, s: null })
+            }}
+          />
         ))}
-      </div>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-        <span>Không tính vào lỗi: <b className="text-foreground">{t.khongPhaiLoi}</b> ticket &quot;Không phải lỗi&quot; (bảo trì, thay lõi, hướng dẫn)</span>
-        <span><b className="text-foreground">{t.chuaPhanLoai}</b> ticket chưa phân loại — xếp nhóm ở Danh mục lỗi</span>
-      </p>
+      </StatGrid>
 
-      <Card className="overflow-hidden p-0">
-        {!n ? <EmptyState size="sm" capTieuDe={2} tieuDe="Chọn nhóm lỗi" moTa="Bấm vào một nhóm lỗi để xem các máy (SKU) gặp lỗi đó." /> : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-              <h2 className="font-medium text-foreground">{tenNhom(n)}: máy nào gặp lỗi này</h2>
-              <span className="text-xs text-muted-foreground">bấm tên máy để xem ticket</span>
-            </div>
-            {!may.length ? <EmptyState kieu="loc" size="sm" tieuDe="Không có ticket nào trong khoảng này." /> : (
-              <Table variant="thuong">
-                <TableHeader><TableRow><Th>Máy (SKU)</Th><Th so>Ticket</Th><Th /><Th so>Máy lỗi</Th><Th so>Đang mở</Th><Th>Lỗi con</Th></TableRow></TableHeader>
-                <TableBody>{may.map((m) => (
-                  <TableRow key={m.sku} className={`${s === m.sku ? 'bg-accent' : ''}`}>
-                    <TableCell><Link href={href({ s: m.sku })} prefetch={false} className="font-semibold text-foreground underline">{m.sku}</Link></TableCell>
-                    <TableCell phai className="tabular-nums">{m.ticket}</TableCell>
-                    <TableCell className="w-32"><Vach phan={m.ticket / maxT} lop={MAU[n]?.thanh ?? 'bg-teal-500'} /></TableCell>
-                    <TableCell phai className="tabular-nums">{m.may}</TableCell>
-                    <TableCell phai className="tabular-nums">{m.dangMo}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{m.con.map((c) => `${c.ten} ${c.so}`).join(' · ')}</TableCell>
-                  </TableRow>))}
-                </TableBody></Table>
-            )}
-          </>
+      <TheGap coDinh khit={may.length > 0} tieuDe={<h2 className="[font:inherit]">{dau ? `${dau.sku} nhiều nhất, ${dau.ticket} ticket` : `${g.ten}: ${may.length} máy`}</h2>}>
+        {!may.length ? <EmptyState kieu="loc" size="sm" tieuDe="Không có ticket nào trong khoảng này" /> : (
+          <BangMoRong aria-label={`${g.ten} theo máy`}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className={DAU}>Máy</TableHead>
+                <TableHead scope="col" phai>Ticket</TableHead>
+                <TableHead scope="col" phai className={AN_RAT_HEP}>Đang mở</TableHead>
+                <TableHead scope="col" phai className={AN_HEP}>Máy từng lỗi</TableHead>
+                <TableHead scope="col" className={cn('w-full', AN_HEP)}>Lỗi hay gặp</TableHead>
+                <DauCotMo />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {may.map((m) => (
+                <DongMoRong
+                  key={m.sku} mo={mo === m.sku} soCot={6} nut={m.sku} dong={{ 'data-may': m.sku }}
+                  doi={() => {
+                    const moi = mo === m.sku ? null : m.sku
+                    setMo(moi)
+                    ghiUrl({ n: g.code, s: moi })
+                  }}
+                  o={(ke) => (
+                    <>
+                      <TableCell phai className={ke}>{m.ticket}</TableCell>
+                      <TableCell phai className={cn(AN_RAT_HEP, ke)}>{m.dangMo || null}</TableCell>
+                      <TableCell phai className={cn(AN_HEP, ke)}>{m.may || null}</TableCell>
+                      <OCat ke={ke} chu={m.con.map((c) => `${c.ten} ${c.so}`).join(' · ')} />
+                    </>
+                  )}
+                >
+                  <BangCon nhan={`Ticket ${g.ten} của ${m.sku}`}>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead scope="col">Ticket</TableHead>
+                        <TableHead scope="col" className={cn('w-full', AN_HEP)}>Lỗi</TableHead>
+                        <TableHead scope="col" className={AN_HEP}>Serial</TableHead>
+                        <TableHead scope="col" className={AN_RAT_HEP}>Ngày báo</TableHead>
+                        <TableHead scope="col">Trạng thái</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {a.filter((c) => c.internal_code === m.sku).sort((x, y) => y.ngay_bao.localeCompare(x.ngay_bao)).map((c, i) => (
+                        <TableRow key={`${c.ticket_code}-${i}`}>
+                          <TableCell><LinkTicket ma={c.ticket_code} /></TableCell>
+                          <OCat chu={c.loi_ten} />
+                          <TableCell className={cn('tabular-nums', AN_HEP)}>{c.may}</TableCell>
+                          <TableCell className={cn('tabular-nums', AN_RAT_HEP)}>{ngayVN(c.ngay_bao)}</TableCell>
+                          <TableCell><TrangThai st={c.state} /></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </BangCon>
+                </DongMoRong>
+              ))}
+            </TableBody>
+          </BangMoRong>
         )}
-      </Card>
-
-      {n && s && tk.length > 0 && (
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-            <p className="text-sm text-muted-foreground">{tenNhom(n)} › <b className="text-foreground">{s}</b> › {new Set(tk.map((c) => c.ticket_code)).size} ticket</p>
-          </div>
-          <Table variant="thuong">
-            <TableHeader><TableRow><Th>Mã ticket</Th><Th>Ngày báo</Th><Th>Lỗi</Th><Th>Serial</Th><Th>Trạng thái</Th></TableRow></TableHeader>
-            <TableBody>{tk.map((c, i) => (
-              <TableRow key={`${c.ticket_code}-${i}`}>
-                <TableCell><LinkTicket ma={c.ticket_code} /></TableCell>
-                <TableCell className="tabular-nums">{ngayVN(c.ngay_bao)}</TableCell>
-                <TableCell>{c.loi_ten}</TableCell>
-                <TableCell className="font-mono text-xs">{c.may}</TableCell>
-                <TableCell><ChipTT st={c.state} /></TableCell>
-              </TableRow>))}
-            </TableBody></Table>
-        </Card>
-      )}
+      </TheGap>
+      <p className="text-xs text-muted-foreground">
+        Không tính vào lỗi: {t.khongPhaiLoi} ticket “Không phải lỗi” (bảo trì, thay lõi, hướng dẫn) và {t.chuaPhanLoai} ticket chưa xếp nhóm.
+      </p>
     </div>
   )
 }
 
-export function TheoMay({ ca, dangChay, m, mn, href }: { ca: CaBaoCao[]; dangChay: Record<string, number>; m: string | null; mn: string | null; href: Href }) {
+export function TheoMay({ ca, dangChay, m, mn }: { ca: CaBaoCao[]; dangChay: Record<string, number>; m: string | null; mn: string | null }) {
+  const [mo, setMo] = useState(m)
+  const [nhom, setNhom] = useState(mn)
   const rows = theoMay(ca, dangChay)
-  const maxTl = Math.max(0.0001, ...rows.map((r) => r.tyLe ?? 0))
-  const dong = m ? rows.find((r) => r.sku === m) : undefined
-  const nhomCua = dong ? Object.entries(dong.theoNhom).sort((a, b) => b[1] - a[1]) : []
-  const nhomChon = mn && dong?.theoNhom[mn] ? mn : nhomCua[0]?.[0]
-  const serial = dong && nhomChon ? theoSerial(ca.filter((c) => c.internal_code === m && c.nhom === nhomChon)) : []
+  const dau = mayDungDau(rows)
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-          <h2 className="font-medium text-foreground">Máy nào hay lỗi</h2>
-          <span className="text-xs text-muted-foreground">tỷ lệ = máy từng báo lỗi ÷ máy đang chạy · bấm tên máy để xem nhóm lỗi</span>
-        </div>
-        {!rows.length ? <EmptyState kieu="loc" size="sm" tieuDe="Không có ticket lỗi nào trong khoảng này." /> : (
-          <Table variant="thuong">
-            <TableHeader><TableRow><Th>Máy (SKU)</Th><Th so>Đang chạy</Th><Th so>Máy từng lỗi</Th><Th so>Tỷ lệ</Th><Th /><Th so>Ticket</Th><Th>Nhóm lỗi</Th></TableRow></TableHeader>
-            <TableBody>{rows.map((r) => (
-              <TableRow key={r.sku} className={`${m === r.sku ? 'bg-accent' : ''}`}>
-                <TableCell><Link href={href({ m: r.sku, mn: null })} prefetch={false} className="font-semibold text-foreground underline">{r.sku}</Link></TableCell>
-                <TableCell phai className="tabular-nums">{r.dangChay || null}</TableCell>
-                <TableCell phai className="tabular-nums">{r.mayLoi}</TableCell>
-                <TableCell phai className="tabular-nums">{r.tyLe == null ? '—' : `${Math.round(r.tyLe * 100)}%`}</TableCell>
-                <TableCell className="w-28">{r.tyLe != null && <Vach phan={r.tyLe / maxTl} lop="bg-teal-500" />}</TableCell>
-                <TableCell phai className="tabular-nums">{r.ticket}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{Object.entries(r.theoNhom).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${tenNhom(k)} ${v}`).join(' · ')}</TableCell>
-              </TableRow>))}
-            </TableBody></Table>
+      <TheGap coDinh khit={rows.length > 0} tieuDe={<h2 className="[font:inherit]">{dau ? `${dau.sku} nhiều nhất, ${dau.ticket} ticket` : `${rows.length} máy có ticket lỗi`}</h2>}>
+        {!rows.length ? <EmptyState kieu="loc" size="sm" tieuDe="Không có ticket lỗi nào trong khoảng này" /> : (
+          <BangMoRong aria-label="Lỗi theo máy">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className={DAU}>Máy</TableHead>
+                <TableHead scope="col" phai>Ticket</TableHead>
+                <TableHead scope="col" phai className={AN_HEP}>Máy từng lỗi</TableHead>
+                <TableHead scope="col" phai className={AN_HEP}>Máy đang chạy</TableHead>
+                <TableHead scope="col" phai>Tỷ lệ</TableHead>
+                <TableHead scope="col" className={cn('w-full', AN_HEP)}>Nhóm lỗi</TableHead>
+                <DauCotMo />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => {
+                const nhomCua = Object.entries(r.theoNhom).sort((a, b) => b[1] - a[1])
+                const chon = nhom && r.theoNhom[nhom] ? nhom : nhomCua[0][0]
+                return (
+                  <DongMoRong
+                    key={r.sku} mo={mo === r.sku} soCot={7} nut={r.sku} dong={{ 'data-may': r.sku }}
+                    doi={() => {
+                      const moi = mo === r.sku ? null : r.sku
+                      setMo(moi)
+                      setNhom(null)
+                      ghiUrl({ m: moi, mn: null })
+                    }}
+                    o={(ke) => (
+                      <>
+                        <TableCell phai className={ke}>{r.ticket}</TableCell>
+                        <TableCell phai className={cn(AN_HEP, ke)}>{r.mayLoi || null}</TableCell>
+                        <TableCell phai className={cn(AN_HEP, ke)}>{r.dangChay || null}</TableCell>
+                        <TableCell phai className={ke}>{r.tyLe == null ? null : `${Math.round(r.tyLe * 100)}%`}</TableCell>
+                        <OCat ke={ke} chu={nhomCua.map(([k, v]) => `${tenNhom(k)} ${v}`).join(' · ')} />
+                      </>
+                    )}
+                  >
+                    <Tabs value={chon} onValueChange={(v) => { setNhom(v); ghiUrl({ m: r.sku, mn: v }) }}>
+                      <TabsList variant="pill" aria-label={`Nhóm lỗi của ${r.sku}`}>
+                        {nhomCua.map(([k, v]) => <TabsTrigger key={k} value={k}>{tenNhom(k)}<TabsCount>{v}</TabsCount></TabsTrigger>)}
+                      </TabsList>
+                    </Tabs>
+                    <BangCon nhan={`Serial ${r.sku} lỗi ${tenNhom(chon)}`}>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead scope="col">Serial</TableHead>
+                          <TableHead scope="col" className={cn('w-full', AN_HEP)}>Lỗi</TableHead>
+                          <TableHead scope="col">Ticket</TableHead>
+                          <TableHead scope="col" className={AN_HEP}>Báo gần nhất</TableHead>
+                          <TableHead scope="col" className={AN_RAT_HEP}>Trạng thái</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {/* Chỉ gom serial cho dòng đang mở. */}
+                        {mo === r.sku && theoSerial(ca.filter((c) => c.internal_code === r.sku && c.nhom === chon)).map((x) => (
+                          <TableRow key={x.serial ?? '-'}>
+                            {/* Serial 20 ký tự: khổ rất hẹp cho gãy dòng, không đẩy cột Ticket ra ngoài khung. */}
+                            <TableCell className={cn('py-2 @max-[420px]:whitespace-normal @max-[420px]:break-all', x.serial ? 'tabular-nums' : 'text-muted-foreground')}>{x.serial ?? 'Chưa có serial'}</TableCell>
+                            <OCat chu={x.loi.join(' · ')} />
+                            <TableCell className="py-2"><span className="flex flex-col gap-1">{x.ticket.map((k) => <LinkTicket key={k} ma={k} />)}</span></TableCell>
+                            <TableCell className={cn('tabular-nums', AN_HEP)}>{ngayVN(x.moiNhat.ngay)}</TableCell>
+                            <TableCell className={AN_RAT_HEP}><TrangThai st={x.moiNhat.state} /></TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </BangCon>
+                  </DongMoRong>
+                )
+              })}
+            </TableBody>
+          </BangMoRong>
         )}
-      </Card>
-
-      {dong && nhomChon && (
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-            <p className="text-sm text-muted-foreground"><b className="text-foreground">{m}</b> › chọn nhóm lỗi:</p>
-            {nhomCua.map(([k, v]) => (
-              <Link key={k} href={href({ mn: k })} prefetch={false} aria-current={k === nhomChon ? 'true' : undefined}
-                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${k === nhomChon ? `ring-1 font-semibold ${MAU[k]?.o ?? ''}` : 'text-muted-foreground'}`}>
-                <i className={`h-2 w-2 rounded-sm ${MAU[k]?.cham ?? 'bg-slate-400'}`} />{tenNhom(k)} · {v}
-              </Link>
-            ))}
-          </div>
-          <Table variant="thuong">
-            <TableHeader><TableRow><Th>Serial</Th><Th so>Số lần báo</Th><Th>Lỗi</Th><Th>Ticket</Th><Th>Mới nhất</Th></TableRow></TableHeader>
-            <TableBody>{serial.map((x) => (
-              <TableRow key={x.serial ?? '-'}>
-                <TableCell className="font-mono text-xs">{x.serial ?? '(chưa có serial)'}</TableCell>
-                <TableCell phai className="tabular-nums">{x.lan}</TableCell>
-                <TableCell>{x.loi.join(' · ')}</TableCell>
-                <TableCell><span className="flex flex-wrap gap-2">{x.ticket.map((t) => <LinkTicket key={t} ma={t} />)}</span></TableCell>
-                <TableCell className="whitespace-nowrap"><ChipTT st={x.moiNhat.state} /> <span className="text-xs text-muted-foreground">{ngayVN(x.moiNhat.ngay)}</span></TableCell>
-              </TableRow>))}
-            </TableBody></Table>
-        </Card>
-      )}
+      </TheGap>
+      <p className="text-xs text-muted-foreground">Tỷ lệ = máy từng báo lỗi ÷ máy đang chạy. Để trống khi chưa có số máy đang chạy.</p>
     </div>
   )
 }

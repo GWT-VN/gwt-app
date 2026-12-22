@@ -102,6 +102,8 @@ export const stat = [
 export const statLink = [
   'group cursor-pointer transition-[box-shadow] duration-150 ease-[ease]',
   'hover:[box-shadow:inset_0_0_0_1px_var(--alpha-25)]',
+  // Thẻ đang chọn (thẻ số làm bộ chọn, `aria-current="true"` — Báo cáo lỗi): viền 2px chữ chính, không đổi khi rê.
+  'aria-[current=true]:[box-shadow:inset_0_0_0_2px_var(--foreground)]',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
 ].join(' ')
 export const kpiLabel = `${khongVien} text-[12px] leading-[18px] text-muted-foreground`
