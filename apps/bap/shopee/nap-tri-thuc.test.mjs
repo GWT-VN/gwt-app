@@ -2,7 +2,8 @@
 // rào DB thật ở role bap_nap, smoke Masterdata).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -17,13 +18,14 @@ const cauHinh = {
   nguoi: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền', [DUNG]: 'Anh Dũng' },
   duyet: { [TRANG]: 'Chị Trang', [HIEN]: 'Chị Hiền' },
   training: TRAIN, nguon: { [TRANG]: 'Chị Trang', [NHU]: 'Anh Như (Donald)' },
+  quanLy: [DUNG], cam: ['1500000000000000001'], hoi: [],
 }
 const ND = 'Mã máy: CTS10\n- Lõi PP thay 6 tháng một lần theo tài liệu.'
 
 // tins: id → tin Discord trong KENH. Tin bot đăng (POST) lấy id 900001, 900002…
 // training: danh sách tin kênh training, MỚI → CŨ như Discord trả; trainCode: mã HTTP cho lệnh đọc danh sách.
 // camXuc: id tin → { '✅': [id người], '❌': [...] } — reaction trên tin trong KENH.
-async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200, camXuc = {} } = {}) {
+async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training = [], trainCode = 200, camXuc = {}, kenhKhac = {}, marketingKit } = {}) {
   const sql = [], dang = [], sua = []
   let so = 900000
   const api = async (m, path, body) => {
@@ -38,6 +40,8 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
       const x = training.find((y) => y.id === path.split('/').pop())
       return x ? { status: 200, json: x } : { status: 404, json: {} }
     }
+    const kk = m === 'GET' && path.match(/^\/channels\/(\d+)(\/messages(\?.*|\/(\d+))?)?$/)
+    if (kk && kenhKhac[kk[1]]) { const o = kenhKhac[kk[1]]; const x = !kk[2] ? o : kk[4] ? o.tins?.find((y) => y.id === kk[4]) : (o.tins ?? []); return x ? { status: 200, json: x } : { status: 404, json: {} } }
     const rx = path.match(new RegExp(`^/channels/${KENH}/messages/(\\d+)/reactions/([^?]+)`))
     if (m === 'GET' && rx) return { status: 200, json: (camXuc[rx[1]]?.[decodeURIComponent(rx[2])] ?? []).map((id) => ({ id })) }
     const idTin = path.split('/').pop()
@@ -47,14 +51,14 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
     return tin ? { status: 200, json: tin } : { status: 404, json: {} }
   }
   const truyVan = async (q, p) => { sql.push({ q, p }); return kqDb }
-  const kenhDir = mkdtempSync(join(tmpdir(), 'nap-'))
+  const goc = mkdtempSync(join(tmpdir(), 'nap-')), kenhDir = join(goc, 'kenh'); mkdirSync(kenhDir)
   const [a, b] = InMemoryTransport.createLinkedPair()
   let quet = null
-  await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z'), henGio: (fn) => { quet = fn } } }).connect(a)
+  await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, marketingKit, chanKenh: (id, loai, cam) => (cam.includes(id) ? 'kênh cấm' : null), now: () => Date.parse('2026-12-21T03:00:00Z'), henGio: (fn) => { quet = fn } } }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
   const goi = async (name, args) => { const r = await c.callTool({ name, arguments: name === 'nap_nhap' ? { cho_khach: true, ...args } : args }); return { loi: !!r.isError, text: r.content[0].text } }
   const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
-  return { c, kenhDir, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
+  return { c, goc, kenhDir, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
 }
 const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
 const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
@@ -238,7 +242,7 @@ test('doc_training: đọc tin trong N ngày, cũ → mới, ★ nguồn chuẩn
   const m = await moi({ tins: tinGoc(), training: TRAINING })
   const r = await m.goi('doc_training', { tin_id: '123456' })
   assert.equal(r.loi, false, r.text)
-  assert.match(r.text, /^2 tin:\n\[800003\] 20\/12 09:00 Giang: Khách nhà tầng cao.*\n\[800004\] 20\/12 09:00 Anh Như \(Donald\) ★ ↪800003: CTS20 cần áp lực/)
+  assert.match(r.text, /^2 tin ở #training:\n\[800003\] 20\/12 09:00 Giang: Khách nhà tầng cao.*\n\[800004\] 20\/12 09:00 Anh Như \(Donald\) ★ ↪800003: CTS20 cần áp lực/)
   assert.doesNotMatch(r.text, /bot nói|Tin cũ/)
   assert.equal(m.dang.length, 0)
 })
@@ -322,4 +326,68 @@ test('mã nháp: số chạy, góp ý lên phiên bản, nháp mã cũ N-… nh�
   let so = 11; const lay = () => ++so
   assert.equal(maKe(undefined, lay), 'KT-012'); assert.equal(maKe('KT-012', lay), 'KT-012-v2'); assert.equal(maKe('KT-012-v2', lay), 'KT-012-v3')
   assert.equal(maKe('N-3bb349', lay), 'KT-013'); assert.equal(maKe(undefined, () => 1234), 'KT-1234')
+})
+
+// ── Thêm / bớt kênh + Marketing Kit (22/12/2026) ──
+const K2 = '1500000000000000002', tinCua = (id, author, content) => ({ [id]: { id, author: { id: author }, content } })
+const kenh2 = (them = {}) => ({ [K2]: { id: K2, name: 'hỏi-kỹ-thuật', type: 0, guild_id: '1484009253831315456', tins: [], ...them } })
+const file = (m) => JSON.parse(readFileSync(join(m.goc, 'kenh-them.json'), 'utf8'))
+
+test('quan_ly_kenh: chỉ anh Dũng, id phải có trong tin, kênh cấm / ngoài server / chưa có quyền bị từ chối', async () => {
+  const m = await moi({ kenhKhac: kenh2(), tins: { ...tinCua('700001', TRANG, `thêm kênh nguồn ${K2}`), ...tinCua('700002', DUNG, 'thêm kênh nguồn'),
+    ...tinCua('700003', DUNG, 'thêm kênh nguồn 1500000000000000001'), ...tinCua('700004', DUNG, 'thêm kênh nguồn 1500000000000000003') } })
+  const g = (tin_id, kenh_id) => m.goi('quan_ly_kenh', { viec: 'them', loai: 'nguon', tin_id, kenh_id })
+  assert.match((await g('700001', K2)).text, /Chỉ anh Dũng/)
+  assert.match((await g('700002', K2)).text, /không chứa id/)
+  assert.match((await g('700003', '1500000000000000001')).text, /kênh cấm/)
+  assert.match((await g('700004', '1500000000000000003')).text, /chưa xem được/)
+  const n = await moi({ kenhKhac: kenh2({ guild_id: '1' }), tins: tinCua('700001', DUNG, K2) })
+  assert.match((await n.goi('quan_ly_kenh', { viec: 'them', loai: 'nguon', tin_id: '700001', kenh_id: K2 })).text, /không thuộc server/)
+  assert.ok(!existsSync(join(m.goc, 'kenh-them.json')))
+})
+
+test('kênh nguồn: thêm → chỉ ghi sau "xác nhận" → đọc và nạp được từ kênh đó → bớt', async () => {
+  const tra = { id: '810001', author: { id: NHU }, content: 'CTD50 ra vòi 1 lít/phút', timestamp: '2026-12-20T03:00:00Z' }
+  const m = await moi({ kenhKhac: kenh2({ tins: [tra] }), tins: { ...tinCua('700001', DUNG, `thêm kênh nguồn ${K2}`), ...tinCua('700002', TRANG, 'xác nhận'), ...tinCua('700003', DUNG, 'Xác nhận'), ...tinCua('700004', DUNG, `bớt ${K2}`), ...tinCua('700005', DUNG, 'xác nhận') } })
+  assert.equal((await m.goi('doc_training', { tin_id: '700001', kenh_id: K2 })).loi, true)
+  assert.match((await m.goi('quan_ly_kenh', { viec: 'them', loai: 'nguon', tin_id: '700001', kenh_id: K2 })).text, /CHƯA làm.*#hỏi-kỹ-thuật/)
+  assert.ok(!existsSync(join(m.goc, 'kenh-them.json')))
+  for (const t of ['700001', '700002']) assert.equal((await m.goi('quan_ly_kenh', { viec: 'xac_nhan', tin_id: t })).loi, true)
+  assert.equal((await m.goi('quan_ly_kenh', { viec: 'xac_nhan', tin_id: '700003' })).loi, false)
+  assert.deepEqual(file(m), { nguon: { [K2]: 'hỏi-kỹ-thuật' }, hoi: {} })
+  assert.match((await m.goi('doc_training', { tin_id: '700001', kenh_id: K2 })).text, /\[810001\].*Donald\) ★: CTD50/)
+  const r = await m.goi('nap_nhap', { tin_id: '700001', tin_training: '810001', kenh_nguon: K2, tieu_de: 'CTD50: ra vòi', noi_dung_md: ND })
+  assert.equal(r.loi, false, r.text)
+  const e = m.dang[0].embeds[0]
+  assert.match(e.footer.text, /\(#hỏi-kỹ-thuật\)$/); assert.ok(e.fields.at(-1).value.includes(`/${K2}/810001`))
+  await m.goi('quan_ly_kenh', { viec: 'bot', loai: 'nguon', tin_id: '700004', kenh_id: K2 })
+  await m.goi('quan_ly_kenh', { viec: 'xac_nhan', tin_id: '700005' })
+  assert.deepEqual(file(m).nguon, {})
+})
+
+test('kênh hỏi đáp: phiên đang có → đánh dấu .mo-lai; đủ trần phiên → từ chối kênh mới', async () => {
+  const tins = { ...tinCua('700001', DUNG, K2), ...tinCua('700002', DUNG, 'xác nhận') }
+  const m = await moi({ kenhKhac: kenh2(), tins }); mkdirSync(join(m.goc, K2))
+  await m.goi('quan_ly_kenh', { viec: 'them', loai: 'hoi_dap', tin_id: '700001', kenh_id: K2 })
+  await m.goi('quan_ly_kenh', { viec: 'xac_nhan', tin_id: '700002' })
+  assert.deepEqual(file(m).hoi, { [K2]: 'hỏi-kỹ-thuật' }); assert.ok(existsSync(join(m.goc, K2, '.mo-lai')))
+  const d = await moi({ kenhKhac: kenh2(), tins })
+  for (let i = 0; i < 12; i++) mkdirSync(join(d.goc, String(160000 + i)))
+  assert.match((await d.goi('quan_ly_kenh', { viec: 'them', loai: 'hoi_dap', tin_id: '700001', kenh_id: K2 })).text, /đủ 12 phiên/)
+})
+
+test('Marketing Kit: tìm không dấu, đọc đúng tệp theo phần, chỉ 3 khu, bỏ _archive, từ chối tệp lạ, báo bản cũ', async () => {
+  const r = mkdtempSync(join(tmpdir(), 'mk-')), g = (...a) => execFileSync('git', ['-C', r, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-24T03:00:00Z' } })
+  const ghi = (f, s) => { mkdirSync(join(r, f, '..'), { recursive: true }); writeFileSync(join(r, f), s) }
+  g('init', '-q', '-b', 'main')
+  ghi('san-pham/Máy CTD50/HDSD (1).md', `# CTD50\nTốc độ lọc 0.26L/min\n![](data:image/png;base64,AAAA)\n${'x'.repeat(21000)}\ncuối`)
+  ghi('san-pham/_archive/cu.md', 'CTD50 tốc độ lọc cũ'); ghi('du-an/x.md', 'CTD50 tốc độ lọc dự án')
+  g('add', '.'); g('commit', '-qm', 'x')
+  const m = await moi({ marketingKit: { repo: join(r, '.git'), now: () => Date.parse('2026-12-22T03:00:00Z') } })
+  const t = (await m.goi('tim_marketing_kit', { tu_khoa: 'ctd50 toc do loc' })).text
+  assert.match(t, /1 tệp khớp/); assert.match(t, /• san-pham\/Máy CTD50\/HDSD \(1\)\.md\n  \[phần 1\] Tốc độ lọc 0\.26L/); assert.match(t, /cũ 28 ngày/)
+  const d1 = (await m.goi('doc_marketing_kit', { tep: 'san-pham/Máy CTD50/HDSD (1).md' })).text
+  assert.match(d1, /phần 1\/2/); assert.ok(!d1.includes('base64'))
+  assert.match((await m.goi('doc_marketing_kit', { tep: 'san-pham/Máy CTD50/HDSD (1).md', phan: 2 })).text, /cuối$/)
+  for (const tep of ['du-an/x.md', '../x.md', '--help.md']) assert.equal((await m.goi('doc_marketing_kit', { tep })).loi, true)
 })

@@ -175,3 +175,16 @@ test('--dry: in việc sẽ làm, không ghi file, không mở/tắt tmux, khôn
   assert.equal(tmuxLenh(e, 'new-session').length + tmuxLenh(e, 'kill-session').length, 0)
   assert.ok(e.logs.some((l) => l.viec === 'mo-kenh' && l.kenh === MOI && l.dry))
 })
+
+test('kenh-them.json: kênh hỏi đáp trong bo-qua.txt được mở; kênh chi phí / phiên chung thì không; .mo-lai → khởi động lại phiên', async () => {
+  const e = moTruong({ kenh: [k(BQ), k(CU), k(CP)] })
+  writeFileSync(join(e.goc, 'kenh-them.json'), JSON.stringify({ hoi: { [BQ]: 'a', [CU]: 'b', [CP]: 'c' } }))
+  await chay(e.io)
+  assert.deepEqual([...e.phien], [`kenh-bap-${BQ}`])
+  writeFileSync(join(e.goc, BQ, '.mo-lai'), ''); e.tmuxGoi.length = 0
+  await chay(e.io)
+  assert.equal(tmuxLenh(e, 'kill-session').length, 1); assert.equal(tmuxLenh(e, 'new-session').length, 1)
+  assert.ok(!existsSync(join(e.goc, BQ, '.mo-lai')))
+  writeFileSync(join(e.goc, 'kenh-them.json'), '{}'); await chay(e.io)
+  assert.equal(e.phien.size, 0, 'bớt khỏi danh sách → trở lại bỏ qua')
+})

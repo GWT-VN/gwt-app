@@ -25,7 +25,8 @@ cd "$KD"
 print -r -- "{\"mcpServers\":{\"kenh\":{\"command\":\"node\",\"args\":[\"$REPO/shopee/mcp-kenh.mjs\"],\"env\":{\"KENH_ID\":\"$ID\",\"KENH_DIR\":\"$KD\"}}}}" > "$DISCORD_STATE_DIR/mcp.json"
 # Kênh hỏi đáp / nạp kiến thức sản phẩm (kenh/nap.json). Kênh nạp: settings riêng sinh từ bot-settings.json, thêm nap_nhap +
 # nap_duyet (cổng duyệt) + doc_training (đọc kênh training). Ghi DB rào ở role bap_nap, không ở đây.
-VAI=$(node -e 'const c=require(process.argv[1]),i=process.argv[2];process.stdout.write((c.kenh_nap??[]).includes(i)?"nap":(c.kenh_hoi??[]).includes(i)?"hoi":"")' "$REPO/kenh/nap.json" "$ID" 2>/dev/null)
+# kenh-them.json: kênh hỏi đáp anh Dũng thêm từ kênh nạp (lệnh quan_ly_kenh).
+VAI=$(node -e 'const c=require(process.argv[1]),i=process.argv[2];let t={};try{t=JSON.parse(require("fs").readFileSync(process.argv[3],"utf8"))}catch{};process.stdout.write((c.kenh_nap??[]).includes(i)?"nap":(c.kenh_hoi??[]).includes(i)||t.hoi?.[i]?"hoi":"")' "$REPO/kenh/nap.json" "$ID" "$HOME/Bots/bap-kenh/kenh-them.json" 2>/dev/null)
 # Mở thêm thư mục inbox: ảnh/tệp tải về bằng download_attachment (mọi kênh, anh Dũng 22/12/2026) — chỉ inbox của ĐÚNG kênh này.
 mkdir -p "$DISCORD_STATE_DIR/inbox"
 SETTINGS="$REPO/kenh/bot-settings.json"; THEM=(--add-dir "$DISCORD_STATE_DIR/inbox"); MODEL=claude-sonnet-5-6
@@ -33,7 +34,7 @@ if [[ $VAI == nap ]]; then
   # Kênh nạp: Opus 5.6 + suy luận sâu để phân tích/phân loại trước khi đề xuất (anh Dũng 21/12/2026) — ít tin, cần kỹ.
   # Kênh hỏi đáp và các kênh khác giữ Sonnet.
   MODEL=claude-opus-5-6; THEM+=(--effort high)
-  node -e 'const fs=require("fs"),[,v,r]=process.argv,s=JSON.parse(fs.readFileSync(v,"utf8"));s.permissions.allow.push("mcp__kenh__nap_nhap","mcp__kenh__nap_duyet","mcp__kenh__doc_training");fs.writeFileSync(r,JSON.stringify(s,null,2))' "$SETTINGS" "$DISCORD_STATE_DIR/settings.json" || exit 1
+  node -e 'const fs=require("fs"),[,v,r]=process.argv,s=JSON.parse(fs.readFileSync(v,"utf8"));s.permissions.allow.push("mcp__kenh__nap_nhap","mcp__kenh__nap_duyet","mcp__kenh__doc_training","mcp__kenh__quan_ly_kenh","mcp__kenh__tim_marketing_kit","mcp__kenh__doc_marketing_kit");fs.writeFileSync(r,JSON.stringify(s,null,2))' "$SETTINGS" "$DISCORD_STATE_DIR/settings.json" || exit 1
   SETTINGS="$DISCORD_STATE_DIR/settings.json"
 fi
 cho=15
@@ -51,6 +52,8 @@ while true; do
   elif [[ -n $VAI ]]; then
     cp "$REPO/kenh/quy-dinh/$([[ $VAI == nap ]] && echo nap-tri-thuc || echo hoi-san-pham).md" "$KD/quy-dinh.md"
     [[ $(<"$KD/CLAUDE.md") == *'@quy-dinh.md'* ]] || print '\n@quy-dinh.md' >> "$KD/CLAUDE.md"
+  elif [[ -f $KD/quy-dinh.md ]]; then
+    print '(kênh này không có quy định riêng)' > "$KD/quy-dinh.md" # vừa bị bớt khỏi danh sách hỏi đáp
   fi
   # Vá plugin (thread + embed) như start-bot.sh: plugin tự cập nhật sẽ ghi đè cache.
   node "$REPO/mac/va-plugin.mjs" >> "$REPO/logs/va-plugin.log" 2>&1
