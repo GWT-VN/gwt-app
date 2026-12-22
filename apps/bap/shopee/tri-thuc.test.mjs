@@ -120,16 +120,23 @@ test('mặc định (Bắp trên Discord): vẫn tìm và đọc được bài w
 })
 
 // 22/12/2026: bài CTS20 đã duyệt vào kho nhưng Bắp đọc theo mã máy vẫn báo "chưa có dữ liệu" tốc độ ra vòi.
-test('doc_tai_lieu theo mã máy: kèm bài nạp của đúng máy đó, tên ngắn khớp mã đầy đủ', async () => {
+test('doc_tai_lieu theo mã máy: kèm bài nạp của đúng máy, đổi tên bán ra mã nội bộ', async () => {
   const nap = (slug, may, md) => ({ slug, title: slug, hang: null, thay_boi: null, content_md: `> Nạp bởi A · duyệt bởi B\n\nMã máy: ${may}\n\n${md}` })
   const bai = [nap('nap/voi', 'CTS20', 'ra vòi 1,5'), nap('nap/hai-may', '**CTD50 (CTD50NG)**, CTS20NG', 'hai máy'), nap('nap/khac', 'CTS10', 'máy khác'),
-    nap('nap/chung', 'tất cả', 'chung'), { ...nap('wiki/x', 'CTS20', 'bài wiki') }]
+    nap('nap/chung', 'tất cả', 'bài chung'), nap('wiki/x', 'CTS20', 'bài wiki'), nap('nap/ush', 'USH10', 'riêng ush'),
+    nap('nap/wh', 'WH15A', 'bản thường'), nap('nap/eco', 'WH15A ECO', 'bản tiết kiệm')]
+  const TEN = [['CTS20', 'CTS20NG'], ['CTS10NB', 'CTS10NB'], ['USH10', 'GTUN-8600HP-G'], ['WH15A', 'WH15A'], ['WH15AECO', 'WH15AECO']]
   const truyVan = async (sql, ts = []) => /knowledge_docs/.test(sql) ? (/slug = \$1/.test(sql) ? bai.filter((b) => b.slug === ts[0]) : bai)
-    : /product_code_alias/.test(sql) ? [{ alias_norm: 'CTS20', internal_code: 'CTS20NG' }]
-    : [{ internal_code: 'CTS20NG', chatbot_doc_md: 'Tốc độ lọc: 0.26 L/phút' }]
+    : /product_code_alias/.test(sql) ? TEN.filter(([a, m]) => (/like/.test(sql) ? a.startsWith(ts[0]) : a === ts[0] || m === ts[0])).map(([a, m]) => ({ alias_norm: a, internal_code: m }))
+    : ts[0].map((m) => ({ internal_code: m, chatbot_doc_md: 'Tốc độ lọc: 0.26 L/phút' }))
+  const doc = async (ma) => (await taoTriThuc({ truyVan }).docTaiLieu({ ma })).content[0].text
   for (const ma of ['CTS20', 'san-pham/CTS20NG']) {
-    const t = (await taoTriThuc({ truyVan }).docTaiLieu({ ma })).content[0].text
+    const t = await doc(ma)
     assert.match(t, /nap\/voi[\s\S]*ra vòi 1,5[\s\S]*hai máy[\s\S]*san-pham\/CTS20NG[\s\S]*0\.26/)
-    assert.doesNotMatch(t, /máy khác|chung|bài wiki/)
+    assert.doesNotMatch(t, /máy khác|bài chung|bài wiki|riêng ush/)
   }
+  assert.match(await doc('USH10'), /riêng ush[\s\S]*san-pham\/GTUN-8600HP-G/)
+  const thuong = await doc('WH15A'), eco = await doc('WH15A ECO')
+  assert.ok(thuong.includes('bản thường') && !thuong.includes('bản tiết kiệm'))
+  assert.ok(eco.includes('bản tiết kiệm') && !eco.includes('bản thường'))
 })

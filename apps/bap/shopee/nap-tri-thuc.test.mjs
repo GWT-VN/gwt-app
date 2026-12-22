@@ -2,7 +2,7 @@
 // rào DB thật ở role bap_nap, smoke Masterdata).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -52,9 +52,9 @@ async function moi({ tins = {}, kqDb = [{ slug: 'x' }], kenhId = KENH, training 
   let quet = null
   await taoServer({ kenhId, kenhDir, api, triThuc: {}, nap: { cauHinh, truyVan, now: () => Date.parse('2026-12-21T03:00:00Z'), henGio: (fn) => { quet = fn } } }).connect(a)
   const c = new Client({ name: 't', version: '1' }); await c.connect(b)
-  const goi = async (name, args) => { const r = await c.callTool({ name, arguments: args }); return { loi: !!r.isError, text: r.content[0].text } }
+  const goi = async (name, args) => { const r = await c.callTool({ name, arguments: name === 'nap_nhap' ? { cho_khach: true, ...args } : args }); return { loi: !!r.isError, text: r.content[0].text } }
   const nhap = () => readdirSync(join(kenhDir, 'nap-nhap')).filter((f) => f.endsWith('.json'))
-  return { c, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
+  return { c, kenhDir, sql, dang, sua, goi, nhap, tins, camXuc, quet: () => quet() }
 }
 const tinGoc = (author = TRANG) => ({ '123456': { id: '123456', author: { id: author }, content: 'CTS10 lõi PP 6 tháng' } })
 const reply = (id, author, content, ref = '900001') => ({ id, author: { id: author }, content, message_reference: { message_id: ref } })
@@ -88,15 +88,28 @@ test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () =>
   assert.equal(e.title, 'Lõi lọc CTS10')
   assert.ok(e.description.includes('Lõi PP thay 6 tháng'))
   assert.equal(e.footer.text, '🟡 Chờ duyệt · nội dung trên sẽ ghi vào kho · nạp bởi Chị Trang')
-  assert.deepEqual(e.fields, [{ name: 'Tin gốc', value: `[Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
+  assert.deepEqual(e.fields, [{ name: 'Ai được biết', value: '👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `[Tin gốc](https://discord.com/channels/1484009253831315456/${KENH}/123456)` }])
   assert.doesNotMatch(JSON.stringify(e), /nap\/|reply/i)
   assert.deepEqual(dang[0].allowed_mentions, { parse: [] })
+})
+
+test('cho_khach false → thẻ ghi "Chỉ nội bộ", nháp lưu loại noi_bo kể cả khi có loai; thiếu cờ → bị từ chối', async () => {
+  const m = await moi({ tins: tinGoc() })
+  const a = { tin_id: '123456', tieu_de: 'Quy trình nhắn khách', noi_dung_md: ND, loai: 'huong_dan' }
+  const r = await m.goi('nap_nhap', { ...a, cho_khach: false })
+  assert.equal(r.loi, false, r.text)
+  assert.match(m.dang[0].embeds[0].fields[0].value, /Chỉ nội bộ/)
+  m.dang.length = 0
+  assert.equal((await m.goi('nap_nhap', { ...a, cho_khach: undefined })).loi, true)
+  assert.equal(m.dang.length, 0)
+  assert.equal((await m.goi('nap_nhap', { ...a, cho_khach: true })).loi, false)
+  assert.deepEqual(m.nhap().map((f) => JSON.parse(readFileSync(join(m.kenhDir, 'nap-nhap', f), 'utf8')).loai).sort(), ['huong_dan', 'noi_bo'])
 })
 
 test('so_voi_kho hiện thành mục "So với kho" trong thẻ', async () => {
   const { dang, goi } = await moi({ tins: tinGoc() })
   await goi('nap_nhap', { tin_id: '123456', tieu_de: 'abc', noi_dung_md: ND, so_voi_kho: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
-  assert.deepEqual(dang[0].embeds[0].fields[0], { name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
+  assert.deepEqual(dang[0].embeds[0].fields[1], { name: 'So với kho', value: '- san-pham/CTS10: chưa ghi chu kỳ lõi PP' })
 })
 
 test('bảng markdown → khối đều cột, nhiều cột hơn dòng thì xoay dọc; chữ thường giữ nguyên', () => {
@@ -242,7 +255,7 @@ test('nap_nhap tin_training: nguồn chuẩn → thẻ ghi người trả lời 
   assert.equal(r.loi, false, r.text)
   assert.match(m.dang[0].embeds[0].footer.text, /nạp bởi Anh Như \(Donald\) \(#training\)$/)
   const g = `https://discord.com/channels/1484009253831315456/${TRAIN}`
-  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Tin gốc', value: `[Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
+  assert.deepEqual(m.dang[0].embeds[0].fields, [{ name: 'Ai được biết', value: '👥 Cả khách (bot trả lời khách được dùng)' }, { name: 'Tin gốc', value: `[Câu hỏi](${g}/800003) · [Trả lời](${g}/800004)` }])
   m.tins['700080'] = reply('700080', HIEN, 'duyệt', '900001')
   assert.equal((await m.goi('nap_duyet', { tin_id: '700080' })).loi, false)
   assert.match(m.sql[0].p[3], new RegExp(`^> Nạp bởi Anh Như \\(Donald\\) \\(#training\\) · duyệt bởi Chị Hiền · .* tin gốc https://discord.com/channels/1484009253831315456/${TRAIN}/800004 · câu hỏi https://discord.com/channels/1484009253831315456/${TRAIN}/800003\n`))

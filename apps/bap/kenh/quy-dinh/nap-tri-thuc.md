@@ -21,6 +21,10 @@ không nói, không lặp ý.
    - 2–6 gạch đầu dòng, mỗi dòng một ý, **số liệu giữ nguyên như nguồn**; số liệu dạng bảng thì để bảng.
    - Dòng cuối `Nguồn: …` (tên tệp / "tin nhắn của …"). Không chép thông tin khách (tên, SĐT, địa chỉ).
    - Không thêm mục "Điểm chính", không câu dẫn kiểu "Hai con số khác nhau, không nhầm lẫn".
+   **Cho khách hay nội bộ** (`cho_khach`, anh Dũng 22/12/2026) — hiện trên thẻ, người duyệt nhìn thấy:
+   - `true`: thông số, tính năng, cách dùng, lắp đặt, vệ sinh máy → bot trả lời khách được dùng.
+   - `false`: quy trình nội bộ, cách tư vấn / chốt khách, lưu ý riêng cho nhân viên, giá vốn, chuyện đối thủ. Không chắc → `false`.
+   - Một nguồn có cả hai loại → tách hai thẻ. Người duyệt góp ý "cho khách biết" / "để nội bộ" → làm lại nháp với cờ đó.
 4. **So với kho** (bước 2) gói thành `so_voi_kho`: tối đa 4 dòng, mỗi dòng MỞ ĐẦU bằng đúng một nhãn, theo thứ tự này
    (nhãn nào không có thì bỏ dòng đó):
    - `⚠️ Khác kho: <slug> ghi "<số/chữ đang có>" → nháp ghi "<số/chữ mới>"` (lệch số liệu, người duyệt phải xem kỹ nhất)

@@ -55,11 +55,10 @@ function dongLoi(r) {
   return `- ${ten}: ${p.join(' · ') || '(chưa có chu kỳ thay)'} — máy ${r.internal_code}`
 }
 
-// Bài nạp ghi "Mã máy: CTS20 (CTS20NG), USH10" — có thể chỉ ghi tên ngắn, nên khớp khi mã đầy đủ BẮT ĐẦU bằng tên đó.
-const napCuaMay = (md, ds) => {
+// Tên máy trong dòng "Mã máy: CTS20 (CTS20NG), WH15A ECO" của bài nạp.
+const mayTrongBai = (md) => {
   const dong = /^\W*Mã máy\W*:(.*)$/mi.exec(md ?? '')?.[1] ?? ''
-  const ten = (dong.toUpperCase().match(/[A-Z0-9-]+/g) ?? []).map((x) => x.replace(/-/g, '')).filter((x) => x.length >= 4 && /\d/.test(x))
-  return ds.some((ma) => ten.some((x) => ma.toUpperCase().replace(/[^A-Z0-9]/g, '').startsWith(x)))
+  return (dong.toUpperCase().replace(/[ -]+ECO\b/g, 'ECO').match(/[A-Z0-9-]+/g) ?? []).filter((x) => x.length >= 4 && /\d/.test(x))
 }
 
 export function taoTriThuc({ truyVan, coWiki = true }) {
@@ -115,7 +114,12 @@ export function taoTriThuc({ truyVan, coWiki = true }) {
     const sp = await truyVan('select internal_code, chatbot_doc_md from public.product_master where internal_code = any($1) and chatbot_doc_md is not null', [ds])
     // Kèm bài từ kênh nạp của máy này (dòng "Mã máy: …"): thiếu thì Bắp đọc theo mã máy sẽ tưởng kho chưa có (22/12/2026,
     // CTS20 tốc độ ra vòi). Bài nạp đứng TRƯỚC vì mới hơn tài liệu sản phẩm.
-    const nap = (await docs()).filter((x) => x.slug.startsWith('nap/') && napCuaMay(x.content_md, ds))
+    // Đổi tên trong bài ra mã qua cùng bảng tên máy (maCua): USH10 có mã nội bộ khác hẳn tên; WH15A không dính WH15A ECO.
+    const nap = []
+    for (const x of await docs()) {
+      if (!x.slug.startsWith('nap/')) continue
+      for (const ten of mayTrongBai(x.content_md)) if ((await maCua(ten)).some((m) => ds.includes(m))) { nap.push(x); break }
+    }
     const bai = [...nap.map((x) => `${x.slug}\n\n${x.content_md}`), ...sp.map((p) => `san-pham/${p.internal_code}\n\n${p.chatbot_doc_md}`)]
     return chu(bai.length ? bai.join('\n\n---\n\n') : `Mã ${ds.join(', ')} chưa có tài liệu.`)
   }
