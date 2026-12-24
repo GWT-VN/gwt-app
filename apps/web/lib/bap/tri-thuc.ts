@@ -9,8 +9,9 @@ export type Bai = { slug: string; title: string; hang: string | null; md: string
 const TRAN = 8
 const DOAN = 300
 
-/** ponytail: đọc hết (~100 bài, ~400 nghìn ký tự) rồi tìm trong JS; tới hàng nghìn bài thì chuyển sang tìm ở DB. */
-export async function docBai(coWiki: boolean, db = mdClient()): Promise<Bai[]> {
+/** Mọi nhân viên vào được app đều được tra cả bài wiki (CEO 25/12: menu Wiki vốn mở cho mọi người).
+ * ponytail: đọc hết (~100 bài, ~400 nghìn ký tự) rồi tìm trong JS; tới hàng nghìn bài thì chuyển sang tìm ở DB. */
+export async function docBai(db = mdClient()): Promise<Bai[]> {
   const [d, s] = await Promise.all([
     db.schema('chatbot').from('knowledge_docs').select('slug, title, hang, content_md').is('thay_boi', null),
     db.from('product_master').select('internal_code, name_en, chatbot_doc_md').not('chatbot_doc_md', 'is', null),
@@ -18,7 +19,7 @@ export async function docBai(coWiki: boolean, db = mdClient()): Promise<Bai[]> {
   if (d.error || s.error) throw new Error('Không đọc được kho tri thức')
   return [
     ...(d.data as { slug: string; title: string; hang: string | null; content_md: string | null }[])
-      .filter((x) => coWiki || !x.slug.startsWith('wiki/')).map((x) => ({ slug: x.slug, title: x.title, hang: x.hang, md: x.content_md ?? '' })),
+      .map((x) => ({ slug: x.slug, title: x.title, hang: x.hang, md: x.content_md ?? '' })),
     ...(s.data as { internal_code: string; name_en: string | null; chatbot_doc_md: string }[])
       .map((x) => ({ slug: `san-pham/${x.internal_code}`, title: x.name_en || x.internal_code, hang: null, md: x.chatbot_doc_md })),
   ]
@@ -43,5 +44,5 @@ export function timBai(ds: Bai[], tuKhoa: string): string {
 export function docMotBai(ds: Bai[], slug: string): string {
   const s = slug.trim().replace(/^\//, '').toLowerCase()
   const d = ds.find((x) => x.slug.toLowerCase() === s)
-  return d ? `${d.slug}${d.hang ? ` (hạng ${d.hang})` : ''}\n\n${d.md}` : `Không thấy bài "${slug.slice(0, 60)}" (hoặc người hỏi chưa có quyền đọc wiki). Dùng tim_tri_thuc để lấy đúng slug.`
+  return d ? `${d.slug}${d.hang ? ` (hạng ${d.hang})` : ''}\n\n${d.md}` : `Không thấy bài "${slug.slice(0, 60)}". Dùng tim_tri_thuc để lấy đúng slug.`
 }

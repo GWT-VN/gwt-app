@@ -120,9 +120,9 @@ describe('trả lời', () => {
     expect(JSON.stringify(goi[1].messages.at(-1))).toContain('Clo dư là lượng clo còn lại')
   })
 
-  it('người không có vai wiki_reader: công cụ không trả bài wiki', async () => {
-    const { goi } = await chay('binh@gwt.vn', [TIM(), sse([{ text: 'Chưa có.' }], 'end_turn')])
-    expect(JSON.stringify(goi[1].messages.at(-1))).toContain('Không thấy bài nào')
+  it('mọi nhân viên đều được tra bài wiki (CEO 25/12), không cần vai wiki_reader', async () => {
+    const { goi } = await chay('binh@gwt.vn', [TIM(), sse([{ text: 'Clo còn lại.' }], 'end_turn')])
+    expect(JSON.stringify(goi[1].messages.at(-1))).toContain('Clo dư là lượng clo còn lại')
   })
 
   it('API lỗi, bị từ chối, hoặc rỗng → câu báo lỗi, không treo ở đang trả lời', async () => {

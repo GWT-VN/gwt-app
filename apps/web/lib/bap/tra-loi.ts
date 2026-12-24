@@ -34,10 +34,10 @@ Giới hạn
 
 const chuoi = (moTa: string, maxLength: number) => ({ type: 'string', minLength: 1, maxLength, description: moTa }) as const
 
-export function congCu(coWiki: boolean, db = mdClient()) {
+export function congCu(db = mdClient()) {
   const tra = taoCongCuTra(db.schema('chatbot') as unknown as SupabaseClient)
   let bai: ReturnType<typeof docBai> | undefined // một lần mỗi câu hỏi
-  const ds = () => (bai ??= docBai(coWiki, db))
+  const ds = () => (bai ??= docBai(db))
   const mot = <K extends string>(k: K, moTa: string, dai = 100) =>
     ({ type: 'object', properties: { [k]: chuoi(moTa, dai) } as Record<K, ReturnType<typeof chuoi>>, required: [k], additionalProperties: false }) as const
   return [
@@ -87,7 +87,7 @@ export async function traLoi(v: { email: string; cuoc: string; traLoi: string; t
 
     const chay = ai.beta.messages.toolRunner({
       model: MODEL, max_tokens: 16_000, max_iterations: 10, stream: true, thread: false,
-      system: HUONG_DAN, tools: congCu(nv.roles?.includes('wiki_reader') ?? false, db), messages,
+      system: HUONG_DAN, tools: congCu(db), messages,
       output_config: { effort: 'low' }, cache_control: { type: 'ephemeral' },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     }, { signal: AbortSignal.timeout(HAN_MS) })

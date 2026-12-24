@@ -3,7 +3,7 @@
  * API ngay trong app rồi ghi dần vào đây; khung chat hỏi lại để hiện chữ. Cùng bảng với trợ lý ERP nên hội thoại hai bên là một; câu
  * của app vào thẳng `answering` (không `queued`) để tiến trình ERP trên Mac mini, nếu bật lại, không nhận trùng.
  * - Chạy bằng service_role (app và Masterdata khác project Auth, RLS theo JWT không dùng được) → MỌI truy vấn tự lọc
- *   `staff_email` = email đã xác thực của người đăng nhập; quyền tra cứu xét theo `staff.roles` bên Masterdata.
+ *   `staff_email` = email đã xác thực của người đăng nhập.
  * - Người hỏi phải có dòng đang hoạt động ở `public.staff` của Masterdata (khoá ngoại của hội thoại).
  */
 import { mdClient } from '@/lib/nen-tang/db'
@@ -42,10 +42,10 @@ const nem = (e: { message: string } | null) => {
 }
 
 /** Dòng nhân viên bên Masterdata (email giữ đúng chữ hoa thường vì là khoá ngoại); null = không có / đã nghỉ. */
-export async function nhanVien(db: Db, email: string): Promise<{ email: string; full_name: string | null; roles: string[] | null } | null> {
-  const { data, error } = await db.from('staff').select('email, full_name, roles').eq('active', true)
+export async function nhanVien(db: Db, email: string): Promise<{ email: string; full_name: string | null } | null> {
+  const { data, error } = await db.from('staff').select('email, full_name').eq('active', true)
   nem(error)
-  return (data as { email: string; full_name: string | null; roles: string[] | null }[]).find((x) => x.email?.toLowerCase() === email.toLowerCase()) ?? null
+  return (data as { email: string; full_name: string | null }[]).find((x) => x.email?.toLowerCase() === email.toLowerCase()) ?? null
 }
 const emailNhanVien = async (db: Db, email: string) => (await nhanVien(db, email))?.email ?? null
 
