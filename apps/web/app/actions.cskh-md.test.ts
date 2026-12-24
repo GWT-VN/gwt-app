@@ -39,7 +39,7 @@ vi.mock('@/lib/nen-tang/kiem-quyen', () => ({
   doQuyen: vi.fn(async () => {}), coQuyen: vi.fn(async () => true), coQuyenHienNut: vi.fn(async () => true),
 }))
 
-import { createTicket, getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial, updateTicket } from './actions'
+import { capNhatDiaChiMay, createTicket, getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial, updateTicket } from './actions'
 import { suaTicketDb } from '@/lib/cskh/ticket'
 import { danhMucLoi, doiMayTicket, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay } from './ticket/loi-actions'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
@@ -231,6 +231,18 @@ describe('CSKH_NGUON=md: ghi ticket / lỗi vào MD, không chạm bảng ticket
     rpcKq = null
     await suaTicketDb('TK-1', { ngay_bao: '2026-12-01', cs_theo_doi: 'Trang', kt_ho_so: null })
     expect(rpc[0]).toEqual(['update_ticket', { p_ticket: 'TK-1', p_patch: { reported_on: '2026-12-01', cs_follow: 'Trang', technician_profile_id: null } }])
+  })
+})
+
+describe('cập nhật địa chỉ máy theo CSKH_NGUON', () => {
+  it('md: chặn, không gọi DB', async () => {
+    vi.stubEnv('CSKH_NGUON', 'md')
+    expect(await capNhatDiaChiMay('k1', '12 Lê Lợi')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: cập nhật địa chỉ máy tạm làm ở app cũ.' })
+    expect(goi).toEqual([])
+  })
+  it('st: ghi installed_base như cũ', async () => {
+    expect((await capNhatDiaChiMay('k1', ' 12 Lê Lợi ')).ok).toBe(true)
+    expect(ghi).toContainEqual(['st:public.installed_base', expect.objectContaining({ install_address: '12 Lê Lợi' })])
   })
 })
 

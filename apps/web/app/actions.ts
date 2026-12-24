@@ -1,5 +1,6 @@
 'use server'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { gopKhachDb, suaKhachDb, taoKhachDb } from '@/lib/cskh/khach'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { chuanBiThietBiCombo } from '@/lib/bh/chuaSerial'
@@ -22,7 +23,7 @@ import { coQuyen, coQuyenHienNut, doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { antoanChoOr, chuanHoaTuKhoa, mauDauTu, sapXepHopLe, gomKhoa, dieuKienTungTu, xepTheoTen } from '@/bang'
 import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc, SapXep } from '@/bang'
 import { goiYGomTu, type CumGoiY } from '@/lib/goiYNhom'
-import { sinhLichBaoTri, suyChuKyTuMoc, vungTheoTinh, type Vung } from '@/lib/lichBaoTri'
+import { nhanGoi, sinhLichBaoTri, suyChuKyTuMoc, tenBoMay, vungTheoTinh, type Vung } from '@/lib/lichBaoTri'
 import { traKhachTheoSdt, type KetQuaTraKhach } from '@/lib/tra-khach'
 import { maDaNhanMay } from '@/lib/khach/da-nhan-may'
 import { xepGoiY, type GoiYKhach, type KhachUngVien } from '@/lib/khopPlanKhach'
@@ -1769,7 +1770,7 @@ export async function lenLichBaoTri(
     const { data: ib } = await db.from('installed_base').select('install_date')
       .eq('customer_id', p.customer_id).eq('status', 'active').not('install_date', 'is', null)
       .order('install_date').limit(1).maybeSingle()
-    batDau = (ib as { install_date: string | null } | null)?.install_date ?? new Date().toISOString().slice(0, 10)
+    batDau = (ib as { install_date: string | null } | null)?.install_date ?? ngayVNHomNay()
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(batDau)) return { ok: false, error: 'Ngày bắt đầu không hợp lệ (YYYY-MM-DD).' }
   const chuKy = input.chuKyThang ?? p.chu_ky_thang ?? 3
@@ -2027,7 +2028,7 @@ export type BoiCanhKhach = {
   tinh: string | null
   plans: { id: string; nhan: string }[]
   visits: { id: string; nhan: string }[]
-  machines: { serial: string; nhan: string; dia_chi: string | null; loi: { code: string; ten: string | null }[] }[]
+  machines: { serial: string; nhan: string; boMay: string; dia_chi: string | null; loi: { code: string; ten: string | null }[] }[]
   tickets: { code: string; nhan: string }[]
 }
 
@@ -2037,12 +2038,12 @@ export async function boiCanhKhach(customerId: string): Promise<BoiCanhKhach> {
   await doQuyen('cs.khach.xem')
   const db = dataClient()
   const [{ data: ib }, { data: plans }, { data: tks }, { data: kh }] = await Promise.all([
-    db.from('installed_base').select('serial, internal_code, model_freetext, install_address').eq('customer_id', customerId).eq('status', 'active'),
+    db.from('v_installed_base').select('serial, internal_code, product_name, install_address').eq('customer_id', customerId).eq('status', 'active'),
     db.from('maintenance_plan').select('id, bo_may').eq('customer_id', customerId),
     bangCskh('tickets').select('ticket_code, description').eq('customer_id', customerId).order('created_at', { ascending: false }).limit(30),
     bangCskh('cs_customers').select('address, province').eq('id', customerId).maybeSingle(),
   ])
-  const machines = (ib ?? []) as { serial: string; internal_code: string | null; model_freetext: string | null; install_address: string | null }[]
+  const machines = (ib ?? []) as { serial: string; internal_code: string | null; product_name: string | null; install_address: string | null }[]
   const c = kh as { address: string | null; province: string | null } | null
   const planRows = (plans ?? []) as { id: string; bo_may: string | null }[]
   // Lượt bảo trì CHƯA làm của khách (để gán "bảo trì" đúng lượt/lịch).
@@ -2070,7 +2071,7 @@ export async function boiCanhKhach(customerId: string): Promise<BoiCanhKhach> {
     plans: planRows.map((p) => ({ id: p.id, nhan: p.bo_may ?? 'Gói bảo trì' })),
     visits,
     machines: machines.map((m) => ({
-      serial: m.serial, nhan: `${m.model_freetext ?? m.internal_code ?? ''} · ${m.serial}`.trim(), dia_chi: m.install_address,
+      serial: m.serial, nhan: `${tenBoMay(m)} · ${m.serial}`, boMay: tenBoMay(m), dia_chi: m.install_address,
       loi: m.internal_code ? loiTheoIc.get(m.internal_code) ?? [] : [],
     })),
     tickets: ((tks ?? []) as { ticket_code: string; description: string | null }[]).map((t) => ({ code: t.ticket_code, nhan: `${t.ticket_code}${t.description ? ` · ${t.description.slice(0, 40)}` : ''}` })),
@@ -2080,6 +2081,7 @@ export async function boiCanhKhach(customerId: string): Promise<BoiCanhKhach> {
 /** Cập nhật địa chỉ lắp cho MỌI máy đang active của khách (khi khách chuyển địa chỉ mới). CHỈ QUẢN LÝ. */
 export async function capNhatDiaChiMay(customerId: string, diaChi: string): Promise<{ ok: true; so: number } | { ok: false; error: string }> {
   await requireStaff(); if (!(await coQuyen('cs.may.lap_thu_doi', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('cập nhật địa chỉ máy'); if (chan) return chan
   const d = diaChi.trim()
   if (!d) return { ok: false, error: 'Địa chỉ trống.' }
   const { error, count } = await dataClient().from('installed_base')
@@ -2158,7 +2160,7 @@ export async function datTrangThaiLichKT(id: string, trangThai: 'hen' | 'xong' |
   let capNhat = 0
   if (trangThai === 'xong') {
     const { data: lich } = await db.from('lich_ky_thuat').select('ngay').eq('id', id).maybeSingle()
-    const ngay = (lich as { ngay: string } | null)?.ngay ?? new Date().toISOString().slice(0, 10)
+    const ngay = (lich as { ngay: string } | null)?.ngay ?? ngayVNHomNay()
     const { data: viec } = await db.from('lich_ky_thuat_viec').select('loai_viec, ref, mo_ta').eq('lich_id', id)
     // Gom lỗi thay vì nuốt: ghi hỏng mà vẫn báo "đã hoàn thành" là đúng vết lỗi #11 cũ
     // (tạo lịch thất bại IM LẶNG). Chuyến vẫn được đánh dấu xong — việc đó đã ghi ở trên và
@@ -2509,7 +2511,7 @@ export async function logReplacement(input: {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.replaced_at)) {
     return { ok: false as const, error: 'Ngày không hợp lệ.' }
   }
-  if (input.replaced_at > new Date().toISOString().slice(0, 10)) {
+  if (input.replaced_at > ngayVNHomNay()) {
     return { ok: false as const, error: 'Không ghi được ngày thay ở tương lai.' }
   }
   const { error } = await dataClient().from('filter_replacement').insert({
@@ -3991,7 +3993,7 @@ async function kemMay(db: ReturnType<typeof dataClient>, khach: KhachTom[]): Pro
     customer_id: string; serial: string; product_name: string | null; internal_code: string | null
     parent_serial: string | null; warranty_activated: boolean; warranty_full_end: string | null
   }[]
-  const homNay = new Date().toISOString().slice(0, 10)
+  const homNay = ngayVNHomNay()
   return khach.map((k) => {
     const cua = may.filter((x) => x.customer_id === k.id)
     const co = new Set(cua.map((x) => x.serial))
@@ -4404,7 +4406,7 @@ export async function bhChoKichHoat(q = '', nguon?: string, limit = 500): Promis
 export async function kichHoatNhanh(input: {
   serial: string; customer_id: string; install_date?: string; install_address?: string
 }) {
-  const ngay = input.install_date?.trim() || new Date().toISOString().slice(0, 10)
+  const ngay = input.install_date?.trim() || ngayVNHomNay()
   const r = await dangKyBaoHanh({
     serial: input.serial, customer_id: input.customer_id,
     install_date: ngay, install_address: input.install_address,
@@ -4635,7 +4637,7 @@ export async function xuatBaoTri(tt: string | undefined, q: string, cot: string[
   const rows = await gomTatCa((trang, moiTrang) => maintenanceDue(tt ?? '', q, { trang, moiTrang, ngtu, ngden, goi: loc.goi, bo_may: loc.bo_may }))
   const cols = XUAT_BAOTRI_COT.filter((c) => cot.includes(c.key))
   await ghiAudit('export_bao_tri', 'maintenance_visit', { q, so_dong: rows.length })
-  return { ok: true, csv: noiDungCsvBang(rows as unknown as Record<string, unknown>[], cols) }
+  return { ok: true, csv: noiDungCsvBang(rows.map((r) => ({ ...r, loai_goi: nhanGoi(r.loai_goi) })), cols) }
 }
 
 export async function xuatLoi(tt: string | undefined, q: string, cot: string[], ngtu?: string, ngden?: string, loc: { sp?: string; ma_loi?: string } = {}): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
@@ -4707,7 +4709,7 @@ export async function createTicket(input: {
   if (!sr.ok) return { ok: false as const, error: sr.error }
   // Mã MỚI: TK-YYMM-NNN (STT 3 số reset theo tháng). Mã cũ GWT-… giữ nguyên.
   // Dùng ngày tạo (ca backdate) để mã đúng tháng; parse chuỗi tránh lệch múi giờ.
-  const isoNgay = input.created_at?.trim() ? input.created_at.trim().slice(0, 10) : new Date().toISOString().slice(0, 10)
+  const isoNgay = input.created_at?.trim() ? input.created_at.trim().slice(0, 10) : ngayVNHomNay()
   const [yFull, mm] = isoNgay.split('-')
   const prefix = `TK-${yFull.slice(2)}${mm}-`
   const { data: last, error: e1 } = await db

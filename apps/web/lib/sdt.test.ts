@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chuanHoaSdt, sdtChuanMuc, canhBaoSdt } from './sdt'
+import { chuanHoaSdt, sdtChuanMuc, canhBaoSdt, chanSdt } from './sdt'
 
 // Số dùng trong test là số GIẢ dải 090000000x, không phải SĐT khách thật.
 
@@ -58,4 +58,14 @@ describe('canhBaoSdt — cảnh báo chứ không chặn', () => {
   it('số 11 chữ số thì nói rõ là phải 10 số', () => {
     expect(canhBaoSdt('09000000012')).toContain('10 số')
   })
+})
+
+describe('chanSdt — rào khi LƯU khách (Sales + CSKH cùng ngưỡng 10–11 số)', () => {
+  const LOI = 'Số điện thoại phải có 10 hoặc 11 số, bắt đầu bằng 0.'
+  it('số sai → câu lỗi', () => expect(chanSdt('12345')).toBe(LOI))
+  it('số đúng / 84… / ô trống → lưu được', () => {
+    for (const x of ['0900000001', '84900000001', '', null, undefined]) expect(chanSdt(x)).toBeNull()
+  })
+  it('số cũ sai sẵn, sửa ô khác → vẫn lưu được', () => expect(chanSdt('12345', '12345')).toBeNull())
+  it('đổi từ số sai này sang số sai khác → chặn', () => expect(chanSdt('1234', '12345')).toBe(LOI))
 })

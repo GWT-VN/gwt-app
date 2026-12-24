@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chanNeuThieuQuyen, quyenChoMan } from '@/lib/nen-tang/kiem-quyen'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TuSinh } from '@/components/work/v2/TuSinh'
 import { manTuSinh, nenTang } from '../actions'
@@ -34,7 +35,7 @@ export default async function TuSinhPage() {
   return (
     <ManV2>
       <Suspense>
-        <TuSinh duLieu={duLieu} nenTang={nt} duocSuaLuat={quyen['work.luat_tu_sinh'] ?? false} />
+        <TuSinh duLieu={duLieu} nenTang={nt} duocSuaLuat={quyen['work.luat_tu_sinh'] ?? false} chiAppCu={cskhNguon() === 'md'} />
       </Suspense>
     </ManV2>
   )

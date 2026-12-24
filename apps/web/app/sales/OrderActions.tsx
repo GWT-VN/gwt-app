@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { thongBao } from '@/components/ui/sonner'
 import { TooltipNhanh } from '@/components/ui/tooltip'
 import { PencilSimple, Trash } from '@phosphor-icons/react/ssr'
 
@@ -22,6 +23,7 @@ export function OrderActions({ orderCode }: { orderCode: string }) {
       setErr(res.error)
       throw new Error(res.error)
     }
+    thongBao.xong(`Đã xoá đơn ${orderCode}`)
     router.push('/sales')
     router.refresh()
   }

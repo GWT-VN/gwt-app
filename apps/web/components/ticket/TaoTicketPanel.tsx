@@ -255,7 +255,7 @@ function FormTao({
                     </TheChon>
                   )
                 })}
-                <TheChon value={KHAC} ten="Máy khác hoặc chưa rõ máy" phu="Gõ serial nếu có, hoặc bổ sung ở chi tiết ticket sau" />
+                <TheChon value={KHAC} ten="Máy khác hoặc chưa rõ máy" phu="Gõ serial nếu có, hoặc bỏ trống" />
               </RadioGroup>
             )}
             {nhapTay && (
@@ -265,7 +265,7 @@ function FormTao({
                   <SerialTraCuu nhan="Serial máy" value={serial} onChange={setSerial} onKetQua={setKetQua} />
                 </div>
                 {!dsMay.length && (
-                  <FieldDescription>Khách chưa có máy trong hệ thống. Chưa có serial thì bỏ trống, bổ sung ở chi tiết ticket sau.</FieldDescription>
+                  <FieldDescription>Khách chưa có máy trong hệ thống. Chưa có serial thì bỏ trống; khi máy được đăng ký bảo hành cho khách, chọn máy ở đầu ticket.</FieldDescription>
                 )}
               </>
             )}

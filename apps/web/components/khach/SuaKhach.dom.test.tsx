@@ -18,11 +18,15 @@ const a = vi.hoisted(() => ({
   datSdtMacDinh: vi.fn(),
   datDiaChiMacDinh: vi.fn(),
   luuThongTinKhac: vi.fn(),
+  xoaKhach: vi.fn(),
 }))
+const push = vi.hoisted(() => vi.fn())
+const xong = vi.hoisted(() => vi.fn())
 vi.mock('@/app/actions', () => a)
 vi.mock('@/app/khach/[id]/sdt-actions', () => ({ datSdtMacDinh: a.datSdtMacDinh, datDiaChiMacDinh: a.datDiaChiMacDinh }))
 vi.mock('@/app/khach/[id]/thong-tin-khac-actions', () => ({ luuThongTinKhac: a.luuThongTinKhac }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }))
+vi.mock('@/components/ui/sonner', async (goc) => ({ ...(await goc<object>()), thongBao: { xong, loi: vi.fn(), dangChay: vi.fn(), dong: vi.fn() } }))
 
 beforeEach(() => {
   for (const f of Object.values(a)) f.mockReset().mockResolvedValue(ok)
@@ -30,11 +34,12 @@ beforeEach(() => {
 
 const KHACH = { id: 'K1', ten: 'Khách thử', sdt: '0900000001', tinh: 'Hà Nội', diaChi: 'Số 1 Hàng Bông', nguon: null, maKh: null, maSales: null, phuTrach: null }
 
-function Khung({ dong }: { dong: () => void }) {
+function Khung({ dong, duocXoa = true }: { dong: () => void; duocXoa?: boolean }) {
   const the = useTheSuaKhach({
     mo: true,
     dong,
     demo: false,
+    duocXoa,
     khach: KHACH,
     lienHe: [{ id: 'c1', sdt: '0912345678', ten: 'Chị Hoa', vaiTro: 'manager', chinh: false, zalo: true, ghiChu: null }], // pii-ok: số giả
     diaChiPhu: [{ id: 'd1', diaChi: 'Kho Long Biên', loai: 'lap_dat', tinh: 'Hà Nội' }],
@@ -47,10 +52,10 @@ function Khung({ dong }: { dong: () => void }) {
   )
 }
 
-function mo(onOpenChange = vi.fn()) {
+function mo(onOpenChange = vi.fn(), duocXoa = true) {
   render(
     <DsRoot>
-      <Khung dong={onOpenChange} />
+      <Khung dong={onOpenChange} duocXoa={duocXoa} />
     </DsRoot>,
   )
   return { onOpenChange, panel: screen.getByRole('complementary', { name: 'Chỉnh sửa thông tin' }) }
@@ -178,4 +183,34 @@ test('Thông tin khác: bỏ dòng đang có → luuThongTinKhac với danh sác
   await u.click(within(panel).getByRole('button', { name: 'Bỏ thông tin khác 1' }))
   await u.click(within(panel).getByRole('button', { name: 'Lưu' }))
   expect(a.luuThongTinKhac).toHaveBeenCalledWith('K1', [])
+})
+
+test('Xoá khách: hỏi lại rồi gọi xoaKhach đúng id; ẩn ngay → về danh sách', async () => {
+  const u = userEvent.setup()
+  a.xoaKhach.mockResolvedValue({ ok: true, applied: true })
+  const { panel } = mo()
+  await u.click(within(panel).getByRole('button', { name: 'Xoá khách' }))
+  expect(a.xoaKhach).not.toHaveBeenCalled()
+  const hop = await screen.findByRole('alertdialog', { name: 'Xoá khách Khách thử?' })
+  await u.click(within(hop).getByRole('button', { name: 'Xoá khách' }))
+  expect(a.xoaKhach).toHaveBeenCalledWith('K1')
+  expect(xong).toHaveBeenCalledWith('Đã xoá khách Khách thử')
+  expect(push).toHaveBeenCalledWith('/khach-hang')
+})
+
+test('Xoá khách khi phải chờ duyệt → báo đã gửi, đóng form, ở lại trang', async () => {
+  const u = userEvent.setup()
+  push.mockClear()
+  a.xoaKhach.mockResolvedValue({ ok: true, applied: false })
+  const { panel, onOpenChange } = mo()
+  await u.click(within(panel).getByRole('button', { name: 'Xoá khách' }))
+  await u.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Xoá khách' }))
+  expect(xong).toHaveBeenCalledWith('Đã gửi yêu cầu xoá, chờ duyệt')
+  expect(onOpenChange).toHaveBeenCalled()
+  expect(push).not.toHaveBeenCalled()
+})
+
+test('không có quyền xin xoá → không có nút', () => {
+  const { panel } = mo(vi.fn(), false)
+  expect(within(panel).queryByRole('button', { name: 'Xoá khách' })).toBeNull()
 })

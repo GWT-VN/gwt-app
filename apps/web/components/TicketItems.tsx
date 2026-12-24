@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,7 @@ import { addTicketItem, deleteTicketItem, type TicketMuc, type CatalogItem } fro
 import { SerialPicker } from '@/components/SerialPicker'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 /** Chỉ giữ chữ số — dùng cho ô SL / Thành tiền (chặn ký tự lạ ngay khi gõ). */
 const chiSo = (s: string) => s.replace(/[^\d]/g, '')
 

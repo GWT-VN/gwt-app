@@ -19,7 +19,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { thongBao } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { canhBaoSdt } from '@/lib/sdt'
+import { canhBaoSdt, chanSdt } from '@/lib/sdt'
 import { FORM_SUA, LUOI_SUA, NHOM_SUA, THE_SUA } from './SuaKhach'
 import { lamMoiHoSo } from './use-ho-so'
 
@@ -163,7 +163,7 @@ export function FormSuaKhachSales({ ma, maKh, sua: { initial, kenh, nhanVien, kh
           <FormSection tieuDe="Thông tin KH" className={NHOM_SUA}>
             <Card className={THE_SUA}>
               <FormGrid className={LUOI_SUA}>
-                {o('phone', 'SĐT', { type: 'tel', khoa: true, mo: khoaSheet ? undefined : canhBaoSdt(f.phone ?? '') })}
+                {o('phone', 'SĐT', { type: 'tel', khoa: true, mo: khoaSheet ? undefined : (chanSdt(f.phone, initial.phone) ?? canhBaoSdt(f.phone)) })}
                 {o('email', 'Email', { type: 'email' })}
                 {o('ngay_sinh', 'Ngày sinh', { type: 'date' })}
               </FormGrid>

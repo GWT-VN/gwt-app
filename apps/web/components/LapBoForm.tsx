@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Input } from '@/components/ui/input'
 import { Combobox } from '@/components/ui/combobox'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ import { ChonTinh } from '@/components/ChonTinh'
 import { KhachPicker } from '@/components/KhachPicker'
 import { SerialRo } from '@/components/SerialRo'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 /** Ô chọn serial tồn kho cho 1 thiết bị của bộ (lọc theo mã nội bộ, chưa kích hoạt BH).
  *  Chọn từ danh sách HOẶC gõ số CUỐI để tìm (gõ 123 -> ưu tiên serial kết thúc 123). */
@@ -198,7 +199,7 @@ export function LapBoForm() {
       {/* 3. Khách */}
       <div>
         <label className="text-sm font-medium text-foreground">3. Khách hàng</label>
-        <p className="text-xs text-muted-foreground mb-1">Tìm khách đã có; không có thì tạo mới (admin duyệt sau).</p>
+        <p className="text-xs text-muted-foreground mb-1">Tìm khách đã có; không có thì tạo mới.</p>
         <KhachPicker onPick={chonKhach} />
       </div>
 

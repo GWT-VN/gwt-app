@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { thongBao } from '@/components/ui/sonner'
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -19,13 +20,14 @@ export function CustomerActions({ customerCode }: { customerCode: string }) {
       setErr(res.error)
       throw new Error(res.error)
     }
+    thongBao.xong(`Đã xoá khách ${customerCode}`)
     router.push('/sales/khach')
     router.refresh()
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="destructive" size="sm" onClick={() => { setErr(null); setMo(true) }}>
+      <Button variant="destructive" onClick={() => { setErr(null); setMo(true) }}>
         Xoá khách
       </Button>
       <ConfirmDialog

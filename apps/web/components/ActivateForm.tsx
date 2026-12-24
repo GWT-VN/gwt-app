@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { activateWarranty } from '@/app/actions'
@@ -15,7 +16,7 @@ export function ActivateForm({
   activated: boolean
   hasPolicy: boolean
 }) {
-  const [date, setDate] = useState(defaultDate ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(defaultDate ?? ngayVNHomNay())
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const router = useRouter()

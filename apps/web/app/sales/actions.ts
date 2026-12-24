@@ -1,5 +1,6 @@
 'use server'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { bangCskh } from '@/lib/cskh/bang'
 import { revalidatePath } from 'next/cache'
 import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
@@ -30,6 +31,7 @@ import {
   isAppCustomer,
 } from './_db'
 import { tinhKhuyenMai, tongDon } from './_calc'
+import { chanSdt } from '@/lib/sdt'
 import { cacBienThe, gomDanhSachTinh } from '@/lib/tinhGom'
 import { DON_MAC_DINH } from './_types'
 import { dauTheoSheet, dongTheoSheet, phuBoSung } from './_sheet-uu-tien'
@@ -622,7 +624,7 @@ async function giaNiemYetTheoMa(
     .select('internal_code, gia_vat, hieu_luc_tu, hieu_luc_den')
     .in('internal_code', ma)
     .eq('kenh', 'NIEM_YET')
-  const moc = ngay || new Date().toISOString().slice(0, 10)
+  const moc = ngay || ngayVNHomNay()
   for (const r of (data ?? []) as Array<Record<string, unknown>>) {
     const tu = (r.hieu_luc_tu as string) ?? ''
     const den = (r.hieu_luc_den as string) ?? null
@@ -1159,6 +1161,8 @@ export async function xoaDon(orderCode: string): Promise<Kq> {
 export async function taoKhach(input: CustomerInput): Promise<Kq<{ customer_code: string }>> {
   await chanSales()
   if (!input.name?.trim() && !input.phone?.trim()) return { ok: false, error: 'Cần ít nhất Tên hoặc SĐT.' }
+  const loiSdt = chanSdt(input.phone)
+  if (loiSdt) return { ok: false, error: loiSdt }
   const kq = await ghiLai('sales_tao_khach', '(mã cấp khi lưu)',
     { co_sdt: !!input.phone?.trim() },
     () => createCustomer(input))
@@ -1168,6 +1172,13 @@ export async function taoKhach(input: CustomerInput): Promise<Kq<{ customer_code
 
 export async function suaKhach(code: string, input: CustomerInput): Promise<Kq<{ customer_code: string }>> {
   await chanSales()
+  // Khách Sheet (KH…): app không ghi ô SĐT (updateCustomer bỏ qua) → chỉ kiểm khách app.
+  if (isAppCustomer(code) && chanSdt(input.phone)) {
+    const { data } = await dataClient().from('customers').select('phone, phone_chuan').eq('customer_code', code).maybeSingle()
+    const c = data as { phone: string | null; phone_chuan: string | null } | null
+    const loiSdt = chanSdt(input.phone, c?.phone_chuan || c?.phone) // cùng thứ tự với số form nạp (getCustomerForEdit)
+    if (loiSdt) return { ok: false, error: loiSdt }
+  }
   const kq = await ghiLai('sales_sua_khach', `khach:${code}`,
     { tu_sheet: !isAppCustomer(code) },
     async () => { await updateCustomer(code, input); return { customer_code: code } })

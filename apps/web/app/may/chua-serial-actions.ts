@@ -6,6 +6,7 @@
 // Riêng file này — chỉ đụng app/actions.ts ở lapBoCombo (cho phép thiết bị chưa có serial).
 
 import { revalidatePath } from 'next/cache'
+import { chanMd } from '@/lib/cskh/nguon'
 import { dataClient } from '@/lib/nen-tang/db'
 import { layNhanVien, requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
@@ -28,6 +29,7 @@ export async function kichHoatChuaSerial(input: {
 }): Promise<KQ<{ serial: string }>> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('kích hoạt bảo hành'); if (chan) return chan
   const ic = input.internal_code?.trim()
   if (!ic) return { ok: false, error: 'Chưa có serial thì phải chọn máy để tính hạn bảo hành.' }
   if (!input.customer_id) return { ok: false, error: 'Chọn khách.' }
@@ -82,6 +84,7 @@ export async function dsMayChoSerial(): Promise<MayChoSerial[]> {
 export async function boSungSerial(maTam: string, serial: string): Promise<KQ<{ serial: string }>> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('bổ sung serial'); if (chan) return chan
   const s = serial?.trim()
   if (!maTam?.trim()) return { ok: false, error: 'Thiếu mã máy.' }
   if (!s) return { ok: false, error: 'Nhập serial thật.' }

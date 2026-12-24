@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { giaSauGiam, mucApDung, conHieuLuc, ctkmChoDon, giaTheoBac, capGiaVaPct, khachDuocHuong, type KhachXet } from './_ctkm'
+import { giaSauGiam, mucApDung, conHieuLuc, ctkmChoDon, giaTheoBac, capGiaVaPct, khachDuocHuong, trangThaiCtkm, type KhachXet } from './_ctkm'
+
+describe('trangThaiCtkm — nhãn theo ngày, không chỉ theo cột trang_thai (24/12)', () => {
+  const homNay = '2026-12-24'
+  const c = (o = {}) => ({ trang_thai: 'ban_hanh', tu_ngay: '2026-09-01', den_ngay: '2026-09-30' as string | null, ...o })
+  it.each([
+    ['đã ban hành, quá ngày kết thúc', {}, 'het_han'],
+    ['không có ngày kết thúc', { den_ngay: null }, 'ban_hanh'],
+    ['kết thúc đúng hôm nay vẫn chạy', { den_ngay: homNay }, 'ban_hanh'],
+    ['chưa tới ngày bắt đầu', { tu_ngay: '2027-01-01', den_ngay: null }, 'sap_chay'],
+    ['nháp giữ nguyên dù quá ngày', { trang_thai: 'nhap' }, 'nhap'],
+    ['đã kết thúc giữ nguyên', { trang_thai: 'ket_thuc' }, 'ket_thuc'],
+  ])('%s', (_, o, kq) => expect(trangThaiCtkm(c(o), homNay)).toBe(kq))
+})
 
 describe('giaSauGiam — ba kiểu giảm CEO chốt 21/08', () => {
   it('PCT: CTS20 niêm yết 39.950.000 giảm 12% -> 35.156.000', () => {

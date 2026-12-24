@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Fragment, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, DotsThree } from '@phosphor-icons/react/ssr'
@@ -27,7 +28,7 @@ const SU_KIEN_BOT_KHO: Record<string, string> = { kho_nhap: 'Nhập kho (bot kho
 
 type KetQua = { ok: true; applied?: boolean; ma_moi?: string } | { ok: false; error: string }
 type Hop = 'lap' | 'doi_may' | 'doi_serial' | 'doi_khach' | 'go' | { sua: SuDungSerial } | { xoa: SuDungSerial }
-const homNay = () => new Date().toISOString().slice(0, 10)
+const homNay = ngayVNHomNay
 /** dd/mm/yyyy theo giờ VN của một mốc ISO — nhãn ngày của nhật ký (TimelineItem chỉ hiện giờ). */
 const ngayVN = (iso: string) => {
   const d = new Date(Date.parse(iso) + 7 * 3600_000).toISOString()

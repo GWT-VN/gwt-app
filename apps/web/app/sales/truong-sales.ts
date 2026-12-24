@@ -60,7 +60,9 @@ export const TAB_CTKM = [
   { v: 'dang-chay', ten: 'Đang chạy', loc: 'tt=ban_hanh' },
   { v: 'nhap', ten: 'Nháp', loc: 'tt=nhap' },
 ]
-export const NHAN_TT_CTKM: Record<string, string> = { ban_hanh: 'Đang chạy', nhap: 'Nháp', ket_thuc: 'Đã kết thúc' }
+export const NHAN_TT_CTKM: Record<string, string> = {
+  ban_hanh: 'Đang chạy', sap_chay: 'Sắp chạy', nhap: 'Nháp', het_han: 'Hết hạn', ket_thuc: 'Đã kết thúc',
+}
 
 /** Link cũ (`ngtu`/`ngden`, ngden tính cả ngày đó) → giá trị trường ngày mới; null = không có. */
 export function ngayTuLinkCu(ngtu?: string, ngden?: string): string | null {

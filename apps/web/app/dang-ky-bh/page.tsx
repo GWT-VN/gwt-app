@@ -55,7 +55,7 @@ export default async function DangKyBHPage({ searchParams }: { searchParams: Pro
             <AlertDescription>
               Gắn máy (serial) cho khách và kích hoạt bảo hành. Chọn <strong>1 máy lẻ</strong> hoặc
               <strong> 1 bộ combo</strong> (WH15A/WH30A…). Thông tin máy tự lấy từ kho serial;
-              khách mới tạo được ngay nhưng <strong>chờ admin duyệt</strong>.
+              khách mới tạo được ngay tại đây.
             </AlertDescription>
           </Alert>
           <ChonKieuLap />

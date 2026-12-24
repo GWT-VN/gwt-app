@@ -10,6 +10,7 @@
  * - Chi tiết máy chỉ ĐỌC; thao tác ghi (kích hoạt BH, bổ sung serial, thay lõi, quản lý máy) ở trang máy — nút "Mở trang máy".
  * - Khổ hẹp (container query trên vỏ bảng): ≤ 560 ẩn Lần thay / Bộ máy / Loại ticket, ≤ 420 ẩn thêm Ngày tạo ticket.
  */
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { BH } from '@/lib/loi/traCuuForm'
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -58,7 +59,7 @@ const BangCon = ({ nhan, children }: { nhan: string; children: ReactNode }) => (
 
 export { BH }
 export const loaiBh = (m: MayHoSo): keyof typeof BH =>
-  !m.warranty_activated ? 'chua' : m.warranty_full_end && m.warranty_full_end < new Date().toISOString().slice(0, 10) ? 'het' : 'con'
+  !m.warranty_activated ? 'chua' : m.warranty_full_end && m.warranty_full_end < ngayVNHomNay() ? 'het' : 'con'
 
 export const ChoSerial = () => (
   <Badge variant="soft" color="warning" className="shrink-0">
@@ -173,12 +174,10 @@ function BangBaoTri({ ds, nhan, mep }: { ds: BaoTriHoSo[]; nhan: string; mep?: b
 const gon = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 export function baoTriCuaMay(bt: BaoTriHoSo[], m: MayHoSo, soMay: number) {
   if (soMay === 1) return bt
-  const ma = [maMayNgan(m), m.internal_code]
-    .filter((x): x is string => !!x)
-    .map(gon)
-    .filter(Boolean)
-  return bt.filter((v) => v.boMay && ma.some((x) => gon(v.boMay!).includes(x)))
+  return bt.filter((v) => v.boMay && dungMay(v.boMay, m))
 }
+const dungMay = (boMay: string, m: MayHoSo) =>
+  [maMayNgan(m), m.internal_code].some((x) => !!x && !!gon(x) && gon(boMay).includes(gon(x)))
 
 export function TabMay({
   may,
@@ -462,6 +461,9 @@ function ChiTietMay({
 /** Bảo trì định kỳ chỉ có ở HỆ LỌC TỔNG WH15A / WH30A (±ECO) — CEO 04/12. */
 export const laHeLocTong = (m: MayHoSo) => macDinhTheoBoMay(`${m.internal_code ?? ''} ${m.product_name ?? ''}`) !== null
 
+/** Khối Bảo trì: hệ lọc tổng luôn có; máy lẻ chỉ khi khách có gói riêng cho máy đó (24/12 — gói DN810 tạo xong không thấy ở đâu). */
+const coBaoTri = (m: MayHoSo, baoTri: BaoTriHoSo[]) => laHeLocTong(m) || baoTri.some((v) => !v.boMay || dungMay(v.boMay, m))
+
 /** Lõi lọc + Bảo trì của MỘT máy — chi tiết máy (TabMay): bảng lõi + bảng bảo trì (hệ lọc tổng). */
 export function LoiBaoTriMay({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | null; baoTri: BaoTriHoSo[] }) {
   const ten = tenMay(m)
@@ -483,7 +485,7 @@ export function LoiBaoTriMay({ m, loi, baoTri }: { m: MayHoSo; loi: LoiCD[] | nu
         )}
       </div>
 
-      {laHeLocTong(m) && (
+      {coBaoTri(m, baoTri) && (
         <div className={NHOM}>
           <h4 className={TIEU_DE_NHOM}>Bảo trì</h4>
           {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${ten}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
@@ -806,7 +808,7 @@ export function CotLoiMay({ m, loi, baoTri, thayLoi = false }: { m: MayHoSo; loi
           <p className={TRONG}>{loi === null ? 'Chưa đọc được lịch lõi' : 'Chưa có lịch thay lõi'}</p>
         </TheGap>
       )}
-      {laHeLocTong(m) && (
+      {coBaoTri(m, baoTri) && (
         <TheGap coDinh tieuDe="Bảo trì">
           {baoTri.length ? <BangBaoTri ds={baoTri} nhan={`Bảo trì của ${tenMay(m)}`} /> : <p className={TRONG}>Chưa có lượt bảo trì</p>}
         </TheGap>

@@ -60,6 +60,19 @@ export function conHieuLuc(ngay: string, tu: string, den: string | null | undefi
   return true
 }
 
+/**
+ * Trạng thái ĐANG THẤY của một chương trình: đã ban hành thì còn tuỳ ngày (chưa tới → sắp chạy, quá ngày kết thúc → hết hạn).
+ * Cột `trang_thai` trong DB chỉ có nháp / ban hành / kết thúc nên không tự đổi khi quá ngày.
+ */
+export function trangThaiCtkm(
+  c: { trang_thai: string; tu_ngay: string; den_ngay: string | null },
+  homNay: string,
+): string {
+  if (c.trang_thai !== 'ban_hanh') return c.trang_thai
+  if (homNay < c.tu_ngay) return 'sap_chay'
+  return conHieuLuc(homNay, c.tu_ngay, c.den_ngay) ? 'ban_hanh' : 'het_han'
+}
+
 export type NhomKhach = 'TAT_CA' | 'MOI' | 'DA_MUA' | 'CHI_DINH'
 
 export type Ctkm = {

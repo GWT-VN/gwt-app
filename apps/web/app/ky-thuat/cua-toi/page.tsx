@@ -6,6 +6,7 @@ import { ManV2 } from '@/components/khung/ManV2'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { PageHeader } from '@/components/ui/page-header'
 import { requireStaff } from '@/lib/nen-tang/phien'
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { lichCuaToi } from '@/app/actions'
 import { LichCuaToiKT } from '@/components/LichCuaToiKT'
 import { DoiMatKhau } from '@/components/DoiMatKhau'
@@ -14,11 +15,8 @@ import { NutQuayLai } from '@/components/NutQuayLai'
 /** Màn hình cho KỸ THUẬT: lịch chuyến của chính mình (7 ngày trước → 30 ngày tới). */
 export default async function LichCuaToiPage() {
   await requireStaff()
-  const hom = new Date()
-  const iso = (d: Date) => d.toISOString().slice(0, 10)
-  const tu = new Date(hom); tu.setDate(tu.getDate() - 7)
-  const den = new Date(hom); den.setDate(den.getDate() + 30)
-  const { kt, rows } = await lichCuaToi(iso(tu), iso(den))
+  const cong = (ngay: number) => new Date(Date.parse(ngayVNHomNay()) + ngay * 86400000).toISOString().slice(0, 10)
+  const { kt, rows } = await lichCuaToi(cong(-7), cong(30))
 
   return (
     <ManV2>

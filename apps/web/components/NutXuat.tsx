@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CaretDown, DownloadSimple } from '@phosphor-icons/react/ssr'
@@ -25,7 +26,7 @@ function taiCsvUtf16(text: string, ten: string) {
   a.href = url; a.download = ten; a.click()
   URL.revokeObjectURL(url)
 }
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 const oCsv = (v: unknown) => {
   const s = v == null ? '' : String(v)
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s

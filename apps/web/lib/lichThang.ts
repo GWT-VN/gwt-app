@@ -4,6 +4,8 @@
  * Tuần bắt đầu Thứ 2 theo lệ Việt Nam.
  */
 
+import { ngayVNHomNay } from './loi/ngayTicket'
+
 /** Nhảy `buoc` tháng từ `thang` (dạng `YYYY-MM`). Số âm là lùi. */
 export function thangKe(thang: string, buoc: number): string {
   const [y, m] = thang.split('-').map(Number)
@@ -13,7 +15,7 @@ export function thangKe(thang: string, buoc: number): string {
 
 /** Tháng hiện tại dạng `YYYY-MM` — cho nút "Tháng này". */
 export function thangHienTai(): string {
-  return new Date().toISOString().slice(0, 7)
+  return ngayVNHomNay().slice(0, 7)
 }
 
 /** Các ô của lưới: `null` là ô đệm, số là ngày. Độ dài luôn chia hết cho 7. */

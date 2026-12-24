@@ -31,6 +31,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -140,10 +141,13 @@ export function TuSinh({
   duLieu,
   nenTang,
   duocSuaLuat,
+  chiAppCu = false,
 }: {
   duLieu: ManTuSinh
   nenTang: NenTang
   duocSuaLuat: boolean
+  /** CSKH đọc Masterdata mà bộ quét còn đọc SalesTracking → báo phần chưa quét tới. */
+  chiAppCu?: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -517,6 +521,13 @@ export function TuSinh({
             xemNhanh={xem.id != null}
             onXemNhanh={(bat) => (bat ? dong[0] && xem.mo(dong[0].id) : xem.dong())}
           />
+          {chiAppCu && (
+            <Alert color="warning" className="mb-3">
+              <AlertDescription>
+                Việc tự sinh chỉ quét ticket và khách ở app cũ. Ticket tạo ở bản mới chưa tự thành việc.
+              </AlertDescription>
+            </Alert>
+          )}
           {tab === 'luat' ? phanLuat : phanViec}
         </CauHinhBangDs>
       </TrangDuLieu>

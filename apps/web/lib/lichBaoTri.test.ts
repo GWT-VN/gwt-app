@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { vungTheoTinh, sinhLichBaoTri, macDinhTheoBoMay } from './lichBaoTri'
+import { nhanGoi, tenBoMay, vungTheoTinh, sinhLichBaoTri, macDinhTheoBoMay } from './lichBaoTri'
 
 const weekday = (iso: string) => new Date(iso + 'T00:00:00Z').getUTCDay() // 0=CN, 6=T7
 
@@ -89,5 +89,16 @@ describe('sinhLichBaoTri', () => {
     expect(ds[0].startsWith('2026-03')).toBe(true)
     expect(ds[1].startsWith('2026-06')).toBe(true)
     expect(ds[2].startsWith('2026-09')).toBe(true)
+  })
+})
+
+describe('nhãn gói + tên bộ máy của lịch bảo trì (24/12: bảng hiện mã thô)', () => {
+  it.each([['tang_noi_bo', 'Tặng nội bộ'], ['hop_dong', 'Hợp đồng'], ['POE 2 năm', 'POE 2 năm'], [null, null]])('nhanGoi(%s) → %s', (ma, nhan) =>
+    expect(nhanGoi(ma)).toBe(nhan))
+  it('máy lẻ → mã ngắn người dùng quen (gõ DN810 là tìm ra)', () =>
+    expect(tenBoMay({ internal_code: 'GTUN-8500XDS-G', product_name: 'Máy lọc nước GE DN810' })).toBe('DN810'))
+  it('hệ lọc tổng → giữ mã, không rơi mất ECO (ECO 2 lần, thường 4 lần)', () => {
+    expect(tenBoMay({ internal_code: 'WH30AECO', product_name: 'Hệ thống lọc nước GE WH30A ECO' })).toBe('WH30AECO')
+    expect(macDinhTheoBoMay(tenBoMay({ internal_code: 'WH30AECO', product_name: 'Hệ thống lọc nước GE WH30A ECO' }))?.soLan).toBe(2)
   })
 })

@@ -47,7 +47,7 @@ export function KhungLuuDong({ children, lon }: { children: (nut: ReactNode) => 
       <span
         data-slot="luu-dong"
         // Panel (`lon`, CEO 09/12 "action cho to ra tràn fill container"): hai nút cỡ lg chia đôi bề ngang panel.
-        className={lon ? 'flex w-full items-center gap-2 border-none border-current [&>*]:flex-1' : 'flex items-center gap-1 border-none border-current'}
+        className={lon ? 'flex w-full items-center gap-2 border-none border-current [&>*]:flex-1' : cumNut}
         // Như ô sửa: bấm / Enter không nổi lên dòng (không mở bản ghi).
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
@@ -65,6 +65,13 @@ export function KhungLuuDong({ children, lon }: { children: (nut: ReactNode) => 
   return <LuuDongCtx value={ctx}>{children(nut)}</LuuDongCtx>
 }
 
-/** Vị trí cụm nút: mép phải dòng, giữa theo chiều dọc, nền đục theo màu dòng (rê / chọn — `--nen-dong` của `tr`). */
-export const viTriLuuDong =
-  'absolute inset-y-0 right-0 z-[3] flex items-center px-2 bg-(--nen-mat,var(--background)) bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent))] border-none border-current'
+/**
+ * Cụm nút: dính mép phải KHUNG CUỘN (không phải mép phải dòng — bảng rộng hơn khung thì nút nằm ngoài vùng thấy, 24/12), giữa
+ * theo chiều dọc, nền đục theo màu dòng (rê / chọn — `--nen-dong` của `tr`).
+ */
+const cumNut =
+  'sticky right-0 pointer-events-auto flex h-full items-center gap-1 px-2 bg-(--nen-mat,var(--background)) bg-[image:linear-gradient(var(--nen-dong,transparent),var(--nen-dong,transparent))] border-none border-current'
+
+/** Lớp phủ kín dòng chứa cụm nút (để `sticky` có chỗ trượt) — không bắt chuột, ô bên dưới bấm như thường; không
+ * ăn nền rê / chọn của `tr` (`[&>td]:bg-…`) kẻo cả dòng nhuộm hai lớp. */
+export const viTriLuuDong = 'absolute inset-0 z-[3] flex justify-end p-0 pointer-events-none bg-transparent! border-none border-current'

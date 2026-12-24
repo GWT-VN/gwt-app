@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { datTrangThaiSerial, type TrangThai } from '@/app/actions'
@@ -84,7 +85,7 @@ export function DoiTrangThaiKho({
               <Field>
                 <FieldLabel id={`ngay-${serial}`}>Ngày</FieldLabel>
                 <DatePicker aria-labelledby={`ngay-${serial}`} value={ngay || null} onValueChange={(v) => setNgay(v ?? '')}
-                  max={new Date().toISOString().slice(0, 10)} />
+                  max={ngayVNHomNay()} />
                 <FieldDescription>Bỏ trống = hôm nay.</FieldDescription>
               </Field>
             </FieldGroup>

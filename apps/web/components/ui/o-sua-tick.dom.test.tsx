@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { DsRoot } from './ds-root'
 import { OSuaCongTac, OSuaTick } from './inline-edit'
 import { KhungLuuDong } from './luu-dong'
+import { Table, TableBody, TableCell, TableRow } from './table'
 import { thongBao } from './sonner'
 
 vi.mock('./sonner', () => ({ thongBao: { xong: vi.fn(), loi: vi.fn(), dangChay: vi.fn(), dong: vi.fn() } }))
@@ -67,6 +68,28 @@ test('trong dòng: tick + công tắc chỉ là nháp → [Lưu] ghi lần lư�
   // Lưu từ nút của dòng = người dùng đã xác nhận → toast không kèm Hoàn tác.
   expect(xong).toHaveBeenCalledWith('NV-1: Kho → có', undefined)
   expect(screen.queryByRole('button', { name: 'Lưu' })).toBeNull()
+})
+
+// jsdom không có bố cục → chỉ khẳng định cấu trúc; vị trí thật đo trên trình duyệt (24/12: nút nằm ngoài khung cuộn, x 2120 > 1806).
+test('bảng rộng hơn khung: cụm nút dính mép phải khung CUỘN, lớp phủ không chặn bấm ô trong dòng', async () => {
+  const user = userEvent.setup()
+  render(
+    <DsRoot>
+      <Table>
+        <TableBody>
+          <TableRow>
+            <TableCell>
+              <OSuaTick ma="NV-1" truong="Kho" value={false} onLuu={vi.fn()} />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </DsRoot>,
+  )
+  await user.click(screen.getByRole('checkbox', { name: 'Sửa Kho NV-1' }))
+  const nut = document.querySelector('[data-slot=luu-dong]')!
+  for (const c of ['sticky', 'right-0', 'pointer-events-auto']) expect(nut.classList.contains(c)).toBe(true)
+  for (const c of ['absolute', 'inset-0', 'pointer-events-none', 'bg-transparent!']) expect(nut.parentElement!.classList.contains(c)).toBe(true)
 })
 
 test('trong dòng: Huỷ trả giá trị cũ; bấm lại về gốc = bỏ nháp', async () => {

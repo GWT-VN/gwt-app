@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 let rpcKq: { data: unknown; error: { message: string } | null } = { data: 'TAM202611001', error: null }
@@ -31,6 +31,20 @@ import { boSungSerial, docChoSerial, kichHoatChuaSerial } from './chua-serial-ac
 
 const vao = { internal_code: 'CTS20NG', customer_id: 'k1', install_date: '2026-11-18' }
 beforeEach(() => { rpcGoi = []; ghi = []; rpcKq = { data: 'TAM202611001', error: null }; dm1 = 'Machines'; quyenLoi = false })
+afterEach(() => vi.unstubAllEnvs())
+
+describe('CSKH_NGUON=md: trang khách đọc Masterdata → không ghi máy vào SalesTracking', () => {
+  beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
+  it('kích hoạt chưa serial → chặn, không gọi DB', async () => {
+    expect(await kichHoatChuaSerial(vao)).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: kích hoạt bảo hành tạm làm ở app cũ.' })
+    expect(rpcGoi).toEqual([])
+  })
+  it('bổ sung serial → chặn, không gọi DB', async () => {
+    expect(await boSungSerial('TAM202611001', 'U1')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: bổ sung serial tạm làm ở app cũ.' })
+    expect(rpcGoi).toEqual([])
+    expect(ghi).toEqual([])
+  })
+})
 
 describe('kichHoatChuaSerial', () => {
   it('gọi RPC kich_hoat_bh_chua_serial, trả mã tạm', async () => {

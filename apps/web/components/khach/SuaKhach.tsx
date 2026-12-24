@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { thongBao } from '@/components/ui/sonner'
 import { NHAN_LOAI_DIA_CHI } from '@/lib/danhSach'
 import { canhBaoSdt } from '@/lib/sdt'
+import { XoaKhach } from './XoaKhach'
 import { luuThongTinKhac, type ThongTinKhac } from '@/app/khach/[id]/thong-tin-khac-actions'
 import type { DiaChiHoSo, KhachHoSo, LienHeHoSo } from './HoSoKhach'
 
@@ -87,6 +88,7 @@ export function useTheSuaKhach({
   diaChiPhu,
   thongTinKhac,
   demo,
+  duocXoa = false,
 }: {
   mo: boolean
   dong: () => void
@@ -95,6 +97,8 @@ export function useTheSuaKhach({
   diaChiPhu: DiaChiHoSo[]
   thongTinKhac: ThongTinKhac[]
   demo: boolean
+  /** Có quyền xin xoá khách (cs.khach.xin_xoa) → nút Xoá khách ở mép trái chân form. */
+  duocXoa?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   if (!mo) return null
@@ -114,6 +118,11 @@ export function useTheSuaKhach({
     noiDung: <FormSua khach={khach} lienHe={lienHe} diaChiPhu={diaChiPhu} thongTinKhac={thongTinKhac} demo={demo} dong={dong} setBusy={setBusy} />,
     chan: (
       <>
+        {duocXoa && !demo && (
+          <div className="mr-auto border-none border-current">
+            <XoaKhach id={khach.id} ten={khach.ten} dong={dong} />
+          </div>
+        )}
         <Button type="button" variant="outline" disabled={busy} onClick={dong}>
           Huỷ
         </Button>

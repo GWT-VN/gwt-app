@@ -425,7 +425,7 @@ export function HoSoKhach({
   const coTheKH = tab === 'thong-tin'
   // Panel Chỉnh sửa thông tin khách mở bằng chính khung Xem nhanh của trang (như xem nhanh ticket — CEO 03/12).
   const [moSua, setMoSua] = useState(false)
-  const theSuaCs = useTheSuaKhach({ mo: moSua && !sales, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo })
+  const theSuaCs = useTheSuaKhach({ mo: moSua && !sales, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo, duocXoa: !!quyenMay?.suaKhach })
   const theSuaSales = useTheSuaKhachSales({ mo: moSua, dong: () => setMoSua(false), ma: khach.id, ten: khach.ten, maKh: khach.maKh, sua: sales?.sua ?? null })
   const theSua = theSuaCs ?? theSuaSales
   // Panel Tạo ticket (CEO 09/12): cùng khuôn panel Chỉnh sửa (phủ, ⤢ toàn trang); ô khách điền sẵn khách đang xem.

@@ -6,6 +6,7 @@ import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ExportBaoTriButton } from '@/components/ExportBaoTriButton'
 import { BangBaoTri } from '@/components/BangBaoTri'
 import { LichBaoTriThang } from '@/components/LichBaoTriThang'
+import { thangHienTai } from '@/lib/lichThang'
 import { ManV2 } from '@/components/khung/ManV2'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
@@ -32,7 +33,7 @@ export default async function BaoTriPage({
   const ngayOk = /^\d{4}-\d{2}-\d{2}$/.test(ngay ?? '') ? ngay : undefined
   const trang = Math.max(1, Number(trangRaw) || 1)
   const laLich = view === VIEW_LICH
-  const thang = /^\d{4}-\d{2}$/.test(thangRaw ?? '') ? thangRaw! : new Date().toISOString().slice(0, 7)
+  const thang = /^\d{4}-\d{2}$/.test(thangRaw ?? '') ? thangRaw! : thangHienTai()
   // Không đếm cho tab (khuôn F — bộ đếm duy nhất là phân trang dưới bảng, `tong` của maintenanceDue).
   const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen, lichRows, tuyChon] = await Promise.all([
     laLich

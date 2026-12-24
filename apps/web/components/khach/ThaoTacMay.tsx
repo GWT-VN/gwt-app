@@ -4,6 +4,7 @@
 // khách). Menu ⋯ ở đầu thẻ máy · lõi lọc: chuột phải dòng lõi (khuôn A10). Hộp thoại = ConfirmDialog/Dialog DS.
 // ponytail: "Gán đại lý" và "Trạng thái · đổi máy · nhật ký" còn mượn ruột cũ (GanDaiLy / QuanLyMay) trong Dialog DS —
 // chuyển sang ô DS khi CEO chốt hướng.
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -47,7 +48,7 @@ import type { MayHoSo } from './HoSoKhach'
 /** Quyền thao tác máy (page hỏi `hoiQuyen` — như trang máy cũ). */
 export type QuyenMay = { kichHoat: boolean; lichKT: boolean; lapThuDoi: boolean; suaKhach: boolean; khoSerial: boolean; thayLoi: boolean }
 
-const homNay = () => new Date().toISOString().slice(0, 10)
+const homNay = ngayVNHomNay
 type KQ = { ok: true } | { ok: false; error: string }
 /** Server action trả {ok:false} → ném lỗi để ConfirmDialog giữ hộp + hiện Alert. */
 const chay = async (p: Promise<KQ>) => {

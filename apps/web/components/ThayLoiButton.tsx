@@ -1,10 +1,11 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { logReplacement } from '@/app/actions'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 /**
  * Nút ghi log thay lõi. Mặc định 1 chạm = "đã thay hôm nay".

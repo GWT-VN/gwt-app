@@ -7,6 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FieldLabel } from '@/components/ui/field'
 import { FormFooter, FormLayout, FormGrid } from '@/components/ui/form-layout'
 import { Input } from '@/components/ui/input'
+import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
 
 import Link from 'next/link'
@@ -15,6 +16,7 @@ import { useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChonTinh } from '@/components/ChonTinh'
 import { ChonKenh } from '@/components/ChonKenh'
+import { canhBaoSdt, chanSdt } from '@/lib/sdt'
 import { nhanKetQuaTra, type KetQuaTraKhach } from '@/lib/tra-khach-chung'
 import type { Kenh } from '@/app/actions'
 import { Combobox } from '@/components/ui/combobox'
@@ -118,6 +120,7 @@ export function CustomerForm({
       setSubmitting(false)
       return
     }
+    thongBao.xong(`Đã tạo khách ${input.name ?? res.customer_code}`)
     if (onXong) onXong()
     else {
       router.push(`/sales/khach/${encodeURIComponent(res.customer_code)}`)
@@ -125,6 +128,8 @@ export function CustomerForm({
     }
   }
 
+  // Số không lưu được → nói luật; lưu được nhưng lệch chuẩn (11 số, 84…) → câu nhắc như form khách CSKH.
+  const nhacSdt = chanSdt(phone) ?? canhBaoSdt(phone)
   const cauNhac = khop ? nhanKetQuaTra(khop) : null
 
   return (
@@ -140,6 +145,7 @@ export function CustomerForm({
             onBlur={traSdt}
           />
           {dangTra && <p className="mt-1 text-xs text-muted-foreground">Đang tra SĐT…</p>}
+          {nhacSdt && <p className="mt-1 text-xs text-(--color-text-warning)">{nhacSdt}</p>}
           {!dangTra && !khop && (
             <p className="mt-1 text-xs text-muted-foreground">Gõ SĐT trước — app tra xem đã có khách này chưa, khỏi tạo trùng.</p>
           )}

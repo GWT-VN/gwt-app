@@ -17,6 +17,7 @@ import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { LOAI_VIEC_KT } from '@/lib/danhSach'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { chanNeuThieuQuyen, hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { chuanThang } from '@/lib/loi/tanSuatTrang'
 import { ChuyenDangLich } from './_chuyen-dang'
 import { DieuHuongLich, NutLocLich } from './_cong-cu-lich'
@@ -59,8 +60,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
   const dang = docDang(sp.dang, sp.view, ['q', 'tt', 'ngay', 'cot'].some((k) => sp[k]))
   const laBoard = dang === 'dieu-phoi'
   const laList = dang === 'danh-sach'
-  const now = new Date()
-  const homNay = iso(now)
+  const homNay = ngayVNHomNay()
   const q = (sp.q ?? '').trim()
 
   // Lọc theo trường (bang/locTruong) — cùng tham số `kt` / `tinh` / `loai` cũ ("là" một giá trị = URL cũ y nguyên).
@@ -74,7 +74,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
   const thang = chuanThang(sp.thang) ?? homNay.slice(0, 7)
   const [namLich, thangLich] = thang.split('-').map(Number)
   const cuoiThang = iso(new Date(Date.UTC(namLich, thangLich, 0)))
-  const moc = NGAY.test(sp.tuan ?? '') ? new Date(`${sp.tuan}T00:00:00Z`) : now
+  const moc = new Date(`${NGAY.test(sp.tuan ?? '') ? sp.tuan : homNay}T00:00:00Z`)
   const days = Array.from({ length: 7 }, (_, i) => cong(thuHai(moc), i))
   const dkNgay = dkCua('ngay')
   const g = dkNgay?.giaTri ?? []
@@ -86,7 +86,7 @@ export default async function XemLichKyThuatPage({ searchParams }: { searchParam
         : dkNgay?.phep === 'sau' ? [g[0], cong(g[0], 365)]
           : dkNgay?.phep === 'hom-nay' ? [homNay, homNay]
             // URL cũ `tu`/`den` (bookmark) vẫn đọc làm cửa sổ.
-            : [NGAY.test(sp.tu ?? '') ? sp.tu! : cong(now, -7), NGAY.test(sp.den ?? '') ? sp.den! : cong(now, 45)]
+            : [NGAY.test(sp.tu ?? '') ? sp.tu! : cong(homNay, -7), NGAY.test(sp.den ?? '') ? sp.den! : cong(homNay, 45)]
 
   // Lượt bảo trì chưa xếp chuyến (đề xuất menu 15/12, lát 3) — chỉ ở điều phối / lịch tháng, và chỉ khi bộ lọc không loại
   // nó: chưa có kỹ thuật / tỉnh để khớp; lọc loại việc thì chỉ khi có "Bảo trì".

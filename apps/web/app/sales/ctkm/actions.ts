@@ -7,7 +7,7 @@ import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { coQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
-import type { KieuGiam, NhomTru } from '../_ctkm'
+import { trangThaiCtkm, type KieuGiam, type NhomTru } from '../_ctkm'
 import { boDau, chuanHoaTuKhoa } from '@/bang'
 import { homNayVN } from '@/bang/locDb'
 import { apLoc, type DieuKienLoc, type TruongDuLieu } from '@/bang/locTruong'
@@ -82,6 +82,7 @@ export async function danhSachCtkm(q = '', dk: DieuKienLoc[] = []): Promise<Ctkm
   }
   const cua = (rows: unknown, id: string) => ((rows ?? []) as Array<Record<string, unknown>>).filter((r) => r.ctkm_id === id)
 
+  const homNay = homNayVN()
   const rows = ds.map((r) => {
     const id = r.id as string
     const cuaCT = cua(kenh.data, id)
@@ -95,7 +96,7 @@ export async function danhSachCtkm(q = '', dk: DieuKienLoc[] = []): Promise<Ctkm
       muc_chung: r.muc_chung == null ? null : Number(r.muc_chung),
       giam_toi_da: r.giam_toi_da == null ? null : Number(r.giam_toi_da),
       nhom_khach: r.nhom_khach as string,
-      trang_thai: r.trang_thai as string,
+      trang_thai: trangThaiCtkm(r as Parameters<typeof trangThaiCtkm>[0], homNay),
       so_kenh: cuaCT.length,
       so_sp: cua(sp.data, id).length,
       so_qua: cua(qua.data, id).length,
@@ -114,7 +115,6 @@ export async function danhSachCtkm(q = '', dk: DieuKienLoc[] = []): Promise<Ctkm
     { id: 'sp', kieu: 'chon', lay: (r) => (r.sp_ma.length ? r.sp_ma : (dSp?.giaTri ?? [])) },
   ]
   const [a, b] = dNgay?.giaTri ?? []
-  const homNay = homNayVN()
   return apLoc(rows, dk, truong)
     .filter((r) => tuKhoa.every((t) => boDau(`${r.ten} ${r.ma ?? ''}`).includes(t)))
     .filter((r) => {
@@ -173,11 +173,17 @@ export async function banHanh(id: string): Promise<Kq> {
 export async function ketThucSom(id: string): Promise<Kq> {
   await chanXem()
   if (!(await coQuyen('sales.ctkm.duyet', 'ADMIN'))) return { ok: false, error: KHONG_DU_QUYEN }
-  const homNay = new Date()
-  const iso = `${homNay.getFullYear()}-${String(homNay.getMonth() + 1).padStart(2, '0')}-${String(homNay.getDate()).padStart(2, '0')}`
-  const { error } = await dataClient()
+  const db = dataClient()
+  const { data: c, error: e0 } = await db.from('sales_ctkm').select('trang_thai, tu_ngay, den_ngay').eq('id', id).maybeSingle()
+  if (e0) return { ok: false, error: e0.message }
+  if (!c) return { ok: false, error: 'Không thấy chương trình này.' }
+  const homNay = homNayVN()
+  const tt = trangThaiCtkm(c as Parameters<typeof trangThaiCtkm>[0], homNay)
+  if (tt === 'het_han') return { ok: false, error: 'Chương trình đã hết hạn, không cần kết thúc sớm.' }
+  if (tt !== 'ban_hanh' && tt !== 'sap_chay') return { ok: false, error: 'Chỉ kết thúc sớm được chương trình đang chạy hoặc sắp chạy.' }
+  const { error } = await db
     .from('sales_ctkm')
-    .update({ trang_thai: 'ket_thuc', den_ngay: iso, cap_nhat_luc: new Date().toISOString() })
+    .update({ trang_thai: 'ket_thuc', den_ngay: tt === 'sap_chay' ? c.tu_ngay : homNay, cap_nhat_luc: new Date().toISOString() })
     .eq('id', id)
   if (error) return { ok: false, error: error.message }
   revalidatePath('/sales/ctkm')

@@ -108,9 +108,8 @@ test('bấm máy → chi tiết NGAY DƯỚI dòng (khuôn Đơn hàng), URL ?ma
   const bangLoi = within(ct).getByRole('table', { name: /^Lõi lọc của/ })
   expect([...bangLoi.querySelectorAll('th')].map((x) => x.textContent)).toEqual(['Lõi', 'Lần thay', 'Hạn thay', 'Trạng thái'])
   expect(dongCua(bangLoi).map((d) => cot(d, 0))).toEqual(['Lõi PP', 'Màng RO', 'Lõi T33'])
-  // Bảo trì định kỳ chỉ ở hệ lọc tổng WH15A/WH30A (CEO 04/12) → máy CTS20 không có nhóm Bảo trì.
-  expect(within(ct).queryByRole('table', { name: /^Bảo trì của/ })).toBeNull()
-  expect(within(ct).queryByRole('heading', { name: 'Bảo trì' })).toBeNull()
+  // Máy lẻ có gói bảo trì riêng (bộ máy ghi CTS20) → có nhóm Bảo trì (24/12).
+  expect(within(ct).getByRole('heading', { name: 'Bảo trì' })).toBeTruthy()
   fireEvent.click(dongCua(within(ct).getByRole('table', { name: /^Ticket của/ }))[0])
   expect(moTicket).toHaveBeenCalledWith('T1')
   // Ticket bấm bằng phím: mã là nút thật.
@@ -136,7 +135,27 @@ test('?may= trên URL (F5) → mở đúng máy; serial lạ → không mở', (
   expect(ve().container.querySelector('[data-chi-tiet-may]')).toBeNull()
 })
 
-test('bảo trì định kỳ chỉ hiện ở hệ lọc tổng WH15A/WH30A (±ECO)', () => {
+test('máy lẻ: có lượt bảo trì (gói mua riêng) → hiện khối Bảo trì; không có → không hiện khối', () => {
+  sp.v = 'tab=may&may=S1'
+  const { container, rerender } = ve({ may: [MAY[0]], loi: [] })
+  const ct = () => container.querySelector('[data-chi-tiet-may="S1"]') as HTMLElement
+  expect(dongCua(within(ct()).getByRole('table', { name: /^Bảo trì của/ }))).toHaveLength(1)
+  rerender(
+    <DsRoot>
+      <TabMay may={[MAY[0]]} baoTri={[]} tickets={[]} dongLoi={[]} loi={[]} demo={false} moTicket={moTicket} />
+    </DsRoot>,
+  )
+  expect(within(ct()).queryByText('Bảo trì')).toBeNull()
+  // Gói ghi bộ máy KHÁC (khách mới đăng ký một phần máy) → không gán nhầm vào máy này.
+  rerender(
+    <DsRoot>
+      <TabMay may={[MAY[0]]} baoTri={[{ ...BT[0], boMay: 'WH30A' }]} tickets={[]} dongLoi={[]} loi={[]} demo={false} moTicket={moTicket} />
+    </DsRoot>,
+  )
+  expect(within(ct()).queryByText('Bảo trì')).toBeNull()
+})
+
+test('hệ lọc tổng WH15A/WH30A (±ECO): khối Bảo trì luôn có', () => {
   sp.v = 'tab=may&may=S1'
   const wh = { ...MAY[0], product_name: 'Hệ thống lọc nước GE WH30A ECO', internal_code: 'WH30A-ECO' }
   const ct = ve({ may: [wh], loi: [] }).container.querySelector('[data-chi-tiet-may="S1"]') as HTMLElement

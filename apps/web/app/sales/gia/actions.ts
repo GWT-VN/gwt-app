@@ -1,5 +1,6 @@
 'use server'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { dataClient } from '@/lib/nen-tang/db'
@@ -9,12 +10,6 @@ import { coQuyen } from '@/lib/nen-tang/kiem-quyen'
 import type { Bac } from '../_ctkm'
 
 const KHONG_DU_QUYEN = 'Bạn không có quyền làm việc này.'
-
-/** Ngày hôm nay YYYY-MM-DD theo giờ MÁY — không dùng toISOString (lệch UTC). */
-function homNayISO(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 async function chanXem() {
   await requireNhanSu()
@@ -111,7 +106,7 @@ export async function luuOChinhSach(
   if (!(await coQuyen('sales.ctkm.soan', 'NHANVIEN'))) return { ok: false, error: KHONG_DU_QUYEN }
   const db = dataClient()
 
-  const iso = homNayISO()
+  const iso = ngayVNHomNay()
 
   // KHÔNG xoá bản cũ — chuyển sang 'thay_the' và đóng ngày hiệu lực. CEO chốt 22/08:
   // phải lưu lại các phiên bản để biết đã đổi những gì, khi nào. Đơn cũ tra lại được
@@ -270,7 +265,7 @@ export async function ganBac(customerCode: string, bac: Bac, ghiChu: string | nu
 
   // Một khách chỉ có MỘT bậc đang hiệu lực. Gán bậc mới thì đóng bậc cũ lại thay vì
   // xoá — giữ lịch sử để tra được đơn cũ đã hưởng bậc nào.
-  const iso = hieuLucTu && /^\d{4}-\d{2}-\d{2}$/.test(hieuLucTu) ? hieuLucTu : homNayISO()
+  const iso = hieuLucTu && /^\d{4}-\d{2}-\d{2}$/.test(hieuLucTu) ? hieuLucTu : ngayVNHomNay()
   await db.from('sales_bac_khach').update({ hieu_luc_den: iso }).eq('customer_code', customerCode).is('hieu_luc_den', null)
 
   const { error } = await db.from('sales_bac_khach').insert({
@@ -286,7 +281,7 @@ export async function ganBac(customerCode: string, bac: Bac, ghiChu: string | nu
 export async function goBac(customerCode: string): Promise<Kq> {
   await chanXem()
   if (!(await coQuyen('sales.ctkm.soan', 'NHANVIEN'))) return { ok: false, error: KHONG_DU_QUYEN }
-  const iso = homNayISO()
+  const iso = ngayVNHomNay()
   const { error } = await dataClient()
     .from('sales_bac_khach')
     .update({ hieu_luc_den: iso })

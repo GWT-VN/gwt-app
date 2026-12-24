@@ -10,6 +10,7 @@
  * rồi dùng dataClient() (service_role, chỉ chạy trên server). Email lấy từ session
  * đã xác minh — KHÔNG bao giờ nhận email từ tham số client.
  */
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { dataClient } from '@/lib/nen-tang/db'
 import type { LienKet } from '@/lib/work'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
@@ -285,9 +286,13 @@ export async function themBinhLuan(
  * khách rồi mà vẫn phải lội qua 428 đơn của mọi người là vô nghĩa.
  */
 export async function timErp(loai: string, tuKhoa: string, taskId?: number): Promise<KQ<GoiYErp[]>> {
-  return boc(() => goi<GoiYErp[]>('work_tim_erp', {
-    p_loai: loai, p_tu_khoa: tuKhoa, p_task_id: taskId ?? null,
-  }))
+  return boc(async () => {
+    const kq = await goi<GoiYErp[]>('work_tim_erp', { p_loai: loai, p_tu_khoa: tuKhoa, p_task_id: taskId ?? null })
+    // Khu Việc còn đọc SalesTracking; khách + ticket của bản mới nằm ở Masterdata → rỗng thì nói vì sao, đừng để tưởng gõ sai.
+    if (!kq.length && loai !== 'don' && tuKhoa.trim().length >= 2 && cskhNguon() === 'md')
+      throw new Error('Không thấy. Ticket và khách tạo ở bản mới chưa gắn được vào việc.')
+    return kq
+  })
 }
 
 export type GoiYErp = { ma: string; nhan: string; phu: string | null }

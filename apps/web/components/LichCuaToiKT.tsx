@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Check } from '@phosphor-icons/react/ssr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge, BadgeDot } from '@/components/ui/badge'
@@ -18,7 +19,7 @@ import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { MAU_TT_LICH, NHAN_TT_LICH } from '@/app/ky-thuat/lich/truong-lich-kt'
 import { AnhViec } from '@/components/AnhViec'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 
 // Các cột số của KetQuaDo (trước/sau lọc) — tách riêng để index động không bị suy về never.

@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
@@ -20,7 +21,7 @@ import { KhachPicker } from '@/components/KhachPicker'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { CalendarBlank, Check, Moon, X } from '@phosphor-icons/react/ssr'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 /**
  * Quản lý kỹ thuật + GÁN CHUYẾN ĐI (1 chuyến nhiều việc).
@@ -81,7 +82,7 @@ export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
     if (capMay && khachId && diaChi.trim()) {
       if (window.confirm(`Cập nhật địa chỉ "${diaChi.trim()}" cho MỌI máy đang lắp của khách này?`)) {
         const r2 = await capNhatDiaChiMay(khachId, diaChi)
-        if (r2.ok) themMsg = ` Đã cập nhật địa chỉ ${r2.so} máy.`
+        themMsg = r2.ok ? ` Đã cập nhật địa chỉ ${r2.so} máy.` : ` Chưa cập nhật địa chỉ máy: ${r2.error}`
       }
     }
     setBusy(false)

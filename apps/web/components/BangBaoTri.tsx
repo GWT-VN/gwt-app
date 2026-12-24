@@ -22,6 +22,7 @@ import { ColCotBang, KeoCot, TieuDeCot } from '@/components/ui/tieu-de-cot'
 import { laGhim, RONG_O_CHON, RONG_THEM_COT, useCotBang, type CotBang } from '@/components/ui/use-cot-bang'
 import { RONG_BANG_TOI_THIEU, useRongKhung } from '@/components/ui/use-rong-khung'
 import { hienNgay, type KieuNgay } from '@/lib/dinh-dang-ngay'
+import { nhanGoi } from '@/lib/lichBaoTri'
 import { coDoNuoc } from '@/lib/nuoc'
 import { saoChep } from '@/lib/sao-chep'
 import { Khe } from '@/components/ui/khe'
@@ -102,7 +103,7 @@ const O: Record<string, (r: MaintenanceDue, kieuNgay: KieuNgay) => { o: ReactNod
   primary_phone: (r) => ({ o: r.primary_phone ? <span className="tabular-nums">{r.primary_phone}</span> : null }),
   section: (r) => ({ o: r.section, title: r.section ?? undefined }),
   bo_may: (r) => ({ o: r.bo_may, title: r.bo_may ?? undefined }),
-  loai_goi: (r) => ({ o: r.loai_goi, title: r.loai_goi ?? undefined }),
+  loai_goi: (r) => ({ o: nhanGoi(r.loai_goi), title: nhanGoi(r.loai_goi) ?? undefined }),
   lan: (r) => ({ o: <span className="tabular-nums">{r.lan_thu}{r.tong_lan ? `/${r.tong_lan}` : ''}</span> }),
   tinh_trang: (r) => ({ o: <TinhTrangBadge tt={r.tinh_trang} /> }),
   due_date: (r, k) => ({ o: <span className="tabular-nums">{hienNgay(r.due_date, k)}</span> }),
@@ -154,7 +155,7 @@ export function BangBaoTri({
   const q = params.get('q')
   // Lọc ▸ trường: server lọc ở DB (maintenanceDue) — ở đây chỉ đọc điều kiện để dựng nút Lọc + chip.
   const dk = docTatCa(params, TRUONG_BAO_TRI)
-  const truongLoc: TruongLoc[] = TRUONG_BAO_TRI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_BAO_TRI : tuyChonLoc[x.id]?.map((g) => ({ giaTri: g, nhan: g })) }))
+  const truongLoc: TruongLoc[] = TRUONG_BAO_TRI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_BAO_TRI : tuyChonLoc[x.id]?.map((g) => ({ giaTri: g, nhan: x.id === 'goi' ? (nhanGoi(g) ?? g) : g })) }))
   const tenGiaTri = (g: string) => TT_BAO_TRI.find((y) => y.giaTri === g)?.nhan ?? g
   const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
   const dieuKienTat = [

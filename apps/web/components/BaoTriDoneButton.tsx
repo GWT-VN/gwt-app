@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { markMaintenanceDone, unmarkMaintenanceDone, ghiKetQuaBaoTri, deXuatDoiLich, type KetQuaDo, type DoiLichMuc } from '@/app/actions'
@@ -9,7 +10,7 @@ import { XacNhanDoiLich } from '@/components/XacNhanDoiLich'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { docBoSo } from '@/lib/so'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 /** Các cột số của KetQuaDo (trước/sau lọc). */
 type SoField = 'tds_truoc' | 'tds_sau' | 'ph_truoc' | 'ph_sau' | 'do_cung_truoc' | 'do_cung_sau' | 'clo_truoc' | 'clo_sau'

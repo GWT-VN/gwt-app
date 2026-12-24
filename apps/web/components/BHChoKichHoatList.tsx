@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -18,7 +19,7 @@ import { thongBao } from '@/components/ui/sonner'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 /** Khoá của 1 dòng — view không có id, dòng đơn sales phân biệt bằng mã đơn + mã máy. */
 function khoa(r: BHChoKichHoat) {

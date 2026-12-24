@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
 let rpcKq: { data: unknown; error: { message: string } | null } = { data: null, error: null }
@@ -28,6 +28,19 @@ import { docThongTinLap, huyLapMay, suaNgayBaoHanhBo } from './huy-lap-actions'
 
 const gioTruoc = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
 beforeEach(() => { rpcGoi = []; audit = []; rpcKq = { data: null, error: null }; may = null; con = [] })
+afterEach(() => vi.unstubAllEnvs())
+
+describe('CSKH_NGUON=md: không ghi máy vào SalesTracking', () => {
+  beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
+  it('huỷ máy → chặn, không gọi DB', async () => {
+    expect(await huyLapMay('S1', 'nhập nhầm khách')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: huỷ máy tạm làm ở app cũ.' })
+    expect(rpcGoi).toEqual([])
+  })
+  it('sửa ngày bảo hành cả bộ → chặn, không gọi DB', async () => {
+    expect(await suaNgayBaoHanhBo('WH30A1', '2026-12-01')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: sửa ngày bảo hành tạm làm ở app cũ.' })
+    expect(rpcGoi).toEqual([])
+  })
+})
 
 describe('docThongTinLap', () => {
   it('bộ: có danh sách thiết bị + hạn BH, huỷ được', async () => {

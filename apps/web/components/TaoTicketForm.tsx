@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { ChonLoaiTicket } from '@/components/ticket/ChonLoaiTicket'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -29,7 +30,7 @@ import { dongDuDieuKien, duongDanSauTao, dongLechKhach } from '@/lib/loi/traCuuF
 import { chuanHoaSerial } from '@/lib/loi/serial'
 import type { DongMayInput, KetQuaTraSerial, LoiDanhMuc } from '@/lib/loi/kieu'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 function ChonNguoiPhuTrach({ id, moTa, value, options, onChange }: {
   id: string

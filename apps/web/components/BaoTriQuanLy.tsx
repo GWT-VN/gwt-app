@@ -14,7 +14,7 @@ import { ganKhachBaoTri, goGanKhachBaoTri, lenLichBaoTri, datSoLanBaoTri, taoPla
 import { TimKhachChiTiet } from '@/components/TimKhachChiTiet'
 import { SoSanhHoSo } from '@/components/SoSanhHoSo'
 import { dangCo, type KhachDayDu } from '@/lib/gopKhach'
-import { sinhLichBaoTri, vungTheoTinh, macDinhTheoBoMay, type Vung } from '@/lib/lichBaoTri'
+import { nhanGoi, sinhLichBaoTri, vungTheoTinh, macDinhTheoBoMay, type Vung } from '@/lib/lichBaoTri'
 import { tinCayThap } from '@/lib/khopPlanKhach'
 import { KhachPicker } from '@/components/KhachPicker'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
@@ -199,7 +199,7 @@ export function BaoTriQuanLy({ chuaMap, daMap, sapHet, phan = 'all', moTaoKhach 
                   <div className="min-w-0">
                     <span className="text-sm text-foreground">{p.source_customer_name ?? '(không tên)'}</span>
                     <span className="text-xs text-muted-foreground font-mono"> · {p.source_phone ?? '—'}</span>
-                    <div className="text-xs text-muted-foreground">{p.bo_may ?? '—'} · {p.tong_lan ?? '?'} lần · {p.loai_goi}</div>
+                    <div className="text-xs text-muted-foreground">{p.bo_may ?? '—'} · {p.tong_lan ?? '?'} lần · {nhanGoi(p.loai_goi)}</div>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
                     {p.goi_y.length > 0 ? (
@@ -361,7 +361,7 @@ export function BaoTriQuanLy({ chuaMap, daMap, sapHet, phan = 'all', moTaoKhach 
                 {tCtx && tCtx.machines.length > 0 ? (
                   <NativeSelect value={tBoMay} onChange={(e) => setTBoMay(e.target.value)}>
                     <NativeSelectOption value="">— Chọn bộ máy —</NativeSelectOption>
-                    {tCtx.machines.map((m) => <NativeSelectOption key={m.serial} value={m.nhan.split(' · ')[0]}>{m.nhan}</NativeSelectOption>)}
+                    {tCtx.machines.map((m) => <NativeSelectOption key={m.serial} value={m.boMay}>{m.nhan}</NativeSelectOption>)}
                   </NativeSelect>
                 ) : (
                   <Input value={tBoMay} onChange={(e) => setTBoMay(e.target.value)} placeholder="VD: WH30A" />

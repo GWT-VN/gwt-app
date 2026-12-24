@@ -62,7 +62,8 @@ export function CtkmActions({
   }
 
   const nhap = trangThai === 'nhap'
-  if (!quyen.soan && !(quyen.duyet && (nhap || trangThai === 'ban_hanh'))) return null
+  const dungDuoc = trangThai === 'ban_hanh' || trangThai === 'sap_chay'
+  if (!quyen.soan && !(quyen.duyet && (nhap || dungDuoc))) return null
 
   return (
     <>
@@ -86,7 +87,7 @@ export function CtkmActions({
           {nhap && quyen.duyet && (
             <DropdownMenuItem onSelect={() => chay(() => banHanh(id), `Đã ban hành “${ten}”`)}>Ban hành</DropdownMenuItem>
           )}
-          {trangThai === 'ban_hanh' && quyen.duyet && (
+          {dungDuoc && quyen.duyet && (
             <DropdownMenuItem
               title="Dừng từ hôm nay. Không xoá — đơn cũ vẫn tra lại được."
               onSelect={() => chay(() => ketThucSom(id), `Đã kết thúc “${ten}”`)}

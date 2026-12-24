@@ -14,6 +14,8 @@
  */
 import { boDau } from '@/bang/timkiem'
 
+import { maMayNgan } from './may/ten-ngan'
+
 export type Vung = 'bac' | 'nam'
 
 /**
@@ -169,3 +171,11 @@ export function suyChuKyTuMoc(ngayList: readonly (string | null | undefined)[]):
   }
   return tot || null
 }
+
+/** Nhãn đọc được của `maintenance_plan.loai_goi` (DB lưu mã); giá trị lạ (gói nhập từ Asana) giữ nguyên. */
+const NHAN_GOI: Record<string, string> = { tang_noi_bo: 'Tặng nội bộ', hop_dong: 'Hợp đồng' }
+export const nhanGoi = (ma: string | null) => (ma ? (NHAN_GOI[ma] ?? ma) : ma)
+
+/** Tên bộ máy ghi vào gói: hệ lọc tổng giữ mã (WH30AECO ≠ WH30A — khác số lần), máy lẻ dùng mã ngắn (DN810) để tìm ra. */
+export const tenBoMay = (m: { internal_code: string | null; product_name: string | null }) =>
+  macDinhTheoBoMay(m.internal_code) ? m.internal_code! : maMayNgan(m)

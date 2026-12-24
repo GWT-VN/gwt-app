@@ -5,6 +5,7 @@
 // lẻ; app bắt ghi lý do (audit).
 
 import { revalidatePath } from 'next/cache'
+import { chanMd } from '@/lib/cskh/nguon'
 import { dataClient } from '@/lib/nen-tang/db'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
@@ -57,6 +58,7 @@ export async function docThongTinLap(serial: string): Promise<ThongTinLap> {
 export async function huyLapMay(serial: string, lyDo: string): Promise<KQ<{ customer_id: string | null; so_may: number }>> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('huỷ máy'); if (chan) return chan
   const ld = kiemLyDoHuy(lyDo)
   if (!ld.ok) return ld
   if (!serial?.trim()) return { ok: false, error: 'Thiếu mã máy.' }
@@ -74,6 +76,7 @@ export async function huyLapMay(serial: string, lyDo: string): Promise<KQ<{ cust
 export async function suaNgayBaoHanhBo(bo: string, ngay: string): Promise<KQ<{ so_thiet_bi: number }>> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('sửa ngày bảo hành'); if (chan) return chan
   const n = kiemNgayBo(ngay)
   if (!n.ok) return n
   const { data, error } = await dataClient().rpc('sua_ngay_bh_bo', { p_bo: bo, p_ngay: n.ngay })

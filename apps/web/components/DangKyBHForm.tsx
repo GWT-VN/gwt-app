@@ -1,5 +1,6 @@
 'use client'
 
+import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,7 +24,7 @@ import Link from 'next/link'
 import { dsMayCatalog, kichHoatChuaSerial } from '@/app/may/chua-serial-actions'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 
-const HOM_NAY = () => new Date().toISOString().slice(0, 10)
+const HOM_NAY = ngayVNHomNay
 
 const vn = (d: string | null) => hienNgay(d)
 
@@ -279,7 +280,7 @@ export function DangKyBHForm() {
       {/* Khách */}
       <div>
         <label className="text-sm font-medium text-foreground">Khách hàng</label>
-        <p className="text-xs text-muted-foreground mb-1">Tìm khách đã có; không có thì tạo mới (admin duyệt sau).</p>
+        <p className="text-xs text-muted-foreground mb-1">Tìm khách đã có; không có thì tạo mới.</p>
         <KhachPicker onPick={chonKhach} onClear={() => { setKhachId(''); setKhachAddr(null) }} />
       </div>
 

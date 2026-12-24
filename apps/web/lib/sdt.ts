@@ -30,6 +30,16 @@ export function sdtChuanMuc(raw: string | null | undefined): boolean {
 }
 
 /**
+ * Rào khi LƯU khách: câu lỗi, `null` = lưu được. Ô trống cho qua (bắt buộc nhập là việc của từng form); số đang lưu
+ * (`cu`) mà không đổi cũng cho qua — hồ sơ cũ có số sai vẫn sửa được ô khác.
+ */
+export function chanSdt(moi: string | null | undefined, cu?: string | null): string | null {
+  const m = (moi ?? '').trim()
+  if (!m || m === (cu ?? '').trim() || chuanHoaSdt(m).hopLe) return null
+  return 'Số điện thoại phải có 10 hoặc 11 số, bắt đầu bằng 0.'
+}
+
+/**
  * Câu nhắc hiện dưới ô nhập. `null` = không có gì để nhắc.
  * Ô rỗng KHÔNG cảnh báo ở đây — việc "bắt buộc nhập" là của từng form.
  */

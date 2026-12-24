@@ -15,7 +15,7 @@ import { NHAN_TT_CTKM, TAB_CTKM } from '../truong-sales'
 import type { CtkmRow } from './actions'
 import { CtkmActions } from './CtkmActions'
 
-const MAU_TT = { ban_hanh: 'success', nhap: 'warning', ket_thuc: 'secondary' } as const
+const MAU_TT = { ban_hanh: 'success', sap_chay: 'info', nhap: 'warning', het_han: 'secondary', ket_thuc: 'secondary' } as const
 const MO_TA_TT: Record<string, string> = { nhap: 'Nháp — chưa áp cho đơn nào' }
 
 const thoiGian = (c: CtkmRow, kieu?: KieuNgay) =>

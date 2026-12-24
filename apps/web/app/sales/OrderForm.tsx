@@ -11,6 +11,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { FieldLabel } from '@/components/ui/field'
 import { FormFooter, FormLayout } from '@/components/ui/form-layout'
 import { Input } from '@/components/ui/input'
+import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { X } from '@phosphor-icons/react/ssr'
@@ -422,6 +423,7 @@ export function OrderForm({
     try {
       const res = isEdit && orderCode ? await suaDon(orderCode, input) : await taoDon(input)
       if (res.ok) {
+        thongBao.xong(isEdit ? `Đã lưu đơn ${res.order_code}` : `Đã tạo đơn ${res.order_code}`)
         router.push(`/sales/don/${encodeURIComponent(res.order_code)}`)
         router.refresh()
         return
