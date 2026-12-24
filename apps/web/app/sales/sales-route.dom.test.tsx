@@ -21,7 +21,7 @@ const { push, traSdtSales, taoKhach, xoaDon, luuNhap } = vi.hoisted(() => ({
 }))
 
 const dh = vi.hoisted(() => ({ redirect: vi.fn(), cs: false, csId: null as string | null }))
-vi.mock('next/navigation', () => ({ redirect: dh.redirect, notFound: vi.fn(), useRouter: () => ({ push, refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ redirect: dh.redirect, notFound: vi.fn(), useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => '/sales/don/ORD-002', useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/lib/nen-tang/gac-cong', () => ({ coTheVaoSales: async () => true, coTheVaoCS: async () => dh.cs }))
 vi.mock('@/lib/nen-tang/db', () => ({
   dataClient: () => ({
@@ -99,13 +99,11 @@ test('order detail shows the line quantities and VAT totals in the v2 layout', a
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const { container } = render(await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }), searchParams: Promise.resolve({}) }))
 
-  expect(container.querySelector('[data-ds="v2"] [data-slot="detail-layout"]')).not.toBeNull()
+  expect(container.querySelector('[data-ds="v2"] [data-slot="thanh-tren"]')).not.toBeNull()
   expect(screen.getByRole('heading', { name: 'ORD-002' })).toBeTruthy()
   const table = screen.getByRole('table')
-  expect(within(table).getByRole('row', { name: /Máy lọc MSP.*2 110 ₫.*10% 220 ₫/ })).toBeTruthy()
-  expect(within(table).getByRole('row', { name: 'Tổng trước VAT 200 ₫' })).toBeTruthy()
-  expect(within(table).getByRole('row', { name: 'Tiền VAT 20 ₫' })).toBeTruthy()
-  expect(within(table).getByRole('row', { name: 'Tổng sau VAT 220 ₫' })).toBeTruthy()
+  expect(within(table).getByRole('row', { name: /Máy lọc ?MSP · VAT 10% 2 110 ?Niêm yết 130 220 ?Giảm 40/ })).toBeTruthy()
+  expect(within(table).getByRole('row', { name: /Tổng \(gồm VAT\) ?Trước VAT 200 · VAT 20 220/ })).toBeTruthy()
 })
 
 

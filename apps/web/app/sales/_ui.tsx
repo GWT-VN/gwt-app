@@ -40,21 +40,21 @@ const TAB = {
   DON_TANG: { nhan: 'Tặng', mau: 'warning' },
 } as const
 
-export function TabBadge({ tab }: { tab: string | null }) {
+export function TabBadge({ tab, className }: { tab: string | null; className?: string }) {
   if (!tab) return null
   const t = Object.hasOwn(TAB, tab) ? TAB[tab as keyof typeof TAB] : null
-  return <Badge variant="soft" color={t?.mau ?? 'secondary'}>{t?.nhan ?? tab}</Badge>
+  return <Badge variant="soft" color={t?.mau ?? 'secondary'} className={className}>{t?.nhan ?? tab}</Badge>
 }
 
 /** Badge trạng thái chung: tô màu theo từ khoá, không cần bảng cứng. */
-export function StatusBadge({ value }: { value: string | null }) {
+export function StatusBadge({ value, className }: { value: string | null; className?: string }) {
   if (!value) return null
   const v = value.toLowerCase()
   let mau: ComponentProps<typeof Badge>['color'] = 'secondary'
   if (/(đã thu|đủ|hoàn thành|xong|đã giao|done|active|kích hoạt)/.test(v)) mau = 'success'
   else if (/(chờ|đối soát|pending|xử lý|open|mới)/.test(v)) mau = 'warning'
   else if (/(huỷ|hủy|lỗi|cancel|từ chối)/.test(v)) mau = 'danger'
-  return <Badge variant="soft" color={mau}>{value}</Badge>
+  return <Badge variant="soft" color={mau} className={className}>{value}</Badge>
 }
 
 export function Field({ label, value }: { label: string; value: ReactNode }) {

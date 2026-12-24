@@ -2,6 +2,8 @@
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { TooltipNhanh } from '@/components/ui/tooltip'
+import { PencilSimple, Trash } from '@phosphor-icons/react/ssr'
 
 import Link from 'next/link'
 import { useState } from 'react'
@@ -25,13 +27,18 @@ export function OrderActions({ orderCode }: { orderCode: string }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" asChild>
-        <Link href={`/sales/don/${encodeURIComponent(orderCode)}/sua`}>Sửa</Link>
+    <>
+      <Button variant="chip" size="sm" asChild>
+        <Link href={`/sales/don/${encodeURIComponent(orderCode)}/sua`}>
+          <PencilSimple aria-hidden="true" />
+          <span className="max-sm:sr-only">Sửa</span>
+        </Link>
       </Button>
-      <Button variant="destructive" size="sm" onClick={() => { setErr(null); setMo(true) }}>
-        Xoá
-      </Button>
+      <TooltipNhanh content="Xoá đơn">
+        <Button variant="chip" size="icon-sm" aria-label="Xoá" onClick={() => { setErr(null); setMo(true) }}>
+          <Trash aria-hidden="true" />
+        </Button>
+      </TooltipNhanh>
       <ConfirmDialog
         open={mo}
         onOpenChange={setMo}
@@ -44,6 +51,6 @@ export function OrderActions({ orderCode }: { orderCode: string }) {
         loi={err}
         onXacNhan={onDelete}
       />
-    </div>
+    </>
   )
 }

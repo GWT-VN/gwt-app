@@ -19,13 +19,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import { TheGap } from '@/components/ui/the-gap'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import { dinhDangSo } from '@/lib/dinh-dang-so'
-import { cn } from '@/lib/utils'
-import { AN_RAT_HEP } from './dong-mo-rong'
+import { BangSanPhamDon } from './BangSanPhamDon'
 import { type DonKhach as DsDonCo, type DsDonKhach } from './don-hang'
 
 const tien = (n: number | null) => (n == null ? '' : dinhDangSo(n))
@@ -179,66 +177,7 @@ function ChiTietDon({ don, demo }: { don: DonChiTiet; demo: boolean }) {
   const quaSheet = typeof don.oSheet?.qua_tang === 'string' ? don.oSheet.qua_tang : null
   return (
     <>
-      <TableWrap vien>
-        <Table variant="thuong" aria-label={`Sản phẩm trong đơn ${don.order_code}`}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-full">Sản phẩm</TableHead>
-              <TableHead phai>SL</TableHead>
-              {!tang && (
-                <TableHead phai className={AN_RAT_HEP}>
-                  Đơn giá
-                </TableHead>
-              )}
-              {!tang && <TableHead phai>Thành tiền</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {don.lines.map((l) => (
-              <TableRow key={l.key}>
-                <TableCell className="max-w-0 whitespace-normal">
-                  {/* Chi tiết giữ TÊN ĐỦ (không cắt) — tên dài thì xuống dòng; mã nội bộ + nhãn Tặng theo sau. */}
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 border-none border-current">
-                    <span className="min-w-0">{l.product_name}</span>
-                    {l.internal_code && <span className="shrink-0 tabular-nums text-muted-foreground">{l.internal_code}</span>}
-                    {l.is_gift && (
-                      <Badge variant="soft" color="warning" className="shrink-0">
-                        Tặng
-                      </Badge>
-                    )}
-                  </span>
-                </TableCell>
-                <TableCell phai className="tabular-nums">
-                  {l.quantity == null ? '' : dinhDangSo(l.quantity)}
-                </TableCell>
-                {!tang && (
-                  <TableCell phai className={cn(AN_RAT_HEP, 'tabular-nums')}>
-                    {tien(l.unit_price_vat)}
-                  </TableCell>
-                )}
-                {!tang && (
-                  <TableCell phai className="tabular-nums">
-                    {tien(l.amount_vat)}
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-          {!tang && (
-            <TableFooter>
-              <TableRow>
-                {/* Không colSpan: cột Đơn giá ẩn khi hẹp → colSpan cố định đẻ cột ma. Mỗi cột một ô, ô trống ẩn theo cột. */}
-                <TableCell className="font-semibold">Tổng (gồm VAT)</TableCell>
-                <TableCell />
-                <TableCell className={AN_RAT_HEP} />
-                <TableCell phai className="font-semibold tabular-nums">
-                  {dinhDangSo(don.total_vat)}
-                </TableCell>
-              </TableRow>
-            </TableFooter>
-          )}
-        </Table>
-      </TableWrap>
+      <BangSanPhamDon don={don} />
 
       {/* Thông tin đơn kiểu "nhãn trên – giá trị dưới" (CEO 07/12 "Thử layout: Loại đơn / POU · Kênh / Zalo · Người bán (user
           tag)"): lưới ô, mỗi ô một PropertyList layout="stack" (DS) — rộng 3 cột, hẹp 2 cột. KHÔNG lặp thứ đầu thẻ/bảng đã có

@@ -1,12 +1,18 @@
+import type { ReactNode } from 'react'
+import { CalendarBlank, CreditCard, MapPin, Receipt, Storefront, Truck, User, UserCircle, Wrench } from '@phosphor-icons/react/ssr'
 import { bangCskh } from '@/lib/cskh/bang'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DetailHeading, DetailLayout } from '@/components/ui/detail-layout'
-import { PropertyList } from '@/components/ui/property-list'
-import { Table, TableWrap, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { PageHeader } from '@/components/ui/page-header'
+import { BangSanPhamDon } from '@/components/khach/BangSanPhamDon'
+import { DongIcon, NhomNho } from '@/components/khach/dong-icon'
 import { MaBanGhi } from '@/components/khung/DuongVe'
-import { NutQuayLai } from '@/components/NutQuayLai'
+import { ManV2 } from '@/components/khung/ManV2'
+import { ThaoTacChiTiet } from '@/components/khung/ThaoTacChiTiet'
+import { KhungTrangChiTiet } from '@/components/khung/TrangChiTiet'
+import { Badge } from '@/components/ui/badge'
+import { coChipThuocTinh, HangChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
+import { PageHeader } from '@/components/ui/page-header'
+import { PropertyList, PropertyRow } from '@/components/ui/property-list'
+import { Separator } from '@/components/ui/separator'
+import { TheGap } from '@/components/ui/the-gap'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { dataClient } from '@/lib/nen-tang/db'
@@ -14,10 +20,10 @@ import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chiTietDon } from '../../actions'
 import { OrderActions } from '../../OrderActions'
-import { Field, SalesScreen, StatusBadge, TabBadge, fmtQty, fmtVnd } from '../../_ui'
+import { StatusBadge, TabBadge, fmtVnd } from '../../_ui'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import {
-  nhanVat, NHAN_O_SHEET, KHOI_O_SHEET, O_TICK, O_TIEN, O_NGAY,
+  NHAN_O_SHEET, KHOI_O_SHEET, O_TICK, O_TIEN, O_NGAY,
 } from '../../_types'
 
 export const metadata = { title: 'Chi tiết đơn · GWT Sales' }
@@ -50,198 +56,101 @@ export default async function ChiTietDonPage({
     const id = (cs as { id?: string } | null)?.id
     if (id) redirect(`/khach/${id}?tab=don-hang&don=${encodeURIComponent(don.order_code)}`)
   }
-  // Đơn TẶNG chỉ có ở customer_purchases — bảng đó KHÔNG có cột tiền. Ẩn hẳn các cột
-  // tiền thay vì hiện '0 ₫', vì 0 đ trông như "đã bán giá 0" chứ không phải "không có dữ liệu".
+  // Đơn TẶNG chỉ có ở customer_purchases, bảng đó không có cột tiền.
   const laDonTang = don.source_tab === 'DON_TANG'
+  const kenh = [don.channel, don.channel_detail].filter(Boolean).join(' · ')
+  const ghiChu = [don.note, ...don.lines.map((l) => l.note)].filter((x): x is string => !!x?.trim())
+  const coGiao = don.partner_order_code || don.shipping_code || don.install_date
 
+  // Cùng khuôn trang khách (CEO 24/12 "layout đơn hàng chưa clean như detail KH"): khung chi tiết chung · mã + tên · hàng chip ·
+  // lưới 2/3 nội dung + 1/3 thẻ Thông tin. Ô trống không hiện.
   return (
-    <SalesScreen className="max-w-[1100px] space-y-5">
-      {/* Đường dẫn phẳng "‹ Đơn hàng / mã" như mọi trang chi tiết (CEO 09/12 — thay link "← Đơn hàng" tự vẽ). */}
-      <NutQuayLai macDinh="/sales" nhan="Đơn hàng" hienTai={don.order_code} />
-      {/* Đầu trang như trang khách / ticket: mã trên tiêu đề; tiêu đề = khách = tiêu đề panel Xem nhanh đơn (CEO 30/11). */}
-      <PageHeader
-        duongDan={<MaBanGhi hienTai={<span className="font-medium tabular-nums">{don.order_code}</span>} />}
-        tieuDe={don.customer_name || don.order_code}
-        meta={[
-          <TabBadge key="loai" tab={don.source_tab} />,
-          <Badge key="nguon" variant="soft" color={don.is_app ? 'info' : 'secondary'}>
+    <ManV2>
+      <KhungTrangChiTiet
+        ve={{ nhan: 'Đơn hàng', href: '/sales' }}
+        nhanDs="đơn"
+        hienTai={don.order_code}
+        thaoTac={<ThaoTacChiTiet ma={don.order_code} nhanMa="mã đơn" them={don.is_app && <OrderActions orderCode={don.order_code} />} />}
+      >
+        <div className="contents [&_[data-slot=page-header-top]]:min-h-0">
+          <PageHeader
+            duongDan={<MaBanGhi hienTai={<span className="font-medium normal-nums">{don.order_code}</span>} />}
+            tieuDe={don.customer_name || don.order_code}
+          />
+        </div>
+        <HangChipThuocTinh aria-label="Thông tin đơn" className="mt-4">
+          <TabBadge tab={don.source_tab} className={coChipThuocTinh} />
+          <StatusBadge value={don.fulfillment_status} className={coChipThuocTinh} />
+          <StatusBadge value={don.payment_status} className={coChipThuocTinh} />
+          <Badge variant="soft" color={don.is_app ? 'info' : 'secondary'} className={coChipThuocTinh}>
             {don.is_app ? 'Đơn tạo từ app' : 'Từ Google Sheet'}
-          </Badge>,
-          ...(don.is_app && don.theo_sheet ? [
-            <Badge key="sheet" variant="soft" color="warning" title="Đơn đã ghi lên Google Sheet Sales. Ô Sheet có (tình trạng, thanh toán, sản phẩm…) hiện theo Sheet — nguồn chuẩn. Sửa ở đây: bot chỉ ghi lên Sheet các ô vừa đổi.">
+          </Badge>
+          {don.is_app && don.theo_sheet && (
+            <Badge variant="soft" color="warning" className={coChipThuocTinh} title="Đơn đã ghi lên Google Sheet Sales. Ô Sheet có (tình trạng, thanh toán, sản phẩm…) hiện theo Sheet — nguồn chuẩn. Sửa ở đây: bot chỉ ghi lên Sheet các ô vừa đổi.">
               Đang hiện bản Google Sheet
-            </Badge>,
-          ] : []),
-          ...(don.created_by ? ['bởi ' + don.created_by] : []),
-        ]}
-        hanhDong={don.is_app ? <OrderActions orderCode={don.order_code} /> : undefined}
-      />
-
-      <DetailLayout
-        benKhiHep="duoi"
-        nhanBen="Thông tin đơn"
-        chinh={
-          <>
-            {/* Tiêu đề khối + bảng viền DS (như "Ticket trong nhóm" của nhóm lỗi) — thay section + kẻ dưới tự vẽ. */}
-            <DetailHeading>Sản phẩm trong đơn</DetailHeading>
-              <TableWrap vien>
-                <Table variant="thuong">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Sản phẩm</TableHead>
-                      <TableHead>Mã nội bộ</TableHead>
-                      <TableHead>Danh mục</TableHead>
-                      <TableHead phai>SL</TableHead>
-                      {!laDonTang && <TableHead phai title="Đơn giá ĐÃ GỒM VAT">Đơn giá<span className="ml-0.5 font-normal text-muted-foreground">(gồm VAT)</span></TableHead>}
-                      {!laDonTang && <TableHead phai title="Giá niêm yết 1 đơn vị, đã gồm VAT">Niêm yết</TableHead>}
-                      {!laDonTang && <TableHead phai title="(giá niêm yết × SL) − thành tiền">Khuyến mãi</TableHead>}
-                      {!laDonTang && <TableHead phai>VAT</TableHead>}
-                      {!laDonTang && <TableHead phai>Thành tiền</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {don.lines.map((l) => (
-                      <TableRow key={l.key}>
-                        <TableCell className="text-foreground">
-                          <span className="inline-flex items-center gap-2">
-                            {l.product_name}
-                            {l.is_gift && (
-                              <Badge variant="soft" color="warning">Tặng</Badge>
-                            )}
-                          </span>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{l.internal_code}</TableCell>
-                        <TableCell className="text-muted-foreground">{[l.category_l1, l.category_l2].filter(Boolean).join(' / ')}</TableCell>
-                        <TableCell phai className="text-foreground">{fmtQty(l.quantity)}</TableCell>
-                        {!laDonTang && <TableCell phai className="text-foreground">{fmtVnd(l.unit_price_vat)}</TableCell>}
-                        {!laDonTang && (
-                          <TableCell phai className="text-muted-foreground">
-                            {l.gia_niem_yet == null ? null : fmtVnd(l.gia_niem_yet)}
-                          </TableCell>
-                        )}
-                        {!laDonTang && (
-                          <TableCell phai>
-                            {l.khuyen_mai == null ? (
-                              null
-                            ) : l.khuyen_mai > 0 ? (
-                              <span className="font-medium text-(--color-text-success)">{fmtVnd(l.khuyen_mai)}</span>
-                            ) : l.khuyen_mai < 0 ? (
-                              <span className="text-(--color-text-warning)" title="Bán CAO hơn giá niêm yết">+{fmtVnd(-l.khuyen_mai)}</span>
-                            ) : (
-                              <span className="text-muted-foreground" title="Bán đúng giá niêm yết">0 ₫</span>
-                            )}
-                          </TableCell>
-                        )}
-                        {!laDonTang && (
-                          <TableCell phai className="text-muted-foreground">
-                            {nhanVat(l.vat_pct, l.vat_loai)}
-                          </TableCell>
-                        )}
-                        {!laDonTang && <TableCell phai className="font-medium text-foreground">{fmtVnd(l.amount_vat)}</TableCell>}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                  {/* colSpan=8 vì bảng có 9 cột: SP · Mã · Danh mục · SL · Đơn giá · Niêm yết ·
-                      Khuyến mãi · VAT · Thành tiền. Thêm/bớt cột thì PHẢI sửa số này. */}
-                  {!laDonTang && (
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell phai colSpan={8} className="text-muted-foreground">Tổng trước VAT</TableCell>
-                      <TableCell phai className="text-foreground">{fmtVnd(don.total_net)}</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell phai colSpan={8} className="text-muted-foreground">Tiền VAT</TableCell>
-                      <TableCell phai className="text-foreground">{fmtVnd(don.total_vat_tien)}</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell phai colSpan={8} className="font-medium text-foreground">Tổng sau VAT</TableCell>
-                      <TableCell phai className="text-base font-semibold text-foreground">{fmtVnd(don.total_vat)}</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                  )}
-                </Table>
-              </TableWrap>
-
-            {laDonTang && (
-              <p className="text-xs text-muted-foreground">
-                Đơn tặng lấy từ bảng lịch sử mua (<code>customer_purchases</code>) — bảng này không lưu giá,
-                nên đơn tặng không có số tiền. Không phải lỗi hiển thị.
-              </p>
-            )}
-
-            {/* 31 ô Sheet bổ sung.
-                CEO 24/08: *"ko biết có lưu hay ko vì ko hiển thị lại"*. Trước đây trang này
-                chỉ hiện Ghi chú; muốn xem 30 ô kia phải bấm Sửa — tức là để kiểm tra app có
-                ghi đúng không thì phải mở màn SỬA, nơi lỡ tay là đổi dữ liệu thật.
-                Chỉ hiện ô CÓ giá trị: đơn POU mà bày 20 ô POE trống thì đọc mệt hơn là không có. */}
+            </Badge>
+          )}
+        </HangChipThuocTinh>
+        <Separator className="mt-4" />
+        <div className="mt-4 grid grid-cols-1 items-start gap-3 @[680px]:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-3 border-none border-current @[680px]:col-span-2">
+            <TheGap coDinh ke tieuDe="Sản phẩm" className="@container">
+              <BangSanPhamDon don={don} dayDu />
+              {laDonTang && <p className="mt-3 mb-0 text-xs text-muted-foreground">Đơn tặng không lưu giá nên không có số tiền.</p>}
+            </TheGap>
+            {/* CEO 24/08 "ko biết có lưu hay ko vì ko hiển thị lại": ô bổ sung của Sheet phải xem được ở đây, chỉ hiện ô đã điền. */}
             {don.oSheet && <OSheet o={don.oSheet} />}
-
-            {(don.note || don.lines.some((l) => l.note)) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle role="heading" aria-level={2}>Ghi chú</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">
-                    {don.note && <li>{don.note}</li>}
-                    {don.lines.filter((l) => l.note).map((l) => (
-                      <li key={l.key}>{l.note}</li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            )}
-          </>
-        }
-        ben={
-          <div className="space-y-4">
-            <Card>
-              <PropertyList>
-                <Field label="Ngày" value={hienNgay(don.order_date)} />
-                <Field
-                  label="Khách"
-                  value={
-                    don.customer_code ? (
-                      <Link href={`/sales/khach/${encodeURIComponent(don.customer_code)}`} className="hover:underline">
-                        {don.customer_name || don.customer_code}
-                      </Link>
-                    ) : (
-                      don.customer_name
-                    )
-                  }
-                />
-                <Field label="Tỉnh/TP" value={don.province} />
-                <Field
-                  label="Kênh"
-                  value={don.channel ? don.channel + (don.channel_detail ? ` · ${don.channel_detail}` : '') : null}
-                />
-                <Field label="Tình trạng hàng" value={<StatusBadge value={don.fulfillment_status} />} />
-                <Field label="Thanh toán" value={<StatusBadge value={don.payment_status} />} />
-                <Field label="Hình thức TT" value={don.payment_method} />
-                <Field label="Số dòng" value={don.lines.length} />
-                {laDonTang ? (
-                  <Field label="Tổng sau VAT" value={<span className="text-muted-foreground">không có dữ liệu tiền</span>} />
-                ) : (
-                  <Field label="Tổng sau VAT" value={<span className="font-semibold">{fmtVnd(don.total_vat)}</span>} />
-                )}
-              </PropertyList>
-            </Card>
-
-            {/* Cả đơn từ Sheet (05/11/2026: ô bổ sung đồng bộ từ Sheet Sales) */}
-            {(don.address || don.partner_order_code || don.shipping_code || don.install_date) && (
-              <Card>
-                <PropertyList>
-                  <Field label="Địa chỉ" value={don.address} />
-                  <Field label="Mã đơn đối tác" value={don.partner_order_code} />
-                  <Field label="Mã vận đơn" value={don.shipping_code} />
-                  <Field label="Ngày lắp đặt" value={hienNgay(don.install_date)} />
-                </PropertyList>
-              </Card>
+            {ghiChu.length > 0 && (
+              <TheGap coDinh ke tieuDe="Ghi chú">
+                <div className="flex flex-col gap-2 border-none border-current">
+                  {ghiChu.map((g, i) => <p key={i} className="m-0 whitespace-pre-line">{g}</p>)}
+                </div>
+              </TheGap>
             )}
           </div>
-        }
-      />
-    </SalesScreen>
+          <TheGap coDinh ke tieuDe="Thông tin" className="min-w-0">
+            <div className="flex flex-col gap-5 border-none border-current">
+              <NhomNho nhan="Khách hàng">
+                <DongIcon icon={<User />} nhan="Khách">
+                  {don.customer_code ? (
+                    <Link href={`/sales/khach/${encodeURIComponent(don.customer_code)}`} prefetch={false} className="hover:underline">
+                      {don.customer_name || don.customer_code}
+                    </Link>
+                  ) : don.customer_name}
+                </DongIcon>
+                <DongIcon icon={<MapPin />} nhan="Địa chỉ">
+                  {[don.address, don.province && !don.address?.includes(don.province) && don.province].filter(Boolean).join(', ')}
+                </DongIcon>
+              </NhomNho>
+              <NhomNho nhan="Đơn hàng">
+                <DongNhan icon={<CalendarBlank />} nhan="Ngày đặt">{hienNgay(don.order_date, 'day-du')}</DongNhan>
+                <DongNhan icon={<Storefront />} nhan="Kênh">{kenh}</DongNhan>
+                <DongNhan icon={<CreditCard />} nhan="Hình thức thanh toán">{don.payment_method}</DongNhan>
+                <DongNhan icon={<UserCircle />} nhan="Người tạo">{don.created_by}</DongNhan>
+              </NhomNho>
+              {coGiao && (
+                <NhomNho nhan="Giao hàng">
+                  <DongNhan icon={<Truck />} nhan="Mã vận đơn">{don.shipping_code}</DongNhan>
+                  <DongNhan icon={<Wrench />} nhan="Ngày lắp đặt">{hienNgay(don.install_date, 'day-du')}</DongNhan>
+                  <DongNhan icon={<Receipt />} nhan="Mã đơn đối tác">{don.partner_order_code}</DongNhan>
+                </NhomNho>
+              )}
+            </div>
+          </TheGap>
+        </div>
+      </KhungTrangChiTiet>
+    </ManV2>
+  )
+}
+
+/** Dòng "nhãn mờ trên, giá trị dưới" của thẻ Thông tin (như Ngày sinh ở trang khách). Trống → bỏ dòng. */
+function DongNhan({ icon, nhan, children }: { icon: ReactNode; nhan: string; children?: ReactNode }) {
+  if (!children) return null
+  return (
+    <DongIcon icon={icon} nhan={nhan}>
+      <span aria-hidden="true" className="block text-muted-foreground">{nhan}</span>
+      {children}
+    </DongIcon>
   )
 }
 
@@ -255,7 +164,7 @@ function coGiaTri(v: unknown): boolean {
 }
 
 function hienGiaTri(khoa: string, v: unknown) {
-  if (O_TICK.has(khoa)) return <span className="text-(--color-text-success)">✓ có</span>
+  if (O_TICK.has(khoa)) return 'Có'
   if (O_TIEN.has(khoa)) return fmtVnd(Number(v) || 0)
   if (O_NGAY.has(khoa)) return hienNgay(String(v))
   const chu = String(v)
@@ -276,25 +185,23 @@ function OSheet({ o }: { o: Record<string, unknown> }) {
     .filter((k) => k.o.length > 0)
   if (khoi.length === 0) return null
   return (
-    // Card DS + tiêu đề nhóm của PropertyList (`tieuDe` → h3) — thay section + nhãn chữ hoa tự vẽ.
-    <Card>
-      <CardHeader>
-        <CardTitle role="heading" aria-level={2}>Thông tin thêm</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <TheGap coDinh ke tieuDe="Thông tin thêm" className="@container">
+      <div className="flex flex-col gap-5 border-none border-current">
         {khoi.map((k) => (
-          <div key={k.ten}>
-            <PropertyList tieuDe={k.ten}>
+          <section key={k.ten} aria-label={k.ten} className="flex flex-col gap-2">
+            <h3 className="m-0 text-[12px] leading-[18px] font-medium text-muted-foreground">{k.ten}</h3>
+            {/* Lưới ô "nhãn trên, giá trị dưới" như chi tiết đơn ở tab Đơn hàng của trang khách. */}
+            <div className="grid grid-cols-2 items-start gap-x-6 gap-y-3 border-none border-current @[480px]:grid-cols-3">
               {k.o.map((x) => (
-                <Field key={x} label={NHAN_O_SHEET[x] ?? x} value={hienGiaTri(x, o[x])} />
+                // Chữ dài (quà tặng, địa chỉ xuất HĐ…) chiếm cả hàng, không nhốt trong 1/3 cột.
+                <PropertyList key={x} layout="stack" className={String(o[x]).length > 40 ? 'col-span-full' : undefined}>
+                  <PropertyRow nhan={NHAN_O_SHEET[x] ?? x}>{hienGiaTri(x, o[x])}</PropertyRow>
+                </PropertyList>
               ))}
-            </PropertyList>
-          </div>
+            </div>
+          </section>
         ))}
-      </CardContent>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Chỉ hiện ô đã điền. Ô để trống không hiện — bấm <b>Sửa</b> để xem và điền đủ danh sách.
-      </p>
-    </Card>
+      </div>
+    </TheGap>
   )
 }
