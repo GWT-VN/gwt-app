@@ -4,6 +4,7 @@
 // "Hướng xử lý đề xuất" trên ticket chỉ hiện phương án đã duyệt (loi_danh_muc.huong_duyet).
 // Quyền cs.nhom_loi.cau_hinh (QUANLY) như "Nhập từ Sheet".
 
+import { chanMd } from '@/lib/cskh/nguon'
 import { revalidatePath } from 'next/cache'
 import * as XLSX from 'xlsx'
 import { dataClient } from '@/lib/nen-tang/db'
@@ -25,6 +26,7 @@ async function quanLy() {
 
 export async function xuatFileChuyenGia(): Promise<{ ok: true; base64: string; tenFile: string } | { ok: false; error: string }> {
   if (!(await quanLy())) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('xuất file cho chuyên gia'); if (chan) return chan
   const db = dataClient()
   const [dm, nhom, may, tk, lan] = await Promise.all([
     db.from('loi_danh_muc').select('*').neq('code', 'CHUA_PHAN_LOAI').order('thu_tu').order('code'),
@@ -69,6 +71,7 @@ export type XemTruocDuyet = {
 export async function nhapPhuongAnDuyet(fd: FormData, ghi: boolean):
   Promise<{ ok: true; xemTruoc: XemTruocDuyet; daGhi: boolean } | { ok: false; error: string }> {
   if (!(await quanLy())) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('nhập phương án duyệt'); if (chan) return chan
   const f = fd.get('file')
   if (!(f instanceof File) || f.size === 0) return { ok: false, error: 'Chưa chọn file .xlsx.' }
   if (!/\.xlsx$/i.test(f.name)) return { ok: false, error: 'Chỉ nhận file .xlsx đã xuất từ "Xuất cho chuyên gia".' }

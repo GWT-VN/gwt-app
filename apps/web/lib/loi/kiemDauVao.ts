@@ -77,6 +77,8 @@ export function thongBaoLoiDb(e: { code?: string; message?: string } | null | un
     case '23503': return 'Dữ liệu tham chiếu không tồn tại (mã lỗi, ticket hoặc serial).'
     case '23514': return 'Dữ liệu không hợp lệ.'
     case '23505': return 'Dữ liệu bị trùng.'
+    // Hàm DB của mình tự báo (raise … errcode P0001) — câu tiếng Việt cho người dùng.
+    case 'P0001': return e.message || CHUNG
     default: return CHUNG
   }
 }

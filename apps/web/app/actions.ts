@@ -1,5 +1,6 @@
 'use server'
 
+import { gopKhachDb, suaKhachDb, taoKhachDb } from '@/lib/cskh/khach'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
 import { chuanBiThietBiCombo } from '@/lib/bh/chuaSerial'
 import { kiemTaoTicket } from '@/lib/loi/ticketKhongSerial'
@@ -8,7 +9,9 @@ import { boDau } from '@/bang/timkiem'
 import type { DoNuoc } from '@/lib/nuoc'
 import { revalidatePath } from 'next/cache'
 import { dataClient } from '@/lib/nen-tang/db'
-import { cskhDb, cskhNguon } from '@/lib/cskh/nguon'
+import { cskhDb, cskhNguon, chanMd } from '@/lib/cskh/nguon'
+import { bangCskh, cotCskh, dongCskh, tenCotCskh, ttYeuCau } from '@/lib/cskh/bang'
+import { suaTicketDb, taoTicketMd, dongTicketMd } from '@/lib/cskh/ticket'
 import { layNhanVien, requireStaff } from '@/lib/nen-tang/phien'
 import { chuanHoaVaiTro } from '@/lib/nen-tang/vai-tro'
 import { KHONG_DU_QUYEN } from '@/lib/nen-tang/nhan-su-luat'
@@ -191,6 +194,7 @@ export async function getMachine(serial: string): Promise<Machine | null> {
 export async function activateWarranty(serial: string, startDate: string) {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('kích hoạt bảo hành'); if (chan) return chan
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
     return { ok: false as const, error: 'Ngày không hợp lệ.' }
   }
@@ -252,7 +256,7 @@ export async function getCustomer(id: string) {
   // MD: bảng khách tên `customers` (ST là `cs_customers`), cùng cột.
   const { data: c, error: e1 } = await db.from(cskhNguon() === 'md' ? 'customers' : 'cs_customers').select('*').eq('id', id).maybeSingle()
   if (e1) throw new Error(e1.message)
-  const { data: contacts, error: e2 } = await db.from('customer_contacts').select('*')
+  const { data: contacts, error: e2 } = await bangCskh('customer_contacts').select('*')
     .or(locVeTinh((c as Customer | null)?.ma_kh ?? null, id))
     .order('is_primary', { ascending: false })
   if (e2) throw new Error(e2.message)
@@ -267,7 +271,7 @@ export async function updateCustomer(id: string, patch: Partial<Customer>) {
   if (sdt) {
     const { cuoi9, hopLe } = chuanHoaSdt(sdt)
     if (hopLe) {
-      const { data: trung } = await dataClient().from('cs_customers')
+      const { data: trung } = await bangCskh('cs_customers')
         .select('id').neq('trang_thai', 'da_xoa').neq('id', id)
         .ilike('primary_phone', `%${cuoi9}`).limit(1)
       if (trung && trung.length) {
@@ -362,6 +366,8 @@ async function conThamChieuMay(
 async function apDungMay(
   db: ReturnType<typeof dataClient>, serial: string, loai: LoaiTD, payload?: Record<string, unknown> | null
 ): Promise<{ error: { message: string } | null }> {
+  // ponytail: xoá máy / đổi serial còn dính kho serial + kích hoạt BH ở ST → mở lại ở đợt 3 (chuyển serial về Masterdata).
+  const chanGhi = loai === 'sua' ? null : chanMd('xoá máy / đổi serial'); if (chanGhi) return { error: { message: chanGhi.error } }
   if (loai === 'xoa') {
     const chan = await conThamChieuMay(db, serial)
     if (chan) return { error: { message: chan } }
@@ -410,8 +416,11 @@ async function apDungMay(
   for (const k of COT_CHO_PHEP.installed_base) {
     if (payload && Object.prototype.hasOwnProperty.call(payload, k)) patch[k] = payload[k]
   }
-  return db.from('installed_base').update(patch).eq('serial', serial)
+  return (cskhNguon() === 'md' ? cskhDb() : db).from('installed_base').update(patch).eq('serial', serial)
 }
+
+/** Liên hệ theo nguồn CSKH; lịch thay lõi vẫn ở ST tới đợt 4. */
+const bangTheoDoiTuong = (db: ReturnType<typeof dataClient>, t: DoiTuong) => (t === 'customer_contacts' ? bangCskh(t) : db.from(t))
 
 /** Áp 1 thay đổi thật xuống DB (dùng cho admin-áp-ngay lẫn khi duyệt). */
 async function apDungThayDoi(
@@ -428,23 +437,22 @@ async function apDungThayDoi(
     // `chon` chỉ có ở yêu cầu tạo từ màn /khach/gop. Yêu cầu cũ (payload chỉ có
     // gop_id) truyền p_chon = null -> RPC chạy đúng luật trước migration 49.
     const chon = payload?.chon ?? null
-    const { error } = await db.rpc('gop_khach', {
-      p_giu: banGhiId, p_gop: gopId, p_chon: chon,
-    })
+    const { error } = await gopKhachDb(banGhiId, gopId, chon)
     return { error: error ? { message: error.message } : null }
   }
   if (loai === 'xoa') {
     // Khách: ẩn mềm (giữ máy/ticket). SĐT phụ + lịch thay lõi: xoá cứng (bảng lá).
     if (doiTuong === 'cs_customers') {
-      return db.from('cs_customers').update({ trang_thai: 'da_xoa' }).eq('id', banGhiId)
+      return suaKhachDb([banGhiId], { trang_thai: 'da_xoa' })
     }
-    return db.from(doiTuong).delete().eq('id', banGhiId)
+    return bangTheoDoiTuong(db, doiTuong).delete().eq('id', banGhiId)
   }
   const patch: Record<string, unknown> = {}
   for (const k of COT_CHO_PHEP[doiTuong]) {
     if (payload && Object.prototype.hasOwnProperty.call(payload, k)) patch[k] = payload[k]
   }
-  return db.from(doiTuong).update(patch).eq('id', banGhiId)
+  if (doiTuong === 'cs_customers') return suaKhachDb([banGhiId], patch)
+  return bangTheoDoiTuong(db, doiTuong).update(patch).eq('id', banGhiId)
 }
 
 function revalidateThayDoi(doiTuong: DoiTuong, banGhiId: string, loai?: LoaiTD) {
@@ -486,10 +494,11 @@ export async function guiYeuCauThayDoi(input: {
     revalidateThayDoi(input.doi_tuong, input.ban_ghi_id, input.loai)
     return { ok: true, applied: true }
   }
-  const { error } = await db.from('yeu_cau_thay_doi').insert({
+  const { error } = await bangCskh('yeu_cau_thay_doi').insert(dongCskh('yeu_cau_thay_doi', {
     doi_tuong: input.doi_tuong, ban_ghi_id: input.ban_ghi_id, loai: input.loai,
-    payload: input.payload ?? null, ly_do: input.ly_do ?? null, nguoi_gui: nv?.email ?? null,
-  })
+    // MD: cột patch không nhận null.
+    payload: input.payload ?? (cskhNguon() === 'md' ? {} : null), ly_do: input.ly_do ?? null, nguoi_gui: nv?.email ?? null,
+  }))
   if (error) return { ok: false, error: error.message }
   await ghiAudit('gui_yeu_cau', `${input.doi_tuong}:${input.ban_ghi_id}`, { loai: input.loai })
   revalidatePath('/duyet')
@@ -512,9 +521,9 @@ export async function khachGon(id: string): Promise<KhachGon | null> {
   await doQuyen('cs.khach.xem')
   const db = dataClient()
   const [{ data: k }, may, ticket, plan] = await Promise.all([
-    db.from('cs_customers').select('id, full_name, primary_phone, address').eq('id', id).maybeSingle(),
-    db.from('installed_base').select('serial', { count: 'exact', head: true }).eq('customer_id', id),
-    db.from('tickets').select('ticket_code', { count: 'exact', head: true }).eq('customer_id', id),
+    bangCskh('cs_customers').select('id, full_name, primary_phone, address').eq('id', id).maybeSingle(),
+    cskhDb().from('installed_base').select('serial', { count: 'exact', head: true }).eq('customer_id', id),
+    bangCskh('tickets').select('ticket_code', { count: 'exact', head: true }).eq('customer_id', id),
     db.from('maintenance_plan').select('id', { count: 'exact', head: true }).eq('customer_id', id),
   ])
   if (!k) return null
@@ -538,16 +547,16 @@ export async function khachDayDu(id: string): Promise<KhachDayDu | null> {
   // Phải có mã trước để đọc dòng vệ tinh — xem chú thích ở `getCustomer`.
   const maKh = await maKhCuaKhachCS(id)
   const [{ data: k }, may, ticket, plan, lienHe, diaChiPhu] = await Promise.all([
-    db.from('cs_customers')
+    bangCskh('cs_customers')
       .select('id, full_name, primary_phone, address, province, customer_code, channel_id, source, partner_ref, notes, created_at, ten_cty, mst, dia_chi_cty, sdt_cty, email_cty, address_truoc_sap_nhap, province_truoc_sap_nhap')
       .eq('id', id).maybeSingle(),
-    db.from('installed_base').select('serial', { count: 'exact', head: true }).eq('customer_id', id),
-    db.from('tickets').select('ticket_code', { count: 'exact', head: true }).eq('customer_id', id),
+    cskhDb().from('installed_base').select('serial', { count: 'exact', head: true }).eq('customer_id', id),
+    bangCskh('tickets').select('ticket_code', { count: 'exact', head: true }).eq('customer_id', id),
     db.from('maintenance_plan').select('id', { count: 'exact', head: true }).eq('customer_id', id),
     // Lấy CẢ NỘI DUNG chứ không chỉ đếm: gộp xong hai bộ SĐT phụ / địa chỉ phụ
     // nhập vào nhau, CS phải nhìn được chúng TRƯỚC khi bấm.
-    db.from('customer_contacts').select('phone, contact_name, role').or(locVeTinh(maKh, id)),
-    db.from('customer_addresses').select('dia_chi, loai').or(locVeTinh(maKh, id)),
+    bangCskh('customer_contacts').select('phone, contact_name, role').or(locVeTinh(maKh, id)),
+    bangCskh('customer_addresses').select(cotCskh('customer_addresses', 'dia_chi, loai')).or(locVeTinh(maKh, id)),
   ])
   if (!k) return null
   const r = k as Record<string, unknown>
@@ -587,7 +596,7 @@ export async function khachDayDu(id: string): Promise<KhachDayDu | null> {
     sdt_phu: ((lienHe.data ?? []) as { phone: string | null; contact_name: string | null; role: string | null }[])
       .map((x) => [x.phone, x.contact_name].filter(Boolean).join(' · '))
       .filter(Boolean),
-    dia_chi_phu: ((diaChiPhu.data ?? []) as { dia_chi: string; loai: string }[])
+    dia_chi_phu: ((diaChiPhu.data ?? []) as unknown as { dia_chi: string; loai: string }[])
       .map((x) => `${x.dia_chi} [${NHAN_LOAI_DIA_CHI[x.loai] ?? x.loai}]`),
     so_lien_he: (lienHe.data ?? []).length,
   }
@@ -601,11 +610,11 @@ export type DiaChiKhach = {
 export async function diaChiCuaKhach(customerId: string): Promise<DiaChiKhach[]> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const { data, error } = await dataClient().from('customer_addresses')
-    .select('id, dia_chi, loai, tinh, ghi_chu, created_at')
+  const { data, error } = await bangCskh('customer_addresses')
+    .select(cotCskh('customer_addresses', 'id, dia_chi, loai, tinh, ghi_chu, created_at'))
     .or(locVeTinh(await maKhCuaKhachCS(customerId), customerId)).order('created_at')
   if (error) throw new Error(error.message)
-  return (data ?? []) as DiaChiKhach[]
+  return (data ?? []) as unknown as DiaChiKhach[]
 }
 
 export async function themDiaChiKhach(
@@ -671,7 +680,7 @@ export async function capKhachNghiTrung(): Promise<CapNghiTrung[]> {
   // Phép GỘP thật vẫn gác riêng ở chỗ gọi RPC `gop_khach`.
   await doQuyen('cs.khach.xem')
   const db = dataClient()
-  const { data, error } = await db.from('cs_customers')
+  const { data, error } = await bangCskh('cs_customers')
     .select('id, full_name, primary_phone, province, customer_code')
     .neq('trang_thai', 'da_xoa')
   if (error) throw new Error(error.message)
@@ -679,15 +688,15 @@ export async function capKhachNghiTrung(): Promise<CapNghiTrung[]> {
 
   // Đếm dữ liệu đính kèm cho TẤT CẢ trong 3 truy vấn, không phải 3 truy vấn/khách.
   const [may, ticket, plan, khong] = await Promise.all([
-    db.from('installed_base').select('customer_id').not('customer_id', 'is', null),
-    db.from('tickets').select('customer_id').not('customer_id', 'is', null),
+    cskhDb().from('installed_base').select('customer_id').not('customer_id', 'is', null),
+    bangCskh('tickets').select('customer_id').not('customer_id', 'is', null),
     db.from('maintenance_plan').select('customer_id').not('customer_id', 'is', null),
     // Cặp đã bấm "Không phải trùng" (migration 20261214082505). Bảng chưa có (prod chưa áp) → coi như rỗng, màn vẫn chạy.
-    db.from('cs_khach_khong_trung').select('khach_a, khach_b'),
+    bangCskh('cs_khach_khong_trung').select(cotCskh('cs_khach_khong_trung', 'khach_a, khach_b')),
   ])
   const khongTrung = new Set(
     ((khong.error ? [] : khong.data) ?? []).map((x) => {
-      const r = x as { khach_a: string; khach_b: string }
+      const r = x as unknown as { khach_a: string; khach_b: string }
       return khoaCap(r.khach_a, r.khach_b)
     }),
   )
@@ -717,9 +726,10 @@ export async function danhDauKhongTrung(aId: string, bId: string): Promise<{ ok:
   await doQuyen('cs.khach.sua')
   if (!aId || !bId || aId === bId) return { ok: false, error: 'Chọn đủ 2 hồ sơ khác nhau.' }
   const [khach_a, khach_b] = aId < bId ? [aId, bId] : [bId, aId]
-  const { error } = await dataClient()
-    .from('cs_khach_khong_trung')
-    .upsert({ khach_a, khach_b, nguoi: u.email ?? null }, { onConflict: 'khach_a,khach_b', ignoreDuplicates: true })
+  const { error } = await bangCskh('cs_khach_khong_trung')
+    .upsert(dongCskh('cs_khach_khong_trung', { khach_a, khach_b, nguoi: u.email ?? null }), {
+      onConflict: ['khach_a', 'khach_b'].map((x) => tenCotCskh('cs_khach_khong_trung', x)).join(','), ignoreDuplicates: true,
+    })
   if (error) return { ok: false, error: error.message }
   await ghiAudit('khong_trung_khach', `cs_customers:${khach_a}`, { khach_b })
   revalidatePath('/khach-hang')
@@ -791,11 +801,11 @@ export type YeuCauThayDoi = {
 export async function listYeuCauThayDoi(): Promise<YeuCauThayDoi[]> {
   await requireStaff()
   if (!(await coQuyen('cs.yeu_cau.xem', 'QUANLY'))) throw new Error(KHONG_DU_QUYEN)
-  const { data, error } = await dataClient().from('yeu_cau_thay_doi')
-    .select('id, doi_tuong, ban_ghi_id, loai, payload, ly_do, nguoi_gui, created_at')
-    .eq('trang_thai', 'cho_duyet').order('created_at', { ascending: false })
+  const { data, error } = await bangCskh('yeu_cau_thay_doi')
+    .select(cotCskh('yeu_cau_thay_doi', 'id, doi_tuong, ban_ghi_id, loai, payload, ly_do, nguoi_gui, created_at'))
+    .eq(tenCotCskh('yeu_cau_thay_doi', 'trang_thai'), ttYeuCau('cho_duyet')).order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as YeuCauThayDoi[]
+  return (data ?? []) as unknown as YeuCauThayDoi[]
 }
 
 /** Duyệt 1 yêu cầu -> áp thật (CHỈ ADMIN). */
@@ -803,11 +813,11 @@ export async function duyetYeuCau(id: string) {
   const user = await requireStaff()
   if (!(await coQuyen('cs.yeu_cau.duyet', 'QUANLY'))) return { ok: false as const, error: KHONG_DU_QUYEN }
   const db = dataClient()
-  const { data: yc, error: e0 } = await db.from('yeu_cau_thay_doi')
-    .select('doi_tuong, ban_ghi_id, loai, payload, trang_thai').eq('id', id).maybeSingle()
+  const { data: yc, error: e0 } = await bangCskh('yeu_cau_thay_doi')
+    .select(cotCskh('yeu_cau_thay_doi', 'doi_tuong, ban_ghi_id, loai, payload, trang_thai')).eq('id', id).maybeSingle()
   if (e0) return { ok: false as const, error: e0.message }
-  const y = yc as { doi_tuong: DoiTuong; ban_ghi_id: string; loai: LoaiTD; payload: Record<string, unknown> | null; trang_thai: string } | null
-  if (!y || y.trang_thai !== 'cho_duyet') return { ok: false as const, error: 'Yêu cầu không tồn tại hoặc đã xử lý.' }
+  const y = yc as unknown as { doi_tuong: DoiTuong; ban_ghi_id: string; loai: LoaiTD; payload: Record<string, unknown> | null; trang_thai: string } | null
+  if (!y || y.trang_thai !== ttYeuCau('cho_duyet')) return { ok: false as const, error: 'Yêu cầu không tồn tại hoặc đã xử lý.' }
   // Duyệt XOÁ hoặc GỘP hồ sơ khách chỉ dành cho admin (memory: xoá/gộp khách cần admin).
   // Không kiểm lại ở đây thì NV cấp quản lý (đã qua rào phía trên) có thể tự duyệt
   // yêu cầu gộp do chính mình gửi -> leo quyền ngay trên hàng chờ.
@@ -819,8 +829,8 @@ export async function duyetYeuCau(id: string) {
   }
   const { error } = await apDungThayDoi(db, y.doi_tuong, y.ban_ghi_id, y.loai, y.payload)
   if (error) return { ok: false as const, error: error.message }
-  await db.from('yeu_cau_thay_doi')
-    .update({ trang_thai: 'da_duyet', duyet_boi: user.email ?? '', duyet_luc: new Date().toISOString() }).eq('id', id)
+  await bangCskh('yeu_cau_thay_doi')
+    .update(dongCskh('yeu_cau_thay_doi', { trang_thai: ttYeuCau('da_duyet'), duyet_boi: user.email ?? '', duyet_luc: new Date().toISOString() })).eq('id', id)
   await ghiAudit('duyet_yeu_cau', `${y.doi_tuong}:${y.ban_ghi_id}`, { loai: y.loai })
   revalidateThayDoi(y.doi_tuong, y.ban_ghi_id)
   revalidatePath('/duyet')
@@ -851,9 +861,11 @@ export async function duyetNhieuYeuCau(ids: string[]): Promise<{ ok: true; da_du
 export async function tuChoiYeuCau(id: string, lyDo?: string) {
   const user = await requireStaff()
   if (!(await coQuyen('cs.yeu_cau.duyet', 'QUANLY'))) return { ok: false as const, error: KHONG_DU_QUYEN }
-  const { error } = await dataClient().from('yeu_cau_thay_doi')
-    .update({ trang_thai: 'tu_choi', ly_do_tu_choi: lyDo?.trim() || null, duyet_boi: user.email ?? '', duyet_luc: new Date().toISOString() })
-    .eq('id', id).eq('trang_thai', 'cho_duyet')
+  const { error } = await bangCskh('yeu_cau_thay_doi')
+    .update(dongCskh('yeu_cau_thay_doi', {
+      trang_thai: ttYeuCau('tu_choi'), ly_do_tu_choi: lyDo?.trim() || null, duyet_boi: user.email ?? '', duyet_luc: new Date().toISOString(),
+    }))
+    .eq('id', id).eq(tenCotCskh('yeu_cau_thay_doi', 'trang_thai'), ttYeuCau('cho_duyet'))
   if (error) return { ok: false as const, error: error.message }
   await ghiAudit('tu_choi_yeu_cau', `yeu-cau:${id}`, lyDo?.trim() ? { ly_do: lyDo.trim() } : undefined)
   revalidatePath('/duyet')
@@ -874,11 +886,10 @@ type KhachXuat = {
 async function layKhachXuat(q: string): Promise<KhachXuat[]> {
   await requireStaff()
   await doQuyen('cs.khach.xin_xuat')
-  const db = dataClient()
   const term = q.trim()
   const ra: KhachXuat[] = []
   for (let off = 0; off < 50000; off += 1000) {
-    let query = db.from('cs_customers')
+    let query = bangCskh('cs_customers')
       .select('full_name, primary_phone, address, province, customer_code, source, created_at')
       .neq('trang_thai', 'da_xoa')
     if (term) {
@@ -1299,7 +1310,7 @@ async function doiLichTheoPlan(
   const ds = (sau ?? []) as { id: string; lan_thu: number | null; due_date: string | null }[]
   if (!ds.length) return []
 
-  const { data: kh } = await db.from('cs_customers')
+  const { data: kh } = await bangCskh('cs_customers')
     .select('province').eq('id', p.customer_id ?? '').maybeSingle()
   const vung: Vung = p.vung ?? vungTheoTinh((kh as { province: string | null } | null)?.province ?? null)
   const ngayMoi = sinhLichBaoTri(ngayThuc, chuKy, ds.length + 1, vung).slice(1)  // mốc SAU ngày thực
@@ -1476,7 +1487,7 @@ export async function baoTriChuaMap(): Promise<PlanChuaMap[]> {
     db.from('maintenance_plan')
       .select('id, bo_may, loai_goi, tong_lan, chu_ky_thang, source_customer_name, source_phone')
       .is('customer_id', null).order('source_customer_name'),
-    db.from('cs_customers').select('id, full_name, primary_phone, province').neq('trang_thai', 'da_xoa'),
+    bangCskh('cs_customers').select('id, full_name, primary_phone, province').neq('trang_thai', 'da_xoa'),
     db.from('installed_base').select('customer_id, install_date').eq('status', 'active'),
   ])
 
@@ -1521,7 +1532,7 @@ export async function ganKhachBaoTri(
   if (sdtChinh !== 'bo') {
     const [{ data: pl }, { data: kh }] = await Promise.all([
       db.from('maintenance_plan').select('source_phone, source_customer_name').eq('id', planId).maybeSingle(),
-      db.from('cs_customers').select('primary_phone').eq('id', customerId).maybeSingle(),
+      bangCskh('cs_customers').select('primary_phone').eq('id', customerId).maybeSingle(),
     ])
     const soPlan = chuanHoaSdt((pl as { source_phone: string | null } | null)?.source_phone ?? '')
     const soKhach = chuanHoaSdt((kh as { primary_phone: string | null } | null)?.primary_phone ?? '')
@@ -1534,23 +1545,21 @@ export async function ganKhachBaoTri(
       if (soMoiLamChinh) {
         // Đổi số chính: giải phóng số cũ TRƯỚC (primary_phone có ràng buộc UNIQUE
         // toàn bảng, gán trùng là vỡ) — nhưng chỉ khi số mới chưa thuộc khách khác.
-        const { data: aiDangGiu } = await db.from('cs_customers')
+        const { data: aiDangGiu } = await bangCskh('cs_customers')
           .select('id').neq('trang_thai', 'da_xoa').neq('id', customerId)
           .ilike('primary_phone', `%${soMoiLamChinh.cuoi9}`).limit(1)
         if (aiDangGiu && aiDangGiu.length) {
           return { ok: false, error: 'SĐT trên lịch đang là số chính của một khách khác — không lấy làm số chính được. Chọn giữ số cũ, hoặc kiểm tra lại đúng người chưa.' }
         }
-        await db.from('cs_customers')
-          .update({ primary_phone: soMoiLamChinh.chuan, needs_phone: false, updated_at: new Date().toISOString() })
-          .eq('id', customerId)
+        await suaKhachDb([customerId], { primary_phone: soMoiLamChinh.chuan, needs_phone: false })
       }
 
       if (soPhu.hopLe) {
         const maKhPlan = await maKhCuaKhachCS(customerId)
-        const { data: daCo } = await db.from('customer_contacts')
+        const { data: daCo } = await bangCskh('customer_contacts')
           .select('id').or(locVeTinh(maKhPlan, customerId)).ilike('phone', `%${soPhu.cuoi9}`).limit(1)
         if (!daCo || daCo.length === 0) {
-          await db.from('customer_contacts').insert({
+          await bangCskh('customer_contacts').insert({
             customer_id: customerId, ma_kh: maKhPlan, phone: soPhu.chuan,
             contact_name: (pl as { source_customer_name: string | null } | null)?.source_customer_name ?? null,
             role: 'other', is_primary: false, zalo_ok: true,
@@ -1619,7 +1628,7 @@ export async function baoTriDaMap(): Promise<PlanDaMap[]> {
   const cusIds = [...new Set(ds.map((p) => p.customer_id))]
   const [{ data: visits }, { data: khach }, { data: may }] = await Promise.all([
     db.from('maintenance_visit').select('plan_id, completed_at').in('plan_id', ids),
-    db.from('cs_customers').select('id, full_name, province').in('id', cusIds),
+    bangCskh('cs_customers').select('id, full_name, province').in('id', cusIds),
     db.from('installed_base').select('customer_id, install_date').in('customer_id', cusIds).eq('status', 'active'),
   ])
   const dem = new Map<string, { visit: number; xong: number }>()
@@ -1724,7 +1733,7 @@ export async function lenLichBaoTri(
   if (!p.customer_id) return { ok: false, error: 'Chưa map khách — gán khách trước khi lên lịch.' }
   // Bộ CŨ (plan sẵn có, nhập từ Asana) không chặn BH — vẫn lên lịch được.
   // Chặn "kích hoạt BH trước" chỉ áp cho plan MỚI tạo trên CS (taoPlanBaoTri).
-  const { data: kh } = await db.from('cs_customers').select('province').eq('id', p.customer_id).maybeSingle()
+  const { data: kh } = await bangCskh('cs_customers').select('province').eq('id', p.customer_id).maybeSingle()
   const vung: Vung = input.vung ?? p.vung ?? vungTheoTinh((kh as { province: string | null } | null)?.province ?? null)
   // Ngày bắt đầu: input > plan.ngay_bat_dau > ngày lắp máy sớm nhất > hôm nay.
   let batDau = input.ngayBatDau?.trim() || p.ngay_bat_dau || null
@@ -1779,7 +1788,7 @@ export async function taoPlanBaoTri(
   const { count: soMay } = await db.from('installed_base')
     .select('serial', { count: 'exact', head: true }).eq('customer_id', customerId).eq('status', 'active')
   if (!soMay) return { ok: false, error: 'Khách chưa có máy kích hoạt bảo hành — kích hoạt BH trước khi tạo lịch bảo trì.' }
-  const { data: kh } = await db.from('cs_customers').select('province').eq('id', customerId).maybeSingle()
+  const { data: kh } = await bangCskh('cs_customers').select('province').eq('id', customerId).maybeSingle()
   const vung: Vung = input.vung ?? vungTheoTinh((kh as { province: string | null } | null)?.province ?? null)
   const { data: created, error: e0 } = await db.from('maintenance_plan').insert({
     customer_id: customerId, bo_may: input.boMay?.trim() || null,
@@ -1818,7 +1827,7 @@ export async function baoTriSapHet(): Promise<SapHetGoi[]> {
   const cus = [...new Set(ps.map((p) => p.customer_id))]
   const [{ data: visits }, { data: khach }] = await Promise.all([
     db.from('maintenance_visit').select('plan_id, completed_at, due_date').in('plan_id', ids),
-    db.from('cs_customers').select('id, full_name, primary_phone').in('id', cus),
+    bangCskh('cs_customers').select('id, full_name, primary_phone').in('id', cus),
   ])
   const stat = new Map<string, { xong: number; chua: number; cuoi: string | null }>()
   for (const v of (visits ?? []) as { plan_id: string; completed_at: string | null; due_date: string | null }[]) {
@@ -2002,8 +2011,8 @@ export async function boiCanhKhach(customerId: string): Promise<BoiCanhKhach> {
   const [{ data: ib }, { data: plans }, { data: tks }, { data: kh }] = await Promise.all([
     db.from('installed_base').select('serial, internal_code, model_freetext, install_address').eq('customer_id', customerId).eq('status', 'active'),
     db.from('maintenance_plan').select('id, bo_may').eq('customer_id', customerId),
-    db.from('tickets').select('ticket_code, description').eq('customer_id', customerId).order('created_at', { ascending: false }).limit(30),
-    db.from('cs_customers').select('address, province').eq('id', customerId).maybeSingle(),
+    bangCskh('tickets').select('ticket_code, description').eq('customer_id', customerId).order('created_at', { ascending: false }).limit(30),
+    bangCskh('cs_customers').select('address, province').eq('id', customerId).maybeSingle(),
   ])
   const machines = (ib ?? []) as { serial: string; internal_code: string | null; model_freetext: string | null; install_address: string | null }[]
   const c = kh as { address: string | null; province: string | null } | null
@@ -2149,9 +2158,9 @@ export async function datTrangThaiLichKT(id: string, trangThai: 'hen' | 'xong' |
           .insert({ serial: v.ref, filter_code: code, replaced_at: ngay, note: 'Kỹ thuật thay khi đi hiện trường' })
         if (e) loi.push(`thay lõi: ${e.message}`); else capNhat++
       } else if (v.loai_viec === 'ticket' && v.ref) {
-        const { error: e, count } = await db.from('tickets')
-          .update({ state: 'Done' }, { count: 'exact' })
-          .eq('ticket_code', v.ref).eq('state', 'Open')
+        const { error: e, count } = cskhNguon() === 'md'
+          ? await dongTicketMd(v.ref, (await layNhanVien())?.email ?? null)
+          : await db.from('tickets').update({ state: 'Done' }, { count: 'exact' }).eq('ticket_code', v.ref).eq('state', 'Open')
         if (e) loi.push(`ticket ${v.ref}: ${e.message}`); else capNhat += count ?? 0
       }
     }
@@ -2335,7 +2344,7 @@ export async function baoTriChuaXep(tu: string, den: string): Promise<LuotChuaXe
   const goi = new Map(((p ?? []) as { id: string; customer_id: string | null; bo_may: string | null }[]).map((x) => [x.id, x]))
   const con = vs.filter((x) => !daXep.has(x.id) && x.plan_id && goi.get(x.plan_id)?.customer_id)
   const cusIds = [...new Set(con.map((x) => goi.get(x.plan_id!)!.customer_id!))]
-  const { data: kh } = cusIds.length ? await db.from('cs_customers').select('id, full_name, province').in('id', cusIds) : { data: [] }
+  const { data: kh } = cusIds.length ? await bangCskh('cs_customers').select('id, full_name, province').in('id', cusIds) : { data: [] }
   const ten = new Map(((kh ?? []) as { id: string; full_name: string | null; province: string | null }[]).map((k) => [k.id, k]))
   return con.map((x) => {
     const g = goi.get(x.plan_id!)!
@@ -2362,7 +2371,7 @@ export async function dsLichKyThuat(tu: string, den: string, kyThuatId?: string)
   const [{ data: viec }, { data: kt }, { data: kh }] = await Promise.all([
     db.from('lich_ky_thuat_viec').select('lich_id, loai_viec, mo_ta, ref, so_tien').in('lich_id', ids),
     ktIds.length ? db.from('ky_thuat').select('id, ten').in('id', ktIds) : Promise.resolve({ data: [] as { id: string; ten: string }[] }),
-    cusIds.length ? db.from('cs_customers').select('id, full_name').in('id', cusIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    cusIds.length ? bangCskh('cs_customers').select('id, full_name').in('id', cusIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
   ])
   const vMap = new Map<string, { loai_viec: string; mo_ta: string | null; ref: string | null; so_tien: number | null }[]>()
   for (const v of (viec ?? []) as { lich_id: string; loai_viec: string; mo_ta: string | null; ref: string | null; so_tien: number | null }[]) {
@@ -2550,7 +2559,7 @@ export type Ticket = {
 
 /**
  * Ticket ĐỌC theo nguồn: MD = `customer_care.v_tickets` (cột = type Ticket + ten_kd + loi_codes, nên thay luôn
- * v_tickets_loi); ST như cũ (`coLoi` → v_tickets_loi). Mốc hoạt động (tickets + ticket_note) vẫn đọc ST: ghi chú còn ghi ở ST.
+ * v_tickets_loi); ST như cũ (`coLoi` → v_tickets_loi). Mốc hoạt động (tickets + ticket_note) đọc cùng nguồn: ghi chú còn ghi ở ST.
  * MD + lọc Trạng thái theo option (`theoOption`) → `customization.v_tickets_with_status` (= v_tickets + status_option_id).
  */
 const veTicket = (coLoi = false, theoOption = false) =>
@@ -2686,6 +2695,24 @@ export async function searchTickets(
   const bangHoatDongTicket = async (): Promise<Map<string, string | null>> => {
     const ra = new Map<string, string | null>()
     const lo = 1000
+    if (cskhNguon() === 'md') {
+      // MD: ghi chú ở schema khác tickets → PostgREST không lồng được; đọc hai bảng rồi ghép.
+      const ghiChu = new Map<string, string>()
+      for (let i = 0; ; i += lo) {
+        const { data, error } = await bangCskh('ticket_note').select('ticket_code, created_at')
+          .order('created_at', { ascending: false }).order('id').range(i, i + lo - 1)
+        if (error) throw new Error(error.message)
+        for (const n of data ?? []) if (!ghiChu.has(n.ticket_code)) ghiChu.set(n.ticket_code, n.created_at)
+        if ((data ?? []).length < lo) break
+      }
+      for (let i = 0; ; i += lo) {
+        const { data, error } = await cskhDb().from('tickets').select('ticket_code, created_at, updated_at')
+          .order('ticket_code').range(i, i + lo - 1)
+        if (error) throw new Error(error.message)
+        for (const t of data ?? []) ra.set(t.ticket_code, hoatDongCuoi(t.created_at, t.updated_at, ghiChu.get(t.ticket_code)))
+        if ((data ?? []).length < lo) return ra
+      }
+    }
     for (let i = 0; ; i += lo) {
       const { data, error } = await dataClient()
         .from('tickets')
@@ -2818,13 +2845,12 @@ export async function nhanTicket(code: string) {
   await doQuyen('cs.ticket.tao_sua')
   const me = await layNhanVien()
   if (!me) return { ok: false as const, error: KHONG_DU_QUYEN }
-  const db = dataClient()
-  const { data: t, error: e0 } = await db.from('tickets').select('cs_phu_trach').eq('ticket_code', code).maybeSingle()
+  const { data: t, error: e0 } = await cskhDb().from('tickets').select('cs_phu_trach').eq('ticket_code', code).maybeSingle()
   if (e0) return { ok: false as const, error: e0.message }
   if (!t) return { ok: false as const, error: 'Không thấy ticket.' }
   const cur = (t as { cs_phu_trach: string | null }).cs_phu_trach
   if (cur && cur !== me.id) return { ok: false as const, error: 'Ticket đã có người khác phụ trách.' }
-  const { error } = await db.from('tickets').update({ cs_phu_trach: me.id }).eq('ticket_code', code)
+  const { error } = await suaTicketDb(code, { cs_phu_trach: me.id })
   if (error) return { ok: false as const, error: error.message }
   await ghiAudit('nhan_ticket', `ticket:${code}`)
   revalidatePath(`/ticket/${code}`); revalidatePath('/ticket')
@@ -2854,7 +2880,7 @@ export async function updateTicket(
   const p = { ...patch }
   if (p.ticket_type !== undefined) p.ticket_type = p.ticket_type.trim()
   if (p.description !== undefined) p.description = p.description.trim()
-  const { error } = await dataClient().from('tickets').update(p).eq('ticket_code', code)
+  const { error } = await suaTicketDb(code, p)
   if (error) return { ok: false as const, error: error.message }
   revalidatePath('/ticket')
   revalidatePath(`/ticket/${code}`)
@@ -2873,12 +2899,12 @@ export type TicketNote = {
 export async function listTicketNotes(code: string): Promise<TicketNote[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
-    .from('ticket_note').select('id, noi_dung, tac_gia, created_at')
+  const { data, error } = await bangCskh('ticket_note')
+    .select(cotCskh('ticket_note', 'id, noi_dung, tac_gia, created_at'))
     .eq('ticket_code', code)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as TicketNote[]
+  return (data ?? []) as unknown as TicketNote[]
 }
 
 /** Thêm 1 dòng nhật ký. Người ghi = email đăng nhập. `khi` (ISO) trống -> giờ hiện tại. */
@@ -2889,7 +2915,7 @@ export async function addTicketNote(code: string, noiDung: string, khi?: string)
   if (!text) return { ok: false as const, error: 'Nhập nội dung ghi chú.' }
   const row: Record<string, unknown> = { ticket_code: code, noi_dung: text, tac_gia: user.email ?? null }
   if (khi && khi.trim()) row.created_at = new Date(khi).toISOString()
-  const { error } = await dataClient().from('ticket_note').insert(row)
+  const { error } = await bangCskh('ticket_note').insert(dongCskh('ticket_note', row))
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
@@ -2907,7 +2933,7 @@ export async function updateTicketNote(id: string, code: string, patch: { noi_du
   }
   if (patch.khi && patch.khi.trim()) upd.created_at = new Date(patch.khi).toISOString()
   if (!Object.keys(upd).length) return { ok: true as const }
-  const { error } = await dataClient().from('ticket_note').update(upd).eq('id', id)
+  const { error } = await bangCskh('ticket_note').update(dongCskh('ticket_note', upd)).eq('id', id)
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
@@ -2917,7 +2943,7 @@ export async function updateTicketNote(id: string, code: string, patch: { noi_du
 export async function deleteTicketNote(id: string, code: string) {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
-  const { error } = await dataClient().from('ticket_note').delete().eq('id', id)
+  const { error } = await bangCskh('ticket_note').delete().eq('id', id)
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
@@ -2931,10 +2957,13 @@ export type DoanhSo = {
 export async function doanhSoCskh(): Promise<DoanhSo[]> {
   await requireStaff()
   await doQuyen('cs.bao_cao.doanh_so')
-  const { data, error } = await dataClient()
-    .from('v_doanh_so_cskh').select('*').order('thang', { ascending: false })
+  // Thứ tự như view ST: tháng mới trước, trong tháng tiền nhiều trước.
+  const { data, error } = await bangCskh('v_doanh_so_cskh')
+    .select(cotCskh('v_doanh_so_cskh', 'thang, catalog_code, ten_hang_muc, danh_muc, so_luot, tong_so_luong, tong_tien'))
+    .order(tenCotCskh('v_doanh_so_cskh', 'thang'), { ascending: false })
+    .order(tenCotCskh('v_doanh_so_cskh', 'tong_tien'), { ascending: false, nullsFirst: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as DoanhSo[]
+  return (data ?? []) as unknown as DoanhSo[]
 }
 
 /** Máy 1 khách đã lắp — dùng ở trang khách. */
@@ -3441,6 +3470,7 @@ export async function lapBoCombo(input: {
 }): Promise<{ ok: true; ma_bo: string; so_chua_serial: number } | { ok: false; error: string }> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('lắp bộ máy'); if (chan) return chan
   if (!(MA_COMBO as readonly string[]).includes(input.combo))
     return { ok: false, error: 'Combo không hợp lệ.' }
   if (!input.customer_id) return { ok: false, error: 'Chọn khách.' }
@@ -3493,7 +3523,7 @@ export async function listKenh(): Promise<Kenh[]> {
     .select('id, channel_l1, channel_l2, sort_order').order('channel_l1').order('sort_order').order('channel_l2')
   if (error) throw new Error(error.message)
   const ds = (data ?? []) as (Kenh & { sort_order: number })[]
-  const { data: kh } = await db.from('cs_customers').select('channel_id').not('channel_id', 'is', null)
+  const { data: kh } = await bangCskh('cs_customers').select('channel_id').not('channel_id', 'is', null)
   const dem = new Map<number, number>()
   for (const r of (kh ?? []) as { channel_id: number }[]) dem.set(r.channel_id, (dem.get(r.channel_id) ?? 0) + 1)
   return ds.map((d) => ({ id: d.id, channel_l1: d.channel_l1, channel_l2: d.channel_l2, so_khach: dem.get(d.id) ?? 0 }))
@@ -3520,7 +3550,7 @@ export async function ganKenh(customerId: string, channelId: number | null) {
   // CSKH_NGUON=md: hồ sơ khách đọc từ Masterdata (`customers`, getCustomer) → ghi đúng chỗ đó (CEO 30/11 "nối lưu MD");
   // channel_id = id dim_channel của Sales (MD đọc qua sales_channel, cùng id). Trigger MD tự ghi phiên bản hồ sơ.
   const md = cskhNguon() === 'md'
-  const { data, error } = await (md ? cskhDb().from('customers') : dataClient().from('cs_customers'))
+  const { data, error } = await (md ? cskhDb().from('customers') : bangCskh('cs_customers'))
     // `channel_tu_dong: false` — có người chọn tay thì gỡ luôn nhãn "máy điền", hồ sơ rơi
     // khỏi danh sách CEO phải soát. Không gỡ thì soát xong nó vẫn nằm đó, soát mãi không hết.
     .update({ channel_id: channelId ?? null, channel_tu_dong: false, updated_at: new Date().toISOString() })
@@ -3616,6 +3646,7 @@ export async function lapMayChoKhach(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaff()
   if (!(await coQuyen('cs.may.lap_thu_doi', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('lắp máy cho khách'); if (chan) return chan
   const s = serial?.trim()
   if (!s) return { ok: false, error: 'Thiếu serial.' }
   if (!customerId) return { ok: false, error: 'Chọn khách.' }
@@ -3679,7 +3710,7 @@ export async function datSoLanBaoTri(
 
   let them = 0
   if (soMoi > lanMax && dueCuoi && (p.chu_ky_thang ?? 0) > 0) {
-    const { data: kh } = await db.from('cs_customers').select('province').eq('id', p.customer_id ?? '').maybeSingle()
+    const { data: kh } = await bangCskh('cs_customers').select('province').eq('id', p.customer_id ?? '').maybeSingle()
     const vung: Vung = p.vung ?? vungTheoTinh((kh as { province: string | null } | null)?.province ?? null)
     // sinh (soMoi-lanMax) mốc TIẾP THEO dueCuoi (bỏ mốc đầu = dueCuoi).
     const dsNgay = sinhLichBaoTri(dueCuoi, p.chu_ky_thang, soMoi - lanMax + 1, vung).slice(1)
@@ -3790,6 +3821,7 @@ export async function thuHoiMay(serial: string, ghiChu?: string) {
 export async function doiMayChoKhach(serialCu: string, serialMoi: string, ghiChu?: string) {
   await requireStaff()
   if (!(await coQuyen('cs.may.lap_thu_doi', 'QUANLY'))) return { ok: false as const, error: KHONG_DU_QUYEN }
+  const chan = chanMd('đổi máy'); if (chan) return chan
   const cu = serialCu?.trim(); const moi = serialMoi?.trim()
   if (!moi) return { ok: false as const, error: 'Chọn serial máy mới.' }
   if (moi === cu) return { ok: false as const, error: 'Serial mới trùng máy cũ.' }
@@ -3929,7 +3961,7 @@ async function kemMay(db: ReturnType<typeof dataClient>, khach: KhachTom[]): Pro
   const [m, t] = await Promise.all([
     db.from('v_installed_base').select('customer_id, serial, product_name, internal_code, parent_serial, warranty_activated, warranty_full_end')
       .in('customer_id', id).order('install_date', { ascending: false, nullsFirst: false }).order('serial'),
-    db.from('tickets').select('customer_id, serial').in('customer_id', id).eq('state', 'Open'),
+    bangCskh('tickets').select('customer_id, serial').in('customer_id', id).eq('state', 'Open'),
   ])
   if (m.error || t.error) console.error('[kemMay]', (m.error ?? t.error)!.message)
   if (m.error) return khach
@@ -3963,7 +3995,7 @@ export async function khachKemMay(id: string): Promise<KhachTom | null> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
   const db = dataClient()
-  const { data, error } = await db.from('cs_customers').select('id, full_name, primary_phone, trang_thai, address, province').eq('id', id).maybeSingle()
+  const { data, error } = await bangCskh('cs_customers').select('id, full_name, primary_phone, trang_thai, address, province').eq('id', id).maybeSingle()
   if (error) throw new Error(error.message)
   return data ? (await kemMay(db, [data as KhachTom]))[0] : null
 }
@@ -3976,7 +4008,7 @@ export async function searchCustomers(q: string, limit = 20): Promise<KhachTom[]
   await requireStaff()
   await doQuyen('cs.khach.xem')
   const db = dataClient()
-  let query = db.from('cs_customers')
+  let query = bangCskh('cs_customers')
     .select('id, full_name, primary_phone, trang_thai, address, province')
     .neq('trang_thai', 'da_xoa')   // ẩn khách đã xoá mềm
   // SĐT gõ có dấu cách / chấm ("0979 868 667") → dính lại thành một số.
@@ -4073,7 +4105,7 @@ export async function timKhachTheoSdt(sdt: string): Promise<KhachKhopSdt> {
   const db = dataClient()
 
   // 1) Khách CS đã có (bỏ đã xoá) — khớp theo 9 số cuối của primary_phone.
-  const { data: cs } = await db.from('cs_customers')
+  const { data: cs } = await bangCskh('cs_customers')
     .select('id, full_name, primary_phone, address, province, customer_code, trang_thai')
     .neq('trang_thai', 'da_xoa').ilike('primary_phone', `%${cuoi9}`).limit(1)
   if (cs && cs.length) {
@@ -4157,7 +4189,7 @@ export async function taoKhachChoDuyet(input: {
   // Chống trùng chỉ chạy khi CÓ số — không số thì không có gì để so, và mọi hồ sơ thiếu số
   // sẽ khớp lẫn nhau nếu so bằng chuỗi rỗng.
   const { data: trung } = coGoSdt
-    ? await db.from('cs_customers')
+    ? await bangCskh('cs_customers')
         .select('id').neq('trang_thai', 'da_xoa').ilike('primary_phone', `%${cuoi9}`).limit(1)
     : { data: null }
   if (trung && trung.length) {
@@ -4174,7 +4206,7 @@ export async function taoKhachChoDuyet(input: {
     : { data: null }
   const customerCode = sa && sa.length ? (sa[0] as { customer_code: string | null }).customer_code : null
 
-  const { data, error } = await db.from('cs_customers').insert({
+  const { id, error } = await taoKhachDb({
     full_name: ten, primary_phone: coGoSdt ? chuan : null,
     address: input.address?.trim() || null, province: input.province?.trim() || null,
     customer_code: customerCode,
@@ -4194,9 +4226,8 @@ export async function taoKhachChoDuyet(input: {
     email_cty: input.email_cty?.trim() || null,
     nguoi_dai_dien: input.nguoi_dai_dien?.trim() || null,
     chuc_vu_dai_dien: input.chuc_vu_dai_dien?.trim() || null,
-  }).select('id').single()
-  if (error) return { ok: false, error: error.message }
-  const id = (data as { id: string }).id
+  })
+  if (error || !id) return { ok: false, error: error?.message ?? 'Không tạo được khách.' }
 
   // SĐT phụ + địa chỉ phụ chèn SAU khi có id. Hỏng ở bước này KHÔNG huỷ khách vừa
   // tạo — khách đã có là thắng lợi chính, số phụ thiếu thì thêm tay ở hồ sơ.
@@ -4232,6 +4263,7 @@ export async function taoKhachChoDuyet(input: {
 export async function taoHoSoTuSales(maSales: string): Promise<{ ok: true; id: string; noi: boolean } | { ok: false; error: string }> {
   await requireStaff()
   await doQuyen('cs.khach.sua')
+  const chan = chanMd('chuyển khách Sales sang CSKH'); if (chan) return chan
   const nv = await layNhanVien()
   const { data, error } = await dataClient().rpc('cs_sales_sang_cskh', { p_ma: maSales, p_nguoi: nv?.email ?? 'cskh' })
   if (error) return { ok: false, error: error.message }
@@ -4248,6 +4280,7 @@ export async function dangKyBaoHanh(input: {
 }) {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('kích hoạt bảo hành'); if (chan) return chan
   const serial = input.serial?.trim()
   if (!serial) return { ok: false as const, error: 'Chọn serial.' }
   if (!input.customer_id) return { ok: false as const, error: 'Chọn khách.' }
@@ -4363,8 +4396,7 @@ export async function kichHoatNhanh(input: {
 export async function listKhachChoDuyet(): Promise<KhachTom[]> {
   await requireStaff()
   await doQuyen('cs.khach.duyet_cho')
-  const { data, error } = await dataClient()
-    .from('cs_customers').select('id, full_name, primary_phone, trang_thai')
+  const { data, error } = await bangCskh('cs_customers').select('id, full_name, primary_phone, trang_thai')
     .eq('trang_thai', 'cho_duyet').order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
   return (data ?? []) as KhachTom[]
@@ -4374,7 +4406,7 @@ export async function listKhachChoDuyet(): Promise<KhachTom[]> {
 export async function duyetKhach(id: string) {
   await requireStaff()
   if (!(await coQuyen('cs.khach.duyet_cho', 'QUANLY'))) return { ok: false as const, error: KHONG_DU_QUYEN }
-  const { error } = await dataClient().from('cs_customers').update({ trang_thai: 'da_duyet' }).eq('id', id)
+  const { error } = await suaKhachDb([id], { trang_thai: 'da_duyet' })
   if (error) return { ok: false as const, error: error.message }
   await ghiAudit('duyet_khach', `khach:${id}`)
   revalidatePath('/khach')
@@ -4400,10 +4432,11 @@ export type TicketMuc = {
 export async function listTicketItems(code: string): Promise<TicketMuc[]> {
   await requireStaff()
   await doQuyen('cs.ticket.chi_phi')
-  const { data, error } = await dataClient()
-    .from('ticket_muc').select('*').eq('ticket_code', code).order('created_at')
+  const { data, error } = await bangCskh('ticket_muc')
+    .select(cotCskh('ticket_muc', 'id, loai, catalog_code, so_luong, mo_ta, so_tien, tinh_phi, serial_cu, serial_moi, tac_gia, created_at, ngay_thu_phi'))
+    .eq('ticket_code', code).order('created_at')
   if (error) throw new Error(error.message)
-  return (data ?? []) as TicketMuc[]
+  return (data ?? []) as unknown as TicketMuc[]
 }
 
 /** Danh mục hạng mục (từ catalog_item) để chọn khi thu phí/vật tư. Services lên đầu. */
@@ -4465,7 +4498,7 @@ export async function addTicketItem(code: string, input: {
   const ngayThuPhi = tinhPhi && input.ngay_thu_phi && /^\d{4}-\d{2}-\d{2}$/.test(input.ngay_thu_phi)
     ? input.ngay_thu_phi : null
 
-  const { error } = await dataClient().from('ticket_muc').insert({
+  const { error } = await bangCskh('ticket_muc').insert(dongCskh('ticket_muc', {
     ticket_code: code,
     loai: input.loai,
     catalog_code: input.loai === 'hang_muc' ? input.catalog_code : null,
@@ -4477,7 +4510,7 @@ export async function addTicketItem(code: string, input: {
     serial_moi: input.serial_moi?.trim() || null,
     tac_gia: user.email ?? null,
     ngay_thu_phi: ngayThuPhi,
-  })
+  }))
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
@@ -4486,7 +4519,7 @@ export async function addTicketItem(code: string, input: {
 export async function deleteTicketItem(id: string, code: string) {
   await requireStaff()
   if (!(await coQuyen('cs.ticket.chi_phi', 'QUANLY'))) return { ok: false as const, error: KHONG_DU_QUYEN }
-  const { error } = await dataClient().from('ticket_muc').delete().eq('id', id)
+  const { error } = await bangCskh('ticket_muc').delete().eq('id', id)
   if (error) return { ok: false as const, error: error.message }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
@@ -4623,6 +4656,28 @@ export async function createTicket(input: {
   // Serial KHÔNG bắt buộc (17/11): khách báo lỗi trước, thợ kiểm tra mới có serial → bổ sung ở "Sửa dòng".
   const serialTho = (serialDong ?? input.source_serial ?? input.serial ?? '').trim()
 
+  if (cskhNguon() === 'md') {
+    // MD: tickets + ticket_details + các lần lỗi ghi trong một hàm DB; mã lỗi trống → DB tự đoán từ loại + mô tả.
+    const k = input.dong_may?.length ? await chuanBiCacDong(input.dong_may) : null
+    if (k && !k.ok) return { ok: false as const, error: k.error }
+    const s = await giaiSerial(dataClient(), serialTho)
+    if (!s.ok) return { ok: false as const, error: s.error }
+    const luc = input.created_at?.trim()
+    const { code: ma, error } = await taoTicketMd({
+      serial: s.serial, source_serial: s.source_serial, customer_id: input.customer_id || null,
+      ticket_type: input.ticket_type, description: input.description, state: input.state || 'Open', khan: input.khan ?? false,
+      last_note: input.last_note ?? null, cs_phu_trach: input.cs_phu_trach || nguoiTao?.id || null, ky_thuat: input.ky_thuat || null,
+      ...(luc ? { created_at: new Date(luc).toISOString(), day: luc.slice(0, 10) } : {}),
+      reports: k?.ok ? k.ds.map((d, i) => ({
+        serial: d.sr.serial, source_serial: d.sr.source_serial, internal_code: d.sr.internal_code, issue_code: d.loi,
+        customer_said: d.mo_ta, status: input.dong_may![i].trang_thai ?? null,
+      })) : [],
+    }, nguoiTao?.email ?? null)
+    if (error || !ma) return { ok: false as const, error: error?.message ?? 'Không tạo được ticket.' }
+    revalidatePath('/ticket')
+    return { ok: true as const, code: ma }
+  }
+
   const db = dataClient()
   // Bảng dòng máy chưa có (migration chưa áp) → tạo ticket kiểu cũ (chỉ serial), bỏ qua dòng máy + cảnh báo.
   const dungDongMay = input.dong_may?.length ? await coBangDongMay(db) : false
@@ -4683,7 +4738,7 @@ export async function createTicket(input: {
 export async function ticketTypes(): Promise<string[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
+  const { data, error } = await cskhDb()
     .from('tickets').select('ticket_type').not('ticket_type', 'is', null)
   if (error) throw new Error(error.message)
   return [...new Set((data ?? []).map((r) => (r as { ticket_type: string }).ticket_type))].sort()
@@ -4702,7 +4757,7 @@ export async function cotLocTicket(): Promise<CotLocTicket[]> {
   const ra: CotLocTicket[] = []
   const lo = 1000
   for (let i = 0; ; i += lo) {
-    let tv = dataClient().from('v_tickets').select('state, cs_ten, ticket_type, province, product_name, internal_code')
+    let tv = ticketXem().select('state, cs_ten, ticket_type, province, product_name, internal_code')
     // Cùng miền phụ trách với searchTickets: NV thường không thấy tên/tỉnh của ticket người khác.
     if (meId) tv = tv.or(`cs_phu_trach.is.null,cs_phu_trach.eq.${meId},ky_thuat.eq.${meId}`)
     const { data, error } = await tv.order('ticket_code', { ascending: true }).range(i, i + lo - 1)
@@ -4720,12 +4775,15 @@ export type TicketThieu = {
 }
 export type BoThieuCon = { ma_bo: string; combo: string | null; customer_name: string | null; so_con: number }
 
+/** View ticket theo nguồn (MD: customer_care.v_tickets). */
+const ticketXem = () =>
+  (cskhNguon() === 'md' ? cskhDb().schema('customer_care').from('v_tickets') : dataClient().from('v_tickets')) as ReturnType<ReturnType<typeof dataClient>['from']>
+
 /** Ticket thiếu MÁY (không serial trong hệ) hoặc thiếu KHÁCH — cần bổ sung. */
 export async function ticketThieuData(limit = 300): Promise<TicketThieu[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const { data, error } = await dataClient()
-    .from('v_tickets').select('ticket_code, created_at, customer_id, customer_name, serial, source_serial')
+  const { data, error } = await ticketXem().select('ticket_code, created_at, customer_id, customer_name, serial, source_serial')
     .or('serial.is.null,customer_id.is.null')
     .order('created_at', { ascending: false }).limit(limit)
   if (error) throw new Error(error.message)
@@ -4778,8 +4836,7 @@ export async function listToFix(
   // antoanChoOr cho nó. Từ khoá tìm chung nằm ở .or() RIÊNG bên dưới (2 lệnh .or() liên
   // tiếp AND với nhau), lọc trên ten_kd + primary_phone. KHÔNG thêm dia_chi_kd -> lỗi C1
   // đã sửa ở Task 3 ("Phường" bỏ dấu chứa chuỗi con "huong").
-  let truyVan = db
-    .from('cs_customers')
+  let truyVan = bangCskh('cs_customers')
     .select('*', { count: 'exact' })
     .neq('trang_thai', 'da_xoa') // hồ sơ đã gộp/xoá mềm — bảng Khách hàng cũng loại
     .or('needs_phone.eq.true,address.is.null')
@@ -4844,7 +4901,7 @@ export async function listKhachHang(
   const moi = tuyChon.moiTrang ?? MOI_TRANG
   const tu = (trang - 1) * moi
 
-  let truyVan = db.from('cs_customers').select('*', { count: 'exact' }).neq('trang_thai', 'da_xoa')
+  let truyVan = bangCskh('cs_customers').select('*', { count: 'exact' }).neq('trang_thai', 'da_xoa')
   const kw = antoanChoOr(chuanHoaTuKhoa(q))
   // Tìm được theo MÃ KHÁCH (`ma_kh` kiểu KH-2608-0108 và `customer_code` kiểu KH02419).
   // CEO báo 24/08: có 4 cặp mã lệch giữa CS và Sales cần mở ra xem, mà bảng khách không
@@ -4898,10 +4955,10 @@ export async function listKhachHang(
 async function idKhachTheoMa(db: ReturnType<typeof dataClient>, kw: string): Promise<string[]> {
   if (kw.length < 4 || /\s/.test(kw)) return []
   const [t, m, p] = await Promise.all([
-    db.from('tickets').select('customer_id').ilike('ticket_code', `%${kw}%`).not('customer_id', 'is', null).limit(50),
+    bangCskh('tickets').select('customer_id').ilike('ticket_code', `%${kw}%`).not('customer_id', 'is', null).limit(50),
     db.from('installed_base').select('customer_id').ilike('serial', `%${kw}%`).not('customer_id', 'is', null).limit(50),
     /^\d{6,}$/.test(kw)
-      ? db.from('customer_contacts').select('customer_id').ilike('phone', `%${kw.slice(-9)}%`).not('customer_id', 'is', null).limit(50)
+      ? bangCskh('customer_contacts').select('customer_id').ilike('phone', `%${kw.slice(-9)}%`).not('customer_id', 'is', null).limit(50)
       : { data: [], error: null },
   ])
   const loi = t.error ?? m.error ?? p.error
@@ -4943,7 +5000,8 @@ export async function capNhatHangLoat(bang: string, ids: string[], truong: strin
   const db = dataClient()
   const patch: Record<string, unknown> = { [truong]: giaTri === '' ? null : giaTri }
   for (let i = 0; i < ids.length; i += 200) {
-    const { error } = await db.from(bang).update(patch).in('id', ids.slice(i, i + 200))
+    const lo = ids.slice(i, i + 200)
+    const { error } = bang === 'cs_customers' ? await suaKhachDb(lo, patch) : await db.from(bang).update(patch).in('id', lo)
     if (error) return { ok: false as const, error: error.message }
   }
   await ghiAudit('sua_hang_loat', bang, { truong, gia_tri: giaTri, so_dong: ids.length })
@@ -4957,9 +5015,8 @@ export async function xoaHangLoat(bang: string, ids: string[]) {
   if (!(await coQuyen('cs.khach.xoa_hang_loat', 'ADMIN'))) return { ok: false as const, error: KHONG_DU_QUYEN }
   if (bang !== 'cs_customers') return { ok: false as const, error: 'Bảng không hỗ trợ xoá hàng loạt.' }
   if (!ids.length) return { ok: false as const, error: 'Chưa chọn dòng nào.' }
-  const db = dataClient()
   for (let i = 0; i < ids.length; i += 200) {
-    const { error } = await db.from('cs_customers').update({ trang_thai: 'da_xoa' }).in('id', ids.slice(i, i + 200))
+    const { error } = await suaKhachDb(ids.slice(i, i + 200), { trang_thai: 'da_xoa' })
     if (error) return { ok: false as const, error: error.message }
   }
   await ghiAudit('xoa_hang_loat', bang, { so_dong: ids.length })
@@ -5292,6 +5349,7 @@ export async function taoNhomLoi(
 ): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   await requireStaff()
   if (!(await coQuyen('cs.nhom_loi.cau_hinh', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('sửa nhóm lỗi'); if (chan) return chan
   const code = chuanMaNhom(input.code)
   if (code.length < 2) return { ok: false, error: 'Mã nhóm cần ≥2 ký tự (A-Z, 0-9, gạch ngang).' }
   const ten = input.ten.trim()
@@ -5322,6 +5380,7 @@ export async function suaNhomLoi(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaff()
   if (!(await coQuyen('cs.nhom_loi.cau_hinh', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('sửa nhóm lỗi'); if (chan) return chan
   const ten = input.ten.trim()
   if (!ten) return { ok: false, error: 'Thiếu tên nhóm.' }
   if (!MUC_DO_HOP_LE.includes(input.muc_do)) return { ok: false, error: 'Mức độ không hợp lệ.' }
@@ -5346,6 +5405,7 @@ export async function suaNhomLoi(
 export async function xoaNhomLoi(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaff()
   if (!(await coQuyen('cs.nhom_loi.cau_hinh', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
+  const chan = chanMd('sửa nhóm lỗi'); if (chan) return chan
   const { error } = await dataClient().from('issue_group').delete().eq('code', code)
   if (error) return { ok: false, error: error.message }
   await ghiAudit('xoa_nhom_loi', `nhom:${code}`)
@@ -5432,7 +5492,7 @@ export async function timGop(q: string): Promise<KetQuaTimGop> {
       ? dieuKienTungTu(term, ['ten_kd'], ['primary_phone'])
           .reduce(
             (tv, dk) => tv.or(dk),
-            dataClient().from('cs_customers').select('*', { count: 'exact' })
+            bangCskh('cs_customers').select('*', { count: 'exact' })
           )
           .order('full_name', { ascending: true })
           .limit(5)
@@ -5554,22 +5614,21 @@ export async function listNhatKyThaoTac(
   if (!(await coQuyen('he_thong.nhat_ky', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
   const trang = Math.max(1, opts.trang ?? 1)
   const sx = sapXepHopLe(opts.cot, opts.chieu, Object.keys(SAP_AUDIT), { cot: 'luc', tang: false })
-  let tv = dataClient()
-    .from('audit_log').select('id, luc, actor, hanh_dong, doi_tuong, chi_tiet, ket_qua', { count: 'exact' })
+  let tv = bangCskh('audit_log').select(cotCskh('audit_log', 'id, luc, actor, hanh_dong, doi_tuong, chi_tiet, ket_qua'), { count: 'exact' })
   const kw = antoanChoOr(q.trim())
-  if (kw) tv = tv.or(['actor', 'hanh_dong', 'doi_tuong'].map((c) => `${c}.ilike.%${kw}%`).join(','))
+  if (kw) tv = tv.or(['actor', 'hanh_dong', 'doi_tuong'].map((c) => `${tenCotCskh('audit_log', c)}.ilike.%${kw}%`).join(','))
   for (const d of docTatCa(opts.loc ?? {}, TRUONG_AUDIT)) {
     const t = TRUONG_AUDIT.find((x) => x.id === d.truong)!
-    for (const nhom of t.kieu === 'ngay' ? locNgay(t.cot, d, homNayVN()) : locChon(t.cot, d)) tv = tv.or(nhom)
+    for (const nhom of t.kieu === 'ngay' ? locNgay(tenCotCskh('audit_log', t.cot), d, homNayVN()) : locChon(tenCotCskh('audit_log', t.cot), d)) tv = tv.or(nhom)
   }
   // id (khoá chính) làm khoá phụ, mới trước → .range() không nhảy/lặp dòng giữa các trang.
   const { data, error, count } = await tv
-    .order(SAP_AUDIT[sx.cot], { ascending: sx.tang, nullsFirst: false })
+    .order(tenCotCskh('audit_log', SAP_AUDIT[sx.cot]), { ascending: sx.tang, nullsFirst: false })
     .order('id', { ascending: false })
     .range((trang - 1) * AUDIT_MOI_TRANG, trang * AUDIT_MOI_TRANG - 1)
   if (error) throw new Error(error.message)
   const tong = count ?? 0
-  return { rows: (data ?? []) as AuditRow[], tong, soTrang: Math.max(1, Math.ceil(tong / AUDIT_MOI_TRANG)), sapXep: sx }
+  return { rows: (data ?? []) as unknown as AuditRow[], tong, soTrang: Math.max(1, Math.ceil(tong / AUDIT_MOI_TRANG)), sapXep: sx }
 }
 
 // ── Nối máy đã lắp với ĐƠN CỦA ĐẠI LÝ (CEO dump 22/08/2026) ────────────────
@@ -5652,6 +5711,7 @@ export async function ganDaiLyChoMay(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
+  const chan = chanMd('nối đơn đại lý'); if (chan) return chan
   const db = dataClient()
 
   const ten = (doiTac ?? '').trim()
@@ -5711,7 +5771,7 @@ export async function tuyChonKhach(): Promise<Record<string, string[]>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
   // ponytail: kéo 2 cột của mọi khách (~500 dòng 27/11, ~1 khách mới/ngày); quá vài nghìn thì đổi sang RPC distinct.
-  const { data, error } = await dataClient().from('cs_customers').select('province, source')
+  const { data, error } = await bangCskh('cs_customers').select('province, source')
     .neq('trang_thai', 'da_xoa').range(0, 9999)
   if (error) throw new Error(error.message)
   const rows = (data ?? []) as { province: string | null; source: string | null }[]
@@ -5799,7 +5859,7 @@ export async function hoSoNuoc(
   const custIds = [...new Set([...plans.values()].map((p) => p.customer_id).filter(Boolean))] as string[]
   const khach = new Map<string, { full_name: string | null; province: string | null; address: string | null }>()
   if (custIds.length) {
-    const { data: ks } = await db.from('cs_customers')
+    const { data: ks } = await bangCskh('cs_customers')
       .select('id, full_name, province, address').in('id', custIds)
     for (const k of (ks ?? []) as { id: string; full_name: string | null; province: string | null; address: string | null }[])
       khach.set(k.id, { full_name: k.full_name, province: k.province, address: k.address })
@@ -5896,7 +5956,7 @@ export async function soatKenhKhach(
   // ⇅ Khách · Mã KH · Tỉnh (SAP_KENH: id cột bảng → cột cs_customers); mặc định tên A→Z như trước.
   const sx = sapXepHopLe(tuyChon.cot, tuyChon.chieu, Object.keys(SAP_KENH), { cot: 'ten', tang: true })
 
-  let truyVan = db.from('cs_customers')
+  let truyVan = bangCskh('cs_customers')
     .select('id, full_name, primary_phone, ma_kh, province, channel_id, channel_tu_dong', { count: 'exact' })
     .neq('trang_thai', 'da_xoa')
   truyVan = nhom === 'trong' ? truyVan.is('channel_id', null)

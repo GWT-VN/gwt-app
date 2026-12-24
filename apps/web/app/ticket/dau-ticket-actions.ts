@@ -4,7 +4,7 @@
 // Đọc/ghi riêng ở đây — không đụng app/actions.ts / v_tickets (dùng chung nhiều khu).
 
 import { revalidatePath } from 'next/cache'
-import { dataClient } from '@/lib/nen-tang/db'
+import { docChiTietTicket, suaTicketDb } from '@/lib/cskh/ticket'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
@@ -20,15 +20,15 @@ export async function docThemTicket(code: string): Promise<ThemTicket> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
   if (!maTicketHopLe(code)) return { ngay_bao: null, cs_theo_doi: null }
-  const { data, error } = await dataClient().from('tickets').select('ngay_bao, cs_theo_doi').eq('ticket_code', code).maybeSingle()
+  const { data, error } = await docChiTietTicket(code)
   if (error) throw new Error(thongBaoLoiDb(error, 'docThemTicket'))
-  return (data as ThemTicket | null) ?? { ngay_bao: null, cs_theo_doi: null }
+  return { ngay_bao: data?.ngay_bao ?? null, cs_theo_doi: (data?.cs_theo_doi ?? null) as CsTheoDoi | null }
 }
 
 async function ghi(code: string, patch: Record<string, unknown>, viec: string): Promise<KQ> {
-  const { data, error } = await dataClient().from('tickets').update(patch).eq('ticket_code', code).select('ticket_code')
+  const { error, thay } = await suaTicketDb(code, patch)
   if (error) return { ok: false, error: thongBaoLoiDb(error, viec) }
-  if (!data?.length) return { ok: false, error: 'Không thấy ticket.' }
+  if (!thay) return { ok: false, error: 'Không thấy ticket.' }
   await ghiAudit(viec, `ticket:${code}`, patch)
   revalidatePath(`/ticket/${code}`); revalidatePath('/ticket')
   return { ok: true }

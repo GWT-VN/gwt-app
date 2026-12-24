@@ -1,5 +1,7 @@
 import 'server-only'
 import { dataClient } from '@/lib/nen-tang/db'
+import { bangCskh, tenCotCskh } from '@/lib/cskh/bang'
+import { cskhDb, cskhNguon } from '@/lib/cskh/nguon'
 import { layNhanVien } from '@/lib/nen-tang/phien'
 import { kiemDangSerial } from './serial'
 import { CHUA_PHAN_LOAI, viTriDongCoSerial } from './dongMay'
@@ -13,6 +15,11 @@ export const KHONG_DUNG_DUOC = 'Mã lỗi không dùng được'
 /** Mã lỗi phải tồn tại và chưa ngừng. */
 export async function loiDungDuoc(db: Db, code: string): Promise<boolean> {
   if (!MA_LOI.test(code)) return false
+  if (cskhNguon() === 'md') {
+    const cot = tenCotCskh('loi_danh_muc', 'trang_thai')
+    const { data } = await bangCskh('loi_danh_muc').select(cot).eq('code', code).neq(cot, 'ngung').maybeSingle()
+    return !!data
+  }
   const { data } = await db.from('loi_danh_muc').select('trang_thai').eq('code', code).maybeSingle()
   return !!data && (data as { trang_thai: string }).trang_thai !== 'ngung'
 }
@@ -35,7 +42,7 @@ export async function giaiSerial(db: Db, s: string): Promise<KQ<{ serial: string
   const k = kiemDangSerial(s)
   if (!k.chuan) return { ok: true, serial: null, source_serial: null, internal_code: null }
   if (k.chuan.length > GIOI_HAN.serialRaw) return { ok: false, error: 'Serial không hợp lệ.' }
-  const { data: ib } = await db.from('installed_base').select('serial, internal_code').eq('serial', k.chuan).maybeSingle()
+  const { data: ib } = await (cskhNguon() === 'md' ? cskhDb() : db).from('installed_base').select('serial, internal_code').eq('serial', k.chuan).maybeSingle()
   if (ib) {
     const r = ib as { serial: string; internal_code: string | null }
     return { ok: true, serial: r.serial, source_serial: k.chuan, internal_code: r.internal_code ?? null }

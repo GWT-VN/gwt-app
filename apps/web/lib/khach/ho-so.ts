@@ -1,6 +1,7 @@
 // HỒ SƠ KHÁCH = NGUỒN nội dung cho mọi màn đụng tới khách (CEO 07/12 "Detail KH nên là khởi nguồn nội dung cho tất cả mọi
 // thứ"): trang khách `/khach/[id]` và các tab của chi tiết ticket (Xem nhanh /ticket, panel ticket ở trang khách) cùng đọc
 // từ ĐÂY — một chỗ đọc, một cách ghép, không hai bản lệch nhau. Chỉ chạy ở server (gọi thẳng các hàm đọc DB).
+import { bangCskh, cotCskh } from '@/lib/cskh/bang'
 import 'server-only'
 import { maDaNhanMay } from './da-nhan-may'
 import { baoTriCuaKhach, diaChiCuaKhach, getCustomer, machinesOfCustomer, ticketsOfCustomer, type Ticket } from '@/app/actions'
@@ -12,7 +13,6 @@ import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
 import type { GhiChuKH, MayHoSo } from '@/components/khach/HoSoKhach'
 import { tomTatMayTicket } from '@/lib/loi/dongMay'
 import { GIOI_HAN, maTicketHopLe } from '@/lib/loi/kiemDauVao'
-import { dataClient } from '@/lib/nen-tang/db'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireStaff } from '@/lib/nen-tang/phien'
 
@@ -215,13 +215,12 @@ async function ghiChuTicketCuaKhach(tickets: Ticket[]): Promise<HoSoNguon['ghiCh
   if (!ma.length) return []
   try {
     await doQuyen('cs.ticket.xem')
-    const { data, error } = await dataClient()
-      .from('ticket_note')
-      .select('id, ticket_code, noi_dung, tac_gia, created_at')
+    const { data, error } = await bangCskh('ticket_note')
+      .select(cotCskh('ticket_note', 'id, ticket_code, noi_dung, tac_gia, created_at'))
       .in('ticket_code', ma)
       .order('created_at', { ascending: false })
     if (error) return []
-    return (data ?? []).map((n: { id: string; ticket_code: string; noi_dung: string; tac_gia: string | null; created_at: string }) => ({
+    return ((data ?? []) as unknown as { id: string; ticket_code: string; noi_dung: string; tac_gia: string | null; created_at: string }[]).map((n) => ({
       id: n.id,
       ticketCode: n.ticket_code,
       ai: n.tac_gia ?? 'CSKH',

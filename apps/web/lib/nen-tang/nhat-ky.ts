@@ -1,4 +1,5 @@
-import { dataClient } from './db'
+import { bangCskh, dongCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { layNhanVien } from './phien'
 
 /**
@@ -17,14 +18,15 @@ export async function ghiAudit(
 ) {
   try {
     const nv = await layNhanVien()
-    await dataClient().from('audit_log').insert({
+    // MD không giữ actor_id (id nhân viên của ST) — người = email.
+    await bangCskh('audit_log').insert(dongCskh('audit_log', {
       actor: nv?.email ?? null,
-      actor_id: nv?.id ?? null,
+      ...(cskhNguon() === 'md' ? {} : { actor_id: nv?.id ?? null }),
       hanh_dong: hanhDong,
       doi_tuong: doiTuong ?? null,
       chi_tiet: chiTiet ?? null,
       ket_qua: ketQua,
-    })
+    }))
   } catch {
     // audit hỏng tuyệt đối không chặn nghiệp vụ
   }

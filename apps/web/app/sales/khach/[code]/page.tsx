@@ -1,9 +1,9 @@
+import { bangCskh } from '@/lib/cskh/bang'
 import { Suspense } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { chiTietDonCuaKhach } from '@/app/khach/[id]/don-hang-doc'
 import { ManV2 } from '@/components/khung/ManV2'
 import { HoSoKhach } from '@/components/khach/HoSoKhach'
-import { dataClient } from '@/lib/nen-tang/db'
 import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { hoSoSales } from '../ho-so-sales'
@@ -27,7 +27,7 @@ export default async function ChiTietKhachPage({
   const code = decodeURIComponent((await params).code)
   const { tab, don } = await searchParams
 
-  const { data: cs } = await dataClient().from('cs_customers').select('id').eq('customer_code', code).neq('trang_thai', 'da_xoa').maybeSingle()
+  const { data: cs } = await bangCskh('cs_customers').select('id').eq('customer_code', code).neq('trang_thai', 'da_xoa').maybeSingle()
   const idCs = (cs as { id?: string } | null)?.id
   if (idCs && (await coTheVaoCS())) {
     const q = new URLSearchParams()

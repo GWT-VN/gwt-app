@@ -19,7 +19,7 @@
  * trách nhiệm `requireStaff()` + kiểm quyền TRƯỚC.
  */
 
-import { dataClient } from './nen-tang/db'
+import { bangCskh, dongCskh } from '@/lib/cskh/bang'
 import { ghiAudit } from './nen-tang/nhat-ky'
 import { chuanHoaSdt } from './sdt'
 
@@ -54,8 +54,7 @@ async function ghiHong(
  * `customer_id` giữ lại làm di sản cho dòng cũ, bỏ hẳn ở chặng B.
  */
 export async function maKhCuaKhachCS(customerId: string): Promise<string | null> {
-  const { data } = await dataClient()
-    .from('cs_customers').select('ma_kh').eq('id', customerId).maybeSingle()
+  const { data } = await bangCskh('cs_customers').select('ma_kh').eq('id', customerId).maybeSingle()
   return (data as { ma_kh: string | null } | null)?.ma_kh ?? null
 }
 
@@ -97,16 +96,15 @@ export async function themDiaChiPhu(input: {
   if (!dia_chi) return { ok: false, error: 'Nhập địa chỉ đã.' }
 
   const loai = chuanHoaLoaiDiaChi(input.loai)
-  const { data, error } = await dataClient()
-    .from('customer_addresses')
-    .insert({
+  const { data, error } = await bangCskh('customer_addresses')
+    .insert(dongCskh('customer_addresses', {
       customer_id: input.customer_id,
       ma_kh: input.ma_kh ?? (await maKhCuaKhachCS(input.customer_id)),
       dia_chi,
       loai,
       tinh: (input.tinh ?? '').trim() || null,
       ghi_chu: (input.ghi_chu ?? '').trim() || null,
-    })
+    }))
     .select('id')
     .single()
   if (error) return ghiHong('them_dia_chi_khach', `khach:${input.customer_id}`, error.message, { loai, nguon: input.nguon })
@@ -120,7 +118,7 @@ export async function xoaDiaChiPhu(input: {
   customer_id: string
   nguon: NguonGhi
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { error } = await dataClient().from('customer_addresses').delete().eq('id', input.id)
+  const { error } = await bangCskh('customer_addresses').delete().eq('id', input.id)
   if (error) return ghiHong('xoa_dia_chi_khach', `khach:${input.customer_id}`, error.message, { nguon: input.nguon })
   await ghiAudit('xoa_dia_chi_khach', `khach:${input.customer_id}`, {
     dia_chi_id: input.id, nguon: input.nguon,
@@ -183,8 +181,7 @@ export async function themSdtPhu(input: {
   const phone = dangLuuSdtPhu(tho)
   const daChuanHoa = Boolean(tho) && phone !== tho
 
-  const { data, error } = await dataClient()
-    .from('customer_contacts')
+  const { data, error } = await bangCskh('customer_contacts')
     .insert({
       customer_id: input.customer_id,
       ma_kh: input.ma_kh ?? (await maKhCuaKhachCS(input.customer_id)),
@@ -222,14 +219,13 @@ export async function suaDiaChiPhu(input: {
   if (!dia_chi) return { ok: false, error: 'Nhập địa chỉ đã.' }
 
   const loai = chuanHoaLoaiDiaChi(input.loai)
-  const { error } = await dataClient()
-    .from('customer_addresses')
-    .update({
+  const { error } = await bangCskh('customer_addresses')
+    .update(dongCskh('customer_addresses', {
       dia_chi,
       loai,
       tinh: (input.tinh ?? '').trim() || null,
       ghi_chu: (input.ghi_chu ?? '').trim() || null,
-    })
+    }))
     .eq('id', input.id)
   if (error) return ghiHong('sua_dia_chi_khach', `khach:${input.customer_id}`, error.message, { nguon: input.nguon })
 
@@ -254,8 +250,7 @@ export async function suaSdtPhu(input: {
   const ten = (input.contact_name ?? '').trim()
   if (!tho && !ten) return { ok: false, error: 'Nhập số điện thoại hoặc tên người liên hệ.' }
 
-  const { error } = await dataClient()
-    .from('customer_contacts')
+  const { error } = await bangCskh('customer_contacts')
     .update({
       phone: dangLuuSdtPhu(tho),
       contact_name: ten || null,

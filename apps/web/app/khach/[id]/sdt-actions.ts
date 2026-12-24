@@ -1,7 +1,7 @@
 'use server'
 
 import { guiYeuCauThayDoi } from '@/app/actions'
-import { dataClient } from '@/lib/nen-tang/db'
+import { bangCskh, tenCotCskh } from '@/lib/cskh/bang'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { chuanHoaSdt } from '@/lib/sdt'
@@ -37,12 +37,11 @@ export async function suaTruongKhach(id: string, truong: TruongChuKhach, giaTri:
 export async function datSdtMacDinh(id: string, sdt: string) {
   await requireStaff()
   await doQuyen('cs.khach.sua')
-  const db = dataClient()
-  const { data: kh } = await db.from('cs_customers').select('primary_phone, ma_kh').eq('id', id).maybeSingle()
+  const { data: kh } = await bangCskh('cs_customers').select('primary_phone, ma_kh').eq('id', id).maybeSingle()
   const cu = (kh as { primary_phone: string | null; ma_kh: string | null } | null)?.primary_phone?.trim()
   if (cu && cu !== sdt.trim()) {
     // ponytail: so khớp chuỗi đúng y — số lưu khác định dạng (dấu cách…) có thể đẻ thêm một dòng trùng; chuẩn hoá khi gặp thật.
-    const { data: co } = await db.from('customer_contacts').select('id').or(locVeTinh(kh?.ma_kh ?? null, id)).eq('phone', cu).limit(1)
+    const { data: co } = await bangCskh('customer_contacts').select('id').or(locVeTinh(kh?.ma_kh ?? null, id)).eq('phone', cu).limit(1)
     if (!co?.length) {
       const r = await themSdtPhu({ customer_id: id, ma_kh: kh?.ma_kh, phone: cu, nguon: 'cskh' })
       if (!r.ok) return { ok: false as const, error: r.error }
@@ -58,12 +57,11 @@ export async function datSdtMacDinh(id: string, sdt: string) {
 export async function datDiaChiMacDinh(id: string, diaChi: string) {
   await requireStaff()
   await doQuyen('cs.khach.sua')
-  const db = dataClient()
-  const { data: kh } = await db.from('cs_customers').select('address, province, ma_kh').eq('id', id).maybeSingle()
+  const { data: kh } = await bangCskh('cs_customers').select('address, province, ma_kh').eq('id', id).maybeSingle()
   const k = kh as { address: string | null; province: string | null; ma_kh: string | null } | null
   const cu = k?.address?.trim()
   if (cu && cu !== diaChi.trim()) {
-    const { data: co } = await db.from('customer_addresses').select('id').or(locVeTinh(k?.ma_kh ?? null, id)).eq('dia_chi', cu).limit(1)
+    const { data: co } = await bangCskh('customer_addresses').select('id').or(locVeTinh(k?.ma_kh ?? null, id)).eq(tenCotCskh('customer_addresses', 'dia_chi'), cu).limit(1)
     if (!co?.length) {
       const r = await themDiaChiPhu({ customer_id: id, ma_kh: k?.ma_kh, dia_chi: cu, loai: 'nha', tinh: k?.province, nguon: 'cskh' })
       if (!r.ok) return { ok: false as const, error: r.error }
@@ -79,8 +77,7 @@ export async function suaSdtChinh(id: string, sdtRaw: string) {
   if (sdt) {
     const { cuoi9, hopLe } = chuanHoaSdt(sdt)
     if (hopLe) {
-      const { data: trung } = await dataClient()
-        .from('cs_customers')
+      const { data: trung } = await bangCskh('cs_customers')
         .select('id')
         .neq('trang_thai', 'da_xoa')
         .neq('id', id)

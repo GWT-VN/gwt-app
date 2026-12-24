@@ -1,5 +1,6 @@
 'use server'
 
+import { bangCskh } from '@/lib/cskh/bang'
 import { revalidatePath } from 'next/cache'
 import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
 import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
@@ -388,7 +389,7 @@ const SAP_KHACH: Record<string, string> = {
 /** Hồ sơ CSKH đã nối của các khách Sales trên trang + số máy từng hồ sơ. */
 async function hoSoCskhTheoMa(db: ReturnType<typeof dataClient>, ma: string[]): Promise<Map<string, { id: string; soMay: number; daNhanMay: boolean }>> {
   if (!ma.length) return new Map()
-  const { data: cs, error } = await db.from('cs_customers').select('id, customer_code').in('customer_code', ma).neq('trang_thai', 'da_xoa')
+  const { data: cs, error } = await bangCskh('cs_customers').select('id, customer_code').in('customer_code', ma).neq('trang_thai', 'da_xoa')
   if (error) throw error
   const ds = (cs ?? []) as { id: string; customer_code: string }[]
   const dem = new Map<string, number>()
@@ -901,7 +902,7 @@ export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet |
       .select('id, order_code, order_date, source_tab, is_gift, internal_code, product_name, category_l1, category_l2, quantity')
       .eq('customer_code', customerCode)
       .order('order_date', { ascending: false, nullsFirst: false }),
-    db.from('cs_customers').select('id, customer_code').eq('customer_code', customerCode).neq('trang_thai', 'da_xoa').maybeSingle(),
+    bangCskh('cs_customers').select('id, customer_code').eq('customer_code', customerCode).neq('trang_thai', 'da_xoa').maybeSingle(),
   ])
   if (cErr) throw cErr
   if (!c) return null

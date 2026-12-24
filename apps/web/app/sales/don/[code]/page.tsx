@@ -1,3 +1,4 @@
+import { bangCskh } from '@/lib/cskh/bang'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DetailHeading, DetailLayout } from '@/components/ui/detail-layout'
@@ -45,7 +46,7 @@ export default async function ChiTietDonPage({
       const { data } = await db.from('customer_purchases').select('customer_code').eq('order_code', don.order_code).limit(1).maybeSingle()
       ma = (data as { customer_code?: string } | null)?.customer_code ?? null
     }
-    const { data: cs } = ma ? await db.from('cs_customers').select('id').eq('customer_code', ma).maybeSingle() : { data: null }
+    const { data: cs } = ma ? await bangCskh('cs_customers').select('id').eq('customer_code', ma).maybeSingle() : { data: null }
     const id = (cs as { id?: string } | null)?.id
     if (id) redirect(`/khach/${id}?tab=don-hang&don=${encodeURIComponent(don.order_code)}`)
   }

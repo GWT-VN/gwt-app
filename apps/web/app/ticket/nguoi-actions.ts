@@ -13,6 +13,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { dataClient } from '@/lib/nen-tang/db'
+import { docChiTietTicket, suaTicketDb, ticketMoTheoNguoi } from '@/lib/cskh/ticket'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
@@ -63,9 +65,9 @@ export async function docNguoiTicket(code: string): Promise<NguoiTicket> {
   const [cs, kt] = await Promise.all([docDs('cs'), docDs('kt')])
   let kt_ho_so: string | null = null
   if (maTicketHopLe(code)) {
-    const { data, error } = await dataClient().from('tickets').select('kt_ho_so').eq('ticket_code', code).maybeSingle()
+    const { data, error } = await docChiTietTicket(code)
     if (error) throw new Error(thongBaoLoiDb(error, 'docNguoiTicket'))
-    kt_ho_so = (data as { kt_ho_so: string | null } | null)?.kt_ho_so ?? null
+    kt_ho_so = data?.kt_ho_so ?? null
   }
   return { cs, kt, kt_ho_so }
 }
@@ -123,7 +125,7 @@ export async function xoaNguoi(loai: LoaiNguoi, id: string, chuyenSang: string |
   let q
   if (loai === 'cs') {
     patch = { cs_theo_doi: moi?.ten ?? null }
-    q = db.from('tickets').update(patch).eq('cs_theo_doi', ng.ten).eq('state', 'Open').select('ticket_code')
+    q = () => db.from('tickets').update(patch).eq('cs_theo_doi', ng.ten).eq('state', 'Open').select('ticket_code')
   } else {
     let taiKhoan: string | null = null
     if (moi) {
@@ -134,15 +136,27 @@ export async function xoaNguoi(loai: LoaiNguoi, id: string, chuyenSang: string |
       taiKhoan = taiKhoanCuaTho((tho as { email: string | null } | null)?.email ?? null, (staff ?? []) as { id: string; email: string | null }[])
     }
     patch = { kt_ho_so: moi?.id ?? null, ky_thuat: taiKhoan }
-    q = db.from('tickets').update(patch).eq('kt_ho_so', id).eq('state', 'Open').select('ticket_code')
+    q = () => db.from('tickets').update(patch).eq('kt_ho_so', id).eq('state', 'Open').select('ticket_code')
   }
-  const { data: doi, error: e1 } = await q
-  if (e1) return { ok: false, error: thongBaoLoiDb(e1, 'xoaNguoi chuyen ticket') }
+  let so_ticket = 0
+  if (cskhNguon() === 'md') {
+    // ponytail: từng ticket một (vài chục ticket mở / người); nhiều hơn thì gộp vào một hàm DB.
+    const { data: mo, error: e0 } = await ticketMoTheoNguoi()
+    if (e0) return { ok: false, error: thongBaoLoiDb(e0, 'xoaNguoi doc ticket') }
+    for (const t of mo.filter((x) => (loai === 'cs' ? x.cs_theo_doi === ng.ten : x.kt_ho_so === id))) {
+      const { error: e } = await suaTicketDb(t.ticket_code, patch)
+      if (e) return { ok: false, error: thongBaoLoiDb(e, 'xoaNguoi chuyen ticket') }
+      so_ticket++
+    }
+  } else {
+    const { data: doi, error: e1 } = await q()
+    if (e1) return { ok: false, error: thongBaoLoiDb(e1, 'xoaNguoi chuyen ticket') }
+    so_ticket = doi?.length ?? 0
+  }
 
   // 2. Ngừng dùng người đó.
   const { error } = await db.from(BANG[loai]).update({ hoat_dong: false }).eq('id', id)
   if (error) return { ok: false, error: thongBaoLoiDb(error, 'xoaNguoi') }
-  const so_ticket = doi?.length ?? 0
   await ghiAudit('xoa_nguoi_ticket', `${BANG[loai]}:${id}`, { ten: ng.ten, chuyen_sang: moi?.ten ?? null, so_ticket_dang_mo: so_ticket })
   moiTrang(); revalidatePath('/danh-sach-nguoi')
   return { ok: true, so_ticket }
@@ -156,7 +170,7 @@ export async function dsNguoiQuanTri(): Promise<KQ<{ cs: NguoiQuanTri[]; kt: Ngu
   const homNay = new Date().toISOString().slice(0, 10)
   const [cs, kt, { data: tk, error }, { data: lich, error: e2 }] = await Promise.all([
     docDs('cs'), docDs('kt'),
-    dataClient().from('tickets').select('cs_theo_doi, kt_ho_so').eq('state', 'Open').limit(20000),
+    ticketMoTheoNguoi(),
     dataClient().from('lich_ky_thuat').select('ky_thuat_id').eq('trang_thai', 'hen').gte('ngay', homNay).limit(20000),
   ])
   if (error || e2) return { ok: false, error: thongBaoLoiDb((error ?? e2)!, 'dsNguoiQuanTri') }
@@ -165,7 +179,7 @@ export async function dsNguoiQuanTri(): Promise<KQ<{ cs: NguoiQuanTri[]; kt: Ngu
     if (l.ky_thuat_id) demLich.set(l.ky_thuat_id, (demLich.get(l.ky_thuat_id) ?? 0) + 1)
   }
   const demCs = new Map<string, number>(), demKt = new Map<string, number>()
-  for (const t of (tk ?? []) as { cs_theo_doi: string | null; kt_ho_so: string | null }[]) {
+  for (const t of tk) {
     if (t.cs_theo_doi) demCs.set(t.cs_theo_doi, (demCs.get(t.cs_theo_doi) ?? 0) + 1)
     if (t.kt_ho_so) demKt.set(t.kt_ho_so, (demKt.get(t.kt_ho_so) ?? 0) + 1)
   }
@@ -177,9 +191,9 @@ export async function dsNguoiQuanTri(): Promise<KQ<{ cs: NguoiQuanTri[]; kt: Ngu
 }
 
 async function ghiTicket(code: string, patch: Record<string, unknown>, viec: string): Promise<KQ> {
-  const { data, error } = await dataClient().from('tickets').update(patch).eq('ticket_code', code).select('ticket_code')
+  const { error, thay } = await suaTicketDb(code, patch)
   if (error) return { ok: false, error: thongBaoLoiDb(error, viec) }
-  if (!data?.length) return { ok: false, error: 'Không thấy ticket.' }
+  if (!thay) return { ok: false, error: 'Không thấy ticket.' }
   await ghiAudit(viec, `ticket:${code}`, patch)
   moiTrang(code)
   return { ok: true }
@@ -190,10 +204,10 @@ export async function ganCsTheoDoi(code: string, id: string | null): Promise<KQ>
   await chan()
   if (!maTicketHopLe(code)) return { ok: false, error: LOI_MA }
   if (!id) return ghiTicket(code, { cs_theo_doi: null }, 'dat_cs_theo_doi')
-  const { data: t } = await dataClient().from('tickets').select('cs_theo_doi').eq('ticket_code', code).maybeSingle()
+  const { data: t } = await docChiTietTicket(code)
   const ng = (await docDs('cs')).find((x) => x.id === id)
   if (!ng) return { ok: false, error: 'Không thấy người này trong danh sách CS.' }
-  if (!ng.hoat_dong && (t as { cs_theo_doi: string | null } | null)?.cs_theo_doi !== ng.ten) {
+  if (!ng.hoat_dong && t?.cs_theo_doi !== ng.ten) {
     return { ok: false, error: `"${ng.ten}" không còn trong danh sách.` }
   }
   return ghiTicket(code, { cs_theo_doi: ng.ten }, 'dat_cs_theo_doi')
@@ -210,13 +224,13 @@ export async function ganKyThuat(code: string, id: string | null): Promise<KQ> {
   const db = dataClient()
   const [{ data: tho, error: e1 }, { data: t }, { data: staff }] = await Promise.all([
     db.from('ky_thuat').select('id, ten, email, hoat_dong').eq('id', id).maybeSingle(),
-    db.from('tickets').select('kt_ho_so').eq('ticket_code', code).maybeSingle(),
+    docChiTietTicket(code),
     db.from('staff').select('id, email').eq('hoat_dong', true),
   ])
   if (e1) return { ok: false, error: thongBaoLoiDb(e1, 'ganKyThuat') }
   const h = tho as { id: string; ten: string; email: string | null; hoat_dong: boolean } | null
   if (!h) return { ok: false, error: 'Không thấy thợ này.' }
-  if (!h.hoat_dong && (t as { kt_ho_so: string | null } | null)?.kt_ho_so !== h.id) {
+  if (!h.hoat_dong && t?.kt_ho_so !== h.id) {
     return { ok: false, error: `"${h.ten}" đang ở trạng thái nghỉ (trang Kỹ thuật) — bật lại trước khi gán.` }
   }
   const taiKhoan = taiKhoanCuaTho(h.email, (staff ?? []) as { id: string; email: string | null }[])

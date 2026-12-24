@@ -7,8 +7,14 @@ import { dataClient, mdClient } from '@/lib/nen-tang/db'
 export const cskhNguon = (): 'md' | 'st' => (process.env.CSKH_NGUON === 'md' ? 'md' : 'st')
 
 /**
- * Client ĐỌC khách / máy / ticket CSKH theo nguồn (service_role — chỉ server, sau requireStaff()).
- * ponytail: chỉ phần đọc theo nguồn; ghi ticket / khách vẫn ở ST (`dataClient`) tới đợt 2 — bật md là đọc MD, ghi ST
- * (ghi chéo nguồn tạm thời: dòng mới tạo ở ST chưa hiện ở MD cho tới lần chép sau).
+ * Client ĐỌC khách / máy / ticket CSKH theo nguồn (service_role — chỉ server, sau requireStaff()). Ghi: `lib/cskh/khach.ts`,
+ * `lib/cskh/ticket.ts`, `lib/cskh/bang.ts`.
  */
 export const cskhDb = () => (cskhNguon() === 'md' ? mdClient() : dataClient())
+
+/**
+ * Việc còn ghi thẳng ST (máy, bảo hành, nhóm lỗi — đợt 3–4) mà màn hình đã đọc MD: chặn kèm lời nhắc, không ghi vào chỗ
+ * người bấm không thấy. ST → null (chạy tiếp).
+ */
+export const chanMd = (viec: string) =>
+  cskhNguon() === 'md' ? { ok: false as const, error: `Bản này đang dùng Masterdata: ${viec} tạm làm ở app cũ.` } : null

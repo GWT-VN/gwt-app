@@ -13,6 +13,7 @@
  * `khach-lien-he.ts`). Cũng KHÔNG ghi gì — thuần đọc.
  */
 
+import { bangCskh } from '@/lib/cskh/bang'
 import { dataClient } from './nen-tang/db'
 import { cuoi9So, type HoSoCS, type HoSoSales, type KetQuaTraKhach } from './tra-khach-chung'
 
@@ -41,7 +42,7 @@ export async function traKhachTheoSdt(sdt: string | null | undefined): Promise<K
 
   const [csChinh, saleRes, lienHe] = await Promise.all([
     // limit(2) chứ không limit(1): cần BIẾT có nhiều hồ sơ hay không để còn cảnh báo.
-    db.from('cs_customers').select(COT_CS)
+    bangCskh('cs_customers').select(COT_CS)
       .neq('trang_thai', 'da_xoa').ilike('primary_phone', `%${cuoi9}`).limit(2),
 
     // `phone_no0` KHÔNG phải cột sinh — nó do sync ghi, và đo prod 21/08 có **3 khách có
@@ -58,7 +59,7 @@ export async function traKhachTheoSdt(sdt: string | null | undefined): Promise<K
 
     // SĐT phụ của CS: người nhà, thư ký, số công ty. Khách gọi bằng số phụ vẫn là khách cũ —
     // không tra ở đây thì CS tạo trùng đúng những ca đã cẩn thận lưu nhiều số.
-    db.from('customer_contacts').select('customer_id').ilike('phone', `%${cuoi9}`).limit(1),
+    bangCskh('customer_contacts').select('customer_id').ilike('phone', `%${cuoi9}`).limit(1),
   ])
 
   let cs = (csChinh.data?.[0] as HoSoCS | undefined) ?? null
@@ -66,7 +67,7 @@ export async function traKhachTheoSdt(sdt: string | null | undefined): Promise<K
 
   if (!cs && lienHe.data?.length) {
     const cid = (lienHe.data[0] as { customer_id: string }).customer_id
-    const { data } = await db.from('cs_customers').select(COT_CS)
+    const { data } = await bangCskh('cs_customers').select(COT_CS)
       .eq('id', cid).neq('trang_thai', 'da_xoa').limit(1)
     cs = (data?.[0] as HoSoCS | undefined) ?? null
     quaSdtPhu = Boolean(cs)

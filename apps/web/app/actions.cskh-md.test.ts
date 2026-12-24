@@ -5,6 +5,10 @@ const goi: string[] = []
 /** Đối số các lần `.or(...)` (kiểm câu lọc không mang danh sách mã ticket). */
 const orGoi: string[] = []
 let duLieu: Record<string, Record<string, unknown>[]> = {}
+/** Các lần update / insert: [bảng, dòng]. */
+const ghi: [string, unknown][] = []
+const rpc: [string, unknown][] = []
+let rpcKq: unknown = null
 function bang(nguon: 'st' | 'md', schema: string, ten: string) {
   const khoa = `${nguon}:${schema}.${ten}`
   goi.push(khoa)
@@ -13,6 +17,7 @@ function bang(nguon: 'st' | 'md', schema: string, ten: string) {
     get: (_, p: string) =>
       p === 'then' ? (res: (v: unknown) => unknown) => Promise.resolve(kq()).then(res)
         : p === 'maybeSingle' ? async () => ({ data: (duLieu[khoa] ?? [])[0] ?? null, error: null })
+          : p === 'update' || p === 'insert' ? (x: unknown) => (ghi.push([khoa, x]), b)
           : p === 'or' ? (x: string) => (orGoi.push(x), b)
             : () => b,
   })
@@ -20,7 +25,10 @@ function bang(nguon: 'st' | 'md', schema: string, ten: string) {
 }
 const client = (nguon: 'st' | 'md') => ({
   from: (t: string) => bang(nguon, 'public', t),
-  schema: (s: string) => ({ from: (t: string) => bang(nguon, s, t) }),
+  schema: (s: string) => ({
+    from: (t: string) => bang(nguon, s, t),
+    rpc: async (ten: string, a: unknown) => (rpc.push([ten, a]), { data: rpcKq, error: null }),
+  }),
 })
 
 vi.mock('server-only', () => ({}))
@@ -31,7 +39,8 @@ vi.mock('@/lib/nen-tang/kiem-quyen', () => ({
   doQuyen: vi.fn(async () => {}), coQuyen: vi.fn(async () => true), coQuyenHienNut: vi.fn(async () => true),
 }))
 
-import { getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial } from './actions'
+import { createTicket, getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial, updateTicket } from './actions'
+import { suaTicketDb } from '@/lib/cskh/ticket'
 import { danhMucLoi, doiMayTicket, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay } from './ticket/loi-actions'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
 import { suaLanLoi, themLanLoi, xoaLanLoi } from './ticket/lan-loi-actions'
@@ -39,6 +48,9 @@ import { LAN_LOI_O_MD } from '@/lib/loi/lanLoi'
 
 beforeEach(() => {
   goi.length = 0
+  ghi.length = 0
+  rpc.length = 0
+  rpcKq = null
   orGoi.length = 0
   duLieu = {}
 })
@@ -168,8 +180,8 @@ describe('danhMucLoi theo CSKH_NGUON', () => {
   })
 })
 
-describe('danhMucLoi(…, chiSt) — trang danh mục đọc đúng nguồn nó ghi', () => {
-  it('md + chiSt: đọc loi_danh_muc ST (luuLoi ghi ST), không đọc MD', async () => {
+describe('danhMucLoi(…, chiSt)', () => {
+  it('md + chiSt: đọc loi_danh_muc ST (màn còn ghép dữ liệu ST), không đọc MD', async () => {
     vi.stubEnv('CSKH_NGUON', 'md')
     duLieu = { 'st:public.loi_danh_muc': [{ code: 'E3', ten: 'Lỗi E3' }] }
     expect(await danhMucLoi(false, true)).toEqual([{ code: 'E3', ten: 'Lỗi E3' }])
@@ -177,19 +189,48 @@ describe('danhMucLoi(…, chiSt) — trang danh mục đọc đúng nguồn nó 
   })
 })
 
-describe('ghi dòng máy ST bị chặn khi CSKH_NGUON=md (id dòng là của MD)', () => {
+describe('CSKH_NGUON=md: ghi ticket / lỗi vào MD, không chạm bảng ticket ở ST', () => {
   const ID = '11111111-1111-4111-8111-111111111111'
-  it('md: suaDongMay / themDongMay / xoaDongMay / xacNhanHuongXuLy / doiMayTicket → ok:false, không gọi DB', async () => {
-    vi.stubEnv('CSKH_NGUON', 'md')
-    for (const r of [
-      await suaDongMay(ID, { loi_code: 'E3' }),
-      await themDongMay('TK-1', { loi_code: 'E3' }),
-      await xoaDongMay(ID),
-      await xacNhanHuongXuLy(ID, 'thay van', false),
-      // Ô Máy danh sách F — ghi tickets.serial + ticket_may ở ST trong khi danh sách đọc MD (review cuối đợt 1).
-      await doiMayTicket('TK-2611-001', 'S2'),
-    ]) expect(r).toEqual({ ok: false, error: DONG_MAY_CHI_XEM_MD })
+  beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
+  const khongGhiSt = () => expect(goi.filter((x) => x.startsWith('st:') && !x.endsWith('audit_log') && !x.endsWith('serial_registry'))).toEqual([])
+
+  it('thêm / xoá dòng máy vẫn chặn (đi đường lần lỗi)', async () => {
+    for (const r of [await themDongMay('TK-1', { loi_code: 'E3' }), await xoaDongMay(ID)])
+      expect(r).toEqual({ ok: false, error: DONG_MAY_CHI_XEM_MD })
     expect(goi).toEqual([])
+  })
+  it('ô Loại lỗi: suaDongMay → issue_reports.issue_code', async () => {
+    duLieu = {
+      'md:customer_care.issue_reports': [{ id: ID, ticket_code: 'TK-1' }],
+      'md:customer_care.issue_codes': [{ status: 'da_duyet' }],
+    }
+    expect(await suaDongMay(ID, { loi_code: 'E3' })).toEqual({ ok: true })
+    expect(ghi).toContainEqual(['md:customer_care.issue_reports', { issue_code: 'E3' }])
+    khongGhiSt()
+  })
+  it('hướng xử lý → handling + handling_source, không gửi cs_sua', async () => {
+    duLieu = { 'md:customer_care.issue_reports': [{ id: ID, ticket_code: 'TK-1' }] }
+    expect(await xacNhanHuongXuLy(ID, 'thay van', false)).toEqual({ ok: true })
+    expect(ghi).toContainEqual(['md:customer_care.issue_reports', { handling: 'thay van', handling_source: 'cs' }])
+    khongGhiSt()
+  })
+  it('đổi máy, sửa ticket, tạo ticket → hàm DB của MD', async () => {
+    rpcKq = true
+    expect(await doiMayTicket('TK-1', 'S2')).toEqual({ ok: true, loiVeChuaPhanLoai: true })
+    rpcKq = null
+    expect(await updateTicket('TK-1', { khan: true })).toEqual({ ok: true })
+    rpcKq = 'THU-2612-001'
+    const r = await createTicket({ customer_id: 'k1', ticket_type: 'Lỗi máy', description: 'rò nước', created_at: '2026-12-01' })
+    expect(r).toEqual({ ok: true, code: 'THU-2612-001' })
+    expect(rpc.map((x) => x[0])).toEqual(['change_ticket_machine', 'update_ticket', 'create_ticket'])
+    expect(rpc[1][1]).toEqual({ p_ticket: 'TK-1', p_patch: { khan: true } })
+    expect(rpc[2][1]).toMatchObject({ p: { prefix: 'THU', day: '2026-12-01', customer_id: 'k1', cs_phu_trach: 'nv1' } })
+    khongGhiSt()
+  })
+  it('ngày báo / CS theo dõi → cột ticket_details', async () => {
+    rpcKq = null
+    await suaTicketDb('TK-1', { ngay_bao: '2026-12-01', cs_theo_doi: 'Trang', kt_ho_so: null })
+    expect(rpc[0]).toEqual(['update_ticket', { p_ticket: 'TK-1', p_patch: { reported_on: '2026-12-01', cs_follow: 'Trang', technician_profile_id: null } }])
   })
 })
 
