@@ -164,7 +164,7 @@ export function KyThuatBang({ dsKt, prefill, ngayMacDinh, suaDs = false }: {
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-medium text-foreground">Kỹ thuật ({ktHoatDong.length})</h2>
-          {suaDs && <Link href="/danh-sach-nguoi?tab=kt" className="text-(--color-text-info) underline underline-offset-2">Sửa danh sách →</Link>}
+          {suaDs && <Link href="/danh-sach-nguoi?tab=kt" className="underline underline-offset-2">Sửa danh sách →</Link>}
         </div>
         {/* Danh sách chỉ xem vài người, nằm trong trang form gán chuyến → bảng DS thường, không khuôn F (không lọc/tab). */}
         {ktHoatDong.length === 0 ? (

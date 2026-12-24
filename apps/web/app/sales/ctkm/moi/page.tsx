@@ -15,7 +15,7 @@ export default async function TaoCtkmPage() {
 
   return (
     <SalesScreen className="max-w-[900px] space-y-4">
-      <div className="text-sm"><Link href="/sales/ctkm" className="text-(--color-text-info) hover:underline">← Chương trình khuyến mãi</Link></div>
+      <div className="text-sm"><Link href="/sales/ctkm" className="hover:underline">← Chương trình khuyến mãi</Link></div>
       <div>
         <PageHeader tieuDe="Tạo chương trình khuyến mãi" />
         <p className="text-sm text-muted-foreground">Lưu xong là <b>bản nháp</b> — chưa áp cho đơn nào cho tới khi được ban hành.</p>

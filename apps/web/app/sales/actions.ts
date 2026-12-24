@@ -6,6 +6,7 @@ import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
 import type { DieuKienLoc } from '@/bang/locTruong'
 import { catTrang, MOI_TRANG } from './_trang'
 import { traKhachTheoSdt } from '@/lib/tra-khach'
+import { maDaNhanMay } from '@/lib/khach/da-nhan-may'
 import type { KetQuaTraKhach } from '@/lib/tra-khach-chung'
 import type { Kenh } from '@/app/actions'
 import { ctkmChoDon, gomSpTheoCtkm, type Bac, type BoiCanhGia, type ChinhSachGia, type Ctkm, type NhomKhach, type NhomTru, type QuaCtkm } from './_ctkm'
@@ -330,8 +331,13 @@ export type KhachRow = {
   name: string | null
   phone: string | null
   province: string | null
+  address: string | null
+  note: string | null
+  ma_kh: string | null
   total_orders: number | null
   last_order_date: string | null
+  /** Hồ sơ CSKH đã nối (theo mã Sales) + số máy của hồ sơ đó — cột Trạng thái suy y bảng khách CSKH. */
+  cs: { id: string; soMay: number; daNhanMay: boolean } | null
 }
 
 /** Mọi giá trị Tỉnh thô đang có trong `customers` — nguồn để dựng ô lọc và tra biến thể. */
@@ -379,6 +385,22 @@ const SAP_KHACH: Record<string, string> = {
   ma: 'customer_code', ten: 'name', phone: 'phone_chuan', tinh: 'province', don: 'total_orders', mua: 'last_order_date',
 }
 
+/** Hồ sơ CSKH đã nối của các khách Sales trên trang + số máy từng hồ sơ. */
+async function hoSoCskhTheoMa(db: ReturnType<typeof dataClient>, ma: string[]): Promise<Map<string, { id: string; soMay: number; daNhanMay: boolean }>> {
+  if (!ma.length) return new Map()
+  const { data: cs, error } = await db.from('cs_customers').select('id, customer_code').in('customer_code', ma).neq('trang_thai', 'da_xoa')
+  if (error) throw error
+  const ds = (cs ?? []) as { id: string; customer_code: string }[]
+  const dem = new Map<string, number>()
+  if (ds.length) {
+    const { data: may, error: loi } = await db.from('installed_base').select('customer_id').in('customer_id', ds.map((x) => x.id))
+    if (loi) throw loi
+    for (const m of (may ?? []) as { customer_id: string }[]) dem.set(m.customer_id, (dem.get(m.customer_id) ?? 0) + 1)
+  }
+  const daNhan = await maDaNhanMay(ds.map((x) => x.customer_code))
+  return new Map(ds.map((x) => [x.customer_code, { id: x.id, soMay: dem.get(x.id) ?? 0, daNhanMay: daNhan.has(x.customer_code) }]))
+}
+
 /**
  * Danh sách khách Sales (khuôn F): tìm + Lọc ▸ trường (`TRUONG_KHACH_SALES`) + cờ `trungSdt` (tab "Trùng SĐT"), sắp và phân
  * trang ở DB (50/trang, đếm chính xác).
@@ -386,7 +408,7 @@ const SAP_KHACH: Record<string, string> = {
 export async function danhSachKhach(
   q = '',
   dk: DieuKienLoc[] = [],
-  { trang = 1, cot, chieu, trungSdt = false }: { trang?: number; cot?: string; chieu?: string; trungSdt?: boolean } = {},
+  { trang = 1, cot, chieu, trungSdt = false, canDon = false }: { trang?: number; cot?: string; chieu?: string; trungSdt?: boolean; canDon?: boolean } = {},
 ): Promise<{ rows: KhachRow[]; tong: number; soTrang: number; sapXep: SapXep }> {
   await chanSales()
   const db = dataClient()
@@ -397,7 +419,7 @@ export async function danhSachKhach(
     .from('customers')
     // Dùng `province` (KHÔNG `province_moi`): quy ước chung chốt 21/08 là `province` giữ
     // tỉnh hiện hành, và `province_moi` sắp bỏ. Xem SYSTEM.md §8.
-    .select('customer_code, name, phone, phone_chuan, province, total_orders, last_order_date', { count: 'exact' })
+    .select('customer_code, ma_kh, name, phone, phone_chuan, province, address, note, total_orders, last_order_date', { count: 'exact' })
     .order(SAP_KHACH[sapXep.cot], { ascending: sapXep.tang, nullsFirst: false })
     .order('customer_code')
     .range((t - 1) * MOI_TRANG, t * MOI_TRANG - 1)
@@ -443,10 +465,19 @@ export async function danhSachKhach(
     query = query.in('customer_code', ma)
   }
 
+  // Tab "Cần dọn" — cùng điều kiện với bảng khách CSKH: thiếu SĐT hoặc thiếu địa chỉ.
+  if (canDon) query = query.or('and(phone_chuan.is.null,phone.is.null),address.is.null')
+
   const { data, error, count } = await query
   if (error) throw error
-  const rows = ((data ?? []) as Array<Record<string, unknown>>).map((c) => ({
+  const tho = (data ?? []) as Array<Record<string, unknown>>
+  const theoMa = await hoSoCskhTheoMa(db, tho.map((c) => c.customer_code as string))
+  const rows = tho.map((c) => ({
     customer_code: c.customer_code as string,
+    ma_kh: (c.ma_kh as string) ?? null,
+    address: (c.address as string) || null,
+    note: (c.note as string) || null,
+    cs: theoMa.get(c.customer_code as string) ?? null,
     name: (c.name as string) ?? null,
     phone: (c.phone_chuan as string) || (c.phone as string) || null,
     province: (c.province as string) ?? null,
@@ -870,7 +901,7 @@ export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet |
       .select('id, order_code, order_date, source_tab, is_gift, internal_code, product_name, category_l1, category_l2, quantity')
       .eq('customer_code', customerCode)
       .order('order_date', { ascending: false, nullsFirst: false }),
-    db.from('cs_customers').select('id, customer_code').eq('customer_code', customerCode).maybeSingle(),
+    db.from('cs_customers').select('id, customer_code').eq('customer_code', customerCode).neq('trang_thai', 'da_xoa').maybeSingle(),
   ])
   if (cErr) throw cErr
   if (!c) return null
@@ -1058,6 +1089,15 @@ async function ghiLai<T>(
   }
 }
 
+/**
+ * Đơn vừa lưu có máy đã giao → khách tự sang CSKH ngay, không đợi lượt quét 15 phút (CEO 23/12). Lỗi ở đây không được chặn việc
+ * lưu đơn: cron `cs-sales-sang-cskh` sẽ làm lại.
+ */
+async function duaKhachSangCskh() {
+  const { error } = await dataClient().rpc('cs_quet_sales_sang_cskh')
+  if (error) console.error('cs_quet_sales_sang_cskh:', error.message)
+}
+
 export async function taoDon(input: NewOrderInput): Promise<Kq<{ order_code: string }>> {
   await chanSales()
   const err = validateOrder(input)
@@ -1065,7 +1105,10 @@ export async function taoDon(input: NewOrderInput): Promise<Kq<{ order_code: str
   const kq = await ghiLai('sales_tao_don', '(mã cấp khi lưu)',
     { khach: input.customer_code, so_dong: input.items.length },
     async () => createSalesOrder(input, await emailHienTai()))
-  if (kq.ok) revalidatePath('/sales')
+  if (kq.ok) {
+    await duaKhachSangCskh()
+    revalidatePath('/sales')
+  }
   return kq
 }
 
@@ -1077,6 +1120,7 @@ export async function suaDon(orderCode: string, input: NewOrderInput): Promise<K
     { so_dong: input.items.length },
     () => updateSalesOrder(orderCode, input))
   if (kq.ok) {
+    await duaKhachSangCskh()
     revalidatePath('/sales')
     revalidatePath(`/sales/don/${orderCode}`)
   }

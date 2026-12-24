@@ -132,6 +132,19 @@ export function dieuKienTungTu(
 }
 
 /**
+ * Xếp kết quả tìm theo độ khớp TÊN: đúng tên → tên bắt đầu bằng cụm gõ → có cụm liền nhau → còn lại (giữ thứ tự gốc trong
+ * mỗi bậc). `dieuKienTungTu` khớp từng từ nên "ha anh" ra cả "Anh Hà", "Anh Hải"… — người gõ đúng tên phải thấy đúng người ở đầu.
+ */
+export function xepTheoTen<T>(ds: readonly T[], q: string, ten: (r: T) => string): T[] {
+  const kw = chuanHoaTuKhoa(q)
+  const bac = (r: T) => {
+    const t = ` ${chuanHoaTuKhoa(ten(r))} `
+    return t === ` ${kw} ` ? 0 : t.startsWith(` ${kw}`) ? 1 : t.includes(` ${kw}`) ? 2 : 3
+  }
+  return ds.map((r) => ({ r, b: bac(r) })).sort((a, b) => a.b - b.b).map((x) => x.r)
+}
+
+/**
  * Lọc danh sách chọn ĐÃ NẠP Ở CLIENT theo chữ người dùng gõ — khớp không dấu ở cả hai đầu, theo `gt` (mã) LẪN `nhan`
  * (tên) LẪN `phu`. Dùng chung cho `OChonGoiY`, `BoLocGoiY` và `Combobox` của DS.
  *

@@ -24,11 +24,11 @@ export function TaoKhachButton({ kenh, nhanVien }: { kenh: Kenh[]; nhanVien: Nha
 
   return (
     <Dialog open={mo} onOpenChange={setMo}>
-      <DialogTrigger asChild><Button>＋ Tạo khách</Button></DialogTrigger>
+      <DialogTrigger asChild><Button>Tạo khách</Button></DialogTrigger>
       <DialogContent onPointerDownOutside={(e) => e.preventDefault()} aria-describedby={undefined} className="sm:max-w-2xl">
         <DialogHeader><DialogTitle>Tạo khách mới</DialogTitle></DialogHeader>
         <DialogBody>
-          <CustomerForm mode="create" kenh={kenh} nhanVien={nhanVien} onXong={() => { setMo(false); router.refresh() }} />
+          <CustomerForm kenh={kenh} nhanVien={nhanVien} onXong={() => { setMo(false); router.refresh() }} />
         </DialogBody>
       </DialogContent>
     </Dialog>

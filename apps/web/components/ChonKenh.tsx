@@ -1,7 +1,10 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import type { Kenh } from '@/app/actions'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { FormGrid } from '@/components/ui/form-layout'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 /**
  * Chọn kênh/đối tác bằng HAI ô phụ thuộc nhau, thay cho một danh sách phẳng 26 mục.
@@ -40,32 +43,25 @@ export function ChonKenh({
     onChange(dau ? String(dau.id) : '')
   }
 
-  const oChu = 'mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900'
-
+  const id = useId()
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="block">
-        <span className="text-sm text-slate-700">Kênh — cấp 1</span>
-        <select value={dangChon?.channel_l1 ?? ''} onChange={(e) => datCapMot(e.target.value)} className={oChu}>
-          <option value="">— Không qua kênh nào —</option>
-          {capMot.map((l1) => <option key={l1} value={l1}>{l1}</option>)}
-        </select>
-      </label>
-
-      <label className="block">
-        <span className="text-sm text-slate-700">Kênh — cấp 2</span>
-        <select value={value} onChange={(e) => onChange(e.target.value)} disabled={!dangChon} className={oChu}>
-          {!dangChon && <option value="">— Chọn cấp 1 trước —</option>}
+    <FormGrid>
+      <Field>
+        <FieldLabel htmlFor={`${id}-1`}>Kênh — cấp 1</FieldLabel>
+        <NativeSelect id={`${id}-1`} value={dangChon?.channel_l1 ?? ''} onChange={(e) => datCapMot(e.target.value)}>
+          <NativeSelectOption value="">— Không qua kênh nào —</NativeSelectOption>
+          {capMot.map((l1) => <NativeSelectOption key={l1} value={l1}>{l1}</NativeSelectOption>)}
+        </NativeSelect>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${id}-2`}>Kênh — cấp 2</FieldLabel>
+        <NativeSelect id={`${id}-2`} value={value} onChange={(e) => onChange(e.target.value)} disabled={!dangChon}>
+          {!dangChon && <NativeSelectOption value="">— Chọn cấp 1 trước —</NativeSelectOption>}
           {capHai.map((k) => (
-            <option key={k.id} value={k.id}>{k.channel_l2 || '(không chia cấp 2)'}</option>
+            <NativeSelectOption key={k.id} value={k.id}>{k.channel_l2 || '(không chia cấp 2)'}</NativeSelectOption>
           ))}
-        </select>
-        {dangChon && (
-          <span className="mt-1 block text-xs text-slate-400">
-            Đang chọn: {[dangChon.channel_l1, dangChon.channel_l2].filter(Boolean).join(' · ')}
-          </span>
-        )}
-      </label>
-    </div>
+        </NativeSelect>
+      </Field>
+    </FormGrid>
   )
 }

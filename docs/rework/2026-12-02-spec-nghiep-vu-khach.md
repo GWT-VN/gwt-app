@@ -67,7 +67,8 @@ Khách  (hồ sơ CSKH · mã KH-YYMM-NNNN · nối khách Sales qua customer_co
 ├─ 3. Đơn hàng / doanh số (khu Sales — hồ sơ khách Sales riêng, nối qua mã Sales)
 │   trạng thái hàng: Mới → … → Đã lắp → Hoàn thành / Hoàn hàng / Huỷ (chọn tay)
 │   trạng thái tiền: Chờ cọc → Đã cọc → … → Đã thu đủ (chọn tay)
-│   ⇢ Bảo hành: đơn loại Máy (chép từ Sheet) vào hàng chờ kích hoạt       ✅ · đơn tạo trên app ❌
+│   ⇢ Bảo hành: đơn loại Máy (Sheet + tạo trên app) vào hàng chờ kích hoạt  ✅ (23/12)
+│   ⇢ Giao máy xong: khách có SĐT tự có / tự nối hồ sơ CSKH (thiếu SĐT → nút) ✅ (23/12, `cs_quet_sales_sang_cskh`)
 │   ⇢ Kho: phiếu xuất kho                                                  ❌
 │   ⇢ Kỹ thuật: lịch lắp / chuyến KTV                                      ❌
 │   ⇢ Bảo trì: gói bảo trì từ dòng dịch vụ bảo trì                         ❌

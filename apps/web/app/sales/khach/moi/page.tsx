@@ -18,12 +18,12 @@ export default async function TaoKhachPage() {
 
   return (
     <SalesScreen className="max-w-[1100px] space-y-5">
-      <div className="text-sm"><Link href="/sales/khach" className="text-(--color-text-info) hover:underline">← Khách hàng</Link></div>
+      <div className="text-sm"><Link href="/sales/khach" className="hover:underline">← Khách hàng</Link></div>
       <div>
         <PageHeader tieuDe="Thêm khách mới" />
         <p className="text-sm text-muted-foreground">App cấp mã <span className="font-mono">KA…</span> tự động khi lưu. Khách cũ <span className="font-mono">KH…</span> vẫn sửa ở Google Sheet.</p>
       </div>
-      <div className="max-w-2xl"><CustomerForm mode="create" kenh={kenh} nhanVien={nhanVien} /></div>
+      <div className="max-w-2xl"><CustomerForm kenh={kenh} nhanVien={nhanVien} /></div>
     </SalesScreen>
   )
 }

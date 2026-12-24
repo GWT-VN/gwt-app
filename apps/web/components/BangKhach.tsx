@@ -48,6 +48,8 @@ const NHAN_THEM: Record<string, string> = {
 type Khach = {
   id: string; full_name: string; primary_phone: string | null; address: string | null
   province: string | null; source: string | null; notes: string | null; machines: number
+  /** Đơn có máy đã giao — chưa có máy trong hệ thống thì Trạng thái = "Chờ kích hoạt". */
+  da_nhan_may?: boolean
   ma_kh: string | null; customer_code: string | null
   channel_id?: number | null; channel_tu_dong?: boolean | null
   /** Cột ảo "Trạng thái" = loại khách + lượt bán, suy y trang chi tiết (`OLoaiKhach`); không đọc giá trị riêng. */
@@ -263,7 +265,7 @@ export function BangKhach({
       return (
         <NutMoTen ten={khach.full_name} className="block text-left" onClick={() => xn.mo(khach.id)} />
       )
-    if (id === 'trang_thai') return <OLoaiKhach khachId={khach.id} soMay={khach.machines} demo={khach.id.startsWith('DEMO-')} />
+    if (id === 'trang_thai') return <OLoaiKhach khachId={khach.id} soMay={khach.machines} daNhanMay={khach.da_nhan_may} demo={khach.id.startsWith('DEMO-')} />
     if (id === 'kenh') {
       const k = khach.channel_id == null ? null : theoKenh.get(khach.channel_id)
       return k ? tenKenh(k) : <span className="text-muted-foreground">Chưa có</span>

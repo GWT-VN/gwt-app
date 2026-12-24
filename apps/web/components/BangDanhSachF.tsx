@@ -171,7 +171,7 @@ export function BangDanhSachF<T>({
   const rongDu = rongKhung === null || rongKhung >= RONG_BANG_TOI_THIEU
   const dsCot = cotDs ?? cotDsTuBang<T>(cotBang.hien, (r, id) => theoId.get(id)!.o(r, cotBang.kieuNgay(id)))
   const hep = (!!cotDs && !rongDu) || (coDs && !boCuc.laBang)
-  const dangLoc = !!q || dk.length > 0
+  const dangLoc = !!q || dk.length > 0 || co.some((c) => params.get(c.id) === '1')
   const rongHien = dangLoc ? (rongLoc ?? { tieuDe: `Không tìm thấy ${nhan} nào`, moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }) : rong
 
   // Chuột phải dòng (TableRow menu / ListView menuDong): mục đọc của vỏ + thao tác ghi của màn (`menuThem`). Dòng không có gì → null.

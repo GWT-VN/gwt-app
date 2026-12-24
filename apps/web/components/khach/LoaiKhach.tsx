@@ -38,6 +38,26 @@ export function NhanCskh({ className }: { className?: string }) {
   )
 }
 
+/** Đã nhận máy nhưng chưa máy nào kích hoạt bảo hành (chưa có serial) — kích hoạt xong tự về "CSKH" (CEO 23/12). */
+export function NhanChoKichHoat({ className }: { className?: string }) {
+  return (
+    <Badge variant="soft" color="warning" className={className} aria-label="Loại khách: đã nhận máy, chờ kích hoạt bảo hành">
+      <BadgeDot />
+      Chờ kích hoạt
+    </Badge>
+  )
+}
+
+/** Khách mới có bên Sales (chưa nối hồ sơ CSKH) — trang khách + cột Trạng thái của danh sách khách Sales. */
+export function NhanChuaCskh({ className }: { className?: string }) {
+  return (
+    <Badge variant="soft" color="gray" className={className}>
+      <BadgeDot />
+      Chưa có hồ sơ CSKH
+    </Badge>
+  )
+}
+
 /**
  * Chip lượt bán đang mở: khách chưa mua lần nào → "Sales: <trạng thái>"; đã mua → "Bán lần n: <trạng thái>". Tím (Sales).
  * Menu: đổi trạng thái · chốt "Đã mua" · "Không mua". Không có lượt mở + `choBanThem` → chip "＋ Bán thêm" mở lượt mới.
@@ -110,7 +130,7 @@ function docLuu(id: string): LuuLuot {
   }
 }
 
-export function useLuotBan(khachId: string, soMay: number, demo: boolean) {
+export function useLuotBan(khachId: string, soMay: number, demo: boolean, daNhanMay = false) {
   const [soDonThem, setSoDonThem] = useState(0)
   const [luot, setLuot] = useState<LuotBan | null | undefined>(undefined)
   // Đọc sau khi gắn (SSR không có localStorage); ghi mỗi lần đổi.
@@ -125,7 +145,7 @@ export function useLuotBan(khachId: string, soMay: number, demo: boolean) {
     } catch {}
   }
   const soDon = demo ? 1 + soDonThem : null
-  const daMua = soMay > 0 || (soDon ?? 0) > 0
+  const daMua = soMay > 0 || daNhanMay || (soDon ?? 0) > 0
   const luotHien: LuotBan | null = luot !== undefined ? luot : demo && daMua ? { lan: 2, tt: 'bao-gia' } : daMua ? null : { lan: 1, tt: '' }
   const chip = (chipClass?: string) => (
     <ChipLuotBan
@@ -145,26 +165,26 @@ export function useLuotBan(khachId: string, soMay: number, demo: boolean) {
         setLuot(null)
       }}
       onMo={() => {
-        const moi = { lan: (soDon ?? soMay) + 1, tt: 'moi' }
+        const moi = { lan: (soDon ?? Math.max(soMay, daNhanMay ? 1 : 0)) + 1, tt: 'moi' }
         setLuot(moi)
         ghi({ luot: moi })
       }}
     />
   )
-  return { daMua, soDon, luot: luotHien, chip }
+  return { daMua, choKichHoat: daNhanMay && soMay === 0, soDon, luot: luotHien, chip }
 }
 
 /**
  * Ô Trạng thái của bảng khách: lượt bán đang mở, không có thì CSKH — cùng luật hàng chip đầu trang chi tiết. Bảng chỉ hiện TRẠNG THÁI:
  * không có lượt mở thì bỏ chip hành động "＋ Bán thêm" (nghìn dòng cùng một nút là nhiễu; mở lượt ở trang khách).
  */
-export function OLoaiKhach({ khachId, soMay, demo }: { khachId: string; soMay: number; demo: boolean }) {
-  const { daMua, luot, chip } = useLuotBan(khachId, soMay, demo)
+export function OLoaiKhach({ khachId, soMay, demo, daNhanMay }: { khachId: string; soMay: number; demo: boolean; daNhanMay?: boolean }) {
+  const { daMua, choKichHoat, luot, chip } = useLuotBan(khachId, soMay, demo, daNhanMay)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {/* Một chip: đang có lượt bán → chỉ chip lượt ("Bán lần 2: …" đã nói là khách cũ — CEO 02/12 không cần thêm CSKH);
-          không có lượt → CSKH. */}
-      {luot ? chip() : daMua && <NhanCskh />}
+          không có lượt → Chờ kích hoạt / CSKH. */}
+      {luot ? chip() : choKichHoat ? <NhanChoKichHoat /> : daMua && <NhanCskh />}
     </span>
   )
 }

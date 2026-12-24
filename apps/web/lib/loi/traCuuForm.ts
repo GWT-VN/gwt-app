@@ -57,3 +57,13 @@ export function dongLechKhach(
   }
   return ra
 }
+
+/** Tên máy cho chỗ hẹp: bỏ phần loại + hãng ("Máy lọc nước GE CTS20" → "CTS20"). Không có "GE" thì giữ nguyên. */
+export const tenMayNgan = (ten: string) => ten.replace(/^.*?\bGE\s+/, '')
+
+/** Nhãn bảo hành ngắn của một máy (trang khách, ô chọn máy). */
+export const BH = {
+  chua: { nhan: 'Chưa kích hoạt', color: 'secondary' },
+  het: { nhan: 'Hết BH', color: 'danger' },
+  con: { nhan: 'Còn BH', color: 'success' },
+} as const

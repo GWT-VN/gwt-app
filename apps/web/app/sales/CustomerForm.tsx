@@ -3,12 +3,14 @@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FieldLabel } from '@/components/ui/field'
 import { FormFooter, FormLayout, FormGrid } from '@/components/ui/form-layout'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
 import Link from 'next/link'
+import { CaretDown } from '@phosphor-icons/react/ssr'
 import { useState, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChonTinh } from '@/components/ChonTinh'
@@ -16,72 +18,58 @@ import { ChonKenh } from '@/components/ChonKenh'
 import { nhanKetQuaTra, type KetQuaTraKhach } from '@/lib/tra-khach-chung'
 import type { Kenh } from '@/app/actions'
 import { Combobox } from '@/components/ui/combobox'
-import { taoKhach, suaKhach, traSdtSales, type NhanVienChon } from './actions'
+import { taoKhach, traSdtSales, type NhanVienChon } from './actions'
 import type { CustomerInput } from './_types'
 
 
 /**
- * MỘT form cho CẢ tạo lẫn sửa, và cho cả trang riêng lẫn hộp thoại.
+ * Form TẠO khách Sales (hộp thoại + trang /sales/khach/moi) — cùng bố cục với form tạo khách CSKH (`TaoKhachForm`): SĐT →
+ * Tên → Địa chỉ + Tỉnh → "Thông tin nâng cao" (CEO 23/12 "cùng format KH"). SỬA khách: `FormSuaKhachSales`.
  *
- * CEO bắt được bên CSKH chuyện màn tạo và màn sửa lệch bộ ô — gốc rễ là mỗi màn một form.
- * Ở đây cố ý chỉ có MỘT: thêm ô là hai màn cùng có, không thể lệch.
- *
- * Thứ tự ô cũng có chủ đích: **SĐT lên đầu tiên**, tra ngay khi rời ô. Gõ tên/địa chỉ xong
+ * Thứ tự ô có chủ đích: **SĐT lên đầu tiên**, tra ngay khi rời ô. Gõ tên/địa chỉ xong
  * mới biết khách đã có thì công gõ đổ đi — nên hỏi cái nhận diện được người trước.
  *
  * `onXong` có = đang trong hộp thoại (đóng lại, tải lại danh sách);
  * không có = đang ở trang riêng (nhảy vào hồ sơ khách vừa tạo).
  */
 export function CustomerForm({
-  mode = 'create',
-  customerCode,
-  initial,
   kenh,
   nhanVien,
-  khoaSheet = false,
   onXong,
 }: {
-  mode?: 'create' | 'edit'
-  customerCode?: string
-  initial?: CustomerInput
   kenh: Kenh[]
   nhanVien: NhanVienChon[]
-  /** Khách từ Google Sheet: mấy ô Sheet dựng lại từ đơn thì khoá, sửa cũng bị đè. */
-  khoaSheet?: boolean
   onXong?: () => void
 }) {
   const router = useRouter()
   const fieldId = useId()
-  const isEdit = mode === 'edit'
 
-  const [name, setName] = useState(initial?.name ?? '')
-  const [phone, setPhone] = useState(initial?.phone ?? '')
-  const [address, setAddress] = useState(initial?.address ?? '')
-  const [province, setProvince] = useState(initial?.province ?? '')
-  const [kenhId, setKenhId] = useState(initial?.channel_id ? String(initial.channel_id) : '')
-  const [company, setCompany] = useState(initial?.company_invoice ?? '')
-  const [taxCode, setTaxCode] = useState(initial?.tax_code ?? '')
-  const [note, setNote] = useState(initial?.note ?? '')
-  const [email, setEmail] = useState(initial?.email ?? '')
-  const [ngaySinh, setNgaySinh] = useState(initial?.ngay_sinh ?? '')
-  const [diaChiCty, setDiaChiCty] = useState(initial?.dia_chi_cty ?? '')
-  const [sdtCty, setSdtCty] = useState(initial?.sdt_cty ?? '')
-  const [emailCty, setEmailCty] = useState(initial?.email_cty ?? '')
-  const [salesOwner, setSalesOwner] = useState(initial?.sales_owner ?? '')
-  const [daiDien, setDaiDien] = useState(initial?.nguoi_dai_dien ?? '')
-  const [chucVu, setChucVu] = useState(initial?.chuc_vu_dai_dien ?? '')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [address, setAddress] = useState('')
+  const [province, setProvince] = useState('')
+  const [kenhId, setKenhId] = useState('')
+  const [company, setCompany] = useState('')
+  const [taxCode, setTaxCode] = useState('')
+  const [note, setNote] = useState('')
+  const [email, setEmail] = useState('')
+  const [ngaySinh, setNgaySinh] = useState('')
+  const [diaChiCty, setDiaChiCty] = useState('')
+  const [sdtCty, setSdtCty] = useState('')
+  const [emailCty, setEmailCty] = useState('')
+  const [salesOwner, setSalesOwner] = useState('')
+  const [daiDien, setDaiDien] = useState('')
+  const [chucVu, setChucVu] = useState('')
 
   const [khop, setKhop] = useState<KetQuaTraKhach | null>(null)
   const [dangTra, setDangTra] = useState(false)
-  // Chi tiết bung TẠI CHỖ. Mở sẵn khi sửa: người vào màn sửa là để xem/đổi thứ đã có.
-  const [chiTiet, setChiTiet] = useState(isEdit)
+  const [nangCao, setNangCao] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   /** Tra khi rời ô SĐT — cả hai bảng, khớp bên nào cũng là khách CŨ. */
   async function traSdt() {
     setKhop(null)
-    if (isEdit) return
     if (phone.replace(/\D/g, '').length < 9) return
     setDangTra(true)
     try {
@@ -124,7 +112,7 @@ export function CustomerForm({
       chuc_vu_dai_dien: chucVu.trim() || null,
       sales_owner: salesOwner.trim() || null,
     }
-    const res = isEdit && customerCode ? await suaKhach(customerCode, input) : await taoKhach(input)
+    const res = await taoKhach(input)
     if (!res.ok) {
       setError(res.error)
       setSubmitting(false)
@@ -141,27 +129,18 @@ export function CustomerForm({
 
   return (
     <FormLayout onSubmit={submit} noValidate={false}>
-      {khoaSheet && (
-        <div className="rounded-lg bg-(--color-background-warning-surface) px-3 py-2 text-xs text-(--color-text-warning)">
-          <b>Khách từ Google Sheet.</b> Tên · SĐT · địa chỉ · tỉnh · công ty xuất hoá đơn · MST ·
-          ghi chú do Sheet <b>dựng lại từ đơn</b> mỗi lần đồng bộ, nên app khoá lại — sửa ở đây
-          cũng bị đè. Muốn đổi thì sửa trong <b>dòng đơn</b> trên Sheet rồi dựng lại DM_KHACH.
-          Các ô còn lại bên dưới là <b>của app</b>, sửa được ngay và không bị đè.
-        </div>
-      )}
-
       <Card className="space-y-3">
         {/* SĐT ĐẦU TIÊN — nhận diện người trước khi bắt gõ gì khác. */}
         <div>
           <FieldLabel htmlFor={fieldId + '-phone'} className="mb-1">SĐT</FieldLabel>
           <Input id={fieldId + '-phone'}
             className="font-mono" value={phone}
-            inputMode="tel" placeholder="09xxxxxxxx" disabled={khoaSheet}
+            inputMode="tel" placeholder="09xxxxxxxx"
             onChange={(e) => { setPhone(e.target.value); setKhop(null) }}
             onBlur={traSdt}
           />
           {dangTra && <p className="mt-1 text-xs text-muted-foreground">Đang tra SĐT…</p>}
-          {!isEdit && !dangTra && !khop && (
+          {!dangTra && !khop && (
             <p className="mt-1 text-xs text-muted-foreground">Gõ SĐT trước — app tra xem đã có khách này chưa, khỏi tạo trùng.</p>
           )}
         </div>
@@ -187,41 +166,33 @@ export function CustomerForm({
           </div>
         )}
 
-        <FormGrid>
-          <div>
-            <FieldLabel htmlFor={fieldId + '-name'} className="mb-1">Tên khách</FieldLabel>
-            <Input id={fieldId + '-name'} value={name} disabled={khoaSheet} onChange={(e) => setName(e.target.value)} placeholder="Nguyễn Văn A" />
-          </div>
-          <div>
-            <FieldLabel className="mb-1">Tỉnh / TP</FieldLabel>
-            {khoaSheet
-              ? <Input value={province} disabled aria-label="Tỉnh / TP" />
-              : <ChonTinh value={province} onChange={setProvince} />}
-          </div>
-        </FormGrid>
-
         <div>
-          <FieldLabel htmlFor={fieldId + '-address'} className="mb-1">Địa chỉ</FieldLabel>
-          <Input id={fieldId + '-address'} value={address} disabled={khoaSheet} onChange={(e) => setAddress(e.target.value)} placeholder="Số nhà, đường, phường/xã" />
+          <FieldLabel htmlFor={fieldId + '-name'} className="mb-1">Tên khách</FieldLabel>
+          <Input id={fieldId + '-name'} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="grid gap-3 border-none border-current sm:grid-cols-3">
+          <div className="border-none border-current sm:col-span-2">
+            <FieldLabel htmlFor={fieldId + '-address'} className="mb-1">Địa chỉ</FieldLabel>
+            <Input id={fieldId + '-address'} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện" />
+          </div>
+          <div className="border-none border-current">
+            <FieldLabel className="mb-1">Tỉnh / TP</FieldLabel>
+            <ChonTinh value={province} onChange={setProvince} />
+          </div>
         </div>
       </Card>
 
       {/* BUNG TẠI CHỖ — không rời màn, không mất chữ đã gõ. */}
-      {!chiTiet ? (
-        <Button variant="outline" className="self-start" onClick={() => setChiTiet(true)}>
-          ＋ Thêm chi tiết
-        </Button>
-      ) : (
-        <Card className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Chi tiết</h3>
-            {!isEdit && (
-              <Button variant="ghost" size="sm" onClick={() => setChiTiet(false)}>Thu gọn</Button>
-            )}
-          </div>
-
+      <Card className="p-0">
+        <Collapsible open={nangCao} onOpenChange={setNangCao}>
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" className="h-auto w-full justify-between rounded-(--radius-xl) px-4 py-3">
+              Thông tin nâng cao
+              <CaretDown aria-hidden="true" className={nangCao ? 'rotate-180' : undefined} />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-3 border-t border-border p-4">
           <div>
-            <FieldLabel className="mb-1">Kênh</FieldLabel>
             <ChonKenh kenh={kenh} value={kenhId} onChange={setKenhId} />
             <p className="mt-1 text-xs text-muted-foreground">
               Khách lẻ hưởng khuyến mãi theo kênh này. Đại lý thì gán bậc ở <b>Đối tác đại lý</b>, không đặt ở đây.
@@ -256,11 +227,11 @@ export function CustomerForm({
             <FormGrid>
               <div>
                 <FieldLabel htmlFor={fieldId + '-company'} className="mb-1">Công ty xuất hoá đơn</FieldLabel>
-                <Input id={fieldId + '-company'} value={company} disabled={khoaSheet} onChange={(e) => setCompany(e.target.value)} />
+                <Input id={fieldId + '-company'} value={company} onChange={(e) => setCompany(e.target.value)} />
               </div>
               <div>
                 <FieldLabel htmlFor={fieldId + '-taxCode'} className="mb-1">Mã số thuế</FieldLabel>
-                <Input id={fieldId + '-taxCode'} className="font-mono" value={taxCode} disabled={khoaSheet} onChange={(e) => setTaxCode(e.target.value)} />
+                <Input id={fieldId + '-taxCode'} className="font-mono" value={taxCode} onChange={(e) => setTaxCode(e.target.value)} />
               </div>
               <div data-span="full">
                 <FieldLabel htmlFor={fieldId + '-diaChiCty'} className="mb-1">Địa chỉ công ty</FieldLabel>
@@ -287,17 +258,18 @@ export function CustomerForm({
 
           <div>
             <FieldLabel htmlFor={fieldId + '-note'} className="mb-1">Ghi chú</FieldLabel>
-            <Textarea id={fieldId + '-note'} className="min-h-[72px]" value={note} disabled={khoaSheet}
+            <Textarea id={fieldId + '-note'} className="min-h-[72px]" value={note}
               onChange={(e) => setNote(e.target.value)} placeholder="Lưu ý khi chăm sóc khách này…" />
           </div>
-        </Card>
-      )}
+          </CollapsibleContent>
+        </Collapsible>
+      </Card>
 
       {/* Lỗi NGAY TRÊN nút gửi (như OrderForm) — để ở đầu form là người bấm "Tạo khách" ở cuối trang không thấy. */}
       {error && <Alert color="danger"><AlertDescription>{error}</AlertDescription></Alert>}
       <FormFooter>
         <Button type="submit" loading={submitting} disabled={submitting}>
-          {submitting ? 'Đang lưu…' : isEdit ? 'Lưu thay đổi' : 'Tạo khách'}
+          {submitting ? 'Đang lưu…' : 'Tạo khách'}
         </Button>
         {onXong && (
           <Button variant="outline" disabled={submitting} onClick={onXong}>Huỷ</Button>

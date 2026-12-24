@@ -29,11 +29,12 @@ export const TRUONG_KHACH_SALES: Truong[] = [
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon' },
   { id: 'kenh', ten: 'Kênh', kieu: 'chon' },
 ]
-export const KHOA_LOC_KHACH_SALES = ['q', 'trung_sdt', ...TRUONG_KHACH_SALES.map((x) => x.id), 'cot', 'chieu']
-/** "Trùng SĐT" = cảnh báo nhiều hồ sơ cùng số (CEO 22/08: đếm và nói ra) thành bộ lọc chọn sẵn, xếp theo SĐT cho cặp trùng đứng cạnh. */
+export const KHOA_LOC_KHACH_SALES = ['q', 'can_don', 'trung_sdt', ...TRUONG_KHACH_SALES.map((x) => x.id), 'cot', 'chieu']
+/** Cùng tên tab với bảng khách CSKH (CEO 23/12 "cùng format KH"). "Nghi trùng" = cảnh báo nhiều hồ sơ cùng số (CEO 22/08: đếm và nói ra) thành bộ lọc chọn sẵn, xếp theo SĐT cho cặp trùng đứng cạnh. */
 export const TAB_KHACH_SALES = [
   { v: 'tat-ca', ten: 'Tất cả', loc: '' },
-  { v: 'trung-sdt', ten: 'Trùng SĐT', loc: 'trung_sdt=1&cot=phone&chieu=asc', nguy: true },
+  { v: 'can-don', ten: 'Cần dọn', loc: 'can_don=1' },
+  { v: 'trung-sdt', ten: 'Nghi trùng', loc: 'trung_sdt=1&cot=phone&chieu=asc' },
 ]
 
 /** Bảng giá niêm yết: tìm + lọc Thuế (`thue`). */

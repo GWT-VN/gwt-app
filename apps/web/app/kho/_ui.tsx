@@ -136,7 +136,7 @@ export function LinkMa({ ma, kho = 'NX' }: { ma: string | null; kho?: string }) 
 
 export function LinkTin({ id }: { id: string | null }) {
   const u = linkTinDiscord(id)
-  return u ? <a href={u} target="_blank" rel="noreferrer" className="text-xs text-(--color-text-info) underline">tin ↗</a> : null
+  return u ? <a href={u} target="_blank" rel="noreferrer" className="text-xs underline">tin ↗</a> : null
 }
 
 /** "sửa tay · <người> · <ngày>" — dòng đã sửa tay (app / Sheet), bot không ghi đè. */

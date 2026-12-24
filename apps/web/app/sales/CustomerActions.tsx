@@ -3,7 +3,6 @@
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { xoaKhach } from './actions'
@@ -26,11 +25,8 @@ export function CustomerActions({ customerCode }: { customerCode: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" asChild>
-        <Link href={`/sales/khach/${encodeURIComponent(customerCode)}/sua`}>Sửa</Link>
-      </Button>
       <Button variant="destructive" size="sm" onClick={() => { setErr(null); setMo(true) }}>
-        Xoá
+        Xoá khách
       </Button>
       <ConfirmDialog
         open={mo}

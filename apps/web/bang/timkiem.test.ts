@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { antoanChoOr, boDau, chuanHoaTuKhoa, locMucChon, mauDauTu, sapXepHopLe, soSanh } from './timkiem'
+import { antoanChoOr, boDau, chuanHoaTuKhoa, locMucChon, mauDauTu, sapXepHopLe, soSanh, xepTheoTen } from './timkiem'
 
 describe('soSanh', () => {
   it('trống luôn xuống cuối dù tăng hay giảm; chuỗi theo tiếng Việt; số theo trị', () => {
@@ -189,4 +189,9 @@ describe('locMucChon', () => {
   it('không khớp gì → rỗng, tong 0', () => {
     expect(locMucChon(TINH, 'zzz', 30)).toEqual({ ds: [], tong: 0 })
   })
+})
+
+it('xepTheoTen: đúng tên lên đầu, "ha anh" không để "Anh Hà" đứng trước "Hà Anh"', () => {
+  const ds = ['Anh Hà', 'Anh Hải', 'Chị Hà Anh', 'Hà Anh', 'Hà Anh Tuấn', 'Hà Ánh']
+  expect(xepTheoTen(ds, 'ha anh', (x) => x)).toEqual(['Hà Anh', 'Hà Ánh', 'Hà Anh Tuấn', 'Chị Hà Anh', 'Anh Hà', 'Anh Hải'])
 })

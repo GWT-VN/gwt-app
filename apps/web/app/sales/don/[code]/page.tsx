@@ -201,7 +201,7 @@ export default async function ChiTietDonPage({
                   label="Khách"
                   value={
                     don.customer_code ? (
-                      <Link href={`/sales/khach/${encodeURIComponent(don.customer_code)}`} className="text-(--color-text-info) hover:underline">
+                      <Link href={`/sales/khach/${encodeURIComponent(don.customer_code)}`} className="hover:underline">
                         {don.customer_name || don.customer_code}
                       </Link>
                     ) : (
@@ -261,7 +261,7 @@ function hienGiaTri(khoa: string, v: unknown) {
   // Link tracking bấm được — dán vào rồi mà phải copy tay thì thà không lưu.
   if (khoa === 'tracking_url' && /^https?:\/\//.test(chu)) {
     return (
-      <a href={chu} target="_blank" rel="noopener noreferrer" className="break-all text-(--color-text-info) hover:underline">
+      <a href={chu} target="_blank" rel="noopener noreferrer" className="break-all hover:underline">
         {chu}
       </a>
     )

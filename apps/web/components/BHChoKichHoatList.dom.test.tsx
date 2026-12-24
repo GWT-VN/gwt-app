@@ -9,7 +9,8 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { DsRoot } from '@/components/ui/ds-root'
 import { BHChoKichHoatList, BangBHChoSerial } from './BHChoKichHoatList'
 
-const { push, replace, kichHoatNhanh, loi } = vi.hoisted(() => ({
+const { push, replace, kichHoatNhanh, taoHoSoTuSales, loi } = vi.hoisted(() => ({
+  taoHoSoTuSales: vi.fn(async () => ({ ok: true as const, id: 'c9', noi: false })),
   push: vi.fn(), replace: vi.fn(), loi: vi.fn(),
   kichHoatNhanh: vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true as const })),
 }))
@@ -23,13 +24,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('q=an'),
 }))
 vi.mock('@/app/actions', () => ({
-  luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(), kichHoatNhanh,
+  luuTabView: vi.fn(), capNhatTabView: vi.fn(), doiTenTabView: vi.fn(), xoaTabView: vi.fn(), kichHoatNhanh, taoHoSoTuSales,
   searchSerials: vi.fn(async () => []), createSerialPending: vi.fn(),
 }))
 
 const dong = (p: Partial<BHChoKichHoat>): BHChoKichHoat => ({
   nguon: 'da_lap_chua_kich_hoat', serial: 'SN9', ma_noi_bo: 'M01', ten_noi_bo: 'Máy RO', customer_id: 'c1', ten_khach: 'Khách A',
-  sdt_khach: null, dia_chi: 'HN', ngay_lap: '2026-11-01', ngay_dat_hang: null, ma_don: null, so_luong: 1, ...p,
+  sdt_khach: null, dia_chi: 'HN', ngay_lap: '2026-11-01', ngay_dat_hang: null, ma_don: null, so_luong: 1, ma_sales: null, ...p,
 })
 const chung = { tabRieng: [], quyenTabChung: false, sapXep: { cot: 'ngay', tang: false, macDinh: true }, tuyChonLoc: {} }
 const bao = (ui: ReactNode) => (
@@ -40,7 +41,7 @@ test('BH chờ kích hoạt theo khuôn F: tìm ở đầu, tab nguồn (không 
   const user = userEvent.setup()
   render(bao(
     <BHChoKichHoatList
-      items={[dong({}), dong({ customer_id: null, serial: null, ma_don: 'DH1', ten_khach: 'Khách B', nguon: 'don_sales_chua_gan_may' })]}
+      items={[dong({}), dong({ customer_id: null, serial: null, ma_don: 'DH1', ten_khach: 'Khách B', nguon: 'don_sales_chua_gan_may', ma_sales: 'KH00045' })]}
       {...chung}
     />,
   ))
@@ -53,8 +54,9 @@ test('BH chờ kích hoạt theo khuôn F: tìm ở đầu, tab nguồn (không 
   expect(within(toolbar).getByRole('radiogroup', { name: 'Dạng xem' })).toBeTruthy()
   expect(screen.getByRole('tab', { name: /Đơn bán/ }).textContent).not.toMatch(/\d/)
   expect(screen.getByText('1–2 trên 2 dòng')).toBeTruthy()
-  // Dòng chưa có hồ sơ CSKH → đẩy sang /dang-ky-bh (không kích hoạt tại chỗ).
-  expect(screen.getByRole('link', { name: 'Chọn khách…' }).getAttribute('href')).toBe('/dang-ky-bh')
+  // Dòng đơn bán chưa có hồ sơ CSKH → tạo ngay từ khách Sales, không phải gõ lại (CEO 23/12).
+  await user.click(screen.getByRole('button', { name: 'Tạo hồ sơ CSKH' }))
+  expect(taoHoSoTuSales).toHaveBeenCalledWith('KH00045')
   await user.click(screen.getByRole('button', { name: 'Kích hoạt BH' }))
   expect(kichHoatNhanh).toHaveBeenCalledWith({ serial: 'SN9', customer_id: 'c1', install_date: '2026-11-01', install_address: 'HN' })
   // Lỗi kích hoạt → thông báo lỗi (không còn dòng phụ dưới dòng).

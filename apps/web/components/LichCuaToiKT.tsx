@@ -175,8 +175,8 @@ function TripCard({ r, busy, hoanThanh, moLai }: {
                 {v.loai_viec === 'bao_tri' && v.mmloai && <Badge variant="outline">{v.mmloai === 'POU' ? 'Máy uống (POU)' : 'Lọc tổng (POE)'}</Badge>}
                 {v.mo_ta && <span className="text-foreground">{v.mo_ta}</span>}
                 {v.so_tien ? <span className="text-(--color-text-warning) font-medium">{v.so_tien.toLocaleString('vi-VN')}đ</span> : null}
-                {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">máy {v.ref}</Link>}
-                {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="text-(--color-text-info) underline underline-offset-2">ticket {v.ref}</Link>}
+                {v.loai_viec === 'thay_loi' && v.ref && <Link href={`/may/${encodeURIComponent(v.ref)}`} prefetch={false} className="underline underline-offset-2">máy {v.ref}</Link>}
+                {v.loai_viec === 'ticket' && v.ref && <Link href={`/ticket/${encodeURIComponent(v.ref)}`} prefetch={false} className="underline underline-offset-2">ticket {v.ref}</Link>}
               </div>
               {v.loai_viec === 'bao_tri' && v.ref && (
                 <div className="mt-1.5">

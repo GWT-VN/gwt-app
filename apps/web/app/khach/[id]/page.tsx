@@ -93,7 +93,7 @@ async function TrangKhachCu({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-3 mb-3">
         <p className="text-sm text-muted-foreground">{btDaXong}/{baoTri.length} lượt đã làm</p>
         {quyen.taoPlan && (
-          <Link href={`/bao-tri/len-lich?kh=${customer.id}`} prefetch={false} className="text-xs text-(--color-text-info) underline whitespace-nowrap">
+          <Link href={`/bao-tri/len-lich?kh=${customer.id}`} prefetch={false} className="text-xs underline whitespace-nowrap">
             ＋ Tạo lịch bảo trì
           </Link>
         )}

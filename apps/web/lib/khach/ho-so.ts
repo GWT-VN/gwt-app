@@ -2,6 +2,7 @@
 // thứ"): trang khách `/khach/[id]` và các tab của chi tiết ticket (Xem nhanh /ticket, panel ticket ở trang khách) cùng đọc
 // từ ĐÂY — một chỗ đọc, một cách ghép, không hai bản lệch nhau. Chỉ chạy ở server (gọi thẳng các hàm đọc DB).
 import 'server-only'
+import { maDaNhanMay } from './da-nhan-may'
 import { baoTriCuaKhach, diaChiCuaKhach, getCustomer, machinesOfCustomer, ticketsOfCustomer, type Ticket } from '@/app/actions'
 import { thongTinKhacCuaKhach } from '@/app/khach/[id]/thong-tin-khac-actions'
 import { dongMayTheoTickets } from '@/app/ticket/loi-actions'
@@ -246,13 +247,14 @@ export async function hoSoThat(id: string): Promise<
 > {
   const { customer, contacts } = await getCustomer(id)
   if (!customer) return null
-  const [tickets, machines, baoTri, diaChi, thongTinKhac] = await Promise.all([
+  const [tickets, machines, baoTri, diaChi, thongTinKhac, daNhanMay] = await Promise.all([
     ticketsOfCustomer(id),
     machinesOfCustomer(id),
     baoTriCuaKhach(id),
     diaChiCuaKhach(id),
     // DB chưa có bảng (migration chưa áp) → nhóm Thông tin khác trống, không hỏng cả hồ sơ (bài học migration 52).
     thongTinKhacCuaKhach(id).catch(() => []),
+    maDaNhanMay([customer.customer_code]),
   ])
   // ponytail: tra tối đa GIOI_HAN.soMaTicket (200) ticket mới nhất — khách vượt mức thì Máy & lỗi đếm thiếu ticket cũ.
   // Dòng máy cần cs.ticket.xem — vai chỉ có cs.khach.xem thì Máy & lỗi rỗng, không hỏng cả hồ sơ.
@@ -280,6 +282,7 @@ export async function hoSoThat(id: string): Promise<
       nguon: customer.source,
       maKh: customer.ma_kh ?? null,
       maSales: customer.customer_code ?? null,
+      daNhanMay: daNhanMay.size > 0,
       // ST chưa có "phụ trách" ở mức khách → để trống (đợt sau nối nguồn).
       phuTrach: null,
       cty: {

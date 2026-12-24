@@ -7,10 +7,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { docHoSoDayDu, docHoSoKhach } from '@/app/khach/ho-so-actions'
 import type { HoSoDayDu } from '@/app/khach/[id]/ho-so-day-du'
+import { docHoSoSales } from '@/app/sales/khach/ho-so-actions'
+import type { HoSoKhachSales } from '@/app/sales/khach/ho-so-sales'
 import type { HoSoNguon } from './ho-so-nguon'
 
 const dem = new Map<string, Promise<HoSoNguon | null>>()
 const demDu = new Map<string, Promise<HoSoDayDu | null>>()
+const demSales = new Map<string, Promise<HoSoKhachSales | null>>()
 export const quenHoSo = (id: string) => dem.delete(id)
 
 // Phiên bản bộ đệm: thao tác ghi (huỷ máy, thay lõi…) gọi `lamMoiHoSo` → mọi panel đang mở đọc lại.
@@ -19,6 +22,7 @@ const nghe = new Set<() => void>()
 export function lamMoiHoSo() {
   dem.clear()
   demDu.clear()
+  demSales.clear()
   phienBan++
   nghe.forEach((f) => f())
 }
@@ -55,3 +59,5 @@ function useDoc<T>(id: string | null, kho: Map<string, Promise<T | null>>, doc: 
 /** `undefined` = đang tải · `null` = không có / không đọc được (thiếu quyền). `id` null → null. */
 export const useHoSoKhach = (id: string | null) => useDoc(id, dem, docHoSoKhach)
 export const useHoSoDayDu = (id: string | null) => useDoc(id, demDu, docHoSoDayDu)
+/** Khách khu Sales, theo mã Sales. */
+export const useHoSoSales = (code: string | null) => useDoc(code, demSales, docHoSoSales)

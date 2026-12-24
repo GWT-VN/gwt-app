@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { listTabView } from '@/app/actions'
 import { KhungChon } from '@/bang'
@@ -10,7 +9,7 @@ import { CauHinhBangDs } from '@/components/ui/bang-ds'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import { TrangDuLieu } from '@/components/ui/data-view-toolbar'
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
-import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
+import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { danhSachKhach, kenhChonDuoc, kenhTrongDon, khachTrungSdt, nhanVienChonDuoc, tinhTrongKhach } from '../actions'
@@ -29,8 +28,8 @@ export default async function SalesKhachPage({ searchParams }: { searchParams: P
   const dk = docTatCa(sp, TRUONG_KHACH_SALES)
   const trang = Math.max(1, Number(sp.trang) || 1)
   const trungSdt = sp.trung_sdt === '1'
-  const [{ rows, tong, soTrang, sapXep }, tinhOpts, kenhOpts, kenhDim, trung, nhanVien, tabRieng, quyen] = await Promise.all([
-    danhSachKhach(sp.q ?? '', dk, { trang, cot: sp.cot, chieu: sp.chieu, trungSdt }),
+  const [{ rows, tong, soTrang, sapXep }, tinhOpts, kenhOpts, kenhDim, trung, nhanVien, tabRieng, quyen, vaoCs] = await Promise.all([
+    danhSachKhach(sp.q ?? '', dk, { trang, cot: sp.cot, chieu: sp.chieu, trungSdt, canDon: sp.can_don === '1' }),
     tinhTrongKhach(),
     kenhTrongDon(),
     kenhChonDuoc(),
@@ -38,6 +37,7 @@ export default async function SalesKhachPage({ searchParams }: { searchParams: P
     nhanVienChonDuoc(),
     listTabView('sales_khach_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+    coTheVaoCS(),
   ])
   const tuyChon: Record<string, string[]> = { tinh: tinhOpts, kenh: kenhOpts }
   const truong = TRUONG_KHACH_SALES.map((x) => ({ ...x, tuyChon: tuyChon[x.id].map((g) => ({ giaTri: g, nhan: g })) }))
@@ -59,34 +59,17 @@ export default async function SalesKhachPage({ searchParams }: { searchParams: P
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 truong={truong}
+                vaoCs={vaoCs}
                 taoKhach={<TaoKhachButton kenh={kenhDim} nhanVien={nhanVien} />}
                 ghiChu={
                   <>
-                    {/* Cảnh báo trùng — CEO chốt 22/08: đếm và nói ra, không chặn cứng ở DB. Nay là tab "Trùng SĐT". */}
+                    {/* Cảnh báo trùng — CEO chốt 22/08: đếm và nói ra, không chặn cứng ở DB. Các cặp đã xếp cạnh nhau trong bảng (sắp theo SĐT). */}
                     {trungSdt && trung.length > 0 && (
                       <Alert color="warning">
                         <AlertTitle>{trung.length} số điện thoại đang có nhiều hồ sơ khách</AlertTitle>
                         <AlertDescription>
-                          <ul className="space-y-1">
-                            {trung.map((t) => (
-                              <li key={t.sdt9}>
-                                <span className="font-mono">…{t.sdt9}</span> →{' '}
-                                {t.ma.map((m, i) => (
-                                  <span key={m}>
-                                    {i > 0 && ' · '}
-                                    <Link href={`/sales/khach/${encodeURIComponent(m)}`} prefetch={false} className="hover:underline">
-                                      <span className="font-mono">{m}</span>
-                                      {t.ten[i] && ` ${t.ten[i]}`}
-                                    </Link>
-                                  </span>
-                                ))}
-                              </li>
-                            ))}
-                          </ul>
-                          <p className="mt-2">
-                            Phần lớn do Google Sheet ăn mất số 0 đầu SĐT. Sửa trong <b>ô SĐT của dòng đơn</b> rồi chạy{' '}
-                            <b>Dựng lại DM_KHACH → Đồng bộ khách</b> — hai hồ sơ sẽ tự gộp làm một.
-                          </p>
+                          Phần lớn do Google Sheet bỏ mất số 0 đầu. Sửa ô SĐT ở dòng đơn trên Sheet rồi chạy Dựng lại DM_KHACH →
+                          Đồng bộ khách, hai hồ sơ sẽ tự gộp.
                         </AlertDescription>
                       </Alert>
                     )}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { CustomerInput } from "@/app/sales/_types";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Ticket } from "@/app/actions";
@@ -498,4 +499,34 @@ test("tab Insight khách demo: 9 ô P1 + Về khách, chỉ đánh dấu cái AI
   await userEvent.click(within(ds()).getByRole("button", { name: "Lưu" }));
   expect(await within(ds()).findByText("Mở chi nhánh 2 tháng 3.")).toBeTruthy();
   sp.v = "tab=ticket&ticket=T1";
+});
+
+test("khách chỉ có bên Sales: cùng trang khách, ô chỉ xem, sửa ở panel chung; máy & ticket nói rõ chưa có hồ sơ CSKH", () => {
+  sp.v = "tab=don";
+  render(
+    <DsRoot>
+      <HoSoKhach
+        demo={false}
+        khach={{ id: "KH00045", ten: "Khách Sales", sdt: "0900000001", tinh: null, diaChi: null, nguon: null, maKh: null, maSales: "KH00045", phuTrach: null }}
+        may={[]}
+        tickets={[]}
+        baoTri={[]}
+        donHang={{ kieu: "co", ds: [] }}
+        sales={{ coCskh: false, taoCskh: true, kenh: "KOL", sua: { initial: { name: "Khách Sales", phone: "0900000001" } as CustomerInput, kenh: [], nhanVien: [], khoaSheet: true } }}
+      />
+    </DsRoot>,
+  );
+  // ?tab=don (link cũ) → tab Đơn hàng.
+  expect(screen.getByRole("tab", { name: "Đơn hàng" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Tổng quan" }));
+  expect(screen.getByText("0900000001").closest("button")).toBeNull();
+  // Sửa ở CÙNG panel "Chỉnh sửa thông tin" với khách CSKH; ô Sheet giữ thì khoá, ô của app thì mở.
+  fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
+  expect((screen.getByLabelText("SĐT") as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByLabelText("Email") as HTMLInputElement).disabled).toBe(false);
+  expect(screen.queryByRole("button", { name: "Xoá khách" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Máy & ticket" }));
+  expect(screen.getByText("Khách này mới có bên Sales. Giao máy xong khách tự có hồ sơ CSKH.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Tạo hồ sơ CSKH" })).toBeTruthy();
 });

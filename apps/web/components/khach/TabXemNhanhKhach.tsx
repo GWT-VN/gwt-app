@@ -6,14 +6,15 @@
 import { useRouter } from 'next/navigation'
 import { ChartPieSlice, House, Package, Receipt } from '@phosphor-icons/react/ssr'
 import type { HoSoDayDu } from '@/app/khach/[id]/ho-so-day-du'
+import type { HoSoKhachSales } from '@/app/sales/khach/ho-so-sales'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TabXemNhanh } from '@/components/ui/xem-nhanh'
 import { ChanDungKhach } from './ChanDungKhach'
-import { duongHoSoKhach, MayVaTicket, TheThongTinKH, TongQuan } from './HoSoKhach'
+import { duongHoSoKhach, MayTicketSales, MayVaTicket, TheThongTinKH, TongQuan } from './HoSoKhach'
 import { NhatKyKhach } from './NhatKyKhach'
 import { TabDonHang } from './TabDonHang'
-import { useHoSoDayDu } from './use-ho-so'
+import { useHoSoDayDu, useHoSoSales } from './use-ho-so'
 
 /** Tab mở sẵn — như trang khách (không `?tab=` → Tổng quan). */
 export const TAB_KHACH_MAC_DINH = 'thong-tin'
@@ -29,12 +30,19 @@ function DangTai() {
   )
 }
 
-function TheoHoSo({ id, children }: { id: string; children: (hs: HoSoDayDu) => React.ReactNode }) {
-  const hs = useHoSoDayDu(id)
+function KhungHoSo<T>({ hs, children }: { hs: T | null | undefined; children: (hs: T) => React.ReactNode }) {
   if (hs === undefined) return <DangTai />
   if (!hs) return <EmptyState size="sm" tieuDe="Không đọc được hồ sơ" moTa="Mở toàn trang để xem chi tiết khách." />
   return <div className="flex min-w-0 flex-col gap-3 border-none border-current">{children(hs)}</div>
 }
+
+const TheoHoSo = ({ id, children }: { id: string; children: (hs: HoSoDayDu) => React.ReactNode }) => (
+  <KhungHoSo hs={useHoSoDayDu(id)}>{children}</KhungHoSo>
+)
+
+const TheoHoSoSales = ({ ma, children }: { ma: string; children: (hs: HoSoKhachSales) => React.ReactNode }) => (
+  <KhungHoSo hs={useHoSoSales(ma)}>{children}</KhungHoSo>
+)
 
 /** Bấm ticket → trang khách, tab "Máy & ticket", mở sẵn ticket đó (panel lồng panel thì chật). */
 function useMoTicket(id: string) {
@@ -139,6 +147,40 @@ export const tabXemNhanhKhach = (id: string): TabXemNhanh[] => [
   { gt: 'ticket', nhan: 'Máy & ticket', icon: <Package aria-hidden="true" />, noiDung: <TabMayTicket key={id} id={id} /> },
   { gt: 'don-hang', nhan: 'Đơn hàng', icon: <Receipt aria-hidden="true" />, noiDung: <TabDon key={id} id={id} /> },
   { gt: 'insight', nhan: 'Insight', icon: <ChartPieSlice aria-hidden="true" />, noiDung: <TabInsight key={id} id={id} /> },
+]
+
+const trangKhachSales = (ma: string) => `/sales/khach/${encodeURIComponent(ma)}`
+
+function DonSales({ ma, hs }: { ma: string; hs: HoSoKhachSales }) {
+  const router = useRouter()
+  return (
+    <TabDonHang don={hs.donHang} chiTiet={null} demo={false} moDon={(don) => router.push(`${trangKhachSales(ma)}?tab=don-hang&don=${encodeURIComponent(don)}`)} />
+  )
+}
+
+/** Tab của panel một khách Sales chưa xem được bên CSKH = đúng tab trang khách của họ (CEO 23/12 "cùng format KH"). */
+export const tabXemNhanhKhachSales = (ma: string): TabXemNhanh[] => [
+  {
+    gt: 'thong-tin', nhan: 'Tổng quan', icon: <House aria-hidden="true" />,
+    noiDung: (
+      <TheoHoSoSales key={ma} ma={ma}>
+        {(hs) => (
+          <>
+            <DonSales ma={ma} hs={hs} />
+            <TheThongTinKH khach={hs.khach} lienHe={[]} diaChiPhu={[]} thongTinKhac={hs.thongTinKhac} demo={false} chiXem moHoSo={trangKhachSales(ma)} segDau />
+          </>
+        )}
+      </TheoHoSoSales>
+    ),
+  },
+  {
+    gt: 'ticket', nhan: 'Máy & ticket', icon: <Package aria-hidden="true" />,
+    noiDung: <TheoHoSoSales key={ma} ma={ma}>{(hs) => <MayTicketSales maSales={ma} sales={hs.sales} />}</TheoHoSoSales>,
+  },
+  {
+    gt: 'don-hang', nhan: 'Đơn hàng', icon: <Receipt aria-hidden="true" />,
+    noiDung: <TheoHoSoSales key={ma} ma={ma}>{(hs) => <DonSales ma={ma} hs={hs} />}</TheoHoSoSales>,
+  },
 ]
 
 /** Trang chi tiết một máy = khối máy trong hồ sơ khách (CEO 08/12 "máy đi theo phần KH"): tab Máy & ticket chọn sẵn máy. */

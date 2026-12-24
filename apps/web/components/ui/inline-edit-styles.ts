@@ -122,7 +122,7 @@ export const recordPickerDem = 'px-2 pt-0.5 pb-1.5 border-none border-current te
 
 /** `.b-kh-ds`: danh sách cao tối đa 340 (bundle.css gõ 340px), cuộn, tràn mép menu rồi đệm lại (vòng focus không bị cắt). */
 export const recordPickerDs =
-  'max-h-[340px] overflow-y-auto -mx-(--menu-gutter) px-(--menu-gutter) border-none border-current outline-none'
+  'max-h-[340px] overflow-y-auto scrollbar-thin [scrollbar-color:var(--alpha-30)_transparent] -mx-(--menu-gutter) px-(--menu-gutter) border-none border-current outline-none'
 
 /**
  * `.b-kh-muc` (+ `.ui-menu-item`): mục 3 dòng — cột, giãn ngang, cách dòng 1, đệm dọc 7. Mục đang chọn nền alpha-04

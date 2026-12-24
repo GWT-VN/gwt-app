@@ -1,41 +1,32 @@
+import { notFound, redirect } from 'next/navigation'
 import { SalesScreen } from '@/app/sales/_ui'
-import { PageHeader } from '@/components/ui/page-header'
+import { TrangSuaKhachSales } from '@/components/khach/SuaKhachSales'
 import { MucGiua } from '@/components/khung/DuongVe'
 import { NutQuayLai } from '@/components/NutQuayLai'
-import { notFound, redirect } from 'next/navigation'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
-import { getCustomerForEdit, isAppCustomer } from '../../../_db'
-import { CustomerForm } from '../../../CustomerForm'
-import { kenhChonDuoc, nhanVienChonDuoc } from '../../../actions'
+import { hoSoSales } from '../../ho-so-sales'
 
 export const metadata = { title: 'Sửa khách · GWT Sales' }
 export const dynamic = 'force-dynamic'
 
+/** CEO chốt 22/08: khách từ Sheet CŨNG mở được màn sửa — form tự khoá những ô Sheet dựng lại từ đơn. */
 export default async function SuaKhachPage({ params }: { params: Promise<{ code: string }> }) {
   await requireNhanSu()
   if (!(await coTheVaoSales())) redirect('/?loi=khong_du_quyen')
-  const { code } = await params
-  const customerCode = decodeURIComponent(code)
-  // CEO chốt 22/08: khách từ Sheet CŨNG phải mở được màn sửa. Không đá về nữa —
-  // form tự khoá những ô Sheet dựng lại từ đơn, các ô của app thì sửa được thật.
-  const tuSheet = !isAppCustomer(customerCode)
-  const [initial, kenh, nhanVien] = await Promise.all([getCustomerForEdit(customerCode), kenhChonDuoc(), nhanVienChonDuoc()])
-  if (!initial) notFound()
+  const code = decodeURIComponent((await params).code)
+  const hs = await hoSoSales(code)
+  if (!hs) notFound()
 
   return (
-    <SalesScreen className="max-w-[1100px] space-y-5">
-      {/* Đường dẫn phẳng "‹ Khách hàng / mã khách / Sửa" như mọi trang chi tiết (CEO 09/12 — thay link "← Hồ sơ khách" tự vẽ). */}
+    <SalesScreen className="max-w-2xl space-y-5">
       <NutQuayLai
         macDinh="/sales/khach"
         nhan="Khách hàng"
-        giua={<MucGiua href={`/sales/khach/${encodeURIComponent(customerCode)}`}>{customerCode}</MucGiua>}
-        hienTai="Sửa"
+        giua={<MucGiua href={`/sales/khach/${encodeURIComponent(code)}`}>{hs.khach.ten}</MucGiua>}
+        hienTai="Chỉnh sửa thông tin"
       />
-      <div>
-        <PageHeader tieuDe={<> Sửa khách <span className="font-mono">{customerCode}</span></>} />
-      </div>
-      <div className="max-w-2xl"><CustomerForm mode="edit" customerCode={customerCode} initial={initial} kenh={kenh} nhanVien={nhanVien} khoaSheet={tuSheet} /></div>
+      <TrangSuaKhachSales ma={code} maKh={hs.khach.maKh} sua={hs.sales.sua} />
     </SalesScreen>
   )
 }

@@ -23,7 +23,7 @@ export default async function KhoTheKhoPage({ params, searchParams }: { params: 
   if (!r.ok) return <KhungKho tieuDe={`Thẻ kho ${ma}`} kho={k}><LoiKho loi={r.loi} /></KhungKho>
   const t = r.v
   const dong = t?.dong ?? []
-  const quayLai = <Link href={`/kho${k !== 'NX' ? `?kho=${k}` : ''}`} className="text-(--color-text-info) hover:underline">← Tồn kho</Link>
+  const quayLai = <Link href={`/kho${k !== 'NX' ? `?kho=${k}` : ''}`} className="hover:underline">← Tồn kho</Link>
 
   return (
     <KhungKho tieuDe={`Thẻ kho ${ma}`} kho={k} moTa={<>{quayLai} · {t?.ten ?? 'mã không có trong danh mục'}</>}>

@@ -33,6 +33,12 @@ import type { DiaChiHoSo, KhachHoSo, LienHeHoSo } from './HoSoKhach'
 
 /** Tab con Cá nhân · Công ty (DS Tabs `rect`, chia đều, chữ 12) — dùng chung thẻ Thông tin và panel Chỉnh sửa. */
 export const TAB_PHU = 'flex-1 justify-center whitespace-nowrap px-2.5 text-[12px]'
+/** Bộ khoảng cách + kiểu nhãn của form sửa khách (giải thích ở `FormSua`) — dùng chung với form khách Sales (`SuaKhachSales`). */
+export const THE_SUA = 'relative flex flex-col gap-3 rounded-(--radius-md)'
+export const NHOM_SUA = 'gap-3 [&>[data-slot=form-title]]:-mb-1'
+export const LUOI_SUA = 'gap-y-3'
+export const FORM_SUA =
+  '[&_[data-slot=field-label]]:text-[12px] [&_[data-slot=field-label]]:leading-[18px] [&_[data-slot=field-label]]:text-muted-foreground [&_[data-slot=field]]:gap-1'
 /** Nhãn vai trò SĐT phụ — y app cũ (`CustomerEditor` ROLES). */
 export const VAI_TRO: Record<string, string> = { owner: 'Chủ nhà', family: 'Người nhà', helper: 'Giúp việc', manager: 'Quản lý', other: 'Khác' }
 /** Loại địa chỉ phụ cho ô chọn — y `DiaChiKhachList`: không "Công ty" (địa chỉ công ty có ô riêng ở khối Công ty). */
@@ -287,9 +293,9 @@ function FormSua({
   // NHỊP KHOẢNG CÁCH (CEO 03/12 "siết spacing… gestalt, consistency") — một bộ số cho MỌI nhóm cả hai tab:
   //   nhãn→ô 4 · hàng ô trong card 12 · đệm card 16 · tiêu đề nhóm→card 8 · card↔card 12 · card→nút thêm 8 · nhóm↔nhóm 24+kẻ+24.
   // Gần nhau = cùng nhóm (tiêu đề dính card của nó hơn là dính nhóm trên); mỗi cấp cách cấp dưới rõ ràng.
-  const the = 'relative flex flex-col gap-3 rounded-(--radius-md)'
-  const nhom = 'gap-3 [&>[data-slot=form-title]]:-mb-1'
-  const luoi = 'gap-y-3'
+  const the = THE_SUA
+  const nhom = NHOM_SUA
+  const luoi = LUOI_SUA
   // ✕ góc trên phải card, tâm ngang dòng nhãn đầu (nhãn 12/18: đỉnh 16 + 9 = 25 → nút 24 đặt top 13), mép icon thẳng mép nội dung
   // (nút 24, icon 14 lề 5 → right 11).
   const nutBo = (nhan: string, bo: () => void) => (
@@ -313,7 +319,7 @@ function FormSua({
           id="sua-khach"
           // Nhãn ô nhỏ + mờ (CEO 03/12) = cỡ nhãn nhóm của thẻ ngoài hồ sơ ("Liên hệ", "Người đại diện": 12/18 500 muted) —
           // một kiểu nhãn cho MỌI ô của panel (consistency), chữ trong ô vẫn 14 đậm hơn nhãn. Nhãn→ô 4 (CEO 03/12 "siết 1,2px").
-          className="[&_[data-slot=field-label]]:text-[12px] [&_[data-slot=field-label]]:leading-[18px] [&_[data-slot=field-label]]:text-muted-foreground [&_[data-slot=field]]:gap-1"
+          className={FORM_SUA}
           noValidate
           onSubmit={(e) => {
             e.preventDefault()

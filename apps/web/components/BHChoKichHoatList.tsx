@@ -7,6 +7,8 @@ import { kichHoatNhanh, type BHChoKichHoat, type TabView } from '@/app/actions'
 import type { MayChoSerial } from '@/app/may/chua-serial-actions'
 import { TAB_BH, TRUONG_BH, TRUONG_BH_SERIAL } from '@/app/bh-cho-kich-hoat/truong-bh'
 import type { SapXep } from '@/bang'
+import { NhanChuaCskh } from '@/components/khach/LoaiKhach'
+import { NutTaoHoSoCskh } from '@/components/khach/NutTaoHoSoCskh'
 import { xemKhach } from '@/components/khach/TabXemNhanhKhach'
 import { BangDanhSachF, type CotF } from '@/components/BangDanhSachF'
 import { SerialPicker } from '@/components/SerialPicker'
@@ -33,14 +35,14 @@ type ODong = {
 function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
   return [
     {
-      id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 140, rongToiDa: 260, title: (r) => r.ten_khach,
+      id: 'khach', ten: 'Khách', kieu: 'sap', khoa: true, chinh: true, toiThieu: 280, rongToiDa: 340, title: (r) => r.ten_khach,
       nghia: { tang: 'Tên khách từ A đến Z', giam: 'Tên khách từ Z đến A' },
       o: (r) => r.customer_id ? (
         <Link href={`/khach/${r.customer_id}`} prefetch={false} className="font-medium hover:underline">{r.ten_khach}</Link>
       ) : (
         <span className="inline-flex items-center gap-1.5">
           {r.ten_khach}
-          <Badge variant="soft" color="warning">chưa có hồ sơ CSKH</Badge>
+          <NhanChuaCskh />
         </span>
       ),
     },
@@ -83,6 +85,8 @@ function cotCho(x: ODong): CotF<BHChoKichHoat>[] {
           <Button size="sm" onClick={() => x.chay(r)} loading={x.busy === k} disabled={!sn.trim()}>
             {x.busy === k ? 'Đang kích hoạt…' : 'Kích hoạt BH'}
           </Button>
+        ) : r.ma_sales ? (
+          <NutTaoHoSoCskh maSales={r.ma_sales} />
         ) : (
           <Button asChild size="sm" variant="outline"><Link href="/dang-ky-bh">Chọn khách…</Link></Button>
         )
@@ -125,7 +129,7 @@ const TIM = { placeholder: 'Tên/SĐT khách, serial, mã máy, mã đơn…', n
  *  · đơn bán -> đã biết khách từ đơn, CSKH chỉ điền serial rồi bấm.
  *
  * Dòng nào chưa nối được sang khách CSKH thì không kích hoạt tại chỗ được
- * (thiếu customer_id) — đẩy sang /dang-ky-bh để chọn/tạo khách.
+ * (thiếu customer_id): đơn bán → "Tạo hồ sơ CSKH" từ khách Sales; máy đã lắp không rõ khách → /dang-ky-bh để chọn.
  * Lỗi kích hoạt báo bằng thông báo (không dòng phụ `sauDong`) → bảng có đủ dạng xem như Ticket.
  */
 export function BHChoKichHoatList({

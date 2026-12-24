@@ -17,7 +17,7 @@ export default async function TaoDonPage() {
 
   return (
     <SalesScreen className="max-w-[1100px] space-y-5">
-      <div className="text-sm"><Link href="/sales" className="text-(--color-text-info) hover:underline">← Đơn hàng</Link></div>
+      <div className="text-sm"><Link href="/sales" className="hover:underline">← Đơn hàng</Link></div>
       <div>
         <PageHeader tieuDe="Tạo đơn mới" />
         <p className="text-sm text-muted-foreground">Mã đơn sinh tự động khi lưu — <span className="font-mono">YYMMDD-{'{E/U/O}'}nnn</span></p>

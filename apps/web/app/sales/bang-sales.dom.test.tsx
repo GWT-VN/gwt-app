@@ -154,16 +154,17 @@ test('Đơn hàng: tick dòng → thanh hàng loạt Xuất Excel (cả 2 đơn)
   expect(hl.xong).toHaveBeenCalledWith('Đã xoá 1 đơn.')
 })
 
-test('Khách Sales: tab "Trùng SĐT" (không số — khuôn F), bấm → lọc trùng + xếp theo SĐT', async () => {
+test('Khách Sales: tab "Nghi trùng" (không số — khuôn F), bấm → lọc trùng + xếp theo SĐT', async () => {
   nav.path = '/sales/khach'
   nav.query = ''
   const user = userEvent.setup()
   khung(
     <BangKhachSales
       {...chung}
-      rows={[{ customer_code: 'KH001', name: 'Khách B', phone: '0900000000', province: 'Huế', total_orders: 2, last_order_date: '2026-11-01' }]}
+      rows={[{ customer_code: 'KH001', name: 'Khách B', phone: '0900000000', province: 'Huế', total_orders: 2, last_order_date: '2026-11-01', address: null, note: null, ma_kh: 'KH-2611-0001', cs: null }]}
       sapXep={{ cot: 'mua', tang: false, macDinh: true }}
       truong={[]}
+      vaoCs
       taoKhach={<button>Tạo khách</button>}
     />,
   )
@@ -172,9 +173,12 @@ test('Khách Sales: tab "Trùng SĐT" (không số — khuôn F), bấm → lọ
   expect(within(tb).getByRole('tablist', { name: 'Tab khách' })).toBeTruthy()
   expect(screen.getByRole('tab', { name: 'Tất cả', selected: true })).toBeTruthy()
   // Khuôn F 27/11: không số đếm trên tab.
-  expect(screen.getByRole('tab', { name: /Trùng SĐT/ }).textContent).not.toMatch(/\d/)
+  expect(screen.getByRole('tab', { name: /Nghi trùng/ }).textContent).not.toMatch(/\d/)
   expect(within(screen.getByRole('table', { name: 'Khách hàng' })).getByRole('link', { name: 'Khách B' }).getAttribute('href')).toBe('/sales/khach/KH001')
-  await user.click(screen.getByRole('tab', { name: /Trùng SĐT/ }))
+  // CEO 23/12 "cùng format KH": cùng tên + thứ tự cột đầu với bảng khách CSKH; chưa nối hồ sơ thì nói rõ.
+  expect(screen.getAllByRole('columnheader').map((h) => h.textContent).filter(Boolean).slice(0, 3)).toEqual(['Khách', 'Trạng thái', 'SĐT'])
+  expect(screen.getByText('Chưa có hồ sơ CSKH')).toBeTruthy()
+  await user.click(screen.getByRole('tab', { name: /Nghi trùng/ }))
   expect(nav.replace).toHaveBeenLastCalledWith('/sales/khach?trung_sdt=1&cot=phone&chieu=asc&view=trung-sdt', { scroll: false })
 })
 

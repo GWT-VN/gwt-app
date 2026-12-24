@@ -10,6 +10,7 @@
  * - Chi tiết máy chỉ ĐỌC; thao tác ghi (kích hoạt BH, bổ sung serial, thay lõi, quản lý máy) ở trang máy — nút "Mở trang máy".
  * - Khổ hẹp (container query trên vỏ bảng): ≤ 560 ẩn Lần thay / Bộ máy / Loại ticket, ≤ 420 ẩn thêm Ngày tạo ticket.
  */
+import { BH } from '@/lib/loi/traCuuForm'
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -55,11 +56,7 @@ const BangCon = ({ nhan, children }: { nhan: string; children: ReactNode }) => (
   </TableWrap>
 )
 
-export const BH = {
-  chua: { nhan: 'Chưa kích hoạt', color: 'secondary' },
-  het: { nhan: 'Hết BH', color: 'danger' },
-  con: { nhan: 'Còn BH', color: 'success' },
-} as const
+export { BH }
 export const loaiBh = (m: MayHoSo): keyof typeof BH =>
   !m.warranty_activated ? 'chua' : m.warranty_full_end && m.warranty_full_end < new Date().toISOString().slice(0, 10) ? 'het' : 'con'
 

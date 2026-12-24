@@ -6,6 +6,7 @@ import { DsRoot } from '@/components/ui/ds-root'
 import { CtkmForm } from './ctkm/CtkmForm'
 import { OrderActions } from './OrderActions'
 import ChiTietDonPage from './don/[code]/page'
+import ChiTietKhachPage from './khach/[code]/page'
 import TaoKhachPage from './khach/moi/page'
 
 const { push, traSdtSales, taoKhach, xoaDon, luuNhap } = vi.hoisted(() => ({
@@ -25,11 +26,14 @@ vi.mock('@/lib/nen-tang/gac-cong', () => ({ coTheVaoSales: async () => true, coT
 vi.mock('@/lib/nen-tang/db', () => ({
   dataClient: () => ({
     from: () => {
-      const motDong = { maybeSingle: async () => ({ data: dh.csId ? { id: dh.csId } : null }) }
+      const motDong = { neq: () => motDong, maybeSingle: async () => ({ data: dh.csId ? { id: dh.csId } : null }) }
       return { select: () => ({ eq: () => ({ ...motDong, limit: () => motDong }) }) }
     },
   }),
 }))
+vi.mock('@/components/khach/HoSoKhach', () => ({ HoSoKhach: () => null }))
+vi.mock('@/app/khach/[id]/don-hang-doc', () => ({ chiTietDonCuaKhach: async () => null }))
+vi.mock('./khach/ho-so-sales', () => ({ hoSoSales: async () => ({ donHang: { kieu: 'co', ds: [] } }) }))
 vi.mock('@/lib/nen-tang/phien', () => ({ requireNhanSu: vi.fn() }))
 vi.mock('./ctkm/actions', () => ({ luuNhap, banHanh: vi.fn(), timKhachChoCtkm: vi.fn() }))
 vi.mock('./actions', () => ({
@@ -139,6 +143,22 @@ test('mở đầy đủ đơn (CEO 10/12 phương án B): người vào được
     dh.redirect.mockClear()
     await ChiTietDonPage({ params: Promise.resolve({ code: 'ORD-002' }), searchParams: Promise.resolve({ nguon: 'sales' }) })
     expect(dh.redirect).not.toHaveBeenCalled()
+  } finally {
+    dh.cs = false
+    dh.csId = null
+  }
+})
+
+test('khách Sales đã nối CSKH mở trang khách chung (CEO 23/12); không có quyền CSKH thì ở lại', async () => {
+  dh.csId = 'cs-1'
+  dh.redirect.mockClear()
+  const mo = () => ChiTietKhachPage({ params: Promise.resolve({ code: 'KH001' }), searchParams: Promise.resolve({ tab: 'don' }) })
+  try {
+    await mo()
+    expect(dh.redirect).not.toHaveBeenCalled()
+    dh.cs = true
+    await mo()
+    expect(dh.redirect).toHaveBeenLastCalledWith('/khach/cs-1?tab=don-hang')
   } finally {
     dh.cs = false
     dh.csId = null

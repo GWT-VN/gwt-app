@@ -53,6 +53,7 @@ import type { MucChon } from '@/bang/OChonGoiY'
 import { thongBao } from '@/components/ui/sonner'
 import { OSuaChu, OSuaTieuDe } from '@/components/ui/inline-edit'
 import { TAB_PHU, VAI_TRO, useTheSuaKhach } from './SuaKhach'
+import { useTheSuaKhachSales, type DuLieuSuaSales } from './SuaKhachSales'
 import { ChanDungKhach } from './ChanDungKhach'
 import { TabDonHang } from './TabDonHang'
 import type { DsDonKhach } from './don-hang'
@@ -63,7 +64,8 @@ const CHAN_DUNG_RONG: ChanDungThem = { loi: null, sales: null, taoLuc: null }
 import type { ThongTinKhac } from '@/app/khach/[id]/thong-tin-khac-actions'
 import { suaDiaChiKhachAction, suaLienHe, ticketTypes } from '@/app/actions'
 import { datDiaChiMacDinh, datSdtMacDinh, suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
-import { NhanCskh, useLuotBan } from './LoaiKhach'
+import { NhanChoKichHoat, NhanChuaCskh, NhanCskh, useLuotBan } from './LoaiKhach'
+import { NutTaoHoSoCskh } from './NutTaoHoSoCskh'
 import { ChipThuocTinh, HangChipThuocTinh, coChipThuocTinh } from '@/components/ui/chip-thuoc-tinh'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -89,6 +91,8 @@ export type KhachHoSo = {
   trangNguon?: string | null
   maKh: string | null
   maSales: string | null
+  /** Đơn có máy đã giao (`maDaNhanMay`); chưa có máy nào trong hệ thống → nhãn "Chờ kích hoạt". */
+  daNhanMay?: boolean
   phuTrach: string | null
   /** Hồ sơ Sales (app cũ: form khách Sales) — cột cs chưa có, nối khi gộp khách. */
   email?: string | null
@@ -208,6 +212,19 @@ const TAB = [
   { gt: 'insight', nhan: 'Insight' }, // CEO 03/12 "thêm tab insight ở cuối cùng" — chân dung khách dạng bento (ChanDungKhach)
 ] as const
 export type TabHoSo = (typeof TAB)[number]['gt']
+/**
+ * Khách CHỈ có hồ sơ Sales (bảng `customers`, đồng bộ Google Sheet) hoặc người xem không vào được CSKH — cùng trang này, chỉ đọc (CEO 23/12
+ * "màn KH lại bị bịa ra một cái mới": một trang khách, không trang rời). Ô của khách Sales sửa ở form riêng (`SuaKhachSales`).
+ */
+export type HoSoSales = {
+  /** Dữ liệu cho panel Chỉnh sửa. */
+  sua: DuLieuSuaSales
+  /** Đã có hồ sơ CSKH nhưng người xem không có quyền CSKH → ẩn ticket/máy, nói rõ lý do. */
+  coCskh: boolean
+  /** Chưa có hồ sơ CSKH + người xem vào được CSKH → có nút "Tạo hồ sơ CSKH". */
+  taoCskh?: boolean
+  kenh: string | null
+}
 const laTab = (v: string | null): v is TabHoSo => TAB.some((t) => t.gt === v)
 
 export function HoSoKhach({
@@ -229,7 +246,9 @@ export function HoSoKhach({
   donMo = null,
   suaTicket = null,
   quyenMay = null,
+  sales = null,
 }: {
+  sales?: HoSoSales | null
   /** Quyền thao tác máy (menu ⋯ thẻ máy, thay lõi) — page hỏi `hoiQuyen`; null = thẻ máy chỉ đọc. */
   quyenMay?: QuyenMay | null
   /** Sửa nhanh TRẠNG THÁI ở thẻ Ticket gần đây: có quyền cs.ticket.tao_sua → {} (+ option trạng thái khi md); null = chip chỉ đọc. */
@@ -263,12 +282,22 @@ export function HoSoKhach({
   const duong = usePathname()
   const [tab, setTab] = useState<TabHoSo>(() => {
     // Link cũ: ?tab=may / bao-tri → "Máy & ticket" (tab Máy đã gộp vào); ?tab=nhat-ky / viec → Tổng quan (Nhật ký ở đó).
-    const q = ['may', 'bao-tri'].includes(sp.get('tab') ?? '') ? 'ticket' : sp.get('tab')
-    return tabDau ?? (laTab(q) ? q : 'thong-tin')
+    // ?tab=don = tab "Đơn đã mua" của trang khách Sales cũ.
+    const g = sp.get('tab') ?? ''
+    const q = ['may', 'bao-tri'].includes(g) ? 'ticket' : g === 'don' ? 'don-hang' : g
+    return tabDau ?? (laTab(q) && !(sales && q === 'insight') ? q : 'thong-tin')
   })
+  const [donChon, setDonChon] = useState<string | null>(null)
+  /** Thẻ đơn ở Tổng quan (khách Sales) → tab Đơn hàng, đơn đó mở sẵn. */
+  const moDon = (ma: string) => {
+    setDonChon(ma)
+    setTab('don-hang')
+    router.replace(`${duong}?tab=don-hang&don=${encodeURIComponent(ma)}`, { scroll: false })
+  }
   const doiTab = (v: string) => {
     if (!laTab(v)) return
     setTab(v)
+    setDonChon(null)
     const q = new URLSearchParams(sp.toString())
     q.set('tab', v)
     q.delete('view') // tham số cũ (ô chọn thứ tự xem) — bỏ khi đổi tab
@@ -393,7 +422,9 @@ export function HoSoKhach({
   const moTicketPanel = (ma: string) => (tab === 'thong-tin' ? moXem(ma) : moTicket(ma))
 
   const noiDung: Record<TabHoSo, ReactNode> = {
-    ticket: (
+    ticket: sales ? (
+      <MayTicketSales maSales={khach.maSales} sales={sales} />
+    ) : (
       <MayVaTicket
         khachId={khach.id}
         tickets={tickets}
@@ -414,13 +445,15 @@ export function HoSoKhach({
       />
     ),
     // CEO 30/11: tổng quan đọc nhanh (học hành vi CRM — điểm nhanh, sắp tới, liên kết gọn, hoạt động); thuộc tính ở cột phải.
-    'thong-tin': (
+    'thong-tin': sales ? (
+      <TabDonHang don={donHang} chiTiet={null} demo={demo} moDon={moDon} />
+    ) : (
       <>
         <TongQuan tickets={tickets} moTicket={moXem} sua={suaTicket} xem={tab === 'thong-tin' ? xem : null} onTao={suaTicket ? () => setMoTao(true) : undefined} />
         <NhatKyKhach tickets={tickets} may={may} baoTri={baoTri} ghiChu={ghiChu} ghiChuTicket={ghiChuTicket} demo={demo} />
       </>
     ),
-    'don-hang': <TabDonHang don={donHang} chiTiet={donMo} demo={demo} />,
+    'don-hang': <TabDonHang don={donHang} chiTiet={donMo} demo={demo} donDau={donChon} />,
     insight: (
       <ChanDungKhach demo={demo} khach={khach} kenh={kenh} may={may} tickets={tickets} dongLoi={dongLoi} baoTri={baoTri} lienHe={lienHe} ghiChu={ghiChu} them={chanDung} />
     ),
@@ -429,7 +462,9 @@ export function HoSoKhach({
   const coTheKH = tab === 'thong-tin'
   // Panel Chỉnh sửa thông tin khách mở bằng chính khung Xem nhanh của trang (như xem nhanh ticket — CEO 03/12).
   const [moSua, setMoSua] = useState(false)
-  const theSua = useTheSuaKhach({ mo: moSua, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo })
+  const theSuaCs = useTheSuaKhach({ mo: moSua && !sales, dong: () => setMoSua(false), khach, lienHe, diaChiPhu, thongTinKhac, demo })
+  const theSuaSales = useTheSuaKhachSales({ mo: moSua, dong: () => setMoSua(false), ma: khach.id, ten: khach.ten, maKh: khach.maKh, sua: sales?.sua ?? null })
+  const theSua = theSuaCs ?? theSuaSales
   // Panel Tạo ticket (CEO 09/12): cùng khuôn panel Chỉnh sửa (phủ, ⤢ toàn trang); ô khách điền sẵn khách đang xem.
   const theTao = useTheTaoTicket({
     mo: moTao,
@@ -449,11 +484,13 @@ export function HoSoKhach({
     },
   })
   const theMo = theSua ?? theTao
-  const duongDanKhach = () => `${location.origin}/khach/${khach.id}`
+  const duongDanKhach = () => `${location.origin}${duong}`
+  // Khách Sales: bỏ Insight — các ô đó tính từ ticket/máy/liên hệ CSKH (sẽ ghi "Khách CSKH", "chưa liên hệ" sai sự thật).
+  const cacTab = TAB.filter((t) => !(sales && t.gt === 'insight'))
   return (
     // Khung trang chi tiết dùng chung (thanh trên + cột danh sách vừa mở + cột nội dung) — trang ticket cũng dùng (CEO 09/12).
     <KhungTrangChiTiet
-      ve={{ nhan: 'Khách hàng', href: '/khach-hang' }}
+      ve={{ nhan: 'Khách hàng', href: sales ? '/sales/khach' : '/khach-hang' }}
       nhanDs="khách"
       hienTai={khach.ten}
       thaoTac={
@@ -484,6 +521,14 @@ export function HoSoKhach({
                   Sao chép mã Sales
                 </DropdownMenuItem>
               )}
+              {!sales && !demo && khach.maSales && donHang.kieu === 'co' && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/sales/khach/${encodeURIComponent(khach.maSales)}/sua`}>
+                    <PencilSimple aria-hidden="true" />
+                    Sửa hồ sơ Sales
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => void saoChep(duongDanKhach())}>
                 <LinkSimple aria-hidden="true" />
                 Sao chép đường dẫn
@@ -505,7 +550,7 @@ export function HoSoKhach({
           ) : undefined
         }
         // CEO 03/12: bấm tên là sửa ngay tại chỗ (DS OSuaTieuDe), đi hàng chờ duyệt như các trường khác.
-        tieuDe={
+        tieuDe={sales ? khach.ten : (
           <OSuaTieuDe
             ma={khach.ten}
             truong="Tên khách"
@@ -521,15 +566,15 @@ export function HoSoKhach({
               router.refresh()
             }}
           />
-        }
+        )}
       />
       </div>
       {/* CEO 02/12 "cho hết phần nội dung bên phải xếp ngay dưới tên KH": thuộc tính khách kiểu thuộc tính trang Notion. */}
       {/* Đầu trang chỉ mã KH + tên (CEO 02/12 "tiêu đề chỉ cần mã KH + tên KH" — địa chỉ đã ở thẻ Cá nhân cột phải). */}
-      <ThuocTinhKhach khach={khach} kenh={kenh} may={may} demo={demo} />
+      {sales ? <ThuocTinhSales khach={khach} sales={sales} /> : <ThuocTinhKhach khach={khach} kenh={kenh} may={may} demo={demo} />}
       <Tabs value={tab} onValueChange={doiTab} className="mt-4">
         <TabsList variant="line" thuGon aria-label="Phần hồ sơ khách">
-          {TAB.map((t) => (
+          {cacTab.map((t) => (
             <TabsTrigger key={t.gt} value={t.gt} className={TAB_TRANG}>
               {t.nhan}
             </TabsTrigger>
@@ -554,7 +599,7 @@ export function HoSoKhach({
             dọc (thẻ KH xuống dưới). Khoảng giữa thẻ 12. */}
         <div className={cn('mt-4 grid grid-cols-1 items-start gap-3', coTheKH && '@[680px]:grid-cols-3')}>
         <div className={cn('flex min-w-0 flex-col gap-3 border-none border-current', coTheKH && '@[680px]:col-span-2')}>
-          {TAB.map((t) => (
+          {cacTab.map((t) => (
             <TabsContent key={t.gt} value={t.gt} className="flex min-w-0 flex-col gap-3 pt-0">
               {noiDung[t.gt]}
             </TabsContent>
@@ -564,7 +609,7 @@ export function HoSoKhach({
             thanh đầu trang thì sửa theo. */}
         {coTheKH && (
           <div className="min-w-0 border-none border-current @[680px]:sticky @[680px]:top-[66px]">
-            <TheThongTinKH khach={khach} lienHe={lienHe} diaChiPhu={diaChiPhu} thongTinKhac={thongTinKhac} demo={demo} onSua={() => setMoSua(true)} />
+            <TheThongTinKH khach={khach} lienHe={lienHe} diaChiPhu={diaChiPhu} thongTinKhac={thongTinKhac} demo={demo} chiXem={!!sales} onSua={() => setMoSua(true)} />
           </div>
         )}
         </div>
@@ -938,6 +983,40 @@ function ChipChuaNoi({ icon, nhan, giaTri, ghiChu, goiY }: { icon?: ReactNode; n
  * nền tảng — logo đã nói; chưa có tên trang thì tên nguồn đang có). Địa chỉ ở thẻ Cá nhân (đầu trang chỉ mã + tên). SĐT không lặp ở hàng chip (CEO 02/12 "bỏ luôn phần SĐT") — đã ở thẻ Cá nhân cột phải tab Thông tin.
  * Bỏ: nhóm Doanh nghiệp (CEO 30/11), Cá nhân (CEO 02/12 — mã KH đã ở đường dẫn).
  */
+/** Hàng chip của khách Sales: chỉ xem — bấm chip nói sửa ở đâu. */
+/** Tab "Máy & ticket" của khách Sales chưa xem được bên CSKH — trang khách + panel Xem nhanh. */
+export function MayTicketSales({ maSales, sales }: { maSales: string | null; sales: Pick<HoSoSales, 'coCskh' | 'taoCskh'> }) {
+  return (
+    <TheGap coDinh tieuDe="Máy & ticket" data-module="may-ticket">
+      {sales.coCskh ? (
+        <EmptyState size="sm" kieu="quyen" tieuDe="Không có quyền xem máy và ticket" moTa="Khách này đã có hồ sơ CSKH. Cần vai CSKH để xem." />
+      ) : (
+        <EmptyState size="sm" tieuDe="Chưa có máy và ticket" moTa="Khách này mới có bên Sales. Giao máy xong khách tự có hồ sơ CSKH.">
+          {sales.taoCskh && maSales && <NutTaoHoSoCskh maSales={maSales} moHoSo />}
+        </EmptyState>
+      )}
+    </TheGap>
+  )
+}
+
+function ThuocTinhSales({ khach, sales }: { khach: KhachHoSo; sales: HoSoSales }) {
+  const ghiChu = 'Thông tin bên Sales, sửa ở nút "Chỉnh sửa" của thẻ Thông tin.'
+  return (
+    <HangChipThuocTinh aria-label="Thông tin khách" className="mt-4">
+      {!sales.coCskh && (
+        <NhanChuaCskh className={coChipThuocTinh} />
+      )}
+      <ChipChuaNoi icon={khach.phuTrach ? avatarNguoi(khach.phuTrach) : undefined} nhan="Sales phụ trách" giaTri={khach.phuTrach} ghiChu={ghiChu} />
+      <ChipChuaNoi nhan="Kênh bán hàng" giaTri={sales.kenh} ghiChu={ghiChu} />
+      <ChipChuaNoi
+        nhan="Mã Sales"
+        giaTri={<span className="tabular-nums">{khach.maSales}</span>}
+        ghiChu="Mã khách bên Sheet Sales (khác mã KH bên CSKH)."
+      />
+    </HangChipThuocTinh>
+  )
+}
+
 function ThuocTinhKhach({
   khach,
   kenh,
@@ -951,7 +1030,7 @@ function ThuocTinhKhach({
 }) {
   const nguon = khach.trangNguon ?? khach.nguon
   // Loại khách + lượt bán: luật chung với cột Trạng thái của bảng khách (`useLuotBan`, LoaiKhach.tsx).
-  const { daMua, luot: luotHien, chip } = useLuotBan(khach.id, may.length, demo)
+  const { daMua, choKichHoat, luot: luotHien, chip } = useLuotBan(khach.id, may.length, demo, khach.daNhanMay)
   const chipKenh = kenh && <ChipKenh khachId={khach.id} ma={khach.maKh ?? khach.ten} k={kenh} />
   const chipPhuTrach = <ChipPhuTrach value={khach.phuTrach} />
   const chipLuot = chip(coChipThuocTinh)
@@ -968,7 +1047,7 @@ function ThuocTinhKhach({
       {daMua ? (
         <>
           {/* CSKH (đã mua): [CSKH] [lượt bán đang mở | ＋ Bán thêm] · liên lạc · nguồn · kênh (bảo hành ở tab Máy, số đơn ở tab Đơn hàng — CEO 02/12 bỏ). */}
-          <NhanCskh className={coChipThuocTinh} />
+          {choKichHoat ? <NhanChoKichHoat className={coChipThuocTinh} /> : <NhanCskh className={coChipThuocTinh} />}
           {chipLuot}
           {luotHien && chipPhuTrach}
           <ChipChuaNoi
@@ -1152,10 +1231,12 @@ export function TongQuan({
  * Thẻ THÔNG TIN KH (Cá nhân · Doanh nghiệp) — cột phải 1/3 ở MỌI tab, dính khi cuộn (CEO 03/12 "giữ cố định phần thông tin KH"
  * → "hiện ở mọi tab"). Trước chỉ nằm trong tab Thông tin.
  */
-export function TheThongTinKH({ khach, lienHe, diaChiPhu, thongTinKhac, demo, onSua, moHoSo, segDau }: {
+export function TheThongTinKH({ khach, lienHe, diaChiPhu, thongTinKhac, demo, onSua, chiXem, moHoSo, segDau }: {
   khach: KhachHoSo; lienHe: LienHeHoSo[]; diaChiPhu: DiaChiHoSo[]; thongTinKhac: ThongTinKhac[]; demo: boolean
   /** Nút "Chỉnh sửa" mở panel sửa (trang khách). */
   onSua?: () => void
+  /** Khách Sales: các ô CHỈ XEM (sửa ở panel Chỉnh sửa của khách Sales). */
+  chiXem?: boolean
   /** Không có `onSua` (tab Tổng quan của chi tiết ticket — CEO 07/12): nút "Mở hồ sơ" về trang khách. */
   moHoSo?: string
   /** Segment Cá nhân · Công ty CO THEO CHỮ, cạnh tiêu đề — chỉ ở panel bên (CEO 07/12 "chỉ trong side bar mới để ở trên để đỡ
@@ -1221,7 +1302,7 @@ export function TheThongTinKH({ khach, lienHe, diaChiPhu, thongTinKhac, demo, on
     value: string | null | undefined,
     goi: (v: string) => Promise<unknown>,
     md?: { goi: (v: string) => Promise<unknown>; demo: (v: string) => void },
-  ) => (
+  ) => chiXem ? (value || <span className="font-normal text-(--color-text-tertiary)">{truong}</span>) : (
     <OSuaChu
       xuongDong
       ma={khach.ten}

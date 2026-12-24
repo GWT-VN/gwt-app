@@ -56,7 +56,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Alert, AlertActions, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useDongMoi } from '@/components/ui/dong-them'
 import { dongCuoi, dongTrong } from '@/components/ui/list-view-styles'
@@ -460,7 +460,7 @@ function ThuocTinh({ c }: { c: Ctx }) {
               </Truong>
               {cha !== null && (
                 <Truong icon={ic(TreeStructure)} nhan="Việc cha">
-                  <Button variant="link" className="min-w-0 text-left" onClick={() => onMoViec(cha)}>
+                  <Button variant="link" className="min-w-0 text-left text-foreground in-data-[theme=dark]:text-foreground" onClick={() => onMoViec(cha)}>
                     <span className={cat}>
                       {t.parent_ref} {t.parent_title}
                     </span>
@@ -681,7 +681,7 @@ function LienKet({ c }: { c: Ctx }) {
                         return (
                           <span key={l.id} className={CUM}>
                             {href ? (
-                              <Link href={href} title={l.phu ?? undefined} className={cn(buttonVariants({ variant: 'link' }), 'min-w-0')}>
+                              <Link href={href} title={l.phu ?? undefined} className="flex min-w-0 font-medium hover:underline">
                                 <span className={cat}>{chip.ten}</span>
                               </Link>
                             ) : (

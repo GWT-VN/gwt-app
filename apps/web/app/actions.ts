@@ -16,11 +16,12 @@ import { currentStaff } from '@/lib/nen-tang/nhan-su'
 import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import { themSdtPhu, themDiaChiPhu, xoaDiaChiPhu, suaDiaChiPhu, suaSdtPhu, locVeTinh, maKhCuaKhachCS } from '@/lib/khach-lien-he'
 import { coQuyen, coQuyenHienNut, doQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { antoanChoOr, chuanHoaTuKhoa, mauDauTu, sapXepHopLe, gomKhoa, dieuKienTungTu } from '@/bang'
+import { antoanChoOr, chuanHoaTuKhoa, mauDauTu, sapXepHopLe, gomKhoa, dieuKienTungTu, xepTheoTen } from '@/bang'
 import type { KetQuaTrang, TuyChonDanhSach, ThamSoLoc, SapXep } from '@/bang'
 import { goiYGomTu, type CumGoiY } from '@/lib/goiYNhom'
 import { sinhLichBaoTri, suyChuKyTuMoc, vungTheoTinh, type Vung } from '@/lib/lichBaoTri'
 import { traKhachTheoSdt, type KetQuaTraKhach } from '@/lib/tra-khach'
+import { maDaNhanMay } from '@/lib/khach/da-nhan-may'
 import { xepGoiY, type GoiYKhach, type KhachUngVien } from '@/lib/khopPlanKhach'
 import { kiemTraGop, moTaGop, type KhachGon, type KhachDayDu } from '@/lib/gopKhach'
 import type { PChon } from '@/lib/gopKhachChon'
@@ -84,6 +85,8 @@ export type Machine = {
   co_chinh_sach_bh: boolean
   ngay_lap_do_chac: DoChacNgayLap | null
   ghi_chu: string | null
+  /** Thiết bị con của một hệ (WH30A…) → serial hệ cha. */
+  parent_serial?: string | null
   /** Chỉ có khi CSKH_NGUON=md (machinesOfCustomer): ảnh sản phẩm `product_master.image_url`. */
   image_url?: string | null
   /** Chỉ có ở machinesOfCustomer: máy kích hoạt BH khi chưa có serial — `serial` đang là mã tạm TAM… */
@@ -3908,23 +3911,86 @@ export async function xoaTrangThai(code: string): Promise<{ ok: true } | { ok: f
 export type KhachTom = {
   id: string; full_name: string; primary_phone: string | null; trang_thai: string
   address?: string | null; province?: string | null
+  /** Ngữ cảnh để phân biệt người trùng tên: máy đang lắp + số ticket đang mở. Chỉ `searchCustomers` / `khachKemMay` trả. */
+  may?: MayTom[]
+  ticket_mo?: number
 }
 
-/** Tìm khách (cho ô chọn khách khi đăng ký BH / tạo ticket). */
+/** `cha` = serial hệ chứa nó (thiết bị con của WH30A…); `bh`: còn / hết hạn máy / chưa kích hoạt. */
+export type MayTom = { ten: string; serial: string; cha?: string | null; bh?: 'con' | 'het' | 'chua'; ticket_mo?: number }
+
+/**
+ * Gắn máy + ticket đang mở cho mỗi khách. Ngữ cảnh là phần thêm: đọc lỗi thì vẫn trả khách (chọn được), chỉ thiếu dòng máy.
+ * Thiết bị con xếp ngay sau hệ của nó.
+ */
+async function kemMay(db: ReturnType<typeof dataClient>, khach: KhachTom[]): Promise<KhachTom[]> {
+  if (!khach.length) return khach
+  const id = khach.map((k) => k.id)
+  const [m, t] = await Promise.all([
+    db.from('v_installed_base').select('customer_id, serial, product_name, internal_code, parent_serial, warranty_activated, warranty_full_end')
+      .in('customer_id', id).order('install_date', { ascending: false, nullsFirst: false }).order('serial'),
+    db.from('tickets').select('customer_id, serial').in('customer_id', id).eq('state', 'Open'),
+  ])
+  if (m.error || t.error) console.error('[kemMay]', (m.error ?? t.error)!.message)
+  if (m.error) return khach
+  const mo = (t.data ?? []) as { customer_id: string; serial: string | null }[]
+  const may = (m.data ?? []) as {
+    customer_id: string; serial: string; product_name: string | null; internal_code: string | null
+    parent_serial: string | null; warranty_activated: boolean; warranty_full_end: string | null
+  }[]
+  const homNay = new Date().toISOString().slice(0, 10)
+  return khach.map((k) => {
+    const cua = may.filter((x) => x.customer_id === k.id)
+    const co = new Set(cua.map((x) => x.serial))
+    const goc = cua.filter((x) => !x.parent_serial || !co.has(x.parent_serial))
+    return {
+      ...k,
+      may: goc.flatMap((g) => [g, ...cua.filter((x) => x !== g && x.parent_serial === g.serial)]).map((x) => ({
+        ten: x.product_name ?? x.internal_code ?? 'Máy',
+        serial: x.serial,
+        cha: x.parent_serial,
+        // Cùng luật `loaiBh` của trang khách: kích hoạt mà chưa có ngày hết = còn.
+        bh: !x.warranty_activated ? 'chua' as const : x.warranty_full_end && x.warranty_full_end < homNay ? 'het' as const : 'con' as const,
+        ticket_mo: mo.filter((y) => y.serial === x.serial).length,
+      })),
+      ticket_mo: mo.filter((x) => x.customer_id === k.id).length,
+    }
+  })
+}
+
+/** Một khách kèm máy — form Tạo ticket mở từ trang khách (đã biết khách, còn chọn máy). */
+export async function khachKemMay(id: string): Promise<KhachTom | null> {
+  await requireStaff()
+  await doQuyen('cs.khach.xem')
+  const db = dataClient()
+  const { data, error } = await db.from('cs_customers').select('id, full_name, primary_phone, trang_thai, address, province').eq('id', id).maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? (await kemMay(db, [data as KhachTom]))[0] : null
+}
+
+/**
+ * Tìm khách cho ô chọn khách (tạo ticket, đăng ký BH, lịch KT…). Cùng luật với bảng Khách hàng: tên không dấu theo đầu từ,
+ * SĐT (cả số phụ), mã khách, serial máy, mã ticket.
+ */
 export async function searchCustomers(q: string, limit = 20): Promise<KhachTom[]> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  let query = dataClient().from('cs_customers')
+  const db = dataClient()
+  let query = db.from('cs_customers')
     .select('id, full_name, primary_phone, trang_thai, address, province')
     .neq('trang_thai', 'da_xoa')   // ẩn khách đã xoá mềm
-  const term = q.trim()
-  if (term) {
-    const safe = term.replace(/[%_]/g, (c) => '\\' + c)
-    query = query.or(`full_name.ilike.%${safe}%,primary_phone.ilike.%${safe}%`)
+  // SĐT gõ có dấu cách / chấm ("0979 868 667") → dính lại thành một số.
+  const kw = antoanChoOr(chuanHoaTuKhoa(/^[\d\s.+-]+$/.test(q) ? q.replace(/\D/g, '') : q))
+  if (kw) {
+    const idMa = await idKhachTheoMa(db, kw)
+    for (const dk of dieuKienTungTu(kw, ['ten_kd'], ['primary_phone', 'ma_kh', 'customer_code'])) {
+      query = query.or(idMa.length ? `${dk},id.in.(${idMa.join(',')})` : dk)
+    }
   }
-  const { data, error } = await query.order('full_name').limit(limit)
+  // Lấy dư rồi mới xếp theo độ khớp và cắt: cắt ngay ở DB theo ABC thì người đúng tên có thể rơi ngoài `limit`.
+  const { data, error } = await query.order('full_name').order('id').limit(kw ? 200 : limit)
   if (error) throw new Error(error.message)
-  return (data ?? []) as KhachTom[]
+  return kemMay(db, xepTheoTen((data ?? []) as KhachTom[], kw, (k) => k.full_name).slice(0, limit))
 }
 
 // ── Đăng ký BH (Đợt 1): chọn máy -> serial của máy, hoặc serial -> soi trạng thái ──
@@ -4159,6 +4225,22 @@ export async function taoKhachChoDuyet(input: {
   return { ok: true, id }
 }
 
+/**
+ * Đưa một khách Sales sang CSKH: nối hồ sơ trùng SĐT, chưa có thì tạo (CEO 23/12). Luật nằm ở RPC `cs_sales_sang_cskh` — dùng chung
+ * với lượt quét tự động khi giao máy; RPC tự ghi audit_log.
+ */
+export async function taoHoSoTuSales(maSales: string): Promise<{ ok: true; id: string; noi: boolean } | { ok: false; error: string }> {
+  await requireStaff()
+  await doQuyen('cs.khach.sua')
+  const nv = await layNhanVien()
+  const { data, error } = await dataClient().rpc('cs_sales_sang_cskh', { p_ma: maSales, p_nguoi: nv?.email ?? 'cskh' })
+  if (error) return { ok: false, error: error.message }
+  const kq = (data as { ket_qua: string; cs_id: string | null; ly_do: string | null }[] | null)?.[0]
+  if (!kq?.cs_id || kq.ket_qua === 'can_xem') return { ok: false, error: kq?.ly_do ?? 'Chưa tạo được hồ sơ CSKH.' }
+  revalidatePath('/khach-hang'); revalidatePath('/bh-cho-kich-hoat'); revalidatePath('/sales/khach')
+  return { ok: true, id: kq.cs_id, noi: kq.ket_qua !== 'tao' }
+}
+
 /** Đăng ký bảo hành: gắn máy (serial) cho khách + kích hoạt BH. */
 export async function dangKyBaoHanh(input: {
   serial: string; customer_id: string; install_date: string; install_address?: string
@@ -4231,6 +4313,8 @@ export type BHChoKichHoat = {
   ngay_dat_hang: string | null
   ma_don: string | null
   so_luong: number | null
+  /** Mã khách bên Sales của dòng đơn bán — khách chưa có hồ sơ CSKH thì tạo từ mã này. */
+  ma_sales: string | null
 }
 
 /**
@@ -4243,7 +4327,7 @@ export async function bhChoKichHoat(q = '', nguon?: string, limit = 500): Promis
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
   let query = dataClient().from('v_bh_cho_kich_hoat')
-    .select('nguon, serial, ma_noi_bo, ten_noi_bo, customer_id, ten_khach, sdt_khach, dia_chi, ngay_lap, ngay_dat_hang, ma_don, so_luong')
+    .select('nguon, serial, ma_noi_bo, ten_noi_bo, customer_id, ten_khach, sdt_khach, dia_chi, ngay_lap, ngay_dat_hang, ma_don, so_luong, ma_sales')
   if (nguon) query = query.eq('nguon', nguon)
   const term = q.trim()
   if (term) {
@@ -4751,7 +4835,7 @@ export async function listKhachHang(
     /** Tham số URL của Lọc ▸ trường (`tinh`, `nguon` — TRUONG_KHACH). */
     loc?: Record<string, string | undefined>
   } = {}
-): Promise<KetQuaTrang<Customer & { machines: number }>> {
+): Promise<KetQuaTrang<Customer & { machines: number; da_nhan_may?: boolean }>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
   const db = dataClient()
@@ -4793,6 +4877,7 @@ export async function listKhachHang(
   if (error) throw new Error(error.message)
   const customers = (data ?? []) as Customer[]
 
+  const daNhan = await maDaNhanMay(customers.map((c) => c.customer_code))
   const { data: ibs, error: e2 } = await db
     .from('installed_base').select('customer_id').in('customer_id', customers.map((c) => c.id))
   if (e2) throw new Error(e2.message)
@@ -4804,21 +4889,24 @@ export async function listKhachHang(
 
   const tong = count ?? 0
   return {
-    rows: customers.map((c) => ({ ...c, machines: dem.get(c.id) ?? 0 })),
+    rows: customers.map((c) => ({ ...c, machines: dem.get(c.id) ?? 0, da_nhan_may: daNhan.has(c.customer_code ?? '') })),
     tong, trang, soTrang: Math.max(1, Math.ceil(tong / moi)), sapXep: sx,
   }
 }
 
-/** Khách có ticket / máy mà mã chứa `kw` (một từ, ≥ 4 ký tự — mã không có khoảng trắng). Tối đa 50. */
+/** Khách có ticket / máy mà mã chứa `kw`, hoặc SĐT PHỤ khớp (một từ, ≥ 4 ký tự; SĐT từ 6 số). Mỗi nguồn tối đa 50. */
 async function idKhachTheoMa(db: ReturnType<typeof dataClient>, kw: string): Promise<string[]> {
   if (kw.length < 4 || /\s/.test(kw)) return []
-  const [t, m] = await Promise.all([
+  const [t, m, p] = await Promise.all([
     db.from('tickets').select('customer_id').ilike('ticket_code', `%${kw}%`).not('customer_id', 'is', null).limit(50),
     db.from('installed_base').select('customer_id').ilike('serial', `%${kw}%`).not('customer_id', 'is', null).limit(50),
+    /^\d{6,}$/.test(kw)
+      ? db.from('customer_contacts').select('customer_id').ilike('phone', `%${kw.slice(-9)}%`).not('customer_id', 'is', null).limit(50)
+      : { data: [], error: null },
   ])
-  if (t.error) throw new Error(t.error.message)
-  if (m.error) throw new Error(m.error.message)
-  return [...new Set([...(t.data ?? []), ...(m.data ?? [])].map((r) => (r as { customer_id: string }).customer_id))]
+  const loi = t.error ?? m.error ?? p.error
+  if (loi) throw new Error(loi.message)
+  return [...new Set([...(t.data ?? []), ...(m.data ?? []), ...(p.data ?? [])].map((r) => (r as { customer_id: string }).customer_id))]
 }
 
 /** Tab "Nghi trùng" của bảng khách: mỗi cặp một dòng = hồ sơ sẽ bị gộp (`gop`), kèm hồ sơ giữ. */

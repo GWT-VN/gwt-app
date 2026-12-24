@@ -118,7 +118,7 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
                 <TheSo nhan="Tồn âm" so={tom.am} mau={tom.am ? 'text-destructive' : ''}
                   phu={tom.am ? <Link href={duongKho('cb=am&view=am')} className="underline underline-offset-2">Xem mã tồn âm</Link> : undefined} />
                 <TheSo nhan="Dòng chờ duyệt mã" so={tom.choDuyet} mau={tom.choDuyet ? 'text-(--color-text-warning)' : ''}
-                  phu={tom.choDuyet ? <Link href={`/kho/cho-duyet${k !== 'NX' ? `?kho=${k}` : ''}`} className="text-(--color-text-info) underline">xem — chưa tính vào tồn</Link> : 'không có'} />
+                  phu={tom.choDuyet ? <Link href={`/kho/cho-duyet${k !== 'NX' ? `?kho=${k}` : ''}`} className="underline">xem — chưa tính vào tồn</Link> : 'không có'} />
               </div>
               {tt && (
                 <Card className="space-y-2">
