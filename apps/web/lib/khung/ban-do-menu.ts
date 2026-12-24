@@ -1,5 +1,6 @@
 // File THƯỜNG (không 'use client', không icon): bản đồ khu + menu của khung điều hướng v2, tính thuần từ quyền.
 // Icon gắn ở client (components/khung/KhungGwt.tsx) — component Phosphor không đi qua ranh giới server.
+import { TON_DA_CHOT } from '@/lib/kho/nhan'
 import type { MaQuyen } from '@/lib/nen-tang/quyen'
 
 /** `khop` = đường của các trang nằm trong mục mà không phải tiền tố của `href` (Wiki). */
@@ -96,8 +97,8 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     ten: 'Kho',
     mau: '#5560c9',
     menu: [
-      m('Tồn kho', '/kho'),
-      m('Nhật ký nhập / xuất', '/kho/nhat-ky'),
+      // Tồn kho ẩn thì /kho và thẻ kho từng mã thuộc Nhật ký.
+      ...(TON_DA_CHOT ? [m('Tồn kho', '/kho'), m('Nhật ký nhập / xuất', '/kho/nhat-ky')] : [{ ...m('Nhật ký nhập / xuất', '/kho/nhat-ky'), khop: ['/kho'] }]),
       m('Chờ duyệt mã', '/kho/cho-duyet'),
       m('Báo cáo tháng', '/kho/bao-cao'),
       ...(co('kho.so.sua') ? [m('Kiểm kê', '/kho/kiem-ke')] : []),

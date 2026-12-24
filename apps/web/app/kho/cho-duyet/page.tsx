@@ -6,11 +6,12 @@ import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangDungSan } from '@/components/BangDungSan'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { daCauHinhKho, kho, type DongChoDuyet } from '@/lib/kho/doc'
-import { LOAI, mauLoai } from '@/lib/kho/nhan'
+import { LOAI } from '@/lib/kho/nhan'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { ChonKho } from '../_chon-kho'
 import { chanKho, coTheSuaKho } from '../_gac'
 import { DuyetDong, KhuSuaKho } from '../_sua'
-import { GhiChuKho, KhungBangKho, LINK_SHEET_KHO, LinkTin, NutDauKho, khoTu, ngayVN, rongLoiKho, sl, thu } from '../_ui'
+import { GhiChuKho, KhungBangKho, LinkTin, congCuKho, khoTu, ngayVN, rongLoiKho, sl, thu } from '../_ui'
 import { TAB_CHO_DUYET, TRUONG_CHO_DUYET } from '../truong-kho'
 
 export const metadata = { title: 'Chờ duyệt mã · GWT Kho' }
@@ -19,9 +20,9 @@ export const dynamic = 'force-dynamic'
 const COT: CotBang[] = [
   // CEO 30/11: cột chính (đầu, ghim, chữ chính) = Tên ghi trong tin (hàng cần duyệt); Ngày thành cột phụ (chữ phụ).
   { id: 'raw_name', ten: 'Tên ghi trong tin', kieu: 'sap', khoa: true, chinh: true, rongToiDa: 280, nghia: { tang: 'Tên từ A đến Z', giam: 'Tên từ Z đến A' } },
+  { id: 'qty', ten: 'SL', kieu: 'sap', nghia: { tang: 'Ít trước', giam: 'Nhiều trước' } },
   { id: 'ngay', ten: 'Ngày', kieu: 'sap', nghia: { tang: 'Cũ nhất trước', giam: 'Mới nhất trước' } },
   { id: 'loai', ten: 'Loại', kieu: 'thuong' },
-  { id: 'qty', ten: 'SL', kieu: 'sap', phai: true, nghia: { tang: 'Ít trước', giam: 'Nhiều trước' } },
   { id: 'purpose', ten: 'Lý do / cho ai', kieu: 'thuong', rongToiDa: 220 },
   { id: 'goi_y', ten: 'Bot gợi ý mã', kieu: 'thuong', rongToiDa: 240 },
   { id: 'keeper', ten: 'Người nhắn', kieu: 'thuong' },
@@ -73,22 +74,24 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
             khu="Kho"
             timKiem="Tìm tên trong tin / mã gợi ý / người nhắn…"
             truong={TRUONG_CHO_DUYET.map((x) => ({ ...x, tuyChon: LOAI.map((g) => ({ giaTri: g, nhan: g })) }))}
-            cot={sua ? [...COT, COT_DUYET] : COT}
+            // Việc của màn là duyệt → cột Duyệt đứng ngay sau SL (ô chọn mã đã điền sẵn mã bot gợi ý).
+            cot={sua ? COT.flatMap((c) => (c.id === 'qty' ? [c, COT_DUYET] : [c])) : COT}
             dienThoai={{ tren: 'raw_name', duoi: 'ngay', duoiPhai: 'qty' }}
             tong={ds.length}
-            nutChinh={<NutDauKho kho={k} />}
+            nutChinh={<ChonKho kho={k} />}
+            congCu={congCuKho}
             sapXep={sapXep}
             rong={r.ok ? undefined : rongLoiKho(r.loi)}
             dong={ds.map((d) => ({
               khoa: String(d.id),
               o: {
                 ngay: ngayVN(d.ngay),
-                loai: <span className={`font-medium ${mauLoai(d.loai)}`}>{d.loai}</span>,
-                raw_name: <span className="font-medium">{d.raw_name}</span>,
+                loai: d.loai,
+                raw_name: d.raw_name,
                 qty: <span className="font-semibold">{sl(d.qty)}</span>,
                 purpose: <span className="text-muted-foreground">{d.purpose ?? ''}</span>,
                 goi_y: d.suggest_code
-                  ? <><span className="tabular-nums">{d.suggest_code}</span><div className="text-xs text-muted-foreground">{d.suggest_name ?? ''}</div></>
+                  ? <span className="block truncate" title={d.suggest_name ?? undefined}><span className="tabular-nums">{d.suggest_code}</span><span className="ml-2 text-xs text-muted-foreground">{d.suggest_name ?? ''}</span></span>
                   : null,
                 keeper: d.keeper ?? '',
                 ghi_luc: <span className="text-muted-foreground">{ngayVN(d.ghi_luc)}</span>,
@@ -99,15 +102,9 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
             ghiChu={
               <>
                 {dm && !dm.ok && <Alert color="warning"><AlertDescription>Chưa tải được danh mục mã ({dm.loi}) — ô chọn mã sẽ trống.</AlertDescription></Alert>}
-                <GhiChuKho moTa="Dòng có tên hàng bot chưa biết mã — CHƯA tính vào tồn">
-                  {sua
-                    ? <>Duyệt <b>ngay tại bảng</b>: chọn mã (đã điền sẵn mã bot gợi ý nếu có) rồi bấm <b>Duyệt</b>; không phải hàng kho thì <b>Bỏ qua</b>.
-                      Giữ tick <b>“Nhớ tên này”</b> để lần sau bot tự nhận tên đó.{' '}</>
-                    : <>Người có quyền <b>Sửa sổ kho</b> duyệt được ngay trên trang này.{' '}</>}
-                  Hoặc duyệt trên Google Sheet, tab <b>“Chờ duyệt”</b>: chọn mã ở ô vàng <b>“Mã duyệt”</b> (hoặc gõ <b>BỎ QUA</b>).
-                  Trong ~20 giây bot ghi sổ, nhớ tên đó và đổi biểu tượng tin Discord ⏳ → ✅.{' '}
-                  <a href={LINK_SHEET_KHO} target="_blank" rel="noreferrer" className="font-medium underline">Mở Sheet ↗</a>{' '}
-                </GhiChuKho>
+                <GhiChuKho moTa={<>Các dòng này chưa tính vào tồn. {sua
+                  ? 'Chọn mã rồi bấm Duyệt; không phải hàng kho thì Bỏ qua. “Nhớ tên này” để lần sau bot tự nhận tên đó'
+                  : 'Người có quyền Sửa sổ kho duyệt được ngay trên trang này'}</>} />
               </>
             }
           />

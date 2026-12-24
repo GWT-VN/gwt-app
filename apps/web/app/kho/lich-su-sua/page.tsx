@@ -1,15 +1,14 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge, BadgeDot } from '@/components/ui/badge'
 import { Suspense } from 'react'
 import { listTabView } from '@/app/actions'
 import { docTatCa } from '@/bang/locTruong'
 import { BangDungSan } from '@/components/BangDungSan'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { daCauHinhKho, kho, MOI_TRANG } from '@/lib/kho/doc'
-import { mauLoai } from '@/lib/kho/nhan'
 import { HANH_DONG_SUA, NGUON_SUA, moTaDoi, nhanHanhDong, nhanNguon } from '@/lib/kho/sua'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { chanKho } from '../_gac'
-import { GhiChuKho, KhungBangKho, LinkMa, LinkTin, NutDauKho, ngayVN, rongLoiKho, thu } from '../_ui'
+import { GhiChuKho, KhungBangKho, LinkMa, LinkTin, congCuKho, ngayVN, rongLoiKho, thu } from '../_ui'
 import { motGiaTri, TAB_LICH_SU, TRUONG_LICH_SU } from '../truong-kho'
 
 export const metadata = { title: 'Lịch sử sửa · GWT Kho' }
@@ -23,10 +22,11 @@ const COT: CotBang[] = [
   { id: 'dong', ten: 'Dòng / mã', kieu: 'thuong', khoa: true, chinh: true, rongToiDa: 320 },
   { id: 'luc', ten: 'Lúc', kieu: 'thuong' },
   { id: 'hanh_dong', ten: 'Hành động', kieu: 'thuong' },
+  { id: 'doi', ten: 'Thay đổi', kieu: 'thuong', rongToiDa: 360 },
   { id: 'nguon', ten: 'Nguồn', kieu: 'thuong' },
   { id: 'nguoi', ten: 'Người', kieu: 'thuong' },
-  { id: 'doi', ten: 'Thay đổi', kieu: 'thuong', rongToiDa: 360 },
   { id: 'ly_do', ten: 'Lý do', kieu: 'thuong', rongToiDa: 240 },
+  { id: 'tin', ten: 'Tin Discord', kieu: 'thuong' },
 ]
 const KHONG_HO_TRO = {
   tieuDe: 'Sổ kho chỉ lọc được một giá trị mỗi trường',
@@ -74,7 +74,7 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
           trang={trang}
           soTrang={Math.max(1, Math.ceil(tong / MOI_TRANG))}
           moiTrang={MOI_TRANG}
-          nutChinh={<NutDauKho />}
+          congCu={congCuKho}
           rong={!r.ok ? rongLoiKho(r.loi) : khongLoc ? KHONG_HO_TRO : undefined}
           dong={dong.map((d) => {
             const doi = moTaDoi(d.truoc, d.sau)
@@ -83,25 +83,19 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
               ma: d.internal_code ?? undefined,
               o: {
                 luc: <span className="text-muted-foreground">{ngayVN(d.luc)}</span>,
-                hanh_dong: <Badge variant="soft" color={MAU_HANH_DONG[d.hanh_dong] ?? 'secondary'}>{nhanHanhDong(d.hanh_dong)}</Badge>,
+                hanh_dong: <Badge variant="soft" color={MAU_HANH_DONG[d.hanh_dong] ?? 'secondary'}><BadgeDot />{nhanHanhDong(d.hanh_dong)}</Badge>,
                 // Ô trống không "—" (luật bảng Ticket/KH): `nhanNguon(null)` trả "—" (lib/kho/sua.ts — chưa sửa ở gốc).
                 nguon: d.nguon ? nhanNguon(d.nguon) : null,
                 nguoi: <span title={d.nguoi ?? ''}>{(d.nguoi ?? '').split('@')[0]}</span>,
+                // Một dòng như mọi bảng; bấm mở Xem nhanh hoặc rê chuột để xem đủ (chỉ ô trong bảng mới cắt …).
                 dong: (
-                  <>
-                    <div className="flex flex-wrap items-center gap-x-2">
-                      <LinkMa ma={d.internal_code} />
-                      {d.dong_id && <span className="text-xs text-muted-foreground">dòng #{d.dong_id}</span>}
-                      <LinkTin id={d.discord_msg_id} />
-                    </div>
-                    {(d.raw_name || d.loai) && (
-                      <div className="text-xs text-muted-foreground">
-                        {d.loai && <span className={`font-medium ${mauLoai(d.loai)}`}>{d.loai}</span>}{d.ngay && ` · ${ngayVN(d.ngay)}`}{d.raw_name && ` · ${d.raw_name}`}
-                      </div>
-                    )}
-                  </>
+                  <span className="in-[td]:block in-[td]:truncate">
+                    <LinkMa ma={d.internal_code} />
+                    <span className="ml-2 text-xs text-muted-foreground">{[d.loai, d.ngay && ngayVN(d.ngay), d.raw_name].filter(Boolean).join(' · ')}</span>
+                  </span>
                 ),
-                doi: doi.length ? <ul className="space-y-0.5 text-xs">{doi.map((x, i) => <li key={i}>{x}</li>)}</ul> : null,
+                doi: doi.length ? <span className="text-xs in-[td]:block in-[td]:truncate" title={doi.join('\n')}>{doi.join(' · ')}</span> : null,
+                tin: <LinkTin id={d.discord_msg_id} />,
                 ly_do: <span className="text-xs text-muted-foreground">{d.ly_do && d.ly_do !== d.hanh_dong ? d.ly_do : ''}</span>,
               },
             }

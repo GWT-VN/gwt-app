@@ -19,7 +19,7 @@ export function ChonKho({ kho }: { kho: string }) {
   }
   return (
     <Select value={kho} onValueChange={doi}>
-      <SelectTrigger aria-label="Kho" className="w-48 max-w-full">
+      <SelectTrigger aria-label="Kho" className="w-auto max-w-full rounded-(--radius-full)">
         <SelectValue>{KHO.find((x) => x.ma === kho)?.ten}</SelectValue>
       </SelectTrigger>
       <SelectContent>

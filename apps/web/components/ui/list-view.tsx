@@ -427,7 +427,8 @@ export function NutMoTen({
           <span className="sr-only">{ngu}</span>{' '}
         </>
       )}
-      {children ?? ten}
+      {/* Bọc Fragment: phần tử do server component truyền vào không bị React dev báo thiếu `key`. */}
+      <Fragment>{children ?? ten}</Fragment>
     </button>
   )
 }

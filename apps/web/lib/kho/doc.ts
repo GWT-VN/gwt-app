@@ -76,7 +76,6 @@ export function taoKho(rpc: GoiHam) {
       }))
       return {
         kho: r?.kho ?? kho, ghiGanNhat: r?.ghi_gan_nhat ?? null, dong,
-        tom: { soMa: dong.length, sapHet: dong.filter((d) => d.canh_bao === 'sap_het').length, am: dong.filter((d) => d.canh_bao === 'am').length, choDuyet: Number(r?.cho_duyet ?? 0) },
       }
     },
     async nhatKy(loc: LocNhatKy = {}): Promise<{ tong: number; dong: DongSo[] }> {

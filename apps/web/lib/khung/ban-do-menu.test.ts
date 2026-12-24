@@ -48,7 +48,11 @@ test('mục đang ở: trùng hẳn > tiền tố dài nhất > bảng CHA; "/wo
   const menu = (id: string) => k.find((x) => x.id === id)!.menu
   expect(mucCuaDuong('/work/team', menu('viec'))?.href).toBe('/work/team')
   expect(mucCuaDuong('/work', menu('viec'))?.href).toBe('/work')
-  expect(mucCuaDuong('/kho/ma/ABC', menu('kho'))?.href).toBe('/kho')
+  // Tồn kho ẩn tới khi kiểm kê xong (CEO 24/12, `TON_DA_CHOT`) → vào Kho là Nhật ký, thẻ kho từng mã cũng thuộc Nhật ký.
+  expect(menu('kho').map((x) => x.ten)).not.toContain('Tồn kho')
+  expect(menu('kho')[0].href).toBe('/kho/nhat-ky')
+  expect(mucCuaDuong('/kho/ma/ABC', menu('kho'))?.href).toBe('/kho/nhat-ky')
+  expect(mucCuaDuong('/kho/bao-cao', menu('kho'))?.href).toBe('/kho/bao-cao')
   expect(mucCuaDuong('/khach/gop', menu('cskh'))?.href).toBe('/khach-hang')
   expect(mucCuaDuong('/khach/123', menu('cskh'))?.href).toBe('/khach-hang')
   expect(mucCuaDuong('/may/SN-1', menu('cskh'))?.href).toBe('/serial')

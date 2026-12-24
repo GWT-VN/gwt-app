@@ -51,14 +51,13 @@ describe('lib/kho/doc — sổ số lượng kho v2, CHỈ gọi hàm đọc wh_
     expect(r.tong).toBe(250)
   })
 
-  it('ton: số dạng chuỗi (numeric của Postgres) → number; tổng hợp số mã / sắp hết / âm', async () => {
+  it('ton: số dạng chuỗi (numeric của Postgres) → number', async () => {
     const { rpc } = gia({ wh_app_ton: { kho: 'NX', cho_duyet: 3, ghi_gan_nhat: '2026-11-03T10:00:00Z', dong: [
       { internal_code: 'A', ten: 'Aa', danh_muc: 'POU', don_vi: 'Cái', tong_nhap: '6', tong_xuat: '3', dieu_chinh: '-1', ton: '2', ton_toi_thieu: '5', cap_nhat: '2026-11-02', canh_bao: 'sap_het' },
       { internal_code: 'B', ten: 'Bb', danh_muc: 'POU', don_vi: null, tong_nhap: '1', tong_xuat: '2', dieu_chinh: '0', ton: '-1', ton_toi_thieu: null, cap_nhat: '2026-11-02', canh_bao: 'am' },
     ] } })
     const r = await taoKho(rpc).ton()
     expect(r.dong[0].ton).toBe(2); expect(r.dong[0].dieu_chinh).toBe(-1); expect(r.dong[1].ton_toi_thieu).toBeNull()
-    expect(r.tom).toEqual({ soMa: 2, sapHet: 1, am: 1, choDuyet: 3 })
   })
 
   it('theKho: mã rỗng → không gọi DB', async () => {

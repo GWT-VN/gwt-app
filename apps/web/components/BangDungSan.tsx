@@ -40,7 +40,7 @@ export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: s
  */
 export function BangDungSan({
   tieuDe, nhan, bang, tabCoDinh, tabRieng, quyenTabChung, viDuTen, khu,
-  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, rong, ghiChu, canhBao, sapXep,
+  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, congCu, rong, ghiChu, canhBao, sapXep,
 }: {
   tieuDe: string
   /** Danh từ bản ghi: "mã hàng", "dòng sổ"… */
@@ -68,6 +68,8 @@ export function BangDungSan({
   /** Số dòng mỗi trang của nguồn (cho "1–100 trên N"); mặc định của PhanTrang (50). */
   moiTrang?: number
   nutChinh?: ReactNode
+  /** Nút icon đứng trước Lọc (menu ⋯ của màn) — như `BangDanhSachF`. */
+  congCu?: ReactNode
   /** Câu rỗng riêng (vd lọc mà nguồn dữ liệu chưa làm được · `kieu: 'loi'` = nguồn lỗi / chưa cấu hình). */
   rong?: { tieuDe: string; moTa?: ReactNode; kieu?: 'loc' | 'loi' }
   /** Ghi chú của màn, dưới bảng. */
@@ -201,16 +203,19 @@ export function BangDungSan({
           xemNhanh={xn.cheDo}
           onXemNhanh={xn.doiCheDo}
           loc={
-            truong.length ? (
-              <NutLoc
-                ref={refNutLoc}
-                truong={truong}
-                dieuKien={dk}
-                onDoi={datLoc}
-                onXoaHet={xoaLoc}
-                coCot={(id) => laBang && dong.length > 0 && cotBang.hien.some((c) => truongCua(c.id) === id)}
-              />
-            ) : undefined
+            <>
+              <Khe>{congCu}</Khe>
+              {truong.length > 0 && (
+                <NutLoc
+                  ref={refNutLoc}
+                  truong={truong}
+                  dieuKien={dk}
+                  onDoi={datLoc}
+                  onXoaHet={xoaLoc}
+                  coCot={(id) => laBang && dong.length > 0 && cotBang.hien.some((c) => truongCua(c.id) === id)}
+                />
+              )}
+            </>
           }
           caiDat={
             <CaiDatHienThi

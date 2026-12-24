@@ -61,7 +61,7 @@ export function NutSuaDong({ dong }: { dong: DongSuaDuoc }) {
   return (
     <div className="flex gap-1">
       <Button type="button" onClick={() => setMo('sua')} variant="outline" size="sm">Sửa</Button>
-      <Button type="button" onClick={() => setMo('huy')} variant="outline" size="sm" className="text-destructive">Huỷ</Button>
+      <Button type="button" onClick={() => setMo('huy')} variant="outline" size="sm" className="text-(--color-text-danger)">Huỷ</Button>
       {mo === 'sua' && <HopSua dong={dong} onDong={() => setMo(null)} />}
       {mo === 'huy' && <HopHuy dong={dong} onDong={() => setMo(null)} />}
     </div>
@@ -184,19 +184,20 @@ export function DuyetDong({ id, rawName, goiY }: { id: number; rawName: string; 
   }
 
   return (
-    <div className="min-w-[260px] space-y-1.5">
-      <Combobox aria-label={`Mã hàng cho ${rawName}`} value={ma || null} onValueChange={(gt) => setMa(gt ?? '')} options={danhMuc}
-        placeholder="Chọn mã hàng…" />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1 text-xs text-muted-foreground" title={`Bot nhớ “${chuanTen(rawName)}” = mã này, lần sau tự nhận`}>
-          <Checkbox checked={nho} onCheckedChange={(c) => setNho(c === true)} /> Nhớ tên này cho lần sau
+    // Trong bảng: một hàng để dòng cao như các bảng khác. Ở panel Xem nhanh (điện thoại): tự xuống dòng, không tràn mất nút.
+    <div>
+      <div className="flex flex-wrap items-center gap-2 in-[td]:flex-nowrap">
+        <div className="w-48 shrink-0 in-[td]:w-56">
+          <Combobox aria-label={`Mã hàng cho ${rawName}`} value={ma || null} onValueChange={(gt) => setMa(gt ?? '')} options={danhMuc}
+            placeholder="Chọn mã hàng…" />
+        </div>
+        <label className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground" title={`Bot nhớ “${chuanTen(rawName)}” = mã này, lần sau tự nhận`}>
+          <Checkbox className="top-0" checked={nho} onCheckedChange={(c) => setNho(c === true)} /> Nhớ tên này
         </label>
-        <span className="ml-auto flex gap-1">
-          <Button type="button" onClick={duyet} disabled={dang || !ma} size="sm">{dang ? '…' : 'Duyệt'}</Button>
-          <Button type="button" onClick={boQua} disabled={dang} variant="outline" size="sm">Bỏ qua</Button>
-        </span>
+        <Button type="button" onClick={duyet} disabled={dang || !ma} size="sm">{dang ? '…' : 'Duyệt'}</Button>
+        <Button type="button" onClick={boQua} disabled={dang} variant="outline" size="sm">Bỏ qua</Button>
       </div>
-      {loi && <p className="text-xs text-destructive">{loi}</p>}
+      {loi && <p className="text-xs text-(--color-text-danger)">{loi}</p>}
     </div>
   )
 }

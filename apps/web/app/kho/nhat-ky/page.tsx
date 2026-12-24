@@ -5,11 +5,12 @@ import { docTatCa } from '@/bang/locTruong'
 import { BangDungSan } from '@/components/BangDungSan'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { daCauHinhKho, kho, MOI_TRANG } from '@/lib/kho/doc'
-import { LOAI, mauLoai } from '@/lib/kho/nhan'
+import { LOAI } from '@/lib/kho/nhan'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
+import { ChonKho } from '../_chon-kho'
 import { chanKho, coTheSuaKho } from '../_gac'
 import { KhuSuaKho, NutSuaDong } from '../_sua'
-import { GhiChuKho, KhungBangKho, KhungKho, LinkMa, LinkTin, LoiKho, NhanSuaTay, NutDauKho, TrangThai, khoTu, ngayVN, sl, thu } from '../_ui'
+import { GhiChuKho, KhungBangKho, KhungKho, LinkMa, LinkTin, LoiKho, NhanSuaTay, TrangThai, congCuKho, khoTu, ngayVN, sl, thu } from '../_ui'
 import { khoangNgay, motGiaTri, TAB_NHAT_KY, TRANG_THAI_SO, TRUONG_NHAT_KY } from '../truong-kho'
 
 export const metadata = { title: 'Nhật ký kho · GWT Kho' }
@@ -21,14 +22,14 @@ const COT: CotBang[] = [
   { id: 'ngay', ten: 'Ngày', kieu: 'thuong' },
   { id: 'loai', ten: 'Loại', kieu: 'thuong' },
   { id: 'raw_name', ten: 'Tên ghi trong tin', kieu: 'thuong', rongToiDa: 280 },
-  { id: 'qty', ten: 'SL', kieu: 'thuong', phai: true },
+  { id: 'qty', ten: 'SL', kieu: 'thuong' },
   { id: 'purpose', ten: 'Lý do / cho ai', kieu: 'thuong', rongToiDa: 220 },
   { id: 'note', ten: 'Ghi chú', kieu: 'thuong', rongToiDa: 220 },
   { id: 'keeper', ten: 'Người nhắn', kieu: 'thuong' },
   { id: 'trang_thai', ten: 'Trạng thái', kieu: 'thuong' },
   { id: 'tin', ten: 'Tin Discord', kieu: 'thuong' },
 ]
-const COT_SUA: CotBang = { id: 'sua', ten: 'Sửa', kieu: 'thuong', batBuoc: true }
+const COT_SUA: CotBang = { id: 'sua', ten: 'Thao tác', kieu: 'thuong', batBuoc: true }
 const KHONG_HO_TRO = {
   tieuDe: 'Sổ kho chỉ lọc được một giá trị mỗi trường',
   moTa: 'Chọn đúng một Loại / một Trạng thái (hoặc dùng tab), rồi lọc lại.',
@@ -84,20 +85,24 @@ export default async function KhoNhatKyPage({ searchParams }: { searchParams: Pr
             }))}
             locCot={{ trang_thai: 'tt' }}
             cot={sua ? [...COT, COT_SUA] : COT}
-            dienThoai={{ tren: 'ma', duoi: 'ngay', duoiPhai: 'qty' }}
+            dienThoai={{ tren: 'ma', duoi: 'raw_name', duoiPhai: 'qty' }}
             tong={tong}
             trang={trang}
             soTrang={Math.max(1, Math.ceil(tong / MOI_TRANG))}
             moiTrang={MOI_TRANG}
-            nutChinh={<NutDauKho kho={k} />}
+            nutChinh={<ChonKho kho={k} />}
+            congCu={congCuKho}
             rong={khongLoc ? KHONG_HO_TRO : undefined}
             dong={dong.map((d) => ({
               khoa: String(d.id),
               ma: d.internal_code ?? undefined,
               o: {
                 ngay: ngayVN(d.ngay),
-                loai: <span className={`font-medium ${mauLoai(d.loai)}`}>{d.loai}</span>,
-                ma: <><LinkMa ma={d.internal_code} kho={k} />{d.ten && <div className="text-xs text-muted-foreground">{d.ten}</div>}</>,
+                loai: d.loai,
+                // Mã + tên trên MỘT dòng (dòng bảng cao 44 như mọi bảng); tên dài cắt …, rê xem đủ. Chưa duyệt mã → chữ mờ như "Chưa phân loại" của ticket.
+                ma: d.internal_code
+                  ? <span className="block truncate" title={d.ten ?? undefined}><LinkMa ma={d.internal_code} kho={k} />{d.ten && <span className="ml-2 text-xs text-muted-foreground">{d.ten}</span>}</span>
+                  : <span className="font-normal text-muted-foreground">Chưa có mã</span>,
                 raw_name: d.raw_name,
                 qty: <span className="font-semibold">{sl(d.qty)}</span>,
                 purpose: <span className="text-muted-foreground">{d.purpose ?? ''}</span>,

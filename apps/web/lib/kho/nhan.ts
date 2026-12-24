@@ -4,20 +4,8 @@
 const TRANG_THAI: Record<string, string> = { approved: 'đã vào sổ', need_review: 'chờ duyệt mã', rejected: 'bỏ qua', none: '' }
 export const nhanTrangThai = (x: string | null | undefined) => (x ? TRANG_THAI[x] ?? x : '')
 
-export function mauTrangThai(x: string | null | undefined): string {
-  if (x === 'need_review') return 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-  if (x === 'rejected') return 'bg-slate-100 text-slate-500'
-  return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-}
-
 const CANH_BAO: Record<string, string> = { sap_het: 'Sắp hết', am: 'Âm — kiểm lại' }
 export const nhanCanhBao = (x: string | null | undefined) => (x ? CANH_BAO[x] ?? x : '')
-
-export function mauLoai(loai: string): string {
-  if (loai === 'Nhập') return 'text-emerald-700'
-  if (loai === 'Xuất') return 'text-red-700'
-  return 'text-indigo-700'
-}
 
 /** Kênh Discord kho Nguyễn Xiển — bot Bắp đọc tin ở đây. */
 export const KENH_KHO_NX = '1484056527173062737'
@@ -29,3 +17,9 @@ export function linkTinDiscord(id: string | null | undefined, kenh = KENH_KHO_NX
 export const LOAI = ['Nhập', 'Xuất', 'Điều chỉnh'] as const
 export const KHO = [{ ma: 'NX', ten: 'Kho Nguyễn Xiển' }, { ma: 'HCM', ten: 'Kho HCM' }] as const
 export const tenKho = (ma: string) => KHO.find((k) => k.ma === ma)?.ten ?? ma
+
+/**
+ * Công tắc màn Tồn kho. CEO 24/12: ẩn tới khi kiểm kê lại cả kho một lượt, sau đó để Bắp tự cập nhật theo tin nhập / xuất.
+ * Kiểm kê xong → đổi thành true: mục menu hiện lại, /kho mở bảng tồn (đổi cùng lúc `da_chot_dau_ky` ở kenh/kho-nx.json).
+ */
+export const TON_DA_CHOT: boolean = false

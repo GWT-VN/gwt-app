@@ -32,18 +32,18 @@ export default async function KhoBaoCaoPage({ searchParams }: { searchParams: Pr
 
   return (
     <KhungKho tieuDe={tieuDe} kho={k} moTa="Đầu kỳ + nhập − xuất + điều chỉnh = cuối kỳ · chỉ dòng sổ đã duyệt mã"
-      phai={<><Link href={qs(lechThang(thang, -1))} className={nut}>← Tháng trước</Link>{thang < thangNay() && <Link href={qs(lechThang(thang, 1))} className={nut}>Tháng sau →</Link>}</>}>
+      thanh={<div className="flex items-center gap-2"><Link href={qs(lechThang(thang, -1))} className={nut}>← Tháng trước</Link>{thang < thangNay() && <Link href={qs(lechThang(thang, 1))} className={nut}>Tháng sau →</Link>}</div>}>
       <Bang dau={['Mã', 'Tên', 'ĐVT', 'Đầu kỳ', 'Nhập', 'Xuất', 'Điều chỉnh', 'Cuối kỳ']} trong={!ds.length} phai={[3, 4, 5, 6, 7]}>
         {ds.map((d) => (
           <TableRow key={d.internal_code}>
             <O><LinkMa ma={d.internal_code} kho={k} /></O>
-            <O>{d.ten ?? ''}</O>
+            <O cls="max-w-60 truncate"><span title={d.ten ?? undefined}>{d.ten ?? ''}</span></O>
             <O cls="text-muted-foreground">{d.don_vi ?? ''}</O>
             <O phai>{sl(d.dau_ky)}</O>
-            <O phai cls="text-(--color-text-success)">{d.nhap ? sl(d.nhap) : ''}</O>
-            <O phai cls="text-destructive">{d.xuat ? sl(d.xuat) : ''}</O>
-            <O phai cls="text-(--color-text-info)">{d.dieu_chinh ? sl(d.dieu_chinh) : ''}</O>
-            <O phai cls={`font-semibold ${d.cuoi_ky < 0 ? 'text-destructive' : ''}`}>{sl(d.cuoi_ky)}</O>
+            <O phai>{d.nhap ? sl(d.nhap) : ''}</O>
+            <O phai>{d.xuat ? sl(d.xuat) : ''}</O>
+            <O phai>{d.dieu_chinh ? sl(d.dieu_chinh) : ''}</O>
+            <O phai cls={`font-semibold ${d.cuoi_ky < 0 ? 'text-(--color-text-danger)' : ''}`}>{sl(d.cuoi_ky)}</O>
           </TableRow>
         ))}
         {ds.length > 0 && (

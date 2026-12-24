@@ -1,19 +1,22 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { boDau } from '@/bang'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Combobox } from '@/components/ui/combobox'
+import { DataViewToolbar } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
 import type { MucDanhMuc } from '@/lib/kho/doc'
 import type { KetQuaKiemKe } from '@/lib/kho/ghi'
+import { tenKho } from '@/lib/kho/nhan'
 import { chuanHoaKiemKe } from '@/lib/kho/sua'
 import { cn } from '@/lib/utils'
+import { ChonKho } from '../_chon-kho'
 import { kiemKeKho } from '../actions'
 
 type DongKiem = { ma: string; ten: string | null; don_vi: string | null; ton: number | null }
@@ -21,7 +24,14 @@ type DongKiem = { ma: string; ten: string | null; don_vi: string | null; ton: nu
 const so = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n)
 
 /** Bảng tồn theo mã + ô "SL đếm". Gửi các ô đã điền → hiện bảng kết quả (tồn trước, đếm, chênh). */
-export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem[]; danhMuc: MucDanhMuc[] }) {
+export function BangKiemKe({ kho, dong, danhMuc, congCu, canhBao, ghiChu }: {
+  kho: string
+  dong: DongKiem[]
+  danhMuc: MucDanhMuc[]
+  congCu?: ReactNode
+  canhBao?: ReactNode
+  ghiChu?: ReactNode
+}) {
   const [them, setThem] = useState<DongKiem[]>([])
   const [dem, setDem] = useState<Record<string, string>>({})
   const [q, setQ] = useState('')
@@ -69,7 +79,34 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
   const tenCua = (ma: string) => tatCa.find((d) => d.ma === ma)?.ten ?? danhMuc.find((d) => d.ma === ma)?.ten ?? ''
 
   return (
-    <div className="space-y-3">
+    <>
+    <DataViewToolbar
+      tieuDe="Kiểm kê"
+      timKiem={<Input type="search" shape="pill" aria-label="Lọc mã hoặc tên" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Lọc mã / tên…" />}
+      nutChinh={
+        <>
+          {/* Đang điền dở thì khoá kho: đổi kho là mất số đã điền. */}
+          {soDaDien ? <span className="text-sm font-medium">{tenKho(kho)}</span> : <ChonKho kho={kho} />}
+          <Button type="button" onClick={chuanBi} disabled={!soDaDien}>Ghi kiểm kê</Button>
+        </>
+      }
+      tabs={
+        <div className="flex flex-wrap items-center gap-3 pl-1">
+          <div className="w-64 max-w-full">
+            <Combobox aria-label="Thêm mã chưa có trong bảng" value={null} onValueChange={(ma) => { if (ma) themMa(ma) }} options={tuyChonThem}
+              placeholder="+ Thêm mã chưa có…" />
+          </div>
+          <span className="text-sm text-muted-foreground">Đã điền {soDaDien} mã</span>
+        </div>
+      }
+      dangXem="bang"
+      loc={congCu}
+    />
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Điền <b>SL đếm</b> cho mã đã đếm, bỏ trống mã chưa đếm. Bấm <b>Ghi kiểm kê</b> là có hiệu lực ngay: mã lệch được ghi thêm một dòng Điều chỉnh.
+      </p>
+      {canhBao}
       {ketQua && (
         <Card className="space-y-2">
           <div className="flex items-start justify-between gap-2">
@@ -98,7 +135,7 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                       <div className="tabular-nums">{x.internal_code}</div>
                       <div className="text-muted-foreground">{tenCua(x.internal_code)}</div>
                     </TableCell>
-                    <TableCell phai className={cn('font-semibold', x.chenh > 0 ? 'text-(--color-text-success)' : x.chenh < 0 ? 'text-destructive' : 'text-muted-foreground')}>
+                    <TableCell phai className={cn('font-semibold', x.chenh > 0 ? 'text-(--color-text-success)' : x.chenh < 0 ? 'text-(--color-text-danger)' : 'text-muted-foreground')}>
                       {x.chenh === 0 ? 'Khớp' : (x.chenh > 0 ? '+' : '') + so(x.chenh)}
                     </TableCell>
                     <TableCell phai>{so(x.ton_truoc)}</TableCell>
@@ -111,16 +148,6 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
         </Card>
       )}
 
-      <Card className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Lọc mã hoặc tên" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Lọc mã / tên…"
-          className="w-56 max-w-full" />
-        <div className="w-72 max-w-full">
-          <Combobox aria-label="Thêm mã chưa có trong bảng" value={null} onValueChange={(ma) => { if (ma) themMa(ma) }} options={tuyChonThem}
-            placeholder="+ Thêm mã chưa có trong bảng…" />
-        </div>
-        <span className="ml-auto text-xs text-muted-foreground">Đã điền {soDaDien} mã</span>
-        <Button type="button" onClick={chuanBi} disabled={!soDaDien}>Ghi kiểm kê</Button>
-      </Card>
       {loi && !xacNhan && <Alert color="danger"><AlertDescription>{loi}</AlertDescription></Alert>}
       <ConfirmDialog
         open={xacNhan !== null}
@@ -133,8 +160,8 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
         onXacNhan={gui}
       />
 
-      <TableWrap vien tabIndex={0} role="region" aria-label="Bảng nhập số đếm">
-          <Table variant="thuong" aria-label="Kiểm kê theo mã">
+      <TableWrap tabIndex={0} role="region" aria-label="Bảng nhập số đếm">
+          <Table aria-label="Kiểm kê theo mã">
             <TableHeader>
               <TableRow><TableHead scope="col">Mã</TableHead><TableHead scope="col">Tên</TableHead><TableHead scope="col">ĐVT</TableHead>
                 <TableHead phai scope="col">Tồn sổ</TableHead><TableHead phai scope="col">SL đếm</TableHead><TableHead phai scope="col">Chênh (dự kiến)</TableHead></TableRow>
@@ -147,13 +174,13 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
                 return (
                   <TableRow key={d.ma} chon={v !== ''}>
                     <TableCell className="tabular-nums">{d.ma}</TableCell>
-                    <TableCell className="min-w-56 whitespace-normal">{d.ten ?? ''}</TableCell>
+                    <TableCell className="max-w-72 truncate"><span title={d.ten ?? undefined}>{d.ten ?? ''}</span></TableCell>
                     <TableCell className="text-muted-foreground">{d.don_vi ?? ''}</TableCell>
-                    <TableCell phai className={cn(d.ton !== null && d.ton < 0 && 'text-destructive')}>{d.ton === null ? <span className="text-muted-foreground">0 (mới)</span> : so(d.ton)}</TableCell>
+                    <TableCell phai className={cn(d.ton !== null && d.ton < 0 && 'text-(--color-text-danger)')}>{d.ton === null ? <span className="text-muted-foreground">0 (mới)</span> : so(d.ton)}</TableCell>
                     <TableCell phai>
                       <Input inputMode="decimal" className="ml-auto w-24 text-right" value={v} onChange={(e) => setDem((x) => ({ ...x, [d.ma]: e.target.value }))} aria-label={`SL đếm ${d.ma}`} />
                     </TableCell>
-                    <TableCell phai className={cn(chenh ? (chenh > 0 ? 'text-(--color-text-success)' : 'text-destructive') : 'text-muted-foreground')}>
+                    <TableCell phai className={cn(chenh ? (chenh > 0 ? 'text-(--color-text-success)' : 'text-(--color-text-danger)') : 'text-muted-foreground')}>
                       {chenh === null ? '' : chenh === 0 ? 'khớp' : (chenh > 0 ? '+' : '') + so(chenh)}
                     </TableCell>
                   </TableRow>
@@ -163,6 +190,8 @@ export function BangKiemKe({ kho, dong, danhMuc }: { kho: string; dong: DongKiem
           </Table>
       </TableWrap>
       {!hien.length && <EmptyState size="sm" kieu={q.trim() ? 'loc' : 'that'} tieuDe={q.trim() ? 'Không có mã nào khớp' : 'Chưa có mã nào trong sổ'} moTa={q.trim() ? 'Đổi từ khoá lọc, hoặc thêm mã chưa có trong bảng.' : undefined} />}
+      {ghiChu}
     </div>
+    </>
   )
 }

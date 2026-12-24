@@ -152,7 +152,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
   return (
     <XemAnCtx value={onDoiXem ? xemAn : null}>
     <div data-slot="data-view-tools" className={dvCongCu}>
-      {loc}
+      <Khe>{loc}</Khe>
       {caiDat}
       {(loc || caiDat) && (onDoiXem || onXemNhanh) && (
         <span data-slot="data-view-ngan" aria-hidden="true" className={dvNgan} />

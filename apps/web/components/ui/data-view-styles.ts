@@ -30,8 +30,8 @@ export const dvTrang = cn(kv, '@container mx-auto max-w-[1584px] pt-9 px-[clamp(
 /** Gốc thanh: `.b-trang` là khung container (inline-size) — ô tìm ≤ 640 container xuống dòng riêng. */
 export const dvGoc = cn(kv, '@container')
 
-/** `.b-dau`: hàng, căn giữa, xuống dòng được, cách 12. */
-export const dvDau = cn(kv, 'flex flex-wrap items-center gap-3')
+/** `.b-dau`: hàng, căn giữa, xuống dòng được, cách 12. Cao tối thiểu bằng một nút → màn không có nút / ô tìm vẫn thẳng tiêu đề với màn khác. */
+export const dvDau = cn(kv, 'flex min-h-(--control-size-md) flex-wrap items-center gap-3')
 
 /**
  * Cụm nút chính (vd "Đăng ký BH" + "Nhập kho"): một khối xuống dòng CÙNG nhau ở khổ hẹp (đo 17/12: 390 thì nút thứ hai rơi
