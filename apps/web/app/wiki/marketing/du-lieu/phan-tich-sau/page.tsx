@@ -29,7 +29,7 @@ export default async function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Dữ liệu Supabase · video_deep_analysis</div>} tieuDe={<>Phân tích chuyên sâu</>} />
+        <PageHeader tieuDe={<>Phân tích chuyên sâu</>} />
         <p>
           Bản mổ SÂU của video mẫu{total != null ? ` — ${total} video` : ""}: cấu trúc theo mốc thời gian, lời khuyên
           dùng ngay, cơ chế phễu và cách áp cho GWT. Bấm tên video để xem nhanh; ⤢ mở đầy đủ kèm full transcript.

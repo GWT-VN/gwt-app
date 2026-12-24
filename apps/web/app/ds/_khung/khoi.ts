@@ -121,7 +121,7 @@ export const NHOM: { ten: string; lat: number; khoi: Khoi[] }[] = [
   { ten: 'Phản hồi', lat: 5, khoi: ['EmptyState', 'Skeleton', 'Progress', 'Meter', 'Banner', 'Toast'].map(m) },
   { ten: 'Toàn app', lat: 6, khoi: ['Command', 'CommandPalette', 'StatCard'].map(m) },
   { ten: 'Thông báo', lat: 6, khoi: ['Count', 'NotificationCenter', 'NotificationMatrix'].map(m) },
-  { ten: 'Bố cục', lat: 8, khoi: ['Accordion', 'Collapsible', 'ScrollArea', 'AspectRatio', 'Resizable'].map(m) },
+  { ten: 'Bố cục', lat: 8, khoi: ['Accordion', 'Collapsible', 'ScrollArea', 'AspectRatio', 'MediaCard', 'Resizable'].map(m) },
   { ten: 'Biểu đồ & chat', lat: 8, khoi: ['Chart', 'Carousel', 'Message', 'Bubble', 'Marker'].map(m) },
   { ten: 'Mẫu ghép', lat: 7, khoi: [{ ...m('MenuThuocTinh'), nhan: 'Menu thuộc tính' }] },
 ]

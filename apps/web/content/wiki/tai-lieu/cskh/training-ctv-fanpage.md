@@ -1,5 +1,6 @@
 ---
 tieuDe: "Training CTV trực Fanpage"
+moTa: "Cách trả lời tin nhắn, lệnh tắt, khi nào chuyển người khác"
 hang: "C"
 thuTu: 1
 nguon: "Tài liệu đào tạo nội bộ"

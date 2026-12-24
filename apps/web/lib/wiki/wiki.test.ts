@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { mucCuaDuong } from "../khung/ban-do-menu";
+import { buildSearchIndex } from "./search-index";
 import { SAN_PHAM, TAI_LIEU } from "./data/san-pham";
-import { CONG_BO, NHOM, phanCuaNhom, type SanPham } from "./kieu";
-import { KHU, crumbFor, khuCua, navCuaKhu, navSanPham, navTaiLieu } from "./nav";
+import { CONG_BO, doiSoPhan, TAB_MAY, tabCuaMay, type SanPham } from "./kieu";
+import { PHONG_WIKI, keBen, menuWiki } from "./nav";
 import { slugTieuDe } from "../../components/marketing/Markdown";
+
+vi.mock("server-only", () => ({}));
 
 const ush10 = SAN_PHAM.find((s) => s.ma === "ush10") as SanPham;
 
@@ -85,76 +89,105 @@ describe("dữ liệu PKB bóc từ pkb.md", () => {
   });
 });
 
-describe("chia nhóm thông tin theo người đọc", () => {
-  it("Phần 1 (bảng sự thật) hiện trong CẢ BA nhóm nghiệp vụ", () => {
-    for (const nhom of ["ky-thuat", "san-pham", "truyen-thong"] as const) {
-      const so = phanCuaNhom(ush10, nhom).map((p) => p.so);
-      expect(so, nhom).toContain(1);
-      expect(so[0], `${nhom}: bảng sự thật phải đứng đầu`).toBe(1);
+describe("tab của trang máy", () => {
+  it("mỗi Phần nằm ở đúng một tab, không sót phần nào", () => {
+    const slug = TAB_MAY.flatMap((t) => t.trang.map((x) => x.slug)).filter((x) => x && x !== "tra-cuu");
+    expect(slug.toSorted()).toEqual(ush10.phan.map((p) => p.slug).toSorted());
+  });
+
+  it("nhắc chéo bằng số phần → link mang tên tab, không còn số trơ trọi", () => {
+    expect(doiSoPhan(ush10, "hoi-dap")).toMatch(/Đọc \**\[Quy tắc nói\]\(\/wiki\/san-pham\/ush10\/phan\/quy-tac-claim\)\** trước khi dùng/);
+    expect(doiSoPhan(ush10, "hoi-dap")).toContain("[Tra số liệu](/wiki/san-pham/ush10/tra-cuu)");
+    for (const p of ush10.phan.filter((x) => x.slug !== "chi-dan")) {
+      const md = doiSoPhan(ush10, p.slug);
+      expect(md, p.slug).not.toMatch(/Phần \d(?!\d)|^# PHẦN/m);
+      expect(md, `${p.slug}: link lồng link`).not.toMatch(/\[[^\]]*\[/);
     }
   });
 
-  it("nhóm Quản lý KHÔNG kèm Phần 1 — nó có Phần 0 và 8", () => {
-    const so = phanCuaNhom(ush10, "quan-ly").map((p) => p.so);
-    expect(so).toEqual([0, 8]);
-  });
-
-  it("mỗi nhóm nghiệp vụ có đúng các phần đã quy ước", () => {
-    expect(phanCuaNhom(ush10, "ky-thuat").map((p) => p.so)).toEqual([1, 3, 4, 5]);
-    expect(phanCuaNhom(ush10, "san-pham").map((p) => p.so)).toEqual([1, 6, 9]);
-    expect(phanCuaNhom(ush10, "truyen-thong").map((p) => p.so)).toEqual([1, 2, 7]);
-  });
-
-  it("gộp 4 nhóm là phủ hết 10 phần, không sót phần nào", () => {
-    const phu = new Set(NHOM.flatMap((n) => phanCuaNhom(ush10, n.ma).map((p) => p.so)));
-    expect([...phu].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  it("máy soạn dở: bỏ tab chưa có nội dung, tab Tra số liệu luôn còn", () => {
+    const do_ = { ...ush10, ma: "x", phan: ush10.phan.map((p) => ({ ...p, coNoiDung: p.slug === "an-toan" })) };
+    expect(tabCuaMay(do_)).toEqual([
+      { ten: "Tổng quan", trang: [{ ten: "Tổng quan", href: "/wiki/san-pham/x" }] },
+      { ten: "An toàn", trang: [{ ten: "An toàn", href: "/wiki/san-pham/x/phan/an-toan" }] },
+      { ten: "Tra số liệu", trang: [{ ten: "Lọc nhanh", href: "/wiki/san-pham/x/tra-cuu" }] },
+    ]);
   });
 });
 
-describe("điều hướng wiki", () => {
-  it("nhận đúng khu từ đường dẫn", () => {
-    expect(khuCua("/wiki")).toBeNull();
-    expect(khuCua("/wiki/marketing")?.ma).toBe("marketing");
-    expect(khuCua("/wiki/marketing/luat/ad-compliance-vn")?.ma).toBe("marketing");
-    expect(khuCua("/wiki/san-pham")?.ma).toBe("san-pham");
-    expect(khuCua("/wiki/san-pham/ush10/tra-cuu")?.ma).toBe("san-pham");
+describe("cây phòng ban", () => {
+  const trang = PHONG_WIKI.flatMap((p) => p.khoi.flatMap((k) => k.trang));
+  const khoi = (ma: string) => PHONG_WIKI.flatMap((p) => p.khoi).find((k) => k.ma === ma)!.trang.map((t) => t.href);
+
+  it("mỗi bài trong content/ có mặt đúng MỘT lần, và link bài không đổi", () => {
+    // Bài rơi khỏi cây là bài không ai tìm thấy nữa — màn phòng ban và ô tìm chỉ đọc từ cây này.
+    const href = trang.map((t) => t.href);
+    expect(new Set(href).size).toBe(href.length);
+    const baiCo = TAI_LIEU.flatMap((k) => k.bai.map((b) => `/wiki/${k.khu}/${b.slug}`));
+    expect(baiCo.filter((h) => !href.includes(h))).toEqual([]);
+    for (const sp of SAN_PHAM) expect(href).toContain(`/wiki/san-pham/${sp.ma}`);
   });
 
-  it("khu chưa có nội dung thì KHÔNG có href — không dựng link chết", () => {
-    for (const k of KHU) {
-      if (k.trangThai === "chua-co") expect(k.href, k.ma).toBeUndefined();
-      else expect(k.href, k.ma).toBeTruthy();
+  it("phòng nào cũng có thẻ bên trong, thẻ nào cũng có mô tả", () => {
+    for (const p of PHONG_WIKI) for (const k of [...p.khoi, ...(p.loiTat ?? [])]) {
+      expect(k.trang.length, `${p.ten} › ${k.ten}`).toBeGreaterThan(0);
+      for (const t of k.trang) expect(t.moTa, t.href).not.toBe("");
     }
-    // Phải còn chỗ cho các phòng ban khác, không chỉ 2 khu.
-    expect(KHU.length).toBeGreaterThan(2);
-    expect(KHU.map((k) => k.ma)).toContain("cskh");
+    expect(PHONG_WIKI.every((p) => p.khoi.length + (p.loiTat?.length ?? 0) > 0)).toBe(true);
   });
 
-  it("mã khu không trùng nhau", () => {
-    expect(new Set(KHU.map((k) => k.ma)).size).toBe(KHU.length);
+  it("bài về nước ở Sản phẩm, bài về khách ở Sales, kinh nghiệm quay ở Marketing", () => {
+    expect(khoi("nuoc-loc")).toContain("/wiki/kien-thuc-nen/clo-du");
+    expect(khoi("khach-hang")).toContain("/wiki/kien-thuc-nen/insight-khach-hang");
+    expect(khoi("cach-lam")).toContain("/wiki/kien-thuc-nen/kinh-nghiem-quay-dung");
   });
 
-  it("mọi href trong nav đều nằm dưới /wiki", () => {
-    for (const k of KHU) {
-      for (const g of navCuaKhu(k)) {
-        for (const i of g.items) expect(i.href.startsWith("/wiki/"), i.href).toBe(true);
-      }
-    }
+  it("Kỹ thuật là lối tắt: thẻ trỏ sang tab có thật của máy, có hình, không nhân đôi bài", () => {
+    const the = PHONG_WIKI.find((p) => p.ma === "ky-thuat")!.loiTat!.flatMap((k) => k.trang);
+    expect(the.map((t) => t.href)).toEqual(["huong-dan-khach", "loi-xu-ly", "an-toan"].map((s) => `/wiki/san-pham/ush10/phan/${s}`));
+    const tab = tabCuaMay(ush10).flatMap((t) => t.trang.map((x) => x.href));
+    for (const t of the) expect(tab).toContain(t.href);
   });
 
-  it("nav khu Sản phẩm có mỗi máy một nhóm, kèm Tổng quan và Tra cứu", () => {
-    const nav = navSanPham();
-    expect(nav).toHaveLength(SAN_PHAM.length);
-    const nhan = nav[0].items.map((i) => i.label);
-    expect(nhan).toContain("Tổng quan");
-    expect(nhan).toContain("Tra cứu dữ kiện");
+  it("bài AI tổng hợp (hạng D) đều mang cờ chưa kiểm nguồn", () => {
+    const d = TAI_LIEU.flatMap((k) => k.bai.filter((b) => b.hang === "D").map((b) => `/wiki/${k.khu}/${b.slug}`));
+    expect(trang.filter((t) => t.chuaKiem).map((t) => t.href).toSorted()).toEqual(d.toSorted());
   });
 
-  it("breadcrumb khớp đường dài nhất, và trang gốc khu không nuốt trang con", () => {
-    expect(crumbFor("/wiki/san-pham/ush10/tra-cuu")).toBe("Tra cứu dữ kiện");
-    expect(crumbFor("/wiki/san-pham/ush10")).toBe("Tổng quan");
-    // `/wiki/marketing` là gốc nhánh — không được thành breadcrumb của mọi trang con.
-    expect(crumbFor("/wiki/marketing/kho-case")).toBe("Kho case WIN / FAIL");
+  it("menu chỉ có phòng ban, một cấp, và sáng đúng phòng khi đang đọc bài", () => {
+    expect(menuWiki().map((m) => m.ten)).toEqual(["Trang chủ Wiki", "Sản phẩm", "Marketing", "Sales", "CSKH", "Kỹ thuật", "Vận hành", "Tài chính", "Chung toàn công ty"]);
+    expect(menuWiki().some((m) => m.con)).toBe(false);
+    const o = (p: string) => mucCuaDuong(p, menuWiki())?.ten;
+    expect(o("/wiki/marketing/khung/5a/awareness")).toBe("Marketing");
+    expect(o("/wiki/kho-video/cach-to-chuc-kho")).toBe("Marketing");
+    expect(o("/wiki/kien-thuc-nen/kinh-nghiem-quay-dung")).toBe("Marketing");
+    expect(o("/wiki/kien-thuc-nen/thi-truong")).toBe("Sales");
+    expect(o("/wiki/kien-thuc-nen/clo-du")).toBe("Sản phẩm");
+    expect(o("/wiki/san-pham/ush10/phan/an-toan")).toBe("Sản phẩm");
+    expect(o("/wiki")).toBe("Trang chủ Wiki");
+  });
+
+  it("bài trước / sau đi trong cùng khối", () => {
+    expect(keBen("/wiki/kien-thuc-nen/chat-luong-nguon-nuoc")).toMatchObject({ truoc: undefined, sau: { href: "/wiki/kien-thuc-nen/clo-du" } });
+    expect(keBen("/wiki/tai-chinh/hoan-ung")).toEqual({ truoc: undefined, sau: undefined });
+    expect(keBen("/wiki/khong-co")).toEqual({});
+  });
+});
+
+describe("ô tìm", () => {
+  const tim = buildSearchIndex();
+  it("ra bài, câu hỏi, mã lỗi — và neo câu hỏi có thật trong trang", () => {
+    expect(tim.some((x) => x.title === "Quy trình hoàn ứng")).toBe(true);
+    const q = tim.filter((x) => x.kind.startsWith("Hỏi đáp ·"));
+    expect(q).toHaveLength(40);
+    const md = ush10.phan.find((p) => p.slug === "hoi-dap")!.noiDung;
+    const neo = new Set([...md.matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((m) => slugTieuDe(m[1])));
+    expect(q.filter((x) => !neo.has(x.href.split("#")[1]))).toEqual([]);
+    expect(tim.find((x) => x.title.startsWith("Mã E7"))?.title).toBe("Mã E7 — Rò rỉ nước");
+  });
+  it("không trùng cặp link + tên (khoá dòng của ô tìm)", () => {
+    const k = tim.map((x) => `${x.href}|${x.title}`);
+    expect(k.filter((x, i) => k.indexOf(x) !== i)).toEqual([]);
   });
 });
 
@@ -199,15 +232,6 @@ describe("dọn HTML thô khỏi PKB", () => {
 });
 
 describe("khu tài liệu dạng trang", () => {
-  it("mọi khu có tài liệu đều được bật lên và có href", () => {
-    for (const k of TAI_LIEU) {
-      const meta = KHU.find((x) => x.ma === k.khu);
-      expect(meta, `khu "${k.khu}" có ${k.bai.length} bài nhưng KHÔNG có trong KHU`).toBeDefined();
-      expect(meta!.trangThai, k.khu).toBe("co-noi-dung");
-      expect(meta!.href, k.khu).toBe(`/wiki/${k.khu}`);
-    }
-  });
-
   it("khu Công việc chung đã có nội dung — gồm bài văn hoá làm việc", () => {
     const k = TAI_LIEU.find((x) => x.khu === "cong-viec-chung");
     expect(k, "khu Công việc chung phải có tài liệu").toBeDefined();
@@ -246,14 +270,6 @@ describe("khu tài liệu dạng trang", () => {
         expect(b.noiDung, `${k.khu}/${b.slug}`).toContain("không đọc con số");
       }
     }
-  });
-
-  it("sidebar khu tài liệu dựng đúng số bài", () => {
-    for (const k of TAI_LIEU) {
-      const tong = navTaiLieu(k.khu).flatMap((g) => g.items).length;
-      expect(tong, k.khu).toBe(k.bai.length);
-    }
-    expect(navCuaKhu(KHU.find((k) => k.ma === "cong-viec-chung")!).length).toBeGreaterThan(0);
   });
 
   it("training Sales đã mang bản USH10 ĐÃ SỬA, không phải bản cũ sai", () => {
@@ -336,7 +352,6 @@ describe("kho video & kịch bản đã quay", () => {
   const kho = () => TAI_LIEU.find((k) => k.khu === "kho-video")!;
 
   it("khu đã bật và có trang hướng dẫn tổ chức kho", () => {
-    expect(KHU.find((k) => k.ma === "kho-video")?.trangThai).toBe("co-noi-dung");
     expect(kho().bai.map((b) => b.slug)).toContain("cach-to-chuc-kho");
   });
 
@@ -368,11 +383,9 @@ describe("sổ tay viết Hook (khu Marketing video)", () => {
   const so = () => TAI_LIEU.find((k) => k.khu === "marketing")!.bai
     .find((b) => b.slug === "so-tay-viet-hook")!;
 
-  it("nằm trong khu Marketing video và hiện trên sidebar khu đó", () => {
+  it("nằm trong phòng Marketing", () => {
     expect(so()).toBeDefined();
-    const nav = navCuaKhu(KHU.find((k) => k.ma === "marketing")!);
-    expect(nav.flatMap((g) => g.items).map((i) => i.href))
-      .toContain("/wiki/marketing/so-tay-viet-hook");
+    expect(PHONG_WIKI.find((p) => p.ma === "marketing")!.khoi[0].trang.map((t) => t.href)).toContain("/wiki/marketing/so-tay-viet-hook");
   });
 
   it("cú pháp Obsidian [[#...]] đã chuyển hết — không lọt ra trang", () => {

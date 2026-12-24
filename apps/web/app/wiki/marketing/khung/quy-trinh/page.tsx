@@ -9,7 +9,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Khung ④ — Sản xuất</div>} tieuDe={<>Quy trình sản xuất</>} />
+        <PageHeader tieuDe={<>Quy trình sản xuất</>} />
         <p>
           Quy trình chuẩn của team — render thẳng từ <code>Work GWT/Quy trình/</code>, không chép lại. Hai file đầu
           dạy chạy trọn một video; hai file sau dạy dựng cả một kênh chuyên gia từ số 0.

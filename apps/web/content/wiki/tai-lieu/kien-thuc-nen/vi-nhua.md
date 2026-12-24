@@ -1,5 +1,6 @@
 ---
 tieuDe: "Vi nhựa"
+moTa: "Vi nhựa trong nước uống: thực trạng và giải pháp"
 hang: "D"
 thuTu: 4
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

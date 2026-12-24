@@ -2,17 +2,13 @@ import "server-only";
 import { ALL_CASES } from "./data/cases";
 import { LUAT_GROUPS } from "./data/luat-sua";
 import { listRules, PROCESS_DOCS } from "./content";
-import { NAV } from "./nav";
 import type { SearchItem } from "@/components/marketing/Search";
 
 /**
- * Chỉ mục tìm kiếm — chỉ TIÊU ĐỀ trang, luật QC, quy trình, luật sửa content và kho case.
+ * Chỉ mục tìm kiếm bên trong các trang công cụ (tên trang do lib/wiki/search-index.ts thêm) — chỉ TIÊU ĐỀ luật QC, quy trình, luật sửa content và kho case.
  * Cố ý KHÔNG đưa dữ liệu Supabase vào: chỉ mục đi vào bundle client, mà dữ liệu đó là nội bộ.
  */
 export function buildSearchIndex(): SearchItem[] {
-  const pages: SearchItem[] = NAV.flatMap((g) =>
-    g.items.map((i) => ({ href: i.href, title: i.label, kind: g.heading })),
-  );
   const rules: SearchItem[] = listRules().map((r) => ({
     href: `/wiki/marketing/luat/${r.slug}`,
     title: r.title,
@@ -31,5 +27,5 @@ export function buildSearchIndex(): SearchItem[] {
     title: c.title,
     kind: `Kho case · ${c.brand} · ${c.code}`,
   }));
-  return [...pages, ...rules, ...process, ...luat, ...cases];
+  return [...rules, ...process, ...luat, ...cases];
 }

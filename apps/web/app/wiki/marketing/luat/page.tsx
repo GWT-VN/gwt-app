@@ -11,7 +11,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Luật &amp; tuân thủ</div>} tieuDe={<>Luật QC &amp; nguồn dẫn chứng</>} />
+        <PageHeader tieuDe={<>Luật QC &amp; nguồn dẫn chứng</>} />
         <p>
           Toàn bộ rule đang có trong Marketing Kit — render thẳng từ <code>rules/*.md</code> ở gốc repo, không chép
           lại. <b>Luật QC thắng mọi rule khác.</b>

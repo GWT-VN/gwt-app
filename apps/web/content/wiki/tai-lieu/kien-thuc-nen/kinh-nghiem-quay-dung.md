@@ -1,5 +1,6 @@
 ---
 tieuDe: "Kinh nghiệm quay dựng"
+moTa: "Bối cảnh, ánh sáng, checklist trước khi đi quay"
 hang: "D"
 thuTu: 11
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

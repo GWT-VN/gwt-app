@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import type { Root, RootContent } from "mdast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { HinhMinhHoa } from "../wiki/HinhMinhHoa";
+import type { HinhBai } from "../../lib/wiki/kieu";
 import { PROCESS_DOCS } from "../../lib/marketing/content";
 
 /** Tên file quy trình (không đuôi, đã bỏ khoảng trắng thừa) → slug route. */
@@ -82,17 +84,24 @@ function motTieuDeChinh() {
 }
 
 /** Render markdown của `rules/*.md` và các trang wiki. Không cho HTML thô đi qua. */
-export default function Markdown({ children }: { children: string }) {
+export default function Markdown({ children, hinh }: {
+  children: string;
+  /** Hình chèn ngay dưới tiêu đề có id = `sau`. */
+  hinh?: HinhBai[];
+}) {
   // Heading tự mang `id` = slug của chính nó, để link `](#...)` trong tài liệu nhảy đúng chỗ.
   const heading = (Tag: "h1" | "h2" | "h3" | "h4") =>
     function H({ children }: { children?: ReactNode }) {
-      return <Tag id={slugTieuDe(chuCua(children))}>{children}</Tag>;
+      const id = slugTieuDe(chuCua(children));
+      const o = hinh?.filter((h) => h.sau === id) ?? [];
+      return <><Tag id={id}>{children}</Tag>{o.length > 0 && <HinhMinhHoa hinh={o} />}</>;
     };
 
   return (
     <div className="prose">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, motTieuDeChinh]}
+        // singleTilde tắt: "14~16 mm", "6~12 tháng" là khoảng số, không phải chữ gạch ngang.
+        remarkPlugins={[[remarkGfm, { singleTilde: false }], motTieuDeChinh]}
         components={{
           h1: heading("h1"),
           h2: heading("h2"),
@@ -108,8 +117,8 @@ export default function Markdown({ children }: { children: string }) {
           thead: ({ children }) => <TableHeader>{children}</TableHeader>,
           tbody: ({ children }) => <TableBody>{children}</TableBody>,
           tr: ({ children }) => <TableRow>{children}</TableRow>,
-          th: ({ children, style }) => <TableHead scope="col" className="whitespace-normal align-top" style={style}>{children}</TableHead>,
-          td: ({ children, style }) => <TableCell className="whitespace-normal align-top" style={style}>{children}</TableCell>,
+          th: ({ children, style }) => <TableHead scope="col" className="py-2 whitespace-normal" style={style}>{children}</TableHead>,
+          td: ({ children, style }) => <TableCell className="py-2 whitespace-normal align-top" style={style}>{children}</TableCell>,
           a: ({ href, children }) => {
             const to = rewriteHref(href);
             const external = to?.startsWith("http");

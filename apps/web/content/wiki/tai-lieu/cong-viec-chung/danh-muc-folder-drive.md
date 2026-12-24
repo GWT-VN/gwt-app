@@ -1,5 +1,6 @@
 ---
 tieuDe: "Danh mục folder Drive"
+moTa: "13 folder gốc trên Drive công ty"
 hang: "A"
 thuTu: 2
 nguon: "Google Sheet nội bộ"

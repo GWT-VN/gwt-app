@@ -56,9 +56,6 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
         <PageHeader
           duongDan={
             <div>
-              <div className="eyebrow">
-                <Link href="/wiki/marketing/khung/5a" style={{ color: "inherit" }}>Chiến lược 5A</Link> · Tuyến {t.cat}
-              </div>
               <div className="meta-row">
                 <span className={`cat cat-${t.cat}`} style={{ fontSize: ".8rem", padding: "3px 10px" }}>{t.cat}</span>
                 <span className="tag">{t.en}</span>
@@ -103,8 +100,8 @@ export default async function Page({ params }: { params: Promise<{ cat: string }
           <p style={{ margin: 0, fontSize: ".88rem", color: "var(--ink-2)", lineHeight: 1.7 }}>{t.theory.deepen}</p>
         </div>
         <div style={{ marginTop: 14, background: "var(--accent-soft)", borderRadius: 9, padding: "12px 15px" }}>
-          <div className="fl" style={{ marginBottom: 5, color: "var(--accent-ink)" }}>◆ Kim chỉ nam</div>
-          <p style={{ margin: 0, fontSize: ".9rem", color: "var(--accent-ink)", lineHeight: 1.7 }}>{t.theory.compass}</p>
+          <div className="fl" style={{ marginBottom: 5, color: "var(--ink)" }}>◆ Kim chỉ nam</div>
+          <p style={{ margin: 0, fontSize: ".9rem", color: "var(--ink)", lineHeight: 1.7 }}>{t.theory.compass}</p>
         </div>
       </div>
 

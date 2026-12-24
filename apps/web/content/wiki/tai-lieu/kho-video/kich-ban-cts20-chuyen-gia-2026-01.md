@@ -1,5 +1,6 @@
 ---
 tieuDe: "CTS20 · Chuyên gia — 01/2026"
+moTa: "Phỏng vấn chuyên gia · video ngang"
 hang: "C"
 thuTu: 10
 nhom: "Kịch bản đã quay"

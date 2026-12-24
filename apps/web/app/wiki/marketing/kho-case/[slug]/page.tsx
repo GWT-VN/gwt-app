@@ -65,10 +65,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         <PageHeader
           duongDan={
             <div>
-              <div className="eyebrow">
-                <Link href="/wiki/marketing/kho-case" style={{ color: "inherit" }}>Kho case</Link> · {c.code} · {c.buoi}
-              </div>
               <div className="meta-row">
+                <span className="chip mono">{c.code}</span>
+                <span className="chip">{c.buoi}</span>
                 <span className={c.verdict === "win" ? "badge-win" : c.verdict === "fix" ? "pill-status" : c.verdict === "ref" ? "tag" : "badge-fail"}>
                   {VERDICT_LABEL[c.verdict]}
                 </span>
@@ -78,7 +77,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             </div>
           }
           tieuDe={<>{c.title}</>} />
-        <p style={{ color: "var(--accent-strong)", fontWeight: 600 }}>{c.verdictNote}</p>
+        <p style={{ color: "var(--ink)", fontWeight: 600 }}>{c.verdictNote}</p>
       </div>
 
       {c.metrics?.length ? (

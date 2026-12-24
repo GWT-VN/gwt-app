@@ -5,6 +5,7 @@ import { KhoiAttachment, KhoiAttachmentHang } from '../_khoi/khoi-attachment'
 import { KhoiButtonGroup, KhoiButtonGroupHang } from '../_khoi/khoi-button-group'
 import { KhoiCollapsible, KhoiCollapsibleHang } from '../_khoi/khoi-collapsible'
 import { KhoiItem, KhoiItemHang } from '../_khoi/khoi-item'
+import { KhoiMediaCard, KhoiMediaCardHang } from '../_khoi/khoi-media-card'
 import { KhoiProgress, KhoiProgressHang } from '../_khoi/khoi-progress'
 import { KhoiScrollArea, KhoiScrollAreaHang } from '../_khoi/khoi-scroll-area'
 
@@ -20,6 +21,7 @@ export const KHOI_SC_5: Record<string, ComponentType> = {
   Item: KhoiItem,
   Progress: KhoiProgress,
   AspectRatio: KhoiAspectRatio,
+  MediaCard: KhoiMediaCard,
   Accordion: KhoiAccordion,
   Collapsible: KhoiCollapsible,
   ScrollArea: KhoiScrollArea,
@@ -30,6 +32,7 @@ export const HANG_SC_5: Record<string, ComponentType> = {
   item: KhoiItemHang,
   progress: KhoiProgressHang,
   'aspect-ratio': KhoiAspectRatioHang,
+  'media-card': KhoiMediaCardHang,
   accordion: KhoiAccordionHang,
   collapsible: KhoiCollapsibleHang,
   'scroll-area': KhoiScrollAreaHang,

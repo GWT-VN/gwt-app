@@ -1,5 +1,6 @@
 ---
 tieuDe: "Văn hoá & nguyên tắc làm việc"
+moTa: "7 nguyên tắc làm việc và quy tắc riêng theo vai"
 hang: "A"
 thuTu: 1
 nguon: "Quy định công ty · gom từ 4 nguồn nội bộ"

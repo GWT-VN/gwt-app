@@ -68,6 +68,15 @@ Hợp đồng khuôn (mốc nào bắt buộc, chữ cái nhóm dữ kiện A–
 > USH10 mất 16 tài liệu nguồn mới ra 184 dữ kiện, và vẫn còn sổ mâu thuẫn mở. Máy mới nếu
 > hồ sơ mỏng thì PKB sẽ mỏng — đó là kết quả đúng, không phải lỗi. Thà thiếu còn hơn sai.
 
+**Ảnh và hình của máy** (không sửa `pkb.md`, file đó dùng chung với Marketing Kit):
+
+- Ảnh máy: `apps/web/public/wiki/may/<mã nội bộ>.webp`, vuông 800 px, phông xám studio, máy cao khoảng 2/3 khung (cùng kiểu mọi máy). Chạy `npm --prefix apps/web run sync:wiki` là
+  thư viện `/wiki/san-pham` có ảnh. Danh sách máy lấy từ `catalog_item` (cấp 1 = Machines, trạng thái "Đang KD"), không gõ tay.
+- Tab Tổng quan và hình trong bài khai ở `san-pham.json`: `noiBat` (ô số, chỉ dữ kiện 🟢), `loiTat` (hình bấm tới đúng mục),
+  `hinh` (hình chèn dưới một tiêu đề). Test kiểm tệp ảnh, tiêu đề và số có khớp hồ sơ không.
+- Tranh của bài: bảng `TRANH` trong `apps/web/lib/wiki/may.ts`, tệp ở `public/wiki/tranh/`.
+- Repo đang công khai: không đưa ảnh có mặt khách hay nhân viên lên đây.
+
 ### 3.2. Sửa một dữ kiện đã có
 
 Nhắn thẳng, kiểu: *"F-C17 sai rồi, ngưỡng lõi màng là …"*. Claude sửa `pkb.md`, chạy lại
@@ -104,7 +113,8 @@ apps/web/content/wiki/tai-lieu/<khu>/<slug>.md
 tieuDe: "Văn hoá & nguyên tắc làm việc"
 hang: "A"                    # A/B/C/D — hạng tin cậy của nguồn
 thuTu: 1                     # thứ tự hiện trong danh sách
-nguon: "Quy định công ty"    # hiện dưới tiêu đề
+moTa: "7 nguyên tắc làm việc"  # một dòng "bài này nói gì", hiện ở trang chủ và danh sách
+nguon: "Quy định công ty"    # hiện trên đầu bài
 nhom: "Kiến thức nước"       # tuỳ chọn — để gom bài thành nhóm
 ---
 ```
@@ -115,21 +125,33 @@ Xong chạy `npm --prefix apps/web run sync:wiki`. Không phải sửa code.
 chính hãng khác · **C** tài liệu nội bộ · **D** bản AI tổng hợp chưa truy nguồn.
 Bài hạng **D** phải có khối cảnh báo *"⛔ không đọc con số cho khách"* — có test chốt.
 
-## 4. Thêm một khu wiki mới
+## 4. Phòng ban trên web, và thư mục nào vào phòng nào
 
-Danh sách khu ở [`apps/web/lib/wiki/nav.ts`](../apps/web/lib/wiki/nav.ts). Khu chưa có nội
-dung vẫn hiện trên web (mờ, không bấm được) — cố ý, để mọi người thấy chỗ đó đã có người
-nhận, thay vì lại đẻ thêm một file Google Docs nữa.
+Từ 22/12/2026 trang chủ wiki là khung **hỏi đáp với Bắp**; menu chỉ có **phòng ban**, một cấp. Bài nằm trong màn của phòng, mỗi bài một thẻ. Thư mục và link của
+bài **giữ nguyên**:
 
-Hiện có 8 khu, **tất cả đã có nội dung**: Sản phẩm · Marketing video · Kiến thức nền ·
-Công việc chung · Sales · CSKH · Vận hành · Tài chính.
+| Phòng | Khối thẻ bên trong | Lấy từ thư mục |
+|---|---|---|
+| Sản phẩm | Mọi máy đang bán · Nước & công nghệ lọc | `san-pham/` · `kien-thuc-nen/` |
+| Marketing | Cách làm · Luật & kiểm duyệt · Số liệu & ca mẫu · Kịch bản đã quay | `marketing/`, `kho-video/`, `kien-thuc-nen/` có `nhom: "Marketing"` · trang công cụ ở `lib/marketing/nav.ts` |
+| Sales | Bán hàng · Khách hàng & thị trường | `sales/` · `kien-thuc-nen/` có `nhom` là "Khách hàng" hoặc "Thị trường" |
+| CSKH | Trực fanpage | `cskh/` |
+| Kỹ thuật | Lắp & sử dụng · Lỗi & xử lý · An toàn của từng máy (lối tắt sang trang máy, không phải bản chép) | `san-pham/` |
+| Vận hành · Tài chính · Chung toàn công ty | Từng bài | `van-hanh/` · `tai-chinh/` · `cong-viec-chung/` |
 
-**Đào tạo không tách thành khu riêng.** Đào tạo sale nằm trong khu Sales, đào tạo CSKH nằm
-trong khu CSKH. Tách ra thì cùng một quy trình bán hàng lại có hai bản — một bản "để làm",
-một bản "để dạy" — rồi hai bản lệch nhau.
+Thẻ chưa có tranh thì hiện biểu tượng, khai ở `components/wiki/bieu-tuong.tsx`; bài mới không khai vẫn có biểu tượng chung.
 
-Muốn mở một khu: thả tài liệu vào thư mục khu đó rồi nhắn Claude. Claude thêm route và bật
-khu lên.
+Thả `.md` vào đúng thư mục là bài tự vào đúng phòng. Cây nằm ở
+[`apps/web/lib/wiki/nav.ts`](../apps/web/lib/wiki/nav.ts); menu, màn phòng ban, đường dẫn và ô tìm đều đọc từ đó.
+Có test chốt mỗi bài xuất hiện đúng một lần.
+
+**Đào tạo không tách thành mục riêng.** Đào tạo của phòng nào nằm ở phòng đó, cạnh quy trình. Tách ra thì cùng
+một quy trình lại có hai bản — một bản "để làm", một bản "để dạy" — rồi hai bản lệch nhau.
+
+**Trang một máy** là một trang với các tab đặt theo câu hỏi (Hỏi đáp, Lắp & sử dụng, An toàn, Lỗi & xử lý,
+Được nói gì, Tra số liệu, Đào tạo, Nguồn). Tab nào lấy Phần nào của `pkb.md`: `TAB_MAY` trong
+[`apps/web/lib/wiki/kieu.ts`](../apps/web/lib/wiki/kieu.ts). Trong `pkb.md` cứ viết "Phần 2" như cũ, web tự đổi
+thành link mang tên tab.
 
 ---
 

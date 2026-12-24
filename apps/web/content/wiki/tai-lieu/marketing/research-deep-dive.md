@@ -1,5 +1,6 @@
 ---
 tieuDe: "Rule: Research Deep-Dive trước khi viết nội dung"
+moTa: "8 chiều phải tìm hiểu trước khi viết"
 hang: "A"
 thuTu: 22
 nhom: "Khung làm việc"

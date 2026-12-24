@@ -1,5 +1,6 @@
 ---
 tieuDe: "Quy trình hoàn ứng"
+moTa: "Thanh toán và hoàn ứng, có hoặc không có hoá đơn"
 hang: "C"
 thuTu: 1
 nguon: "Google Sites · Cẩm nang công việc"

@@ -23,7 +23,16 @@ const nextConfig: NextConfig = {
   // /marketing đã nằm trong chat, tài liệu và dấu trang của nhân viên từ hôm 28/08.
   // permanent:false — còn có thể đổi cấu trúc nữa, đừng để trình duyệt nhớ cứng 308.
   async redirects() {
+    // Wiki 22/12: bài giữ nguyên link; chỉ hai khu cũ không phải phòng ban và nhóm theo vai của máy dời chỗ.
+    const wiki: [string, string][] = [
+      ['kien-thuc-nen', '/wiki/san-pham#nuoc-loc'], ['kho-video', '/wiki/marketing#kich-ban'],
+      ['san-pham/:ma/nhom/ky-thuat', '/wiki/san-pham/:ma/phan/huong-dan-khach'],
+      ['san-pham/:ma/nhom/truyen-thong', '/wiki/san-pham/:ma/phan/quy-tac-claim'],
+      ['san-pham/:ma/nhom/quan-ly', '/wiki/san-pham/:ma/phan/chi-dan'],
+      ['san-pham/:ma/nhom/:nhom', '/wiki/san-pham/:ma'],
+    ];
     return [
+      ...wiki.map(([cu, moi]) => ({ source: `/wiki/${cu}`, destination: moi, permanent: false })),
       { source: '/marketing', destination: '/wiki/marketing', permanent: false },
       { source: '/marketing/:path*', destination: '/wiki/marketing/:path*', permanent: false },
     ];

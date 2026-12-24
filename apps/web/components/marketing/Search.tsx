@@ -77,7 +77,7 @@ export default function Search({ index }: { index: SearchItem[] }) {
           aria-activedescendant={showResults && hits.length ? `${listId}-${active}` : undefined}
           ref={input}
           value={q}
-          placeholder="Tìm khung, luật, trang…  ( / )"
+          placeholder="Tìm bài, câu hỏi, mã lỗi…  ( / )"
           aria-label="Tìm trong wiki"
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
@@ -102,7 +102,7 @@ export default function Search({ index }: { index: SearchItem[] }) {
             <div id={listId} role="listbox" aria-label="Kết quả tìm kiếm Wiki">
               {hits.map((h, i) => (
                 <button
-                  key={h.href}
+                  key={`${h.href}|${h.title}`}
                   id={`${listId}-${i}`}
                   role="option"
                   tabIndex={-1}

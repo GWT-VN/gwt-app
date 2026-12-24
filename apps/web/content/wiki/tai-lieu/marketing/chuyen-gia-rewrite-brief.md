@@ -1,5 +1,6 @@
 ---
 tieuDe: "Brief viết kịch bản — Kênh chuyên gia nước"
+moTa: "Người xem, giọng, cấu trúc, nhịp của kênh chuyên gia nước"
 hang: "A"
 thuTu: 23
 nhom: "Khung làm việc"

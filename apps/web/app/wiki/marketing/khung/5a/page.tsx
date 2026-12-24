@@ -11,7 +11,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Khung ① — Chiến lược</div>} tieuDe={<>Chiến lược nội dung 5A (A1–A5)</>} />
+        <PageHeader tieuDe={<>Chiến lược nội dung 5A (A1–A5)</>} />
         <p>
           Năm <b>chức năng chiến lược</b>, không phải năm định dạng cố định. Trước khi làm mỗi video, hỏi: video này
           đang làm nhiệm vụ gì trong hành trình khách hàng? <b>Bấm vào một tuyến để xem đầy đủ</b> — bản chất, lý

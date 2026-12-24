@@ -1,5 +1,6 @@
 ---
 tieuDe: "Công cụ làm việc"
+moTa: "Discord, Google Drive, Wiki: việc nào dùng công cụ nào"
 hang: "A"
 thuTu: 3
 nguon: "Quy định công ty · cập nhật 31/08/2026"

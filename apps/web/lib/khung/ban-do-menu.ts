@@ -2,7 +2,8 @@
 // Icon gắn ở client (components/khung/KhungGwt.tsx) — component Phosphor không đi qua ranh giới server.
 import type { MaQuyen } from '@/lib/nen-tang/quyen'
 
-export type MucBanDo = { id: string; ten: string; href?: string; con?: MucBanDo[] }
+/** `khop` = đường của các trang nằm trong mục mà không phải tiền tố của `href` (Wiki). */
+export type MucBanDo = { id: string; ten: string; href?: string; con?: MucBanDo[]; khop?: string[] }
 export type IdKhu = 'viec' | 'cskh' | 'sales' | 'kho' | 'wiki' | 'quan-tri' | 'nhan-su' | 'ke-toan'
 export type KhuBanDo = { id: IdKhu; ten: string; mau: string; menu: MucBanDo[]; sapCo?: boolean; day?: boolean }
 
@@ -158,8 +159,9 @@ export function mucCuaDuong(pathname: string, ds: MucBanDo[]): MucBanDo | undefi
   const theoCha = cha ? tat.find((x) => x.href === cha) : undefined
   if (theoCha) return theoCha
   return tat
-    .filter((x) => x.href && x.href !== '/' && pathname.startsWith(x.href + '/'))
-    .sort((a, b) => b.href!.length - a.href!.length)[0]
+    .flatMap((x) => [x.href, ...(x.khop ?? [])].map((href) => ({ x, href })))
+    .filter(({ href }) => href && href !== '/' && (pathname + '/').startsWith(href + '/'))
+    .sort((a, b) => b.href!.length - a.href!.length)[0]?.x
 }
 
 /** Khu chứa trang đang mở; không khu nào có thì CSKH (trang gốc "/" của CSKH) nếu được vào, không thì Việc. */

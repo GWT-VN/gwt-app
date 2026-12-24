@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { dangXuat } from '@/app/auth/actions'
 import { DsRoot } from '@/components/ui/ds-root'
@@ -11,13 +12,21 @@ import { useThemeMay } from './ManV2'
 import { TheoDoiTrangTruoc } from './DuongVe'
 import { ICON_KHU, ICON_MUC } from './icon-menu'
 
+// Tải khi mở lần đầu: kéo theo react-markdown, đừng bắt mọi trang chở.
+const ChatBap = dynamic(() => import('./ChatBap').then((m) => m.ChatBap), { ssr: false })
+
 /**
  * Khung điều hướng v2 của cả app (phương án F, CEO duyệt 23/11): KhungApp DS trong DsRoot, theme theo máy.
  * - Khu đang chọn = khu chứa trang đang mở; bấm icon khu chỉ đổi panel menu (chưa đi trang), đi trang thì về khu của trang.
  * - Trang cũ nằm trong `[data-man-cu]` (app/globals.css): trả lại font, cỡ chữ, khoảng cách, bo góc, viền của app cũ mà
  *   vùng DS `[data-ds="v2"]` khai đè — bỏ lớp này là mọi màn cũ đổi giao diện.
  */
-export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: string; email: string | null; children: ReactNode }) {
+export function KhungGwt({ khu, ten, email, bap = false, children }: {
+  khu: KhuBanDo[]; ten: string; email: string | null
+  /** Có kết nối Masterdata → hiện nút Bắp. */
+  bap?: boolean
+  children: ReactNode
+}) {
   const pathname = usePathname()
   const [chon, setChon] = useState<IdKhu>(() => khuCuaDuong(pathname, khu))
   // Đi trang → panel về khu của trang (chỉnh state ngay lúc render theo đường dẫn trước, không qua effect).
@@ -42,6 +51,7 @@ export function KhungGwt({ khu, ten, email, children }: { khu: KhuBanDo[]; ten: 
         khuDangChon={chon}
         onChonKhu={(id) => setChon(id as IdKhu)}
         menu={k ? danhDauDangO(k.menu, pathname).map((m) => ({ ...m, icon: ICON_MUC[m.id] })) : []}
+        bap={bap && pathname !== '/wiki' ? <ChatBap /> : undefined /* trang chủ Wiki đã là chat Bắp */}
         nguoiDung={{
           ten,
           phu: email ?? undefined,

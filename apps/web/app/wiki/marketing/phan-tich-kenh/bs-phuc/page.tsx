@@ -78,7 +78,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Học hỏi · Phân tích kênh tham khảo</div>} tieuDe={<>Kênh TS. Hữu Phúc — Chống lão hóa</>} />
+        <PageHeader tieuDe={<>Kênh TS. Hữu Phúc — Chống lão hóa</>} />
         <p>
           Mổ xẻ hệ 3 kênh TikTok chống lão hóa của BS Phúc để hiểu <b>họ hút và giữ người xem bằng cách nào</b>, rồi
           rút công thức áp cho video nước GWT. Phân tích từng video (transcript đầy đủ + bóc tách) nằm ở{" "}

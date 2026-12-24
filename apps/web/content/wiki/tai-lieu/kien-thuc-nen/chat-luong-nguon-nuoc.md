@@ -1,5 +1,6 @@
 ---
 tieuDe: "Chất lượng nguồn nước"
+moTa: "Nước máy ở Việt Nam và các yếu tố nguy hiểm trong nước"
 hang: "D"
 thuTu: 1
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

@@ -1,5 +1,6 @@
 ---
 tieuDe: "Quy trình bán hàng lọc tổng"
+moTa: "Nguồn khách, gọi tư vấn, cập nhật CRM"
 hang: "C"
 thuTu: 2
 nguon: "Google Sites · Cẩm nang công việc"

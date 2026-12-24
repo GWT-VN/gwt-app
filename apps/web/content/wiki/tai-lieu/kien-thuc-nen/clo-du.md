@@ -1,5 +1,6 @@
 ---
 tieuDe: "Clo dư"
+moTa: "Vì sao nước máy có clo dư, cách bảo vệ gia đình"
 hang: "D"
 thuTu: 2
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

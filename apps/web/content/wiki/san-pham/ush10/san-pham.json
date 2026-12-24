@@ -9,6 +9,224 @@
   "phienBanPKB": "v1.2",
   "capNhat": "2026-08-28",
   "trangThai": "dang-ban",
-  "tomTat": "Máy lọc nước nóng âm tủ bếp, lọc nano 4 lớp, 4 mức nhiệt (thường · 45 · 85 · 95 °C). PKB đã hợp nhất 16 tài liệu nguồn.",
-  "anh": null
+  "tomTat": "Máy lọc nước nóng âm tủ bếp, lọc nano 4 lớp, 4 mức nhiệt (thường · 45 · 85 · 95 °C).",
+  "anh": null,
+  "noiBat": [
+    {
+      "ma": "F-B02",
+      "nhan": "Chiều rộng máy",
+      "so": 17.9,
+      "donVi": "cm"
+    },
+    {
+      "ma": "F-E01",
+      "nhan": "Chế độ nước",
+      "so": 4,
+      "donVi": "mức"
+    },
+    {
+      "ma": "F-B04",
+      "nhan": "Nước thường",
+      "so": 1.8,
+      "donVi": "L/phút"
+    },
+    {
+      "ma": "F-B05",
+      "nhan": "Nước nóng",
+      "so": 2.1,
+      "donVi": "L/phút"
+    },
+    {
+      "ma": "F-C01",
+      "nhan": "Lõi lọc",
+      "so": 2,
+      "donVi": "lõi"
+    },
+    {
+      "ma": "F-B18",
+      "nhan": "Lỗ khoan lắp vòi",
+      "so": 30,
+      "donVi": "mm"
+    }
+  ],
+  "loiTat": [
+    {
+      "ten": "Kích thước",
+      "moTa": "Đo tủ trước khi chốt",
+      "src": "/wiki/ush10/kich-thuoc.webp",
+      "den": "phan/hoi-dap#q2-may-chiem-bao-nhieu-cho-trong-tu-bep"
+    },
+    {
+      "ten": "Đọc mặt vòi",
+      "moTa": "Số, đèn, nút trên vòi nghĩa là gì",
+      "src": "/wiki/ush10/mat-voi.webp",
+      "den": "phan/huong-dan-khach#2-4-doc-man-hinh-tren-voi"
+    },
+    {
+      "ten": "Sơ đồ đường ống",
+      "moTa": "Máy nối với nước, điện, vòi ra sao",
+      "src": "/wiki/ush10/duong-ong.webp",
+      "den": "phan/an-toan#8-an-toan-trong-lap-dat-danh-cho-ky-thuat"
+    },
+    {
+      "ten": "Thay lõi",
+      "moTa": "6 bước, khoảng 5 phút",
+      "src": "/wiki/ush10/mo-nap.webp",
+      "den": "phan/huong-dan-khach#5-3-quy-trinh-thay-6-buoc-khoang-5-phut"
+    }
+  ],
+  "hinh": [
+    {
+      "phan": "huong-dan-khach",
+      "sau": "2-4-doc-man-hinh-tren-voi",
+      "src": "/wiki/ush10/mat-voi.webp",
+      "rong": 1026,
+      "cao": 1009,
+      "chuThich": "Mặt vòi: màn hình, đèn và nút"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "2-5-doc-den-tren-than-may-trong-tu",
+      "src": "/wiki/ush10/den-than.webp",
+      "rong": 757,
+      "cao": 499,
+      "chuThich": "Đèn trên thân máy"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "5-3-quy-trinh-thay-6-buoc-khoang-5-phut",
+      "src": "/wiki/ush10/khoa-nuoc.webp",
+      "rong": 686,
+      "cao": 243,
+      "chuThich": "Khoá van nước, rút điện"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "5-3-quy-trinh-thay-6-buoc-khoang-5-phut",
+      "src": "/wiki/ush10/mo-nap.webp",
+      "rong": 309,
+      "cao": 339,
+      "chuThich": "Mở nắp trước"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "5-3-quy-trinh-thay-6-buoc-khoang-5-phut",
+      "src": "/wiki/ush10/thao-loi.webp",
+      "rong": 622,
+      "cao": 270,
+      "chuThich": "Xoay ngược chiều kim đồng hồ để tháo"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "5-3-quy-trinh-thay-6-buoc-khoang-5-phut",
+      "src": "/wiki/ush10/lap-loi.webp",
+      "rong": 650,
+      "cao": 307,
+      "chuThich": "Lắp lõi mới, xoay thuận chiều tới dấu khoá"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "5-3-quy-trinh-thay-6-buoc-khoang-5-phut",
+      "src": "/wiki/ush10/dat-lai-loi.webp",
+      "rong": 501,
+      "cao": 330,
+      "chuThich": "Giữ nút lõi 3 giây để đếm lại"
+    },
+    {
+      "phan": "huong-dan-khach",
+      "sau": "6-ket-noi-ung-dung-g-life",
+      "src": "/wiki/ush10/ghep-app.webp",
+      "rong": 896,
+      "cao": 1026,
+      "chuThich": "Các màn ghép máy với app G+ Life"
+    },
+    {
+      "phan": "an-toan",
+      "sau": "3-n1-canh-bao-nuoc-ngap",
+      "src": "/wiki/ush10/khoa-nuoc.webp",
+      "rong": 686,
+      "cao": 243,
+      "chuThich": "Rò nước: khoá van và rút điện ngay"
+    },
+    {
+      "phan": "an-toan",
+      "sau": "8-an-toan-trong-lap-dat-danh-cho-ky-thuat",
+      "src": "/wiki/ush10/duong-ong.webp",
+      "rong": 1037,
+      "cao": 726,
+      "chuThich": "Sơ đồ nối ống trong tủ bếp"
+    },
+    {
+      "phan": "an-toan",
+      "sau": "8-an-toan-trong-lap-dat-danh-cho-ky-thuat",
+      "src": "/wiki/ush10/ket-noi.webp",
+      "rong": 1111,
+      "cao": 769,
+      "chuThich": "Các cổng nối sau thân máy"
+    },
+    {
+      "phan": "an-toan",
+      "sau": "8-an-toan-trong-lap-dat-danh-cho-ky-thuat",
+      "src": "/wiki/ush10/lap-voi.webp",
+      "rong": 599,
+      "cao": 462,
+      "chuThich": "Vòi xuyên mặt bàn, siết đai ốc từ dưới"
+    },
+    {
+      "phan": "an-toan",
+      "sau": "8-an-toan-trong-lap-dat-danh-cho-ky-thuat",
+      "src": "/wiki/ush10/dong-goi.webp",
+      "rong": 1144,
+      "cao": 953,
+      "chuThich": "Trong thùng có gì"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q2-may-chiem-bao-nhieu-cho-trong-tu-bep",
+      "src": "/wiki/ush10/kich-thuoc.webp",
+      "rong": 390,
+      "cao": 474,
+      "chuThich": "Kích thước thân máy"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q4-may-co-may-loi-loc-loc-qua-may-buoc",
+      "src": "/wiki/ush10/thao-roi.webp",
+      "rong": 1027,
+      "cao": 573,
+      "chuThich": "Mở nắp trước: hai lõi nằm chồng nhau"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q14-voi-co-gi-dac-biet",
+      "src": "/wiki/ush10/mat-voi.webp",
+      "rong": 1026,
+      "cao": 1009,
+      "chuThich": "Mặt vòi: màn hình, đèn và nút"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q18-thay-loi-co-phai-goi-tho-khong",
+      "src": "/wiki/ush10/lap-loi.webp",
+      "rong": 650,
+      "cao": 307,
+      "chuThich": "Xoay lõi tới dấu khoá, không cần dụng cụ"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q21-lap-dat-mat-bao-lau-can-duc-deo-gi-khong",
+      "src": "/wiki/ush10/duong-ong.webp",
+      "rong": 1037,
+      "cao": 726,
+      "chuThich": "Sơ đồ nối ống trong tủ bếp"
+    },
+    {
+      "phan": "hoi-dap",
+      "sau": "q26-may-ket-noi-dien-thoai-duoc-khong-lam-gi-tren-app",
+      "src": "/wiki/ush10/ghep-app.webp",
+      "rong": 896,
+      "cao": 1026,
+      "chuThich": "Các màn ghép máy với app G+ Life"
+    }
+  ]
 }

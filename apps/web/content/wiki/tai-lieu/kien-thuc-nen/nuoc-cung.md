@@ -1,5 +1,6 @@
 ---
 tieuDe: "Nước cứng"
+moTa: "Nước cứng là gì, ảnh hưởng tới da, tóc và thiết bị"
 hang: "D"
 thuTu: 3
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

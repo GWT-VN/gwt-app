@@ -1,5 +1,6 @@
 ---
 tieuDe: "Thị trường & đối thủ"
+moTa: "Quy mô thị trường và các nhà cung cấp chính"
 hang: "D"
 thuTu: 10
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

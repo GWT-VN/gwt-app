@@ -26,7 +26,7 @@ export async function Khung({ children }: { children: ReactNode }) {
   const email = user.email ?? null
   const ten = md?.full_name || md?.name || email?.split('@')[0] || 'Tài khoản'
   return (
-    <KhungGwt khu={khu} ten={ten} email={email}>
+    <KhungGwt khu={khu} ten={ten} email={email} bap={!!process.env.MD_SUPABASE_URL && !!process.env.MD_SUPABASE_SERVICE_ROLE_KEY}>
       {children}
     </KhungGwt>
   )

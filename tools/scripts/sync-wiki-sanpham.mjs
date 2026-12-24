@@ -23,6 +23,8 @@ import { fileURLToPath } from "node:url";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NGUON = path.join(REPO, "apps", "web", "content", "wiki", "san-pham");
 const NGUON_TL = path.join(REPO, "apps", "web", "content", "wiki", "tai-lieu");
+/** Ảnh máy đặt tên theo mã nội bộ: `public/wiki/may/GTUN-8600HP-G.webp`. Thả ảnh vào rồi chạy lại script là thư viện có ảnh. */
+const ANH_MAY = path.join(REPO, "apps", "web", "public", "wiki", "may");
 const DICH = path.join(REPO, "apps", "web", "lib", "wiki", "data", "san-pham.ts");
 
 /** Tên chuẩn + nhóm thông tin của 10 Phần. Khoá là số phần trong `# PHẦN <N>`. */
@@ -204,10 +206,10 @@ function docSanPham(ma) {
     return null;
   }
 
-  const the = JSON.parse(readFileSync(fThe, "utf8"));
+  const the = JSON.parse(docTep(fThe));
   // Dọn HTML thô NGAY, trước khi cắt phần và bóc bảng — để cả trang đọc lẫn bảng tra
   // đều sạch, không phải dọn hai lần ở hai chỗ rồi lệch nhau.
-  const md = donDep(readFileSync(fPkb, "utf8"));
+  const md = donDep(docTep(fPkb));
 
   const doanPhan = catTheoMoc(md, MOC_PHAN);
   // Phần đầu file (trước `# PHẦN 0`) là bìa + mục lục — giữ riêng làm phần mở đầu.
@@ -377,6 +379,11 @@ function suaLinkObsidian(md) {
   });
 }
 
+/** Máy Windows lấy file về là CRLF: đổi sang LF, không thì cả file dữ liệu lệch so với bản sinh trên Mac. */
+function docTep(f) {
+  return readFileSync(f, "utf8").replace(/\r\n/g, "\n");
+}
+
 function docTaiLieu() {
   if (!existsSync(NGUON_TL)) return [];
   return readdirSync(NGUON_TL, { withFileTypes: true })
@@ -386,7 +393,7 @@ function docTaiLieu() {
       const slugCo = new Set(tep.map((f) => f.replace(/\.md$/, "")));
       const bai = tep
         .map((f) => {
-          const [fm, than] = bocFrontmatter(readFileSync(path.join(NGUON_TL, d.name, f), "utf8"));
+          const [fm, than] = bocFrontmatter(docTep(path.join(NGUON_TL, d.name, f)));
           const slug = f.replace(/\.md$/, "");
           let noiDung = catMucNoiBo(donDep(than), `${d.name}/${slug}`);
           noiDung = suaLinkObsidian(noiDung);
@@ -398,6 +405,7 @@ function docTaiLieu() {
             hang: fm.hang ?? "",
             nhom: fm.nhom ?? "",
             nguon: fm.nguon ?? "",
+            moTa: fm.moTa ?? "",
             thuTu: Number(fm.thuTu ?? 999),
             noiDung,
           };
@@ -410,6 +418,9 @@ function docTaiLieu() {
 }
 
 const taiLieu = docTaiLieu();
+const anhMay = existsSync(ANH_MAY)
+  ? readdirSync(ANH_MAY).filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort()
+  : [];
 
 mkdirSync(path.dirname(DICH), { recursive: true });
 writeFileSync(
@@ -424,6 +435,9 @@ import type { KhuTaiLieu, SanPham } from "../kieu";
 export const SAN_PHAM: SanPham[] = ${JSON.stringify(sanPham, null, 2)};
 
 export const TAI_LIEU: KhuTaiLieu[] = ${JSON.stringify(taiLieu, null, 2)};
+
+/** Mã nội bộ có ảnh trong public/wiki/may. */
+export const ANH_MAY: string[] = ${JSON.stringify(anhMay, null, 2)};
 `,
   "utf8",
 );

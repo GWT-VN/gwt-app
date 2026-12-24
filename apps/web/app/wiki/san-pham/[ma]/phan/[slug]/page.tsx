@@ -1,71 +1,42 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import Markdown from "@/components/marketing/Markdown";
+import Markdown, { slugTieuDe } from "@/components/marketing/Markdown";
+import { HinhMinhHoa } from "@/components/wiki/HinhMinhHoa";
+import { HoiDap } from "@/components/wiki/HoiDap";
+import { MaTrenVoi } from "@/components/wiki/MaTrenVoi";
 import { SAN_PHAM } from "@/lib/wiki/data/san-pham";
-import { NHOM } from "@/lib/wiki/kieu";
+import { doiSoPhan, TAB_MAY } from "@/lib/wiki/kieu";
+import { bangMa, tachHoiDap } from "@/lib/wiki/tach";
+
+type P = { params: Promise<{ ma: string; slug: string }> };
 
 export function generateStaticParams() {
-  return SAN_PHAM.flatMap((sp) =>
-    sp.phan.filter((p) => p.coNoiDung).map((p) => ({ ma: sp.ma, slug: p.slug })),
-  );
+  return SAN_PHAM.flatMap((sp) => sp.phan.filter((p) => p.coNoiDung).map((p) => ({ ma: sp.ma, slug: p.slug })));
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ ma: string; slug: string }> }) {
+export async function generateMetadata({ params }: P) {
   const { ma, slug } = await params;
   const sp = SAN_PHAM.find((s) => s.ma === ma);
-  const p = sp?.phan.find((x) => x.slug === slug);
-  return { title: sp && p ? `Phần ${p.so} — ${p.ten} · ${sp.ten}` : "Wiki GWT" };
+  const t = TAB_MAY.flatMap((x) => x.trang).find((x) => x.slug === slug);
+  return { title: sp && t ? `${t.ten} — ${sp.ten} · Wiki GWT` : "Wiki GWT" };
 }
 
-/** Một Phần của PKB, render nguyên văn markdown đã cắt từ `pkb.md`. */
-export default async function TrangPhan({ params }: { params: Promise<{ ma: string; slug: string }> }) {
+/** Nội dung một tab: Hỏi đáp thành câu bấm mở, Lỗi có ô mã ở đầu; còn lại là nguyên văn một Phần của `pkb.md`, bỏ dòng tiêu đề "# PHẦN n — …" (tên tab đã nói rồi). */
+export default async function TrangPhan({ params }: P) {
   const { ma, slug } = await params;
   const sp = SAN_PHAM.find((s) => s.ma === ma);
-  const p = sp?.phan.find((x) => x.slug === slug);
-  if (!sp || !p || !p.coNoiDung) notFound();
-
-  const coTrong = sp.phan.filter((x) => x.coNoiDung);
-  const i = coTrong.findIndex((x) => x.so === p.so);
-  const truoc = i > 0 ? coTrong[i - 1] : null;
-  const sau = i >= 0 && i < coTrong.length - 1 ? coTrong[i + 1] : null;
-  // Phần 1 thuộc cả ba nhóm nên không có "nhóm cha" duy nhất — trỏ về trang sản phẩm.
-  const nhomCha = p.nhom === "xuong-song" ? null : NHOM.find((n) => n.ma === p.nhom);
-
-  return (
-    <section className="view">
-      <div className="page-head">
-        <div className="eyebrow">
-          <Link href={`/wiki/san-pham/${sp.ma}`}>{sp.ten}</Link>
-          {nhomCha && (
-            <>
-              {" · "}
-              <Link href={`/wiki/san-pham/${sp.ma}/nhom/${nhomCha.ma}`}>{nhomCha.ten}</Link>
-            </>
-          )}
-          {" · "}Phần {p.so}
-        </div>
-      </div>
-
-      {p.so === 1 && (
-        <div className="notice" style={{ marginBottom: 18 }}>
-          <span aria-hidden="true">🔎</span>
-          <div>
-            Cần tìm một dữ kiện cụ thể? <Link href={`/wiki/san-pham/${sp.ma}/tra-cuu`}>Trang tra cứu</Link>{" "}
-            lọc được {sp.facts.length} dữ kiện theo nhóm, hạng và quyền công bố.
-          </div>
-        </div>
-      )}
-
-      <Markdown>{p.noiDung}</Markdown>
-
-      <nav className="wiki-dieu-huong">
-        {truoc ? (
-          <Link href={`/wiki/san-pham/${sp.ma}/phan/${truoc.slug}`}>← Phần {truoc.so} · {truoc.ten}</Link>
-        ) : (
-          <span />
-        )}
-        {sau && <Link href={`/wiki/san-pham/${sp.ma}/phan/${sau.slug}`}>Phần {sau.so} · {sau.ten} →</Link>}
-      </nav>
-    </section>
-  );
+  if (!sp?.phan.find((x) => x.slug === slug)?.coNoiDung) notFound();
+  const md = doiSoPhan(sp, slug);
+  const hinh = sp.hinh?.filter((h) => h.phan === slug);
+  if (slug === "hoi-dap") {
+    return tachHoiDap(md, slugTieuDe).map((n) => (
+      <section key={n.ten} className="mt-8 first:mt-0">
+        <h2 className="mt-0 mb-3 text-[16px] leading-[24px] font-semibold">{n.ten}</h2>
+        <HoiDap cau={n.cau.map((c) => {
+          const o = hinh?.filter((h) => h.sau === c.neo) ?? [];
+          return { neo: c.neo, hoi: c.hoi, dap: <>{o.length > 0 && <HinhMinhHoa hinh={o} />}<Markdown>{c.md}</Markdown></> };
+        })} />
+      </section>
+    ));
+  }
+  return <>{slug === "loi-xu-ly" && <MaTrenVoi ma={bangMa(sp)} />}<Markdown hinh={hinh}>{md}</Markdown></>;
 }

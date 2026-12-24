@@ -1,5 +1,3 @@
-import { PageHeader } from "@/components/ui/page-header";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import TraCuuFact from "@/components/wiki/TraCuuFact";
 import { SAN_PHAM } from "@/lib/wiki/data/san-pham";
@@ -12,7 +10,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ ma: string }> }) {
   const { ma } = await params;
   const sp = SAN_PHAM.find((s) => s.ma === ma);
-  return { title: sp ? `Tra cứu dữ kiện — ${sp.ten}` : "Wiki GWT" };
+  return { title: sp ? `Tra số liệu — ${sp.ten} · Wiki GWT` : "Wiki GWT" };
 }
 
 export default async function TrangTraCuu({
@@ -28,20 +26,11 @@ export default async function TrangTraCuu({
   if (!sp) notFound();
 
   return (
-    <section className="view">
-      <div className="page-head">
-        <PageHeader
-          duongDan={
-            <div className="eyebrow">
-              <Link href={`/wiki/san-pham/${sp.ma}`}>{sp.ten}</Link> · Phần 1 · Bảng sự thật
-            </div>
-          }
-          tieuDe={<>Tra cứu dữ kiện</>} />
-        <p>
-          Mọi câu nói về sản phẩm phải truy được về một mã <span className="chip mono">F-xxx</span>{" "}
-          ở đây. <b>Không có mã → không được nói.</b>
-        </p>
-      </div>
+    <>
+      <p className="mt-0 mb-4 text-[14px] leading-[20px] text-muted-foreground">
+        Mỗi số liệu có một mã <span className="chip mono">F-…</span> và một màu cho biết được nói với khách tới đâu.{" "}
+        <b>Không có mã thì không nói.</b>
+      </p>
 
       <div className="wiki-chu-giai">
         {(["🟢", "🟡", "🔵", "🔴"] as const).map((n) => (
@@ -58,15 +47,6 @@ export default async function TrangTraCuu({
         facts={sp.facts}
         congBoBanDau={congBo && CONG_BO[congBo] ? congBo : undefined}
       />
-
-      <div className="notice" style={{ marginTop: 22 }}>
-        <span aria-hidden="true">📖</span>
-        <div>
-          Bảng này là bản bóc tự động từ <b>Phần 1</b> để lọc cho nhanh. Bản đầy đủ có chú thích và
-          ghi chú theo từng nhóm nằm ở{" "}
-          <Link href={`/wiki/san-pham/${sp.ma}/phan/bang-su-that`}>Phần 1 — Bảng sự thật nguyên tử</Link>.
-        </div>
-      </div>
-    </section>
+    </>
   );
 }

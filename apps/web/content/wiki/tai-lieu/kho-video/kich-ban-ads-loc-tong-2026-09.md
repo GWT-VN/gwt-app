@@ -1,5 +1,6 @@
 ---
 tieuDe: "Ads Lọc tổng — 09/2026"
+moTa: "Video chạy quảng cáo · video dọc"
 hang: "C"
 thuTu: 12
 nhom: "Kịch bản đã quay"

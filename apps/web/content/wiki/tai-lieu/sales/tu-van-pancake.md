@@ -1,5 +1,6 @@
 ---
 tieuDe: "Tư vấn trên Pancake"
+moTa: "Kiểm tra Botcake, nhắn đủ thông tin, xin số điện thoại"
 hang: "C"
 thuTu: 3
 nguon: "Google Sites · Cẩm nang công việc"

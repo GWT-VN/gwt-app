@@ -20,7 +20,7 @@ const tuCao = (el: HTMLTextAreaElement | null) => {
  * (README Composer).
  * - Ô chữ tự cao 44–240 (`field-sizing: content`, có dự phòng). `<textarea>` trần trong khung tự vẽ (như ô trong
  *   InputAffix): `Textarea` của DS mang viền riêng, ở đây viền thuộc khung.
- * - Phím: Enter xuống dòng; Ctrl/⌘+Enter gửi. Bộ gõ tiếng Việt đang ghép chữ (`isComposing`, keyCode 229) → phím thuộc
+ * - Phím: Enter xuống dòng; Ctrl/⌘+Enter gửi. `enterGui` (khung chat Bắp): Enter gửi, Shift+Enter xuống dòng. Bộ gõ tiếng Việt đang ghép chữ (`isComposing`, keyCode 229) → phím thuộc
  *   bộ gõ, không gửi. Trống (chỉ dấu cách, không tệp) → nút Gửi tắt, phím gửi không làm gì.
  * - `onGui(noiDung, tep)`: nội dung đã bỏ khoảng trắng hai đầu. Trả Promise → chờ (nút `aria-busy`, ô chỉ đọc);
  *   resolve → xoá ô + tệp; reject → GIỮ nguyên để gửi lại. Trả thường → xoá ngay (lỗi gửi kiểu đồng bộ: ném lỗi).
@@ -42,6 +42,8 @@ export function Composer({
   defaultValue = '',
   defaultTep = [],
   'aria-label': nhan = 'Viết ghi chú',
+  enterGui = false,
+  autoFocus = false,
   className,
 }: {
   onGui(noiDung: string, tep: File[]): void | Promise<unknown>
@@ -54,6 +56,8 @@ export function Composer({
   defaultValue?: string
   defaultTep?: File[]
   'aria-label'?: string
+  enterGui?: boolean
+  autoFocus?: boolean
   className?: string
 }) {
   const [chu, setChu] = useState(defaultValue)
@@ -83,7 +87,7 @@ export function Composer({
     kq.then(xoa, () => {}).finally(() => setCho(false))
   }
   const phim = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey || (enterGui && !e.shiftKey))) return
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
     e.preventDefault()
     gui()
@@ -95,6 +99,7 @@ export function Composer({
         <textarea
           ref={o}
           rows={1}
+          autoFocus={autoFocus}
           aria-label={nhan}
           aria-invalid={loi ? true : undefined}
           aria-describedby={loi ? idLoi : undefined}
@@ -157,8 +162,8 @@ export function Composer({
               />
             </>
           )}
-          <span className={composerHint}>Ctrl + Enter để gửi</span>
-          <TooltipNhanh content={loi ? 'Gửi lại nội dung đang giữ' : 'Ctrl + Enter'}>
+          <span className={composerHint}>{enterGui ? 'Enter để gửi, Shift + Enter xuống dòng' : 'Ctrl + Enter để gửi'}</span>
+          <TooltipNhanh content={loi ? 'Gửi lại nội dung đang giữ' : enterGui ? 'Enter' : 'Ctrl + Enter'}>
             <Button
               size="icon-sm"
               aria-label={loi ? 'Gửi lại' : 'Gửi'}

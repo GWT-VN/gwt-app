@@ -1,5 +1,6 @@
 ---
 tieuDe: "Lọc tổng · Nước mềm — 04/2026"
+moTa: "Anh Như nói về nước mềm · video ngang"
 hang: "C"
 thuTu: 11
 nhom: "Kịch bản đã quay"

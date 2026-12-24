@@ -1,5 +1,6 @@
 ---
 tieuDe: "Cách tổ chức kho video"
+moTa: "Quy ước đặt tên, khung hình, luật dùng lại footage"
 hang: "A"
 thuTu: 1
 nhom: "Bắt đầu"

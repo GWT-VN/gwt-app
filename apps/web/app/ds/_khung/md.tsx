@@ -6,6 +6,7 @@ import { CHU } from './chu'
 // Màn hẹp: mã token trong ô không ngắt ở dấu gạch (ra "--" một dòng) — bảng cuộn ngang trong khung.
 const O = 'px-3 py-2 text-left align-top'
 const CHU_MD: Components = {
+  h1: ({ children }) => <h3 className={`mt-6 mb-2 ${CHU.h3}`}>{children}</h3>,
   h2: ({ children }) => <h3 className={`mt-6 mb-2 ${CHU.h3}`}>{children}</h3>,
   h3: ({ children }) => <h3 className={`mt-6 mb-2 ${CHU.h3}`}>{children}</h3>,
   p: ({ children }) => <p className="my-3 max-w-[72ch]">{children}</p>,
@@ -13,7 +14,7 @@ const CHU_MD: Components = {
   ol: ({ children }) => <ol className="my-3 max-w-[72ch] list-decimal space-y-1.5 pl-6">{children}</ol>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
   a: ({ href, children }) => (
-    <a href={href} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <a href={href} {...(href?.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       {children}
     </a>
   ),

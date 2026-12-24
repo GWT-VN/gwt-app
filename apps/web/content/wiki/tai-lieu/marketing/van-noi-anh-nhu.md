@@ -1,5 +1,6 @@
 ---
 tieuDe: "Văn nói anh Như — Mẫu tham chiếu"
+moTa: "Từ đệm, cách giải thích, quy tắc viết lời cho anh Như"
 hang: "A"
 thuTu: 21
 nhom: "Style reference"

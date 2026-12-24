@@ -48,9 +48,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <PageHeader
           duongDan={
             <div>
-              <div className="eyebrow">
-                <Link href="/wiki/marketing/du-lieu/video-ideas" style={{ color: "inherit" }}>Video Ideas</Link> · idea #{row.idea_no ?? "—"}
-              </div>
               <div className="meta-row">
                 <span className="chip mono">Idea #{row.idea_no ?? "—"}</span>
                 <span className="tag">{platformLabel(row.source_platform)}</span>
@@ -172,7 +169,7 @@ function ConfigLoi({ error }: { error: unknown }) {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Video Ideas</div>} tieuDe={<>Không mở được ý tưởng này</>} />
+        <PageHeader tieuDe={<>Không mở được ý tưởng này</>} />
       </div>
       <DataError error={error} />
     </section>

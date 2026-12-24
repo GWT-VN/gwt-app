@@ -1,5 +1,6 @@
 ---
 tieuDe: "Các lo ngại của khách hàng"
+moTa: "Khách thường lo điều gì, gom từ các lần trao đổi"
 hang: "D"
 thuTu: 8
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

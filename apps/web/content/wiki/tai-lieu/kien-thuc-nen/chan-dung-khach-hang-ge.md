@@ -1,5 +1,6 @@
 ---
 tieuDe: "Chân dung khách hàng GE"
+moTa: "Tuổi, nơi ở, loại nhà, nghề nghiệp của khách GE"
 hang: "D"
 thuTu: 7
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

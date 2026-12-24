@@ -1,5 +1,6 @@
 ---
 tieuDe: "Nước mềm — muối Na+ cao"
+moTa: "Trả lời khách lo nước mềm có nhiều muối"
 hang: "D"
 thuTu: 6
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

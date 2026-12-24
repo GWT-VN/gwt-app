@@ -1,5 +1,6 @@
 ---
 tieuDe: "Công nghệ lọc đầu nguồn"
+moTa: "Các công nghệ lọc đầu nguồn đang dùng ở Việt Nam"
 hang: "D"
 thuTu: 5
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

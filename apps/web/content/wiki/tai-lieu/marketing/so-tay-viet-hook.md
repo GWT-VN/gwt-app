@@ -1,5 +1,6 @@
 ---
 tieuDe: "Sổ tay viết Hook"
+moTa: "5 thứ một hook phải có, 14 nhóm hook, 4 công thức"
 hang: "A"
 thuTu: 20
 nhom: "Khung làm việc"

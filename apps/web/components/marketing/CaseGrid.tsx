@@ -66,7 +66,7 @@ export default function CaseGrid({ cases }: { cases: CaseStudy[] }) {
                 {c.brand} · {c.buoi}
                 {c.paastScore ? ` · ${c.paastScore}` : ""}
               </div>
-              <div className="cv" style={{ color: "var(--accent-strong)", fontWeight: 600 }}>{c.verdictNote}</div>
+              <div className="cv" style={{ color: "var(--ink)", fontWeight: 600 }}>{c.verdictNote}</div>
               <p>{c.summary}</p>
               <div className="go" style={{ marginTop: 10 }}>Xem chi tiết →</div>
             </Link>

@@ -2,9 +2,9 @@
 // hai nơi luôn cùng icon. Ở client vì component Phosphor không đi qua ranh giới server (ban-do-menu.ts không icon).
 import {
   AddressBook, ArrowsClockwise, BookOpen, BugBeetle, CalendarCheck, ChartBar, ChartPieSlice, CheckCircle, CheckSquare,
-  Briefcase, ChatsCircle, ClipboardText, ClockCountdown, FilmStrip, Lightbulb, Storefront, Wallet, Wrench, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, Headset, House,
+  Briefcase, Buildings, ChatsCircle, ClipboardText, ClockCountdown, Coins, ClockCounterClockwise, Cube, CurrencyCircleDollar, GearSix, Handshake, Headset, House,
   FolderSimple, IdentificationBadge, Kanban, Lifebuoy, ListChecks, Megaphone, Package, PresentationChart, Receipt, Repeat,
-  ShoppingBag, ShoppingCart, Stack, Swap, Tag, User, Users, type Icon,
+  ShoppingBag, ShoppingCart, Stack, Swap, Tag, User, Users, Wrench, type Icon,
 } from '@phosphor-icons/react'
 import type { IdKhu } from '@/lib/khung/ban-do-menu'
 
@@ -34,10 +34,9 @@ export const ICON_MUC: Record<string, Icon> = {
   '/sales': ShoppingBag, '/sales/khach': User, '/sales/ctkm': Tag, '/sales/gia': CurrencyCircleDollar,
   '/kho': Stack, '/kho/nhat-ky': Swap, '/kho/cho-duyet': ClockCountdown, '/kho/bao-cao': ChartBar,
   '/kho/kiem-ke': ClipboardText, '/kho/lich-su-sua': ClockCounterClockwise,
-  // Khu Wiki: mỗi khu wiki là một nhóm (id `wiki:<ma>`, lib/wiki/nav.ts menuWiki). Không dùng lại icon khu (Headset, ShoppingCart…).
-  '/wiki': House, 'wiki:san-pham': Cube, 'wiki:marketing': Megaphone, 'wiki:kho-video': FilmStrip,
-  'wiki:kien-thuc-nen': Lightbulb, 'wiki:cong-viec-chung': Briefcase, 'wiki:sales': Storefront, 'wiki:cskh': ChatsCircle,
-  'wiki:van-hanh': Wrench, 'wiki:tai-chinh': Wallet,
+  // Khu Wiki: phòng ban (id `wiki:<ma>`, lib/wiki/nav.ts menuWiki). Không dùng lại icon khu (Headset, ShoppingCart…).
+  '/wiki': House, 'wiki:san-pham': Cube, 'wiki:marketing': Megaphone, 'wiki:sales': Handshake, 'wiki:cskh': ChatsCircle,
+  'wiki:ky-thuat': Wrench, 'wiki:van-hanh': Briefcase, 'wiki:tai-chinh': Coins, 'wiki:chung': Buildings,
   '/duyet': CheckCircle, '/doanh-so': PresentationChart, '/dong-bo-catalog': ArrowsClockwise, '/audit': ClockCounterClockwise,
   '/nhan-vien': IdentificationBadge,
 }

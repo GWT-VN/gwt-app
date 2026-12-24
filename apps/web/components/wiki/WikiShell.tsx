@@ -2,60 +2,57 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { TrangDuLieu } from "@/components/ui/data-view-toolbar";
-import { mucCuaDuong, type MucBanDo } from "@/lib/khung/ban-do-menu";
+import { createContext, useContext } from "react";
+import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import { MucGiua } from "@/components/khung/DuongVe";
+import { KhungTrangChiTiet } from "@/components/khung/TrangChiTiet";
 import Search, { type SearchItem } from "@/components/marketing/Search";
+import { Button } from "@/components/ui/button";
+import { TrangDuLieu } from "@/components/ui/data-view-toolbar";
+
+/** Một trang của Wiki + phòng chứa nó. Dựng ở server (`duongDanWiki()`), chỉ chữ và link. */
+export type ChangWiki = { ten: string; href: string; phong: { nhan: string; href: string } };
+
+const ChiMuc = createContext<SearchItem[]>([]);
+/** Ô tìm của Wiki, đặt vào `PageHeader hanhDong` ở màn danh sách (cùng hàng tiêu đề như các bảng khác). */
+export const OTimWiki = () => <Search index={useContext(ChiMuc)} />;
 
 /**
- * Vỏ của wiki: hàng đường dẫn + ô tìm wiki, rồi nội dung trong khung trang chung (`TrangDuLieu`, rộng như mọi khu).
- * Danh sách khu + mục con nằm ở menu app (CEO 21/12 gộp cột menu riêng của Wiki — hai cột menu chồng nhau ép nội dung
- * còn 791px). `menu` = đúng menu khu Wiki của app (`menuWiki()` ở server), dùng để dựng đường dẫn.
+ * Vỏ của wiki, theo đúng hai khuôn của app: trang chủ = chat Bắp phủ kín; màn phòng ban = `TrangDuLieu`, tiêu đề trên cùng, KHÔNG
+ * đường dẫn; trang nội dung = `KhungTrangChiTiet`, thanh trên "‹ Phòng ban / Trang" như trang khách, ticket (CEO 22/12
+ * "vị trí breadcrumb không thống nhất với các màn khác").
  */
-export default function WikiShell({
-  menu,
-  searchIndex,
-  children,
-}: {
-  menu: MucBanDo[];
+export default function WikiShell({ chang, searchIndex, children }: {
+  chang: ChangWiki[];
   searchIndex: SearchItem[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const muc = mucCuaDuong(pathname, menu);
-  const nhom = menu.find((g) => g.con?.some((c) => c === muc));
-  const tongQuan = nhom?.con?.[0];
-  const trang = muc && muc !== tongQuan && muc.href !== "/wiki" ? muc : null;
-
+  const o = chang
+    .filter((c) => `${pathname}/`.startsWith(`${c.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  // Tab của máy là đường con của máy nhưng vẫn cùng một trang; trang con thật (một quy trình, một ca) → tên trang cha là link.
+  const laTrang = !o || pathname === o.href || o.href.startsWith("/wiki/san-pham/");
   return (
-    <TrangDuLieu>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Breadcrumb className="min-w-0 flex-[1_1_16rem]">
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              {nhom ? <BreadcrumbLink asChild><Link href="/wiki">Wiki</Link></BreadcrumbLink> : <BreadcrumbPage>Wiki</BreadcrumbPage>}
-            </BreadcrumbItem>
-            {nhom && tongQuan?.href && (
-              <>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  {trang ? <BreadcrumbLink asChild><Link href={tongQuan.href}>{nhom.ten}</Link></BreadcrumbLink> : <BreadcrumbPage>{nhom.ten}</BreadcrumbPage>}
-                </BreadcrumbItem>
-              </>
-            )}
-            {trang && (
-              <>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem><BreadcrumbPage>{trang.ten}</BreadcrumbPage></BreadcrumbItem>
-              </>
-            )}
-          </BreadcrumbList>
-        </Breadcrumb>
-        <Search index={searchIndex} />
-      </div>
-      {children}
-    </TrangDuLieu>
+    <ChiMuc.Provider value={searchIndex}>
+      {o ? (
+        <KhungTrangChiTiet
+          ve={o.phong}
+          nhanDs="bài"
+          giua={laTrang ? undefined : <MucGiua href={o.href}>{o.ten}</MucGiua>}
+          hienTai={laTrang ? o.ten : undefined}
+          thaoTac={<>
+            {/* Ô tìm cao 32, nút thao tác 28 → bù 2px mỗi bên để thanh vẫn cao 50 như trang khách. */}
+            <div className="-my-0.5 [@media(max-width:640px)]:hidden"><OTimWiki /></div>
+            {/* Điện thoại: thanh trên không đủ chỗ cho ô tìm → về trang chủ Wiki, ô tìm nằm đầu trang. */}
+            <Button asChild variant="ghost" size="icon-sm" className="hidden [@media(max-width:640px)]:inline-flex">
+              <Link href="/wiki" aria-label="Tìm trong wiki"><MagnifyingGlass aria-hidden="true" /></Link>
+            </Button>
+          </>}
+        >
+          {children}
+        </KhungTrangChiTiet>
+      ) : pathname === "/wiki" ? children : <TrangDuLieu>{children}</TrangDuLieu>}
+    </ChiMuc.Provider>
   );
 }

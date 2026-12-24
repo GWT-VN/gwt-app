@@ -1,48 +1,24 @@
-import type { IconName } from "./icons";
+export type TrangMkt = { href: string; ten: string; moTa: string };
 
-export type NavItem = { href: string; label: string; icon: IconName; badgeKey?: "analyses" | "ideas" };
-export type NavGroup = { heading: string; items: NavItem[] };
-
-/** Sidebar phụ của khu Marketing (nằm dưới TopNav chung của GWT-App). */
-export const NAV: NavGroup[] = [
-  { heading: "Bắt đầu", items: [{ href: "/wiki/marketing", label: "Trang chủ", icon: "home" }] },
-  {
-    heading: "Khung làm việc",
-    items: [
-      { href: "/wiki/marketing/khung/5a", label: "Chiến lược 5A", icon: "layers" },
-      { href: "/wiki/marketing/khung/paast", label: "Khung PAAST", icon: "grid" },
-      { href: "/wiki/marketing/khung/luat-sua", label: "Luật sửa content", icon: "edit" },
-      { href: "/wiki/marketing/khung/quy-trinh", label: "Quy trình sản xuất", icon: "film" },
-      { href: "/wiki/marketing/khung/seci", label: "SECI playbook", icon: "refresh" },
-    ],
-  },
-  { heading: "Luật & tuân thủ", items: [{ href: "/wiki/marketing/luat", label: "Luật QC & nguồn", icon: "shield" }] },
-  {
-    heading: "Dữ liệu",
-    items: [
-      { href: "/wiki/marketing/du-lieu/phan-tich-video", label: "Phân tích video", icon: "chart", badgeKey: "analyses" },
-      { href: "/wiki/marketing/du-lieu/phan-tich-sau", label: "Phân tích chuyên sâu", icon: "layers" },
-      { href: "/wiki/marketing/du-lieu/kho-hook", label: "Kho hook / CTA", icon: "bulb" },
-      { href: "/wiki/marketing/du-lieu/video-ideas", label: "Video Ideas", icon: "bulb", badgeKey: "ideas" },
-      { href: "/wiki/marketing/du-lieu/ads-results", label: "Kết quả Ads", icon: "chart" },
-    ],
-  },
-  {
-    heading: "Học hỏi",
-    items: [
-      { href: "/wiki/marketing/kho-case", label: "Kho case WIN / FAIL", icon: "book" },
-      { href: "/wiki/marketing/phan-tich-kenh/bs-phuc", label: "Phân tích kênh BS Phúc", icon: "chart" },
-    ],
-  },
-];
-
-/** Breadcrumb: khớp đường dẫn dài nhất (để /marketing/luat/<slug> vẫn nhận nhóm Luật QC). */
-export function crumbFor(pathname: string): string {
-  const all = NAV.flatMap((g) => g.items);
-  const exact = all.find((i) => i.href === pathname);
-  if (exact) return exact.label;
-  const prefix = all
-    .filter((i) => i.href !== "/wiki/marketing" && pathname.startsWith(i.href))
-    .sort((a, b) => b.href.length - a.href.length)[0];
-  return prefix?.label ?? "";
-}
+/** Trang CÔNG CỤ của phòng Marketing (Next có route riêng), chia theo việc. Bài `.md` ghép thêm ở lib/wiki/nav.ts. */
+export const TRANG_MKT: Record<"cachLam" | "luat" | "soLieu", TrangMkt[]> = {
+  cachLam: [
+    { href: "/wiki/marketing/khung/5a", ten: "Chiến lược 5A", moTa: "Video này làm nhiệm vụ gì: phủ, uy tín, niềm tin, chốt hay hero" },
+    { href: "/wiki/marketing/khung/paast", ten: "Khung PAAST", moTa: "Thẻ 5 chữ để viết và chấm từng video" },
+    { href: "/wiki/marketing/khung/quy-trinh", ten: "Quy trình sản xuất", moTa: "Từ chuẩn bị quay tới làm việc với editor ngoài" },
+    { href: "/wiki/marketing/khung/seci", ten: "SECI playbook", moTa: "Cách chạy buổi review để cả team cùng giỏi lên" },
+  ],
+  luat: [
+    { href: "/wiki/marketing/khung/luat-sua", ten: "Luật sửa content", moTa: "Nguyên tắc sửa kịch bản rút ra từ các buổi review" },
+    { href: "/wiki/marketing/luat", ten: "Luật QC & nguồn", moTa: "Luật quảng cáo, dẫn nguồn, tuân thủ trước khi đăng" },
+  ],
+  soLieu: [
+    { href: "/wiki/marketing/du-lieu/phan-tich-video", ten: "Phân tích video", moTa: "Video viral đã mổ: hook, câu kết, câu kêu gọi" },
+    { href: "/wiki/marketing/du-lieu/phan-tich-sau", ten: "Phân tích chuyên sâu", moTa: "Cấu trúc theo mốc, cơ chế phễu, cách áp cho GWT" },
+    { href: "/wiki/marketing/du-lieu/kho-hook", ten: "Kho hook / CTA", moTa: "Hook, câu kêu gọi, câu kết dùng lại được" },
+    { href: "/wiki/marketing/du-lieu/video-ideas", ten: "Ý tưởng video", moTa: "Ý tưởng đã ghi cho GWT" },
+    { href: "/wiki/marketing/du-lieu/ads-results", ten: "Kết quả Ads", moTa: "Chi phí và hiệu quả Facebook Ads theo tuần" },
+    { href: "/wiki/marketing/kho-case", ten: "Kho case WIN / FAIL", moTa: "Các ca đã chấm, ghi rõ điểm sai và hướng sửa" },
+    { href: "/wiki/marketing/phan-tich-kenh/bs-phuc", ten: "Phân tích kênh BS Phúc", moTa: "Cách kênh giữ chân người xem và kích bình luận" },
+  ],
+};

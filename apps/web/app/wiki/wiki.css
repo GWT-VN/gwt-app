@@ -36,12 +36,14 @@
 [data-khu="wiki"] *{box-sizing:border-box}
 [data-khu="wiki"].mkt-root{
   font-family:var(--font-sans);
-  background:var(--bg);
   color:var(--ink);
   -webkit-font-smoothing:antialiased;
   line-height:1.55;
 }
-[data-khu="wiki"] a:not([data-slot="button"]){color:var(--accent-strong);text-underline-offset:2px}
+/* Link của component DS (nút, đường dẫn, dòng Item) giữ màu của DS. */
+[data-khu="wiki"] a:not([data-slot]){color:inherit;text-underline-offset:2px}
+/* Link trong câu: chữ thường + gạch chân như `Md` của DS, không tô xanh (CEO 22/12 "sao nhiều chỗ chữ xanh"). */
+[data-khu="wiki"] :is(p, li, td) a:not([data-slot]){text-decoration:underline}
 [data-khu="wiki"] button{font-family:inherit}
 [data-khu="wiki"] :is(a, button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 [data-khu="wiki"] :is(h1,h2,h3,h4,tr)[id]{scroll-margin-top:64px}
@@ -60,11 +62,9 @@
 
 /* headings / reading */
 [data-khu="wiki"] .page-head{margin:0 0 22px}
-[data-khu="wiki"] .eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
-  color:var(--accent-strong);margin-bottom:7px}
-/* Eyebrow (+ hàng chip) nằm trong hàng trên của PageHeader (prop `duongDan`) — hàng đó đã có gap, bỏ lề dưới thừa. */
-[data-khu="wiki"] [data-slot="page-header-top"] > .eyebrow,
+/* Hàng chip nằm trong hàng trên của PageHeader (đã có gap) — bỏ lề dưới thừa. */
 [data-khu="wiki"] [data-slot="page-header-top"] .meta-row:last-child{margin-bottom:0}
+[data-khu="wiki"] .page-head [data-slot="page-header"] + p{margin-top:8px}
 [data-khu="wiki"] .page-head p{color:var(--ink-2);max-width:var(--maxread);margin:0;font-size:.96rem}
 [data-khu="wiki"] .read{max-width:var(--maxread)}
 [data-khu="wiki"] .read h2{font-size:1.15rem;letter-spacing:-.01em;margin:1.9em 0 .5em}
@@ -73,7 +73,8 @@
 [data-khu="wiki"] .read li{margin:.3em 0}
 
 /* cards / grids */
-[data-khu="wiki"] .grid{display:grid;gap:16px}
+/* Kèm .grid-2/.grid-3: `.grid` trơ trọi trùng tên lớp Tailwind, từng đè gap của mọi component DS trong Wiki. */
+[data-khu="wiki"] .grid:is(.grid-2,.grid-3){display:grid;gap:16px}
 [data-khu="wiki"] .grid-3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 [data-khu="wiki"] .grid-2{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
 [data-khu="wiki"] .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--wiki-radius);
@@ -85,7 +86,7 @@
 [data-khu="wiki"] .card-ic svg{width:20px;height:20px;flex:none}
 [data-khu="wiki"] .card h3{margin:0 0 5px;font-size:1rem;letter-spacing:-.01em}
 [data-khu="wiki"] .card p{margin:0;font-size:.85rem;color:var(--ink-3);line-height:1.5}
-[data-khu="wiki"] .card .go{margin-top:11px;font-size:.78rem;font-weight:600;color:var(--accent-strong);display:flex;align-items:center;gap:5px}
+[data-khu="wiki"] .card .go{margin-top:11px;font-size:.78rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:5px}
 
 /* stat row */
 [data-khu="wiki"] .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:26px}
@@ -145,7 +146,7 @@
 [data-khu="wiki"] .pcol li{font-size:.82rem;color:var(--ink-2);padding:5px 0;border-bottom:1px dashed var(--line);display:flex;gap:8px}
 [data-khu="wiki"] .pcol li:last-child{border-bottom:none}
 [data-khu="wiki"] .pcol li b{color:var(--ink);font-weight:600}
-[data-khu="wiki"] .pcol li .lk{font-family:var(--font-mono);font-size:.7rem;color:var(--accent-strong);font-weight:700;flex:none;width:16px}
+[data-khu="wiki"] .pcol li .lk{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-2);font-weight:700;flex:none;width:16px}
 [data-khu="wiki"] .p-P .ph{background:linear-gradient(135deg,#b03a4a,#8a2f42)}
 [data-khu="wiki"] .p-A1 .ph{background:linear-gradient(135deg,#c0392b,#992d22)}
 [data-khu="wiki"] .p-A2 .ph{background:linear-gradient(135deg,#c98a12,#a06d0a)}
@@ -171,7 +172,7 @@
 [data-khu="wiki"] .steps{counter-reset:s;display:grid;gap:10px;margin-top:6px}
 [data-khu="wiki"] .step{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--wiki-radius-sm);padding:13px 16px}
 [data-khu="wiki"] .step::before{counter-increment:s;content:counter(s);font-family:var(--font-mono);font-weight:700;
-  background:var(--accent-soft);color:var(--accent-ink);width:26px;height:26px;border-radius:7px;
+  background:var(--surface-3);color:var(--ink);width:26px;height:26px;border-radius:7px;
   display:grid;place-items:center;flex:none;font-size:.82rem}
 [data-khu="wiki"] .step b{font-size:.9rem} [data-khu="wiki"] .step p{margin:.2em 0 0;font-size:.82rem;color:var(--ink-3)}
 
@@ -196,6 +197,10 @@
 
 /* ============ MARKDOWN (trang luật QC + trang khung) ============ */
 [data-khu="wiki"] .prose{max-width:78ch;color:var(--ink-2);font-size:.92rem}
+/* Preflight của Tailwind bỏ độ đậm tiêu đề và dấu đầu dòng — bài đọc cần cả hai. */
+[data-khu="wiki"] .prose :is(h1,h2,h3,h4){font-weight:600}
+[data-khu="wiki"] .prose ul{list-style:disc}
+[data-khu="wiki"] .prose ol{list-style:decimal}
 [data-khu="wiki"] .prose h1{font-size:1.55rem;letter-spacing:-.025em;margin:0 0 .4em;color:var(--ink);line-height:1.15;text-wrap:balance}
 [data-khu="wiki"] .prose h2{font-size:1.15rem;letter-spacing:-.015em;margin:2em 0 .5em;color:var(--ink);
   padding-top:.7em;border-top:1px solid var(--line)}
@@ -206,9 +211,11 @@
 [data-khu="wiki"] .prose li{margin:.35em 0;line-height:1.65}
 [data-khu="wiki"] .prose li>p{margin:.2em 0}
 [data-khu="wiki"] .prose strong{color:var(--ink);font-weight:600}
-[data-khu="wiki"] .prose a{color:var(--accent-strong);font-weight:500}
+[data-khu="wiki"] .prose a{color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:2px}
 [data-khu="wiki"] .prose code{font-family:var(--font-mono);font-size:.84em;background:var(--surface-3);
-  padding:1px 6px;border-radius:5px;color:var(--accent-ink);word-break:break-word}
+  padding:1px 6px;border-radius:5px;color:var(--ink);word-break:break-word}
+/* Trong bảng: mã ngắn (C1, E4) không bẻ đôi — break-word tính vào bề rộng tối thiểu của cột. */
+[data-khu="wiki"] .prose :is(td,th) code{word-break:normal;white-space:nowrap;overflow-wrap:break-word}
 [data-khu="wiki"] .prose pre{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--wiki-radius-sm);
   padding:14px 16px;overflow-x:auto;font-size:.82rem}
 [data-khu="wiki"] .prose pre code{background:none;padding:0;color:var(--ink-2)}
@@ -233,40 +240,17 @@
  * =========================================================================== */
 
 /* ---- Thẻ khu chưa có nội dung ở trang chủ ---- */
-[data-khu="wiki"] .wiki-khu-luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-[data-khu="wiki"] .wiki-khu-trong{opacity:.6}
-[data-khu="wiki"] .wiki-khu-trong h3{font-size:.94rem}
-[data-khu="wiki"] .wiki-khu-nhan{
-  margin-top:10px;display:inline-block;font-size:.68rem;letter-spacing:.03em;
-  padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--ink-3);
-}
 
 /* ---- Thẻ nhánh ở trang chủ Wiki ---- */
-[data-khu="wiki"] .wiki-nhanh-so{
-  display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;
-  font-size:.76rem;color:var(--ink-3);
-}
-[data-khu="wiki"] .wiki-nhanh-so b{color:var(--ink);font-variant-numeric:tabular-nums}
 
-[data-khu="wiki"] .wiki-the-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-[data-khu="wiki"] .wiki-vai-nhan{font-size:.76rem;color:var(--ink-3);align-self:center}
 
-[data-khu="wiki"] .wiki-tieu-de-muc{
-  margin:28px 0 12px;font-size:1.02rem;font-weight:700;color:var(--ink);
-}
-[data-khu="wiki"] .wiki-so-phan{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:22px;height:22px;border-radius:6px;
-  background:var(--accent-soft);color:var(--accent-ink);font-size:.78rem;font-weight:700;
-}
-[data-khu="wiki"] .wiki-nhom-luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
 
 /* ---- Điều hướng trước/sau cuối trang Phần ---- */
 [data-khu="wiki"] .wiki-dieu-huong{
   display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
   margin-top:32px;padding-top:16px;border-top:1px solid var(--line);
 }
-[data-khu="wiki"] .wiki-dieu-huong a{font-size:.84rem;color:var(--accent-strong);text-decoration:none;font-weight:600}
+[data-khu="wiki"] .wiki-dieu-huong a{font-size:.84rem;color:var(--ink);text-decoration:none;font-weight:600}
 [data-khu="wiki"] .wiki-dieu-huong a:hover{text-decoration:underline}
 
 /* ---- Chú giải nhãn công bố ---- */
@@ -315,13 +299,7 @@
 
 @container (max-width:640px){
   [data-khu="wiki"] .wiki-chu-giai{grid-template-columns:1fr}
-  [data-khu="wiki"] .wiki-nhanh-so{font-size:.72rem}
   /* Ô tìm xuống dòng riêng dưới đường dẫn (WikiShell flex-wrap) → rộng hết hàng. */
   [data-khu="wiki"] .wiki-search{width:100%}
 }
 
-/* Nhãn hạng tin cậy của tài liệu (A/B/C/D) — cùng thang với cột "Hạng" của PKB. */
-[data-khu="wiki"] .chip.hang-A{background:#e6f4ea;color:#14653a;border-color:#bfe3cd}
-[data-khu="wiki"] .chip.hang-B{background:#e8f0fe;color:#1a4b8f;border-color:#c6dafb}
-[data-khu="wiki"] .chip.hang-C{background:#fef4e5;color:#8a5a08;border-color:#f6dfb4}
-[data-khu="wiki"] .chip.hang-D{background:#fdecec;color:#a3271c;border-color:#f7c9c4}

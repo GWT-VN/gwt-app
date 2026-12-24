@@ -1,5 +1,6 @@
 ---
 tieuDe: "Thư viện deep research"
+moTa: "Link các bản deep research gốc"
 hang: "D"
 thuTu: 12
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

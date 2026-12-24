@@ -1,5 +1,6 @@
 ---
 tieuDe: "Insight khách hàng"
+moTa: "Xu hướng, hành vi mua, khoảng trống truyền thông"
 hang: "D"
 thuTu: 9
 nguon: "Google Sites · Cẩm nang kiến thức (ChatGPT Deep Research)"

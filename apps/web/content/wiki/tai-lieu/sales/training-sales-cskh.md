@@ -1,5 +1,6 @@
 ---
 tieuDe: "Training Sales & CSKH"
+moTa: "Sản phẩm, kịch bản tư vấn, chốt đơn, chăm sau bán"
 hang: "C"
 thuTu: 1
 nguon: "Tài liệu đào tạo nội bộ · đã sửa lỗi USH10 28/08"

@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <section className="view">
       <div className="page-head">
-        <PageHeader duongDan={<div className="eyebrow">Khung ③ — Luật sửa</div>} tieuDe={<>Luật sửa content</>} />
+        <PageHeader tieuDe={<>Luật sửa content</>} />
         <p>
           {LUAT_COUNT} nguyên tắc lặp đi lặp lại qua các buổi review — “tri thức ẩn” của CEO Thiện biến thành luật tra
           cứu được. Đọc mục này <b>trước khi viết kịch bản mới</b>.
@@ -48,7 +48,7 @@ export default function Page() {
                     <span className="tag" style={{ marginLeft: 8, verticalAlign: "middle" }}>{l.from}</span>
                     <p>{l.d}</p>
                     {l.gwt && (
-                      <p style={{ marginTop: 8, color: "var(--accent-strong)", fontWeight: 500 }}>
+                      <p style={{ marginTop: 8, color: "var(--ink)", fontWeight: 500 }}>
                         ▸ Áp cho GWT: <span style={{ color: "var(--ink-2)", fontWeight: 400 }}>{l.gwt}</span>
                       </p>
                     )}

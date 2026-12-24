@@ -1,5 +1,6 @@
 ---
 tieuDe: "Riverside · Lọc tổng 30A — 07/2025"
+moTa: "Showcase nhà khách · video ngang"
 hang: "C"
 thuTu: 9
 nhom: "Kịch bản đã quay"
