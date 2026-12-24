@@ -3,10 +3,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { authClient, dataClient } from '@/lib/nen-tang/db'
-import {
-  ghiNhanNhanVienMoi, kiemTraVaoCua, kiemTraVaoNenTang, layNguoiDung,
-} from '@/lib/nen-tang/phien'
-import { chuanHoaEmail, conNoDoiMatKhau } from '@/lib/nen-tang/vao-cua'
+import { layNguoiDung } from '@/lib/nen-tang/phien'
 
 /**
  * Thoát khỏi app: xoá session Supabase rồi về trang đăng nhập.
@@ -26,44 +23,6 @@ export async function dangXuat() {
   const store = await cookies()
   for (const c of store.getAll()) if (c.name.startsWith('sb-')) store.delete(c.name)
   redirect('/login')
-}
-
-/**
- * Gọi ngay sau khi đăng nhập MẬT KHẨU thành công.
- *
- * Đường Google được xét trong route /auth/callback; đường mật khẩu chạy ở
- * client nên cần bản tương đương chạy server, nếu không rào chỉ áp một nửa.
- */
-export async function xacNhanQuyenVaoCua(): Promise<
-  | { ok: true; phaiDoiMatKhau: boolean; vaoDuocCS: boolean }
-  | { ok: false; lyDo: 'bi_khoa' | 'ngoai_danh_sach' | 'cho_duyet' | 'ngoai_cs' }
-> {
-  const supabase = await authClient()
-  const { data } = await supabase.auth.getUser()
-  if (!data.user) return { ok: false, lyDo: 'ngoai_danh_sach' }
-
-  const email = chuanHoaEmail(data.user.email)
-
-  // Cổng ĐĂNG NHẬP xét luật NỀN TẢNG, không xét luật khu CS.
-  //
-  // Trước đây xét luật CS nên CTV lắp đặt, Sales thuần, Kho, Kế toán… đăng nhập
-  // là bị đá ra ngay với lý do 'ngoai_cs', dù khu Việc và khu Sales vốn mở cho
-  // mọi nhân sự (requireNhanSu). Nghĩa là lời mời cấp tài khoản cho CTV không
-  // dùng được — đúng thứ CEO vừa yêu cầu. Vào cửa và được-làm-gì là hai chuyện
-  // khác nhau: vào rồi thì từng khu tự gác tiếp.
-  const kq = await kiemTraVaoNenTang(email)
-
-  if (!kq.duocVao) {
-    // Người @gwt.vn lần đầu -> tạo hồ sơ CHỜ DUYỆT (inactive) để admin thấy + bật.
-    if (kq.lyDo === 'cho_duyet') await ghiNhanNhanVienMoi(email)
-    await supabase.auth.signOut()
-    return { ok: false, lyDo: kq.lyDo }
-  }
-  return {
-    ok: true,
-    phaiDoiMatKhau: conNoDoiMatKhau(data.user.user_metadata),
-    vaoDuocCS: (await kiemTraVaoCua(email)).duocVao,
-  }
 }
 
 /**

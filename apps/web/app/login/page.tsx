@@ -3,7 +3,6 @@
 import { createBrowserClient } from '@supabase/ssr'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
-import { xacNhanQuyenVaoCua } from '../auth/actions'
 
 const THONG_BAO_LOI: Record<string, string> = {
   bi_khoa: 'Tài khoản của bạn đã bị khoá quyền vào hệ thống CSKH. Liên hệ quản trị.',
@@ -71,24 +70,12 @@ function FormDangNhap() {
       return
     }
 
-    // Xác thực xong chưa đủ — còn phải qua luật vào cửa, giống hệt đường Google
-    const quyen = await xacNhanQuyenVaoCua()
-    if (!quyen.ok) {
-      setErr(THONG_BAO_LOI[quyen.lyDo])
-      setBusy(false)
-      return
-    }
-
-    // Hard navigation CỐ Ý (không router.push): sau server action, điều hướng
-    // bằng App Router hay kẹt — layout gốc bọc /login không re-render nên nút cứ
-    // "Đang vào…" dù server đã trả trang chủ 200. Tải lại nguyên trang thì server
-    // dựng '/' với đúng session, proxy cho qua, hết đường treo.
+    // Xác thực xong chưa đủ — còn phải qua luật vào cửa, giống hệt đường Google. /auth/vao-cua xét rồi tự chuyển tới đúng
+    // chỗ (trang chủ / khu Việc / đổi mật khẩu / về đây kèm ?loi=).
     //
-    // Mật khẩu do quản trị cấp thì đi thẳng màn đổi mật khẩu. Proxy cũng chặn,
-    // nhưng gửi thẳng tới đúng chỗ thì người dùng không thấy một cú nhảy thừa.
-    window.location.assign(
-      quyen.phaiDoiMatKhau ? '/auth/doi-mat-khau' : quyen.vaoDuocCS ? '/' : '/work'
-    )
+    // Hard navigation CỐ Ý (không router.push): điều hướng bằng App Router hay kẹt — layout gốc bọc /login không
+    // re-render nên nút cứ "Đang vào…". Tải lại nguyên trang thì server dựng trang với đúng session, hết đường treo.
+    window.location.assign('/auth/vao-cua')
   }
 
   async function quenMatKhau() {
