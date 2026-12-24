@@ -3,6 +3,11 @@
 import { createBrowserClient } from '@supabase/ssr'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
+import { KhungDangNhap } from '@/components/khung/KhungDangNhap'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 
 const THONG_BAO_LOI: Record<string, string> = {
   bi_khoa: 'Tài khoản của bạn đã bị khoá quyền vào hệ thống CSKH. Liên hệ quản trị.',
@@ -110,70 +115,37 @@ function FormDangNhap() {
     // Thành công thì trình duyệt tự chuyển sang Google, không cần làm gì thêm
   }
 
+  const loi = err ?? loiTuUrl
+  const tin = thongBao ?? (vuaDoiMatKhau ? 'Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu MỚI của bạn.' : null)
+
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-xl shadow-sm border p-6 space-y-4">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">GWT · CSKH</h1>
-          <p className="text-sm text-slate-500 mt-1">Đăng nhập bằng tài khoản nhân viên</p>
-        </div>
-
-        <label className="block">
-          <span className="text-sm text-slate-700">Email</span>
-          <input
-            type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-slate-900"
-            autoComplete="username"
-          />
-        </label>
-
-        <label className="block">
-          <span className="text-sm text-slate-700">Mật khẩu</span>
-          <input
-            type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border px-3 py-2 text-slate-900"
-            autoComplete="current-password"
-          />
-        </label>
-
-        <div className="text-right -mt-1">
-          <button type="button" onClick={quenMatKhau} disabled={busy} className="text-xs text-sky-700 underline disabled:opacity-50">Quên mật khẩu?</button>
-        </div>
-
-        {(thongBao ?? (vuaDoiMatKhau ? 'Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu MỚI của bạn.' : null)) && (
-          <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2">
-            {thongBao ?? 'Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu MỚI của bạn.'}
-          </p>
-        )}
-        {(err ?? loiTuUrl) && (
-          <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err ?? loiTuUrl}</p>
-        )}
-
-        <button
-          type="submit" disabled={busy}
-          className="w-full rounded-lg bg-slate-900 text-white py-2 font-medium disabled:opacity-50"
-        >
-          {busy ? 'Đang vào…' : 'Đăng nhập'}
-        </button>
-
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-200" />
-          <span className="text-xs text-slate-400">hoặc</span>
-          <div className="h-px flex-1 bg-slate-200" />
-        </div>
-
-        <button
-          type="button" onClick={dangNhapGoogle} disabled={busy}
-          className="w-full rounded-lg border py-2 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          Đăng nhập bằng Google
-        </button>
-
-        <p className="text-xs text-slate-400">
-          Chưa có tài khoản? Liên hệ quản trị — tài khoản do quản trị tạo trên Supabase.
-        </p>
+    <KhungDangNhap tieuDe="Đăng nhập GWT" moTa="Dùng tài khoản nhân viên">
+      {tin && <Alert color="success"><AlertDescription>{tin}</AlertDescription></Alert>}
+      {loi && <Alert color="danger"><AlertDescription>{loi}</AlertDescription></Alert>}
+      <form onSubmit={submit}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+          </Field>
+          <Field>
+            <div className="flex items-center justify-between gap-2 border-none border-current">
+              <FieldLabel htmlFor="mat-khau">Mật khẩu</FieldLabel>
+              {/* Chữ thường, không xanh (CEO 23/12 "phát sinh textlink màu xanh"). */}
+              <Button type="button" variant="link" onClick={quenMatKhau} disabled={busy}
+                className="text-[12px] leading-[20px] font-normal text-muted-foreground in-data-[theme=dark]:text-muted-foreground">
+                Quên mật khẩu?
+              </Button>
+            </div>
+            <Input id="mat-khau" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          </Field>
+          <Button type="submit" loading={busy} className="w-full">{busy ? 'Đang vào…' : 'Đăng nhập'}</Button>
+          <FieldSeparator>hoặc</FieldSeparator>
+          <Button type="button" variant="outline" onClick={dangNhapGoogle} disabled={busy} className="w-full">Đăng nhập bằng Google</Button>
+          <FieldDescription>Chưa có tài khoản? Liên hệ quản trị để được cấp.</FieldDescription>
+        </FieldGroup>
       </form>
-    </main>
+    </KhungDangNhap>
   )
 }
 

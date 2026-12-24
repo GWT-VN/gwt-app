@@ -2,6 +2,8 @@
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 
 import { createBrowserClient } from '@supabase/ssr'
 import { useState } from 'react'
@@ -30,7 +32,14 @@ export function DoiMatKhau({
   nhan = 'Đổi mật khẩu',
   onXong,
   batBuoc = false,
-}: { nhan?: string; onXong?: () => void; batBuoc?: boolean }) {
+  trangRieng = false,
+}: {
+  nhan?: string
+  onXong?: () => void
+  batBuoc?: boolean
+  /** Đứng một mình ở /auth/doi-mat-khau: nhãn hiện, nút trọn bề ngang như trang đăng nhập. */
+  trangRieng?: boolean
+}) {
   const [mk, setMk] = useState('')
   const [mk2, setMk2] = useState('')
   const [busy, setBusy] = useState(false)
@@ -64,6 +73,24 @@ export function DoiMatKhau({
     if (error) { setErr(error.message); return }
     setOk(true); setMk(''); setMk2(''); onXong?.()
   }
+
+  if (trangRieng) return (
+    <form onSubmit={luu}>
+      <FieldGroup>
+        {ok && <Alert color="success"><AlertDescription>Đã đổi mật khẩu.</AlertDescription></Alert>}
+        {err && <Alert color="danger"><AlertDescription>{err}</AlertDescription></Alert>}
+        <Field>
+          <FieldLabel htmlFor="mk-moi">Mật khẩu mới</FieldLabel>
+          <Input id="mk-moi" type="password" required value={mk} onChange={(e) => setMk(e.target.value)} autoComplete="new-password" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="mk-lai">Nhập lại mật khẩu mới</FieldLabel>
+          <Input id="mk-lai" type="password" required value={mk2} onChange={(e) => setMk2(e.target.value)} autoComplete="new-password" />
+        </Field>
+        <Button type="submit" loading={busy} className="w-full">{busy ? 'Đang lưu…' : nhan}</Button>
+      </FieldGroup>
+    </form>
+  )
 
   return (
     <form onSubmit={luu} className="space-y-2 max-w-sm">

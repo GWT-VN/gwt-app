@@ -3,6 +3,8 @@ import { dangXuat } from '@/app/auth/actions'
 import { layNguoiDung } from '@/lib/nen-tang/phien'
 import { conNoDoiMatKhau } from '@/lib/nen-tang/vao-cua'
 import Link from 'next/link'
+import { KhungDangNhap } from '@/components/khung/KhungDangNhap'
+import { Button } from '@/components/ui/button'
 
 /**
  * Một trang, HAI ca:
@@ -20,25 +22,13 @@ export default async function DatLaiMatKhauPage() {
   const batBuoc = conNoDoiMatKhau(user?.user_metadata)
 
   return (
-    <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl border p-6 space-y-3">
-        <h1 className="text-lg font-semibold text-slate-900">
-          {batBuoc ? 'Đặt mật khẩu của riêng bạn' : 'Đặt lại mật khẩu'}
-        </h1>
-
-        {batBuoc ? (
-          <div className="text-sm text-slate-600 space-y-2">
-            <p>
-              Mật khẩu bạn vừa dùng là mật khẩu <b>quản trị cấp</b> — người cấp cũng biết nó.
-              Đặt một mật khẩu mới ngay để chỉ mình bạn biết.
-            </p>
-            <p className="text-slate-500">Đổi xong mới vào được các màn khác. Tối thiểu 8 ký tự.</p>
-          </div>
-        ) : (
-          <p className="text-sm text-slate-500">Nhập mật khẩu mới cho tài khoản của bạn.</p>
-        )}
-
-        <DoiMatKhau nhan={batBuoc ? 'Lưu và vào hệ thống' : 'Lưu mật khẩu mới'} batBuoc={batBuoc} />
+    <KhungDangNhap
+      tieuDe={batBuoc ? 'Đặt mật khẩu của riêng bạn' : 'Đặt lại mật khẩu'}
+      moTa={batBuoc
+        ? <>Mật khẩu bạn vừa dùng là do <b>quản trị cấp</b>, người cấp cũng biết. Đặt mật khẩu mới (tối thiểu 8 ký tự) để vào các màn khác.</>
+        : 'Nhập mật khẩu mới cho tài khoản của bạn.'}
+    >
+      <DoiMatKhau nhan={batBuoc ? 'Lưu và vào hệ thống' : 'Lưu mật khẩu mới'} batBuoc={batBuoc} trangRieng />
 
         {/*
           Lối ra luôn phải là ĐĂNG XUẤT chứ không phải link tới /login, ở cả hai ca:
@@ -50,14 +40,13 @@ export default async function DatLaiMatKhauPage() {
         */}
         {batBuoc || !user ? (
           <form action={dangXuat}>
-            <button type="submit" className="text-sm text-slate-500 underline">
-              {batBuoc ? '← Không phải bạn? Đăng xuất' : '← Về trang đăng nhập'}
-            </button>
+            <Button type="submit" variant="outline" className="w-full">
+              {batBuoc ? 'Không phải bạn? Đăng xuất' : 'Về trang đăng nhập'}
+            </Button>
           </form>
         ) : (
-          <Link href="/login" className="block text-sm text-sky-700 underline">← Về trang đăng nhập</Link>
+          <Button asChild variant="outline" className="w-full"><Link href="/login">Về trang đăng nhập</Link></Button>
         )}
-      </div>
-    </main>
+    </KhungDangNhap>
   )
 }
