@@ -19,7 +19,6 @@ import {
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { cat, nguoi } from '@/components/ui/inline-edit-styles'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -278,47 +277,13 @@ function VatTu({ t }: { t: DongF }) {
   )
 }
 
-/** 3 ticket khác MẪU cho ticket Demo (DB local trống, serial/khách không trùng nhau) — để thấy dạng có dữ liệu. */
-const TRUOC = [
-  { ma: 'TK-DEMO-712', ngay: '2026-07-02', viec: 'Rò nước van cấp', vi: 'Cùng máy' },
-  { ma: 'TK-DEMO-640', ngay: '2026-03-12', viec: 'Thay lõi định kỳ', vi: 'Cùng máy' },
-  { ma: 'TK-DEMO-688', ngay: '2026-05-20', viec: 'Máy nóng lạnh kêu to', vi: 'Cùng khách · máy NL2-DEMO-0417' },
-]
-
 /**
- * Ticket khác cùng khách / cùng máy — trong dữ liệu đang tải (trang hiện tại). Ticket Demo → `TRUOC` (mẫu).
+ * Ticket khác cùng khách / cùng máy — trong dữ liệu đang tải (trang hiện tại).
  */
 function TicketKhac({ t, rows, moDuoc, onMo }: { t: DongF; rows: DongF[]; moDuoc: (ma: string) => boolean; onMo: (ma: string) => void }) {
   const ds = rows.filter(
     (x) => x.ticket_code !== t.ticket_code && ((t.customer_id && x.customer_id === t.customer_id) || (t.serial && x.serial === t.serial)),
   )
-  if (!ds.length && t.ticket_code.startsWith('DEMO-'))
-    return (
-      <div className="flex flex-col gap-3 border-none border-current">
-        <ItemGroup className="gap-2">
-          {TRUOC.map((x) => (
-            <Item key={x.ma} size="sm" variant="outline" asChild>
-              <Link href={`/ticket/${encodeURIComponent(x.ma)}`} prefetch={false}>
-                <ItemContent>
-                  <ItemTitle>
-                    <span className="tabular-nums">{x.ma}</span> · {x.viec}
-                  </ItemTitle>
-                  <ItemDescription>
-                    <span className="tabular-nums">Khách báo {hienNgay(x.ngay)}</span> · {x.vi}
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <Badge variant="soft" color="success">
-                    Đã xong
-                  </Badge>
-                </ItemActions>
-              </Link>
-            </Item>
-          ))}
-        </ItemGroup>
-        <p className="m-0 ds-text-xs text-muted-foreground">Demo — dữ liệu minh hoạ, chưa truy vấn theo serial / khách.</p>
-      </div>
-    )
   if (!ds.length)
     return <EmptyState size="sm" tieuDe="Không có ticket khác" moTa="Khách và máy này chưa có ticket nào khác trong danh sách đang tải." />
   return (

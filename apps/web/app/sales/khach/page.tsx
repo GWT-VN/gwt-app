@@ -14,6 +14,7 @@ import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { danhSachKhach, kenhChonDuoc, kenhTrongDon, khachTrungSdt, nhanVienChonDuoc, tinhTrongKhach } from '../actions'
 import { TaoKhachButton } from '../TaoKhachButton'
+import { TT_KHACH_SALES } from '@/lib/khach/loai-khach'
 import { TRUONG_KHACH_SALES } from '../truong-sales'
 import { BangKhachSales } from './BangKhachSales'
 
@@ -40,7 +41,7 @@ export default async function SalesKhachPage({ searchParams }: { searchParams: P
     coTheVaoCS(),
   ])
   const tuyChon: Record<string, string[]> = { tinh: tinhOpts, kenh: kenhOpts }
-  const truong = TRUONG_KHACH_SALES.map((x) => ({ ...x, tuyChon: tuyChon[x.id].map((g) => ({ giaTri: g, nhan: g })) }))
+  const truong = TRUONG_KHACH_SALES.map((x) => ({ ...x, tuyChon: x.id === 'tt' ? TT_KHACH_SALES : tuyChon[x.id].map((g) => ({ giaTri: g, nhan: g })) }))
   const locKenh = dk.some((d) => d.truong === 'kenh')
 
   return (

@@ -7,7 +7,7 @@ import {
   taoKyThuat, suaKyThuat, capTaiKhoanKyThuat, thuTaiKhoanKyThuat,
   type KyThuat, type TabView, type TrangThaiTaiKhoanKT,
 } from '@/app/actions'
-import { LOAI_KT, TAB_KT, TRUONG_KT } from '@/app/danh-sach-nguoi/truong-danh-sach-nguoi'
+import { DANG_NHAP_KT, LOAI_KT, TAB_KT, TRUONG_KT } from '@/app/danh-sach-nguoi/truong-danh-sach-nguoi'
 import { xoaNguoi } from '@/app/ticket/nguoi-actions'
 import { KhungChon, boDau } from '@/bang'
 import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
@@ -80,7 +80,6 @@ const COT_DS: CotDanhSach<DongKt>[] = [
   { id: 'loai', ten: 'Loại', rong: 'minmax(0,1fr)', dienThoai: 'trenPhai', o: (k) => (k.la_ctv ? 'CTV' : 'Nhân viên') },
   { id: 'lien_he', ten: 'Liên hệ', rong: 'minmax(0,2fr)', dienThoai: 'duoi', o: (k) => [k.sdt, k.tinh].filter(Boolean).join(' · ') },
 ]
-const DU_LIEU: TruongDuLieu<DongKt>[] = [{ id: 'loai', kieu: 'chon', lay: loaiCua }]
 
 /** Nút chính "Thêm kỹ thuật": hộp form. Gõ lại đúng tên thợ đã xoá → bật lại hồ sơ cũ (giữ lịch sử); ô nào gõ thì cập nhật. */
 function ThemKyThuat({ dsKt }: { dsKt: KyThuat[] }) {
@@ -186,12 +185,21 @@ export function RosterKyThuat({
     .filter((k) => k.hoat_dong)
     .map((k) => ({ ...k, ...daSua[k.id], so_ticket: soTicket[k.id] ?? 0, so_lich_hen: soLichHen[k.id] ?? 0 }))
   const q = boDau((sp.get('q') ?? '').trim()).toLowerCase()
+  const ttCua = (k: KyThuat) => (k.email ? trangThai[k.email.trim().toLowerCase()] : undefined)
+  const duLieu: TruongDuLieu<DongKt>[] = [
+    { id: 'loai', kieu: 'chon', lay: loaiCua },
+    { id: 'vung', kieu: 'chon', lay: (k) => k.vung },
+    { id: 'tinh', kieu: 'chon', lay: (k) => k.tinh },
+    { id: 'dang_nhap', kieu: 'chon', lay: (k) => (ttCua(k)?.hoat_dong ? 'co' : k.email ? 'chua' : null) },
+  ]
+  const giaTriCua = (lay: (k: DongKt) => string | null) =>
+    [...new Set(dangDung.map(lay).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'vi')).map((g) => ({ giaTri: g, nhan: g }))
+  const truong = TRUONG_KT.filter((x) => choTaiKhoanKT || x.id !== 'dang_nhap')
   const rows = apLoc(
     dangDung.filter((k) => !q || boDau([k.ten, k.sdt, k.tinh, k.vung, k.email].filter(Boolean).join(' ')).toLowerCase().includes(q)),
-    docTatCa(sp, TRUONG_KT),
-    DU_LIEU,
+    docTatCa(sp, truong),
+    duLieu,
   )
-  const ttCua = (k: KyThuat) => (k.email ? trangThai[k.email.trim().toLowerCase()] : undefined)
   const datErr = (id: string, e: string | null) =>
     setErr((x) => (e ? { ...x, [id]: e } : Object.fromEntries(Object.entries(x).filter(([k]) => k !== id))))
 
@@ -270,8 +278,8 @@ export function RosterKyThuat({
           cotDs={COT_DS}
           tong={rows.length}
           tab={{ bang: 'ds_kt_tab', coDinh: TAB_KT, rieng: tabRieng, quyenChung: quyenTabChung, khu: 'Kỹ thuật', viDuTen: 'VD: CTV miền Nam' }}
-          truong={TRUONG_KT}
-          tuyChonLoc={{ loai: LOAI_KT }}
+          truong={truong}
+          tuyChonLoc={{ loai: LOAI_KT, vung: giaTriCua((k) => k.vung), tinh: giaTriCua((k) => k.tinh), dang_nhap: DANG_NHAP_KT }}
           nutChinh={<ThemKyThuat dsKt={dsKt} />}
           xemNhanh={{ tab: (k) => ({ macDinh: 'tai_khoan', ds: [{ gt: 'tai_khoan', nhan: 'Tài khoản', noiDung: taiKhoan(k) }] }) }}
           rong={{ tieuDe: 'Chưa có kỹ thuật nào', moTa: 'Bấm "Thêm kỹ thuật" để thêm thợ / CTV.' }}

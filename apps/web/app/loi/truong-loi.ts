@@ -16,6 +16,8 @@ export const TT_LOI = [
 export const TRUONG_LOI: { id: string; ten: string; kieu: KieuTruong; cot: string }[] = [
   { id: 'tt', ten: 'Tình trạng', kieu: 'chon', cot: 'tinh_trang' },
   { id: 'han', ten: 'Đến hạn', kieu: 'ngay', cot: 'han_som' },
+  { id: 'sp', ten: 'Máy', kieu: 'chon', cot: 'internal_code' },
+  { id: 'ma_loi', ten: 'Lõi cần thay', kieu: 'chon', cot: 'filter_code' },
 ]
 
 export const KHOA_LOC_LOI = ['q', ...TRUONG_LOI.map((x) => x.id), 'cot', 'chieu']

@@ -89,7 +89,7 @@ export type TruongLoc = {
   /** Chọn 2 TẦNG (trạng thái kiểu Notion): tầng 1 = nhóm (giá trị nhóm = chọn cả nhóm), tầng 2 = giá trị con (`con`). */
   nhom?: NhomGiaTri[]
 }
-type GiaTriLoc = { giaTri: string; nhan: string; mau?: MauBadge }
+export type GiaTriLoc = { giaTri: string; nhan: string; mau?: MauBadge }
 type OnDoi = (truong: string, d: DieuKienLoc | null) => void
 /** Mở pop lọc của một trường từ ngoài; `neo` = nơi neo pop + nhận lại focus khi đóng (vd nút tiêu đề cột). */
 /** Mở từ tiêu đề cột: thêm "Ẩn cột" ở cuối pop (CEO 27/11 "chỉ giữ lại action ẩn cột ở cuối cùng"). */

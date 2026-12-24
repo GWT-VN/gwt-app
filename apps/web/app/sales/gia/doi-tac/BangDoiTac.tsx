@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import { TooltipNhanh } from '@/components/ui/tooltip'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
-import { TAB_GIA } from '../../truong-sales'
+import { TAB_GIA, TRUONG_DOI_TAC } from '../../truong-sales'
 import type { Bac } from '../../_ctkm'
 import { ganBac, goBac, timKhachChoBac, type DoiTac, type LichSuBac } from '../actions'
 
@@ -197,6 +197,8 @@ export function BangDoiTac(p: {
         soTrang={p.soTrang}
         sapXep={p.sapXep}
         tab={{ bang: 'sales_doi_tac_tab', coDinh: TAB_GIA, rieng: p.tabRieng, quyenChung: p.quyenTabChung, khu: 'sales', viDuTen: 'VD: Đại lý miền Bắc' }}
+        truong={TRUONG_DOI_TAC}
+        tuyChonLoc={{ bac: BAC_CHON.map((b) => ({ giaTri: b.gt, nhan: b.nhan })) }}
         nutChinh={<>{p.lienKet}{p.coQuyenSoan && <NutGanBac />}</>}
         congCu={<LichSuBacNut lichSu={p.lichSu} />}
         menuThem={

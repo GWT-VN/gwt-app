@@ -80,6 +80,7 @@ export function BangKhachSales(p: {
       tenMa="mã khách"
       tab={{ bang: 'sales_khach_tab', coDinh: TAB_KHACH_SALES, rieng: p.tabRieng, quyenChung: p.quyenTabChung, khu: 'Sales', viDuTen: 'VD: Khách Hà Nội' }}
       truong={p.truong}
+      locCot={{ trang_thai: 'tt' }}
       co={[
         { id: 'can_don', nhan: 'Dữ liệu', giaTri: 'Thiếu SĐT hoặc địa chỉ' },
         { id: 'trung_sdt', nhan: 'SĐT', giaTri: 'Trùng nhiều hồ sơ' },

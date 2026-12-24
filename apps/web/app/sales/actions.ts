@@ -4,7 +4,9 @@ import { bangCskh } from '@/lib/cskh/bang'
 import { revalidatePath } from 'next/cache'
 import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
 import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
-import type { DieuKienLoc } from '@/bang/locTruong'
+import { apLoc, type DieuKienLoc } from '@/bang/locTruong'
+import { ttKhachSales } from '@/lib/khach/loai-khach'
+import { docHetTruyVan } from '@/lib/nen-tang/doc-het'
 import { catTrang, MOI_TRANG } from './_trang'
 import { traKhachTheoSdt } from '@/lib/tra-khach'
 import { maDaNhanMay } from '@/lib/khach/da-nhan-may'
@@ -389,6 +391,11 @@ const SAP_KHACH: Record<string, string> = {
 /** Hồ sơ CSKH đã nối của các khách Sales trên trang + số máy từng hồ sơ. */
 async function hoSoCskhTheoMa(db: ReturnType<typeof dataClient>, ma: string[]): Promise<Map<string, { id: string; soMay: number; daNhanMay: boolean }>> {
   if (!ma.length) return new Map()
+  // Danh sách mã nằm trên URL của PostgREST → chia lô 100 (lọc Trạng thái tra cả danh sách khách).
+  if (ma.length > 100) {
+    const lo = Array.from({ length: Math.ceil(ma.length / 100) }, (_, i) => hoSoCskhTheoMa(db, ma.slice(i * 100, (i + 1) * 100)))
+    return new Map((await Promise.all(lo)).flatMap((m) => [...m]))
+  }
   const { data: cs, error } = await bangCskh('cs_customers').select('id, customer_code').in('customer_code', ma).neq('trang_thai', 'da_xoa')
   if (error) throw error
   const ds = (cs ?? []) as { id: string; customer_code: string }[]
@@ -469,10 +476,24 @@ export async function danhSachKhach(
   // Tab "Cần dọn" — cùng điều kiện với bảng khách CSKH: thiếu SĐT hoặc thiếu địa chỉ.
   if (canDon) query = query.or('and(phone_chuan.is.null,phone.is.null),address.is.null')
 
-  const { data, error, count } = await query
-  if (error) throw error
-  const tho = (data ?? []) as Array<Record<string, unknown>>
-  const theoMa = await hoSoCskhTheoMa(db, tho.map((c) => c.customer_code as string))
+  type Tho = Record<string, unknown>
+  const maCua = (ds: Tho[]) => ds.map((c) => c.customer_code as string)
+  let tho: Tho[], tong: number, theoMa: Awaited<ReturnType<typeof hoSoCskhTheoMa>>
+  const dTt = dk.find((d) => d.truong === 'tt')
+  if (dTt) {
+    // Trạng thái suy từ hồ sơ CSKH + máy (không có cột) → đọc hết khách khớp các điều kiện khác, lọc rồi mới cắt trang.
+    const het = await docHetTruyVan<Tho>(query)
+    theoMa = await hoSoCskhTheoMa(db, maCua(het))
+    const khop = apLoc(het, [dTt], [{ id: 'tt', kieu: 'chon', lay: (c) => ttKhachSales(theoMa.get(c.customer_code as string)) }])
+    tong = khop.length
+    tho = khop.slice((t - 1) * MOI_TRANG, t * MOI_TRANG)
+  } else {
+    const { data, error, count } = await query
+    if (error) throw error
+    tho = (data ?? []) as Tho[]
+    tong = count ?? tho.length
+    theoMa = await hoSoCskhTheoMa(db, maCua(tho))
+  }
   const rows = tho.map((c) => ({
     customer_code: c.customer_code as string,
     ma_kh: (c.ma_kh as string) ?? null,
@@ -485,7 +506,6 @@ export async function danhSachKhach(
     total_orders: (c.total_orders as number) ?? null,
     last_order_date: (c.last_order_date as string) ?? null,
   }))
-  const tong = count ?? rows.length
   return { rows, tong, soTrang: Math.max(1, Math.ceil(tong / MOI_TRANG)), sapXep }
 }
 

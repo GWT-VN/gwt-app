@@ -5,6 +5,8 @@ import type { KieuTruong } from '@/bang/locTruong'
 export const TRUONG_AUDIT: { id: string; ten: string; kieu: KieuTruong; cot: string }[] = [
   { id: 'kq', ten: 'Kết quả', kieu: 'chon', cot: 'ket_qua' },
   { id: 'luc', ten: 'Lúc', kieu: 'ngay', cot: 'luc' },
+  { id: 'nguoi', ten: 'Người', kieu: 'chon', cot: 'actor' },
+  { id: 'hd', ten: 'Hành động', kieu: 'chon', cot: 'hanh_dong' },
 ]
 export const KET_QUA_AUDIT = [
   { giaTri: 'ok', nhan: 'ok' },

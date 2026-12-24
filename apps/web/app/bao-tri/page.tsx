@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { maintenanceDue, listTabView, baoTriTheoThang } from '@/app/actions'
+import { maintenanceDue, listTabView, baoTriTheoThang, tuyChonGoiBaoTri } from '@/app/actions'
 import { KhungChon } from '@/bang'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ExportBaoTriButton } from '@/components/ExportBaoTriButton'
@@ -22,7 +22,7 @@ export default async function BaoTriPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
-  const { q = '', tt = '', han, cot, chieu, trang: trangRaw, view, thang: thangRaw, ngay } = await searchParams
+  const { q = '', tt = '', han, goi, bo_may, cot, chieu, trang: trangRaw, view, thang: thangRaw, ngay } = await searchParams
   // Link cũ `?tt=lich` (trước khuôn F, lịch là một giá trị của `tt`) → tab Lịch tháng.
   if (tt === VIEW_LICH) {
     const p = new URLSearchParams({ view: VIEW_LICH, ...(thangRaw && { thang: thangRaw }), ...(ngay && { ngay }) })
@@ -34,16 +34,17 @@ export default async function BaoTriPage({
   const laLich = view === VIEW_LICH
   const thang = /^\d{4}-\d{2}$/.test(thangRaw ?? '') ? thangRaw! : new Date().toISOString().slice(0, 7)
   // Không đếm cho tab (khuôn F — bộ đếm duy nhất là phân trang dưới bảng, `tong` của maintenanceDue).
-  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen, lichRows] = await Promise.all([
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen, lichRows, tuyChon] = await Promise.all([
     laLich
       ? Promise.resolve({ rows: [], tong: 0, trang: 1, soTrang: 1, sapXep: { cot: 'due_date', tang: true, macDinh: true } } as Awaited<ReturnType<typeof maintenanceDue>>)
-      : maintenanceDue(tt, q, { trang, cot, chieu, han }),
+      : maintenanceDue(tt, q, { trang, cot, chieu, han, goi, bo_may }),
     listTabView('bao_tri_tab'),
     hoiQuyen({
       viewChung: ['he_thong.view_chung', 'QUANLY'],
       xuat: ['cs.bao_cao.xuat', 'QUANLY'],
     }),
     laLich ? baoTriTheoThang(thang) : Promise.resolve([]),
+    tuyChonGoiBaoTri(),
   ])
 
   return (
@@ -54,11 +55,12 @@ export default async function BaoTriPage({
             khoaTrang={rows.map((r) => r.visit_id)}
             tong={tong}
             bat={false}
-            thamSo={{ q, tt, han, cot, chieu }}
+            thamSo={{ q, tt, han, goi, bo_may, cot, chieu }}
           >
             <Suspense>
               <BangBaoTri
                 rows={rows}
+                tuyChonLoc={tuyChon}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
@@ -75,7 +77,7 @@ export default async function BaoTriPage({
                     </AlertDescription>
                   </Alert>
                 }
-                xuatExcel={quyen.xuat && <ExportBaoTriButton tt={tt} q={q} {...khoangXuat(han)} />}
+                xuatExcel={quyen.xuat && <ExportBaoTriButton tt={tt} q={q} {...khoangXuat(han)} loc={{ goi, bo_may }} />}
               />
             </Suspense>
           </KhungChon>

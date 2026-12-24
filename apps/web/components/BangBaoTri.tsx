@@ -53,7 +53,7 @@ const COT: CotBang[] = [
 const THEO_ID = new Map(COT.map((cot) => [cot.id, cot]))
 /** Cột bảng → trường lọc (TRUONG_BAO_TRI): bấm tiêu đề mở thẳng pop lọc (khuôn F; pop có chân "Định dạng ngày" cho cột
  *  ngày). */
-const LOC_COT: Record<string, string> = { tinh_trang: 'tt', due_date: 'han' }
+const LOC_COT: Record<string, string> = { tinh_trang: 'tt', due_date: 'han', loai_goi: 'goi', bo_may: 'bo_may' }
 
 const chep = (s: string) => void saoChep(s)
 /** Menu chuột phải một lượt bảo trì. Lượt KHÔNG có trang chi tiết (và chưa có mã khách để mở hồ sơ) → không "Mở chi
@@ -122,7 +122,7 @@ const COT_DS: CotDanhSach<MaintenanceDue>[] = [
 
 /** Lịch bảo trì `/bao-tri` — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangBaoTri({
-  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, lich, canhBao, xuatExcel, thanhDaChon,
+  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, lich, canhBao, xuatExcel, thanhDaChon, tuyChonLoc = {},
 }: {
   rows: MaintenanceDue[]
   tong: number
@@ -138,6 +138,8 @@ export function BangBaoTri({
   canhBao?: ReactNode
   xuatExcel?: ReactNode
   thanhDaChon?: ReactNode
+  /** Giá trị có thật của Gói · Bộ máy (`tuyChonGoiBaoTri`). */
+  tuyChonLoc?: Record<string, string[]>
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -152,7 +154,7 @@ export function BangBaoTri({
   const q = params.get('q')
   // Lọc ▸ trường: server lọc ở DB (maintenanceDue) — ở đây chỉ đọc điều kiện để dựng nút Lọc + chip.
   const dk = docTatCa(params, TRUONG_BAO_TRI)
-  const truongLoc: TruongLoc[] = TRUONG_BAO_TRI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_BAO_TRI : undefined }))
+  const truongLoc: TruongLoc[] = TRUONG_BAO_TRI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_BAO_TRI : tuyChonLoc[x.id]?.map((g) => ({ giaTri: g, nhan: g })) }))
   const tenGiaTri = (g: string) => TT_BAO_TRI.find((y) => y.giaTri === g)?.nhan ?? g
   const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
   const dieuKienTat = [

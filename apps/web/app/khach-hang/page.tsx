@@ -84,7 +84,7 @@ export default async function KhachHangPage({
           >
             <Suspense>
               <BangKhach
-                rows={process.env.NODE_ENV !== 'production' && trang === 1 && !q && !sp.view ? [...khachAo(), ...rows] : rows}
+                rows={process.env.NODE_ENV !== 'production' && trang === 1 && !q && !sp.view && !Object.values(loc).some(Boolean) ? [...khachAo(), ...rows] : rows}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}

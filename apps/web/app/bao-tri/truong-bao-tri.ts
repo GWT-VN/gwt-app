@@ -18,6 +18,8 @@ export const TT_BAO_TRI = [
 export const TRUONG_BAO_TRI: { id: string; ten: string; kieu: KieuTruong; cot: string }[] = [
   { id: 'tt', ten: 'Tình trạng', kieu: 'chon', cot: 'tinh_trang' },
   { id: 'han', ten: 'Đến hạn', kieu: 'ngay', cot: 'due_date' },
+  { id: 'goi', ten: 'Gói', kieu: 'chon', cot: 'loai_goi' },
+  { id: 'bo_may', ten: 'Bộ máy', kieu: 'chon', cot: 'bo_may' },
 ]
 
 export const KHOA_LOC_BAO_TRI = ['q', ...TRUONG_BAO_TRI.map((x) => x.id), 'cot', 'chieu']

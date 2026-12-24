@@ -85,7 +85,7 @@ export function MenuKhoSerial({ cauHinh }: { cauHinh: boolean }) {
 
 /** Kho serial — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangSerial({
-  rows, tong, trang, soTrang, sapXep, choChon, choDoiTrangThai, dsTrangThai, tabRieng, quyenTabChung, nutChinh, congCu, thanhDaChon,
+  rows, tong, trang, soTrang, sapXep, choChon, choDoiTrangThai, dsTrangThai, dsMay, tabRieng, quyenTabChung, nutChinh, congCu, thanhDaChon,
 }: {
   rows: SerialRow[]
   tong: number
@@ -97,6 +97,8 @@ export function BangSerial({
   /** cs.serial.kho — đổi trạng thái tại dòng. */
   choDoiTrangThai: boolean
   dsTrangThai: TrangThai[]
+  /** Máy có thật trong kho (`tuyChonMaySerial`), cho Lọc ▸ Máy. */
+  dsMay: { giaTri: string; nhan: string }[]
   tabRieng: TabView[]
   quyenTabChung: boolean
   nutChinh: ReactNode
@@ -139,8 +141,8 @@ export function BangSerial({
         khu: 'CSKH', viDuTen: 'VD: Hàng lỗi chờ trả hãng',
       }}
       truong={TRUONG_SERIAL}
-      locCot={{ trang_thai: 'tt' }}
-      tuyChonLoc={{ tt: dsTrangThai.map((t) => ({ giaTri: t.code, nhan: t.nhan })) }}
+      locCot={{ trang_thai: 'tt', may: 'sp' }}
+      tuyChonLoc={{ tt: dsTrangThai.map((t) => ({ giaTri: t.code, nhan: t.nhan })), sp: dsMay }}
       nutChinh={nutChinh}
       congCu={congCu}
       thanhDaChon={thanhDaChon}

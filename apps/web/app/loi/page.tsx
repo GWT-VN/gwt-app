@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { coreForecast, listTabView } from '@/app/actions'
+import { coreForecast, listTabView, tuyChonLichLoi } from '@/app/actions'
 import { KhungChon } from '@/bang'
 import { docTatCa } from '@/bang/locTruong'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
@@ -20,16 +20,17 @@ export default async function LoiPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>
 }) {
-  const { q = '', tt = '', han, trang: trangRaw, cot, chieu } = await searchParams
+  const { q = '', tt = '', han, sp, ma_loi, trang: trangRaw, cot, chieu } = await searchParams
   const trang = Math.max(1, Number(trangRaw) || 1)
   // Không đếm cho tab (khuôn F — bộ đếm duy nhất là phân trang dưới bảng, `tong` của coreForecast).
-  const [{ rows, tong, soTrang, sapXep }, quyen, tabRieng] = await Promise.all([
-    coreForecast(tt, q, { trang, cot, chieu, han }),
+  const [{ rows, tong, soTrang, sapXep }, quyen, tabRieng, tuyChon] = await Promise.all([
+    coreForecast(tt, q, { trang, cot, chieu, han, sp, ma_loi }),
     hoiQuyen({
       viewChung: ['he_thong.view_chung', 'QUANLY'],
       xuat: ['cs.bao_cao.xuat', 'QUANLY'],
     }),
     listTabView('loi_tab'),
+    tuyChonLichLoi(),
   ])
   // Đang xem lõi quá hạn (tab "Quá hạn" hoặc Lọc ▸ Tình trạng là Quá hạn) → nhắc đây là danh sách XÁC MINH.
   const dkTt = docTatCa({ tt }, TRUONG_LOI)[0]
@@ -43,11 +44,12 @@ export default async function LoiPage({
             khoaTrang={rows.map((r) => `${r.serial}-${r.filter_code}`)}
             tong={tong}
             bat={false}
-            thamSo={{ q, tt, han, cot, chieu }}
+            thamSo={{ q, tt, han, sp, ma_loi, cot, chieu }}
           >
             <Suspense>
               <BangLoi
                 rows={rows}
+                tuyChonLoc={tuyChon}
                 tong={tong}
                 trang={trang}
                 soTrang={soTrang}
@@ -67,7 +69,7 @@ export default async function LoiPage({
                     </Alert>
                   )
                 }
-                xuatExcel={quyen.xuat && <ExportLoiButton tt={tt} q={q} {...khoangXuat(han)} />}
+                xuatExcel={quyen.xuat && <ExportLoiButton tt={tt} q={q} {...khoangXuat(han)} loc={{ sp, ma_loi }} />}
               />
             </Suspense>
           </KhungChon>

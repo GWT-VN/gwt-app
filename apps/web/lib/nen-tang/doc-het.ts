@@ -23,3 +23,18 @@ export async function docHetView(
   }
   throw new Error('Dữ liệu báo cáo quá lớn, không đọc hết được.')
 }
+
+/** Như trên cho một truy vấn ĐÃ dựng sẵn (đã lọc + sắp, có khoá phụ duy nhất) — trước khi lọc tiếp theo giá trị suy ra. */
+export async function docHetTruyVan<T>(
+  q: { range(tu: number, den: number): PromiseLike<{ data: unknown; error: { message: string } | null }> },
+): Promise<T[]> {
+  const ra: T[] = []
+  for (let i = 0; i < TOI_DA_TRANG; i++) {
+    const { data, error } = await q.range(i * TRANG, i * TRANG + TRANG - 1)
+    if (error) throw new Error(error.message)
+    const ds = (data ?? []) as T[]
+    ra.push(...ds)
+    if (ds.length < TRANG) return ra
+  }
+  throw new Error('Danh sách quá lớn, không đọc hết được.')
+}

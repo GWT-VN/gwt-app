@@ -144,7 +144,7 @@ export function CongCuDanhMuc() {
  * Trơn / Bảng); Duyệt / Ngừng dùng ở cột Thao tác + menu chuột phải; lỗi đổi trạng thái báo bằng toast.
  */
 export function DanhMucLoiBang({
-  rows, tong = rows.length, sapXep, choSua, nhomTuyChon = [], tabRieng = [], quyenTabChung = false, nutChinh, congCu,
+  rows, tong = rows.length, sapXep, choSua, nhomTuyChon = [], dsNhom = [], tabRieng = [], quyenTabChung = false, nutChinh, congCu,
 }: {
   rows: LoiDanhMuc[]
   tong?: number
@@ -152,6 +152,8 @@ export function DanhMucLoiBang({
   sapXep?: SapXep
   choSua: boolean
   nhomTuyChon?: MucChon[]
+  /** Nhóm có trong danh mục, cho Lọc ▸ Nhóm. */
+  dsNhom?: string[]
   tabRieng?: TabView[]
   quyenTabChung?: boolean
   nutChinh?: ReactNode
@@ -204,7 +206,7 @@ export function DanhMucLoiBang({
         }}
         truong={TRUONG_DANH_MUC_LOI}
         locCot={{ trang_thai: 'tt' }}
-        tuyChonLoc={{ tt: TT_LOI }}
+        tuyChonLoc={{ tt: TT_LOI, nhom: dsNhom.map((g) => ({ giaTri: g, nhan: g })) }}
         nutChinh={nutChinh}
         congCu={congCu}
         menuThem={choSua ? (d) => d.code === CHUA_PHAN_LOAI ? null : (

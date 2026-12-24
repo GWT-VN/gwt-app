@@ -32,6 +32,10 @@ export function chon(cot: string, d: DieuKienLoc): string[] {
   }
 }
 
+/** Như `chon` cho cột khoá số / uuid: không so với chuỗi rỗng (Postgres báo lỗi kiểu). */
+export const chonKhoa = (cot: string, d: DieuKienLoc) =>
+  chon(cot, d).map((g) => g.replace(`,${cot}.eq.""`, '')).filter((g) => g !== `${cot}.neq.""`)
+
 export function ngay(cot: string, d: DieuKienLoc, homNay: string): string[] {
   const [a, b] = d.giaTri
   switch (d.phep) {

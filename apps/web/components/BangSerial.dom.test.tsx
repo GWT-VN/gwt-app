@@ -31,7 +31,7 @@ function mo() {
         <KhungChon khoaTrang={['SN1']} tong={1} bat thamSo={{}}>
           <BangSerial
             rows={[row]} tong={1} trang={1} soTrang={1} choChon choDoiTrangThai={false}
-            dsTrangThai={[tt('ton_kho', 'Tồn kho'), tt('da_lap', 'Đã lắp (khách)'), tt('loi', 'Lỗi')]} tabRieng={[]} quyenTabChung={false}
+            dsTrangThai={[tt('ton_kho', 'Tồn kho'), tt('da_lap', 'Đã lắp (khách)'), tt('loi', 'Lỗi')]} dsMay={[{ giaTri: 'GN610', nhan: 'GN610' }]} tabRieng={[]} quyenTabChung={false}
             nutChinh={<button>Nhập kho</button>}
             congCu={<MenuKhoSerial cauHinh />}
           />

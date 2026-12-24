@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import {
-  searchSerialsTrang, listSerialPending, catalogChon, dsTrangThai, listTabView,
+  searchSerialsTrang, tuyChonMaySerial, listSerialPending, catalogChon, dsTrangThai, listTabView,
   searchMachines, machineModels,
   type CatalogChon, type SerialPending,
 } from '@/app/actions'
@@ -148,9 +148,10 @@ export default async function SerialPage({
     )
   }
 
-  const [{ rows, tong, soTrang, sapXep }, tabRieng] = await Promise.all([
-    searchSerialsTrang(q, { trang, cot, chieu }, tt),
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, dsMay] = await Promise.all([
+    searchSerialsTrang(q, { trang, cot, chieu, sp }, tt),
     listTabView('serial_tab'),
+    tuyChonMaySerial(),
   ])
 
   return (
@@ -161,7 +162,7 @@ export default async function SerialPage({
             khoaTrang={rows.map((s) => s.serial)}
             tong={tong}
             bat={false}
-            thamSo={{ q, tt, cot, chieu }}
+            thamSo={{ q, tt, sp, cot, chieu }}
           >
             <Suspense>
               <BangSerial
@@ -173,6 +174,7 @@ export default async function SerialPage({
                 choChon={false}
                 choDoiTrangThai={quyen.kho}
                 dsTrangThai={dsTT}
+                dsMay={dsMay}
                 tabRieng={tabRieng}
                 quyenTabChung={quyen.viewChung}
                 nutChinh={nutChinh}

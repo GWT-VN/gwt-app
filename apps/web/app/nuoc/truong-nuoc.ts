@@ -3,12 +3,13 @@
 import type { KieuTruong } from '@/bang/locTruong'
 
 /**
- * `tinh` — tỉnh/TP của khách (cùng tham số ô chọn tỉnh cũ; lọc TRONG TRANG vì tỉnh nằm ở bảng khác).
+ * `tinh` — tỉnh/TP của khách (cùng tham số ô chọn tỉnh cũ); `bo_may` — bộ máy của gói bảo trì.
  * `ngay` — ngày đo (maintenance_visit.completed_at), lọc ở DB; thay cặp `ngtu`/`ngden` của LocNgay cũ.
  */
 export const TRUONG_NUOC: { id: string; ten: string; kieu: KieuTruong }[] = [
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon' },
   { id: 'ngay', ten: 'Ngày đo', kieu: 'ngay' },
+  { id: 'bo_may', ten: 'Bộ máy', kieu: 'chon' },
 ]
 
 /** ⇅ — id cột bảng (BangNuoc) → cột maintenance_visit (whitelist của hoSoNuoc). */

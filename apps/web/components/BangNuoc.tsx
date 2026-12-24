@@ -46,7 +46,7 @@ const COT_DS: CotDanhSach<DongNuoc>[] = [
  * (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). Mỗi lần kiểm tra một dòng, mới nhất trước.
  */
 export function BangNuoc({
-  rows, tong, trang, soTrang, sapXep, dsTinh, tabRieng, quyenTabChung, locTrongTrang,
+  rows, tong, trang, soTrang, sapXep, dsTinh, dsBoMay, tabRieng, quyenTabChung,
 }: {
   rows: DongNuoc[]
   tong: number
@@ -58,8 +58,7 @@ export function BangNuoc({
   dsTinh: string[]
   tabRieng: TabView[]
   quyenTabChung: boolean
-  /** Đang lọc tên/tỉnh — hai thứ nằm ở bảng khác nên chỉ lọc TRONG TRANG; phải nói thẳng giới hạn. */
-  locTrongTrang: boolean
+  dsBoMay: string[]
 }) {
   return (
     <BangDanhSachF
@@ -84,8 +83,7 @@ export function BangNuoc({
         khu: 'CSKH', viDuTen: 'VD: Hà Nội tháng này',
       }}
       truong={TRUONG_NUOC}
-      tuyChonLoc={{ tinh: dsTinh.map((t) => ({ giaTri: t, nhan: t })) }}
-      ghiChuLoc={locTrongTrang && <span className="text-(--color-text-warning)">Lọc tên/tỉnh chỉ áp dụng trong trang đang xem</span>}
+      tuyChonLoc={{ tinh: dsTinh.map((t) => ({ giaTri: t, nhan: t })), bo_may: dsBoMay.map((t) => ({ giaTri: t, nhan: t })) }}
       rong={{ tieuDe: 'Chưa có lượt nào đo nước', moTa: 'Số đo nhập ở lượt bảo trì sẽ hiện ở đây.' }}
       rongLoc={{ tieuDe: 'Chưa có lượt nào đo nước khớp bộ lọc', moTa: 'Thử đổi từ khoá hoặc bỏ bớt bộ lọc.' }}
     />

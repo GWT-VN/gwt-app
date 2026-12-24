@@ -11,7 +11,7 @@ import { docTatCa, ghiDieuKien, nhanChip, type DieuKienLoc } from '@/bang/locTru
 import { useHangTab } from '@/components/HangTab'
 import { ThayLoiButton } from '@/components/ThayLoiButton'
 import { Badge } from '@/components/ui/badge'
-import { moLocCot, NutLoc, useMoLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
+import { moLocCot, NutLoc, useMoLoc, type GiaTriLoc, type TruongLoc } from '@/components/ui/bo-loc-truong'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { CaiDatHienThi, DataViewToolbar, type CaiDatRef } from '@/components/ui/data-view-toolbar'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -56,7 +56,7 @@ const COT: CotBang[] = [
 ]
 const THEO_ID = new Map(COT.map((cot) => [cot.id, cot]))
 /** Cột bảng → trường lọc (TRUONG_LOI): bấm tiêu đề mở thẳng pop lọc (khuôn F; pop có chân "Định dạng ngày" cho cột ngày). */
-const LOC_COT: Record<string, string> = { tinh_trang: 'tt', han_som: 'han' }
+const LOC_COT: Record<string, string> = { tinh_trang: 'tt', han_som: 'han', product_name: 'sp', filter_code: 'ma_loi' }
 
 // Chi tiết máy = khối máy trong hồ sơ khách (CEO 08/12 "máy đi theo phần KH"); máy chưa gắn khách → trang máy cũ.
 const duongDanMay = (r: CoreDue) => (r.customer_id ? duongMayTrongKhach(r.customer_id, r.serial) : `/may/${encodeURIComponent(r.serial)}`)
@@ -144,7 +144,7 @@ const COT_DS: CotDanhSach<CoreDue>[] = [
 
 /** Lịch thay lõi `/loi` — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md). */
 export function BangLoi({
-  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, canhBao, xuatExcel, thanhDaChon,
+  rows, tong, trang, soTrang, sapXep, choChon, tabRieng, quyenTabChung, canhBao, xuatExcel, thanhDaChon, tuyChonLoc = {},
 }: {
   rows: CoreDue[]
   tong: number
@@ -158,6 +158,8 @@ export function BangLoi({
   canhBao?: ReactNode
   xuatExcel?: ReactNode
   thanhDaChon?: ReactNode
+  /** Máy · lõi có thật trong lịch (`tuyChonLichLoi`). */
+  tuyChonLoc?: Record<string, GiaTriLoc[]>
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -172,7 +174,7 @@ export function BangLoi({
   const q = params.get('q')
   // Lọc ▸ trường: server lọc ở DB (coreForecast) — ở đây chỉ đọc điều kiện để dựng nút Lọc + chip.
   const dk = docTatCa(params, TRUONG_LOI)
-  const truongLoc: TruongLoc[] = TRUONG_LOI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_LOI : undefined }))
+  const truongLoc: TruongLoc[] = TRUONG_LOI.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.id === 'tt' ? TT_LOI : tuyChonLoc[x.id] }))
   const tenGiaTri = (g: string) => TT_LOI.find((y) => y.giaTri === g)?.nhan ?? g
   const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
   const dieuKienTat = [

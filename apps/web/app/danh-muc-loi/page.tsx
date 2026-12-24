@@ -19,7 +19,7 @@ import { CongCuDanhMuc, DanhMucLoiBang } from '@/components/loi/DanhMucLoiBang'
 import type { LoiDanhMuc } from '@/lib/loi/kieu'
 import { TRUONG_DANH_MUC_LOI } from './truong-danh-muc-loi'
 
-const LAY: Record<string, (d: LoiDanhMuc) => string> = { tt: (d) => d.trang_thai }
+const LAY: Record<string, (d: LoiDanhMuc) => string> = { tt: (d) => d.trang_thai, nhom: (d) => d.nhom ?? '' }
 /** Cột sắp được (⇅) — khoá = id cột `kieu: 'sap'` của DanhMucLoiBang. Mặc định = thứ tự server (thu_tu rồi mã). */
 const SAP: Record<string, (d: LoiDanhMuc) => string | number> = { thu_tu: (d) => d.thu_tu, ten: (d) => d.ten, code: (d) => d.code }
 
@@ -68,10 +68,11 @@ export default async function DanhMucLoiPage({ searchParams }: { searchParams: P
                   </AlertDescription>
                 </Alert>
               )}
-              <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tt: sp.tt, cot: sp.cot, chieu: sp.chieu }}>
+              <KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{ q, tt: sp.tt, nhom: sp.nhom, cot: sp.cot, chieu: sp.chieu }}>
                 <Suspense>
                   <DanhMucLoiBang
                     rows={rows}
+                    dsNhom={[...new Set(tatCa.map((d) => d.nhom).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'vi'))}
                     sapXep={sapXep}
                     choSua={choSua}
                     congCu={choSua && <CongCuDanhMuc />}

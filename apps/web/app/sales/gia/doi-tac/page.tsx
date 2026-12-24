@@ -1,3 +1,5 @@
+import { apLoc, docTatCa } from '@/bang/locTruong'
+import { TRUONG_DOI_TAC } from '../../truong-sales'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { listTabView } from '@/app/actions'
@@ -37,9 +39,10 @@ export default async function DoiTacPage({ searchParams }: { searchParams: Promi
   ])
   const s = boDau((sp.q ?? '').trim())
   const khop = s ? ds.filter((d) => boDau(d.customer_code).includes(s) || boDau(d.ten ?? '').includes(s)) : ds
+  const loc = apLoc(khop, docTatCa(sp, TRUONG_DOI_TAC), [{ id: 'bac', kieu: 'chon', lay: (d) => d.bac }])
   const sapXep = sapXepHopLe(sp.cot, sp.chieu, Object.keys(SAP), { cot: 'ten', tang: true })
   const trang = Math.max(1, Number(sp.trang) || 1)
-  const { rows, tong, soTrang } = catTrang([...khop].sort(soSanh(SAP[sapXep.cot], sapXep.tang)), trang)
+  const { rows, tong, soTrang } = catTrang([...loc].sort(soSanh(SAP[sapXep.cot], sapXep.tang)), trang)
 
   return (
     <ManV2>

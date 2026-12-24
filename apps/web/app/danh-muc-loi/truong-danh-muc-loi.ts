@@ -11,6 +11,7 @@ export const TT_LOI = [
 /** `tt` — cùng tham số với ô "Trạng thái" (BoLocChon) cũ. */
 export const TRUONG_DANH_MUC_LOI: { id: string; ten: string; kieu: KieuTruong }[] = [
   { id: 'tt', ten: 'Trạng thái', kieu: 'chon' },
+  { id: 'nhom', ten: 'Nhóm', kieu: 'chon' },
 ]
 
 export const KHOA_LOC_DANH_MUC_LOI = ['q', ...TRUONG_DANH_MUC_LOI.map((x) => x.id), 'cot', 'chieu']

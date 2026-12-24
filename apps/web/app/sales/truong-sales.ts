@@ -26,6 +26,7 @@ export const TAB_DON = [
 
 /** Khách Sales. */
 export const TRUONG_KHACH_SALES: Truong[] = [
+  { id: 'tt', ten: 'Trạng thái', kieu: 'chon' },
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon' },
   { id: 'kenh', ten: 'Kênh', kieu: 'chon' },
 ]
@@ -39,8 +40,11 @@ export const TAB_KHACH_SALES = [
 
 /** Bảng giá niêm yết: tìm + lọc Thuế (`thue`). */
 export const KHOA_LOC_GIA = ['q', 'thue', 'cot', 'chieu']
-/** Chính sách giá + Đối tác đại lý: chỉ tìm + sắp. */
+/** Chính sách giá: chỉ tìm + sắp. */
 export const KHOA_LOC_CHINH_SACH = ['q', 'cot', 'chieu']
+/** Đối tác đại lý: tìm + lọc Bậc. */
+export const TRUONG_DOI_TAC: Truong[] = [{ id: 'bac', ten: 'Bậc', kieu: 'chon' }]
+export const KHOA_LOC_DOI_TAC = ['bac', ...KHOA_LOC_CHINH_SACH]
 export const TAB_GIA = [{ v: 'tat-ca', ten: 'Tất cả', loc: '' }]
 
 /** Chương trình khuyến mãi. `ngay` = thời gian chạy (giao nhau hai khoảng), thay `ngtu`/`ngden`. */

@@ -20,10 +20,10 @@ const dong = {
   bo_may: 'RO-9', do_nuoc: { tds_truoc: 300, tds_sau: 10, ph_truoc: null, ph_sau: null, do_cung_truoc: null, do_cung_sau: null, clo_truoc: null, clo_sau: null },
 } as unknown as DongNuoc
 
-test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo từ URL; cảnh báo lọc trong trang', () => {
+test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo từ URL', () => {
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
-      <BangNuoc rows={[dong]} tong={5} trang={1} soTrang={1} dsTinh={['Hà Nội']} tabRieng={[]} quyenTabChung={false} locTrongTrang />
+      <BangNuoc rows={[dong]} tong={5} trang={1} soTrang={1} dsTinh={['Hà Nội']} dsBoMay={['RO-9']} tabRieng={[]} quyenTabChung={false} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
   const toolbar = screen.getByRole('heading', { name: 'Hồ sơ chất lượng nước' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement
@@ -35,7 +35,6 @@ test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo 
   expect(within(table).getByRole('columnheader', { name: /Tỉnh\/TP là Hà Nội/ })).toBeTruthy()
   expect(within(table).getByRole('columnheader', { name: /Ngày đo: .*đang lọc/ })).toBeTruthy()
   expect(within(toolbar).getByRole('button', { name: 'Xoá bộ lọc' })).toBeTruthy()
-  expect(screen.getByText('Lọc tên/tỉnh chỉ áp dụng trong trang đang xem')).toBeTruthy()
   expect(screen.getByText('1–5 trên 5 lượt đo')).toBeTruthy()
   expect(within(table).getByRole('link', { name: 'Khách mẫu' }).getAttribute('href')).toBe('/khach/k1')
   expect(within(table).getByText(/TDS 300→10/)).toBeTruthy()
@@ -48,7 +47,7 @@ test('Hồ sơ nước theo khuôn F: tìm + tab + Lọc; chip Tỉnh/Ngày đo 
 test('"Xoá bộ lọc" gỡ mọi điều kiện trường khỏi URL; bảng rỗng → không chip trên thanh công cụ', () => {
   render(
     <DsRoot><CauHinhBangDs><KhungChon khoaTrang={[]} tong={0} bat={false} thamSo={{}}>
-      <BangNuoc rows={[]} tong={0} trang={1} soTrang={1} dsTinh={['Hà Nội']} tabRieng={[]} quyenTabChung={false} locTrongTrang={false} />
+      <BangNuoc rows={[]} tong={0} trang={1} soTrang={1} dsTinh={['Hà Nội']} dsBoMay={[]} tabRieng={[]} quyenTabChung={false} />
     </KhungChon></CauHinhBangDs></DsRoot>,
   )
   const toolbar = screen.getByRole('heading', { name: 'Hồ sơ chất lượng nước' }).closest('[data-slot="data-view-toolbar"]') as HTMLElement

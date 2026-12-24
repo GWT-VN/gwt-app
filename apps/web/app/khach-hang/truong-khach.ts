@@ -2,10 +2,15 @@
 // page (server) lọc ở DB bằng cùng định nghĩa, BangKhach (client) dựng nút Lọc + tab.
 import type { KieuTruong } from '@/bang/locTruong'
 
-/** Trường lọc (Lọc ▸ trường): `cot` = cột cs_customers lọc ở DB. Danh sách giá trị lấy từ dữ liệu (tuyChonKhach). */
-export const TRUONG_KHACH: { id: string; ten: string; kieu: KieuTruong; cot: string }[] = [
+/**
+ * Trường lọc (Lọc ▸ trường): `cot` = cột cs_customers lọc ở DB (`khoa` = cột khoá số). Danh sách giá trị lấy từ dữ liệu
+ * (tuyChonKhach). `tt` không có `cot`: trạng thái SUY từ máy + đơn (lib/khach/loai-khach) → listKhachHang lọc sau khi đọc.
+ */
+export const TRUONG_KHACH: { id: string; ten: string; kieu: KieuTruong; cot?: string; khoa?: boolean }[] = [
+  { id: 'tt', ten: 'Trạng thái', kieu: 'chon' },
   { id: 'tinh', ten: 'Tỉnh/TP', kieu: 'chon', cot: 'province' },
   { id: 'nguon', ten: 'Nguồn', kieu: 'chon', cot: 'source' },
+  { id: 'kenh', ten: 'Kênh', kieu: 'chon', cot: 'channel_id', khoa: true },
 ]
 
 /** Tham số URL thuộc "bộ lọc" của tab: tìm + cờ soát dữ liệu + lọc trường + sắp. `thieu_sdt` giữ cho tab tự tạo cũ. */

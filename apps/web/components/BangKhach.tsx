@@ -32,6 +32,7 @@ import { TINH_VN } from '@/lib/tinh'
 import { thongBao } from '@/components/ui/sonner'
 import { suaSdtChinh, suaTruongKhach } from '@/app/khach/[id]/sdt-actions'
 import { OLoaiKhach } from '@/components/khach/LoaiKhach'
+import { TT_KHACH } from '@/lib/khach/loai-khach'
 import { TAB_KHACH_MAC_DINH, tabXemNhanhKhach } from '@/components/khach/TabXemNhanhKhach'
 import { KhungXemNhanh } from '@/components/ui/thuoc-tinh-cot'
 import { useXemNhanh } from '@/components/ui/use-xem-nhanh'
@@ -88,7 +89,7 @@ const COT_TAB = (p: URLSearchParams): Record<string, boolean> => {
 const tenKenh = (k: Kenh) => [k.channel_l1, k.channel_l2].filter(Boolean).join(' › ')
 const THEO_ID = new Map(COT.map((cot) => [String(cot.id), cot]))
 /** Cột bảng → trường lọc (TRUONG_KHACH): bấm tiêu đề cột mở thẳng pop lọc của trường đó (khuôn F). */
-const LOC_COT: Record<string, string> = { province: 'tinh', source: 'nguon' }
+const LOC_COT: Record<string, string> = { trang_thai: 'tt', province: 'tinh', source: 'nguon', kenh: 'kenh' }
 
 /** Menu chuột phải một khách (bảng + ListView): mở chi tiết, xem nhanh, sao chép mã, sao chép đường dẫn. */
 function MenuKhach({ k, mo, xem }: { k: Khach; mo: (k: Khach) => void; xem: (k: Khach) => void }) {
@@ -199,7 +200,9 @@ export function BangKhach({
     id: x.id,
     ten: x.ten,
     kieu: x.kieu,
-    tuyChon: (tuyChonLoc[x.id] ?? []).map((g) => ({ giaTri: g, nhan: g })),
+    tuyChon: x.id === 'tt' ? TT_KHACH
+      : x.id === 'kenh' ? kenh.map((k) => ({ giaTri: String(k.id), nhan: tenKenh(k) }))
+      : (tuyChonLoc[x.id] ?? []).map((g) => ({ giaTri: g, nhan: g })),
   }))
   const { nut: refNutLoc, mo: moLocTruong } = useMoLoc()
   const dieuKienTat = [

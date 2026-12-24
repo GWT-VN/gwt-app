@@ -8,7 +8,7 @@ import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { BangDungSan } from '@/components/BangDungSan'
 import { chanNeuThieuQuyen, hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { listNhatKyThaoTac, listTabView } from '@/app/actions'
+import { listNhatKyThaoTac, listTabView, tuyChonNhatKy } from '@/app/actions'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { KET_QUA_AUDIT, TAB_AUDIT, TRUONG_AUDIT } from './truong-audit'
 
@@ -56,11 +56,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams
   const trang = Math.max(1, Number(sp.trang) || 1)
   const loc = Object.fromEntries(TRUONG_AUDIT.map((x) => [x.id, sp[x.id]]))
-  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen] = await Promise.all([
+  const [{ rows, tong, soTrang, sapXep }, tabRieng, quyen, gan] = await Promise.all([
     listNhatKyThaoTac(sp.q ?? '', { trang, loc, cot: sp.cot, chieu: sp.chieu }),
     listTabView('audit_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+    tuyChonNhatKy(),
   ])
+  const tuyChon: Record<string, { giaTri: string; nhan: string }[] | undefined> = {
+    kq: KET_QUA_AUDIT,
+    nguoi: gan.nguoi.map((g) => ({ giaTri: g, nhan: g })),
+    hd: gan.hd.map((g) => ({ giaTri: g, nhan: nhanHanhDong(g) })).sort((a, b) => a.nhan.localeCompare(b.nhan, 'vi')),
+  }
 
   return (
     <ManV2>
@@ -77,8 +83,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               viDuTen="VD: Xoá khách tuần này"
               khu="Hệ thống"
               timKiem="Người, hành động, đối tượng…"
-              truong={TRUONG_AUDIT.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: x.kieu === 'chon' ? KET_QUA_AUDIT : undefined }))}
-              locCot={{ ket_qua: 'kq' }}
+              truong={TRUONG_AUDIT.map((x) => ({ id: x.id, ten: x.ten, kieu: x.kieu, tuyChon: tuyChon[x.id] }))}
+              locCot={{ ket_qua: 'kq', actor: 'nguoi', hanh_dong: 'hd' }}
               cot={COT}
               dienThoai={{ tren: 'hanh_dong', duoi: 'actor', duoiPhai: 'luc' }}
               tong={tong}
