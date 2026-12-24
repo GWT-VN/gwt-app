@@ -3,17 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Ticket } from '@/app/actions'
 
-// Tab Lần lỗi (LanLoiThat): nguồn MD → dòng thời gian mốc (DongThoiGianLoi, docMoc / themMoc; Task 12 30/11); nguồn ST giữ
-// thẻ cũ DsTheLan (chỉ trên màn, không gọi lưu).
-const { docLanLoi, docMoc, nguoiMoc, suaLanLoiMd, themLanLoiMd, themMoc } = vi.hoisted(() => ({
+// Tab Lần lỗi (LanLoiThat) = thẻ DsTheLan ở mọi nguồn (CEO 24/12): MD rời ô là lưu; ST chỉ trên màn, không gọi lưu.
+const { docLanLoi, suaLanLoiMd, themLanLoiMd } = vi.hoisted(() => ({
   docLanLoi: vi.fn(),
-  docMoc: vi.fn(),
-  nguoiMoc: vi.fn(async () => ({ ds: [], toi: null })),
   suaLanLoiMd: vi.fn(async () => ({ ok: true })),
   themLanLoiMd: vi.fn(async () => ({ ok: true, id: '99999999-9999-4999-8999-999999999999', report_no: 2 })),
-  themMoc: vi.fn(async () => ({ ok: true, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' })),
 }))
-vi.mock('@/app/ticket/lan-loi-md-actions', () => ({ docLanLoi, docMoc, nguoiMoc, suaLanLoiMd, themLanLoiMd, themMoc, xongViec: vi.fn() }))
+vi.mock('@/app/ticket/lan-loi-md-actions', () => ({ docLanLoi, suaLanLoiMd, themLanLoiMd }))
 vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn() }))
 vi.mock('@/app/actions', () => ({}))
 vi.mock('@/app/ticket/trang-thai-actions', () => ({ dsTrangThai: async () => [], doiTrangThai: vi.fn() }))
@@ -45,66 +41,58 @@ const lanMd = {
 
 beforeEach(() => {
   docLanLoi.mockReset()
-  docMoc.mockReset()
-  docMoc.mockResolvedValue({ ok: false, error: 'st' })
   suaLanLoiMd.mockClear()
   themLanLoiMd.mockClear()
-  themMoc.mockClear()
 })
-
-// Lần 1 có một mốc — "Bắt đầu lần mới" chỉ hiện khi lần mới nhất đã có mốc (lần trống → nút "Xoá Lần N" / không có).
-const MOC_1 = [{ id: 'k1', lan: 1, reportId: ID, kieu: 'khach_bao', vai: 'khach', nguoi: null, noiDung: 'Rò nước', luc: '2026-11-20', xongLuc: null }]
-const mdCo = (lan = [{ id: ID, so: 1 }], moc: unknown[] = []) => {
-  docLanLoi.mockResolvedValue({ md: true, ds: [lanMd] })
-  docMoc.mockResolvedValue({ ok: true, lan, moc })
+const go = (ten: string, v: string) => {
+  const o = screen.getByRole('textbox', { name: ten })
+  fireEvent.change(o, { target: { value: v } })
+  fireEvent.blur(o)
 }
 
-test('MD: dòng thời gian "Lần N" (không thẻ, không chip trạng thái từng lần); mốc gộp từ dữ liệu cũ', async () => {
-  mdCo([{ id: ID, so: 1 }], [{ id: 'g', lan: 1, reportId: ID, kieu: 'gop_khach', vai: 'khach', nguoi: null, noiDung: 'Rò nước', luc: '2026-11-20', xongLuc: null }])
+test('MD: thẻ "Lần 1 · khách báo 20/11", không chip trạng thái; rời ô Xử lý → suaLanLoiMd đúng ô đó, không đổi → không ghi', async () => {
+  docLanLoi.mockResolvedValue({ md: true, ds: [lanMd] })
   mo()
-  expect(await screen.findByRole('list', { name: 'Các lần lỗi' })).toBeTruthy()
-  expect(screen.getByText('Lần 1')).toBeTruthy()
-  expect(screen.getByText('Rò nước')).toBeTruthy()
+  expect(((await screen.findByRole('textbox', { name: 'Khách báo lần 1' })) as HTMLTextAreaElement).value).toBe('Rò nước')
+  expect(screen.getByText(/khách báo 20\/11/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Sửa trạng thái Lần 1' })).toBeNull()
-  expect(screen.queryByRole('textbox', { name: 'Xử lý lần 1' })).toBeNull()
-})
-
-test('MD: thêm mốc → themMoc vào lần đang có, không tạo lần mới', async () => {
-  mdCo()
-  mo()
-  fireEvent.click(await screen.findByRole('button', { name: 'Thêm mốc vào Lần 1' }))
-  fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung mốc' }), { target: { value: 'Vẫn rò' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
-  await waitFor(() => expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ ma: MA, reportId: ID, kieu: 'khach_bao', noiDung: 'Vẫn rò' })))
+  go('Khách báo lần 1', 'Rò nước')
+  go('Xử lý lần 1', 'Thay gioăng')
+  await waitFor(() => expect(suaLanLoiMd).toHaveBeenCalledTimes(1))
+  expect(suaLanLoiMd).toHaveBeenCalledWith(ID, MA, { handling: 'Thay gioăng' })
   expect(themLanLoiMd).not.toHaveBeenCalled()
 })
 
-test('MD trống cho ticket: lần 1 ảo (mô tả ticket = mốc gộp); mốc đầu tạo lần 1 mang mô tả + ngày tạo theo giờ VN, rồi themMoc', async () => {
+test('MD trống cho ticket: lần 1 từ mô tả ticket; rời ô không đổi → không tạo; ghi xử lý → tạo lần 1 (ngày giờ VN) rồi lưu', async () => {
   docLanLoi.mockResolvedValue({ md: true, ds: [] })
-  docMoc.mockResolvedValue({ ok: true, lan: [], moc: [] })
   themLanLoiMd.mockResolvedValueOnce({ ok: true, id: ID, report_no: 1 })
   render(<DsRoot><LanLoiThat t={{ ...t, created_at: '2026-11-20T20:00:00Z' } as Ticket} /></DsRoot>)
-  expect(await screen.findByText('Rò nước')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Thêm mốc vào Lần 1' }))
-  fireEvent.change(screen.getByRole('textbox', { name: 'Nội dung mốc' }), { target: { value: 'Gọi lại' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
-  await waitFor(() => expect(themMoc).toHaveBeenCalledWith(expect.objectContaining({ reportId: ID, noiDung: 'Gọi lại' })))
+  await screen.findByRole('textbox', { name: 'Khách báo lần 1' })
+  go('Khách báo lần 1', 'Rò nước')
+  go('Xử lý lần 1', 'Gọi lại')
+  await waitFor(() => expect(suaLanLoiMd).toHaveBeenCalledWith(ID, MA, { handling: 'Gọi lại' }))
+  expect(themLanLoiMd).toHaveBeenCalledTimes(1)
   expect(themLanLoiMd).toHaveBeenCalledWith(MA, { customer_said: 'Rò nước', reported_on: '2026-11-21' })
 })
 
-test('MD + serial (thẻ máy ở hồ sơ khách): Bắt đầu lần mới → themLanLoiMd gửi đúng serial máy đó', async () => {
-  mdCo(undefined, MOC_1)
-  render(<DsRoot><LanLoiThat t={t} serial="S2" /></DsRoot>)
-  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu Lần 2' }))
-  await waitFor(() => expect(themLanLoiMd).toHaveBeenCalledWith(MA, { customer_said: '', serial: 'S2' }))
-})
-
-test('MD không serial (Xem nhanh): Bắt đầu lần mới → themLanLoiMd không gửi serial — server lấy máy của lần gần nhất', async () => {
-  mdCo(undefined, MOC_1)
-  mo()
-  fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu Lần 2' }))
-  await waitFor(() => expect(themLanLoiMd).toHaveBeenCalled())
-  expect((themLanLoiMd.mock.calls[0] as unknown[])[1]).not.toHaveProperty('serial')
+test('MD: Thêm lần lỗi → chỉ tạo khi có chữ, một lần; thẻ trong một máy gửi serial, Xem nhanh thì không', async () => {
+  for (const serial of ['S2', undefined]) {
+    themLanLoiMd.mockClear()
+    docLanLoi.mockResolvedValue({ md: true, ds: [lanMd] })
+    const { unmount } = render(<DsRoot><LanLoiThat t={t} serial={serial} /></DsRoot>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm lần lỗi' }))
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Khách báo lần 2' }))
+    expect(themLanLoiMd).not.toHaveBeenCalled()
+    go('Khách báo lần 2', 'Vẫn rò')
+    go('Xử lý lần 2', 'Hẹn KT')
+    await waitFor(() => expect(suaLanLoiMd).toHaveBeenLastCalledWith('99999999-9999-4999-8999-999999999999', MA, { handling: 'Hẹn KT' }))
+    expect(themLanLoiMd).toHaveBeenCalledTimes(1)
+    const gui = (themLanLoiMd.mock.calls[0] as unknown[])[1]
+    expect(gui).toMatchObject({ customer_said: 'Vẫn rò' })
+    if (serial) expect(gui).toMatchObject({ serial })
+    else expect(gui).not.toHaveProperty('serial')
+    unmount()
+  }
 })
 
 test('ST (mặc định): thẻ cũ, rời ô chỉ trên màn — không gọi lưu MD; không chip trạng thái từng lần (CEO 07/12)', async () => {
@@ -116,5 +104,4 @@ test('ST (mặc định): thẻ cũ, rời ô chỉ trên màn — không gọi 
   expect(screen.queryByRole('button', { name: 'Sửa trạng thái Lần 1' })).toBeNull()
   expect(suaLanLoiMd).not.toHaveBeenCalled()
   expect(themLanLoiMd).not.toHaveBeenCalled()
-  expect(themMoc).not.toHaveBeenCalled()
 })

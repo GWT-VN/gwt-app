@@ -5,11 +5,10 @@
 // gắn + Gắn việc (CEO 26/11 "thay quá hạn bằng việc gắn task → để hạn sang tab Work"). Chỉ gọi action có sẵn (+ viecGanErp
 // đọc). Ticket Demo dùng khối Demo ở xem-nhanh-f.tsx.
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowSquareOut, ChatText, LinkSimple, Plus } from '@phosphor-icons/react/ssr'
 import { addTicketNote, listTicketItems, listTicketNotes, ticketsOfCustomer, ticketsOfSerial, type Ticket } from '@/app/actions'
-import { docLanLoi, docMoc, nguoiMoc, suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
+import { docLanLoi, suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
 import { ganErp, taoViec, timViec } from '@/app/work/actions'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -28,9 +27,7 @@ import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { mayLoi, tenKhach } from './chung'
 import { ChipTT } from '@/components/ticket/TrangThaiTicket'
-import { DongThoiGianLoi } from '@/components/ticket/DongThoiGianLoi'
-import { mocGop } from '@/lib/loi/moc'
-import { DsTheLan, type LanThe } from './the-lan'
+import { DsTheLan, type LanThe, type LuuLan } from './the-lan'
 
 /** Đọc một lần theo `khoa` (đổi ticket / bấm tải lại → đọc lại). Lỗi → `loi` (chữ), không vỡ thẻ. */
 function useDoc<T>(khoa: string, doc: () => Promise<T>) {
@@ -61,57 +58,33 @@ function DangTai() {
 const Loi = ({ chu }: { chu: string }) => <EmptyState size="sm" tieuDe="Chưa đọc được" moTa={chu} />
 
 /**
- * Lần lỗi. Nguồn do server chọn (`docLanLoi`, CSKH_NGUON):
- * - ST: thẻ cũ (DsTheLan) — lần 1 (mô tả + ghi chú xử lý của ticket) + lần 2+ (ticket_lan_loi), sửa chỉ trên màn như cũ.
- * - MD: dòng thời gian mốc (DongThoiGianLoi, docMoc). Ticket chưa có lần nào ở MD → lần 1 ảo từ mô tả / ghi chú ticket
- *   (2 mốc gộp); mốc đầu tạo dòng lần 1 (mang mô tả + ghi chú sang).
+ * Lần lỗi = thẻ (DsTheLan) ở mọi nguồn (CEO 24/12). Nguồn do server chọn (`docLanLoi`, CSKH_NGUON):
+ * - ST: lần 1 (mô tả + ghi chú xử lý của ticket) + lần 2+ (ticket_lan_loi), sửa chỉ trên màn như cũ.
+ * - MD: mỗi lần một dòng issue_reports, rời ô là lưu; ticket chưa có dòng nào → lần 1 suy từ ticket, lưu lần đầu thì tạo.
+ * `serial` = đang nằm trong thẻ MỘT máy (hồ sơ khách) → lần thêm mới gắn máy đó; không có → server lấy máy lần gần nhất.
+ * `ngayBao` = tickets.ngay_bao (trang chi tiết nạp) — Lần 1 lấy ngày khách báo thay ngày tạo (CEO 18/12 "Lấy theo").
  */
-/** `serial` = đang nằm trong thẻ MỘT máy (hồ sơ khách) → lần thêm mới gắn máy đó; không có (Xem nhanh) → server lấy máy lần gần nhất. */
-/** `ngayBao` = tickets.ngay_bao (trang chi tiết nạp) — Lần 1 lấy ngày khách báo thay ngày tạo (CEO 18/12 "Lấy theo"). */
 export function LanLoiThat({ t, serial, ngayBao }: { t: Ticket; serial?: string; ngayBao?: string | null }) {
   const ma = t.ticket_code
-  const router = useRouter()
-  // Khoá kèm `state`: đóng ticket (hộp đóng ghi xử lý + đóng luôn lần còn mở) / mở lại → đọc lại lần lỗi theo DB.
-  // docMoc / nguoiMoc tự trả rỗng khi nguồn ST (không gọi MD) — chạy song song để MD không thêm một vòng chờ.
-  const kq = useDoc(`${ma}#${t.state}#${ngayBao ?? ''}`, () => Promise.all([docLanLoi(ma), docMoc(ma), nguoiMoc().catch(() => ({ ds: [], toi: null }))]))
+  // Khoá kèm `state`: đóng ticket (hộp đóng ghi xử lý) / mở lại → đọc lại lần lỗi theo DB.
+  const kq = useDoc(`${ma}#${t.state}#${ngayBao ?? ''}`, () => docLanLoi(ma))
   if (!kq) return <DangTai />
   // Ngày lần 1 = ngày tạo ticket theo giờ VN (ticket tạo 0–7h VN không lùi về hôm trước).
-  const ngay1 = ngayBao ?? ngayVNHomNay(new Date(t.created_at))
-  const lan1: LanThe = { so: 1, ngay: ngay1, khach: t.description, xuLy: t.last_note, vatTu: [] }
-  const [r, m, nguoi] = kq.data ?? []
-  if (r?.md && m) {
-    if (!m.ok) return <Loi chu={m.error} />
-    const ao = !m.lan.length
-    const taoLan = async (laLan1: boolean) => {
-      const k = await themLanLoiMd(ma, {
-        customer_said: laLan1 ? (t.description ?? '') : '',
-        ...(laLan1 ? { reported_on: ngay1 } : {}),
-        ...(serial ? { serial } : {}),
-      })
-      if (k.ok && laLan1 && t.last_note?.trim()) {
-        const s = await suaLanLoiMd(k.id, ma, { handling: t.last_note })
-        if (!s.ok) return s
-      }
-      return k
-    }
-    return (
-      <DongThoiGianLoi
-        ma={ma}
-        lan={ao ? [{ id: null, so: 1 }] : m.lan}
-        moc={ao ? mocGop({ id: '', report_no: 1, reported_on: ngay1, created_at: t.created_at, customer_said: t.description, handling: t.last_note }) : m.moc}
-        nguoi={nguoi ?? { ds: [], toi: null }}
-        taoLan={taoLan}
-        // Làm mới phần server (tiêu đề "Các lần lỗi · N", dải gợi ý đóng); khoá useDoc không đổi → giữ state dòng thời gian.
-        onDoi={() => router.refresh()}
-      />
-    )
-  }
-  const ds: LanThe[] = [lan1, ...(r && !r.md ? r.ds : []).map((l) => ({ so: l.lan, ngay: l.ngay ?? l.created_at.slice(0, 10), khach: l.mo_ta, xuLy: l.xu_ly, vatTu: [] }))]
+  const lan1: LanThe = { so: 1, ngay: ngayBao ?? ngayVNHomNay(new Date(t.created_at)), khach: t.description, xuLy: t.last_note, vatTu: [] }
+  const r = kq.data
+  const ds: LanThe[] = r?.md
+    ? r.ds.length
+      ? r.ds.map((l) => ({ id: l.id, so: l.report_no, ngay: l.report_no === 1 ? (ngayBao ?? l.reported_on) : l.reported_on, khach: l.customer_said, xuLy: l.handling, vatTu: [] }))
+      : [lan1]
+    : [lan1, ...(r?.ds ?? []).map((l) => ({ so: l.lan, ngay: l.ngay ?? l.created_at.slice(0, 10), khach: l.mo_ta, xuLy: l.xu_ly, vatTu: [] }))]
+  const luu: LuuLan | undefined = r?.md
+    ? { them: (i) => themLanLoiMd(ma, serial ? { ...i, serial } : i), sua: (id, p) => suaLanLoiMd(id, ma, p) }
+    : undefined
   return (
     <div className="flex flex-col gap-3 border-none border-current">
       {/* Đọc lần 2+ lỗi → vẫn hiện lần 1 (của ticket), báo phần thiếu — như trang chi tiết. */}
       {kq.loi && <p className="m-0 ds-text-xs text-muted-foreground">Chưa tải được các lần lỗi sau — {kq.loi}</p>}
-      <DsTheLan ds={ds} nguoi={t.ky_thuat_ten ?? t.cs_ten ?? 'CSKH'} />
+      <DsTheLan ds={ds} nguoi={t.ky_thuat_ten ?? t.cs_ten ?? 'CSKH'} luu={luu} />
     </div>
   )
 }

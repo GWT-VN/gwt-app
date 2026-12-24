@@ -2,12 +2,12 @@
 
 // Đóng ticket (spec quyết định 8–9, CSKH_NGUON=md). Vào nhóm Done mà còn lần lỗi CHƯA XỬ LÝ (không handling, không mốc
 // xu_ly / Việc tiếp đã xong — luật MD 20261130115846; hoặc ticket CHƯA có lần lỗi nào → tạo lần 1) → hộp hỏi xử lý từng lần;
-// chữ gõ ghi thành MỐC xu_ly của lần đó (dòng thời gian lần lỗi, Task 12) — không ghi đè ô handling cũ.
+// chữ gõ ghi vào ô Xử lý (handling) của lần đó — ô đang trống nên không đè gì.
 // Lần chờ / đang xử lý: UI không còn trạng thái từng lần → đóng ticket luôn gửi `dongLan` (RPC chuyển "đã xử lý", Hoàn tác
 // trả lại); không hỏi riêng. Không thiếu gì → đóng thẳng (luuTrangThai). Ticket KHÔNG tự đóng.
 // Mọi đường đổi trạng thái gọi luuTrangThai(…, dong) với `dong` của useHopDong.
 import { useRef, useState } from 'react'
-import { themLanLoiMd, themMoc } from '@/app/ticket/lan-loi-md-actions'
+import { suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
 import { doiTrangThai, lanKhiDong, type KhiDong, type LanDong, type LanThieu } from '@/app/ticket/trang-thai-actions'
 import { type DongTicket } from '@/app/ticket/_danh-sach/luu-ticket'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -61,7 +61,7 @@ export function HopDongTicket({
       if (!t.ok) return t
       id = daTao.current[l.lan] = t.id
     }
-    const r = await themMoc({ ma, reportId: id, kieu: 'xu_ly', vai: 'cskh', noiDung, luc: new Date().toISOString() })
+    const r = await suaLanLoiMd(id, ma, { handling: noiDung })
     if (r.ok) daGhi.current[khoa(l)] = noiDung
     return r
   }

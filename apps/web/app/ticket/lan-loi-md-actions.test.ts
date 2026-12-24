@@ -92,7 +92,7 @@ vi.mock('@/app/ticket/lan-loi-actions', () => ({ listLanLoi: vi.fn(async () => [
 
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
-import { docLanLoi, docMoc, listLanLoiMd, suaLanLoiMd, suaMoc, themLanLoiMd, themMoc, xoaLanLoiMd, xongViec } from './lan-loi-md-actions'
+import { docLanLoi, listLanLoiMd, suaLanLoiMd, themLanLoiMd } from './lan-loi-md-actions'
 
 const MA = 'TK-DEMO-901'
 const ID = '22222222-2222-4222-8222-222222222222'
@@ -222,36 +222,6 @@ describe('suaLanLoiMd', () => {
   })
 })
 
-describe('xoaLanLoiMd (xoá lần tạo nhầm)', () => {
-  const L2 = '44444444-4444-4444-8444-444444444444'
-  const L3 = '55555555-5555-4555-8555-555555555555'
-  const them = (id: string, report_no: number, p: Record<string, unknown> = {}) =>
-    rows.push({ id, ticket_code: MA, report_no, customer_said: null, handling: null, status: 'cho_xu_ly', ...p })
-  it('lần mới nhất, trống, từ Lần 2 → xoá đúng dòng (lọc id + ticket)', async () => {
-    them(L2, 2)
-    expect(await xoaLanLoiMd(L2, MA)).toEqual({ ok: true })
-    expect(rows.some((r) => r.id === L2)).toBe(false)
-    expect(doQuyen).toHaveBeenCalledWith('cs.ticket.tao_sua')
-  })
-  it('không phải lần mới nhất / Lần 1 / có mốc / có nội dung cũ → không xoá', async () => {
-    them(L2, 2)
-    them(L3, 3)
-    expect(await xoaLanLoiMd(L2, MA)).toEqual({ ok: false, error: 'Chỉ xoá được lần mới nhất (từ Lần 2).' })
-    expect((await xoaLanLoiMd(ID, MA)).ok).toBe(false)
-    mocRows.push({ id: 'm1', report_id: L3 })
-    expect(await xoaLanLoiMd(L3, MA)).toEqual({ ok: false, error: 'Lần 3 đã có mốc — không xoá.' })
-    mocRows = []
-    rows.find((r) => r.id === L3)!.customer_said = 'Khách báo lại'
-    expect(await xoaLanLoiMd(L3, MA)).toEqual({ ok: false, error: 'Lần 3 đã có nội dung — không xoá.' })
-    expect(rows.filter((r) => r.ticket_code === MA)).toHaveLength(3)
-  })
-  it('id / mã sai → không gọi DB', async () => {
-    expect((await xoaLanLoiMd('abc', MA)).ok).toBe(false)
-    expect((await xoaLanLoiMd(ID, '')).ok).toBe(false)
-    expect(soLanGoi).toBe(0)
-  })
-})
-
 describe('docLanLoi (chọn nguồn)', () => {
   it('md → đọc MD', async () => {
     const r = await docLanLoi(MA)
@@ -263,48 +233,5 @@ describe('docLanLoi (chọn nguồn)', () => {
     const r = await docLanLoi(MA)
     expect(r).toEqual({ md: false, ds: [{ id: 'st1', lan: 2 }] })
     expect(soLanGoi).toBe(0)
-  })
-})
-
-describe('mốc dòng thời gian (themMoc / docMoc)', () => {
-  const moc = { ma: MA, reportId: ID, kieu: 'xu_ly' as const, vai: 'cskh' as const, nguoi: ' Dev@GWT.test ', noiDung: '  Thay lõi  ', luc: '2026-11-30T09:15:00+07:00' }
-  it('ghi qua RPC add_report_entry: nội dung trim, email người viết thường, giờ ISO UTC, p_by = người đăng nhập', async () => {
-    expect(await themMoc(moc)).toEqual({ ok: true, id: 'moc-1' })
-    expect(rpcGoi).toEqual([
-      {
-        ten: 'add_report_entry',
-        arg: { p_report: ID, p_kind: 'xu_ly', p_role: 'cskh', p_staff: 'dev@gwt.test', p_content: 'Thay lõi', p_at: '2026-11-30T02:15:00.000Z', p_by: 'cs@gwt.vn' },
-      },
-    ])
-  })
-  it('khách báo ⇔ vai khách; khách không gắn người', async () => {
-    expect((await themMoc({ ...moc, kieu: 'khach_bao' })).ok).toBe(false)
-    expect((await themMoc({ ...moc, vai: 'khach' })).ok).toBe(false)
-    await themMoc({ ...moc, kieu: 'khach_bao', vai: 'khach' })
-    expect(rpcGoi).toHaveLength(1)
-    expect(rpcGoi[0].arg.p_staff).toBeNull()
-  })
-  it('lần không thuộc ticket / nội dung trống / giờ hỏng → lỗi, không gọi RPC', async () => {
-    expect(await themMoc({ ...moc, ma: 'TK-KHAC' })).toEqual({ ok: false, error: 'Không thấy lần lỗi này (có thể đã bị xoá).' })
-    expect((await themMoc({ ...moc, noiDung: '   ' })).ok).toBe(false)
-    expect((await themMoc({ ...moc, luc: 'hôm qua' })).ok).toBe(false)
-    expect(rpcGoi).toEqual([])
-  })
-  it('nguồn st → docMoc không gọi MD', async () => {
-    nguon = 'st'
-    expect((await docMoc(MA)).ok).toBe(false)
-    expect(soLanGoi).toBe(0)
-  })
-  it('không truyền người (hộp đóng ticket) → người đang đăng nhập nếu có trong staff MD', async () => {
-    await themMoc({ ma: moc.ma, reportId: moc.reportId, kieu: moc.kieu, vai: moc.vai, noiDung: moc.noiDung, luc: moc.luc })
-    expect(rpcGoi[0].arg.p_staff).toBe('cs@gwt.vn')
-  })
-  it('xongViec / suaMoc: mốc phải thuộc đúng ticket, không thì lỗi và không gọi RPC', async () => {
-    const MOC = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-    expect(await xongViec(MOC, 'TK-KHAC')).toEqual({ ok: false, error: 'Không thấy mốc này ở ticket (có thể đã bị xoá).' })
-    expect((await suaMoc(MOC, 'TK-KHAC', { noiDung: 'x' })).ok).toBe(false)
-    expect(rpcGoi).toEqual([])
-    expect(await xongViec(MOC, MA)).toEqual({ ok: true })
-    expect(rpcGoi.map((x) => x.ten)).toEqual(['complete_report_task'])
   })
 })
