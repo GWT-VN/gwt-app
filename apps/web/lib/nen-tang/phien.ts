@@ -1,7 +1,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { cache } from 'react'
 import { authClient, dataClient } from './db'
+import { gopTheoYeuCau } from './moi-yeu-cau'
 import {
   DUONG_DOI_MAT_KHAU, HEADER_DUONG_DAN, chuanHoaEmail, conNoDoiMatKhau, xetLuatVao,
   type KetQuaVaoCua,
@@ -12,11 +12,11 @@ import { chuanHoaVaiTro, type VaiTro } from './vai-tro'
  * "Ai đang đăng nhập?" — getUser() gọi MẠNG tới Supabase, và database đang ở
  * Singapore trong khi hàm chạy ở region của Vercel, nên mỗi lượt rất đắt.
  *
- * cache() của React gộp mọi lần gọi trong CÙNG một request thành một lượt duy
+ * gopTheoYeuCau() gộp mọi lần gọi trong CÙNG một request thành một lượt duy
  * nhất. Trước đây một trang gọi tới 3 lần (thanh tài khoản, requireStaff, và
  * mỗi Server Action). proxy.ts chạy runtime riêng nên không gộp được vào đây.
  */
-export const layNguoiDung = cache(async () => {
+export const layNguoiDung = gopTheoYeuCau(async () => {
   const { data, error } = await (await authClient()).auth.getUser()
   return error ? null : data.user
 })
@@ -35,9 +35,9 @@ export type NhanVien = {
  *
  * Trước đây kiemTraVaoCua() và layNhanVien() hỏi cùng bảng này hai lần riêng
  * biệt — mà database ở Singapore nên mỗi lượt tốn 50-80ms từ máy lập trình.
- * cache() gộp lại còn một lượt.
+ * gopTheoYeuCau() gộp lại còn một lượt.
  */
-const layDongStaff = cache(async (email: string): Promise<NhanVien | null> => {
+const layDongStaff = gopTheoYeuCau(async (email: string): Promise<NhanVien | null> => {
   const { data, error } = await dataClient()
     .from('staff')
     .select('id, ten, vai_tro, email, hoat_dong')
@@ -104,7 +104,7 @@ async function chanNeuConNoDoiMatKhau(user: { user_metadata?: Record<string, unk
  * LƯU Ý: redirect() hoạt động bằng cách ném lỗi NEXT_REDIRECT — người gọi
  * TUYỆT ĐỐI không được bọc requireStaff() trong try/catch, sẽ nuốt mất redirect.
  */
-export const requireStaff = cache(async () => {
+export const requireStaff = gopTheoYeuCau(async () => {
   const user = await layNguoiDung()
   // Kèm ?loi=het_han có chủ đích: proxy thấy tham số này thì thôi không đá ngược
   // vào trong, còn trang đăng nhập thì dọn cookie ma. Không có nó thì cookie hỏng
@@ -144,7 +144,7 @@ export async function kiemTraVaoNenTang(email: string): Promise<KetQuaVaoCua> {
  * Chặn cổng NỀN TẢNG — cho MỌI nhân sự đang hoạt động (không cần vai trò CS).
  * Dùng cho khu /work và module không phải CS. Khu CS vẫn dùng requireStaff().
  */
-export const requireNhanSu = cache(async () => {
+export const requireNhanSu = gopTheoYeuCau(async () => {
   const user = await layNguoiDung()
   // Kèm ?loi=het_han có chủ đích: proxy thấy tham số này thì thôi không đá ngược
   // vào trong, còn trang đăng nhập thì dọn cookie ma. Không có nó thì cookie hỏng
@@ -176,7 +176,7 @@ export const requireNhanSu = cache(async () => {
  * / requireNhanSu() / chanNeuThieuQuyen() — mọi trang hiện đã làm đúng thế.
  * Null ở đây luôn dẫn tới "không có quyền gì", tức là hỏng theo hướng CẤM.
  */
-export const layNhanVien = cache(async (): Promise<NhanVien | null> => {
+export const layNhanVien = gopTheoYeuCau(async (): Promise<NhanVien | null> => {
   const user = await layNguoiDung()
   if (!user) return null
   const dong = await layDongStaff(chuanHoaEmail(user.email))

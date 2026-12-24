@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
-import { cache } from 'react'
 import { dataClient } from './db'
 import { laAdmin, laQuanLy } from './gac-cong'
+import { gopTheoYeuCau } from './moi-yeu-cau'
 import { layNhanVien } from './phien'
 import { laMaQuyenHopLe, type BangQuyen, type MaQuyen } from './quyen'
 
@@ -29,10 +29,10 @@ export function maTranDangLamLuat(): boolean {
 /**
  * Tập quyền của người đang đăng nhập, gộp từ MỌI vai trò họ giữ.
  *
- * cache() gom về MỘT lượt đọc cho cả request — một trang gọi chục Server Action,
+ * gopTheoYeuCau() gom về MỘT lượt đọc cho cả request — một trang gọi chục Server Action,
  * không thể mỗi lần lại hỏi database (nó ở Singapore).
  */
-export const quyenCuaToi = cache(async (): Promise<Set<MaQuyen>> => {
+export const quyenCuaToi = gopTheoYeuCau(async (): Promise<Set<MaQuyen>> => {
   const nv = await layNhanVien()
   if (!nv || nv.vai_tro.length === 0) return new Set()
 
@@ -112,7 +112,7 @@ export async function coQuyenHienNut(ma: MaQuyen, gateCu: GateCu): Promise<boole
  * bằng nó". Cờ thô là lý do giao diện và rào thật lệch nhau ngay khi CEO tick
  * khác đi: nút vẫn hiện mà bấm vào bị chặn, hoặc nút bị ẩn dù đã cấp quyền.
  *
- * Rẻ: quyenCuaToi() và layNhanVien() đều cache() theo request, nên dù hỏi 10
+ * Rẻ: quyenCuaToi() và layNhanVien() đều gộp theo request, nên dù hỏi 10
  * quyền cũng chỉ một lượt đọc database.
  */
 export async function quyenChoMan(
