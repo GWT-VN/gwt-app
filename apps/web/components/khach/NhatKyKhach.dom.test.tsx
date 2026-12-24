@@ -169,13 +169,31 @@ test('sửa ghi chú: chỉ đổi chữ thì không gửi lại thời điểm'
 
 test('xoá ghi chú: hỏi trước, nói số tệp mất theo', async () => {
   const onDaGhi = veThat({ tep: [{ id: 'f1', note_id: 'n1', ten: 'a.pdf', loai: 'application/pdf', kich_thuoc: 10, url: 'http://kho/a' }] })
-  expect(screen.getByRole('link', { name: 'Xem a.pdf' }).getAttribute('target')).toBe('_blank')
   moMenu('Xoá')
   expect(tep.xoaNhatKy).not.toHaveBeenCalled()
   await screen.findByText('Xoá ghi chú này và 1 tệp đính kèm?')
   fireEvent.click(screen.getByRole('button', { name: 'Xoá ghi chú' }))
   await waitFor(() => expect(tep.xoaNhatKy).toHaveBeenCalledWith('n1', 'T1'))
   await waitFor(() => expect(onDaGhi).toHaveBeenCalledOnce())
+})
+
+test('bấm tệp → khung xem trong app: ← / → vòng qua các tệp có link, tệp mất link không tính', async () => {
+  const t = (id: string, ten: string, loai: string, url: string | null) => ({ id, note_id: 'n1', ten, loai, kich_thuoc: 10, url })
+  veThat({ tep: [t('1', 'a.jpg', 'image/jpeg', 'http://kho/a'), t('2', 'mat.jpg', 'image/jpeg', null), t('3', 'b.mp4', 'video/mp4', 'http://kho/b'), t('4', 'c.pdf', 'application/pdf', 'http://kho/c')] })
+  fireEvent.click(screen.getByRole('button', { name: 'Xem a.jpg' }))
+  const hop = await screen.findByRole('dialog', { name: 'a.jpg' })
+  expect(hop.textContent).toContain('Tệp 1 / 3')
+  fireEvent.keyDown(hop, { key: 'ArrowRight' })
+  await screen.findByRole('dialog', { name: 'b.mp4' })
+  // Trong video, ← / → là tua của trình duyệt.
+  fireEvent.keyDown(hop.querySelector('video')!, { key: 'ArrowRight' })
+  expect(screen.getByRole('dialog', { name: 'b.mp4' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Tệp sau (→)' }))
+  expect((await screen.findByRole('dialog', { name: 'c.pdf' })).querySelector('iframe')?.getAttribute('src')).toBe('http://kho/c')
+  fireEvent.keyDown(hop, { key: 'ArrowRight' })
+  fireEvent.error((await screen.findByRole('dialog', { name: 'a.jpg' })).querySelector('img')!)
+  expect(screen.getByRole('alert').textContent).toContain('Không hiện được tệp này')
+  expect(screen.getByRole('link', { name: 'Mở tab mới' }).getAttribute('href')).toBe('http://kho/a')
 })
 
 test('không quyền ghi → xem được, không có menu sửa / xoá', () => {

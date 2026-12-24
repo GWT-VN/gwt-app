@@ -52,6 +52,7 @@ import {
   DANG_XEM,
   dvBoCuc,
   dvCongCu,
+  dvCumXem,
   dvDau,
   dvNutChinh,
   dvGoc,
@@ -156,6 +157,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
       {(loc || caiDat) && (onDoiXem || onXemNhanh) && (
         <span data-slot="data-view-ngan" aria-hidden="true" className={dvNgan} />
       )}
+      <div className={dvCumXem}>
       {onDoiXem && (
         <ToggleGroup
           type="single"
@@ -193,6 +195,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
           </Toggle>
         </TooltipNhanh>
       )}
+      </div>
     </div>
     </XemAnCtx>
   )

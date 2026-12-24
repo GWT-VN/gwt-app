@@ -117,7 +117,7 @@ export const NHOM: { ten: string; lat: number; khoi: Khoi[] }[] = [
     lat: 4,
     khoi: ['Table', 'DataViewToolbar', 'FilterBar', 'Pagination', 'BulkActionBar', 'SavedView', 'ListView', 'KanbanBoard', 'InlineEdit', 'InlineCopy', 'RecordPicker'].map(m),
   },
-  { ten: 'Trang chi tiết', lat: 5, khoi: ['Breadcrumb', 'PageHeader', 'PropertyList', 'Timeline', 'Flow', 'Composer', 'Attachment', 'DetailLayout'].map(m) },
+  { ten: 'Trang chi tiết', lat: 5, khoi: ['Breadcrumb', 'PageHeader', 'PropertyList', 'Timeline', 'Flow', 'Composer', 'Attachment', 'FileViewer', 'DetailLayout'].map(m) },
   { ten: 'Phản hồi', lat: 5, khoi: ['EmptyState', 'Skeleton', 'Progress', 'Meter', 'Banner', 'Toast'].map(m) },
   { ten: 'Toàn app', lat: 6, khoi: ['Command', 'CommandPalette', 'StatCard'].map(m) },
   { ten: 'Thông báo', lat: 6, khoi: ['Count', 'NotificationCenter', 'NotificationMatrix'].map(m) },

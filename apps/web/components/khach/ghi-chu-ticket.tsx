@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/components/ui/composer'
 import { DatePicker } from '@/components/ui/date-picker'
+import { FileViewer, type TepXem } from '@/components/ui/file-viewer'
 import { TimeInput } from '@/components/ui/time-input'
 import { ghepIso, tachIso } from '@/lib/gio'
 import { docKichThuoc, kieuTep, type TepNhatKy } from '@/lib/loi/tepNhatKy'
@@ -54,8 +55,9 @@ export function ThoiDiem({ ngay, gio, onNgay, onGio }: {
   )
 }
 
-/** Tệp của một ghi chú: ảnh = ô xem trước, video / PDF = thẻ tên + cỡ; bấm mở ở thẻ trình duyệt mới. `onXoa` → nút bỏ từng tệp. */
+/** Tệp của một ghi chú: ảnh = ô xem trước, video / PDF = thẻ tên + cỡ; bấm mở khung xem trong app, chuyển qua lại giữa các tệp của ghi chú. `onXoa` → nút bỏ từng tệp. */
 export function DsTep({ ds, onXoa }: { ds: TepNhatKy[]; onXoa?: (t: TepNhatKy) => void }) {
+  const [mo, setMo] = useState<string | null>(null)
   return (
     <div className="flex flex-wrap items-start gap-2 border-none border-current">
       {ds.map((t) => {
@@ -76,9 +78,7 @@ export function DsTep({ ds, onXoa }: { ds: TepNhatKy[]; onXoa?: (t: TepNhatKy) =
               </AttachmentContent>
             )}
             {t.url && (
-              <AttachmentTrigger asChild>
-                <a href={t.url} target="_blank" rel="noopener noreferrer" aria-label={`Xem ${t.ten}`} title={t.ten} />
-              </AttachmentTrigger>
+              <AttachmentTrigger aria-haspopup="dialog" aria-label={`Xem ${t.ten}`} title={t.ten} onClick={() => setMo(t.id)} />
             )}
             {onXoa && (
               <AttachmentActions>
@@ -90,6 +90,7 @@ export function DsTep({ ds, onXoa }: { ds: TepNhatKy[]; onXoa?: (t: TepNhatKy) =
           </Attachment>
         )
       })}
+      <FileViewer teps={ds.filter((t): t is TepNhatKy & TepXem => !!t.url)} mo={mo} onMo={setMo} />
     </div>
   )
 }
