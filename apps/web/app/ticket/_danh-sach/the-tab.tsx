@@ -5,9 +5,11 @@
 // gắn + Gắn việc (CEO 26/11 "thay quá hạn bằng việc gắn task → để hạn sang tab Work"). Chỉ gọi action có sẵn (+ viecGanErp
 // đọc). Ticket Demo dùng khối Demo ở xem-nhanh-f.tsx.
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowSquareOut, ChatText, LinkSimple, Plus } from '@phosphor-icons/react/ssr'
-import { addTicketNote, listTicketItems, listTicketNotes, ticketsOfCustomer, ticketsOfSerial, type Ticket } from '@/app/actions'
+import { ArrowSquareOut, LinkSimple, Plus } from '@phosphor-icons/react/ssr'
+import { listTicketItems, ticketsOfCustomer, ticketsOfSerial, type Ticket } from '@/app/actions'
+import { docNhatKy } from '@/app/ticket/tep-actions'
 import { docLanLoi, suaLanLoiMd, themLanLoiMd } from '@/app/ticket/lan-loi-md-actions'
 import { ganErp, taoViec, timViec } from '@/app/work/actions'
 import { Button } from '@/components/ui/button'
@@ -21,8 +23,8 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle }
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { thongBao } from '@/components/ui/sonner'
-import { Textarea } from '@/components/ui/textarea'
-import { Timeline, type MucTimeline } from '@/components/ui/timeline'
+import { NhatKyKhach } from '@/components/khach/NhatKyKhach'
+import { quenHoSo } from '@/components/khach/use-ho-so'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { mayLoi, tenKhach } from './chung'
@@ -89,53 +91,37 @@ export function LanLoiThat({ t, serial, ngayBao }: { t: Ticket; serial?: string;
   )
 }
 
-/** Nhật ký: ghi chú ticket_note (cũ → mới) + ô thêm ghi chú (addTicketNote). */
+/**
+ * Nhật ký ticket THẬT = khuôn `NhatKyKhach` (chế độ ticket) + ghi chú kèm tệp đọc riêng của ticket (`docNhatKy`) — không cần hồ sơ
+ * khách, nên ticket chưa gắn khách cũng dùng chung. Ghi / sửa / xoá xong đọc lại tại chỗ; hồ sơ khách bỏ bộ đệm.
+ */
 export function NhatKyThat({ t, choGhi }: { t: Ticket; choGhi: boolean }) {
-  const [lan, setLan] = useState(0)
-  const kq = useDoc(`${t.ticket_code}#${lan}`, () => listTicketNotes(t.ticket_code))
-  const [chu, setChu] = useState('')
-  const [dang, setDang] = useState(false)
-  const ghi = async () => {
-    setDang(true)
-    const r = await addTicketNote(t.ticket_code, chu)
-    setDang(false)
-    if (!r.ok) return thongBao.loi(`${t.ticket_code}: chưa ghi được — ${r.error}`)
-    setChu('')
-    setLan((n) => n + 1)
-  }
-  const muc: MucTimeline[] = [...(kq?.data ?? [])].reverse().map((n) => ({
-    id: n.id,
-    ai: n.tac_gia ?? 'CSKH',
-    loai: 'ghi chú',
-    luc: n.created_at,
-    icon: <ChatText aria-hidden="true" />,
-    noiDung: <span className="whitespace-pre-line">{n.noi_dung}</span>,
-  }))
+  const router = useRouter()
+  const ma = t.ticket_code
+  const dau = useDoc(ma, () => docNhatKy(ma))
+  const [moi, setMoi] = useState<Awaited<ReturnType<typeof docNhatKy>> | null>(null)
+  const nk = moi ?? dau?.data
+  if (!dau) return <DangTai />
+  if (!nk) return <Loi chu={dau.loi ?? 'Không đọc được'} />
   return (
     <div className="flex flex-col gap-3 border-none border-current">
-      {!kq ? (
-        <DangTai />
-      ) : kq.loi ? (
-        <Loi chu={kq.loi} />
-      ) : muc.length ? (
-        <Timeline muc={muc} aria-label={`Nhật ký ${t.ticket_code}`} />
-      ) : (
-        <EmptyState size="sm" tieuDe="Chưa có ghi chú" moTa="Ghi chú trao đổi với khách / kỹ thuật sẽ hiện ở đây." />
-      )}
-      {choGhi && (
-        <form
-          className="flex flex-col items-end gap-2 border-none border-current"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (chu.trim() && !dang) void ghi()
-          }}
-        >
-          <Textarea aria-label={`Ghi chú cho ${t.ticket_code}`} placeholder="Ghi chú…" value={chu} onChange={(e) => setChu(e.target.value)} rows={2} className="w-full" />
-          <Button type="submit" size="sm" disabled={!chu.trim()} loading={dang}>
-            Thêm ghi chú
-          </Button>
-        </form>
-      )}
+      {nk.loiTep && <p className="m-0 ds-text-xs text-muted-foreground">Chưa tải được tệp đính kèm. Tải lại trang để thử lại.</p>}
+      <NhatKyKhach
+        tickets={[t]}
+        may={[]}
+        baoTri={[]}
+        ghiChu={[]}
+        ghiChuTicket={nk.ds}
+        ticket={ma}
+        demo={false}
+        choGhi={choGhi}
+        onDaGhi={async () => {
+          if (t.customer_id) quenHoSo(t.customer_id)
+          router.refresh()
+          // Đã lưu rồi: đọc lại lỗi thì chỉ báo, không ném (ném = ô viết giữ chữ → gửi trùng).
+          await docNhatKy(ma).then(setMoi, () => thongBao.loi(`${ma}: đã lưu nhưng chưa tải lại được nhật ký — bấm F5.`))
+        }}
+      />
     </div>
   )
 }

@@ -8,8 +8,18 @@ import type { BaoTriHoSo, GhiChuKH, MayHoSo } from './HoSoKhach'
 import { NhatKyKhach } from './NhatKyKhach'
 import type { GhiChuTicket } from './ho-so-nguon'
 
-const { addTicketNote } = vi.hoisted(() => ({ addTicketNote: vi.fn(async () => ({ ok: true as const })) }))
-vi.mock('@/app/actions', () => ({ addTicketNote }))
+const { addTicketNote, updateTicketNote, tep } = vi.hoisted(() => ({
+  addTicketNote: vi.fn(async () => ({ ok: true as const })),
+  updateTicketNote: vi.fn(async () => ({ ok: true as const })),
+  tep: {
+    capLinkTaiLen: vi.fn(async () => ({ ok: true as const, links: [{ duong_dan: 'T1/a.png', url: 'http://kho/ky' }] })),
+    themNhatKyKemTep: vi.fn(async () => ({ ok: true as const })),
+    xoaNhatKy: vi.fn(async () => ({ ok: true as const })),
+    xoaTepNhatKy: vi.fn(async () => ({ ok: true as const })),
+  },
+}))
+vi.mock('@/app/actions', () => ({ addTicketNote, updateTicketNote }))
+vi.mock('@/app/ticket/tep-actions', () => tep)
 
 const GHI_CHU: GhiChuKH[] = [
   { id: 'a', nguon: 'pancake', ai: 'Phong', luc: '2025-11-25T02:00:00Z', noiDung: 'Khách để lại SĐT' },
@@ -111,5 +121,65 @@ test('chế độ ticket: chỉ mốc của ticket đó, không đầu thẻ; g�
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hẹn KTV thứ 5' } })
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', ctrlKey: true })
   await waitFor(() => expect(addTicketNote).toHaveBeenCalledWith('T1', 'Hẹn KTV thứ 5', expect.any(String)))
-  await waitFor(() => expect(screen.getByRole('list', { name: 'Nhật ký T1' }).textContent).toContain('Hẹn KTV thứ 5'))
+})
+
+// 24/12: đính tệp, sửa, xoá ghi chú ticket (nối lại phần app cũ có). Bên gọi đọc lại DB qua onDaGhi.
+const veThat = (g: Partial<GhiChuTicket> = {}, p: { choGhi?: boolean } = {}) => {
+  const onDaGhi = vi.fn(async () => {})
+  render(
+    <DsRoot theme="light">
+      <NhatKyKhach tickets={TICKET} may={[]} baoTri={[]} ghiChu={[]} ghiChuTicket={[{ ...GHI_CHU_TK[0], ...g }]} ticket="T1" demo={false} onDaGhi={onDaGhi} {...p} />
+    </DsRoot>,
+  )
+  return onDaGhi
+}
+const moMenu = (muc: string) => {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Thao tác ghi chú' }), { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: muc }))
+}
+
+test('gửi kèm tệp: tải lên link ký sẵn rồi mới ghi; tải hỏng → không ghi, giữ chữ + báo lỗi', async () => {
+  const f = new File(['x'], 'a.png', { type: 'image/png' })
+  const tai = vi.fn(async () => ({ ok: false }) as Response)
+  vi.stubGlobal('fetch', tai)
+  const onDaGhi = veThat()
+  fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [f] } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Viết ghi chú' }), { target: { value: 'Ảnh máy' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  await screen.findByText(/Tải "a.png" chưa xong/)
+  expect(tep.themNhatKyKemTep).not.toHaveBeenCalled()
+  expect((screen.getByRole('textbox', { name: 'Viết ghi chú' }) as HTMLTextAreaElement).value).toBe('Ảnh máy')
+  tai.mockResolvedValue({ ok: true } as Response)
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi lại' }))
+  await waitFor(() => expect(onDaGhi).toHaveBeenCalledOnce())
+  expect(tai).toHaveBeenLastCalledWith('http://kho/ky', expect.objectContaining({ method: 'PUT', body: f }))
+  expect(tep.themNhatKyKemTep).toHaveBeenCalledWith('T1', 'Ảnh máy', expect.any(String), [{ ten: 'a.png', loai: 'image/png', kich_thuoc: 1, duong_dan: 'T1/a.png' }])
+  vi.unstubAllGlobals()
+})
+
+test('sửa ghi chú: chỉ đổi chữ thì không gửi lại thời điểm', async () => {
+  const onDaGhi = veThat()
+  moMenu('Sửa')
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Sửa ghi chú' }), { target: { value: 'Đã gọi lại' } })
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Sửa ghi chú' }), { key: 'Enter', ctrlKey: true })
+  await waitFor(() => expect(updateTicketNote).toHaveBeenCalledWith('n1', 'T1', { noi_dung: 'Đã gọi lại' }))
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Sửa ghi chú' })).toBeNull())
+  expect(onDaGhi).toHaveBeenCalledOnce()
+})
+
+test('xoá ghi chú: hỏi trước, nói số tệp mất theo', async () => {
+  const onDaGhi = veThat({ tep: [{ id: 'f1', note_id: 'n1', ten: 'a.pdf', loai: 'application/pdf', kich_thuoc: 10, url: 'http://kho/a' }] })
+  expect(screen.getByRole('link', { name: 'Xem a.pdf' }).getAttribute('target')).toBe('_blank')
+  moMenu('Xoá')
+  expect(tep.xoaNhatKy).not.toHaveBeenCalled()
+  await screen.findByText('Xoá ghi chú này và 1 tệp đính kèm?')
+  fireEvent.click(screen.getByRole('button', { name: 'Xoá ghi chú' }))
+  await waitFor(() => expect(tep.xoaNhatKy).toHaveBeenCalledWith('n1', 'T1'))
+  await waitFor(() => expect(onDaGhi).toHaveBeenCalledOnce())
+})
+
+test('không quyền ghi → xem được, không có menu sửa / xoá', () => {
+  veThat({}, { choGhi: false })
+  expect(screen.getByText('Đã gọi khách')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Thao tác ghi chú' })).toBeNull()
 })

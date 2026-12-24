@@ -71,9 +71,9 @@ export const dvTimIcon = cn(
 export const dvThanh = cn(kv, 'mt-[22px] mb-4 flex flex-wrap items-center gap-3')
 export const dvTabs = cn(kv, '-ml-1 min-w-[min(100%,272px)] flex-1')
 
-/** `.b-thanh-phai` (cách 8, không co; xuống dòng thì canh phải) > `.b-cong-cu` (cách 2). `.b-bocuc`: cách 2. */
-export const dvThanhPhai = cn(kv, 'ml-auto flex shrink-0 items-center gap-2')
-export const dvCongCu = cn(kv, 'flex items-center gap-0.5')
+/** `.b-thanh-phai` (cách 8, không co; xuống dòng thì canh phải) > `.b-cong-cu` (cách 2; rộng hơn cả hàng → tự xuống dòng, không đẩy trang tràn ngang). `.b-bocuc`: cách 2. */
+export const dvThanhPhai = cn(kv, 'ml-auto flex max-w-full shrink-0 items-center gap-2')
+export const dvCongCu = cn(kv, 'flex flex-wrap items-center justify-end gap-0.5')
 export const dvBoCuc = 'gap-0.5'
 
 /** `.b-ngan`: vạch 1 × 18, lề ngang 8, nền gray-100. */

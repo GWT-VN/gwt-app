@@ -7,6 +7,8 @@
 // Sửa tại chỗ (Xem nhanh, kéo thẻ, hàng loạt) CHƯA nối mutation — chỉ đổi state trên màn (bước 4 của kế hoạch).
 import { useCheDoXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { ghiDsVuaMo } from '@/components/khung/DuongVe'
+import { NutXuat } from '@/components/NutXuat'
+import { XUAT_TICKET_COT, XUAT_TICKET_MAC_DINH } from '@/lib/danhSach'
 import { Suspense, useRef, useState, type ReactNode } from 'react'
 import { thongBao } from '@/components/ui/sonner'
 import { useTheTaoTicket } from '@/components/ticket/TaoTicketPanel'
@@ -20,7 +22,7 @@ import {
   LinkSimple,
   UserPlus,
 } from '@phosphor-icons/react/ssr'
-import type { Ticket } from '@/app/actions'
+import { xuatTicket, type Ticket } from '@/app/actions'
 import { KhungChon, OChonDong, OChonTatCa, OTimKiem, PhanTrang, ThanhDaChon, useDaChon } from '@/bang'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -396,6 +398,7 @@ export function TicketF({
   tabRieng,
   quyenTabChung,
   quyenSua = false,
+  quyenXuat = false,
   nhanVien = [],
   mayKhach = {},
   trangThai,
@@ -839,6 +842,8 @@ export function TicketF({
             tabs={hangTab.tabs}
             loc={
               // "Xoá bộ lọc" xoá mọi điều kiện lọc trường (giữ tìm, sắp, cột).
+              <>
+              {quyenXuat && <NutXuat cot={XUAT_TICKET_COT} macDinh={XUAT_TICKET_MAC_DINH} tenFile="ticket" onXuat={(cot) => xuatTicket(spRo.toString(), cot)} />}
               <NutLoc
                 ref={refNutLoc}
                 truong={truongLoc}
@@ -851,6 +856,7 @@ export function TicketF({
                   c.hien.some((x) => x.id === id)
                 }
               />
+              </>
             }
             caiDat={
               <CaiDatHienThi

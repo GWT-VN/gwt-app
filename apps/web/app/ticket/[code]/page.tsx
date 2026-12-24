@@ -10,6 +10,7 @@ import { docAnToan, kemDongMayAnToan } from '@/lib/loi/anToan'
 import { ManV2 } from '@/components/khung/ManV2'
 import { TrangTicket } from './trang-ticket'
 import { docThemTicket } from '@/app/ticket/dau-ticket-actions'
+import { docNguoiTicket } from '@/app/ticket/nguoi-actions'
 
 /**
  * /ticket/[mã] = TRANG CHI TIẾT ticket (CEO 09/12 "bấm ticket thì vào trang chi tiết của ticket luôn thay vì sideview" — chọn
@@ -41,7 +42,7 @@ export default async function TicketPage({
   if (!t0) notFound()
   // Dòng máy (tên lỗi ở tiêu đề, máy ở nhãn) như hàng của bảng /ticket; máy của khách cho ô đổi máy.
   const khachId = t0.customer_id
-  const [[t], { data: mayKhach }, { data: vatTu }, { data: them }] = await Promise.all([
+  const [[t], { data: mayKhach }, { data: vatTu }, { data: them }, { data: nguoi }] = await Promise.all([
     kemDongMayAnToan([t0], dongMayTheoTickets),
     khachId ? docAnToan('mayCuaCacKhach', () => mayCuaCacKhach([khachId]), {}) : Promise.resolve({ data: {} as Record<string, MayKhach[]> }),
     // Tab Vật tư ghi được vật tư / chi phí (khối của trang chi tiết cũ) — chỉ người có quyền chi phí; đọc lỗi → tab như panel.
@@ -50,6 +51,7 @@ export default async function TicketPage({
       : Promise.resolve({ data: null }),
     // Ngày khách báo lần 1 (cột ngay_bao 17/11) — DB chưa có cột → null, dòng vẫn hiện ngày tạo.
     docAnToan('docThemTicket', () => docThemTicket(ma), null),
+    docAnToan('docNguoiTicket', () => docNguoiTicket(ma), null),
   ])
   return (
     <ManV2>
@@ -59,6 +61,7 @@ export default async function TicketPage({
         loaiList={loaiList}
         ngayBao={them?.ngay_bao ?? null}
         coNgayBao={!!them}
+        csTheoDoi={them && nguoi && { ten: them.cs_theo_doi, ds: nguoi.cs }}
         quyenSua={quyen.sua}
         ttDs={trangThai?.ds}
         dsLoi={dsLoi.map((d) => ({ code: d.code, ten: d.ten, ma_may: d.ma_may, ngung: d.trang_thai === 'ngung', choDuyet: d.trang_thai === 'cho_duyet' }))}

@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Ticket } from '@/app/actions'
-import { quenHoSo as quen, useHoSoKhach } from '@/components/khach/use-ho-so'
+import { useHoSoKhach } from '@/components/khach/use-ho-so'
 import { TheThongTinMay, TheTicket, type SuaTicketKhach } from '@/components/khach/HoSoKhach'
 import { NhatKyKhach } from '@/components/khach/NhatKyKhach'
 import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
@@ -63,27 +63,12 @@ export function MayVaLanLoi({ t, children }: { t: Ticket; children: ReactNode })
   )
 }
 
-/** Nhật ký = nhật ký khách lọc theo ticket; ghi chú gõ ở đây lưu `ticket_note` (khách demo: chỉ giữ trên trang). */
-export function NhatKyHoSo({ t, sanCo, choGhi, thay }: { t: Ticket; sanCo?: HoSoNguon | null; choGhi: boolean; thay: ReactNode }) {
-  const router = useRouter()
+/** Nhật ký ticket DEMO = nhật ký khách lọc theo ticket, chỉ giữ trên trang (ticket thật: `NhatKyThat`, the-tab.tsx). */
+export function NhatKyDemo({ t, sanCo, thay }: { t: Ticket; sanCo?: HoSoNguon | null; thay: ReactNode }) {
   return (
     <TheoHoSo t={t} sanCo={sanCo} thay={thay}>
       {(hs) => (
-        <NhatKyKhach
-          tickets={coTicket(hs, t)}
-          may={hs.may}
-          baoTri={hs.baoTri}
-          ghiChu={hs.ghiChu}
-          ghiChuTicket={hs.ghiChuTicket}
-          ticket={t.ticket_code}
-          demo={hs.demo}
-          choGhi={choGhi}
-          // Đã lưu: bỏ bộ đệm hồ sơ + làm mới trang (trang khách: nhật ký Tổng quan thấy ghi chú mới).
-          onDaGhi={() => {
-            quen(hs.khach.id)
-            router.refresh()
-          }}
-        />
+        <NhatKyKhach tickets={coTicket(hs, t)} may={hs.may} baoTri={hs.baoTri} ghiChu={hs.ghiChu} ghiChuTicket={hs.ghiChuTicket} ticket={t.ticket_code} />
       )}
     </TheoHoSo>
   )

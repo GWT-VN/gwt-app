@@ -9,6 +9,7 @@ import Link from 'next/link'
 import {
   CalendarCheck,
   ChatText,
+  Eye,
   Package,
   Plus,
   Ticket as IconTicket,
@@ -25,6 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { OSuaChon, OSuaHan, OSuaNguoi } from '@/components/ui/inline-edit'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { ngayCuaLan } from '@/lib/loi/ngayTicket'
+import { dsChoChon, type NguoiDs } from '@/lib/loi/nguoiTicket'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { xnNhanMa } from '@/components/ui/data-view-styles'
 import { DongCot, ThuocTinhCot, TuyChinhCot, type QuanLyCot } from '@/components/ui/thuoc-tinh-cot'
@@ -32,7 +34,7 @@ import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import type { XemNhanh } from '@/components/ui/xem-nhanh'
 import { chuaLuu, laDemo, mayLoi, mucLoai, tenKhach, type DuLieuTicket } from './chung'
 import { LanLoiThat, NhatKyThat, TicketKhacThat, VatTuThat } from './the-tab'
-import { MayVaLanLoi, NhatKyHoSo, TicketKhacHoSo } from './the-tab-ho-so'
+import { MayVaLanLoi, NhatKyDemo, TicketKhacHoSo } from './the-tab-ho-so'
 import type { HoSoNguon } from '@/components/khach/ho-so-nguon'
 import { DsTheLan } from './the-lan'
 import { duongHoSoKhach } from '@/components/khach/HoSoKhach'
@@ -54,6 +56,8 @@ type NhanVien = { gt: string; nhan: string; anMa?: boolean }[]
  * Ngày khách báo lần 1 (tickets.ngay_bao, CEO 18/12 "Thêm Ngày khách báo") — chỉ trang chi tiết ticket nạp (v_tickets chưa có cột).
  * `value` null = chưa đặt → hiện ngày tạo; `onLuu` null = chỉ đọc; `onLuu(null)` = bỏ, quay về ngày tạo.
  */
+/** CS theo dõi (tickets.cs_theo_doi lưu TÊN; `ds` = cs_theo_doi_ds) — như `NgayBao`, chỉ trang chi tiết ticket nạp. */
+export type CsTheoDoi = { ten: string | null; ds: NguoiDs[]; onLuu: ((id: string | null) => Promise<void>) | null }
 export type NgayBao = { value: string | null; onLuu: ((ngay: string | null) => Promise<void>) | null }
 
 /** Tab của thẻ — `xem_tab` trên URL (mặc định `tong` không ghi). */
@@ -111,10 +115,12 @@ export function ThuocTinh({
   thuTuCot = THU_TU_MAC_DINH,
   anCot = AN_MAC_DINH,
   ngayBao,
+  csTheoDoi,
 }: {
   t: DongF
   nhanVien: NhanVien
   ngayBao?: NgayBao
+  csTheoDoi?: CsTheoDoi
   loai: NhanVien
   luu: Luu
   ttDs?: OptionTT[]
@@ -189,6 +195,25 @@ export function ThuocTinh({
       )}
     </DongCot>
   )
+  // Người đang gán đã rời danh sách → giữ tên (value = tên), chỉ chọn được người đang dùng.
+  const cs = csTheoDoi && { ...csTheoDoi, id: csTheoDoi.ds.find((x) => x.ten === csTheoDoi.ten)?.id ?? csTheoDoi.ten }
+  const theoDoi = cs && (
+    <DongCot cot={{ ten: 'CS theo dõi', icon: ic(Eye) }}>
+      {cs.onLuu ? (
+        <OSuaNguoi
+          ma={t.ticket_code}
+          truong="CS theo dõi"
+          value={cs.id}
+          mucDangChon={cs.id ? { gt: cs.id, nhan: cs.ten! } : undefined}
+          options={dsChoChon(cs.ds, cs.id).map((x) => ({ gt: x.id, nhan: x.ten, anMa: true }))}
+          chuaGiao="Chưa có"
+          onLuu={cs.onLuu}
+        />
+      ) : (
+        cs.ten && <ChiDoc ten={cs.ten} />
+      )}
+    </DongCot>
+  )
   // Ngày khách báo THAY dòng Ngày tạo (CEO 18/12 "bỏ phần ngày tạo đi, nó chính là ngày khách báo"): cùng chỗ, chưa đặt →
   // ngày tạo. Chỉ trang chi tiết (có `ngayBao`); bảng + panel khác vẫn là Ngày tạo.
   const ngay = ngayBao && ngayCuaLan(ngayBao.value, t.created_at)
@@ -209,7 +234,7 @@ export function ThuocTinh({
   // THỨ TỰ = thứ tự cột của bảng (CEO 07/12): bỏ Mã + Máy (đã ở nhãn trên tiêu đề — `MayCanhMa`) và Loại lỗi (= tiêu đề —
   // CEO 08/12 "Trùng. Trường đó là trường chính đã nằm ở tiêu đề"). Kỹ thuật chưa là cột → đứng NGAY SAU Phụ trách.
   return (
-    <ThuocTinhCot cot={cot} thuTu={thuTuCot} an={anCot} boQua={BO_QUA} o={(id) => (id in dong ? dong[id] : giaTri(F(id), t))} sau={{ cs: kyThuat }} />
+    <ThuocTinhCot cot={cot} thuTu={thuTuCot} an={anCot} boQua={BO_QUA} o={(id) => (id in dong ? dong[id] : giaTri(F(id), t))} sau={{ cs: <>{kyThuat}{theoDoi}</> }} />
   )
 }
 
@@ -394,8 +419,10 @@ export function theXemNhanhF({
   dsLoi,
   suaMay,
   ngayBao,
+  csTheoDoi,
 }: {
   t: DongF
+  csTheoDoi?: CsTheoDoi
   /** Trang chi tiết ticket: dòng Ngày khách báo (xem `NgayBao`). */
   ngayBao?: NgayBao
   rows: DongF[]
@@ -441,7 +468,7 @@ export function theXemNhanhF({
     // Sửa / tạo lỗi = bấm tiêu đề (CEO 08/12 "Cần sửa lại mã lỗi hoặc tạo mới thì bấm ở trên tiêu đề"): ô chọn DS (OSuaChon
     // `xuongDong`) chọn lỗi CỦA MÁY cùng dòng + "Chưa phân loại"; gõ lỗi chưa có → "＋ Thêm loại lỗi" vào danh mục CHỜ DUYỆT.
     tieuDe: luu && dsLoi ? <TieuDeLoi t={t} dsLoi={dsLoi} /> : (F('loi').hien(t) ?? 'Chưa phân loại'),
-    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} ngayBao={ngayBao} loai={loai} luu={luu} ttDs={ttDs} suaTT={sua} thuTuCot={thuTuCot} anCot={anCot} />,
+    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} ngayBao={ngayBao} csTheoDoi={csTheoDoi} loai={loai} luu={luu} ttDs={ttDs} suaTT={sua} thuTuCot={thuTuCot} anCot={anCot} />,
     co: <MayCanhMa t={t} suaMay={suaMay} />,
     coTruoc: true,
     thaoTac: quanLyCot && <TuyChinhThuocTinh thuTuCot={thuTuCot} anCot={anCot} quanLyCot={quanLyCot} />,
@@ -464,8 +491,10 @@ export function theXemNhanhF({
           gt: 'nk',
           nhan: 'Nhật ký',
           icon: <ChatText aria-hidden="true" />,
-          noiDung: (
-            <NhatKyHoSo key={t.ticket_code} t={t} sanCo={hoSo} choGhi={sua || demo} thay={demo ? <NhatKy t={t} /> : <NhatKyThat t={t} choGhi={!!luu} />} />
+          noiDung: demo ? (
+            <NhatKyDemo key={t.ticket_code} t={t} sanCo={hoSo} thay={<NhatKy t={t} />} />
+          ) : (
+            <NhatKyThat key={t.ticket_code} t={t} choGhi={sua} />
           ),
         },
         { gt: 'vt', nhan: 'Vật tư', icon: <Package aria-hidden="true" />, noiDung: demo ? <VatTu t={t} /> : <VatTuThat key={t.ticket_code} t={t} /> },

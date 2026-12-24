@@ -23,11 +23,11 @@ const mot = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  */
 async function duLieuF(sp: SP): Promise<DuLieuTicket> {
   const trang = Math.max(1, Number(mot(sp.trang)) || 1)
-  const [me, tabRieng, { viewChung, sua }, nhanVien, trangThai] = await Promise.all([
+  const [me, tabRieng, { viewChung, sua, xuat }, nhanVien, trangThai] = await Promise.all([
     currentStaff(),
     // Tab tự tạo (bang_view 'ticket_tab'). Đọc lỗi → chỉ 4 tab cố định, không vỡ trang.
     docAnToan('listTabView', () => listTabView('ticket_tab'), []).then((r) => r.data),
-    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], sua: ['cs.ticket.tao_sua', 'NHANVIEN'] }),
+    hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'], sua: ['cs.ticket.tao_sua', 'NHANVIEN'], xuat: ['cs.bao_cao.xuat', 'QUANLY'] }),
     // Người phụ trách chọn được ở ô bảng / Xem nhanh (như form Tạo ticket).
     listStaff(),
     // CSKH_NGUON=md: option trạng thái kiểu Notion (ô, lọc, kanban). Đọc lỗi → 3 trạng thái cũ, không vỡ trang.
@@ -63,6 +63,7 @@ async function duLieuF(sp: SP): Promise<DuLieuTicket> {
     loaiList: [],
     dsLoi: dsLoi.map((d) => ({ code: d.code, ten: d.ten, ma_may: d.ma_may, ngung: d.trang_thai === 'ngung', choDuyet: d.trang_thai === 'cho_duyet' })),
     quyenSua: sua,
+    quyenXuat: xuat,
     mayKhach,
     nhanVien: nhanVien.map((n) => ({ gt: n.id, nhan: n.ten, anMa: true })),
     tuyChonLoc: tuyChonF(cotDb),

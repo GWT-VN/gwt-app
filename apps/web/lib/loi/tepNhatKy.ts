@@ -4,6 +4,8 @@
 export const KHO_TEP = 'ticket-tep'
 export const GIOI_HAN_TEP = 50 * 1024 * 1024
 export const SO_TEP_TOI_DA = 10
+/** Nội dung ghi thay khi chỉ gửi tệp, không gõ chữ. */
+export const CHI_TEP = '(đính kèm file)'
 export const NHAN_LOAI = 'image/*,video/*,application/pdf'
 
 export type TepVao = { ten: string; loai: string; kich_thuoc: number }

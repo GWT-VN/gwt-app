@@ -6,21 +6,23 @@
 // CEO 07/12 "Detail KH nên là khởi nguồn": ghi chú ticket (`ticket_note`) gộp vào đây, gắn mã; tab Nhật ký của chi tiết ticket
 // = CHÍNH nhật ký này lọc theo ticket (`ticket`), ghi chú gõ ở đó lưu vào `ticket_note`.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChatCircleDots, Drop, NotePencil, Plus, PushPin, Sparkle, Ticket as TicketIcon, Wrench, X } from '@phosphor-icons/react/ssr'
-import { addTicketNote, type Ticket } from '@/app/actions'
+import { ChatCircleDots, DotsThree, Drop, NotePencil, PencilSimple, Plus, PushPin, Sparkle, Ticket as TicketIcon, Trash, Wrench, X } from '@phosphor-icons/react/ssr'
+import type { Ticket } from '@/app/actions'
+import { xoaNhatKy, xoaTepNhatKy } from '@/app/ticket/tep-actions'
 import { isoNgay } from '@/bang/ngay'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/components/ui/composer'
-import { DatePicker } from '@/components/ui/date-picker'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { timelineList } from '@/components/ui/detail-styles'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TheGap } from '@/components/ui/the-gap'
-import { TimeInput } from '@/components/ui/time-input'
 import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import { ghepIso, hienNgayGioGon } from '@/lib/gio'
+import { CHI_TEP, NHAN_LOAI } from '@/lib/loi/tepNhatKy'
 import { maMayNgan } from '@/lib/may/ten-ngan'
-import { thongBao } from '@/components/ui/sonner'
+import { DsTep, ghiNhatKy, SuaGhiChu, ThoiDiem } from './ghi-chu-ticket'
 import type { BaoTriHoSo, GhiChuKH, MayHoSo } from './HoSoKhach'
 import type { GhiChuTicket } from './ho-so-nguon'
 
@@ -36,6 +38,8 @@ type SuKien = {
   color?: 'info'
   noiDung?: string
   ticket?: string
+  /** Ghi chú ticket gốc — sửa / xoá / xem tệp ở tab của ticket. */
+  ghiChu?: GhiChuTicket
 }
 
 const ngayVN = (luc: string) => ngayVNHomNay(new Date(luc))
@@ -68,6 +72,7 @@ const suKienGhiChuTicket = (g: GhiChuTicket, trongTicket: boolean): SuKien => ({
   icon: <NotePencil />,
   noiDung: g.noiDung,
   ticket: g.ticketCode,
+  ghiChu: g,
 })
 
 /** Gộp mọi mốc, MỚI → CŨ (ngày rồi giờ). `ticket` = chỉ mốc của ticket đó (tạo ticket + ghi chú ticket). */
@@ -163,11 +168,16 @@ export function NhatKyKhach({
   /** Khách demo: ghi chú ticket chỉ giữ trên trang (không gọi DB). */
   demo?: boolean
   choGhi?: boolean
-  /** Đã lưu một ghi chú ticket vào DB (bộ nhớ đệm hồ sơ phía gọi cần đọc lại). */
-  onDaGhi?: () => void
+  /** Đã thêm / sửa / xoá ghi chú ticket trong DB → bên gọi đọc lại `ghiChuTicket`. */
+  onDaGhi?: () => Promise<void>
 }) {
   const [moi, setMoi] = useState<GhiChuKH[]>([])
   const [moiTk, setMoiTk] = useState<GhiChuTicket[]>([])
+  const that = !!ticket && !demo
+  const [loiGui, setLoiGui] = useState<string>()
+  const [tienDo, setTienDo] = useState<string>()
+  const [dangSua, setDangSua] = useState<string | null>(null)
+  const [xoa, setXoa] = useState<{ tieuDe: string; nut: string; lam: () => Promise<{ ok: true } | { ok: false; error: string }>; loi?: string } | null>(null)
   const [ghim, setGhim] = useState<ReadonlySet<string>>(new Set())
   // Thời điểm ghi chú (CEO 03/12): DatePicker (không quá hôm nay) + TimeInput. Cả hai trống = lúc gửi; chỉ ngày = lưu chỉ ngày;
   // chỉ giờ = hôm nay lúc đó. Ô viết ẩn sau nút "Thêm nhật ký"; mở → con trỏ vào ô viết, gửi xong gập + để trống lại.
@@ -197,41 +207,89 @@ export function NhatKyKhach({
       return m
     })
 
-  const muc = (s: SuKien) => (
+  const muc = (s: SuKien) => {
+    const g = that && choGhi ? s.ghiChu : undefined
+    const tep = s.ghiChu?.tep ?? []
+    if (g && dangSua === g.id)
+      return (
+        <TimelineItem key={s.id} ai={s.viec} loai={<AiLuc s={s} />} icon={s.icon} color={s.color}>
+          <SuaGhiChu
+            g={g}
+            onHuy={() => setDangSua(null)}
+            onXong={async () => {
+              await onDaGhi?.()
+              setDangSua(null)
+            }}
+            onXoaTep={(t) => setXoa({ tieuDe: `Xoá tệp "${t.ten}"?`, nut: 'Xoá tệp', lam: () => xoaTepNhatKy(t.id, g.ticketCode) })}
+          />
+        </TimelineItem>
+      )
+    return (
     // Khe đậm đầu dòng của TimelineItem (`ai`) nhận NỘI DUNG mốc; người làm + giờ dồn sang khe mờ `loai` (CEO 04/12).
     <TimelineItem key={s.id} ai={s.viec} loai={<AiLuc s={s} />} icon={s.icon} color={s.color}>
       {s.noiDung && (
         <div className="flex items-start gap-2 border-none border-current">
-          <p className="m-0 min-w-0 flex-1 whitespace-pre-line">{s.noiDung}</p>
+          <div className="flex min-w-0 flex-1 flex-col gap-2 border-none border-current">
+            {!(tep.length && s.noiDung === CHI_TEP) && <p className="m-0 whitespace-pre-line">{s.noiDung}</p>}
+            {tep.length > 0 && <DsTep ds={tep} />}
+          </div>
           {/* DS THIẾU: TimelineItem chưa có khe thao tác → nút ghim đặt trong khung ghi chú, toả ra ngoài (âm lề) để dòng chữ đầu
               không bị đẩy cao. */}
+          <div className="-my-0.5 -mr-1.5 flex border-none border-current">
           <Button
             variant="ghost"
             size="icon-xs"
-            className="-my-0.5 -mr-1.5"
             aria-pressed={ghim.has(s.id)}
             aria-label={ghim.has(s.id) ? 'Bỏ ghim' : 'Ghim lên đầu'}
             onClick={() => doiGhim(s.id)}
           >
             <PushPin weight={ghim.has(s.id) ? 'fill' : 'regular'} />
           </Button>
+          {g && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-xs" aria-label="Thao tác ghi chú">
+                  <DotsThree aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setDangSua(g.id)}>
+                  <PencilSimple aria-hidden="true" />
+                  Sửa
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() =>
+                    setXoa({
+                      tieuDe: tep.length ? `Xoá ghi chú này và ${tep.length} tệp đính kèm?` : 'Xoá ghi chú này?',
+                      nut: 'Xoá ghi chú',
+                      lam: () => xoaNhatKy(g.id, g.ticketCode),
+                    })
+                  }
+                >
+                  <Trash aria-hidden="true" />
+                  Xoá
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          </div>
         </div>
       )}
     </TimelineItem>
-  )
+    )
+  }
 
-  const gui = async (noiDung: string) => {
+  const gui = async (noiDung: string, tep: File[]) => {
     const luc = ngay || gio ? ghepIso(ngay ?? isoNgay(new Date()), gio) : new Date().toISOString()
-    if (ticket && !demo) {
-      const r = await addTicketNote(ticket, noiDung, luc)
-      // Lỗi → Composer GIỮ chữ để gửi lại (Promise reject).
-      if (!r.ok) {
-        thongBao.loi(`${ticket}: chưa ghi được — ${r.error}`)
-        throw new Error(r.error)
-      }
-      onDaGhi?.()
-    }
-    if (ticket) setMoiTk((d) => [...d, { id: `moi-${d.length}`, ticketCode: ticket, ai: 'Bạn', luc, noiDung }])
+    if (that) {
+      const loi = await ghiNhatKy(ticket, noiDung, luc, tep, setTienDo)
+      setTienDo(undefined)
+      setLoiGui(loi ?? undefined)
+      // Lỗi → Composer GIỮ chữ + tệp để gửi lại (Promise reject).
+      if (loi) throw new Error(loi)
+      await onDaGhi?.()
+    } else if (ticket) setMoiTk((d) => [...d, { id: `moi-${d.length}`, ticketCode: ticket, ai: 'Bạn', luc, noiDung }])
     else setMoi((d) => [...d, { id: `moi-${d.length}`, nguon: 'tay', ai: 'Bạn', luc, noiDung }])
     setNgay(null)
     setGio(null)
@@ -261,26 +319,16 @@ export function NhatKyKhach({
       {(ticket ? choGhi : viet) && (
         <div ref={vungViet} className="flex flex-col gap-2 border-none border-current">
           <Composer
-            tep={false}
+            tep={that}
+            accept={NHAN_LOAI}
+            loi={loiGui}
             placeholder={
               ticket ? `Ghi chú cho ${ticket}: gọi khách, kỹ thuật báo gì, hẹn gì…` : 'Ghi chú về khách: gọi điện, khách nói gì, hẹn gì…'
             }
             onGui={gui}
           />
-          <div className="flex items-center gap-2 border-none border-current">
-            <div className="min-w-0 flex-1 border-none border-current">
-              <DatePicker
-                value={ngay}
-                onValueChange={setNgay}
-                max={isoNgay(new Date())}
-                placeholder="dd/mm/yyyy"
-                aria-label="Ngày của ghi chú"
-              />
-            </div>
-            <div className="w-28 shrink-0 border-none border-current">
-              <TimeInput value={gio} onValueChange={setGio} aria-label="Giờ của ghi chú" />
-            </div>
-          </div>
+          {tienDo && <p role="status" className="m-0 text-muted-foreground">{tienDo}</p>}
+          <ThoiDiem ngay={ngay} gio={gio} onNgay={setNgay} onGio={setGio} />
         </div>
       )}
       {ds.length === 0 ? (
@@ -294,6 +342,24 @@ export function NhatKyKhach({
           ])}
         </ol>
       )}
+      <ConfirmDialog
+        open={!!xoa}
+        onOpenChange={(mo) => !mo && setXoa(null)}
+        color="danger"
+        pha
+        tieuDe={xoa?.tieuDe ?? ''}
+        moTa="Không hoàn tác được."
+        nutXacNhan={xoa?.nut ?? 'Xoá'}
+        loi={xoa?.loi}
+        onXacNhan={async () => {
+          const r = await xoa!.lam()
+          if (!r.ok) {
+            setXoa((x) => x && { ...x, loi: r.error })
+            throw new Error(r.error)
+          }
+          await onDaGhi?.()
+        }}
+      />
     </div>
   )
   if (ticket) return than

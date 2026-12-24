@@ -2,6 +2,8 @@
 
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { listTicketNotes } from '@/app/actions'
+import type { GhiChuTicket } from '@/components/khach/ho-so-nguon'
 import { cskhDb } from '@/lib/cskh/nguon'
 import { bangCskh, cotCskh, dongCskh } from '@/lib/cskh/bang'
 import { requireStaff } from '@/lib/nen-tang/phien'
@@ -10,13 +12,14 @@ import { ghiAudit } from '@/lib/nen-tang/nhat-ky'
 import type { KQ } from '@/lib/loi/ganDongMayServer'
 import { laUuid, maTicketHopLe, thongBaoLoiDb } from '@/lib/loi/kiemDauVao'
 import {
-  KHO_TEP, SO_TEP_TOI_DA, duongDanTep, kiemTep, thuocTicket, type TepNhatKy, type TepVao,
+  CHI_TEP, KHO_TEP, SO_TEP_TOI_DA, duongDanTep, kiemTep, thuocTicket, type TepNhatKy, type TepVao,
 } from '@/lib/loi/tepNhatKy'
 
 const LOI_MA = 'Mã ticket không hợp lệ.'
 const HAN_XEM = 3600
 
-export type LinkTaiLen = { duong_dan: string; token: string }
+/** `url` = link ký sẵn, trình duyệt PUT thẳng tệp vào (đủ quyền, không cần khoá của kho). */
+export type LinkTaiLen = { duong_dan: string; url: string }
 export type TepDaTai = TepVao & { duong_dan: string }
 
 /** Cấp signed upload URL cho từng file (trình duyệt tải thẳng lên kho, không qua server app). */
@@ -33,7 +36,7 @@ export async function capLinkTaiLen(code: string, teps: TepVao[]): Promise<KQ<{ 
     const duong_dan = duongDanTep(code, randomUUID(), t.ten)
     const { data, error } = await kho.createSignedUploadUrl(duong_dan)
     if (error || !data) { console.error('[tep-actions] capLinkTaiLen', error?.message); return { ok: false, error: 'Không tạo được chỗ tải file. Thử lại.' } }
-    links.push({ duong_dan, token: data.token })
+    links.push({ duong_dan, url: data.signedUrl })
   }
   return { ok: true, links }
 }
@@ -57,7 +60,7 @@ export async function themNhatKyKemTep(code: string, noiDung: string, khi: strin
     const { data: co } = await kho.exists(t.duong_dan)
     if (!co) return { ok: false, error: `"${t.ten}" chưa tải lên xong. Thử lại.` }
   }
-  const row: Record<string, unknown> = { ticket_code: code, noi_dung: text || '(đính kèm file)', tac_gia: user.email ?? null }
+  const row: Record<string, unknown> = { ticket_code: code, noi_dung: text || CHI_TEP, tac_gia: user.email ?? null }
   if (khi && khi.trim()) row.created_at = new Date(khi).toISOString()
   const { data: note, error } = await bangCskh('ticket_note').insert(dongCskh('ticket_note', row)).select('id').single()
   if (error || !note) return { ok: false, error: thongBaoLoiDb(error, 'themNhatKyKemTep.note') }
@@ -76,8 +79,19 @@ export async function themNhatKyKemTep(code: string, noiDung: string, khi: strin
   return { ok: true }
 }
 
+/** Nhật ký của ticket kèm tệp (một lượt gọi). Đọc tệp lỗi → vẫn trả ghi chú, `loiTep` = true. */
+export async function docNhatKy(code: string): Promise<{ ds: GhiChuTicket[]; loiTep: boolean }> {
+  const [ds, tep] = await Promise.all([listTicketNotes(code), listTepNhatKy(code).catch(() => null)])
+  return {
+    ds: ds.map((n) => ({
+      id: n.id, ticketCode: code, ai: n.tac_gia ?? 'CSKH', luc: n.created_at, noiDung: n.noi_dung, tep: tep?.filter((t) => t.note_id === n.id),
+    })),
+    loiTep: !tep,
+  }
+}
+
 /** File của mọi dòng nhật ký trong ticket, kèm signed URL xem trong 1 giờ. */
-export async function listTepNhatKy(code: string): Promise<TepNhatKy[]> {
+async function listTepNhatKy(code: string): Promise<TepNhatKy[]> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
   if (!maTicketHopLe(code)) return []
@@ -106,15 +120,20 @@ export async function xoaTepNhatKy(id: string, code: string): Promise<KQ> {
   return { ok: true }
 }
 
-/** Gọi TRƯỚC khi xoá một dòng nhật ký: dọn object trong kho (dòng DB tự xoá theo cascade). */
-export async function donTepCuaNote(noteId: string, code: string): Promise<KQ> {
+/** Xoá một dòng nhật ký + tệp của nó. Dòng DB trước (tệp cascade theo), kho sau: hỏng giữa chừng thì chỉ thừa tệp, không mất tệp còn dùng. */
+export async function xoaNhatKy(noteId: string, code: string): Promise<KQ> {
   await requireStaff()
   await doQuyen('cs.ticket.tao_sua')
   if (!laUuid(noteId)) return { ok: false, error: 'Mã ghi chú không hợp lệ.' }
   if (!maTicketHopLe(code)) return { ok: false, error: LOI_MA }
-  const { data, error } = await bangCskh('ticket_note_tep').select(cotCskh('ticket_note_tep', 'duong_dan')).eq('note_id', noteId).eq('ticket_code', code)
-  if (error) return { ok: false, error: thongBaoLoiDb(error, 'donTepCuaNote') }
-  const paths = ((data ?? []) as unknown as { duong_dan: string }[]).map((r) => r.duong_dan)
+  const { data: tep, error } = await bangCskh('ticket_note_tep').select(cotCskh('ticket_note_tep', 'duong_dan')).eq('note_id', noteId).eq('ticket_code', code)
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'xoaNhatKy.tep') }
+  const { data: da, error: e2 } = await bangCskh('ticket_note').delete().eq('id', noteId).eq('ticket_code', code).select('id')
+  if (e2) return { ok: false, error: thongBaoLoiDb(e2, 'xoaNhatKy') }
+  if (!da?.length) return { ok: false, error: 'Không thấy ghi chú này — có thể đã bị xoá.' }
+  const paths = ((tep ?? []) as unknown as { duong_dan: string }[]).map((r) => r.duong_dan)
   if (paths.length) await cskhDb().storage.from(KHO_TEP).remove(paths)
+  await ghiAudit('xoa_nhat_ky', `ticket:${code}`, { id: noteId, so_tep: paths.length })
+  revalidatePath(`/ticket/${code}`)
   return { ok: true }
 }

@@ -44,6 +44,7 @@ import { dieuKienMay, TRUONG_MAY } from '@/app/may/truong-may'
 import { dieuKienLoi, TRUONG_LOI } from '@/app/loi/truong-loi'
 import { dieuKienBaoTri, TRUONG_BAO_TRI } from '@/app/bao-tri/truong-bao-tri'
 import { dieuKienOrTicket, type NguCanhTT } from '@/app/ticket/_danh-sach/loc-db'
+import { TRUONG_F } from '@/app/ticket/_danh-sach/truong-f'
 import { docOptionTT, kemTrangThai } from '@/lib/tuy-bien/trang-thai-db'
 import { laNhomTT, sapTheoTrangThai, type OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { KHOA_COT, locCua } from '@/bang/tabView'
@@ -2951,18 +2952,9 @@ export async function updateTicketNote(id: string, code: string, patch: { noi_du
   }
   if (patch.khi && patch.khi.trim()) upd.created_at = new Date(patch.khi).toISOString()
   if (!Object.keys(upd).length) return { ok: true as const }
-  const { error } = await bangCskh('ticket_note').update(dongCskh('ticket_note', upd)).eq('id', id)
+  const { data, error } = await bangCskh('ticket_note').update(dongCskh('ticket_note', upd)).eq('id', id).eq('ticket_code', code).select('id')
   if (error) return { ok: false as const, error: error.message }
-  revalidatePath(`/ticket/${code}`)
-  return { ok: true as const }
-}
-
-/** Xoá 1 ghi chú. */
-export async function deleteTicketNote(id: string, code: string) {
-  await requireStaff()
-  await doQuyen('cs.ticket.tao_sua')
-  const { error } = await bangCskh('ticket_note').delete().eq('id', id)
-  if (error) return { ok: false as const, error: error.message }
+  if (!data?.length) return { ok: false as const, error: 'Không thấy ghi chú này — có thể đã bị xoá.' }
   revalidatePath(`/ticket/${code}`)
   return { ok: true as const }
 }
@@ -4578,17 +4570,15 @@ export async function ticketsCsv(
   return '﻿' + [head.join(','), ...lines].join('\n')  // BOM để Excel đọc đúng UTF-8
 }
 
-/** Xuất ticket theo CÁC CỘT được chọn (CHỈ ADMIN). Trả CSV (không BOM — client UTF-16LE). */
-export async function xuatTicket(
-  q: string, state: string | undefined, onlyKhan: boolean, mine: boolean, cot: string[], ngtu?: string, ngden?: string,
-  loai?: string, loi?: string
-): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
+/** Xuất ticket theo CÁC CỘT được chọn, ĐÚNG bộ lọc + tìm + sắp của danh sách /ticket (`query` = query string của trang). CSV không BOM. */
+export async function xuatTicket(query: string, cot: string[]): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
   await requireStaff()
   if (!(await coQuyen('cs.bao_cao.xuat', 'QUANLY'))) return { ok: false, error: KHONG_DU_QUYEN }
-  const mineId = mine ? (await currentStaff())?.id : undefined
-  // Cùng bộ lọc với danh sách đang xem (Loại ticket + Loại lỗi). Cột "Máy" theo dòng máy chưa vào file xuất.
-  const rows = await gomTatCa((trang, moiTrang) => searchTickets(q, state, onlyKhan, mineId, {
-    trang, moiTrang, ngtu, ngden, loaiTicket: loai || undefined, loiCode: loi || undefined, kemDongMay: false,
+  const p = new URLSearchParams(query)
+  const toiId = (await currentStaff())?.id
+  const theoNgay = p.get('cot') === 'tao' ? 'created_at' : undefined
+  const rows = await gomTatCa((trang, moiTrang) => searchTickets(p.get('q') ?? '', undefined, false, undefined, {
+    trang, moiTrang, locTruong: docTatCa(p, TRUONG_F), toiId, khanTruoc: !theoNgay, cot: theoNgay, chieu: p.get('chieu') ?? undefined, kemDongMay: false,
   }))
   const cols = XUAT_TICKET_COT.filter((c) => cot.includes(c.key))
   const gt = (t: Record<string, unknown>, key: string): string => {
@@ -4602,7 +4592,7 @@ export async function xuatTicket(
   }
   const lines = [cols.map((c) => oCsv(c.nhan)).join(',')]
   for (const t of rows) lines.push(cols.map((c) => oCsv(gt(t as unknown as Record<string, unknown>, c.key))).join(','))
-  await ghiAudit('export_ticket', 'tickets', { q, loai: loai || null, loi: loi || null, cot: cols.map((c) => c.key), so_dong: rows.length })
+  await ghiAudit('export_ticket', 'tickets', { query, cot: cols.map((c) => c.key), so_dong: rows.length })
   return { ok: true, csv: lines.join('\r\n') }
 }
 

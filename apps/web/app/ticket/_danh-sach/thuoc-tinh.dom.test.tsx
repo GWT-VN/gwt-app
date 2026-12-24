@@ -79,3 +79,25 @@ test('Tuỳ chỉnh thuộc tính: bấm mắt → gọi onAn của bảng', () 
   fireEvent.click(within(khung).getByRole('button', { name: 'Ẩn Khách' }))
   expect(onAn).toHaveBeenCalledWith(['loai', 'tinh', 'tao', 'khach'])
 })
+
+// 24/12: trang ticket có dòng CS theo dõi (lưu theo id trong danh sách); người đã rời danh sách vẫn hiện tên, không chọn lại được.
+test('CS theo dõi: đứng sau Kỹ thuật, chọn người → onLuu(id); người đã nghỉ vẫn hiện tên', async () => {
+  const onLuu = vi.fn(async () => {})
+  const ds = [
+    { id: 'a', ten: 'Mai', hoat_dong: true },
+    { id: 'b', ten: 'Lan', hoat_dong: true },
+    { id: 'c', ten: 'Cũ', hoat_dong: false },
+  ]
+  const { container } = render(
+    <DsRoot theme="light">
+      <ThuocTinh t={T as never} nhanVien={[]} loai={[]} luu={null} csTheoDoi={{ ten: 'Cũ', ds, onLuu }} />
+    </DsRoot>,
+  )
+  const dt = [...container.querySelectorAll('[data-slot="props"] dt')].map((r) => r.textContent)
+  expect(dt.slice(dt.indexOf('Kỹ thuật'), dt.indexOf('Kỹ thuật') + 2)).toEqual(['Kỹ thuật', 'CS theo dõi'])
+  const o = screen.getByRole('button', { name: /CS theo dõi TK-1/ })
+  expect(o.textContent).toContain('Cũ')
+  fireEvent.click(o)
+  fireEvent.click(await screen.findByRole('option', { name: /Lan/ }))
+  expect(onLuu).toHaveBeenCalledWith('b')
+})

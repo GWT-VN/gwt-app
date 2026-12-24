@@ -25,6 +25,8 @@ export type DuLieuTicket = {
   quyenTabChung?: boolean
   /** F: sửa tại ô / Xem nhanh / kéo thẻ (cs.ticket.tao_sua). Không có → ô chỉ đọc. */
   quyenSua?: boolean
+  /** Nút Xuất Excel (cs.bao_cao.xuat). */
+  quyenXuat?: boolean
   /** F: nhân viên chọn làm Phụ trách (gt = staff id). */
   nhanVien?: { gt: string; nhan: string; anMa?: boolean }[]
   /** F: máy đã lắp theo khách (customer_id) — pop chọn ô Máy. */

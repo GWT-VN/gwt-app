@@ -18,9 +18,11 @@ import { TooltipNhanh } from '@/components/ui/tooltip'
 import { useCotBang } from '@/components/ui/use-cot-bang'
 import { saoChep } from '@/lib/sao-chep'
 import { cn } from '@/lib/utils'
+import type { NguoiDs } from '@/lib/loi/nguoiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { mucLoai, tenKhach, type DuLieuTicket } from '../_danh-sach/chung'
 import { datNgayBao } from '../dau-ticket-actions'
+import { ganCsTheoDoi } from '../nguoi-actions'
 import { luuTicket } from '../_danh-sach/luu-ticket'
 import { luuMay } from '../_danh-sach/sua-ticket'
 import { COT_F } from '../_danh-sach/truong-f'
@@ -39,6 +41,7 @@ export function TrangTicket({
   loaiList,
   ngayBao,
   coNgayBao,
+  csTheoDoi,
   quyenSua,
   ttDs,
   dsLoi,
@@ -54,6 +57,8 @@ export function TrangTicket({
   /** tickets.ngay_bao; `coNgayBao` false = DB chưa có cột → dòng chỉ đọc (ngày tạo). */
   ngayBao: string | null
   coNgayBao: boolean
+  /** CS theo dõi đang gán + danh sách chọn; null = không đọc được → ẩn dòng. */
+  csTheoDoi: { ten: string | null; ds: NguoiDs[] } | null
   quyenSua: boolean
   ttDs?: OptionTT[]
   dsLoi: DuLieuTicket['dsLoi']
@@ -86,6 +91,18 @@ export function TrangTicket({
             }
           : null,
     },
+    csTheoDoi: csTheoDoi
+      ? {
+          ...csTheoDoi,
+          onLuu: quyenSua
+            ? async (id) => {
+                const r = await ganCsTheoDoi(ma, id)
+                if (!r.ok) throw new Error(r.error)
+                router.refresh()
+              }
+            : null,
+        }
+      : undefined,
     luu: quyenSua
       ? async (patch) => {
           await luuTicket(ma, patch)
