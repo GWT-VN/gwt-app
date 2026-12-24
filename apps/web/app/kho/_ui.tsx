@@ -155,14 +155,14 @@ export const sl = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractio
  */
 export const ngayVN = (x: string | null | undefined): string => hienNgay(x, 'gio')
 
-/** Khi chưa đặt KHO_DB_URL / DB lỗi: báo rõ thay vì trang trắng. Không `loi` = trang gọi khi `daCauHinhKho()` sai. */
+/** Khi chưa đặt MD_SUPABASE_URL / DB lỗi: báo rõ thay vì trang trắng. Không `loi` = trang gọi khi `daCauHinhKho()` sai. */
 export function LoiKho({ loi }: { loi?: string }) {
   if (loi) console.error('[kho] Chưa đọc được sổ kho', loi)
-  if (!loi || loi.includes('KHO_DB_URL')) return (
+  if (!loi || loi.includes('MD_SUPABASE_URL')) return (
     <Alert color="warning">
       <AlertTitle>Kho chưa được cấu hình kết nối</AlertTitle>
       <AlertDescription>
-        Máy chủ app thiếu biến môi trường <code>KHO_DB_URL</code> nên chưa đọc / ghi được sổ kho. Báo quản trị đặt biến này rồi
+        Máy chủ app thiếu biến môi trường <code>MD_SUPABASE_URL</code> nên chưa đọc / ghi được sổ kho. Báo quản trị đặt biến này rồi
         khởi động lại app. Trong lúc chờ, xem trên <a className="underline" href={LINK_SHEET_KHO} target="_blank" rel="noreferrer">Google Sheet</a>.
       </AlertDescription>
     </Alert>
@@ -179,13 +179,13 @@ export function LoiKho({ loi }: { loi?: string }) {
 
 
 /**
- * Màn DANH SÁCH kho không đọc được sổ (thiếu KHO_DB_URL / DB lỗi) → câu rỗng `kieu: 'loi'` của `BangDungSan`: thanh công cụ
+ * Màn DANH SÁCH kho không đọc được sổ (thiếu MD_SUPABASE_URL / DB lỗi) → câu rỗng `kieu: 'loi'` của `BangDungSan`: thanh công cụ
  * vẫn đứng (như Khách hàng rỗng), nút "Mở Google Sheet" trên thanh là đường xem tạm. Cùng nội dung `LoiKho`.
  */
 export function rongLoiKho(loi?: string) {
   if (loi) console.error('[kho] Chưa đọc được sổ kho', loi)
-  return !loi || loi.includes('KHO_DB_URL')
-    ? { kieu: 'loi' as const, tieuDe: 'Kho chưa được cấu hình kết nối', moTa: 'Máy chủ app thiếu biến môi trường KHO_DB_URL nên chưa đọc được sổ kho — báo quản trị đặt biến rồi khởi động lại app. Trong lúc chờ, bấm “Mở Google Sheet”.' }
+  return !loi || loi.includes('MD_SUPABASE_URL')
+    ? { kieu: 'loi' as const, tieuDe: 'Kho chưa được cấu hình kết nối', moTa: 'Máy chủ app thiếu biến môi trường MD_SUPABASE_URL nên chưa đọc được sổ kho — báo quản trị đặt biến rồi khởi động lại app. Trong lúc chờ, bấm “Mở Google Sheet”.' }
     : { kieu: 'loi' as const, tieuDe: 'Chưa đọc được sổ kho', moTa: 'Thử tải lại trang sau ít phút. Trong lúc chờ, bấm “Mở Google Sheet”.' }
 }
 

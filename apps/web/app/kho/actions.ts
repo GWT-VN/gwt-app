@@ -19,7 +19,7 @@ const KHONG_DU_QUYEN = 'Bạn không có quyền sửa sổ kho.'
 async function chanSua(): Promise<{ email: string } | { loi: string }> {
   const user = await requireNhanSu()
   if (!(await coQuyen('kho.so.sua', 'ADMIN'))) return { loi: KHONG_DU_QUYEN }
-  if (!daCauHinhKho()) return { loi: 'Chưa cấu hình KHO_DB_URL — chưa ghi được sổ kho.' }
+  if (!daCauHinhKho()) return { loi: 'Chưa cấu hình MD_SUPABASE_URL — chưa ghi được sổ kho.' }
   const email = (user.email ?? '').trim().toLowerCase()
   return email ? { email } : { loi: 'Không xác định được email người sửa.' }
 }

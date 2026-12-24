@@ -3,12 +3,11 @@
  * `wh_*` (GWT-Masterdata migration 20261104140000_wh_sua_hai_chieu) — hàm tự ghi lịch sử (wh_nhat_ky_sua) với nguồn 'app'
  * + email người sửa, Sheet tự dựng lại từ DB trong ~5 phút.
  *
- * Role `kho_app_doc` có `default_transaction_read_only = on` → MỖI lệnh ghi chạy trong giao dịch mở rõ `BEGIN READ WRITE` …
- * `COMMIT` (lỗi → `ROLLBACK`) trên MỘT kết nối lấy từ pool. Quyền ('kho.so.sua') KHÔNG kiểm ở đây — Server Action kiểm trước.
+ * Mỗi lần gọi hàm là MỘT giao dịch: hàm lỗi → DB tự huỷ hết. Quyền ('kho.so.sua') KHÔNG kiểm ở đây — Server Action kiểm trước.
  *
- * `taoKhoGhi(layKetNoi, {nguoi})` thuần (test bằng kết nối giả); `khoGhi(nguoi)` dùng pool chung của lớp đọc (doc.ts).
+ * `taoKhoGhi(rpc, {nguoi})` thuần (test bằng lời gọi giả); `khoGhi(nguoi)` dùng chung `rpcKho` với lớp đọc (doc.ts).
  */
-import { layPoolKho, type TruyVan } from './doc'
+import { rpcKho, type GoiHam } from './doc'
 import { chuanHoaKiemKe, chuanHoaSua, kiemId, type MucKiemKe } from './sua'
 
 /** Hàm GHI app được gọi. Gọi hàm ngoài danh sách = lỗi ngay ở đây, không tới DB. */
@@ -18,49 +17,33 @@ type HamGhi = typeof HAM_GHI extends Set<infer T> ? T : never
 /** Mọi lần ghi từ app đều mang nguồn này (DB kiểm: sheet | app | portal | bot). */
 export const NGUON_APP = 'app'
 
-/** Một kết nối riêng cho một giao dịch: `q` chạy lệnh tuần tự, `tra` trả kết nối về pool (có lỗi → huỷ kết nối). */
-export type KetNoi = { q: TruyVan; tra: (loi?: Error) => void }
-export type LayKetNoi = () => Promise<KetNoi>
-
 export type KetQuaKiemKe = { internal_code: string; ton_truoc: number; so_dem: number; chenh: number; id: number | null }
-
-const an = (x: unknown) => String((x as Error)?.message ?? x).replace(/postgres(ql)?:\/\/\S+/gi, 'postgres://***').slice(0, 160)
 
 /**
  * Lỗi DB → câu cho người dùng. `raise exception` của hàm (mã P0001) là lỗi NGHIỆP VỤ viết sẵn tiếng Việt → hiện nguyên văn.
- * Còn lại (mạng, quyền…) → câu chung, che chuỗi kết nối.
+ * Còn lại (mạng, quyền…) → câu chung.
  */
 export function doiLoiGhi(e: unknown): Error {
   const ma = (e as { code?: string })?.code
   if (ma === 'P0001') return new Error(String((e as Error).message))
-  if (ma === '42883') return new Error('DB kho chưa có hàm ghi (chưa áp migration Đợt 3 — wh_sua_hai_chieu)')
-  if (ma === '42501') return new Error('Kết nối kho chưa được cấp quyền ghi (EXECUTE hàm wh_* cho kho_app_doc)')
-  if (String((e as Error)?.message ?? '').includes('KHO_DB_URL'))
-    return new Error('Kho chưa được cấu hình kết nối (máy chủ thiếu KHO_DB_URL) — chưa ghi gì. Báo quản trị đặt biến môi trường.')
-  console.error('[kho] Ghi sổ kho thất bại', ma, an(e))
+  if (ma === 'PGRST202') return new Error('DB kho chưa có hàm ghi (chưa áp migration Đợt 3 — wh_sua_hai_chieu)')
+  if (ma === '42501') return new Error('Kết nối kho chưa được cấp quyền ghi (EXECUTE hàm wh_*)')
+  const loi = String((e as Error)?.message ?? e)
+  if (loi.includes('MD_SUPABASE_URL'))
+    return new Error('Kho chưa được cấu hình kết nối (máy chủ thiếu MD_SUPABASE_URL) — chưa ghi gì. Báo quản trị đặt biến môi trường.')
+  console.error('[kho] Ghi sổ kho thất bại', ma, loi.slice(0, 160))
   return new Error('Chưa ghi được sổ kho. Kiểm tra Lịch sử sửa trước khi thử lại.')
 }
 
-export function taoKhoGhi(layKetNoi: LayKetNoi, { nguoi }: { nguoi: string }) {
+export function taoKhoGhi(rpc: GoiHam, { nguoi }: { nguoi: string }) {
   const ai = (nguoi ?? '').trim()
 
   async function chay<T>(fn: HamGhi, p: Record<string, unknown>): Promise<T> {
     if (!HAM_GHI.has(fn)) throw new Error(`Hàm không được phép: ${fn}`)
     if (!ai) throw new Error('Thiếu người sửa (chưa đăng nhập?)')
-    let kn: KetNoi
-    try { kn = await layKetNoi() } catch (e) { throw doiLoiGhi(e) }
-    let hong: Error | undefined
     try {
-      await kn.q('begin read write', [])
-      const rows = await kn.q(`select public.${fn}($1::jsonb) r`, [JSON.stringify({ ...p, nguon: NGUON_APP, nguoi: ai })])
-      await kn.q('commit', [])
-      return rows[0]?.r as T
-    } catch (e) {
-      try { await kn.q('rollback', []) } catch (e2) { hong = e2 as Error } // rollback cũng hỏng → kết nối hỏng, bỏ khỏi pool
-      throw doiLoiGhi(e)
-    } finally {
-      kn.tra(hong)
-    }
+      return (await rpc(fn, { ...p, nguon: NGUON_APP, nguoi: ai })) as T
+    } catch (e) { throw doiLoiGhi(e) }
   }
 
   return {
@@ -99,10 +82,5 @@ export function taoKhoGhi(layKetNoi: LayKetNoi, { nguoi }: { nguoi: string }) {
 }
 export type KhoGhi = ReturnType<typeof taoKhoGhi>
 
-// ---------------------------------------------------------------- nối DB thật (chỉ server) — dùng CHUNG pool với lớp đọc
-export function khoGhi(nguoi: string): KhoGhi {
-  return taoKhoGhi(async () => {
-    const c = await (await layPoolKho()).connect()
-    return { q: async (sql, ts) => (await c.query(sql, ts)).rows as { r: unknown }[], tra: (loi) => c.release(loi) }
-  }, { nguoi })
-}
+/** Nối DB thật (chỉ server) — cùng đường gọi với lớp đọc. */
+export const khoGhi = (nguoi: string): KhoGhi => taoKhoGhi(rpcKho, { nguoi })

@@ -1,16 +1,17 @@
 /**
  * Đọc SỔ KHO (sổ số lượng kho v2 `wh_master`, DB GWT-Masterdata) cho khu Kho (/kho). Bot Bắp đọc kênh Discord kho Nguyễn
  * Xiển và ghi sổ này mỗi 5 phút; Google Sheet theo dõi + Portal "Duyệt kho" cùng đọc một sổ.
- * Lớp ĐỌC: role `kho_app_doc` (GWT-Masterdata supabase/migrations/*_wh_kho_app_doc.sql), giao dịch mặc định read-only.
- * Lớp GHI (sửa / huỷ / duyệt / kiểm kê, Đợt 3 — 04/11/2026) ở `ghi.ts`, dùng CHUNG pool ở đây và phải mở `BEGIN READ WRITE`.
+ * Gọi hàm `public.wh_*` bằng khoá Masterdata dùng chung với CSKH (`mdClient`) — CEO chốt 24/12/2026, thay kết nối Postgres
+ * riêng (KHO_DB_URL): Cloudflare Workers không giữ được pool TCP giữa các lượt gọi. Lớp GHI ở `ghi.ts`, cùng đường `rpcKho`.
  *
- * `taoKho(q)` thuần (test bằng bộ truy vấn giả); `kho()` nối DB thật bằng KHO_DB_URL (chỉ server).
+ * `taoKho(rpc)` thuần (test bằng lời gọi giả); `kho()` nối DB thật (chỉ server).
  */
-import type { Pool } from 'pg'
+import { mdClient } from '@/lib/nen-tang/db'
 
-export type TruyVan = (sql: string, ts: unknown[]) => Promise<{ r: unknown }[]>
+/** Gọi một hàm DB `fn(p jsonb)`; `p` undefined = hàm không tham số. Lỗi ném ra giữ `code` của DB. */
+export type GoiHam = (fn: string, p?: Record<string, unknown>) => Promise<unknown>
 
-/** Hàm ĐỌC đã cấp cho kho_app_doc. Gọi hàm ngoài danh sách = lỗi ngay ở đây, không tới DB. */
+/** Hàm ĐỌC app được gọi. Gọi hàm ngoài danh sách = lỗi ngay ở đây, không tới DB. */
 export const HAM_DOC = new Set(['wh_app_ton', 'wh_app_nhat_ky', 'wh_app_cho_duyet', 'wh_app_bao_cao', 'wh_app_the_kho',
   'wh_app_lich_su_sua', 'wh_app_danh_muc'] as const)
 type HamDoc = typeof HAM_DOC extends Set<infer T> ? T : never
@@ -53,17 +54,14 @@ const boTrong = (o: Record<string, unknown>) => Object.fromEntries(Object.entrie
 const so = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
 const soBat = (x: unknown) => so(x) ?? 0
 
-export function taoKho(q: TruyVan) {
+export function taoKho(rpc: GoiHam) {
   /** arg === undefined → hàm không tham số (wh_app_danh_muc). */
   async function goi<T>(fn: HamDoc, arg?: Record<string, unknown>): Promise<T> {
     if (!HAM_DOC.has(fn)) throw new Error(`Hàm không được phép: ${fn}`)
     try {
-      const rows = arg === undefined ? await q(`select public.${fn}() r`, []) : await q(`select public.${fn}($1::jsonb) r`, [JSON.stringify(arg)])
-      return rows[0]?.r as T
+      return (await rpc(fn, arg)) as T
     } catch (e) {
-      // Không lộ chuỗi kết nối / mật khẩu ra giao diện hay log phía client.
-      const ma = String((e as Error)?.message ?? e).replace(/postgres(ql)?:\/\/\S+/gi, 'postgres://***').slice(0, 160)
-      throw new Error(`Chưa đọc được dữ liệu kho (${ma})`)
+      throw new Error(`Chưa đọc được dữ liệu kho (${String((e as Error)?.message ?? e).slice(0, 160)})`)
     }
   }
 
@@ -126,30 +124,14 @@ export function taoKho(q: TruyVan) {
 export type KhoDoc = ReturnType<typeof taoKho>
 
 // ---------------------------------------------------------------- nối DB thật (chỉ server)
-let pool: Pool | null = null
+/** Có khoá Masterdata chưa — trang hiện lời nhắc thay vì lỗi trắng khi thiếu. */
+export const daCauHinhKho = () => !!(process.env.MD_SUPABASE_URL && process.env.MD_SUPABASE_SERVICE_ROLE_KEY)
 
-/** Có cấu hình KHO_DB_URL chưa — trang hiện lời nhắc thay vì lỗi trắng khi thiếu. */
-export const daCauHinhKho = () => !!process.env.KHO_DB_URL?.trim()
-
-/** Pool DUY NHẤT tới DB kho (role kho_app_doc) — lớp đọc ở đây và lớp ghi ở ghi.ts dùng chung, không mở thêm kết nối. */
-export async function layPoolKho(): Promise<Pool> {
-  if (!pool) {
-    const url = process.env.KHO_DB_URL?.trim()
-    if (!url) throw new Error('Thiếu KHO_DB_URL')
-    const { Pool: P } = await import('pg')
-    // Supabase pooler (cổng 6543, chế độ transaction) hợp serverless; mỗi instance giữ tối đa 2 kết nối.
-    // KHO_DB_CA (PEM chứng chỉ gốc Supabase, tải ở Database Settings › SSL) có thì XÁC MINH máy chủ; chưa có thì vẫn
-    // mã hoá đường truyền nhưng không xác minh — đặt KHO_DB_CA trên Vercel để chặn giả mạo máy chủ.
-    const ca = process.env.KHO_DB_CA?.replace(/\\n/g, '\n').trim()
-    // `sslmode=disable` trong URL = Postgres local không có SSL (DB Masterdata local cổng 54342, docs/kho/README.md › Chạy local).
-    const khongSsl = /[?&]sslmode=disable(&|$)/.test(url)
-    pool = new P({ connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''), max: 2, idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 8_000, statement_timeout: 15_000,
-      ssl: khongSsl ? false : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false } })
-  }
-  return pool
+/** Đường gọi DUY NHẤT tới sổ kho — lớp đọc và lớp ghi dùng chung. Quyền người dùng do trang / Server Action kiểm trước. */
+export const rpcKho: GoiHam = async (fn, p) => {
+  const { data, error } = await mdClient().rpc(fn, p && { p })
+  if (error) throw Object.assign(new Error(error.message), { code: error.code })
+  return data
 }
 
-export function kho(): KhoDoc {
-  return taoKho(async (sql, ts) => (await (await layPoolKho()).query(sql, ts)).rows as { r: unknown }[])
-}
+export const kho = (): KhoDoc => taoKho(rpcKho)

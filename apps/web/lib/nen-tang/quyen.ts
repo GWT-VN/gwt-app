@@ -130,7 +130,7 @@ const BANG_QUYEN = {
   // chỉ cần tick ô trên màn ma trận.
   'sales.ctkm.duyet': { nhom: 'sales', nhan: 'Duyệt & ban hành chương trình khuyến mãi', mucMacDinh: 'CEO' },
 
-  // Khu Kho (03/11/2026): CHỈ XEM tồn / máy / phiếu kho do bot Bắp ghi (DB Masterdata, role chỉ đọc kho_app_doc).
+  // Khu Kho (03/11/2026): CHỈ XEM tồn / máy / phiếu kho do bot Bắp ghi (DB Masterdata).
   // Ghi kho vẫn qua bot Discord. Mức TCS = khớp luật cũ 'QUANLY' (admin + cs_manager) ở trang /kho.
   // 04/11/2026: mở khu Kho cho MỌI vai trò (kể cả kỹ thuật — ngoại lệ có chủ đích so với luật CEO 20/08). Prod đã cấp đủ 14 vai trò.
   'kho.ton.xem': { nhom: 'kho', nhan: 'Xem tồn kho, máy, phiếu kho (khu Kho)', mucMacDinh: 'NS', chiXem: true },
