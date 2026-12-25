@@ -20,6 +20,7 @@ import { Message, MessageContent } from '@/components/ui/message'
 import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import type { HopBap, TinBap } from '@/lib/bap/hoi-thoai'
@@ -51,7 +52,7 @@ function Tin({ t }: { t: TinBap }) {
       <MessageContent>
         {t.chu && (
           <Bubble variant="ghost">
-            <BubbleContent className="w-full border-0 [&>div>:first-child]:mt-0 [&>div>:last-child]:mb-0"><Md md={t.chu} nho /></BubbleContent>
+            <BubbleContent className="w-full border-0 [&>div>:first-child]:mt-0 [&>div>:last-child]:mb-0"><Md md={t.chu} nho noiBo /></BubbleContent>
           </Bubble>
         )}
         {dangCho(t) && (
@@ -77,10 +78,11 @@ const GOI_Y_MAY = [
 ]
 
 /**
- * `phai` có → dạng CẢ TRANG (trang chủ Wiki, CEO 22/12 "home là phần agent hỏi đáp luôn"): thanh trên luôn hiện với `phai` ở bên
+ * `phai` có → dạng CẢ TRANG (trang chủ app và Wiki, CEO 22/12 "home là phần agent hỏi đáp luôn"): thanh trên luôn hiện với `phai` ở bên
  * phải, mở ra là cuộc mới với ô hỏi giữa trang, hội thoại nằm trong cột 768. Không có → thẻ nổi, mở lại cuộc gần nhất.
+ * `nha` = trang chủ app: lời chào thay tiêu đề, câu gợi ý ngắn, `duoi` (việc cần chú ý) luôn hiện khi chưa vào cuộc nào, kể cả lúc Bắp lỗi.
  */
-export function ChatBap({ phai }: { phai?: ReactNode }) {
+export function ChatBap({ phai, nha }: { phai?: ReactNode; nha?: { chao: string; goiY: string[]; dau?: ReactNode; duoi: ReactNode } }) {
   const rong = phai !== undefined
   const dau = rong ? '/bap?id=' : '/bap'
   const [hop, setHop] = useState<HopBap | null>(null)
@@ -100,7 +102,12 @@ export function ChatBap({ phai }: { phai?: ReactNode }) {
     }
   }, [])
   const mo = (id: string | null) => void nap(goi(`/bap?id=${id ?? ''}`)).catch(() => {})
-  const gui = (chu: string) => nap(goi('/bap', { id: hop?.id ?? null, chu, trang: location.pathname }))
+  // Máy chủ nhận câu hỏi mất một nhịp: khoá ngay lúc bấm, không thì bấm hai lần thành hai cuộc, hai lượt trả lời.
+  const [dangGui, setDangGui] = useState(false)
+  const gui = (chu: string) => {
+    setDangGui(true)
+    return nap(goi('/bap', { id: hop?.id ?? null, chu, trang: location.pathname })).finally(() => setDangGui(false))
+  }
 
   useEffect(() => {
     void nap(goi(dau)).catch(() => {})
@@ -121,14 +128,38 @@ export function ChatBap({ phai }: { phai?: ReactNode }) {
       {hop.chuaBat && <Alert color="warning"><AlertDescription>Bắp chưa trả lời được vì máy chủ thiếu khoá Claude API. Báo quản trị.</AlertDescription></Alert>}
       <Composer
         key={hop.id ?? 'moi'} enterGui autoFocus tep={false} aria-label="Câu hỏi cho Bắp" placeholder={hop.chuaBat ? 'Bắp chưa bật' : 'Hỏi Bắp'}
-        disabled={hop.chuaBat} dangGui={cho} loi={loi || undefined} onGui={gui}
+        disabled={hop.chuaBat} dangGui={cho || dangGui} loi={loi || undefined} onGui={gui}
       />
     </div>
   )
   const hoi = (g: string) => void gui(g).catch(() => {})
 
   let than: ReactNode
-  if (!hop)
+  if (nha && !hop?.tin.length)
+    than = (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-16">
+        <div className="m-auto flex w-full max-w-3xl flex-col gap-8">
+          {nha.dau}
+          <h1 className="m-0 text-center text-balance [font:var(--text-heading-lg)]">{nha.chao}</h1>
+          {hop?.duocDung || (!hop && !loi) ? (
+            <div className="flex flex-col gap-3">
+              {oHoi || <Skeleton className="h-21 rounded-2xl" />}
+              <div className="flex flex-wrap justify-center gap-2">
+                {nha.goiY.map((g) => <Button key={g} variant="outline" size="sm" disabled={!hop || hop.chuaBat || cho || dangGui} onClick={() => hoi(g)}>{g}</Button>)}
+              </div>
+            </div>
+          ) : hop ? (
+            <EmptyState size="sm" tieuDe="Tài khoản chưa dùng được Bắp" moTa="Email này chưa có trong danh sách nhân viên Masterdata. Báo quản trị thêm giúp." />
+          ) : (
+            <EmptyState kieu="loi" size="sm" tieuDe="Chưa mở được Bắp" moTa={loi}>
+              <Button size="sm" onClick={() => void nap(goi(dau)).catch(() => {})}>Thử lại</Button>
+            </EmptyState>
+          )}
+          {nha.duoi}
+        </div>
+      </div>
+    )
+  else if (!hop)
     than = loi ? (
       <EmptyState kieu="loi" size="sm" tieuDe="Chưa mở được Bắp" moTa={loi}>
         <Button size="sm" onClick={() => void nap(goi(dau)).catch(() => {})}>Thử lại</Button>
@@ -150,7 +181,7 @@ export function ChatBap({ phai }: { phai?: ReactNode }) {
           <ItemGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {GOI_Y_MAY.map((g) => (
               <Item key={g.ma} asChild variant="outline" size="sm" className="p-2 pr-4 disabled:pointer-events-none disabled:text-muted-foreground">
-                <button type="button" disabled={hop.chuaBat} onClick={() => hoi(g.hoi)}>
+                <button type="button" disabled={hop.chuaBat || dangGui} onClick={() => hoi(g.hoi)}>
                   <ItemMedia variant="image" className="size-16"><Image src={`/wiki/may/${g.ma}.webp`} alt="" width={64} height={64} unoptimized /></ItemMedia>
                   <ItemContent><ItemTitle>{g.hoi}</ItemTitle></ItemContent>
                 </button>
@@ -163,7 +194,7 @@ export function ChatBap({ phai }: { phai?: ReactNode }) {
       <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-y-auto p-4">
         <p className="text-muted-foreground">Hỏi Bắp về máy, giá, khuyến mại, tồn Shopee và nội dung wiki.</p>
         {!hop.chuaBat && GOI_Y.map((g) => (
-          <Bubble key={g} variant="outline"><BubbleContent asChild><button type="button" onClick={() => hoi(g)}>{g}</button></BubbleContent></Bubble>
+          <Bubble key={g} variant="outline"><BubbleContent asChild><button type="button" disabled={dangGui} onClick={() => hoi(g)}>{g}</button></BubbleContent></Bubble>
         ))}
       </div>
     )

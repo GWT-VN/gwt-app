@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { MaQuyen } from '@/lib/nen-tang/quyen'
-import { danhDauDangO, khuCuaDuong, lapKhu, mucCuaDuong, type DauVaoKhung, type MucBanDo } from './ban-do-menu'
+import { danhDauDangO, khuCuaDuong, lapKhu, menuTrangChu, mucCuaDuong, type DauVaoKhung, type MucBanDo } from './ban-do-menu'
 
 const dv = (q: MaQuyen[] = [], ghiDe: Partial<DauVaoKhung> = {}): DauVaoKhung => ({
   co: (ma) => q.includes(ma),
@@ -14,8 +14,8 @@ const ids = (v: DauVaoKhung) => lapKhu(v).map((k) => k.id)
 const hrefs = (ds: MucBanDo[]): string[] => ds.flatMap((x) => (x.con ? hrefs(x.con) : [x.href!]))
 
 test('khu theo quyền: không vào CS/Sales/Kho thì không có khu đó; Quản trị chỉ khi có ít nhất một trang quản trị', () => {
-  expect(ids(dv([], { vaoCS: false, vaoSales: false }))).toEqual(['viec', 'wiki', 'nhan-su', 'ke-toan'])
-  expect(ids(dv(['kho.ton.xem', 'he_thong.nhat_ky']))).toEqual(['viec', 'cskh', 'sales', 'kho', 'wiki', 'nhan-su', 'ke-toan', 'quan-tri'])
+  expect(ids(dv([], { vaoCS: false, vaoSales: false }))).toEqual(['trang-chu', 'viec', 'wiki', 'nhan-su', 'ke-toan'])
+  expect(ids(dv(['kho.ton.xem', 'he_thong.nhat_ky']))).toEqual(['trang-chu', 'viec', 'cskh', 'sales', 'kho', 'wiki', 'nhan-su', 'ke-toan', 'quan-tri'])
   const qt = lapKhu(dv(['he_thong.nhat_ky'])).find((k) => k.id === 'quan-tri')!
   expect(qt.day).toBe(true)
   expect(hrefs(qt.menu)).toEqual(['/audit'])
@@ -31,7 +31,7 @@ test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì b
   const qt = lapKhu(dv([], { suaDs: true })).find((k) => k.id === 'quan-tri')!
   expect(hrefs(qt.menu)).toEqual(['/danh-sach-nguoi'])
   expect(hrefs(cs(dv([], { chiKyThuat: true })))).toEqual(['/ky-thuat/cua-toi'])
-  const viec = (v: DauVaoKhung) => hrefs(lapKhu(v)[0].menu)
+  const viec = (v: DauVaoKhung) => hrefs(lapKhu(v).find((k) => k.id === 'viec')!.menu)
   expect(viec(dv())).toEqual(['/work', '/work/team', '/bao-tri', '/loi', '/bh-cho-kich-hoat'])
   // Ngoài CS (Sales, Marketing…) không thấy bảng bảo trì / lõi / BH.
   expect(viec(dv([], { vaoCS: false }))).toEqual(['/work', '/work/team'])
@@ -64,14 +64,23 @@ test('mục đang ở: trùng hẳn > tiền tố dài nhất > bảng CHA; "/wo
   expect(d.filter((x) => (x as { dangO?: boolean }).dangO)).toEqual([])
 })
 
-test('khu của đường dẫn: "/sales/khach/1" là Sales (không lẫn khách CSKH); "/" và trang lạ về CSKH, không vào CS thì Việc', () => {
+test('khu của đường dẫn: "/sales/khach/1" là Sales (không lẫn khách CSKH); "/" là Trang chủ; trang lạ về CSKH, không vào CS thì Việc', () => {
   const k = lapKhu(dv(['kho.ton.xem', 'he_thong.nhan_su.xem']))
   expect(khuCuaDuong('/sales/khach/1', k)).toBe('sales')
   expect(khuCuaDuong('/khach', k)).toBe('cskh')
-  expect(khuCuaDuong('/', k)).toBe('cskh')
+  expect(khuCuaDuong('/', k)).toBe('trang-chu')
   expect(khuCuaDuong('/work/team', k)).toBe('viec')
   expect(khuCuaDuong('/wiki/san-pham/may-loc', k)).toBe('wiki')
   expect(khuCuaDuong('/nhan-vien', k)).toBe('quan-tri')
   expect(khuCuaDuong('/tim', k)).toBe('cskh')
   expect(khuCuaDuong('/tim', lapKhu(dv([], { vaoCS: false })))).toBe('viec')
+})
+
+test('Trang chủ (CEO 25/12 "home Agent first"): panel gom mọi khu vào được; kỹ thuật thuần không có (vào "/" là lịch của họ)', () => {
+  const k = lapKhu(dv(['kho.ton.xem']))
+  const menu = menuTrangChu(k)
+  expect(menu.map((x) => x.id)).toEqual(['/', 'viec', 'cskh', 'sales', 'kho', 'wiki'])
+  expect(menu.find((x) => x.id === 'cskh')!.con!.map((x) => x.href)).toContain('/serial')
+  expect(menu.flatMap((x) => x.con ?? []).some((x) => x.con)).toBe(false)
+  expect(ids(dv([], { chiKyThuat: true }))[0]).toBe('viec')
 })

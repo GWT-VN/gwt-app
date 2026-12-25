@@ -9,6 +9,7 @@ import {
 import type { IdKhu } from '@/lib/khung/ban-do-menu'
 
 export const ICON_KHU: Record<IdKhu, Icon> = {
+  'trang-chu': House,
   viec: ListChecks,
   cskh: Headset,
   sales: ShoppingCart,
@@ -27,7 +28,7 @@ export const ICON_KHU: Record<IdKhu, Icon> = {
  * ClockCounterClockwise); khác khái niệm không dùng chung icon, kể cả icon khu (Receipt = Kế toán, Package = Kho, Users = Nhân sự).
  */
 export const ICON_MUC: Record<string, Icon> = {
-  '/work': CheckSquare, '/work/team': Kanban, '/work/tu-sinh': Repeat, lich: CalendarCheck,
+  '/': House, '/work': CheckSquare, '/work/team': Kanban, '/work/tu-sinh': Repeat, lich: CalendarCheck,
   '/ky-thuat/cua-toi': CalendarCheck,
   '/tong-quan': ChartPieSlice, '/ticket': Lifebuoy, '/khach-hang': User, 'danh-muc': FolderSimple,
   '/bao-cao-loi': ChartBar, '/danh-muc-loi': BugBeetle, '/danh-sach-nguoi': AddressBook,

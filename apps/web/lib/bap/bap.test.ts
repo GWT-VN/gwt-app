@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { docHop, docTep, guiCau, KET_MS, LoiBap } from './hoi-thoai'
-import { cauLoi, traLoi } from './tra-loi'
+import { cauLoi, sachLink, traLoi } from './tra-loi'
 import { docMotBai, timBai, type Bai } from './tri-thuc'
 
 /** DB giả tối thiểu: bảng = mảng dòng, đủ các phép lib/bap gọi. */
@@ -145,4 +145,11 @@ describe('tri thức', () => {
     expect(docMotBai(ds, '/wiki/a')).toContain('6 tháng')
     expect(docMotBai(ds, 'wiki/khong-co')).toContain('Không thấy bài')
   })
+})
+
+it('câu trả lời lưu xuống không còn ảnh, link ngoài (ERP đọc chung hội thoại và bấm được link)', () => {
+  expect(sachLink('Xem [TK-1](/ticket/TK-1?a=1&b=2) nhé')).toBe('Xem [TK-1](/ticket/TK-1?a=1&b=2) nhé')
+  const xau = ['![x](https://xau.example/?d=1)', '[a](https://xau.example)', '[a](//xau.example)', '[a](/\\xau.example)', '[a](/&#47;xau.example)', '[a](&#104;ttps://xau.example)',
+    '<https://xau.example>', 'https://xau.example/a?b', 'www.xau.example/a', '[a][1]\n\n[1]: https://xau.example', '[a](https://xau.example/dang-viet-do']
+  for (const x of xau) expect(sachLink(x), x).not.toMatch(/xau\.example/)
 })

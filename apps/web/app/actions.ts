@@ -1136,6 +1136,7 @@ export type { DoNuoc } from '@/lib/nuoc'
 
 export type MaintenanceDue = {
   visit_id: string
+  plan_id?: string | null
   lan_thu: number | null
   tong_lan: number | null
   due_date: string | null
@@ -2350,20 +2351,23 @@ export type LuotChuaXep = { visit_id: string; ngay: string; lan_thu: number | nu
 export async function baoTriChuaXep(tu: string, den: string): Promise<LuotChuaXep[]> {
   await requireStaff()
   await doQuyen('cs.ky_thuat.xep_lich')
-  const { data: v } = await bangCskh('maintenance_visit')
+  const { data: v, error } = await bangCskh('maintenance_visit')
     .select('id, plan_id, lan_thu, due_date').is('completed_at', null)
     .gte('due_date', tu).lte('due_date', den).order('due_date')
+  if (error) throw new Error(error.message) // đọc hỏng mà trả rỗng = báo nhầm "không còn lượt nào chưa xếp"
   const vs = (v ?? []) as { id: string; plan_id: string | null; lan_thu: number | null; due_date: string }[]
   if (!vs.length) return []
   const planIds = [...new Set(vs.map((x) => x.plan_id).filter(Boolean))] as string[]
-  const [{ data: p }, daXep] = await Promise.all([
-    planIds.length ? bangCskh('maintenance_plan').select('id, customer_id, bo_may').in('id', planIds) : Promise.resolve({ data: [] }),
+  const [{ data: p, error: loiGoi }, daXep] = await Promise.all([
+    planIds.length ? bangCskh('maintenance_plan').select('id, customer_id, bo_may').in('id', planIds) : Promise.resolve({ data: [], error: null }),
     luotTrongChuyen(vs.map((x) => x.id)),
   ])
+  if (loiGoi) throw new Error(loiGoi.message)
   const goi = new Map(((p ?? []) as { id: string; customer_id: string | null; bo_may: string | null }[]).map((x) => [x.id, x]))
   const con = vs.filter((x) => !daXep.has(x.id) && x.plan_id && goi.get(x.plan_id)?.customer_id)
   const cusIds = [...new Set(con.map((x) => goi.get(x.plan_id!)!.customer_id!))]
-  const { data: kh } = cusIds.length ? await bangCskh('cs_customers').select('id, full_name, province').in('id', cusIds) : { data: [] }
+  const { data: kh, error: loiKhach } = cusIds.length ? await bangCskh('cs_customers').select('id, full_name, province').in('id', cusIds) : { data: [], error: null }
+  if (loiKhach) throw new Error(loiKhach.message)
   const ten = new Map(((kh ?? []) as { id: string; full_name: string | null; province: string | null }[]).map((k) => [k.id, k]))
   return con.map((x) => {
     const g = goi.get(x.plan_id!)!

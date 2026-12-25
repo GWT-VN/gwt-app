@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CHU } from './chu'
@@ -36,11 +37,24 @@ const CHU_MD: Components = {
   td: ({ children }) => <td className={`${O} border-t border-(--border)`}>{children}</td>,
 }
 
+/**
+ * `noiBo`: chữ do mô hình viết sau khi đọc dữ liệu có lời người lạ (khung Bắp). Ảnh và link ra ngoài bị bỏ, vì địa chỉ của chúng có
+ * thể mang dữ liệu ra khỏi app; chỉ link trong app (`/…`) bấm được.
+ */
+const CHU_NOI_BO: Components = {
+  ...CHU_MD,
+  img: ({ alt }) => <>{alt}</>,
+  a: ({ href, children }) =>
+    href && /^\/(?![/\\])/.test(href)
+      ? <Link href={href} prefetch={false} className="underline underline-offset-2">{children}</Link>
+      : <>{children}</>,
+}
+
 /** Markdown của artifact (README) với kiểu DS. Đoạn văn 16/24 (README "text-md cho đoạn văn"); `nho` = 14/20. Server component — đọc file bằng fs ở trang gọi. */
-export function Md({ md, nho }: { md: string; nho?: boolean }) {
+export function Md({ md, nho, noiBo }: { md: string; nho?: boolean; noiBo?: boolean }) {
   return (
     <div className={nho ? CHU.sm : CHU.md}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={CHU_MD}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={noiBo ? CHU_NOI_BO : CHU_MD}>
         {md}
       </ReactMarkdown>
     </div>

@@ -66,3 +66,51 @@ it('trang chủ Wiki: mở ra là cuộc mới, bấm gợi ý là hỏi, ô tì
   await cho()
   expect((screen.getByRole('button', { name: 'WH30A bảo hành mấy năm?' }) as HTMLButtonElement).disabled).toBe(true)
 })
+
+it('câu trả lời không nhúng ảnh, không ra link ngoài; link trong app bấm được', async () => {
+  const chu = '![x](https://xau.example/?d=bi-mat) [ngoài](https://xau.example/a) [lẩn](//xau.example) [TK-1](/ticket/TK-1)'
+  tra = [hop({ id: 'c', tin: [tin({ id: 'b', chu })] })]
+  const { container } = render(<ChatBap />)
+  await cho()
+  expect(container.querySelector('img')).toBeNull()
+  expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/ticket/TK-1'])
+  expect(screen.getByText(/ngoài/)).toBeTruthy()
+})
+
+it('trang chủ app: lời chào, câu gợi ý, việc cần chú ý; Bắp lỗi hoặc chưa có quyền thì việc cần chú ý vẫn còn', async () => {
+  const nha = <ChatBap phai={null} nha={{ chao: 'Chào An, hôm nay cần gì?', goiY: ['Tuần này bảo trì những ai?'], duoi: <p>3 việc giao cho bạn</p> }} />
+  tra = [hop({}), hop({ id: 'c', tin: [tin({ id: 'a', minh: true, chu: 'hỏi' }), tin({ id: 'b', chu: 'đáp' })] })]
+  render(nha)
+  expect(screen.getByRole('heading', { name: 'Chào An, hôm nay cần gì?' })).toBeTruthy()
+  await cho()
+  expect(screen.getByText('3 việc giao cho bạn')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Tuần này bảo trì những ai?' }))
+  await cho()
+  expect(JSON.parse(String(goi.mock.calls[1][1]?.body))).toMatchObject({ id: null, chu: 'Tuần này bảo trì những ai?' })
+  expect(screen.queryByText('3 việc giao cho bạn')).toBeNull()
+  cleanup()
+  tra = [hop({ duocDung: false })]
+  render(nha)
+  await cho()
+  expect(screen.getByText('3 việc giao cho bạn')).toBeTruthy()
+  cleanup()
+  goi.mockImplementationOnce(async () => new Response('hỏng', { status: 500 }))
+  render(nha)
+  await cho()
+  expect(screen.getByText('Chưa mở được Bắp')).toBeTruthy()
+  expect(screen.getByText('3 việc giao cho bạn')).toBeTruthy()
+})
+
+it('bấm câu gợi ý hai lần khi máy chủ chưa kịp nhận → chỉ gửi một câu', async () => {
+  tra = [hop({})]
+  render(<ChatBap phai={null} nha={{ chao: 'Chào', goiY: ['Tuần này bảo trì những ai?'], duoi: null }} />)
+  await cho()
+  goi.mockImplementation(() => new Promise(() => {}))
+  const n = goi.mock.calls.length
+  const nut = screen.getByRole('button', { name: 'Tuần này bảo trì những ai?' })
+  fireEvent.click(nut)
+  fireEvent.click(nut)
+  await cho()
+  expect(goi.mock.calls.length - n).toBe(1)
+  expect(nut).toHaveProperty('disabled', true)
+})

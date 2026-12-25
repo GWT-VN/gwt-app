@@ -5,7 +5,7 @@ import type { MaQuyen } from '@/lib/nen-tang/quyen'
 
 /** `khop` = đường của các trang nằm trong mục mà không phải tiền tố của `href` (Wiki). */
 export type MucBanDo = { id: string; ten: string; href?: string; con?: MucBanDo[]; khop?: string[] }
-export type IdKhu = 'viec' | 'cskh' | 'sales' | 'kho' | 'wiki' | 'quan-tri' | 'nhan-su' | 'ke-toan'
+export type IdKhu = 'trang-chu' | 'viec' | 'cskh' | 'sales' | 'kho' | 'wiki' | 'quan-tri' | 'nhan-su' | 'ke-toan'
 export type KhuBanDo = { id: IdKhu; ten: string; mau: string; menu: MucBanDo[]; sapCo?: boolean; day?: boolean }
 
 export type DauVaoKhung = {
@@ -126,6 +126,8 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     ],
   }
   return [
+    // Trang chủ = hỏi Bắp (CEO 25/12). Kỹ thuật thuần vào "/" là lịch của họ nên không có khu này.
+    ...(v.chiKyThuat ? [] : [{ id: 'trang-chu' as const, ten: 'Trang chủ', mau: '#3f3f46', menu: [m('Trang chủ', '/')] }]),
     viec,
     ...(v.vaoCS ? [cskh] : []),
     ...(v.vaoSales ? [sales] : []),
@@ -147,6 +149,10 @@ const CHA: ReadonlyArray<readonly [string, string]> = [
 
 const phang = (ds: MucBanDo[]): MucBanDo[] => ds.flatMap((x) => (x.con ? phang(x.con) : [x]))
 
+/** Panel của Trang chủ: mọi khu vào được, mỗi khu một nhóm mở ra là các trang của nó. Chỉ để hiện — không thuộc `lapKhu` để `khuCuaDuong` không nhận nhầm. */
+export const menuTrangChu = (khu: KhuBanDo[]): MucBanDo[] =>
+  khu.filter((k) => !k.sapCo).flatMap((k) => (k.id === 'trang-chu' ? k.menu : [{ id: k.id, ten: k.ten, con: phang(k.menu) }]))
+
 /**
  * Mục menu ứng với đường dẫn: trùng hẳn → mục đó; không thì bảng CHA (như menu cũ: "/khach/123" là Khách hàng, không phải
  * "Khách cần dọn"); không thì mục có href là tiền tố DÀI NHẤT (theo ranh "/"; bỏ "/" gốc vì mọi đường đều bắt đầu bằng
@@ -165,7 +171,7 @@ export function mucCuaDuong(pathname: string, ds: MucBanDo[]): MucBanDo | undefi
     .sort((a, b) => b.href!.length - a.href!.length)[0]?.x
 }
 
-/** Khu chứa trang đang mở; không khu nào có thì CSKH (trang gốc "/" của CSKH) nếu được vào, không thì Việc. */
+/** Khu chứa trang đang mở; không khu nào có thì CSKH nếu được vào, không thì Việc. */
 export function khuCuaDuong(pathname: string, khu: KhuBanDo[]): IdKhu {
   const co = khu.filter((k) => !k.sapCo)
   // Ưu tiên khớp trùng hẳn trên mọi khu trước (vd "/khach" thuộc CSKH, không để tiền tố "/sales/khach" lẫn).

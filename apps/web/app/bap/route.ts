@@ -1,4 +1,5 @@
 import { after, type NextRequest } from 'next/server'
+import { congCuApp } from '@/lib/bap/cong-cu-app'
 import { docHop, guiCau, LoiBap } from '@/lib/bap/hoi-thoai'
 import { emailNguoiHoi } from '@/lib/bap/nguoi-hoi'
 import { traLoi } from '@/lib/bap/tra-loi'
@@ -23,9 +24,10 @@ export async function POST(req: Request) {
   if (typeof b?.chu !== 'string') return loi(400, 'Câu hỏi trống.')
   if (!process.env.ANTHROPIC_API_KEY) return loi(503, 'Bắp chưa được bật trên máy chủ này.')
   try {
+    const them = await congCuApp() // theo quyền người hỏi; dựng trong request, trước khi trả lời chạy nền
     const g = await guiCau(email, typeof b.id === 'string' ? b.id : null, b.chu)
     const trang = typeof b.trang === 'string' ? b.trang.slice(0, 200) : undefined
-    after(() => traLoi({ email, ...g, trang }))
+    after(() => traLoi({ email, ...g, trang, them }))
     return Response.json(await docHop(email, g.cuoc))
   } catch (e) {
     if (e instanceof LoiBap) return loi(409, e.message)

@@ -36,10 +36,10 @@ beforeEach(() => {
 // Hai đường đăng nhập phải cho CÙNG kết quả. Đường mật khẩu trước đây gọi Server Action: mã action đổi theo mỗi bản đẩy nên trang
 // mở từ bản cũ bị trả 409 "Không kết nối được máy chủ" dù phiên đã tạo xong (CEO gặp 24/12).
 describe.each([['mật khẩu', vaoCua, '/auth/vao-cua'], ['Google', googleVe, '/auth/callback?code=x']] as const)('vào cửa sau đăng nhập — %s', (_, goi, duong) => {
-  it('nhân sự CSKH → trang chủ; ngoài CSKH → khu Việc', async () => {
+  it('mọi nhân sự → trang chủ, kể cả ngoài CSKH (CEO 25/12)', async () => {
     expect(await di(goi, duong)).toBe('https://app.test/')
     gia.cs = false
-    expect(await di(goi, duong)).toBe('https://app.test/work')
+    expect(await di(goi, duong)).toBe('https://app.test/')
   })
   it('mật khẩu quản trị cấp chưa đổi → màn đổi mật khẩu', async () => {
     gia.user!.user_metadata = { phai_doi_mat_khau: true }
