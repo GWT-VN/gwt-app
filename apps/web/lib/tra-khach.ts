@@ -14,7 +14,6 @@
  */
 
 import { bangCskh } from '@/lib/cskh/bang'
-import { dataClient } from './nen-tang/db'
 import { cuoi9So, type HoSoCS, type HoSoSales, type KetQuaTraKhach } from './tra-khach-chung'
 
 // Re-export để chỗ gọi cũ không phải đổi đường import. Component CHẠY Ở TRÌNH DUYỆT thì phải
@@ -38,7 +37,6 @@ export async function traKhachTheoSdt(sdt: string | null | undefined): Promise<K
   const cuoi9 = cuoi9So(sdt)
   if (cuoi9.length < 9) return RONG   // chưa gõ đủ số thì đừng tra, tránh khớp bừa
 
-  const db = dataClient()
 
   const [csChinh, saleRes, lienHe] = await Promise.all([
     // limit(2) chứ không limit(1): cần BIẾT có nhiều hồ sơ hay không để còn cảnh báo.
@@ -48,7 +46,7 @@ export async function traKhachTheoSdt(sdt: string | null | undefined): Promise<K
     // `phone_no0` KHÔNG phải cột sinh — nó do sync ghi, và đo prod 21/08 có **3 khách có
     // `phone` nhưng `phone_no0` rỗng**. Tra mỗi `phone_no0` là trượt đúng 3 người đó mà không
     // báo gì. Nên tra CẢ HAI: cột sẵn (nhanh, có index) HOẶC so đuôi trên `phone` (bắt phần sót).
-    db.from('customers').select(COT_SALES)
+    bangCskh('customers').select(COT_SALES)
       // Trong `or=()` của PostgREST, ký tự đại diện của `ilike` là **`*`**, không phải `%`.
       // Đã thử tay cả hai dạng trên PostgREST local trước khi chốt.
       .or(`phone_no0.eq.${cuoi9},phone.ilike.*${cuoi9}`)

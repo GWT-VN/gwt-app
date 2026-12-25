@@ -2,6 +2,8 @@
 
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { bangCskh, cotCskh, tenCotCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
+import { goiSales } from '@/lib/sales/ghi'
 import { revalidatePath } from 'next/cache'
 import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
 import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
@@ -58,9 +60,7 @@ export type DonRow = {
 
 /** Đơn TẶNG (DON_TANG) từ customer_purchases, gộp theo order_code. */
 async function donTang(s: string): Promise<DonRow[]> {
-  const db = dataClient()
-  const { data } = await db
-    .from('customer_purchases')
+  const { data } = await bangCskh('customer_purchases')
     .select('order_code, order_date, customer_code, quantity')
     .eq('source_tab', 'DON_TANG')
     .limit(2000)
@@ -69,7 +69,7 @@ async function donTang(s: string): Promise<DonRow[]> {
   const codes = [...new Set(rows.map((r) => r.customer_code as string).filter(Boolean))]
   const nameByCode = new Map<string, string>()
   if (codes.length) {
-    const { data: custs } = await db.from('customers').select('customer_code, name').in('customer_code', codes)
+    const { data: custs } = await bangCskh('customers').select('customer_code, name').in('customer_code', codes)
     for (const c of (custs ?? []) as Array<Record<string, unknown>>) nameByCode.set(c.customer_code as string, (c.name as string) ?? '')
   }
   const map = new Map<string, DonRow>()
@@ -134,7 +134,6 @@ export async function danhSachDon(
   { trang = 1, cot, chieu }: { trang?: number; cot?: string; chieu?: string } = {},
 ): Promise<{ rows: DonRow[]; tong: number; soTrang: number; sapXep: SapXep }> {
   await chanSales()
-  const db = dataClient()
   const theo = (id: string) => dk.find((d) => d.truong === id)
   // Từ khoá đã BỎ DẤU + cắt thành từ, để lọc trong bộ nhớ (đơn app, đơn tặng) khớp
   // đúng như lọc dưới DB. Trước đây chỗ này `.toLowerCase().includes()` trên chữ CÓ DẤU
@@ -153,11 +152,10 @@ export async function danhSachDon(
   const locNghiepVu = dk.some((d) => d.truong !== 'ngay')
 
   if (!onlyTang) {
-    let mq = db
-      .from('sales_order_lines')
+    let mq = bangCskh('sales_order_lines')
       .select('order_code, order_date, source_tab, customer_name, province, fulfillment_status, payment_status, amount_vat')
       .order('order_date', { ascending: false, nullsFirst: false })
-      .limit(5000)
+      .order('id')
     if (tab) mq = mq.eq('source_tab', tab)
     // `customer_name_kd` / `product_name_kd` là cột SINH đã bỏ dấu (migration
     // 20260824200000). Mã đơn thì khớp chuỗi con vì người ta hay gõ mấy ký tự đuôi.
@@ -172,9 +170,8 @@ export async function danhSachDon(
       const d = theo(id)
       if (d) for (const g of chon(c, d)) mq = mq.or(g)
     }
-    const { data: lines, error } = await mq
-    if (error) throw error
-    for (const r of (lines ?? []) as Array<Record<string, unknown>>) {
+    // Đọc hết: đơn Sheet đã hơn 1000 dòng, PostgREST cắt ở 1000 mà không báo.
+    for (const r of await docHetTruyVan<Record<string, unknown>>(mq)) {
       const key = (r.order_code as string) || '(không mã)'
       const amt = Number(r.amount_vat) || 0
       const cur = map.get(key)
@@ -197,8 +194,7 @@ export async function danhSachDon(
       }
     }
 
-    let aq = db
-      .from('sales_orders')
+    let aq = bangCskh('sales_orders')
       .select('order_id, order_code, order_date, source_tab, customer_name, province, status, payment_status, total_vat')
       .order('order_date', { ascending: false, nullsFirst: false })
       .limit(2000)
@@ -217,7 +213,7 @@ export async function danhSachDon(
       // Đơn mirror lưu TÊN kênh (`channel` text); đơn app lưu `channel_id` (số) -> phải
       // quy tên sang id, không so thẳng được. Không có id nào khớp thì không có đơn app nào
       // thuộc kênh đó: dùng -1 để truy vấn trả rỗng, thay vì bỏ qua bộ lọc.
-      const { data: dc } = await db.from('dim_channel').select('id').in('channel_l1', dKenh.giaTri)
+      const { data: dc } = await bangCskh('dim_channel').select('id').in('channel_l1', dKenh.giaTri)
       const ids = ((dc ?? []) as Array<{ id: number }>).map((r) => r.id)
       if (dKenh.phep === 'la') aq = aq.in('channel_id', ids.length ? ids : [-1])
       else if (ids.length) aq = aq.or(`channel_id.is.null,channel_id.not.in.(${ids.join(',')})`)
@@ -231,7 +227,7 @@ export async function danhSachDon(
     const dSp = theo('sp')
     if (dSp?.phep === 'trong') aq = aq.in('order_id', [UUID_RONG])
     else if (dSp && dSp.phep !== 'co') {
-      const { data: it } = await db.from('sales_order_items').select('order_id').in('internal_code', dSp.giaTri)
+      const { data: it } = await bangCskh('sales_order_items').select('order_id').in('internal_code', dSp.giaTri)
       const ids = [...new Set(((it ?? []) as Array<{ order_id: string }>).map((r) => r.order_id))]
       if (dSp.phep === 'la') aq = aq.in('order_id', ids.length ? ids : [UUID_RONG])
       else if (ids.length) aq = aq.not('order_id', 'in', `(${ids.join(',')})`)
@@ -274,14 +270,9 @@ export async function danhSachDon(
  */
 export async function kenhTrongDon(): Promise<string[]> {
   await chanSales()
-  const db = dataClient()
-  const { data } = await db
-    .from('sales_order_lines')
-    .select('channel')
-    .not('channel', 'is', null)
-    .limit(5000)
+  const data = await docHetTruyVan<{ channel: string }>(bangCskh('sales_order_lines').select('channel').not('channel', 'is', null).order('id'))
   const set = new Map<string, string>()
-  for (const r of (data ?? []) as Array<{ channel: string }>) {
+  for (const r of data) {
     const v = String(r.channel).trim()
     if (v) set.set(v.toLowerCase(), v)
   }
@@ -295,14 +286,10 @@ export async function kenhTrongDon(): Promise<string[]> {
  */
 export async function kenhChiTietTrongDon(): Promise<{ kenh: string; chiTiet: string }[]> {
   await chanSales()
-  const db = dataClient()
-  const { data } = await db
-    .from('sales_order_lines')
-    .select('channel, channel_detail')
-    .not('channel_detail', 'is', null)
-    .limit(5000)
+  const data = await docHetTruyVan<{ channel: string | null; channel_detail: string }>(
+    bangCskh('sales_order_lines').select('channel, channel_detail').not('channel_detail', 'is', null).order('id'))
   const set = new Map<string, { kenh: string; chiTiet: string }>()
-  for (const r of (data ?? []) as Array<{ channel: string | null; channel_detail: string }>) {
+  for (const r of data) {
     const ct = String(r.channel_detail).trim()
     if (!ct) continue
     const k = String(r.channel ?? '').trim()
@@ -314,14 +301,10 @@ export async function kenhChiTietTrongDon(): Promise<{ kenh: string; chiTiet: st
 /** Mã sản phẩm có THẬT trong đơn. Nhãn = mã nội bộ (ngắn), như ô lọc Sản phẩm bên CSKH. */
 export async function spTrongDon(): Promise<{ ma: string; ten: string }[]> {
   await chanSales()
-  const db = dataClient()
-  const { data } = await db
-    .from('sales_order_lines')
-    .select('internal_code, product_name')
-    .not('internal_code', 'is', null)
-    .limit(5000)
+  const data = await docHetTruyVan<{ internal_code: string; product_name: string | null }>(
+    bangCskh('sales_order_lines').select('internal_code, product_name').not('internal_code', 'is', null).order('id'))
   const set = new Map<string, string>()
-  for (const r of (data ?? []) as Array<{ internal_code: string; product_name: string | null }>) {
+  for (const r of data) {
     const ma = String(r.internal_code).trim()
     if (!ma) continue
     const ten = String(r.product_name ?? '').trim()
@@ -346,15 +329,15 @@ export type KhachRow = {
 }
 
 /** Mọi giá trị Tỉnh thô đang có trong `customers` — nguồn để dựng ô lọc và tra biến thể. */
-async function tinhThoCuaKhach(db: ReturnType<typeof dataClient>): Promise<string[]> {
-  const { data } = await db.from('customers').select('province').not('province', 'is', null).limit(5000)
-  return ((data ?? []) as Array<{ province: string }>).map((r) => r.province)
+async function tinhThoCuaKhach(): Promise<string[]> {
+  const ds = await docHetTruyVan<{ province: string }>(bangCskh('customers').select('province').not('province', 'is', null).order('customer_code'))
+  return ds.map((r) => r.province)
 }
 
 /** Danh sách Tỉnh cho ô lọc, đã gom biến thể (HCM / TP. Hồ Chí Minh / Hồ Chí Minh -> một mục). */
 export async function tinhTrongKhach(): Promise<string[]> {
   await chanSales()
-  return gomDanhSachTinh(await tinhThoCuaKhach(dataClient()))
+  return gomDanhSachTinh(await tinhThoCuaKhach())
 }
 
 /**
@@ -367,17 +350,16 @@ export async function tinhTrongKhach(): Promise<string[]> {
  */
 export async function kenhTheoKhach(): Promise<Map<string, string[]>> {
   await chanSales()
-  const db = dataClient()
   const [cp, sol] = await Promise.all([
-    db.from('customer_purchases').select('customer_code, order_code').not('customer_code', 'is', null).limit(5000),
-    db.from('sales_order_lines').select('order_code, channel').not('channel', 'is', null).limit(5000),
+    docHetTruyVan<{ customer_code: string; order_code: string }>(bangCskh('customer_purchases').select('customer_code, order_code').not('customer_code', 'is', null).order('id')),
+    docHetTruyVan<{ order_code: string; channel: string }>(bangCskh('sales_order_lines').select('order_code, channel').not('channel', 'is', null).order('id')),
   ])
   const kenhTheoDon = new Map<string, string>()
-  for (const r of ((sol.data ?? []) as Array<{ order_code: string; channel: string }>)) {
+  for (const r of sol) {
     if (r.order_code && !kenhTheoDon.has(r.order_code)) kenhTheoDon.set(r.order_code, String(r.channel).trim())
   }
   const ra = new Map<string, string[]>()
-  for (const r of ((cp.data ?? []) as Array<{ customer_code: string; order_code: string }>)) {
+  for (const r of cp) {
     const k = kenhTheoDon.get(r.order_code)
     if (!k) continue
     const cur = ra.get(r.customer_code)
@@ -391,11 +373,11 @@ const SAP_KHACH: Record<string, string> = {
 }
 
 /** Hồ sơ CSKH đã nối của các khách Sales trên trang + số máy từng hồ sơ. */
-async function hoSoCskhTheoMa(db: ReturnType<typeof dataClient>, ma: string[]): Promise<Map<string, { id: string; soMay: number; daNhanMay: boolean }>> {
+async function hoSoCskhTheoMa(ma: string[]): Promise<Map<string, { id: string; soMay: number; daNhanMay: boolean }>> {
   if (!ma.length) return new Map()
   // Danh sách mã nằm trên URL của PostgREST → chia lô 100 (lọc Trạng thái tra cả danh sách khách).
   if (ma.length > 100) {
-    const lo = Array.from({ length: Math.ceil(ma.length / 100) }, (_, i) => hoSoCskhTheoMa(db, ma.slice(i * 100, (i + 1) * 100)))
+    const lo = Array.from({ length: Math.ceil(ma.length / 100) }, (_, i) => hoSoCskhTheoMa(ma.slice(i * 100, (i + 1) * 100)))
     return new Map((await Promise.all(lo)).flatMap((m) => [...m]))
   }
   const { data: cs, error } = await bangCskh('cs_customers').select('id, customer_code').in('customer_code', ma).neq('trang_thai', 'da_xoa')
@@ -403,7 +385,7 @@ async function hoSoCskhTheoMa(db: ReturnType<typeof dataClient>, ma: string[]): 
   const ds = (cs ?? []) as { id: string; customer_code: string }[]
   const dem = new Map<string, number>()
   if (ds.length) {
-    const { data: may, error: loi } = await db.from('installed_base').select('customer_id').in('customer_id', ds.map((x) => x.id))
+    const { data: may, error: loi } = await bangCskh('v_installed_base').select('customer_id').in('customer_id', ds.map((x) => x.id))
     if (loi) throw loi
     for (const m of (may ?? []) as { customer_id: string }[]) dem.set(m.customer_id, (dem.get(m.customer_id) ?? 0) + 1)
   }
@@ -421,12 +403,10 @@ export async function danhSachKhach(
   { trang = 1, cot, chieu, trungSdt = false, canDon = false }: { trang?: number; cot?: string; chieu?: string; trungSdt?: boolean; canDon?: boolean } = {},
 ): Promise<{ rows: KhachRow[]; tong: number; soTrang: number; sapXep: SapXep }> {
   await chanSales()
-  const db = dataClient()
   const sapXep = sapXepHopLe(cot, chieu, Object.keys(SAP_KHACH), { cot: 'mua', tang: false })
   const rong = { rows: [], tong: 0, soTrang: 1, sapXep }
   const t = Math.max(1, trang)
-  let query = db
-    .from('customers')
+  let query = bangCskh('customers')
     // Dùng `province` (KHÔNG `province_moi`): quy ước chung chốt 21/08 là `province` giữ
     // tỉnh hiện hành, và `province_moi` sắp bỏ. Xem SYSTEM.md §8.
     .select('customer_code, ma_kh, name, phone, phone_chuan, province, address, note, total_orders, last_order_date', { count: 'exact' })
@@ -448,7 +428,7 @@ export async function danhSachKhach(
     let d = dTinh
     if (d.phep === 'la' || d.phep === 'khong-la') {
       // Một tỉnh có nhiều cách viết trong DB -> khớp MỌI biến thể, không chỉ tên đã gom.
-      const tho = await tinhThoCuaKhach(db)
+      const tho = await tinhThoCuaKhach()
       const bienThe = [...new Set(d.giaTri.flatMap((g) => cacBienThe(g, tho)))]
       if (!bienThe.length && d.phep === 'la') return rong
       d = { ...d, giaTri: bienThe }
@@ -485,7 +465,7 @@ export async function danhSachKhach(
   if (dTt) {
     // Trạng thái suy từ hồ sơ CSKH + máy (không có cột) → đọc hết khách khớp các điều kiện khác, lọc rồi mới cắt trang.
     const het = await docHetTruyVan<Tho>(query)
-    theoMa = await hoSoCskhTheoMa(db, maCua(het))
+    theoMa = await hoSoCskhTheoMa(maCua(het))
     const khop = apLoc(het, [dTt], [{ id: 'tt', kieu: 'chon', lay: (c) => ttKhachSales(theoMa.get(c.customer_code as string)) }])
     tong = khop.length
     tho = khop.slice((t - 1) * MOI_TRANG, t * MOI_TRANG)
@@ -494,7 +474,7 @@ export async function danhSachKhach(
     if (error) throw error
     tho = (data ?? []) as Tho[]
     tong = count ?? tho.length
-    theoMa = await hoSoCskhTheoMa(db, maCua(tho))
+    theoMa = await hoSoCskhTheoMa(maCua(tho))
   }
   const rows = tho.map((c) => ({
     customer_code: c.customer_code as string,
@@ -576,8 +556,8 @@ export type DonChiTiet = {
  * Ô bổ sung của đơn trên Sheet (SĐT, địa chỉ, cọc, ô POE… — bảng `sales_order_sheet_bo_sung`, Apps Script
  * DongBoBoSung.gs). Bảng chưa có / lỗi → null: trang vẫn chạy như trước, chỉ thiếu các ô này.
  */
-async function boSungSheet(db: ReturnType<typeof dataClient>, orderCode: string): Promise<Record<string, unknown> | null> {
-  const { data, error } = await db.from('sales_order_sheet_bo_sung').select('data').eq('order_code', orderCode).maybeSingle()
+async function boSungSheet(orderCode: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await bangCskh('sales_order_sheet_bo_sung').select('data').eq('order_code', orderCode).maybeSingle()
   if (error || !data) return null
   return ((data as { data: Record<string, unknown> }).data) ?? null
 }
@@ -612,15 +592,13 @@ const MIRROR_COLS =
  * Bảng `product_price` là GƯƠNG từ Masterdata, chỉ đọc.
  */
 async function giaNiemYetTheoMa(
-  db: ReturnType<typeof dataClient>,
   maList: string[],
   ngay: string | null
 ): Promise<Map<string, number>> {
   const ra = new Map<string, number>()
   const ma = [...new Set(maList.filter(Boolean))]
   if (!ma.length) return ra
-  const { data } = await db
-    .from('product_price')
+  const { data } = await bangCskh('product_price')
     .select('internal_code, gia_vat, hieu_luc_tu, hieu_luc_den')
     .in('internal_code', ma)
     .eq('kenh', 'NIEM_YET')
@@ -643,12 +621,8 @@ async function giaNiemYetTheoMa(
  * Chi tiết đơn TẶNG (`source_tab = 'DON_TANG'`) — chỉ tồn tại ở `customer_purchases`.
  * Bảng đó KHÔNG có cột tiền, nên mọi số tiền để 0 và giao diện không bịa ra giá.
  */
-async function chiTietDonTang(
-  db: ReturnType<typeof dataClient>,
-  orderCode: string
-): Promise<DonChiTiet | null> {
-  const { data } = await db
-    .from('customer_purchases')
+async function chiTietDonTang(orderCode: string): Promise<DonChiTiet | null> {
+  const { data } = await bangCskh('customer_purchases')
     .select('id, order_code, order_date, source_tab, customer_code, is_gift, internal_code, product_name, category_l1, category_l2, quantity')
     .eq('order_code', orderCode)
     .order('id', { ascending: true })
@@ -659,7 +633,7 @@ async function chiTietDonTang(
   let customer_name: string | null = null
   const cc = (f.customer_code as string) ?? null
   if (cc) {
-    const { data: kh } = await db.from('customers').select('name').eq('customer_code', cc).maybeSingle()
+    const { data: kh } = await bangCskh('customers').select('name').eq('customer_code', cc).maybeSingle()
     customer_name = ((kh as { name: string } | null)?.name) ?? null
   }
 
@@ -711,14 +685,12 @@ async function chiTietDonTang(
 /** Chi tiết 1 đơn: đơn app (sales_orders) -> mirror Sheet (sales_order_lines) -> đơn tặng (customer_purchases). */
 export async function chiTietDon(orderCode: string): Promise<DonChiTiet | null> {
   await chanSales()
-  const db = dataClient()
 
   // 1) Đơn tạo từ app
-  const { data: h } = await db.from('sales_orders').select('*').eq('order_code', orderCode).maybeSingle()
+  const { data: h } = await bangCskh('sales_orders').select('*').eq('order_code', orderCode).maybeSingle()
   if (h) {
     const header = h as Record<string, unknown>
-    const { data: items } = await db
-      .from('sales_order_items')
+    const { data: items } = await bangCskh('sales_order_items')
       .select('*')
       .eq('order_id', header.order_id as string)
       .order('line_no', { ascending: true })
@@ -741,12 +713,12 @@ export async function chiTietDon(orderCode: string): Promise<DonChiTiet | null> 
       note: (it.note as string) ?? null,
     }))
     // Đơn app đã lên Google Sheet → Sheet là nguồn chuẩn cho những ô Sheet có (xem _sheet-uu-tien.ts).
-    const { data: banSheet } = await db.from('sales_order_lines').select(MIRROR_COLS).eq('order_code', orderCode).order('id', { ascending: true })
+    const { data: banSheet } = await bangCskh('sales_order_lines').select(MIRROR_COLS).eq('order_code', orderCode).order('id', { ascending: true })
     const ms = (banSheet ?? []) as Array<Record<string, unknown>>
     const sh = ms.length ? dauTheoSheet(ms[0]) : null
-    const bs = ms.length ? await boSungSheet(db, orderCode) : null
+    const bs = ms.length ? await boSungSheet(orderCode) : null
     const lines: DonLine[] = ms.length ? dongTheoSheet(ms, linesApp, (r, laQua) => dongMirror(r, 0, laQua)) : linesApp
-    const giaMap = await giaNiemYetTheoMa(db, lines.map((l) => l.internal_code ?? ''), (header.order_date as string) ?? null)
+    const giaMap = await giaNiemYetTheoMa(lines.map((l) => l.internal_code ?? ''), (header.order_date as string) ?? null)
     for (const l of lines) {
       l.gia_niem_yet = l.internal_code ? giaMap.get(l.internal_code) ?? null : null
       l.khuyen_mai = tinhKhuyenMai(l.gia_niem_yet, l.quantity, l.amount_vat, l.is_gift)
@@ -756,8 +728,7 @@ export async function chiTietDon(orderCode: string): Promise<DonChiTiet | null> 
     // dù người nhập đã chọn. Tra lại tên cho khớp đơn mirror từ Sheet (vốn lưu sẵn chữ).
     let tenKenh: string | null = null
     if (header.channel_id != null) {
-      const { data: dc } = await db
-        .from('dim_channel').select('channel_l1, channel_l2').eq('id', header.channel_id).maybeSingle()
+      const { data: dc } = await bangCskh('dim_channel').select('channel_l1, channel_l2').eq('id', header.channel_id).maybeSingle()
       const k = dc as { channel_l1: string | null; channel_l2: string | null } | null
       if (k) tenKenh = [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ') || null
     }
@@ -792,8 +763,7 @@ export async function chiTietDon(orderCode: string): Promise<DonChiTiet | null> 
   }
 
   // 2) Đơn mirror (từ Google Sheet)
-  const { data: rows, error } = await db
-    .from('sales_order_lines')
+  const { data: rows, error } = await bangCskh('sales_order_lines')
     .select(MIRROR_COLS)
     .eq('order_code', orderCode)
     .order('id', { ascending: true })
@@ -801,16 +771,16 @@ export async function chiTietDon(orderCode: string): Promise<DonChiTiet | null> 
   const lr = (rows ?? []) as Array<Record<string, unknown>>
   // Nhánh 3: đơn TẶNG. Danh sách dựng tab Tặng từ `customer_purchases`, nhưng đơn tặng
   // KHÔNG có trong sales_orders lẫn sales_order_lines -> bấm vào là 404. Lỗi CEO báo 21/08.
-  if (lr.length === 0) return chiTietDonTang(db, orderCode)
+  if (lr.length === 0) return chiTietDonTang(orderCode)
   const f = lr[0]
   const lines: DonLine[] = lr.map((r, i) => dongMirror(r, i, false)) // đơn bán từ Sheet KHÔNG có dòng quà — quà là đơn DON_TANG riêng
-  const giaMap = await giaNiemYetTheoMa(db, lines.map((l) => l.internal_code ?? ''), (f.order_date as string) ?? null)
+  const giaMap = await giaNiemYetTheoMa(lines.map((l) => l.internal_code ?? ''), (f.order_date as string) ?? null)
   for (const l of lines) {
     l.gia_niem_yet = l.internal_code ? giaMap.get(l.internal_code) ?? null : null
     l.khuyen_mai = tinhKhuyenMai(l.gia_niem_yet, l.quantity, l.amount_vat, l.is_gift)
   }
   const tong = tongDon(lines)
-  const bs = await boSungSheet(db, orderCode)
+  const bs = await boSungSheet(orderCode)
   const o = (k: string) => ((bs?.[k] as string | null | undefined) ?? null)
   return {
     order_code: (f.order_code as string) || orderCode,
@@ -866,64 +836,18 @@ export type KhachChiTiet = {
     ma_kh: string | null
   }
   daNoiCS: boolean
-  purchases: Array<{
-    key: string
-    order_code: string | null
-    order_date: string | null
-    source_tab: string | null
-    is_gift: boolean
-    product_name: string | null
-    internal_code: string | null
-    category_l1: string | null
-    category_l2: string | null
-    quantity: number | null
-  }>
-  machines: Array<{
-    serial: string
-    internal_code: string | null
-    model_freetext: string | null
-    install_date: string | null
-    install_address: string | null
-    status: string | null
-    full_end: string | null
-    core_end: string | null
-  }>
-  maintenance: Array<{
-    key: string
-    loai_goi: string | null
-    bo_may: string | null
-    ngay_ky_hd: string | null
-    so_nam: number | null
-    chu_ky_thang: number | null
-    trang_thai: string | null
-  }>
-  tickets: Array<{
-    ticket_code: string
-    ticket_type: string | null
-    state: string | null
-    description: string | null
-    khan: boolean
-    created_at: string | null
-  }>
 }
 
 export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet | null> {
   await chanSales()
-  const db = dataClient()
 
-  const [{ data: c, error: cErr }, { data: purchases }, { data: cs }] = await Promise.all([
-    db
-      .from('customers')
+  const [{ data: c, error: cErr }, { data: cs }] = await Promise.all([
+    bangCskh('customers')
       .select(
         'customer_code, name, phone, phone_chuan, province, province_moi, address, company_invoice, tax_code, total_orders, total_gift_orders, first_order_date, last_order_date, note, channel_id, sales_owner, email, dia_chi_cty, sdt_cty, email_cty, nguoi_dai_dien, chuc_vu_dai_dien, ma_kh'
       )
       .eq('customer_code', customerCode)
       .maybeSingle(),
-    db
-      .from('customer_purchases')
-      .select('id, order_code, order_date, source_tab, is_gift, internal_code, product_name, category_l1, category_l2, quantity')
-      .eq('customer_code', customerCode)
-      .order('order_date', { ascending: false, nullsFirst: false }),
     bangCskh('cs_customers').select('id, customer_code').eq('customer_code', customerCode).neq('trang_thai', 'da_xoa').maybeSingle(),
   ])
   if (cErr) throw cErr
@@ -941,74 +865,11 @@ export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet |
   // Tên kênh 2 cấp — hồ sơ hiện chữ, không hiện số id.
   let tenKenh: string | null = null
   if (cu.channel_id != null) {
-    const { data: dc } = await db
-      .from('dim_channel').select('channel_l1, channel_l2').eq('id', cu.channel_id).maybeSingle()
+    const { data: dc } = await bangCskh('dim_channel').select('channel_l1, channel_l2').eq('id', cu.channel_id).maybeSingle()
     const k = dc as { channel_l1?: string; channel_l2?: string | null } | null
     if (k) tenKenh = [k.channel_l1, k.channel_l2].filter(Boolean).join(' · ') || null
   }
   const csRow = (cs as { id: string } | null) ?? null
-
-  let machines: KhachChiTiet['machines'] = []
-  let maintenance: KhachChiTiet['maintenance'] = []
-  let tickets: KhachChiTiet['tickets'] = []
-
-  if (csRow?.id) {
-    const [ib, mp, tk] = await Promise.all([
-      db
-        .from('installed_base')
-        .select('serial, internal_code, model_freetext, install_date, install_address, status')
-        .eq('customer_id', csRow.id),
-      db
-        .from('maintenance_plan')
-        .select('id, serial, bo_may, loai_goi, ngay_ky_hd, so_nam, chu_ky_thang, trang_thai')
-        .eq('customer_id', csRow.id),
-      db
-        .from('tickets')
-        .select('ticket_code, serial, ticket_type, state, description, last_note, khan, created_at')
-        .eq('customer_id', csRow.id)
-        .order('created_at', { ascending: false, nullsFirst: false }),
-    ])
-    const ibRows = (ib.data ?? []) as Array<Record<string, unknown>>
-    const serials = ibRows.map((m) => m.serial as string).filter(Boolean)
-    const warrantyBySerial = new Map<string, Record<string, unknown>>()
-    if (serials.length) {
-      const { data: wData } = await db
-        .from('warranty')
-        .select('serial, full_end, core_end')
-        .in('serial', serials)
-      for (const w of (wData ?? []) as Array<Record<string, unknown>>) warrantyBySerial.set(w.serial as string, w)
-    }
-    machines = ibRows.map((m) => {
-      const w = warrantyBySerial.get(m.serial as string)
-      return {
-        serial: m.serial as string,
-        internal_code: (m.internal_code as string) ?? null,
-        model_freetext: (m.model_freetext as string) ?? null,
-        install_date: (m.install_date as string) ?? null,
-        install_address: (m.install_address as string) ?? null,
-        status: (m.status as string) ?? null,
-        full_end: (w?.full_end as string) ?? null,
-        core_end: (w?.core_end as string) ?? null,
-      }
-    })
-    maintenance = ((mp.data ?? []) as Array<Record<string, unknown>>).map((m, i) => ({
-      key: (m.id as string) || `mp${i}`,
-      loai_goi: (m.loai_goi as string) ?? null,
-      bo_may: (m.bo_may as string) ?? null,
-      ngay_ky_hd: (m.ngay_ky_hd as string) ?? null,
-      so_nam: (m.so_nam as number) ?? null,
-      chu_ky_thang: (m.chu_ky_thang as number) ?? null,
-      trang_thai: (m.trang_thai as string) ?? null,
-    }))
-    tickets = ((tk.data ?? []) as Array<Record<string, unknown>>).map((t) => ({
-      ticket_code: t.ticket_code as string,
-      ticket_type: (t.ticket_type as string) ?? null,
-      state: (t.state as string) ?? null,
-      description: (t.description as string) || (t.last_note as string) || null,
-      khan: !!t.khan,
-      created_at: (t.created_at as string) ?? null,
-    }))
-  }
 
   return {
     customer: {
@@ -1034,21 +895,6 @@ export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet |
       ma_kh: (cu.ma_kh as string) ?? null,
     },
     daNoiCS: !!csRow,
-    purchases: ((purchases ?? []) as Array<Record<string, unknown>>).map((p, i) => ({
-      key: (p.id as string) || `p${i}`,
-      order_code: (p.order_code as string) ?? null,
-      order_date: (p.order_date as string) ?? null,
-      source_tab: (p.source_tab as string) ?? null,
-      is_gift: !!p.is_gift,
-      product_name: (p.product_name as string) ?? null,
-      internal_code: (p.internal_code as string) ?? null,
-      category_l1: (p.category_l1 as string) ?? null,
-      category_l2: (p.category_l2 as string) ?? null,
-      quantity: (p.quantity as number) ?? null,
-    })),
-    machines,
-    maintenance,
-    tickets,
   }
 }
 
@@ -1117,6 +963,7 @@ async function ghiLai<T>(
  * lưu đơn: cron `cs-sales-sang-cskh` sẽ làm lại.
  */
 async function duaKhachSangCskh() {
+  if (cskhNguon() === 'md') { await goiSales('sweep_delivered').catch((e: Error) => console.error('sales.sweep_delivered:', e.message)); return }
   const { error } = await dataClient().rpc('cs_quet_sales_sang_cskh')
   if (error) console.error('cs_quet_sales_sang_cskh:', error.message)
 }
@@ -1174,7 +1021,7 @@ export async function suaKhach(code: string, input: CustomerInput): Promise<Kq<{
   await chanSales()
   // Khách Sheet (KH…): app không ghi ô SĐT (updateCustomer bỏ qua) → chỉ kiểm khách app.
   if (isAppCustomer(code) && chanSdt(input.phone)) {
-    const { data } = await dataClient().from('customers').select('phone, phone_chuan').eq('customer_code', code).maybeSingle()
+    const { data } = await bangCskh('customers').select('phone, phone_chuan').eq('customer_code', code).maybeSingle()
     const c = data as { phone: string | null; phone_chuan: string | null } | null
     const loiSdt = chanSdt(input.phone, c?.phone_chuan || c?.phone) // cùng thứ tự với số form nạp (getCustomerForEdit)
     if (loiSdt) return { ok: false, error: loiSdt }
@@ -1214,8 +1061,7 @@ export async function traSdtSales(sdt: string): Promise<KetQuaTraKhach> {
 /** dim_channel 2 cấp cho ô chọn kênh. */
 export async function kenhChonDuoc(): Promise<Kenh[]> {
   await chanSales()
-  const { data } = await dataClient()
-    .from('dim_channel')
+  const { data } = await bangCskh('dim_channel')
     .select('id, channel_l1, channel_l2')
     .order('channel_l1')
     .order('channel_l2')
@@ -1239,7 +1085,6 @@ export async function boiCanhGia(
   ngay: string
 ): Promise<BoiCanhGia> {
   await chanSales()
-  const db = dataClient()
 
   let bac: Bac | null = null
   let channelId = channelIdTruyenVao
@@ -1248,9 +1093,9 @@ export async function boiCanhGia(
 
   if (customerCode) {
     const [{ data: bacRow }, { data: kh }] = await Promise.all([
-      db.from('sales_bac_khach').select('bac')
+      bangCskh('sales_bac_khach').select('bac')
         .eq('customer_code', customerCode).is('hieu_luc_den', null).maybeSingle(),
-      db.from('customers').select('channel_id, total_orders, first_order_date')
+      bangCskh('customers').select('channel_id, total_orders, first_order_date')
         .eq('customer_code', customerCode).maybeSingle(),
     ])
     if (bacRow) bac = (bacRow as { bac: Bac }).bac
@@ -1262,20 +1107,20 @@ export async function boiCanhGia(
   }
 
   const [cs, gia, ct, ctKenh, ctSp, ctQua, ctKhach, ctTruNhom] = await Promise.all([
-    db.from('sales_chinh_sach_gia').select('*').eq('trang_thai', 'ban_hanh'),
-    db.from('product_price').select('internal_code, gia_vat').eq('kenh', 'NIEM_YET'),
-    db.from('sales_ctkm')
+    bangCskh('sales_chinh_sach_gia').select('*').eq('trang_thai', 'ban_hanh'),
+    bangCskh('product_price').select('internal_code, gia_vat').eq('kenh', 'NIEM_YET'),
+    bangCskh('sales_ctkm')
       .select('id, ten, tu_ngay, den_ngay, kieu_giam, muc_chung, giam_toi_da, trang_thai, nhom_khach, cong_don')
       .eq('trang_thai', 'ban_hanh'),
-    db.from('sales_ctkm_kenh').select('ctkm_id, channel_id'),
-    db.from('sales_ctkm_sp').select('ctkm_id, internal_code, muc'),
-    db.from('sales_ctkm_qua').select('ctkm_id, internal_code_qua, so_luong, gia_tri_quy_doi, dieu_kien'),
+    bangCskh('sales_ctkm_kenh').select('ctkm_id, channel_id'),
+    bangCskh('sales_ctkm_sp').select('ctkm_id, internal_code, muc'),
+    bangCskh('sales_ctkm_qua').select('ctkm_id, internal_code_qua, so_luong, gia_tri_quy_doi, dieu_kien'),
     // Chỉ dòng của ĐÚNG khách này — danh sách chỉ định có thể dài hàng trăm mã, kéo hết
     // về chỉ để hỏi "có tôi trong đó không" là phí.
     customerCode
-      ? db.from('sales_ctkm_khach').select('ctkm_id, loai').eq('customer_code', customerCode)
+      ? bangCskh('sales_ctkm_khach').select('ctkm_id, loai').eq('customer_code', customerCode)
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
-    db.from('sales_ctkm_tru_nhom').select('ctkm_id, loai, gia_tri'),
+    bangCskh('sales_ctkm_tru_nhom').select('ctkm_id, loai, gia_tri'),
   ])
 
   const niemYet: Record<string, number> = {}
@@ -1381,14 +1226,10 @@ export type KhachTrung = { sdt9: string; ma: string[]; ten: (string | null)[] }
  */
 export async function khachTrungSdt(): Promise<KhachTrung[]> {
   await chanSales()
-  const { data } = await dataClient()
-    .from('customers')
-    .select('customer_code, name, phone')
-    .not('phone', 'is', null)
-    .limit(5000)
+  const data = await docHetTruyVan<Record<string, unknown>>(bangCskh('customers').select('customer_code, name, phone').not('phone', 'is', null).order('customer_code'))
 
   const nhom = new Map<string, { ma: string[]; ten: (string | null)[] }>()
-  for (const r of ((data ?? []) as Array<Record<string, unknown>>)) {
+  for (const r of data) {
     const so = String(r.phone ?? '').replace(/\D/g, '')
     if (so.length < 9) continue
     const k = so.slice(-9)

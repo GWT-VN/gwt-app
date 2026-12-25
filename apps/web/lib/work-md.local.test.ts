@@ -63,7 +63,9 @@ it.runIf(LOCAL)('mọi thao tác chạy ở Masterdata, trả đúng khoá như 
 })
 
 it.runIf(LOCAL)('gắn khách, đơn; hàng loạt; xoá hai nhịp; quyền', { timeout: 60000 }, async () => {
-  expect(loi(await W.timErp('don', 'DH'))).toBe('Gắn đơn hàng làm được khi khu Sales chuyển sang Masterdata.')
+  const don = dl(await W.timErp('don', '2608')); expect(don.length).toBeGreaterThan(0)
+  const vd = dl(await W.taoViec({ title: `${d} đơn` })); ds.push(vd.id); dl(await W.ganErp(vd.id, 'don', don[0].ma))
+  expect(dl(await W.chiTietViec(vd.id)).links.map((l) => l.loai)).toEqual(['don', 'khach']); expect(dl(await W.viecGanErp('don', don[0].ma)).map((v) => v.id)).toContain(vd.id)
   expect(dl(await W.timErp('khach', 'zzzkhongco'))).toEqual([])
   const x = dl(await W.taoViec({ title: `${d} X` })), y = dl(await W.taoViec({ title: `${d} Y`, visibility: 'private' })); ds.push(x.id, y.id)
   expect(dl(await W.hangLoat([x.id, y.id], { priority: 1 }))).toMatchObject({ da_sua: 2, bo_qua: 0 })

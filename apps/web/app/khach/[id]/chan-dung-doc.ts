@@ -1,6 +1,5 @@
 import 'server-only'
 import type { ChanDungThem, LoiCD, SalesCD } from '@/components/khach/chan-dung'
-import { dataClient } from '@/lib/nen-tang/db'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { bangCskh } from '@/lib/cskh/bang'
 
@@ -11,7 +10,6 @@ import { bangCskh } from '@/lib/cskh/bang'
  * Mỗi nguồn hỏng / thiếu quyền → `null` (ô hiện câu trống), không hỏng cả hồ sơ.
  */
 export async function chanDungThem(customerId: string, maSales: string | null, taoLuc: string | null): Promise<ChanDungThem> {
-  const db = dataClient()
   const [loi, sales] = await Promise.all([
     doQuyen('cs.may.thay_loi')
       .then(() =>
@@ -23,8 +21,7 @@ export async function chanDungThem(customerId: string, maSales: string | null, t
       .catch(() => null),
     maSales
       ? Promise.resolve(
-          db
-            .from('customers')
+          bangCskh('customers')
             .select('total_orders, total_gift_orders, first_order_date, last_order_date')
             .eq('customer_code', maSales)
             .maybeSingle(),

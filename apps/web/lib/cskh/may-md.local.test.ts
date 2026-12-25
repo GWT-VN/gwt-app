@@ -66,7 +66,10 @@ it.runIf(LOCAL)('đọc serial + máy', { timeout: 60000 }, async () => {
   const lap = await H.docThongTinLap(con.parent_serial); expect(lap.la_bo).toBe(true); expect(lap.con[0].full_end).toBeTruthy()
   expect((await A.linhKienCombo('WH30A')).map((x) => x.internal_code).sort()).toEqual(['GTEC-30A01-G', 'GTEF-30A01-G', 'GTEP-50A01-G'])
   expect((await serialTheoMa('CTS20NG')).length).toBeGreaterThan(50)
-  expect((await A.bhChoKichHoat()).every((x) => x.serial)).toBe(true)
+  // Đợt 6: có cả máy trong đơn bán chưa gắn serial.
+  const hang = await A.bhChoKichHoat(); expect(hang.filter((x) => x.nguon === 'da_lap_chua_kich_hoat').every((x) => x.serial)).toBe(true)
+  const ban = hang.filter((x) => x.nguon === 'don_sales_chua_gan_may'); expect(ban.length).toBeGreaterThan(300); expect(ban.every((x) => !x.serial && x.ma_don && x.ma_sales)).toBe(true)
+  expect(new Set((await A.bhChoKichHoat('', 'don_sales_chua_gan_may')).map((x) => x.nguon))).toEqual(new Set(['don_sales_chua_gan_may']))
   expect((await A.catalogChon()).length).toBeGreaterThan(50)
 })
 

@@ -1,7 +1,7 @@
 'use server'
 
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
-import { gopKhachDb, suaKhachDb, taoKhachDb } from '@/lib/cskh/khach'
+import { cauTrungSdt, gopKhachDb, suaKhachDb, taoKhachDb } from '@/lib/cskh/khach'
 import { mayMd } from '@/lib/cskh/may'
 import { ghiLuotDb, ghiThayLoiDb, luotTrongChuyen } from '@/lib/cskh/bao-tri'
 import { coSuaDanhSach } from '@/lib/nen-tang/sua-danh-sach-server'
@@ -11,9 +11,9 @@ import { randomBytes } from 'node:crypto'
 import { boDau } from '@/bang/timkiem'
 import type { DoNuoc } from '@/lib/nuoc'
 import { revalidatePath } from 'next/cache'
-import { dataClient } from '@/lib/nen-tang/db'
+import { dataClient, mdClient } from '@/lib/nen-tang/db'
 import { cskhDb, cskhNguon, chanMd } from '@/lib/cskh/nguon'
-import { bangCskh, cotCskh, dongCskh, tenCotCskh, ttYeuCau } from '@/lib/cskh/bang'
+import { bangCskh, cotCskh, dongCskh, moiKhach, tenCotCskh, ttYeuCau } from '@/lib/cskh/bang'
 import { suaTicketDb, taoTicketMd, dongTicketMd } from '@/lib/cskh/ticket'
 import { layNhanVien, requireStaff, timNhanSu } from '@/lib/nen-tang/phien'
 import { KHONG_DU_QUYEN } from '@/lib/nen-tang/nhan-su-luat'
@@ -36,7 +36,7 @@ import { mayCuaSerial } from '@/lib/may/ten-ngan'
 import { hoatDongCuoi, laMoi, sapTheoHoatDong } from '@/lib/ticketHoatDong'
 import { danhMucLoi, dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { locLoiHopLe, viTriDongCoSerial } from '@/lib/loi/dongMay'
-import { chuanMaLoi, MA_LOI } from '@/lib/loi/kiemDauVao'
+import { chuanMaLoi, MA_LOI, thongBaoLoiDb } from '@/lib/loi/kiemDauVao'
 import { apLoc, docTatCa, type DieuKienLoc, type TruongDuLieu } from '@/bang/locTruong'
 import type { GiaTriLoc } from '@/components/ui/bo-loc-truong'
 import { chon as locChon, chonKhoa } from '@/bang/locDb'
@@ -280,11 +280,11 @@ export async function updateCustomer(id: string, patch: Partial<Customer>) {
   if (sdt) {
     const { cuoi9, hopLe } = chuanHoaSdt(sdt)
     if (hopLe) {
-      const { data: trung } = await bangCskh('cs_customers')
+      const { data: trung } = await moiKhach()
         .select('id').neq('trang_thai', 'da_xoa').neq('id', id)
         .ilike('primary_phone', `%${cuoi9}`).limit(1)
       if (trung && trung.length) {
-        return { ok: false as const, error: 'SĐT này đã thuộc khách khác — không thể trùng.' }
+        return { ok: false as const, error: await cauTrungSdt((trung[0] as { id: string }).id) }
       }
     }
   }
@@ -554,7 +554,6 @@ export async function khachGon(id: string): Promise<KhachGon | null> {
 export async function khachDayDu(id: string): Promise<KhachDayDu | null> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const db = dataClient()
   // Phải có mã trước để đọc dòng vệ tinh — xem chú thích ở `getCustomer`.
   const maKh = await maKhCuaKhachCS(id)
   const [{ data: k }, may, ticket, plan, lienHe, diaChiPhu] = await Promise.all([
@@ -575,7 +574,7 @@ export async function khachDayDu(id: string): Promise<KhachDayDu | null> {
   // Tên kênh nằm ở bảng của Sales — chỉ tra khi khách thật sự có kênh.
   let tenKenh: string | null = null
   if (r.channel_id != null) {
-    const { data: ch } = await db.from('dim_channel')
+    const { data: ch } = await bangCskh('dim_channel')
       .select('channel_l1, channel_l2').eq('id', r.channel_id).maybeSingle()
     const c = ch as { channel_l1: string | null; channel_l2: string | null } | null
     if (c) tenKenh = [c.channel_l1, c.channel_l2].filter(Boolean).join(' · ') || null
@@ -1572,7 +1571,7 @@ export async function ganKhachBaoTri(
       if (soMoiLamChinh) {
         // Đổi số chính: giải phóng số cũ TRƯỚC (primary_phone có ràng buộc UNIQUE
         // toàn bảng, gán trùng là vỡ) — nhưng chỉ khi số mới chưa thuộc khách khác.
-        const { data: aiDangGiu } = await bangCskh('cs_customers')
+        const { data: aiDangGiu } = await moiKhach()
           .select('id').neq('trang_thai', 'da_xoa').neq('id', customerId)
           .ilike('primary_phone', `%${soMoiLamChinh.cuoi9}`).limit(1)
         if (aiDangGiu && aiDangGiu.length) {
@@ -3554,8 +3553,7 @@ export type Kenh = { id: number; channel_l1: string; channel_l2: string | null; 
 export async function listKenh(): Promise<Kenh[]> {
   await requireStaff()
   await doQuyen('he_thong.kenh')
-  const db = dataClient()
-  const { data, error } = await db.from('dim_channel')
+  const { data, error } = await bangCskh('dim_channel')
     .select('id, channel_l1, channel_l2, sort_order').order('channel_l1').order('sort_order').order('channel_l2')
   if (error) throw new Error(error.message)
   const ds = (data ?? []) as (Kenh & { sort_order: number })[]
@@ -3569,7 +3567,7 @@ export async function listKenh(): Promise<Kenh[]> {
 export async function kenhChon(): Promise<Kenh[]> {
   await requireStaff()
   await doQuyen('he_thong.kenh')
-  const { data, error } = await dataClient().from('dim_channel')
+  const { data, error } = await bangCskh('dim_channel')
     .select('id, channel_l1, channel_l2, sort_order').order('channel_l1').order('sort_order').order('channel_l2')
   if (error) throw new Error(error.message)
   return (data ?? []).map((d) => {
@@ -4169,7 +4167,6 @@ export async function timKhachTheoSdt(sdt: string): Promise<KhachKhopSdt> {
   await doQuyen('cs.khach.xem')
   const { cuoi9, hopLe } = chuanHoaSdt(sdt)
   if (!hopLe || cuoi9.length < 9) return { nguon: null }
-  const db = dataClient()
 
   // 1) Khách CS đã có (bỏ đã xoá) — khớp theo 9 số cuối của primary_phone.
   const { data: cs } = await bangCskh('cs_customers')
@@ -4194,7 +4191,7 @@ export async function timKhachTheoSdt(sdt: string): Promise<KhachKhopSdt> {
   //    được cập nhật. Code cũ ưu tiên cột đóng băng ⇒ sửa tỉnh một khách xong CS vẫn hiện giá
   //    trị cũ, không lỗi gì để lần ra.
   // Quy ước tỉnh nay lấy theo chuẩn CS: `province` = tỉnh MỚI, `province_truoc_sap_nhap` = tỉnh cũ.
-  const { data: sa } = await db.from('customers')
+  const { data: sa } = await bangCskh('customers')
     .select('name, phone_chuan, address, province, customer_code')
     .eq('phone_no0', cuoi9).limit(1)
   if (sa && sa.length) {
@@ -4252,7 +4249,6 @@ export async function taoKhachChoDuyet(input: {
     return { ok: false, error: 'SĐT không đúng định dạng (vd 0xxxxxxxxx). Bỏ trống cũng được — hồ sơ sẽ vào danh sách cần xin lại số.' }
   }
 
-  const db = dataClient()
   // Chống trùng chỉ chạy khi CÓ số — không số thì không có gì để so, và mọi hồ sơ thiếu số
   // sẽ khớp lẫn nhau nếu so bằng chuỗi rỗng.
   const { data: trung } = coGoSdt
@@ -4269,7 +4265,7 @@ export async function taoKhachChoDuyet(input: {
   // Khách chung với Sales? -> lấy customer_code để liên kết (tái dùng hồ sơ Sales).
   // Không có số thì không tra được — bỏ qua, hồ sơ vẫn tạo bình thường.
   const { data: sa } = coGoSdt
-    ? await db.from('customers').select('customer_code').eq('phone_no0', cuoi9).limit(1)
+    ? await bangCskh('customers').select('customer_code').eq('phone_no0', cuoi9).limit(1)
     : { data: null }
   const customerCode = sa && sa.length ? (sa[0] as { customer_code: string | null }).customer_code : null
 
@@ -4330,10 +4326,11 @@ export async function taoKhachChoDuyet(input: {
 export async function taoHoSoTuSales(maSales: string): Promise<{ ok: true; id: string; noi: boolean } | { ok: false; error: string }> {
   await requireStaff()
   await doQuyen('cs.khach.sua')
-  const chan = chanMd('chuyển khách Sales sang CSKH'); if (chan) return chan
-  const nv = await layNhanVien()
-  const { data, error } = await dataClient().rpc('cs_sales_sang_cskh', { p_ma: maSales, p_nguoi: nv?.email ?? 'cskh' })
-  if (error) return { ok: false, error: error.message }
+  const nguoi = (await layNhanVien())?.email ?? 'cskh'
+  const { data, error } = cskhNguon() === 'md'
+    ? await mdClient().schema('sales').rpc('move_to_service', { p_code: maSales, p_actor: nguoi })
+    : await dataClient().rpc('cs_sales_sang_cskh', { p_ma: maSales, p_nguoi: nguoi })
+  if (error) return { ok: false, error: thongBaoLoiDb(error, 'cs_sales_sang_cskh') }
   const kq = (data as { ket_qua: string; cs_id: string | null; ly_do: string | null }[] | null)?.[0]
   if (!kq?.cs_id || kq.ket_qua === 'can_xem') return { ok: false, error: kq?.ly_do ?? 'Chưa tạo được hồ sơ CSKH.' }
   revalidatePath('/khach-hang'); revalidatePath('/bh-cho-kich-hoat'); revalidatePath('/sales/khach')
@@ -4433,28 +4430,11 @@ export type BHChoKichHoat = {
 export async function bhChoKichHoat(q = '', nguon?: string, limit = 500): Promise<BHChoKichHoat[]> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
-  if (cskhNguon() === 'md') {
-    // Đợt 3: chỉ máy ĐÃ LẮP chưa kích hoạt. Đơn Sales chờ gắn máy còn ở GWT-SalesTracking (đợt 6).
-    if (nguon && nguon !== 'da_lap_chua_kich_hoat') return []
-    let m = bangCskh('v_installed_base').select('serial, internal_code, product_name, customer_id, customer_name, primary_phone, install_address, install_date')
-      .eq('warranty_activated', false).eq('status', 'active')
-    const kw = antoanChoOr(q.trim())
-    if (kw) m = m.or(['serial', 'internal_code', 'product_name', 'customer_name', 'primary_phone'].map((c) => `${c}.ilike.%${kw}%`).join(','))
-    const { data, error } = await m.order('install_date', { ascending: false, nullsFirst: false }).order('serial').limit(limit)
-    if (error) throw new Error(error.message)
-    return ((data ?? []) as (Pick<Machine, 'serial' | 'internal_code' | 'product_name' | 'customer_id' | 'customer_name' | 'primary_phone' | 'install_date'> & { install_address: string | null })[])
-      .map((r) => ({
-        nguon: 'da_lap_chua_kich_hoat', serial: r.serial, ma_noi_bo: r.internal_code, ten_noi_bo: r.product_name, customer_id: r.customer_id,
-        ten_khach: r.customer_name, sdt_khach: r.primary_phone, dia_chi: r.install_address, ngay_lap: r.install_date, ngay_dat_hang: null,
-        ma_don: null, so_luong: 1, ma_sales: null,
-      }))
-  }
-  let query = dataClient().from('v_bh_cho_kich_hoat')
+  let query = bangCskh('v_bh_cho_kich_hoat')
     .select('nguon, serial, ma_noi_bo, ten_noi_bo, customer_id, ten_khach, sdt_khach, dia_chi, ngay_lap, ngay_dat_hang, ma_don, so_luong, ma_sales')
   if (nguon) query = query.eq('nguon', nguon)
-  const term = q.trim()
-  if (term) {
-    const safe = term.replace(/[%_]/g, (c) => '\\' + c)
+  const safe = antoanChoOr(q)
+  if (safe) {
     query = query.or(
       `serial.ilike.%${safe}%,ma_noi_bo.ilike.%${safe}%,ten_noi_bo.ilike.%${safe}%,` +
         `ten_khach.ilike.%${safe}%,sdt_khach.ilike.%${safe}%,ma_don.ilike.%${safe}%`
@@ -5751,8 +5731,7 @@ export type DoiTac = { ten: string; loai: string }
 export async function doiTacChon(): Promise<DoiTac[]> {
   await requireStaff()
   await doQuyen('cs.may.xem')
-  const { data, error } = await dataClient()
-    .from('dim_channel').select('channel_l1, channel_l2, sort_order')
+  const { data, error } = await bangCskh('dim_channel').select('channel_l1, channel_l2, sort_order')
     .in('channel_l1', ['Đại lý', 'KTS', 'KOL'])
     .order('channel_l1').order('sort_order')
   if (error) throw new Error(error.message)
@@ -5782,8 +5761,7 @@ export async function donDaiLyChon(): Promise<DonDaiLy[]> {
   // CEO chốt 22/08: "đại lý" ở đây gồm CẢ KTS và KOL (Hannah), không chỉ kênh tên 'Đại lý'.
   // Đo prod 22/08: lọc mỗi 'Đại lý' ra 27 đơn, gộp cả ba kênh ra 130 — tức bản cũ giấu mất
   // 100 đơn KOL (riêng Hannah 65) và 10 đơn KTS. CS không tìm thấy đơn nên không gắn được máy nào.
-  const { data, error } = await dataClient()
-    .from('sales_order_lines')
+  const { data, error } = await bangCskh('sales_order_lines')
     .select('order_code, channel, channel_detail, order_date, customer_name, product_name')
     .in('channel', ['Đại lý', 'KTS', 'KOL'])
     .order('order_date', { ascending: false, nullsFirst: false })
@@ -5818,10 +5796,16 @@ export async function ganDaiLyChoMay(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireStaff()
   await doQuyen('cs.may.kich_hoat_bh')
-  const chan = chanMd('nối đơn đại lý'); if (chan) return chan
+  const ten = (doiTac ?? '').trim()
+  if (cskhNguon() === 'md') {
+    const kq = await mayMd('set_machine_dealer', { p_serial: serial, p_name: ten, p_order_code: orderCode?.trim() || null })
+    if (!kq.ok) return kq
+    await ghiAudit(ten ? 'gan_dai_ly_may' : 'go_dai_ly_may', `may:${serial}`, ten ? { dai_ly: ten, order_code: orderCode?.trim() || null } : undefined)
+    revalidatePath(`/may/${encodeURIComponent(serial)}`)
+    return { ok: true }
+  }
   const db = dataClient()
 
-  const ten = (doiTac ?? '').trim()
   if (!ten) {
     const { error } = await db.from('installed_base')
       .update({ dai_ly_ten: null, dai_ly_don: null, dai_ly_gan_luc: null, updated_at: new Date().toISOString() })
@@ -5838,7 +5822,7 @@ export async function ganDaiLyChoMay(
   // hoặc chọn bừa một đơn — cái sau tệ hơn hẳn vì nó trông như dữ liệu thật.
   const ma = (orderCode ?? '').trim() || null
   if (ma) {
-    const { data: don } = await db.from('sales_order_lines')
+    const { data: don } = await bangCskh('sales_order_lines')
       .select('order_code').eq('order_code', ma).limit(1)
     if (!don?.length) return { ok: false, error: `Không thấy đơn ${ma}.` }
   }
@@ -6054,7 +6038,6 @@ export async function soatKenhKhach(
 ): Promise<KetQuaTrang<DongSoatKenh>> {
   await requireStaff()
   await doQuyen('cs.khach.xem')
-  const db = dataClient()
   const moi = MOI_TRANG
   const trang = Math.max(1, tuyChon.trang ?? 1)
   // ⇅ Khách · Mã KH · Tỉnh (SAP_KENH: id cột bảng → cột cs_customers); mặc định tên A→Z như trước.
@@ -6090,7 +6073,7 @@ export async function soatKenhKhach(
   const chIds = [...new Set(rows0.map((r) => r.channel_id).filter((x) => x != null))] as number[]
   const tenKenh = new Map<number, string>()
   if (chIds.length) {
-    const { data: ch } = await db.from('dim_channel').select('id, channel_l1, channel_l2').in('id', chIds)
+    const { data: ch } = await bangCskh('dim_channel').select('id, channel_l1, channel_l2').in('id', chIds)
     for (const c of (ch ?? []) as { id: number; channel_l1: string; channel_l2: string | null }[])
       tenKenh.set(c.id, [c.channel_l1, c.channel_l2].filter(Boolean).join(' › '))
   }

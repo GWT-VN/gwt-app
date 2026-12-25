@@ -2,7 +2,6 @@ import 'server-only'
 import { gomDon, type DauDonApp, type DongMua, type DongTien, type DsDonKhach } from '@/components/khach/don-hang'
 import { chiTietDon, type DonChiTiet } from '@/app/sales/actions'
 import { bangCskh, cotCskh } from '@/lib/cskh/bang'
-import { dataClient } from '@/lib/nen-tang/db'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 
 /**
@@ -14,10 +13,9 @@ export async function donHangCuaKhach(maSales: string | null): Promise<DsDonKhac
   if (!maSales) return { kieu: 'chua-ma' }
   if (!(await coTheVaoSales().catch(() => false))) return { kieu: 'khong-quyen' }
   try {
-    const db = dataClient()
     const [mua, app] = await Promise.all([
-      db.from('customer_purchases').select('order_code, order_date, source_tab, is_gift, product_name').eq('customer_code', maSales).order('id'),
-      db.from('sales_orders').select('order_id, order_code, order_date, source_tab, status, total_vat').eq('customer_code', maSales),
+      bangCskh('customer_purchases').select('order_code, order_date, source_tab, is_gift, product_name').eq('customer_code', maSales).order('id'),
+      bangCskh('sales_orders').select('order_id, order_code, order_date, source_tab, status, total_vat').eq('customer_code', maSales),
     ])
     if (mua.error || app.error) return { kieu: 'loi' }
     const dongMua = (mua.data ?? []) as DongMua[]
@@ -26,9 +24,9 @@ export async function donHangCuaKhach(maSales: string | null): Promise<DsDonKhac
     const chiApp = dau.filter((h) => !co.has(h.order_code))
     const ma = [...new Set([...co, ...dau.map((h) => h.order_code)])]
     const [tien, items] = await Promise.all([
-      ma.length ? db.from('sales_order_lines').select('order_code, amount_vat, fulfillment_status').in('order_code', ma) : { data: [], error: null },
+      ma.length ? bangCskh('sales_order_lines').select('order_code, amount_vat, fulfillment_status').in('order_code', ma) : { data: [], error: null },
       chiApp.length
-        ? db.from('sales_order_items').select('order_id, product_name, is_gift').in('order_id', chiApp.map((h) => h.order_id)).order('line_no')
+        ? bangCskh('sales_order_items').select('order_id, product_name, is_gift').in('order_id', chiApp.map((h) => h.order_id)).order('line_no')
         : { data: [], error: null },
     ])
     if (tien.error || items.error) return { kieu: 'loi' }

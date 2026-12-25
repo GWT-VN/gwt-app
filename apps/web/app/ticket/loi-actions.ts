@@ -544,7 +544,7 @@ export async function duLieuTanSuat(): Promise<{ ca: DongCa[]; ban: MauSo[]; nha
   const db = dataClient()
   const [ca, ban, nhap] = await Promise.all([
     docHetView(db, 'v_loi_ca', ['id']),
-    docHetView(db, 'v_loi_so_ban', ['internal_code', 'thang']),
+    docHetTruyVan<Record<string, unknown>>(bangCskh('v_loi_so_ban').select('*').order('internal_code').order('thang')),
     docHetView(db, 'v_loi_so_nhap', ['internal_code', 'thang']),
   ])
   return {

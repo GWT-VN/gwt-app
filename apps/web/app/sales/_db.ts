@@ -1,5 +1,9 @@
 import 'server-only'
+import { bangCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
+import { vatMd } from '@/lib/cskh/vat'
 import { dataClient } from '@/lib/nen-tang/db'
+import { dauMaDon, dauMaKhach, goiSales } from '@/lib/sales/ghi'
 import { deriveSourceTab, TAB_LETTER, phoneChuan, lineAmount, isMaintenance, yymmdd, nextSeqCode, oSheetBoSung } from './_calc'
 import type { CatalogPick, ChannelOpt, CustomerInput, NewOrderInput, OrderFormInitial } from './_types'
 import { vatMacDinh } from './_types'
@@ -9,12 +13,11 @@ import { DON_MAC_DINH } from './_types'
 
 // ───────────── Nguồn cho form ─────────────
 export async function listCatalogForPicker(): Promise<CatalogPick[]> {
-  const db = dataClient()
-  const { data, error } = await db
-    .from('catalog_item')
-    .select('"Mã nội bộ","Tên ngắn gọn (đề xuất)","Danh mục cấp 1","Danh mục cấp 2","Mã cũ","Mã đối tác/Kho",vat_pct,vat_loai')
+  const md = cskhNguon() === 'md'
+  const { data, error } = await bangCskh('catalog_item')
+    .select(`"Mã nội bộ","Tên ngắn gọn (đề xuất)","Danh mục cấp 1","Danh mục cấp 2","Mã cũ","Mã đối tác/Kho",${md ? '"Mức VAT"' : 'vat_pct,vat_loai'}`)
   if (error) throw error
-  return ((data ?? []) as Array<Record<string, string | null>>)
+  return ((data ?? []) as unknown as Array<Record<string, string | null>>)
     .map((r) => ({
       internal_code: (r['Mã nội bộ'] ?? '').trim(),
       name: (r['Tên ngắn gọn (đề xuất)'] || r['Mã nội bộ'] || '').trim(),
@@ -22,17 +25,16 @@ export async function listCatalogForPicker(): Promise<CatalogPick[]> {
       category_l2: r['Danh mục cấp 2'],
       ma_cu: r['Mã cũ'],
       ma_doitac: r['Mã đối tác/Kho'],
-      vat_pct: r.vat_pct == null ? null : Number(r.vat_pct),
-      vat_loai: (r.vat_loai as 'VAT' | 'KCT' | 'KAD' | null) ?? null,
+      ...(md
+        ? vatMd(r['Mức VAT'])
+        : { vat_pct: r.vat_pct == null ? null : Number(r.vat_pct), vat_loai: (r.vat_loai as 'VAT' | 'KCT' | 'KAD' | null) ?? null }),
     }))
     .filter((r) => r.internal_code)
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
 }
 
 export async function listChannels(): Promise<ChannelOpt[]> {
-  const db = dataClient()
-  const { data } = await db
-    .from('dim_channel')
+  const { data } = await bangCskh('dim_channel')
     .select('id, channel_l1, channel_l2')
     .order('sort_order', { ascending: true, nullsFirst: false })
   return (data ?? []) as ChannelOpt[]
@@ -53,32 +55,29 @@ export async function listChannels(): Promise<ChannelOpt[]> {
  * Cắt 80 ký tự cho câu gõ — hàm dưới DB tự chuẩn hoá phần còn lại, nhưng không việc gì
  * phải đẩy cả đoạn văn xuống mạng.
  */
-export async function searchCustomersForPicker(q: string) {
-  const db = dataClient()
+type KhachGoiY = {
+  customer_code: string
+  name: string | null
+  phone: string | null
+  phone_chuan: string | null
+  province: string | null
+  province_moi: string | null
+}
+export async function searchCustomersForPicker(q: string): Promise<KhachGoiY[]> {
   const s = q.trim().slice(0, 80)
   if (!s) return []
-  const { data, error } = await db.rpc('sales_tim_khach', { q: s, gioi_han: 20 })
+  if (cskhNguon() === 'md') return (await goiSales<KhachGoiY[] | null>('search_customers', { q: s, gioi_han: 20 })) ?? []
+  const { data, error } = await dataClient().rpc('sales_tim_khach', { q: s, gioi_han: 20 })
   if (error) throw error
-  return (data ?? []) as Array<{
-    customer_code: string
-    name: string | null
-    phone: string | null
-    phone_chuan: string | null
-    province: string | null
-    province_moi: string | null
-  }>
+  return (data ?? []) as KhachGoiY[]
 }
 
 // ───────────── Sinh mã đơn (không đụng cả 2 bảng) ─────────────
-async function nextOrderCode(
-  db: ReturnType<typeof dataClient>,
-  ymd: string,
-  letter: string
-): Promise<string> {
+async function nextOrderCode(ymd: string, letter: string): Promise<string> {
   const prefix = `${ymd}-${letter}`
   const [a, b] = await Promise.all([
-    db.from('sales_orders').select('order_code').ilike('order_code', `${prefix}%`),
-    db.from('sales_order_lines').select('order_code').ilike('order_code', `${prefix}%`),
+    bangCskh('sales_orders').select('order_code').ilike('order_code', `${prefix}%`),
+    bangCskh('sales_order_lines').select('order_code').ilike('order_code', `${prefix}%`),
   ])
   const codes = [...(a.data ?? []), ...(b.data ?? [])].map((r) => (r as { order_code: string }).order_code)
   return nextSeqCode(codes, prefix)
@@ -107,43 +106,52 @@ function buildItems(input: NewOrderInput, orderId?: string) {
   })
 }
 
+/** Đầu đơn — mọi ô trừ tổng tiền (tạo và sửa ghi cùng một bộ ô). */
+function dauDon(input: NewOrderInput, source_tab: string) {
+  return {
+    source_tab,
+    customer_code: input.customer_code || null,
+    phone: input.phone || null,
+    customer_name: input.customer_name || null,
+    address: input.address || null,
+    province: input.province || null,
+    order_date: input.order_date,
+    channel_id: input.channel_id || null,
+    partner_order_code: input.partner_order_code || null,
+    status: input.status || null,
+    payment_status: input.payment_status || null,
+    payment_method: input.payment_method || null,
+    shipping_code: input.shipping_code || null,
+    install_date: input.install_date || null,
+    ...oSheetBoSung(input),
+    note: input.note || null,
+  }
+}
+
 // ───────────── Tạo đơn ─────────────
 
 export async function createSalesOrder(
   input: NewOrderInput,
   createdBy: string | null
 ): Promise<{ order_code: string }> {
-  const db = dataClient()
   if (!input.items.length) throw new Error('Đơn phải có ít nhất 1 sản phẩm.')
   const source_tab = deriveSourceTab(input.items)
+  if (cskhNguon() === 'md') {
+    const p = { ...dauDon(input, source_tab), created_by: createdBy }
+    return { order_code: await goiSales<string>('save_order', { p, p_items: buildItems(input), p_prefix: dauMaDon() }) }
+  }
   const letter = TAB_LETTER[source_tab] ?? 'O'
   const ymd = yymmdd(input.order_date)
   const items = buildItems(input)
   const total = items.reduce((s, i) => s + i.amount_vat, 0)
 
   for (let attempt = 0; attempt < 6; attempt++) {
-    const order_code = await nextOrderCode(db, ymd, letter)
-    const { data: ord, error } = await db
-      .from('sales_orders')
+    const order_code = await nextOrderCode(ymd, letter)
+    const { data: ord, error } = await bangCskh('sales_orders')
       .insert({
         order_code,
-        source_tab,
-        customer_code: input.customer_code || null,
-        phone: input.phone || null,
-        customer_name: input.customer_name || null,
-        address: input.address || null,
-        province: input.province || null,
-        order_date: input.order_date,
-        channel_id: input.channel_id || null,
-        partner_order_code: input.partner_order_code || null,
-        status: input.status || null,
-        payment_status: input.payment_status || null,
-        payment_method: input.payment_method || null,
-        shipping_code: input.shipping_code || null,
-        install_date: input.install_date || null,
-        ...oSheetBoSung(input),
+        ...dauDon(input, source_tab),
         total_vat: total,
-        note: input.note || null,
         created_by: createdBy,
       })
       .select('order_id, order_code')
@@ -153,9 +161,9 @@ export async function createSalesOrder(
       throw error
     }
     const rows = items.map((it) => ({ ...it, order_id: ord.order_id }))
-    const { error: e2 } = await db.from('sales_order_items').insert(rows)
+    const { error: e2 } = await bangCskh('sales_order_items').insert(rows)
     if (e2) {
-      await db.from('sales_orders').delete().eq('order_id', ord.order_id) // tránh mồ côi
+      await bangCskh('sales_orders').delete().eq('order_id', ord.order_id) // tránh mồ côi
       throw e2
     }
     return { order_code: ord.order_code }
@@ -165,71 +173,59 @@ export async function createSalesOrder(
 
 // ───────────── Sửa đơn ─────────────
 export async function updateSalesOrder(orderCode: string, input: NewOrderInput): Promise<{ order_code: string }> {
-  const db = dataClient()
   if (!input.items.length) throw new Error('Đơn phải có ít nhất 1 sản phẩm.')
-  const { data: existing } = await db.from('sales_orders').select('order_id').eq('order_code', orderCode).maybeSingle()
+  if (cskhNguon() === 'md') {
+    await goiSales('save_order', { p: dauDon(input, deriveSourceTab(input.items)), p_items: buildItems(input), p_code: orderCode, p_prefix: dauMaDon() })
+    return { order_code: orderCode }
+  }
+  const { data: existing } = await bangCskh('sales_orders').select('order_id').eq('order_code', orderCode).maybeSingle()
   if (!existing) throw new Error('Không tìm thấy đơn để sửa (chỉ sửa được đơn tạo từ app).')
   const orderId = (existing as { order_id: string }).order_id
   const source_tab = deriveSourceTab(input.items)
   const items = buildItems(input, orderId)
   const total = items.reduce((s, i) => s + i.amount_vat, 0)
 
-  const { error: eU } = await db
-    .from('sales_orders')
+  const { error: eU } = await bangCskh('sales_orders')
     .update({
-      source_tab,
-      customer_code: input.customer_code || null,
-      phone: input.phone || null,
-      customer_name: input.customer_name || null,
-      address: input.address || null,
-      province: input.province || null,
-      order_date: input.order_date,
-      channel_id: input.channel_id || null,
-      partner_order_code: input.partner_order_code || null,
-      status: input.status || null,
-      payment_status: input.payment_status || null,
-      payment_method: input.payment_method || null,
-      shipping_code: input.shipping_code || null,
-      install_date: input.install_date || null,
-      ...oSheetBoSung(input),
+      ...dauDon(input, source_tab),
       total_vat: total,
-      note: input.note || null,
       updated_at: new Date().toISOString(),
     })
     .eq('order_id', orderId)
   if (eU) throw eU
 
-  await db.from('sales_order_items').delete().eq('order_id', orderId) // thay toàn bộ dòng
-  const { error: eI } = await db.from('sales_order_items').insert(items)
+  await bangCskh('sales_order_items').delete().eq('order_id', orderId) // thay toàn bộ dòng
+  const { error: eI } = await bangCskh('sales_order_items').insert(items)
   if (eI) throw eI
   return { order_code: orderCode }
 }
 
 export async function deleteSalesOrder(orderCode: string): Promise<void> {
-  const db = dataClient()
-  const { data: existing } = await db.from('sales_orders').select('order_id').eq('order_code', orderCode).maybeSingle()
+  if (cskhNguon() === 'md') return goiSales('delete_order', { p_code: orderCode, p_prefix: dauMaDon() })
+  const { data: existing } = await bangCskh('sales_orders').select('order_id').eq('order_code', orderCode).maybeSingle()
   if (!existing) throw new Error('Chỉ xoá được đơn tạo từ app (đơn từ Google Sheet không xoá ở đây).')
   const orderId = (existing as { order_id: string }).order_id
-  await db.from('sales_order_items').delete().eq('order_id', orderId)
-  const { error } = await db.from('sales_orders').delete().eq('order_id', orderId)
+  await bangCskh('sales_order_items').delete().eq('order_id', orderId)
+  const { error } = await bangCskh('sales_orders').delete().eq('order_id', orderId)
   if (error) throw error
 }
 
 /** Đọc đơn app -> dữ liệu điền form sửa. Null nếu không phải đơn app. */
+/** Tới ngày v2 chạy thật, đơn app cũ ở đây chỉ xem: lần chép sau sẽ đè mất chỗ vừa sửa. */
+export const donSuaDuoc = (ma: string) => cskhNguon() !== 'md' || ma.startsWith(dauMaDon())
+
 export async function getOrderForEdit(orderCode: string): Promise<OrderFormInitial | null> {
-  const db = dataClient()
-  const { data: h } = await db.from('sales_orders').select('*').eq('order_code', orderCode).maybeSingle()
+  if (!donSuaDuoc(orderCode)) return null
+  const { data: h } = await bangCskh('sales_orders').select('*').eq('order_code', orderCode).maybeSingle()
   if (!h) return null
   const header = h as Record<string, unknown>
-  const { data: items } = await db
-    .from('sales_order_items')
+  const { data: items } = await bangCskh('sales_order_items')
     .select('*')
     .eq('order_id', header.order_id as string)
     .order('line_no', { ascending: true })
   // Đơn đã lên Google Sheet → form lấy theo bản Sheet cho những ô Sheet có (Sheet là nguồn chuẩn — _sheet-uu-tien.ts).
   // Kênh giữ theo app (form chọn theo mã kênh, Sheet chỉ lưu chữ).
-  const { data: banSheet } = await db
-    .from('sales_order_lines')
+  const { data: banSheet } = await bangCskh('sales_order_lines')
     .select('order_date, customer_name, province, channel, channel_detail, fulfillment_status, payment_status, partner_order_code, note, internal_code, product_name, category_l1, category_l2, quantity, unit_price_vat, vat_pct, vat_loai')
     .eq('order_code', orderCode)
     .order('id', { ascending: true })
@@ -238,7 +234,7 @@ export async function getOrderForEdit(orderCode: string): Promise<OrderFormIniti
   // Ô bổ sung trên Sheet (SĐT, địa chỉ, cọc, ô POE…) — bảng sales_order_sheet_bo_sung; chưa có bảng / lỗi → giữ bản app.
   let bs: Record<string, unknown> | null = null
   if (ms.length) {
-    const { data: b, error: eB } = await db.from('sales_order_sheet_bo_sung').select('data').eq('order_code', orderCode).maybeSingle()
+    const { data: b, error: eB } = await bangCskh('sales_order_sheet_bo_sung').select('data').eq('order_code', orderCode).maybeSingle()
     if (!eB && b) bs = (b as { data: Record<string, unknown> }).data ?? null
   }
   const itemsApp: OrderFormInitial['items'] = ((items ?? []) as Array<Record<string, unknown>>).map((it) => ({
@@ -328,16 +324,14 @@ const CUST_COLS =
   'customer_code, name, phone, phone_chuan, address, province, province_moi, company_invoice, tax_code, note, channel_id, email, ngay_sinh, dia_chi_cty, sdt_cty, email_cty, nguoi_dai_dien, chuc_vu_dai_dien, sales_owner'
 
 export async function findCustomerByPhone(phone: string): Promise<{ customer_code: string; name: string | null } | null> {
-  const db = dataClient()
   const p = phoneChuan(phone)
   if (!p) return null
-  const { data } = await db.from('customers').select('customer_code, name').eq('phone_chuan', p).limit(1).maybeSingle()
+  const { data } = await bangCskh('customers').select('customer_code, name').eq('phone_chuan', p).limit(1).maybeSingle()
   return (data as { customer_code: string; name: string | null } | null) ?? null
 }
 
 export async function getCustomerForEdit(code: string): Promise<CustomerInput | null> {
-  const db = dataClient()
-  const { data } = await db.from('customers').select(CUST_COLS).eq('customer_code', code).maybeSingle()
+  const { data } = await bangCskh('customers').select(CUST_COLS).eq('customer_code', code).maybeSingle()
   if (!data) return null
   const c = data as Record<string, unknown>
   return {
@@ -360,9 +354,8 @@ export async function getCustomerForEdit(code: string): Promise<CustomerInput | 
   }
 }
 
-async function nextCustomerCode(db: ReturnType<typeof dataClient>): Promise<string> {
-  const { data } = await db
-    .from('customers')
+async function nextCustomerCode(): Promise<string> {
+  const { data } = await bangCskh('customers')
     .select('customer_code')
     .ilike('customer_code', 'KA%')
     .order('customer_code', { ascending: false })
@@ -400,10 +393,10 @@ function cleanCustomerAppFields(input: CustomerInput) {
 }
 
 /** Mã khách hệ mới cho người sắp tạo — tra SĐT trước, hết cách mới cấp số mới. */
-async function maKhachMoi(db: ReturnType<typeof dataClient>, phone: string | null): Promise<string | null> {
+async function maKhachMoi(phone: string | null): Promise<string | null> {
   const [cs, sales] = await Promise.all([
-    db.from('cs_customers').select('primary_phone, ma_kh').not('ma_kh', 'is', null).limit(5000),
-    db.from('customers').select('phone, ma_kh').not('ma_kh', 'is', null).limit(5000),
+    bangCskh('cs_customers').select('primary_phone, ma_kh').not('ma_kh', 'is', null).limit(5000),
+    bangCskh('customers').select('phone, ma_kh').not('ma_kh', 'is', null).limit(5000),
   ])
   const doi = (ds: unknown, cot: string): DongCoMa[] =>
     ((ds ?? []) as Array<Record<string, unknown>>).map((r) => ({
@@ -415,17 +408,17 @@ async function maKhachMoi(db: ReturnType<typeof dataClient>, phone: string | nul
   if (cu) return cu
 
   // Người mới thật -> bộ cấp số dùng chung (có khoá, hai khu bấm cùng lúc không đụng mã).
-  const { data } = await db.rpc('cap_ma_kh')
+  const { data } = await dataClient().rpc('cap_ma_kh')
   return (data as string) ?? null
 }
 
 export async function createCustomer(input: CustomerInput): Promise<{ customer_code: string }> {
-  const db = dataClient()
   const fields = cleanCustomer(input)
-  const ma_kh = await maKhachMoi(db, input.phone)
+  if (cskhNguon() === 'md') return { customer_code: await goiSales<string>('save_customer', { p: fields, p_prefix: dauMaKhach() }) }
+  const ma_kh = await maKhachMoi(input.phone)
   for (let attempt = 0; attempt < 6; attempt++) {
-    const code = await nextCustomerCode(db)
-    const { error } = await db.from('customers').insert({ customer_code: code, ma_kh, ...fields })
+    const code = await nextCustomerCode()
+    const { error } = await bangCskh('customers').insert({ customer_code: code, ma_kh, ...fields })
     if (error) {
       if ((error as { code?: string }).code === '23505') continue
       throw error
@@ -448,21 +441,21 @@ export async function createCustomer(input: CustomerInput): Promise<{ customer_c
  * Bỏ được sau chặng B của `docs/sales/LO-TRINH-BO-APPSCRIPT.md`.
  */
 export async function updateCustomer(code: string, input: CustomerInput): Promise<void> {
-  const db = dataClient()
   const fields = isAppCustomer(code) ? cleanCustomer(input) : cleanCustomerAppFields(input)
-  const { error } = await db.from('customers').update(fields).eq('customer_code', code)
+  if (cskhNguon() === 'md') { await goiSales('save_customer', { p: fields, p_code: code }); return }
+  const { error } = await bangCskh('customers').update(fields).eq('customer_code', code)
   if (error) throw error
 }
 
 export async function deleteCustomer(code: string): Promise<void> {
   if (!isAppCustomer(code)) throw new Error('Chỉ xoá được khách tạo từ app (mã KA).')
-  const db = dataClient()
+  if (cskhNguon() === 'md') return goiSales('delete_customer', { p_code: code, p_prefix: dauMaKhach() })
   const [orders, cs] = await Promise.all([
-    db.from('customer_purchases').select('*', { count: 'exact', head: true }).eq('customer_code', code),
-    db.from('cs_customers').select('*', { count: 'exact', head: true }).eq('customer_code', code),
+    bangCskh('customer_purchases').select('*', { count: 'exact', head: true }).eq('customer_code', code),
+    bangCskh('cs_customers').select('*', { count: 'exact', head: true }).eq('customer_code', code),
   ])
   if ((orders.count ?? 0) > 0 || (cs.count ?? 0) > 0)
     throw new Error('Khách này đang có đơn / hồ sơ CS liên kết — gỡ liên kết trước khi xoá.')
-  const { error } = await db.from('customers').delete().eq('customer_code', code)
+  const { error } = await bangCskh('customers').delete().eq('customer_code', code)
   if (error) throw error
 }

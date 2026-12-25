@@ -9,7 +9,7 @@ import { thongBaoLoiDb } from '@/lib/loi/kiemDauVao'
 type Ham =
   | 'record_machine_event' | 'sync_serial_status' | 'approve_serial_request' | 'install_machine' | 'install_bundle' | 'activate_machine'
   | 'assign_serial' | 'replace_serial' | 'cancel_install' | 'set_bundle_date' | 'return_machine' | 'swap_machine'
-  | 'create_maintenance_plan' | 'save_maintenance_schedule' | 'complete_visit' | 'move_visits' | 'log_filter_replacement' | 'create_trip'
+  | 'create_maintenance_plan' | 'save_maintenance_schedule' | 'complete_visit' | 'move_visits' | 'log_filter_replacement' | 'create_trip' | 'set_machine_dealer'
 
 export async function mayMd<T = unknown>(ham: Ham, p: Record<string, unknown>): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   const { data, error } = await mdClient().schema('customer_care').rpc(ham, p)

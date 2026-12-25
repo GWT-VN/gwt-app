@@ -8,7 +8,8 @@ import { cskhNguon } from './nguon'
  */
 const MD = {
   // Bảng gốc dùng chung (schema public): ghi khách đi lib/cskh/khach.ts, ghi ticket đi lib/cskh/ticket.ts — ở đây chỉ đọc.
-  cs_customers: { bang: 'customers', schema: 'public', cot: {} },
+  // `v_customers` = public.customers trừ khách mới có bên Sales (chưa giao máy).
+  cs_customers: { bang: 'v_customers', cot: {} },
   tickets: { bang: 'tickets', schema: 'public', cot: {} },
   customer_contacts: { bang: 'customer_contacts', schema: 'public', cot: {} },
   customer_addresses: { bang: 'customer_addresses', cot: { dia_chi: 'address', loai: 'kind', tinh: 'province', ghi_chu: 'note' } },
@@ -100,6 +101,28 @@ const MD = {
       duyet_boi: 'reviewed_by', duyet_luc: 'reviewed_at',
     },
   },
+  // Khu Sales (đợt 6): đọc qua view giữ tên cột ST; ghi đơn, khách, giá, khuyến mãi đi lib/sales/ghi.ts.
+  customers: { bang: 'v_customers', schema: 'sales', cot: {} },
+  customer_purchases: { bang: 'v_purchases', schema: 'sales', cot: {} },
+  sales_order_lines: { bang: 'v_order_lines', schema: 'sales', cot: {} },
+  sales_order_sheet_bo_sung: { bang: 'v_order_extras', schema: 'sales', cot: {} },
+  sales_orders: { bang: 'v_app_orders', schema: 'sales', cot: {} },
+  sales_order_items: { bang: 'v_app_order_items', schema: 'sales', cot: {} },
+  dim_channel: { bang: 'v_channels', schema: 'sales', cot: {} },
+  v_khach_da_nhan_may: { bang: 'v_received_machine', schema: 'sales', cot: {} },
+  sales_bac_khach: { bang: 'v_customer_tiers', schema: 'sales', cot: {} },
+  sales_chinh_sach_gia: { bang: 'price_policies', schema: 'sales', cot: {} },
+  sales_ctkm: { bang: 'promotions', schema: 'sales', cot: {} },
+  sales_ctkm_kenh: { bang: 'promotion_channels', schema: 'sales', cot: {} },
+  sales_ctkm_sp: { bang: 'promotion_products', schema: 'sales', cot: {} },
+  sales_ctkm_qua: { bang: 'promotion_gifts', schema: 'sales', cot: {} },
+  sales_ctkm_khach: { bang: 'v_promotion_customers', schema: 'sales', cot: {} },
+  sales_ctkm_tru_nhom: { bang: 'promotion_excluded_groups', schema: 'sales', cot: {} },
+  v_bh_cho_kich_hoat: { bang: 'v_activation_queue', cot: {} },
+  v_loi_so_ban: { bang: 'v_units_sold', cot: {} },
+  // Danh mục + giá niêm yết: ở ST là bản gương của hai bảng này. Thuế MD ghi theo phần trăm → lib/cskh/vat.ts.
+  catalog_item: { bang: 'catalog_item', schema: 'public', cot: {} },
+  product_price: { bang: 'product_price', schema: 'public', cot: {} },
   v_doanh_so_cskh: {
     bang: 'v_service_revenue',
     cot: {
@@ -107,16 +130,20 @@ const MD = {
       tong_so_luong: 'total_quantity', tong_tien: 'total_amount',
     },
   },
-} as const satisfies Record<string, { bang: string; schema?: 'public'; cot: Record<string, string> }>
+} as const satisfies Record<string, { bang: string; schema?: 'public' | 'sales'; cot: Record<string, string> }>
 
 export type BangCskh = keyof typeof MD
 const tenMd = (b: BangCskh, c: string) => (MD[b].cot as Record<string, string>)[c] ?? c
 
 /** Query builder của bảng theo nguồn (service_role — chỉ server, sau requireStaff()). */
-export const bangCskh = (b: BangCskh) =>
-  cskhNguon() === 'md'
-    ? ((('schema' in MD[b]) ? mdClient() : mdClient().schema('customer_care')).from(MD[b].bang) as unknown as ReturnType<ReturnType<typeof dataClient>['from']>)
-    : dataClient().from(b)
+export const bangCskh = (b: BangCskh) => {
+  if (cskhNguon() !== 'md') return dataClient().from(b)
+  const { bang, schema } = MD[b] as { bang: string; schema?: string }
+  return mdClient().schema((schema ?? 'customer_care') as 'public').from(bang) as unknown as ReturnType<ReturnType<typeof dataClient>['from']>
+}
+
+/** MỌI khách, kể cả khách mới có bên Sales — để chống trùng số (số điện thoại duy nhất trên cả bảng khách chung). */
+export const moiKhach = () => (cskhNguon() === 'md' ? mdClient() : dataClient()).from(cskhNguon() === 'md' ? 'customers' : 'cs_customers')
 
 /** Danh sách cột cho `.select()`: MD trả về dưới tên ST (alias PostgREST `ten_st:ten_md`). */
 export const cotCskh = (b: BangCskh, cot: string): string =>

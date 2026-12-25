@@ -144,6 +144,12 @@ backlog/                hàng đợi việc theo 4 khu (chưa commit)
 | `/sales/khach/moi` · `/sales/khach/[code]/sua` | Thêm/sửa khách `KA…`, cảnh báo trùng SĐT; khách `KH…` báo "sửa ở Sheet" |
 
 Nav Sales còn 4 nhãn **"sắp có"**: Báo giá · Hợp đồng · Kênh/đối tác · Doanh số.
+**v2 đọc, ghi Sales ở Masterdata** (đợt 6, `CSKH_NGUON=md`): đọc qua `bangCskh('<tên bảng ST>')` → schema `sales` (`lib/cskh/bang.ts`),
+ghi qua hàm `sales.*` (`lib/sales/ghi.ts`: đơn, khách, giá, bậc, khuyến mãi — mỗi lần lưu một giao dịch). Khách Sales nằm chung
+`public.customers`; khách chưa sang CSKH có dấu ở `sales.sales_only_customers` nên màn CSKH không thấy. Tới ngày chạy thật
+(`CSKH_MA_TICKET=TK`), đơn và khách tạo ở v2 là dữ liệu thử (`THU-…`, `KAT…`), đơn thật chỉ xem. Thuế ở Masterdata ghi `8`, app tính `0,08`: luôn đi
+qua `lib/cskh/vat.ts`.
+
 Gác cổng khu Sales: `chanSales()` = `requireNhanSu()` + `coTheVaoSales()`, thiếu quyền → `/?loi=khong_du_quyen`.
 
 **Khu Việc** — `/work` (Việc của tôi) · `/work/team` (List + kanban) · `/work/tu-sinh` (luật sinh việc tự động, chỉ cấp quản lý).

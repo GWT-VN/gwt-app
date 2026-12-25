@@ -15,9 +15,9 @@ import { Separator } from '@/components/ui/separator'
 import { TheGap } from '@/components/ui/the-gap'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { dataClient } from '@/lib/nen-tang/db'
 import { coTheVaoCS, coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
+import { donSuaDuoc } from '../../_db'
 import { chiTietDon } from '../../actions'
 import { OrderActions } from '../../OrderActions'
 import { StatusBadge, TabBadge, fmtVnd } from '../../_ui'
@@ -45,11 +45,10 @@ export default async function ChiTietDonPage({
   // CEO 10/12 (phương án B): "mở đầy đủ" một đơn = tab Đơn hàng ở trang khách, đơn mở sẵn — khi khách đã nối hồ sơ CS và
   // người xem vào được CSKH. Chỉ vai Sales / khách chưa nối → ở lại trang này. `?nguon=sales` = ở lại (nút trong tab Đơn hàng).
   if ((await searchParams).nguon !== 'sales' && (await coTheVaoCS())) {
-    const db = dataClient()
     // Đơn bản Sheet không mang mã khách → tra qua customer_purchases (đơn ↔ khách).
     let ma = don.customer_code
     if (!ma) {
-      const { data } = await db.from('customer_purchases').select('customer_code').eq('order_code', don.order_code).limit(1).maybeSingle()
+      const { data } = await bangCskh('customer_purchases').select('customer_code').eq('order_code', don.order_code).limit(1).maybeSingle()
       ma = (data as { customer_code?: string } | null)?.customer_code ?? null
     }
     const { data: cs } = ma ? await bangCskh('cs_customers').select('id').eq('customer_code', ma).maybeSingle() : { data: null }
@@ -70,7 +69,7 @@ export default async function ChiTietDonPage({
         ve={{ nhan: 'Đơn hàng', href: '/sales' }}
         nhanDs="đơn"
         hienTai={don.order_code}
-        thaoTac={<ThaoTacChiTiet ma={don.order_code} nhanMa="mã đơn" them={don.is_app && <OrderActions orderCode={don.order_code} />} />}
+        thaoTac={<ThaoTacChiTiet ma={don.order_code} nhanMa="mã đơn" them={don.is_app && donSuaDuoc(don.order_code) && <OrderActions orderCode={don.order_code} />} />}
       >
         <div className="contents [&_[data-slot=page-header-top]]:min-h-0">
           <PageHeader

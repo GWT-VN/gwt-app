@@ -1,7 +1,8 @@
 'use server'
 
 import { guiYeuCauThayDoi } from '@/app/actions'
-import { bangCskh, tenCotCskh } from '@/lib/cskh/bang'
+import { cauTrungSdt } from '@/lib/cskh/khach'
+import { bangCskh, moiKhach, tenCotCskh } from '@/lib/cskh/bang'
 import { doQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireStaff } from '@/lib/nen-tang/phien'
 import { chuanHoaSdt } from '@/lib/sdt'
@@ -77,13 +78,13 @@ export async function suaSdtChinh(id: string, sdtRaw: string) {
   if (sdt) {
     const { cuoi9, hopLe } = chuanHoaSdt(sdt)
     if (hopLe) {
-      const { data: trung } = await bangCskh('cs_customers')
+      const { data: trung } = await moiKhach()
         .select('id')
         .neq('trang_thai', 'da_xoa')
         .neq('id', id)
         .ilike('primary_phone', `%${cuoi9}`)
         .limit(1)
-      if (trung && trung.length) return { ok: false as const, error: 'SĐT này đã thuộc khách khác — không thể trùng.' }
+      if (trung && trung.length) return { ok: false as const, error: await cauTrungSdt((trung[0] as { id: string }).id) }
     }
   }
   const dung = !!sdt && /^0\d{9,10}$/.test(sdt)
