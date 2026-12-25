@@ -169,6 +169,10 @@ Spec chung: `../GWT-SHARED/2026-08-19-gwt-nav-shell-spec.md`.
 - **Vai trò** (`lib/quyen.ts`): `vai_tro` là **mảng** `text[]` — 1 người nhiều vai (admin ·
   cs_manager · cs · sales_manager · sales · ky_thuat). `coQuyenQuanLy()` = admin ‖ cs_manager ·
   `laChiKyThuat()` → ép giao diện rút gọn · `kiemTraSuaNhanVien()` chặn 3 bẫy khoá chết.
+- **v2 đọc nhân sự + quyền ở Masterdata** (đợt 5, `CSKH_NGUON=md`): `customer_care.app_users` / `role_permissions`. Sửa, khoá, mời,
+  tick quyền đi MỘT cửa `lib/nen-tang/nhan-su-db.ts`, **ghi cả ST (app cũ) lẫn Masterdata**, ST trước; hỏng nửa chừng thì báo rõ app
+  nào chưa lưu, bấm lại là khớp. Sửa ở app CŨ thì v2 chưa biết tới lần chép sau. Đăng nhập (Auth) vẫn ở ST. Lịch kỹ thuật, view đã
+  lưu, yêu cầu xuất cũng ở `customer_care`; khu Việc ở schema `work` (`goi()` trong `app/work/actions.ts`).
 - **Gác cổng thực tế**: `requireStaff()` (khu CS) · `requireNhanSu()` (nền tảng) · `coTheVaoSales()`
   (khu Sales) · `chanNeuKhongPhaiAdmin()` / `chanNeuKhongPhaiQuanLy()`. Nhiều `page.tsx` **không tự
   gác** mà gác trong server action nó gọi → **đừng kết luận trang mở toang chỉ vì page.tsx trống**.

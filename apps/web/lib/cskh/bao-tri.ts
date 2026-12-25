@@ -1,5 +1,6 @@
 import 'server-only'
 import { dataClient } from '@/lib/nen-tang/db'
+import { bangCskh, cotCskh, tenCotCskh } from './bang'
 import { mayMd } from './may'
 import { cskhNguon } from './nguon'
 
@@ -33,15 +34,16 @@ export async function ghiThayLoiDb(
   return e ? { ok: false, error: e.message } : { ok: true, them: true }
 }
 
-/** Trong các lượt đưa vào, lượt nào đang nằm ở chuyến kỹ thuật còn hiệu lực (chưa huỷ). Chuyến ở GWT-SalesTracking tới đợt 5. */
+/** Trong các lượt đưa vào, lượt nào đang nằm ở chuyến kỹ thuật còn hiệu lực (chưa huỷ). */
 export async function luotTrongChuyen(ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
-  const db = dataClient()
-  const { data: viec, error } = await db.from('lich_ky_thuat_viec').select('lich_id, ref').eq('loai_viec', 'bao_tri').in('ref', ids)
+  const { data: viec, error } = await bangCskh('lich_ky_thuat_viec').select(cotCskh('lich_ky_thuat_viec', 'lich_id, ref'))
+    .eq(tenCotCskh('lich_ky_thuat_viec', 'loai_viec'), 'bao_tri').in('ref', ids)
   if (error) throw new Error(error.message)
-  const vv = (viec ?? []) as { lich_id: string; ref: string }[]
+  const vv = (viec ?? []) as unknown as { lich_id: string; ref: string }[]
   if (!vv.length) return new Set()
-  const { data: lich, error: e } = await db.from('lich_ky_thuat').select('id').in('id', [...new Set(vv.map((x) => x.lich_id))]).neq('trang_thai', 'huy')
+  const { data: lich, error: e } = await bangCskh('lich_ky_thuat').select('id').in('id', [...new Set(vv.map((x) => x.lich_id))])
+    .neq(tenCotCskh('lich_ky_thuat', 'trang_thai'), 'huy')
   if (e) throw new Error(e.message)
   const con = new Set(((lich ?? []) as { id: string }[]).map((x) => x.id))
   return new Set(vv.filter((x) => con.has(x.lich_id)).map((x) => x.ref))

@@ -1,6 +1,7 @@
 import 'server-only'
 import { gomDon, type DauDonApp, type DongMua, type DongTien, type DsDonKhach } from '@/components/khach/don-hang'
 import { chiTietDon, type DonChiTiet } from '@/app/sales/actions'
+import { bangCskh, cotCskh } from '@/lib/cskh/bang'
 import { dataClient } from '@/lib/nen-tang/db'
 import { coTheVaoSales } from '@/lib/nen-tang/gac-cong'
 
@@ -50,7 +51,7 @@ export async function chiTietDonCuaKhach(ma: string | undefined, ds: DsDonKhach)
   if (!ma || ds.kieu !== 'co' || !ds.ds.some((d) => d.ma === ma)) return null
   const don = await chiTietDon(ma).catch(() => null)
   if (!don?.created_by) return don
-  const { data } = await dataClient().from('staff').select('ten').eq('email', don.created_by).maybeSingle()
-  const ten = (data as { ten?: string | null } | null)?.ten
+  const { data } = await bangCskh('staff').select(cotCskh('staff', 'ten')).eq('email', don.created_by).maybeSingle()
+  const ten = (data as unknown as { ten?: string | null } | null)?.ten
   return ten ? { ...don, created_by: ten } : don
 }

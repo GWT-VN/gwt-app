@@ -2,48 +2,48 @@
 
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
+import { bangCskh, cotCskh, tenCotCskh } from '@/lib/cskh/bang'
 import { authClient, dataClient } from './db'
+import { ghiNhanSuDb, thamChieuNhanSuDb, xoaNhanSuDb } from './nhan-su-db'
 import {
   KHONG_DU_QUYEN, chuanBiVaiTroDeGhi, kiemTraLoiMoi, kiemTraXoaNhanSu, locThamChieuChan,
-  sinhMatKhauBanDau, toStaff, type Staff, type ThamChieuStaff,
+  sinhMatKhauBanDau, toStaff, type Staff,
 } from './nhan-su-luat'
 import { coQuyen } from './kiem-quyen'
 import { ghiAudit } from './nhat-ky'
-import { layNhanVien, requireStaff } from './phien'
+import { layNhanVien, requireStaff, timNhanSu } from './phien'
 import { chuanHoaVaiTro, kiemTraSuaNhanVien, laQuyenAdmin, type VaiTro } from './vai-tro'
 import { DOMAIN_CONG_TY, chuanHoaEmail } from './vao-cua'
 
 /** Danh sách NV đang hoạt động — để chọn người phụ trách. */
 export async function listStaff(): Promise<Staff[]> {
   await requireStaff()
-  const { data, error } = await dataClient()
-    .from('staff').select('id, ten, vai_tro, email').eq('hoat_dong', true).order('ten')
+  const { data, error } = await bangCskh('staff').select(cotCskh('staff', 'id, ten, vai_tro, email'))
+    .eq(tenCotCskh('staff', 'hoat_dong'), true).order(tenCotCskh('staff', 'ten'))
   if (error) throw new Error(error.message)
-  return (data ?? []).map(toStaff)
+  return ((data ?? []) as unknown as Parameters<typeof toStaff>[0][]).map(toStaff)
 }
 
 /** NV ứng với người đang đăng nhập (khớp email) — cho lọc "việc của tôi". */
 export async function currentStaff(): Promise<Staff | null> {
   const user = await requireStaff()
   if (!user.email) return null
-  const { data, error } = await dataClient()
-    .from('staff').select('id, ten, vai_tro, email').eq('email', user.email).maybeSingle()
+  const { data, error } = await bangCskh('staff').select(cotCskh('staff', 'id, ten, vai_tro, email')).eq('email', chuanHoaEmail(user.email)).maybeSingle()
   if (error) throw new Error(error.message)
-  return data ? toStaff(data) : null
+  return data ? toStaff(data as unknown as Parameters<typeof toStaff>[0]) : null
 }
 
 /** Toàn bộ NV kể cả đã khoá — cho màn /nhan-vien. Khác listStaff() vốn chỉ lấy NV đang hoạt động. */
 export async function listAllStaff(): Promise<(Staff & { hoat_dong: boolean })[]> {
   await requireStaff()
   if (!(await coQuyen('he_thong.nhan_su.xem', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
-  const { data, error } = await dataClient()
-    .from('staff').select('id, ten, vai_tro, email, hoat_dong')
+  const { data, error } = await bangCskh('staff').select(cotCskh('staff', 'id, ten, vai_tro, email, hoat_dong'))
     // KHÔNG sắp theo vai_tro: tick một ô là đổi khoá sắp xếp, dòng nhảy chỗ ngay
     // giữa lúc đang tick — không theo dõi nổi. Chỉ hoat_dong (người khoá dồn xuống
     // cuối) rồi tên; cả hai đều không đổi khi gán vai trò.
-    .order('hoat_dong', { ascending: false }).order('ten')
+    .order(tenCotCskh('staff', 'hoat_dong'), { ascending: false }).order(tenCotCskh('staff', 'ten'))
   if (error) throw new Error(error.message)
-  return (data ?? []).map((r) => ({ ...toStaff(r), hoat_dong: (r as { hoat_dong: boolean }).hoat_dong }))
+  return ((data ?? []) as unknown as (Parameters<typeof toStaff>[0] & { hoat_dong: boolean })[]).map((r) => ({ ...toStaff(r), hoat_dong: r.hoat_dong }))
 }
 
 /**
@@ -65,26 +65,23 @@ export async function suaNhanVien(
   if (!kq.ok) return { ok: false as const, error: kq.lyDo }
   const vaiTroMoi: VaiTro[] | undefined = kq.vaiTro
 
-  const db = dataClient()
-  const { data: biSua, error: e1 } = await db
-    .from('staff').select('id, vai_tro, hoat_dong').eq('id', id).maybeSingle()
+  const { data: biSua, error: e1 } = await bangCskh('staff').select(cotCskh('staff', 'id, vai_tro')).eq('id', id).maybeSingle()
   if (e1) return { ok: false as const, error: e1.message }
   if (!biSua) return { ok: false as const, error: 'Không tìm thấy nhân viên.' }
 
   // Đếm admin đang hoạt động bằng coerce trong JS thay vì .eq('vai_tro','admin')
   // — đúng cho cả cột chuỗi cũ lẫn text[] mới (bảng staff nhỏ, không lo chi phí).
-  const { data: dsHoatDong, error: e2 } = await db
-    .from('staff').select('vai_tro').eq('hoat_dong', true)
+  const { data: dsHoatDong, error: e2 } = await bangCskh('staff').select(cotCskh('staff', 'vai_tro')).eq(tenCotCskh('staff', 'hoat_dong'), true)
   if (e2) return { ok: false as const, error: e2.message }
   const soAdmin = (dsHoatDong ?? [])
-    .filter((r) => laQuyenAdmin((r as { vai_tro: unknown }).vai_tro as string | string[] | null)).length
+    .filter((r) => laQuyenAdmin((r as unknown as { vai_tro: unknown }).vai_tro as string | string[] | null)).length
 
   const kt = kiemTraSuaNhanVien({
     idNguoiSua: toi.id,
     idBiSua: id,
     vaiTroMoi,
     hoatDongMoi: patch.hoat_dong,
-    vaiTroHienTai: chuanHoaVaiTro((biSua as { vai_tro: unknown }).vai_tro as string | string[] | null),
+    vaiTroHienTai: chuanHoaVaiTro((biSua as unknown as { vai_tro: unknown }).vai_tro as string | string[] | null),
     soAdminDangHoatDong: soAdmin,
   })
   if (!kt.ok) return { ok: false as const, error: kt.lyDo }
@@ -94,8 +91,8 @@ export async function suaNhanVien(
   if (vaiTroMoi !== undefined) capNhat.vai_tro = vaiTroMoi
   if (patch.hoat_dong !== undefined) capNhat.hoat_dong = patch.hoat_dong
 
-  const { error } = await db.from('staff').update(capNhat).eq('id', id)
-  if (error) return { ok: false as const, error: error.message }
+  const ghi = await ghiNhanSuDb({ id, ...capNhat })
+  if (!ghi.ok) return ghi
   await ghiAudit('sua_nv', `nv:${id}`, capNhat as Record<string, unknown>)
   revalidatePath('/nhan-vien')
   return { ok: true as const }
@@ -107,8 +104,8 @@ export async function doiTenNhanVien(id: string, ten: string) {
   if (!(await coQuyen('he_thong.nhan_su.sua', 'ADMIN'))) return { ok: false as const, error: KHONG_DU_QUYEN }
   const t = ten.trim()
   if (!t) return { ok: false as const, error: 'Tên không được để trống.' }
-  const { error } = await dataClient().from('staff').update({ ten: t }).eq('id', id)
-  if (error) return { ok: false as const, error: error.message }
+  const ghi = await ghiNhanSuDb({ id, ten: t })
+  if (!ghi.ok) return ghi
   revalidatePath('/nhan-vien')
   return { ok: true as const }
 }
@@ -131,19 +128,18 @@ export async function moiNhanSu(email: string, vaiTro: string[]) {
   const kt = kiemTraLoiMoi(email, vaiTro)
   if (!kt.ok) return { ok: false as const, error: kt.lyDo }
 
-  const db = dataClient()
-  const { data: daCo, error: e1 } = await db
-    .from('staff').select('id').eq('email', kt.email).maybeSingle()
+  const { data: daCo, error: e1 } = await bangCskh('staff').select('id').eq('email', kt.email).maybeSingle()
   if (e1) return { ok: false as const, error: e1.message }
-  if (daCo) return { ok: false as const, error: 'Email này đã có trong danh sách nhân viên.' }
-
-  const { error } = await db.from('staff').insert({
-    email: kt.email,
-    ten: kt.email.split('@')[0],
-    vai_tro: kt.vaiTro,
-    hoat_dong: true,
-  })
-  if (error) return { ok: false as const, error: error.message }
+  // Chỉ có ở app cũ: đi tiếp khi đó là lời mời dở (đang mở, đúng vai trò vừa chọn); còn lại không đè người đã có.
+  const { nv: cu, error: e2 } = await timNhanSu(kt.email)
+  if (e2) return { ok: false as const, error: e2 }
+  if (daCo || (cu && !(cu.hoat_dong && [...cu.vai_tro].sort().join() === [...kt.vaiTro].sort().join()))) {
+    return { ok: false as const, error: 'Email này đã có trong danh sách nhân viên.' }
+  }
+  if (!cu) {
+    const ghi = await ghiNhanSuDb({ email: kt.email, ten: kt.email.split('@')[0], vai_tro: kt.vaiTro, hoat_dong: true })
+    if (!ghi.ok) return ghi
+  }
 
   await ghiAudit('moi_nhan_su', `email:${kt.email}`, { vai_tro: kt.vaiTro })
 
@@ -221,7 +217,7 @@ export async function capMatKhauMoi(id: string) {
   }
 
   const db = dataClient()
-  const { data, error: e1 } = await db.from('staff').select('email').eq('id', id).maybeSingle()
+  const { data, error: e1 } = await bangCskh('staff').select('email').eq('id', id).maybeSingle()
   if (e1) return { ok: false as const, error: e1.message }
   const email = chuanHoaEmail((data as { email: string | null } | null)?.email)
   if (!email) return { ok: false as const, error: 'Nhân sự này chưa có email.' }
@@ -259,10 +255,8 @@ export async function demThamChieuNhanSu(id: string) {
   if (!(await coQuyen('he_thong.nhan_su.xoa', 'ADMIN'))) {
     return { ok: false as const, error: KHONG_DU_QUYEN }
   }
-  const { data, error } = await dataClient()
-    .rpc('nen_tang_dem_tham_chieu_staff', { p_staff_id: id })
+  const { data: tho, error } = await thamChieuNhanSuDb(id)
   if (error) return { ok: false as const, error: error.message }
-  const tho = (data ?? []) as ThamChieuStaff[]
   return { ok: true as const, thamChieu: tho, chan: locThamChieuChan(tho) }
 }
 
@@ -284,23 +278,23 @@ export async function xoaNhanSu(id: string) {
   }
 
   const db = dataClient()
-  const { data: biXoa, error: e1 } = await db
-    .from('staff').select('id, ten, email, vai_tro').eq('id', id).maybeSingle()
+  const { data, error: e1 } = await bangCskh('staff').select(cotCskh('staff', 'id, ten, email, vai_tro')).eq('id', id).maybeSingle()
   if (e1) return { ok: false as const, error: e1.message }
+  const biXoa = data as unknown as { ten: string; email: string | null; vai_tro: string | string[] | null } | null
   if (!biXoa) return { ok: false as const, error: 'Không tìm thấy nhân viên.' }
 
-  const { data: tc, error: e2 } = await db.rpc('nen_tang_dem_tham_chieu_staff', { p_staff_id: id })
+  const { data: tc, error: e2 } = await thamChieuNhanSuDb(id)
   if (e2) return { ok: false as const, error: e2.message }
 
   const kt = kiemTraXoaNhanSu({
     idNguoiXoa: toi.id,
     idBiXoa: id,
-    vaiTroBiXoa: chuanHoaVaiTro((biXoa as { vai_tro: unknown }).vai_tro as string | string[] | null),
-    thamChieu: (tc ?? []) as ThamChieuStaff[],
+    vaiTroBiXoa: chuanHoaVaiTro(biXoa.vai_tro),
+    thamChieu: tc,
   })
   if (!kt.ok) return { ok: false as const, error: kt.lyDo }
 
-  const email = chuanHoaEmail((biXoa as { email: string | null }).email)
+  const email = chuanHoaEmail(biXoa.email)
   if (email) {
     const { data: idTk } = await db.rpc('nen_tang_id_tai_khoan', { p_email: email })
     // Tài khoản xoá trước, dòng staff xoá sau. Ngược lại mà bước hai hỏng thì
@@ -312,13 +306,13 @@ export async function xoaNhanSu(id: string) {
     }
   }
 
-  const { error } = await db.from('staff').delete().eq('id', id)
-  if (error) return { ok: false as const, error: error.message }
+  const xoa = await xoaNhanSuDb(id)
+  if (!xoa.ok) return xoa
 
   await ghiAudit('xoa_nhan_su', `nv:${id}`, {
     email,
-    ten: (biXoa as { ten: string }).ten,
-    vai_tro: (biXoa as { vai_tro: unknown }).vai_tro,
+    ten: biXoa.ten,
+    vai_tro: biXoa.vai_tro,
   })
   revalidatePath('/nhan-vien')
   return { ok: true as const }
@@ -338,8 +332,7 @@ export async function guiLaiMatKhau(id: string) {
   await requireStaff()
   if (!(await coQuyen('he_thong.nhan_su.mat_khau', 'ADMIN'))) return { ok: false as const, error: KHONG_DU_QUYEN }
 
-  const { data, error: e1 } = await dataClient()
-    .from('staff').select('email').eq('id', id).maybeSingle()
+  const { data, error: e1 } = await bangCskh('staff').select('email').eq('id', id).maybeSingle()
   if (e1) return { ok: false as const, error: e1.message }
   const email = (data as { email: string | null } | null)?.email
   if (!email) return { ok: false as const, error: 'Nhân sự này chưa có email.' }

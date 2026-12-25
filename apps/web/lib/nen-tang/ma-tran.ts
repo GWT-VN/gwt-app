@@ -1,12 +1,15 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { bangCskh, cotCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { dataClient } from './db'
+import { ghiQuyenDb } from './nhan-su-db'
 import { KHONG_DU_QUYEN } from './nhan-su-luat'
 import { coQuyen } from './kiem-quyen'
 import { ghiAudit } from './nhat-ky'
 import { requireStaff } from './phien'
-import { MAC_DINH, laMaQuyenHopLe, type MaQuyen } from './quyen'
+import { MAC_DINH, QUYEN, laMaQuyenHopLe, type MaQuyen } from './quyen'
 import { laVaiTroHopLe, type VaiTro } from './vai-tro'
 
 /**
@@ -21,13 +24,11 @@ export async function docMaTran(): Promise<Record<string, MaQuyen[]>> {
   await requireStaff()
   if (!(await coQuyen('he_thong.phan_quyen', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
 
-  const { data, error } = await dataClient()
-    .from('quyen_vai_tro').select('vai_tro, ma_quyen')
+  const { data, error } = await bangCskh('quyen_vai_tro').select(cotCskh('quyen_vai_tro', 'vai_tro, ma_quyen'))
   if (error) throw new Error(error.message)
 
   const ra: Record<string, MaQuyen[]> = {}
-  for (const r of data ?? []) {
-    const { vai_tro, ma_quyen } = r as { vai_tro: string; ma_quyen: string }
+  for (const { vai_tro, ma_quyen } of (data ?? []) as unknown as { vai_tro: string; ma_quyen: string }[]) {
     if (!laMaQuyenHopLe(ma_quyen)) continue // mã lạ còn sót trong DB: bỏ qua, không tin
     ;(ra[vai_tro] ??= []).push(ma_quyen)
   }
@@ -54,11 +55,8 @@ export async function datQuyen(vaiTro: string, maQuyen: string, bat: boolean) {
     }
   }
 
-  const db = dataClient()
-  const { error } = bat
-    ? await db.from('quyen_vai_tro').upsert({ vai_tro: vaiTro, ma_quyen: maQuyen })
-    : await db.from('quyen_vai_tro').delete().eq('vai_tro', vaiTro).eq('ma_quyen', maQuyen)
-  if (error) return { ok: false as const, error: error.message }
+  const kq = await ghiQuyenDb(vaiTro, bat ? [maQuyen] : [], bat ? [] : [maQuyen])
+  if (!kq.ok) return kq
 
   await ghiAudit('doi_ma_tran_quyen', `${vaiTro}:${maQuyen}`, { bat })
   revalidatePath('/nhan-vien/phan-quyen')
@@ -71,15 +69,9 @@ export async function datLaiVaiTro(vaiTro: string) {
   if (!(await coQuyen('he_thong.phan_quyen', 'ADMIN'))) return { ok: false as const, error: KHONG_DU_QUYEN }
   if (!laVaiTroHopLe(vaiTro)) return { ok: false as const, error: 'Vai trò không hợp lệ.' }
 
-  const db = dataClient()
-  const { error: e1 } = await db.from('quyen_vai_tro').delete().eq('vai_tro', vaiTro)
-  if (e1) return { ok: false as const, error: e1.message }
-
-  const ds = MAC_DINH[vaiTro as VaiTro].map((q) => ({ vai_tro: vaiTro, ma_quyen: q }))
-  if (ds.length) {
-    const { error: e2 } = await db.from('quyen_vai_tro').insert(ds)
-    if (e2) return { ok: false as const, error: e2.message }
-  }
+  const ds = MAC_DINH[vaiTro as VaiTro]
+  const kq = await ghiQuyenDb(vaiTro, ds, QUYEN.filter((q) => !ds.includes(q)))
+  if (!kq.ok) return kq
   await ghiAudit('dat_lai_ma_tran_quyen', vaiTro, { so_quyen: ds.length })
   revalidatePath('/nhan-vien/phan-quyen')
   return { ok: true as const }
@@ -105,6 +97,7 @@ export async function docLech(): Promise<DongLech[]> {
   await requireStaff()
   if (!(await coQuyen('he_thong.phan_quyen', 'ADMIN'))) throw new Error(KHONG_DU_QUYEN)
 
+  if (cskhNguon() === 'md') return [] // không ghi lệch nữa (kiem-quyen.ts)
   const { data, error } = await dataClient()
     .from('nhat_ky_lech_quyen')
     .select('email, ma_quyen, luat_cu, ma_tran, so_lan, lan_cuoi')

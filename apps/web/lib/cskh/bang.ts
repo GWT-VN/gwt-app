@@ -81,6 +81,25 @@ const MD = {
   v_maintenance_due: { bang: 'v_maintenance_due', cot: {} },
   v_core_forecast: { bang: 'v_filter_schedule', cot: {} },
   filter_replacement: { bang: 'filter_replacement', schema: 'public', cot: {} },
+  // Nhân sự, quyền, lịch kỹ thuật (đợt 5). GHI nhân sự + quyền đi lib/nen-tang/nhan-su-db.ts (ghi cả app cũ) — ở đây chỉ đọc.
+  staff: { bang: 'app_users', cot: { ten: 'name', vai_tro: 'roles', hoat_dong: 'active', ghi_chu: 'note' } },
+  quyen_vai_tro: { bang: 'role_permissions', cot: { vai_tro: 'role', ma_quyen: 'permission' } },
+  cs_theo_doi_ds: { bang: 'ticket_followers', cot: { ten: 'name', hoat_dong: 'active', thu_tu: 'sort_order' } },
+  ky_thuat: { bang: 'technicians', cot: { ten: 'name', sdt: 'phone', vung: 'area', tinh: 'province', la_ctv: 'is_contractor', hoat_dong: 'active' } },
+  ky_thuat_nghi: { bang: 'technician_days_off', cot: { ky_thuat_id: 'technician_id', ngay: 'off_on', ly_do: 'reason' } },
+  lich_ky_thuat: {
+    bang: 'technician_trips',
+    cot: { ky_thuat_id: 'technician_id', ngay: 'scheduled_on', dia_chi: 'address', tinh: 'province', ghi_chu: 'note', trang_thai: 'status' },
+  },
+  lich_ky_thuat_viec: { bang: 'technician_trip_items', cot: { lich_id: 'trip_id', loai_viec: 'kind', mo_ta: 'description', so_tien: 'amount' } },
+  bang_view: { bang: 'saved_views', cot: { bang: 'table_name', ten: 'name', chu: 'owner_email', cot: 'columns', tao_boi: 'created_by' } },
+  yeu_cau_export: {
+    bang: 'export_requests',
+    cot: {
+      bang: 'table_name', tieu_chi: 'criteria', co_pii: 'has_pii', nguoi_gui: 'requested_by', trang_thai: 'status',
+      duyet_boi: 'reviewed_by', duyet_luc: 'reviewed_at',
+    },
+  },
   v_doanh_so_cskh: {
     bang: 'v_service_revenue',
     cot: {

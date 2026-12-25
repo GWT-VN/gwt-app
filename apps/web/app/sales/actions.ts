@@ -1,7 +1,7 @@
 'use server'
 
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
-import { bangCskh } from '@/lib/cskh/bang'
+import { bangCskh, cotCskh, tenCotCskh } from '@/lib/cskh/bang'
 import { revalidatePath } from 'next/cache'
 import { boDau, chuanHoaTuKhoa, dieuKienTungTu, sapXepHopLe, soSanh, type SapXep } from '@/bang'
 import { chon, ds, homNayVN, sauMotNgay } from '@/bang/locDb'
@@ -933,8 +933,8 @@ export async function chiTietKhach(customerCode: string): Promise<KhachChiTiet |
   // Người phụ trách: hồ sơ hiện TÊN, không hiện email — email là khoá lưu, không phải thứ để đọc.
   let tenNguoiPhuTrach: string | null = (cu.sales_owner as string) ?? null
   if (tenNguoiPhuTrach) {
-    const { data: nv } = await db.from('staff').select('ten').eq('email', tenNguoiPhuTrach).maybeSingle()
-    const t = (nv as { ten?: string } | null)?.ten
+    const { data: nv } = await bangCskh('staff').select(cotCskh('staff', 'ten')).eq('email', tenNguoiPhuTrach).maybeSingle()
+    const t = (nv as unknown as { ten?: string } | null)?.ten
     if (t) tenNguoiPhuTrach = t
   }
 
@@ -1415,13 +1415,12 @@ export type NhanVienChon = { email: string; ten: string; vai_tro: string[] }
  */
 export async function nhanVienChonDuoc(): Promise<NhanVienChon[]> {
   await chanSales()
-  const { data } = await dataClient()
-    .from('staff')
-    .select('ten, email, vai_tro')
-    .eq('hoat_dong', true)
+  const { data } = await bangCskh('staff')
+    .select(cotCskh('staff', 'ten, email, vai_tro'))
+    .eq(tenCotCskh('staff', 'hoat_dong'), true)
     .not('email', 'is', null)
-    .order('ten')
-  return ((data ?? []) as Array<Record<string, unknown>>)
+    .order(tenCotCskh('staff', 'ten'))
+  return ((data ?? []) as unknown as Array<Record<string, unknown>>)
     .map((r) => ({
       email: (r.email as string) ?? '',
       ten: (r.ten as string) || ((r.email as string) ?? ''),

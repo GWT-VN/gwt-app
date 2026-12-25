@@ -1,6 +1,6 @@
 /**
- * Bảo trì, chỉ số nước, lõi lọc ở Masterdata (đợt 4): server action THẬT trên DB LOCAL. GWT-SalesTracking chỉ được chạm bảng
- * chuyến kỹ thuật (đợt 5 mới dời). Mặc định bỏ qua; chạy:
+ * Bảo trì, chỉ số nước, lõi lọc ở Masterdata (đợt 4): server action THẬT trên DB LOCAL, không chạm GWT-SalesTracking.
+ * Mặc định bỏ qua; chạy:
  *   set -a; . <(grep -vE "^#|^$" .env.local); set +a; CSKH_NGUON=md npx vitest run lib/cskh/bao-tri-md.local.test.ts
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -11,19 +11,13 @@ vi.mock('@/lib/nen-tang/phien', () => ({
 }))
 const thieu = vi.hoisted(() => new Set<string>())
 vi.mock('@/lib/nen-tang/kiem-quyen', () => ({ doQuyen: async () => {}, coQuyen: async (q: string) => !thieu.has(q), coQuyenHienNut: async () => true }))
-vi.mock('@/lib/nen-tang/db', async (goc) => {
-  const that = await goc<typeof import('@/lib/nen-tang/db')>()
-  return {
-    ...that,
-    dataClient: () => ({ from: (b: string) => {
-      if (!/^(ky_thuat|ky_thuat_nghi|lich_ky_thuat|lich_ky_thuat_viec)$/.test(b)) throw new Error(`ĐỌC / GHI NHẦM GWT-SalesTracking: ${b}`)
-      return that.dataClient().from(b)
-    } }),
-  }
-})
+vi.mock('@/lib/nen-tang/db', async (goc) => ({
+  ...(await goc<typeof import('@/lib/nen-tang/db')>()),
+  dataClient: () => ({ from: (b: string) => { throw new Error(`ĐỌC / GHI NHẦM GWT-SalesTracking: ${b}`) } }),
+}))
 import * as A from '@/app/actions'
 import { chanDungThem } from '@/app/khach/[id]/chan-dung-doc'
-import { dataClient, mdClient } from '@/lib/nen-tang/db'
+import { mdClient } from '@/lib/nen-tang/db'
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 
 const LOCAL = process.env.CSKH_NGUON === 'md' && /^http:\/\/(127\.|localhost|172\.)[^/]*:54341$/.test(process.env.MD_SUPABASE_URL ?? '')
@@ -40,12 +34,12 @@ beforeAll(async () => {
   k1 = await khach('DEMO Bảo Trì Một', 'Hà Nội'); k2 = await khach('DEMO Bảo Trì Hai', 'TP. Hồ Chí Minh')
   ok(await A.lapBoCombo({ combo: 'WH30AECO', customer_id: k1, install_date: '2026-01-05',
     serials: [1, 2].map(() => ({ internal_code: 'GTEP-00X00', serial: '', chua_serial: true })).concat({ internal_code: 'GTEC-30A01-G', serial: '', chua_serial: true }) }), 'lắp hệ')
-  kt = ((await dataClient().from('ky_thuat').insert({ ten: d, email: 't4@gwt.test' }).select('id').single()).data as { id: string }).id
+  kt = ((await mdClient().schema('customer_care').from('technicians').insert({ name: d, email: 't4@gwt.test' }).select('id').single()).data as { id: string }).id
 })
 afterAll(async () => {
   if (!LOCAL) return
-  await dataClient().from('lich_ky_thuat').delete().eq('ky_thuat_id', kt)
-  await dataClient().from('ky_thuat').delete().eq('id', kt)
+  await mdClient().schema('customer_care').from('technician_trips').delete().eq('technician_id', kt)
+  await mdClient().schema('customer_care').from('technicians').delete().eq('id', kt)
   const md = mdClient()
   for (const g of goi) { await md.from('maintenance_visit').delete().eq('plan_id', g); await md.from('maintenance_plan').delete().eq('id', g) }
   await md.from('installed_base').delete().in('customer_id', [k1, k2]).not('parent_serial', 'is', null)

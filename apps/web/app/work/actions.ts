@@ -1,17 +1,16 @@
 'use server'
 
 /**
- * Server actions khu Work — gọi RPC public bọc schema `work` (work_*).
+ * Server actions khu Work — mọi thao tác là một RPC, quyền do hàm dưới DB xét.
  *
- * Vì sao qua RPC: PostgREST chỉ phục vụ schema được expose (mặc định `public`),
- * còn bảng `work.*` cố tình KHÔNG expose. RPC `security definer` là cửa duy nhất.
+ * Nguồn ST: hàm `public.work_<tên>`. Nguồn Masterdata (đợt 5): hàm `work.<tên>`, cùng tham số, cùng khoá trả về — xem `goi()`.
  *
  * Mọi action gọi requireNhanSu() trước (cổng nền tảng: mọi nhân sự đang hoạt động),
- * rồi dùng dataClient() (service_role, chỉ chạy trên server). Email lấy từ session
+ * rồi gọi bằng khoá service_role (chỉ chạy trên server). Email lấy từ session
  * đã xác minh — KHÔNG bao giờ nhận email từ tham số client.
  */
 import { cskhNguon } from '@/lib/cskh/nguon'
-import { dataClient } from '@/lib/nen-tang/db'
+import { dataClient, mdClient } from '@/lib/nen-tang/db'
 import type { LienKet } from '@/lib/work'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
 import { chuanHoaEmail } from '@/lib/nen-tang/vao-cua'
@@ -90,7 +89,10 @@ async function emailHienTai(): Promise<string> {
 /** Gọi RPC + ném lỗi kèm thông điệp gốc từ Postgres (đã là tiếng Việt). */
 async function goi<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const email = await emailHienTai()
-  const { data, error } = await dataClient().rpc(fn, { p_email: email, ...args })
+  const p = { p_email: email, ...args }
+  const { data, error } = cskhNguon() === 'md'
+    ? await mdClient().schema('work').rpc(fn.replace(/^work_/, ''), p)
+    : await dataClient().rpc(fn, p)
   if (error) throw new Error(error.message)
   return data as T
 }
@@ -286,13 +288,7 @@ export async function themBinhLuan(
  * khách rồi mà vẫn phải lội qua 428 đơn của mọi người là vô nghĩa.
  */
 export async function timErp(loai: string, tuKhoa: string, taskId?: number): Promise<KQ<GoiYErp[]>> {
-  return boc(async () => {
-    const kq = await goi<GoiYErp[]>('work_tim_erp', { p_loai: loai, p_tu_khoa: tuKhoa, p_task_id: taskId ?? null })
-    // Khu Việc còn đọc SalesTracking; khách + ticket của bản mới nằm ở Masterdata → rỗng thì nói vì sao, đừng để tưởng gõ sai.
-    if (!kq.length && loai !== 'don' && tuKhoa.trim().length >= 2 && cskhNguon() === 'md')
-      throw new Error('Không thấy. Ticket và khách tạo ở bản mới chưa gắn được vào việc.')
-    return kq
-  })
+  return boc(() => goi<GoiYErp[]>('work_tim_erp', { p_loai: loai, p_tu_khoa: tuKhoa, p_task_id: taskId ?? null }))
 }
 
 export type GoiYErp = { ma: string; nhan: string; phu: string | null }

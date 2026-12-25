@@ -1,7 +1,10 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { bangCskh, cotCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { authClient, dataClient } from './db'
 import { gopTheoYeuCau } from './moi-yeu-cau'
+import { luuNhanSuMd } from './nhan-su-db'
 import {
   DUONG_DOI_MAT_KHAU, HEADER_DUONG_DAN, chuanHoaEmail, conNoDoiMatKhau, xetLuatVao,
   type KetQuaVaoCua,
@@ -37,17 +40,40 @@ export type NhanVien = {
  * biệt — mà database ở Singapore nên mỗi lượt tốn 50-80ms từ máy lập trình.
  * gopTheoYeuCau() gộp lại còn một lượt.
  */
-const layDongStaff = gopTheoYeuCau(async (email: string): Promise<NhanVien | null> => {
-  const { data, error } = await dataClient()
-    .from('staff')
-    .select('id, ten, vai_tro, email, hoat_dong')
-    .eq('email', chuanHoaEmail(email))
-    .maybeSingle()
-  if (error) throw error
+async function docDongStaff(email: string): Promise<NhanVien | null> {
+  const e = chuanHoaEmail(email)
+  const cot = 'id, ten, vai_tro, email, hoat_dong'
+  const r = await bangCskh('staff').select(cotCskh('staff', cot)).eq('email', e).maybeSingle()
+  if (r.error) throw r.error
+  let data = r.data as object | null
+  // Người được mời ở APP CŨ sau lần chép gần nhất: v2 chưa biết → lấy hồ sơ bên đó, ghi sang Masterdata (cùng id) rồi vào luôn.
+  // Người v2 đã biết thì không hỏi app cũ nữa (đã khoá ở v2 là khoá).
+  if (!data && cskhNguon() === 'md') {
+    const cu = await dataClient().from('staff').select(cot).eq('email', e).maybeSingle()
+    if (cu.error) throw cu.error
+    data = cu.data
+    if (data) {
+      const { error } = await luuNhanSuMd({ ...(data as NhanVien), vai_tro: chuanHoaVaiTro((data as NhanVien).vai_tro), email: e })
+      if (error) {
+        // Hai tab cùng vào lần đầu: tab kia vừa chép xong → đọc lại một lần rồi mới báo lỗi.
+        const lai = await bangCskh('staff').select(cotCskh('staff', cot)).eq('email', e).maybeSingle()
+        if (!lai.data) throw error
+        data = lai.data as object
+      }
+    }
+  }
   if (!data) return null
   // Coerce vai_tro về MẢNG: đọc được cả chuỗi cũ (trước migration 33) lẫn text[] mới.
   return { ...data, vai_tro: chuanHoaVaiTro((data as { vai_tro: string | string[] | null }).vai_tro) } as NhanVien
-})
+}
+const layDongStaff = gopTheoYeuCau(docDongStaff)
+
+/** Tìm một nhân sự theo email ở CẢ HAI app, cho nơi sắp ghi. Lỗi đọc trả về riêng: đừng coi là "chưa có" rồi ghi đè vai trò. */
+export async function timNhanSu(email: string): Promise<{ nv: NhanVien | null; error: string | null }> {
+  try { return { nv: await docDongStaff(email), error: null } } catch (e) {
+    return { nv: null, error: (e as { message?: string }).message ?? 'Không đọc được danh sách nhân viên.' }
+  }
+}
 
 /** Đọc staff rồi xét luật KHU CS. Dùng chung cho requireStaff() và route callback. */
 export async function kiemTraVaoCua(email: string): Promise<KetQuaVaoCua> {
@@ -72,6 +98,7 @@ export async function ghiNhanNhanVienMoi(email: string) {
       { onConflict: 'email', ignoreDuplicates: true }
     )
   if (error) throw error
+  if (cskhNguon() === 'md') await docDongStaff(e) // chép hồ sơ vừa tạo sang Masterdata
 }
 
 /**

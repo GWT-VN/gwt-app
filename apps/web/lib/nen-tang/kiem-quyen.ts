@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation'
+import { bangCskh, cotCskh, tenCotCskh } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { dataClient } from './db'
 import { laAdmin, laQuanLy } from './gac-cong'
 import { gopTheoYeuCau } from './moi-yeu-cau'
@@ -36,13 +38,11 @@ export const quyenCuaToi = gopTheoYeuCau(async (): Promise<Set<MaQuyen>> => {
   const nv = await layNhanVien()
   if (!nv || nv.vai_tro.length === 0) return new Set()
 
-  const { data, error } = await dataClient()
-    .from('quyen_vai_tro').select('ma_quyen').in('vai_tro', nv.vai_tro)
+  const { data, error } = await bangCskh('quyen_vai_tro').select(cotCskh('quyen_vai_tro', 'ma_quyen')).in(tenCotCskh('quyen_vai_tro', 'vai_tro'), nv.vai_tro)
   if (error) throw new Error(error.message)
 
   const ra = new Set<MaQuyen>()
-  for (const r of data ?? []) {
-    const ma = (r as { ma_quyen: string }).ma_quyen
+  for (const { ma_quyen: ma } of (data ?? []) as unknown as { ma_quyen: string }[]) {
     if (laMaQuyenHopLe(ma)) ra.add(ma) // mã lạ còn sót trong DB: không tin
   }
   return ra
@@ -50,6 +50,7 @@ export const quyenCuaToi = gopTheoYeuCau(async (): Promise<Set<MaQuyen>> => {
 
 /** Ghi lệch — hỏng thì im, KHÔNG được làm chết nghiệp vụ chỉ vì ghi log. */
 async function ghiLech(ma: MaQuyen, luatCu: boolean, maTran: boolean) {
+  if (cskhNguon() === 'md') return // chỉ để dò lúc đổi từ luật cũ sang ma trận; nguồn mới không còn bảng này
   try {
     const nv = await layNhanVien()
     await dataClient().rpc('nen_tang_ghi_lech_quyen', {

@@ -90,6 +90,7 @@ const NHAN_BANG: Record<string, string> = {
   'work.attachment': 'tệp đính kèm',
   'work.project': 'dự án phụ trách',
   'work.auto_rule': 'luật tự sinh việc',
+  'work.setting': 'cài đặt việc tự sinh',
   'work.team_member': 'chân thành viên nhóm',
 }
 
