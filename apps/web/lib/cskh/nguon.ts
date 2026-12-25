@@ -13,7 +13,7 @@ export const cskhNguon = (): 'md' | 'st' => (process.env.CSKH_NGUON === 'md' ? '
 export const cskhDb = () => (cskhNguon() === 'md' ? mdClient() : dataClient())
 
 /**
- * Việc còn ghi thẳng ST mà màn hình đã đọc MD (chuyển khách Sales, nhóm lỗi, nối đơn đại lý, nhập file chuyên gia — đợt 4, 6): chặn kèm
+ * Việc còn ghi thẳng ST mà màn hình đã đọc MD (chuyển khách Sales, nhóm lỗi, nối đơn đại lý, nhập file chuyên gia — đợt 5, 6): chặn kèm
  * lời nhắc, không ghi vào chỗ người bấm không thấy. ST → null (chạy tiếp).
  */
 export const chanMd = (viec: string) =>

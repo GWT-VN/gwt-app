@@ -5,7 +5,8 @@ import { requireStaff } from '@/lib/nen-tang/phien'
 import { coQuyenHienNut } from '@/lib/nen-tang/kiem-quyen'
 import { danhMucLoi, duLieuTanSuat } from '@/app/ticket/loi-actions'
 import { dataClient } from '@/lib/nen-tang/db'
-import { docHetView } from '@/lib/nen-tang/doc-het'
+import { docHetTruyVan, docHetView } from '@/lib/nen-tang/doc-het'
+import { bangCskh } from '@/lib/cskh/bang'
 import type { LoiDanhMuc } from '@/lib/loi/kieu'
 import type { CaDash, GhiChuXuLy, LuotBaoTri } from '@/lib/tong-quan/dashboard'
 export type SoLieuTongQuan = {
@@ -77,7 +78,7 @@ export async function duLieuDashboard(): Promise<DuLieuDashboard> {
         }))
       : Promise.resolve(null),
     xemBaoTri
-      ? docHetView(db, 'v_maintenance_due', ['visit_id'], 'due_date, completed_at, tinh_trang').then((r) => r as LuotBaoTri[])
+      ? docHetTruyVan<LuotBaoTri>(bangCskh('v_maintenance_due').select('due_date, completed_at, tinh_trang').order('visit_id'))
       : Promise.resolve(null),
   ])
   return { loi, baoTri }

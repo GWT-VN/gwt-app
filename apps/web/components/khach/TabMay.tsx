@@ -548,7 +548,6 @@ export const vaiTroThietBi = (ten: string | null, ma: string | null, maLoi?: str
 export type ThietBiHe = { serial: string; internal_code: string | null; product_name: string | null }
 /** Thứ tự theo DÒNG NƯỚC qua hệ: tiền lọc (GTEP) → lọc trung tâm (GTEF) → làm mềm (GTEC); mã khác xếp cuối. */
 const thuTuHe = (c: ThietBiHe) => (['GTEP', 'GTEF', 'GTEC'].indexOf((c.internal_code ?? '').slice(0, 4)) + 4) % 4
-const theoDongNuoc = (a: ThietBiHe, b: ThietBiHe) => thuTuHe(a) - thuTuHe(b) || a.serial.localeCompare(b.serial)
 
 /** "Thay lõi PAC" / "Thay bộ lọc" / "Thay lõi lọc" — thứ phải thay ở một thiết bị. HÀM THUẦN. */
 const viecThay = (l: LoiCD) => {
@@ -563,10 +562,11 @@ const viecThay = (l: LoiCD) => {
  */
 export function SoDoHe({ con, loi, thayLoi = false }: { con: ThietBiHe[]; loi: LoiCD[] | null; thayLoi?: boolean }) {
   const tl = useThayLoi(con[0]?.serial ?? '', thayLoi)
-  const buoc = [...con].sort(theoDongNuoc).flatMap((c): { c: ThietBiHe; l: LoiCD | null }[] => {
+  const buoc = con.flatMap((c): { c: ThietBiHe; l: LoiCD | null }[] => {
     const cua = (loi ?? []).filter((l) => l.serial === c.serial)
     return cua.length ? cua.map((l) => ({ c, l })) : [{ c, l: null }]
-  })
+    // Hai bộ UPF10: PAC trước PP theo LÕI đang lắp, không theo serial (bổ sung serial thật có thể đảo thứ tự).
+  }).sort((a, b) => thuTuHe(a.c) - thuTuHe(b.c) || (a.l?.filter_code ?? '').localeCompare(b.l?.filter_code ?? '') || a.c.serial.localeCompare(b.c.serial))
   return (
     <div data-module="thiet-bi-he" className="col-span-2 min-w-0 border-none border-current">
       <FlowAnh aria-label="Thiết bị trong hệ, theo dòng nước">

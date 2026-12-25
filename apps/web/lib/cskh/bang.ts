@@ -75,6 +75,12 @@ const MD = {
     bang: 'machine_events',
     cot: { su_kien: 'event', tu_trang_thai: 'from_status', den_trang_thai: 'to_status', ghi_chu: 'note', boi: 'actor', luc: 'occurred_at' },
   },
+  // Bảo trì + lõi (đợt 4): ĐỌC qua view (nối sẵn bảng phụ, giữ tên cột ST). Ghi đi lib/cskh/bao-tri.ts + hàm customer_care.*.
+  maintenance_plan: { bang: 'v_maintenance_plans', cot: {} },
+  maintenance_visit: { bang: 'v_maintenance_visits', cot: {} },
+  v_maintenance_due: { bang: 'v_maintenance_due', cot: {} },
+  v_core_forecast: { bang: 'v_filter_schedule', cot: {} },
+  filter_replacement: { bang: 'filter_replacement', schema: 'public', cot: {} },
   v_doanh_so_cskh: {
     bang: 'v_service_revenue',
     cot: {

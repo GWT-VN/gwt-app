@@ -214,8 +214,8 @@ test('hệ ECO: hai bộ UPF10 ghi rõ lõi của từng bộ, PAC đứng trư�
     { serial: 'U1', internal_code: 'GTEP-00X00', product_name: 'Thiết bị lọc GE UPF10' },
   ]
   const ds = [
-    loi({ ...con[1], filter_code: 'LX-PP-003-G', filter_name: 'Bộ lọc GE PP cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
-    loi({ ...con[2], filter_code: 'LX-PAC-001-G', filter_name: 'Bộ lọc GE PAC cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
+    loi({ ...con[2], filter_code: 'LX-PP-003-G', filter_name: 'Bộ lọc GE PP cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
+    loi({ ...con[1], filter_code: 'LX-PAC-001-G', filter_name: 'Bộ lọc GE PAC cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
     loi({ ...con[0], filter_code: 'GTEC-LOI', chu_ky_raw: '7 năm' }),
   ]
   const { container } = render(<DsRoot><SoDoHe con={con} loi={ds} /></DsRoot>)
