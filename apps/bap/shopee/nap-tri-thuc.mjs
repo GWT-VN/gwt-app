@@ -8,6 +8,7 @@
 //   doc_training — người nạp nhờ "đề xuất từ training" → đọc tin N ngày qua của kênh #training-sales-và-cskh (kenh_training)
 //               qua REST; Bắp KHÔNG được bật ở kênh đó (không nhận tin, không trả lời). Câu trả lời của nguồn chuẩn
 //               (nguon_training) thành thẻ nháp bằng nap_nhap tin_training = id câu trả lời (code kiểm tác giả).
+//   doc_tai_lieu_gui (tai-lieu-gui.mjs) — đọc link Google Docs/Sheets, tệp Word/Excel trong tin của người nạp
 //   quan_ly_kenh (them-kenh.mjs) — anh Dũng gửi id để thêm kênh nguồn / kênh hỏi đáp; tim_/doc_marketing_kit (marketing-kit.mjs)
 // Rào DB: role Postgres `bap_nap` (Masterdata 20261221050434) chỉ thêm/sửa dòng source='discord_nap', slug 'nap/…', không xoá.
 // Chuỗi kết nối BAP_NAP_URL ở ~/Bots/.secrets/bap-nap.env — Bắp bị deny đọc thư mục đó, chỉ tiến trình MCP đọc.
@@ -18,6 +19,7 @@ import { z } from 'zod'
 import { khongDau, truyVanThat } from './tri-thuc.mjs'
 import { dangKyThemKenh, docThem } from './them-kenh.mjs'
 import { dangKyMarketingKit } from './marketing-kit.mjs'
+import { dangKyTaiLieu } from './tai-lieu-gui.mjs'
 
 const ID = /^\d{5,25}$/
 // Mã nháp theo cách của Marketing Kit (anh Dũng 22/12/2026): KT-<số chạy>, mã không chứa nội dung; góp ý → giữ số, thêm -v2, -v3.
@@ -177,7 +179,7 @@ export function theNhap(n, trang = { loai: 'cho' }) {
 
 // henGio: hẹn quét emoji định kỳ (test truyền hàm giữ lại để gọi tay).
 export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat('bap-nap.env', 'BAP_NAP_URL'), cauHinh = cauHinhNap(),
-  tepThem = join(dirname(kenhDir), 'kenh-them.json'), marketingKit, chanKenh, now = () => Date.now(), henGio = (fn) => setInterval(fn, 30e3).unref() }) {
+  tepThem = join(dirname(kenhDir), 'kenh-them.json'), marketingKit, taiVe, chanKenh, now = () => Date.now(), henGio = (fn) => setInterval(fn, 30e3).unref() }) {
   if (!cauHinh.kenh.has(String(kenhId))) return false
   const thuMuc = join(kenhDir, 'nap-nhap')
   const tepNhap = (ma) => join(thuMuc, `${ma}.json`)
@@ -235,6 +237,9 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
     },
   }, async (a) => {
     try {
+      // Tài liệu gửi vào có thể kèm danh sách khách → chặn cứng SĐT di động; tổng đài 1900/1800 và số bàn vẫn qua.
+      if (/(?<!\d)(?:\+?84|0)[\s.-]?[35789](?:[\s.-]?\d){8}(?!\d)/.test(`${a.tieu_de}\n${a.noi_dung_md}\n${a.so_voi_kho ?? ''}`))
+        return chu('Bài có số điện thoại di động (có thể là của khách). Bỏ số đó và tên/địa chỉ đi kèm rồi gọi lại.', true)
       const tin = await docTin(a.tin_id)
       const tacGia = cauHinh.nguoi[String(tin.author?.id)]
       if (!tacGia) return chu('Người gửi tin này chưa có quyền nạp kiến thức (kenh/nap.json nguoi_nap).', true)
@@ -389,5 +394,6 @@ export function dangKyNap(server, { kenhId, kenhDir, api, truyVan = truyVanThat(
   })
   dangKyThemKenh(server, { kenhId, api, docTin, cauHinh, tepThem, now, ...(chanKenh ? { chan: chanKenh } : {}) })
   dangKyMarketingKit(server, marketingKit)
+  dangKyTaiLieu(server, { docTin, cauHinh, ...(taiVe ? { tai: taiVe } : {}) })
   return true
 }
