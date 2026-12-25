@@ -2,8 +2,6 @@
 
 // Thao tác của MỘT máy ngay trên thẻ máy tab "Máy & ticket" (CEO 08/12 "làm thử": gom trang máy cũ /may/[serial] về trang
 // khách). Menu ⋯ ở đầu thẻ máy · lõi lọc: chuột phải dòng lõi (khuôn A10). Hộp thoại = ConfirmDialog/Dialog DS.
-// ponytail: "Gán đại lý" và "Trạng thái · đổi máy · nhật ký" còn mượn ruột cũ (GanDaiLy / QuanLyMay) trong Dialog DS —
-// chuyển sang ô DS khi CEO chốt hướng.
 import { ngayVNHomNay } from '@/lib/loi/ngayTicket'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -19,15 +17,13 @@ import {
   lichSuSerial,
   logReplacement,
   serialsTheoMay,
-  type DoiTac,
-  type DonDaiLy,
   type SerialKho,
   type SuDungSerial,
   type TrangThai,
 } from '@/app/actions'
 import { huyLapMay, suaNgayBaoHanhBo, docThongTinLap, type ThongTinLap } from '@/app/may/huy-lap-actions'
 import { boSungSerial } from '@/app/may/chua-serial-actions'
-import { GanDaiLy } from '@/components/GanDaiLy'
+import { HopGanDaiLy } from '@/components/GanDaiLy'
 import { QuanLyMay } from '@/components/QuanLyMay'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -66,7 +62,13 @@ type Mo = '' | 'kich' | 'bo' | 'serial' | 'huy' | 'dai-ly' | 'quan-ly'
  * Việc phá dữ liệu (Huỷ máy nhập nhầm) KHÔNG làm chip — nút "Huỷ máy" hiện sẵn ở đầu thẻ (CEO 08/12 "cho ra ngoài, không
  * nhét vào menu"). Trả `chips`, `menu` (nút đầu thẻ; null = không có), `hop`.
  */
-export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
+export function useThaoTacMay(
+  may: MayHoSo,
+  khachId: string,
+  quyen: QuyenMay,
+  /** Trang riêng của máy: sau khi đổi mã tạm thành `serial` thật / huỷ máy (null) → đi tới đâu, thay vì tải lại trang đã hết đúng. */
+  sau?: (serial: string | null) => void,
+) {
   const router = useRouter()
   const [mo, setMo] = useState<Mo>('')
   const [loi, setLoi] = useState<ReactNode>(null)
@@ -86,9 +88,10 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
   const [lyDo, setLyDo] = useState('')
   const [serial, setSerial] = useState('')
   const [kho, setKho] = useState<SerialKho[]>([])
-  const xong = (chu: string) => {
+  const xong = (chu: string, moi?: string | null) => {
     thongBao.xong(chu)
-    router.refresh()
+    if (sau && moi !== undefined) sau(moi)
+    else router.refresh()
     lamMoiHoSo() // panel Xem nhanh khách (danh sách) đọc lại hồ sơ
   }
   const moHop = (m: Mo) => {
@@ -211,7 +214,7 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
             setLoi(r.error)
             throw new Error(r.error)
           }
-          xong(`Đã bổ sung serial ${r.serial}`)
+          xong(`Đã bổ sung serial ${r.serial}`, r.serial)
         }}
       >
         <Field>
@@ -247,7 +250,7 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
             setLoi(r.error)
             throw new Error(r.error)
           }
-          xong(`Đã huỷ ${ten} ${goi}`)
+          xong(`Đã huỷ ${ten} ${goi}`, null)
         }}
       >
         <Field>
@@ -260,16 +263,14 @@ export function useThaoTacMay(may: MayHoSo, khachId: string, quyen: QuyenMay) {
         <HopDaiLy
           serial={may.serial}
           goi={goi}
-          dong={() => {
-            setMo('')
-            taiDaiLy() // GanDaiLy lưu ngay trong hộp → đóng hộp thì chip đọc lại tên đại lý
-          }}
+          dong={() => setMo('')}
+          onXong={taiDaiLy}
         />
       )}
       {mo === 'quan-ly' && <HopQuanLy may={may} goi={goi} quyen={quyen} dong={() => setMo('')} />}
     </>
   )
-  return { chips, menu, hop }
+  return { chips, menu, hop, mo: moHop, lap, daiLy }
 }
 
 /** Một ô thẻ thao tác: tên trường (mờ) trên · giá trị (icon + chữ) dưới; chưa có → "+ <trong>" mờ. Bấm cả ô mở hộp sửa. */
@@ -315,15 +316,11 @@ function useTai<T>(f: () => Promise<T>) {
   return d
 }
 
-function HopDaiLy({ serial, goi, dong }: { serial: string; goi: string; dong: () => void }) {
+function HopDaiLy({ serial, goi, dong, onXong }: { serial: string; goi: string; dong: () => void; onXong: () => void }) {
   const d = useTai(() => Promise.all([daiLyCuaMay(serial), donDaiLyChon(), doiTacChon()]))
-  return (
-    <HopTai tieuDe={`Đại lý của ${goi}`} moTa={`Serial ${serial}`} tai={d} dong={dong}>
-      {([dl, don, doiTac]: [{ dai_ly_ten: string | null; dai_ly_don: string | null }, DonDaiLy[], DoiTac[]]) => (
-        <GanDaiLy serial={serial} daiLyTen={dl.dai_ly_ten} daiLyDon={dl.dai_ly_don} doiTacList={doiTac} donList={don} />
-      )}
-    </HopTai>
-  )
+  if (!d) return null
+  const [dl, don, doiTac] = d
+  return <HopGanDaiLy serial={serial} goi={goi} daiLyTen={dl.dai_ly_ten} daiLyDon={dl.dai_ly_don} doiTacList={doiTac} donList={don} dong={dong} onXong={onXong} />
 }
 
 function HopQuanLy({ may, goi, quyen, dong }: { may: MayHoSo; goi: string; quyen: QuyenMay; dong: () => void }) {

@@ -17,7 +17,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DatePicker } from '@/components/ui/date-picker'
 import { timelineList } from '@/components/ui/detail-styles'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { thongBao } from '@/components/ui/sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { TimelineDay, TimelineItem } from '@/components/ui/timeline'
@@ -44,18 +45,47 @@ const ngayVN = (iso: string) => {
  *  · Nhật ký vòng đời = Timeline DS (nhãn ngày + mục); quyền kho sửa / xoá từng dòng qua menu ⋯.
  */
 export function QuanLyMay({
-  serial, internalCode, trangThai, suKien, dangLap, choLapThuDoi, choSuaKhach, choKhoSerial, ds,
-}: {
-  serial: string; internalCode: string | null; trangThai: string | null
-  suKien: SuDungSerial[]; dangLap: boolean
+  trangThai, dangLap, choLapThuDoi, choSuaKhach, ...p
+}: ThamSo & {
+  trangThai: string | null; dangLap: boolean
   /** Đổi máy cho khách (thu hồi/lắp thay) — cs.may.lap_thu_doi */
   choLapThuDoi: boolean
   /** Sửa serial gõ nhầm · đổi khách · gỡ khỏi khách — cs.khach.xin_xoa */
   choSuaKhach: boolean
+}) {
+  const { mo, hop, nhatKy } = useQuanLyMay(p)
+  const nut = (h: 'lap' | 'doi_may' | 'doi_serial' | 'doi_khach' | 'go', chu: string, bien: 'secondary' | 'ghost' = 'secondary') => (
+    <Button size="sm" variant={bien} onClick={() => mo(h)}>{chu}</Button>
+  )
+  return (
+    <div className="flex flex-col gap-4 border-none border-current">
+      <div className="flex flex-wrap items-center gap-2 border-none border-current">
+        <DoiTrangThaiKho serial={p.serial} trangThai={trangThai} choDoiTrangThai={p.choKhoSerial && !dangLap} ds={p.ds} />
+        {!dangLap && p.choKhoSerial && nut('lap', 'Lắp cho khách')}
+        {dangLap && choLapThuDoi && nut('doi_may', 'Đổi máy (máy lỗi)')}
+        {dangLap && choSuaKhach && (
+          <>
+            {nut('doi_serial', 'Sửa serial gõ nhầm')}
+            {nut('doi_khach', 'Đổi khách')}
+            {nut('go', 'Gỡ khỏi khách', 'ghost')}
+          </>
+        )}
+      </div>
+      {hop}
+      {nhatKy}
+    </div>
+  )
+}
+
+type ThamSo = {
+  serial: string; internalCode: string | null; suKien: SuDungSerial[]
   /** Đổi trạng thái kho + sửa ngày sự kiện vòng đời — cs.serial.kho */
   choKhoSerial: boolean
   ds: TrangThai[]
-}) {
+}
+
+/** Hộp thoại + nhật ký vòng đời của MỘT máy, bên gọi tự đặt chỗ (trang máy: nút ở thẻ Thông tin, nhật ký ở cột trái — CEO 25/12). */
+export function useQuanLyMay({ serial, internalCode, suKien, choKhoSerial, ds }: ThamSo) {
   const router = useRouter()
   const [hop, setHop] = useState<Hop | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
@@ -88,9 +118,6 @@ export function QuanLyMay({
     router.refresh()
   }
 
-  const nut = (h: Hop, chu: string, bien: 'secondary' | 'ghost' = 'secondary') => (
-    <Button size="sm" variant={bien} onClick={() => mo(h)}>{chu}</Button>
-  )
   const oSerial = (id: string) => (
     <Field>
       <FieldLabel id={id} required>Serial mới</FieldLabel>
@@ -105,21 +132,8 @@ export function QuanLyMay({
     </ConfirmDialog>
   )
 
-  return (
-    <div className="flex flex-col gap-4 border-none border-current">
-      <div className="flex flex-wrap items-center gap-2 border-none border-current">
-        <DoiTrangThaiKho serial={serial} trangThai={trangThai} choDoiTrangThai={choKhoSerial && !dangLap} ds={ds} />
-        {!dangLap && choKhoSerial && nut('lap', 'Lắp cho khách')}
-        {dangLap && choLapThuDoi && nut('doi_may', 'Đổi máy (máy lỗi)')}
-        {dangLap && choSuaKhach && (
-          <>
-            {nut('doi_serial', 'Sửa serial gõ nhầm')}
-            {nut('doi_khach', 'Đổi khách')}
-            {nut('go', 'Gỡ khỏi khách', 'ghost')}
-          </>
-        )}
-      </div>
-
+  const hopThoai = (
+    <>
       {hop === 'lap' && hopChung({
         tieuDe: `Lắp ${serial} cho khách`,
         moTa: 'Máy thành Đã lắp, hiện ở Máy đã lắp. Bỏ tick bảo hành cho ca lắp nội bộ.',
@@ -215,7 +229,9 @@ export function QuanLyMay({
         onXacNhan: chay('đã xoá dòng nhật ký.', () => xoaSuKien(hop.xoa.id)),
       })}
 
-      {suKien.length > 0 ? (
+    </>
+  )
+  const nhatKy = suKien.length > 0 ? (
         <ol className={timelineList} aria-label={`Nhật ký vòng đời ${serial}`}>
           {suKien.map((s, i) => {
             const tieuDe = nhan(s.den_trang_thai) ?? SU_KIEN_BOT_KHO[s.su_kien] ?? s.su_kien
@@ -251,8 +267,7 @@ export function QuanLyMay({
           })}
         </ol>
       ) : (
-        <FieldDescription>Chưa có sự kiện vòng đời nào.</FieldDescription>
-      )}
-    </div>
-  )
+        <EmptyState size="sm" tieuDe="Chưa có nhật ký" moTa="Lắp máy, đổi trạng thái hay thu hồi sẽ ghi vào đây." />
+      )
+  return { mo, hop: hopThoai, nhatKy }
 }

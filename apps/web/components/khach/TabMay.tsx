@@ -61,8 +61,8 @@ export { BH }
 export const loaiBh = (m: MayHoSo): keyof typeof BH =>
   !m.warranty_activated ? 'chua' : m.warranty_full_end && m.warranty_full_end < ngayVNHomNay() ? 'het' : 'con'
 
-export const ChoSerial = () => (
-  <Badge variant="soft" color="warning" className="shrink-0">
+export const ChoSerial = ({ className }: { className?: string }) => (
+  <Badge variant="soft" color="warning" className={cn('shrink-0', className)}>
     Chờ serial
   </Badge>
 )
@@ -509,7 +509,7 @@ export function thoiGianToiHan(han: string | null, homNay = new Date()) {
  * THẺ một lõi (CEO 08/12 "máy không nhiều lõi — mỗi lõi một thẻ"; "lõi chỉ cần mã PCF… là đủ"): mã lõi ngắn (tên đủ ở
  * `title`) · trạng thái · nút "Đã thay"; thân Ngày thay | Thời gian — cùng khuôn đầu + lưới 2 cột của thẻ máy bên trái.
  */
-function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
+export function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
   return (
     <Card data-module="the-loi" data-loi={l.filter_code} className="overflow-hidden p-0">
       <div className="flex items-center gap-2 border-none border-current px-4 pt-4 pb-2">

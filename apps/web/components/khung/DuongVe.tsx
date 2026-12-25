@@ -195,7 +195,8 @@ export function DuongVe({
   const { url, tenDs } = useNoiVe(macDinh)
   return (
     // Viên chip viền (CEO 02/12, tham chiếu Notion) — mọi trang chi tiết dùng DuongVe cùng một kiểu.
-    <Breadcrumb variant={phang ? undefined : 'chip'}>
+    // min-w-0: màn hẹp thì mục cuối dài (serial) cắt …, không chui dưới nút thao tác bên phải.
+    <Breadcrumb variant={phang ? undefined : 'chip'} className="min-w-0">
       <BreadcrumbList>
         <Muc href={url} slot="duong-ve" phang={phang}>
           {tenDs}
@@ -208,7 +209,7 @@ export function DuongVe({
 }
 
 /**
- * Mục giữa bấm được của `DuongVe` (vd tên khách trên trang Chỉnh sửa → về hồ sơ). Tên dài cắt … ở 240px, rê hiện đủ tên
+ * Mục giữa bấm được của `DuongVe` (vd tên khách trên trang Chỉnh sửa → về hồ sơ). Tên dài cắt … ở 240px (điện thoại 112px), rê hiện đủ tên
  * (Notion cắt mục giữa; Kumo chỉ cắt mục cuối — chỗ hẹp mục giữa không co nên phải có trần). `onClick` chặn điều hướng
  * (vd đóng panel cùng url); Ctrl/⌘-bấm vẫn mở tab mới theo `href`.
  */
@@ -216,7 +217,7 @@ export function MucGiua({ href, onClick, children }: { href: string; onClick?: (
   return (
     <BreadcrumbItem>
       <TooltipNhanh content={children}>
-        <BreadcrumbLink asChild className="max-w-60 truncate text-foreground">
+        <BreadcrumbLink asChild className="max-w-60 truncate text-foreground [@media(max-width:640px)]:max-w-28">
           <Link
             href={href}
             onClick={(e) => {

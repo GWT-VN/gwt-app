@@ -80,7 +80,7 @@ const BO_QUA = ['ma', 'may', 'loi']
  * Giá trị CHỈ ĐỌC cùng dáng ô sửa (OSuaNguoi/OSuaChon): avatar chữ đầu (người) hoặc icon trong vòng cỡ avatar (Loại) + tên; bên gọi bỏ qua khi trống để PropertyRow hiện "Chưa có" —
  * panel ticket trang khách không sửa người/loại vẫn hiện như bảng (CEO 07/12 "format các trường… như ảnh tôi gửi").
  */
-function ChiDoc({ ten, icon, href }: { ten: string; icon?: ReactNode; href?: string }) {
+export function ChiDoc({ ten, icon, href }: { ten: string; icon?: ReactNode; href?: string }) {
   const nd = (
     <>
       <Avatar aria-hidden="true" className={icon ? '[&_svg]:size-3' : undefined}>

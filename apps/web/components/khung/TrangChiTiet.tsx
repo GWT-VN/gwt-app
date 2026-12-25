@@ -77,14 +77,14 @@ export function KhungTrangChiTiet({
                 aria-label={`Danh sách ${nhanDs}`}
                 aria-pressed={hienDs}
                 onClick={() => doiHienDs(!hienDs)}
-                className="min-[1680px]:hidden"
+                className="shrink-0 min-[1680px]:hidden"
               >
                 <ListDashes aria-hidden="true" />
               </Button>
             </TooltipNhanh>
           )}
         </div>
-        {thaoTac && <div className="flex items-center gap-2 border-none border-current">{thaoTac}</div>}
+        {thaoTac && <div className="flex shrink-0 items-center gap-2 border-none border-current">{thaoTac}</div>}
       </div>
       {/* CEO 02/12 (tham chiếu danh sách tab Claude Docs): cột nhỏ liệt kê bản ghi của danh sách vừa mở, nằm ở LỀ TRÁI của
           cột nội dung — nội dung vẫn căn giữa, cột bám theo nó: mép phải cột cách mép chữ nội dung 48 (50% − 416 − 48 − 208 =

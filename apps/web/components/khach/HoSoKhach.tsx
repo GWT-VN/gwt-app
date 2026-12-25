@@ -1480,7 +1480,7 @@ export function TheThongTinKH({ khach, lienHe, diaChiPhu, thongTinKhac, demo, on
 
 
 // Số đếm tiêu đề thẻ = DS Count `dong` (viên tròn có số, CEO 03/12); có chữ đi kèm (Bảo trì "1/3 đã làm") thì giữ dòng chữ mờ.
-const Dem = ({ n, chu }: { n: number; chu?: string }) =>
+export const Dem = ({ n, chu }: { n: number; chu?: string }) =>
   chu ? <span className="font-normal tabular-nums text-muted-foreground">· {chu}</span> : <Count so={n} kieu="dong" />
 
 export { duongHoSoKhach } from '@/lib/khach/duong'

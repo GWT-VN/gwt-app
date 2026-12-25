@@ -35,15 +35,15 @@ import { bamMoPanel, useXemNhanh } from '@/components/ui/use-xem-nhanh'
 import { useBoCuc } from '@/components/ui/use-bo-cuc'
 
 /** Bảo hành — cùng nhánh WarrantyBadge (components/Badge.tsx), kiểu Badge DS soft. */
-function BaoHanhMay({ m }: { m: Machine }) {
+export function BaoHanhMay({ m, className }: { m: Machine; className?: string }) {
   if (laMaBo(m.internal_code) && !m.warranty_activated)
-    return <Badge variant="soft" color="discovery" title="Bộ hệ thống — bảo hành ở từng thiết bị con">Bộ (đầu hệ)</Badge>
-  if (!m.warranty_activated) return <Badge variant="soft" color="secondary">Chưa kích hoạt</Badge>
+    return <Badge className={className} variant="soft" color="discovery" title="Bộ hệ thống — bảo hành ở từng thiết bị con">Bộ (đầu hệ)</Badge>
+  if (!m.warranty_activated) return <Badge className={className} variant="soft" color="secondary">Chưa kích hoạt</Badge>
   if (!m.co_chinh_sach_bh)
-    return <Badge variant="soft" color="warning" title="Máy chưa có số năm bảo hành trong product_warranty">Không rõ hạn</Badge>
-  if (m.con_han_may) return <Badge variant="soft" color="success">Còn BH máy</Badge>
-  if (m.con_han_loi) return <Badge variant="soft" color="info">Hết BH máy · còn BH linh kiện</Badge>
-  return <Badge variant="soft" color="danger">Hết bảo hành</Badge>
+    return <Badge className={className} variant="soft" color="warning" title="Máy chưa có số năm bảo hành trong product_warranty">Không rõ hạn</Badge>
+  if (m.con_han_may) return <Badge className={className} variant="soft" color="success">Còn BH máy</Badge>
+  if (m.con_han_loi) return <Badge className={className} variant="soft" color="info">Hết BH máy · còn BH linh kiện</Badge>
+  return <Badge className={className} variant="soft" color="danger">Hết bảo hành</Badge>
 }
 
 /**
