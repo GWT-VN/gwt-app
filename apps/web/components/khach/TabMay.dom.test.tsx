@@ -6,7 +6,7 @@ import { DsRoot } from '@/components/ui/ds-root'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
 import type { LoiCD } from './chan-dung'
 import type { BaoTriHoSo, MayHoSo } from './HoSoKhach'
-import { BangThietBiHe, baoTriCuaMay, CotHeLocTong, loiTheoDot, sapLoi, TabMay, thoiGianToiHan, vaiTroThietBi } from './TabMay'
+import { SoDoHe, baoTriCuaMay, CotHeLocTong, loiTheoDot, sapLoi, TabMay, thoiGianToiHan, vaiTroThietBi } from './TabMay'
 
 const { replace, sp, logReplacement } = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -202,9 +202,26 @@ const LOI_HE = HE.map((c, i) =>
 )
 
 test('vaiTroThietBi: đọc vai trò từ tên sản phẩm, bỏ chữ "nước"; không khớp → mã', () => {
-  expect(HE.map((c) => vaiTroThietBi(c.product_name, c.internal_code))).toEqual(['Làm mềm trung tâm', 'Tiền lọc', 'Lọc trung tâm'])
+  expect(HE.map((c) => vaiTroThietBi(c.product_name, c.internal_code))).toEqual(['Làm mềm', 'Tiền lọc', 'Lọc trung tâm'])
   expect(vaiTroThietBi('Máy lọc nước GE CTS20', 'GPUN-CTS20')).toBe('GPUN-CTS20')
   expect(vaiTroThietBi(null, null)).toBe('Thiết bị')
+})
+
+test('hệ ECO: hai bộ UPF10 ghi rõ lõi của từng bộ, PAC đứng trước PP theo dòng nước', () => {
+  const con = [
+    { serial: 'C1', internal_code: 'GTEC-30A01-G', product_name: 'Thiết bị làm mềm nước trung tâm GE GTEC-30A01-G' },
+    { serial: 'U2', internal_code: 'GTEP-00X00', product_name: 'Thiết bị lọc GE UPF10' },
+    { serial: 'U1', internal_code: 'GTEP-00X00', product_name: 'Thiết bị lọc GE UPF10' },
+  ]
+  const ds = [
+    loi({ ...con[1], filter_code: 'LX-PP-003-G', filter_name: 'Bộ lọc GE PP cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
+    loi({ ...con[2], filter_code: 'LX-PAC-001-G', filter_name: 'Bộ lọc GE PAC cho máy UPF10', chu_ky_raw: '3-6 tháng' }),
+    loi({ ...con[0], filter_code: 'GTEC-LOI', chu_ky_raw: '7 năm' }),
+  ]
+  const { container } = render(<DsRoot><SoDoHe con={con} loi={ds} /></DsRoot>)
+  expect([...container.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Lọc UPF10 · PAC', 'Lọc UPF10 · PP', 'Làm mềm'])
+  expect([...container.querySelectorAll('[data-thay]')].map((a) => a.textContent)).toEqual(['Thay lõi PAC 3-6 tháng/lần', 'Thay lõi PP 3-6 tháng/lần', 'Thay lõi lọc 7 năm/lần'])
+  expect(vaiTroThietBi('Thiết bị lọc GE UPF10', 'GTEP-00X00')).toBe('Lọc UPF10')
 })
 
 test('loiTheoDot: lõi vào đợt NGAY TRƯỚC hạn; quá hạn → đợt đầu; hạn sau khi gói hết → không đợt nào', () => {
@@ -248,14 +265,14 @@ test('thẻ Bảo trì hệ lọc tổng: mở sẵn đợt chưa làm sớm nh�
   expect(the.querySelector('[data-chi-tiet-dot="b2"]')).toBeNull()
 })
 
-test('bảng thiết bị trong hệ: theo dòng nước (tiền lọc → lọc → làm mềm); "Đã thay" ghi ĐÚNG serial thiết bị, không phải serial hệ', async () => {
+test('sơ đồ hệ: theo dòng nước (tiền lọc → lọc → làm mềm); "Đã thay" ghi ĐÚNG serial thiết bị, không phải serial hệ', async () => {
   logReplacement.mockClear()
   const { container, getByRole, getAllByRole } = render(
     <DsRoot>
-      <BangThietBiHe con={HE} loi={LOI_HE} thayLoi />
+      <SoDoHe con={HE} loi={LOI_HE} thayLoi />
     </DsRoot>,
   )
-  const dong = [...container.querySelectorAll('[data-module="thiet-bi-he"] tbody tr')] as HTMLElement[]
+  const dong = [...container.querySelectorAll('[data-module="thiet-bi-he"] li')] as HTMLElement[]
   expect(dong.map((d) => d.dataset.thietBi)).toEqual(['P1', 'F1', 'C1'])
   expect(within(dong[0]).getByRole('link').getAttribute('href')).toBe('/may/P1')
   fireEvent.click(getAllByRole('button', { name: /Đã thay lõi/ })[0])

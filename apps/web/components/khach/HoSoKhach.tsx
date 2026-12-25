@@ -28,7 +28,7 @@ import { theXemNhanhF, type TabXem } from '@/app/ticket/_danh-sach/xem-nhanh-f'
 import { ChipKenh, logoNguon, tenNenTang, type KenhKhach } from './NguonKhach'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
-import { BangThietBiHe, BH, baoTriCuaMay, ChoSerial, CotHeLocTong, CotLoiMay, laHeLocTong, loaiBh, sapLoi } from './TabMay'
+import { BH, baoTriCuaMay, ChoSerial, CotHeLocTong, CotLoiMay, laHeLocTong, loaiBh, sapLoi, SoDoHe } from './TabMay'
 import { ThuocTinhMay, useThaoTacMay, type QuyenMay } from './ThaoTacMay'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,7 @@ import { Card } from '@/components/ui/card'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DongIcon, NhomNho } from './dong-icon'
+import { AnhMay } from '@/components/may/AnhMay'
 import { TheGap } from '@/components/ui/the-gap'
 import { XemNhanh } from '@/components/ui/xem-nhanh'
 import { saoChep } from '@/lib/sao-chep'
@@ -666,7 +667,7 @@ export function MayVaTicket({
             moTicket={moTicket}
             sua={sua}
             thao={quyenMay && { khachId, quyen: quyenMay }}
-            thietBi={he ? <BangThietBiHe con={con} loi={loiMay} thayLoi={!!quyenMay?.thayLoi} /> : undefined}
+            thietBi={he ? <SoDoHe con={con} loi={loiMay} thayLoi={!!quyenMay?.thayLoi} /> : undefined}
           />
         </div>
         {m && he && <CotHeLocTong m={m} loi={loiMay} baoTri={baoTriCuaMay(baoTri, m, may.length)} />}
@@ -738,7 +739,7 @@ function TheMay({
   sua?: SuaTicketKhach | null
   /** Thao tác máy (menu ⋯) + thuộc tính phụ — chỉ trang khách (CEO 08/12 gom trang máy cũ); null = thẻ chỉ đọc. */
   thao?: { khachId: string; quyen: QuyenMay } | null
-  /** Bảng thiết bị trong hệ (hệ lọc tổng — `BangThietBiHe`), thay dòng mã thiết bị của thẻ. */
+  /** Sơ đồ thiết bị trong hệ (hệ lọc tổng — `SoDoHe`), thay dòng mã thiết bị của thẻ. */
   thietBi?: ReactNode
 }) {
   return (
@@ -773,6 +774,7 @@ function TheMayThaoTac({ n, may, khachId, quyen, thietBi }: { n: NhomMay<Ticket>
         may={may}
         soTicket={n.tickets.length}
         thaoTac={t.menu}
+        anh={!thietBi && <AnhMay ma={may.internal_code} className="w-16" />}
         phu={<ThuocTinhMay may={may} duoi={t.chips} thietBi={thietBi} />}
       />
       {t.hop}
@@ -792,6 +794,7 @@ export function TheThongTinMay({
   href,
   thaoTac,
   phu,
+  anh,
   ...props
 }: {
   ten: string | null
@@ -802,6 +805,8 @@ export function TheThongTinMay({
   thaoTac?: ReactNode
   /** Ô thêm CÙNG LƯỚI 2 cột Ngày lắp | Bảo hành + hàng chip thao tác — chỉ trang khách. */
   phu?: ReactNode
+  /** Ảnh máy đầu thẻ — chỉ trang khách (CEO 25/12). */
+  anh?: ReactNode
   /** Có → bấm cả thẻ đi tới `href` (khuôn thẻ ticket: link ở tên phủ thẻ qua ::after, rê có nền) — panel Xem nhanh khách, CEO 08/12. */
   href?: string
 } & Omit<ComponentProps<'div'>, 'children'>) {
@@ -815,8 +820,10 @@ export function TheThongTinMay({
   )
   return (
     <Card {...props} className={cn('overflow-hidden p-0', href && 'relative has-[[data-mo]:hover]:bg-(--alpha-05)')}>
-      <div className={cn('flex min-h-12 items-center gap-2 border-none border-current px-4 pt-4', may ? 'pb-2' : 'pb-4')}>
-        <div className="flex min-w-0 flex-col border-none border-current">
+      <div className={cn('flex min-h-12 items-center gap-2 border-none border-current px-4 pt-4', may ? 'pb-2' : 'pb-4', anh && 'flex-wrap')}>
+        {anh}
+        {/* Có ảnh: tên giữ tối thiểu 128px, thẻ hẹp thì nhãn BH + nút xuống dòng. */}
+        <div className={cn('flex min-w-0 flex-col border-none border-current', anh && 'flex-1 basis-32')}>
           {(() => {
             const nhan = serial === null ? 'Chưa rõ máy' : ten ? maMayNgan({ product_name: ten, internal_code: may?.internal_code ?? null }) : 'Chưa rõ tên máy'
             const lop = 'truncate text-[16px] leading-6 font-semibold'

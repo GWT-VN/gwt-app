@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { KhoiFlow, KhoiFlowHang } from '../_khoi/khoi-flow'
+import { KhoiFlowAnh, KhoiFlowAnhHang } from '../_khoi/khoi-flow-anh'
 import { KhoiInlineCopy, KhoiInlineCopyHang } from '../_khoi/khoi-inline-copy'
 import { KhoiMeter, KhoiMeterHang } from '../_khoi/khoi-meter'
 import { KhoiTagInput, KhoiTagInputHang } from '../_khoi/khoi-tag-input'
@@ -13,10 +14,12 @@ export const KHOI_KUMO: Record<string, ComponentType> = {
   Meter: KhoiMeter,
   TagInput: KhoiTagInput,
   Flow: KhoiFlow,
+  FlowAnh: KhoiFlowAnh,
 }
 export const HANG_KUMO: Record<string, ComponentType> = {
   'inline-copy': KhoiInlineCopyHang,
   meter: KhoiMeterHang,
   'tag-input': KhoiTagInputHang,
   flow: KhoiFlowHang,
+  'flow-anh': KhoiFlowAnhHang,
 }

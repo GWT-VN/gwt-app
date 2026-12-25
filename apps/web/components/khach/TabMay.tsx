@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Count } from '@/components/ui/count'
 import { propsEmpty, propsTitle } from '@/components/ui/detail-styles'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FlowAnh, FlowAnhBuoc } from '@/components/ui/flow-anh'
 import { nutMoTen } from '@/components/ui/list-view-styles'
 import { PropertyList, PropertyRow } from '@/components/ui/property-list'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWrap } from '@/components/ui/table'
@@ -32,6 +33,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Card } from '@/components/ui/card'
 import { gomTicketTheoMay, type DongLoiMay } from '@/lib/khach/thong-ke-loi'
 import { macDinhTheoBoMay } from '@/lib/lichBaoTri'
+import { anhCatLop } from '@/lib/may/anh'
 import { maLoiNgan, maMayNgan } from '@/lib/may/ten-ngan'
 import { cn } from '@/lib/utils'
 import type { LoiCD } from './chan-dung'
@@ -534,67 +536,71 @@ export function TheLoi({ l, menu }: { l: LoiCD; menu?: ReactNode }) {
   )
 }
 
-/** Vai trò thiết bị trong Hệ, đọc từ tên sản phẩm: "Thiết bị tiền lọc GE GTEP-50A01-G" → "Tiền lọc". Không khớp → mã. HÀM THUẦN. */
-export const vaiTroThietBi = (ten: string | null, ma: string | null) => {
-  // Bỏ chữ "nước" (lọc nước trung tâm → lọc trung tâm, cách gọi của báo giá) cho vừa cột.
-  const v = ten?.match(/^Thiết bị\s+(.+?)\s+GE\b/i)?.[1]?.replace(/\s+nước\b/i, '')
+/** Vai trò thiết bị trong Hệ, đọc từ tên sản phẩm: "Thiết bị tiền lọc GE GTEP-50A01-G" → "Tiền lọc". Không khớp → mã. Tên chỉ có
+ * chữ "lọc" (UPF10 của hệ ECO, một hệ hai bộ) → kèm tên máy và loại lõi: "Lọc UPF10 · PAC". HÀM THUẦN. */
+export const vaiTroThietBi = (ten: string | null, ma: string | null, maLoi?: string | null) => {
+  const upf = ten?.match(/^Thiết bị lọc GE (.+)$/i)?.[1]
+  if (upf) return [`Lọc ${upf}`, maLoi?.match(/^LX-([A-Z]+)-/)?.[1]].filter(Boolean).join(' · ')
+  // Bỏ chữ "nước" (lọc nước trung tâm → lọc trung tâm, cách gọi của báo giá) cho vừa cột; làm mềm bỏ luôn "trung tâm" (CEO 25/12: tiền lọc → lọc trung tâm → làm mềm).
+  const v = ten?.match(/^Thiết bị\s+(.+?)\s+GE\b/i)?.[1]?.replace(/\s+nước\b/i, '').replace(/^(làm mềm) trung tâm$/i, '$1')
   return v ? v[0].toUpperCase() + v.slice(1) : (ma ?? 'Thiết bị')
 }
 export type ThietBiHe = { serial: string; internal_code: string | null; product_name: string | null }
 /** Thứ tự theo DÒNG NƯỚC qua hệ: tiền lọc (GTEP) → lọc trung tâm (GTEF) → làm mềm (GTEC); mã khác xếp cuối. */
 const thuTuHe = (c: ThietBiHe) => (['GTEP', 'GTEF', 'GTEC'].indexOf((c.internal_code ?? '').slice(0, 4)) + 4) % 4
+const theoDongNuoc = (a: ThietBiHe, b: ThietBiHe) => thuTuHe(a) - thuTuHe(b) || a.serial.localeCompare(b.serial)
+
+/** "Thay lõi PAC" / "Thay bộ lọc" / "Thay lõi lọc" — thứ phải thay ở một thiết bị. HÀM THUẦN. */
+const viecThay = (l: LoiCD) => {
+  const loai = l.filter_code.match(/^LX-([A-Z]+)-/)?.[1]
+  return `Thay ${loai ? `lõi ${loai}` : /^Bộ lọc/i.test(l.filter_name ?? '') ? 'bộ lọc' : 'lõi lọc'}`
+}
 
 /**
- * Bảng THIẾT BỊ TRONG HỆ ở thẻ hệ lọc tổng (bố cục A, CEO 15/12 "WH30A gồm 3 sản phẩm"): mỗi lõi một dòng, đứng theo thiết bị
- * của nó — vai trò (bấm → trang thiết bị) · lần thay · hạn thay · trạng thái · nút Đã thay (ghi đúng serial thiết bị).
+ * SƠ ĐỒ hệ lọc tổng (CEO 25/12 "nên làm sơ đồ… để biết các phần cần thay những gì", "kiểu kèm hình ảnh nữa"; thay bảng 15/12):
+ * thiết bị theo dòng nước, mỗi thiết bị một thẻ: ảnh cắt lớp · tên (bấm → trang thiết bị) · thay gì, bao lâu một lần · hạn · nút Đã thay
+ * (ghi đúng serial thiết bị).
  */
-export function BangThietBiHe({ con, loi, thayLoi = false }: { con: ThietBiHe[]; loi: LoiCD[] | null; thayLoi?: boolean }) {
+export function SoDoHe({ con, loi, thayLoi = false }: { con: ThietBiHe[]; loi: LoiCD[] | null; thayLoi?: boolean }) {
   const tl = useThayLoi(con[0]?.serial ?? '', thayLoi)
-  const dong = [...con].sort((a, b) => thuTuHe(a) - thuTuHe(b)).flatMap((c): { c: ThietBiHe; l: LoiCD | null }[] => {
+  const buoc = [...con].sort(theoDongNuoc).flatMap((c): { c: ThietBiHe; l: LoiCD | null }[] => {
     const cua = (loi ?? []).filter((l) => l.serial === c.serial)
     return cua.length ? cua.map((l) => ({ c, l })) : [{ c, l: null }]
   })
   return (
-    // @container: thẻ hẹp (≤ 420, điện thoại) → ẩn cột Hạn thay + Trạng thái, hạn (tô màu) xuống dòng 2 dưới tên thiết bị.
-    <div data-module="thiet-bi-he" className="@container col-span-2 border-none border-current">
-      <BangCon nhan="Thiết bị trong hệ">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-full">Thiết bị</TableHead>
-            <TableHead className={AN_RAT_HEP}>Hạn thay</TableHead>
-            <TableHead className={AN_RAT_HEP}>Trạng thái</TableHead>
-            {thayLoi && (
-              <TableHead className="w-0">
-                <span className="sr-only">Thao tác</span>
-              </TableHead>
+    <div data-module="thiet-bi-he" className="col-span-2 min-w-0 border-none border-current">
+      <FlowAnh aria-label="Thiết bị trong hệ, theo dòng nước">
+        {buoc.map(({ c, l }) => (
+          <FlowAnhBuoc key={`${c.serial}-${l?.filter_code ?? ''}`} data-thiet-bi={c.serial} anh={anhCatLop(c.internal_code, l?.filter_code)}>
+            <Link
+              href={`/may/${encodeURIComponent(c.serial)}`}
+              prefetch={false}
+              title={`${c.internal_code ?? ''} · ${c.serial}${l?.lan_thay_gan_nhat ? ` · thay ${hienNgay(l.lan_thay_gan_nhat)}` : ''}`}
+              className="block font-semibold hover:underline"
+            >
+              {vaiTroThietBi(c.product_name, c.internal_code, l?.filter_code)}
+            </Link>
+            <span className="block truncate text-[12px] leading-[18px] text-muted-foreground">{c.internal_code}</span>
+            {l ? (
+              <>
+                {/* Hai cụm mỗi dòng: thẻ hẹp (trang khách) thì cụm sau xuống dòng nguyên cụm. */}
+                <span data-thay="" className="mt-2 flex flex-wrap gap-x-1.5 border-none border-current [&>span]:whitespace-nowrap">
+                  <span>{viecThay(l)}</span> {l.chu_ky_raw && <span className="text-muted-foreground">{l.chu_ky_raw}/lần</span>}
+                </span>
+                <span className={cn('flex flex-wrap gap-x-1.5 border-none border-current tabular-nums [&>span]:whitespace-nowrap', MAU_CHU_HAN[l.tinh_trang] ?? 'text-muted-foreground')}>
+                  <span>Hạn {hienNgay(l.han_som, 'ngan')}</span> <span>{thoiGianToiHan(l.han_som)}</span>
+                </span>
+                <span className="mt-auto flex flex-wrap items-center gap-2 border-none border-current pt-2">
+                  <BadgeLoi tt={l.tinh_trang} />
+                  {tl.menu(l)}
+                </span>
+              </>
+            ) : (
+              <span className={cn(propsEmpty, 'block')}>{loi ? 'Chưa có lịch thay' : 'Chưa đọc được lịch thay'}</span>
             )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {dong.map(({ c, l }) => (
-            <TableRow key={`${c.serial}-${l?.filter_code ?? ''}`} data-thiet-bi={c.serial}>
-              <TableCell className="max-w-0 @max-[420px]:h-auto @max-[420px]:py-2">
-                <Link
-                  href={`/may/${encodeURIComponent(c.serial)}`}
-                  prefetch={false}
-                  title={`${c.internal_code ?? ''} · ${c.serial}${l ? ` · ${l.filter_name ?? l.filter_code}` : ''}${l?.lan_thay_gan_nhat ? ` · thay ${hienNgay(l.lan_thay_gan_nhat)}` : ''}`}
-                  className="block truncate hover:underline"
-                >
-                  {vaiTroThietBi(c.product_name, c.internal_code)}
-                </Link>
-                {l && (
-                  <span className={cn('hidden truncate text-[12px] leading-[18px] tabular-nums @max-[420px]:block', MAU_CHU_HAN[l.tinh_trang] ?? 'text-muted-foreground')}>
-                    {hienNgay(l.han_som)} · {thoiGianToiHan(l.han_som)}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell className={cn('tabular-nums', AN_RAT_HEP)}>{l ? hienNgay(l.han_som) : <span className={propsEmpty}>Chưa có lịch</span>}</TableCell>
-              <TableCell className={AN_RAT_HEP}>{l && <Vien><BadgeLoi tt={l.tinh_trang} /></Vien>}</TableCell>
-              {thayLoi && <TableCell>{l && <Vien phai>{tl.menu(l)}</Vien>}</TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </BangCon>
+          </FlowAnhBuoc>
+        ))}
+      </FlowAnh>
       {thayLoi && tl.hop}
     </div>
   )
@@ -675,7 +681,7 @@ function HangMucDot({ v, loi }: { v: BaoTriHoSo; loi: LoiCD[] }) {
             <TableRow key={`${l.serial}-${l.filter_code}`} data-hang-muc={l.filter_code}>
               <TableCell className="w-full max-w-0">
                 <span className="block truncate" title={l.filter_name ?? l.filter_code}>
-                  Thay {vaiTroThietBi(l.product_name, l.internal_code).toLowerCase()}
+                  Thay {vaiTroThietBi(l.product_name, l.internal_code, l.filter_code).replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase())}
                 </span>
               </TableCell>
               <TableCell className={cn('tabular-nums', MAU_CHU_HAN[l.tinh_trang])} title="Hạn thay">

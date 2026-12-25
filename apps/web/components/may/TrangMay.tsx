@@ -16,9 +16,10 @@ import { BaoHanhMay } from '@/components/BangMay'
 import { DoiTrangThaiKho } from '@/components/DoiTrangThaiKho'
 import type { LoiCD } from '@/components/khach/chan-dung'
 import { Dem, TheTicket } from '@/components/khach/HoSoKhach'
-import { BangThietBiHe, ChoSerial, TheLoi } from '@/components/khach/TabMay'
+import { ChoSerial, SoDoHe, TheLoi } from '@/components/khach/TabMay'
 import { useThaoTacMay, useThayLoi, type QuyenMay } from '@/components/khach/ThaoTacMay'
 import { LichSuThayLoi, type LanThay } from '@/components/LichSuThayLoi'
+import { AnhMay } from '@/components/may/AnhMay'
 import { MaBanGhi } from '@/components/khung/DuongVe'
 import { useQuanLyMay } from '@/components/QuanLyMay'
 import { Badge } from '@/components/ui/badge'
@@ -46,14 +47,20 @@ const TRUONG = [
 ]
 
 /** Mã · tên → trường → nội dung, số đo của trang ticket. Trường không có trong `o` → không hiện; có mà trống → "Chưa có". */
-function Khung({ serial, ten, sua, o, an = [], children }: { serial: string; ten: string | null; sua?: ReactNode; o: Record<string, ReactNode>; an?: string[]; children: ReactNode }) {
+function Khung({ serial, ten, anh, sua, o, an = [], children }: { serial: string; ten: string | null; /** Mã máy để lấy ảnh cạnh cột trường. */ anh?: string | null; sua?: ReactNode; o: Record<string, ReactNode>; an?: string[]; children: ReactNode }) {
   return (
     <>
       <div className="contents [&_[data-slot=page-header-top]]:min-h-0">
         <PageHeader duongDan={<MaBanGhi hienTai={<span className="font-medium tabular-nums">{serial}</span>} />} tieuDe={ten ?? serial} hanhDong={sua} />
       </div>
-      <div data-module="thong-tin-may" className="mt-3 border-none border-current">
-        <ThuocTinhCot cot={TRUONG} an={an} boQua={TRUONG.filter((x) => !(x.id in o)).map((x) => x.id)} o={(id) => o[id]} />
+      <div data-module="thong-tin-may" className="@container mt-3 border-none border-current">
+        {/* Ảnh máy bên phải cột trường; khổ hẹp thì lên trên. */}
+        <div className="flex flex-col-reverse gap-4 border-none border-current @[600px]:flex-row @[600px]:justify-between">
+          <div className="min-w-0 flex-1 border-none border-current">
+            <ThuocTinhCot cot={TRUONG} an={an} boQua={TRUONG.filter((x) => !(x.id in o)).map((x) => x.id)} o={(id) => o[id]} />
+          </div>
+          <AnhMay ma={anh} className="w-32 self-start @[600px]:w-50" />
+        </div>
       </div>
       <div className="mt-4 flex min-w-0 flex-col gap-3 border-none border-current">{children}</div>
     </>
@@ -89,6 +96,7 @@ export function TrangMayKho({ kho, trangThai, suKien, ds, quyen }: { kho: MayKho
       <Khung
         serial={kho.serial}
         ten={kho.ten_noi_bo}
+        anh={kho.ma_noi_bo}
         o={{
           khach: quyen.khoSerial && <NutTruong trong="Lắp cho khách" onClick={() => q.mo('lap')} />,
           tt: <DoiTrangThaiKho serial={kho.serial} trangThai={trangThai} choDoiTrangThai={quyen.khoSerial} ds={ds} />,
@@ -141,6 +149,7 @@ export function TrangMayLap({
       <Khung
         serial={may.serial}
         ten={may.product_name}
+        anh={laHe ? null : may.internal_code}
         an={['ma', 'nhom', 'ma_goc', 'po', ...(t.daiLy ? [] : ['dai_ly'])]}
         o={{
           khach: khach && <ChiDoc ten={may.customer_name || 'Khách chưa có tên'} icon={<AddressBook />} href={duongHoSoKhach(khach)} />,
@@ -207,7 +216,7 @@ export function TrangMayLap({
         </TheGap>
         {laHe ? (
           <TheGap coDinh ke tieuDe="Thiết bị trong hệ">
-            <BangThietBiHe con={con.map((c) => ({ ...c, product_name: loi?.find((l) => l.serial === c.serial)?.product_name ?? null }))} loi={loi} thayLoi={quyen.thayLoi} />
+            <SoDoHe con={con.map((c) => ({ ...c, product_name: loi?.find((l) => l.serial === c.serial)?.product_name ?? null }))} loi={loi} thayLoi={quyen.thayLoi} />
           </TheGap>
         ) : loi?.length ? (
           <div className="grid grid-cols-1 gap-3 border-none border-current @[480px]:grid-cols-2">

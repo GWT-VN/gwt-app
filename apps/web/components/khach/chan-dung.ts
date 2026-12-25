@@ -71,6 +71,8 @@ export type LoiCD = {
   tinh_trang: string
   /** Lần thay gần nhất (`filter_replacement`); null = chưa thay, hạn tính từ ngày lắp. Tab Máy hiện. */
   lan_thay_gan_nhat?: string | null
+  /** Chu kỳ thay ghi ở danh mục lõi ("5 năm", "3-6 tháng"). */
+  chu_ky_raw?: string | null
 }
 /** Bảng khách Sales `customers` (theo `customer_code`). */
 export type SalesCD = { soDon: number | null; soDonQua: number | null; donDau: string | null; donCuoi: string | null }
