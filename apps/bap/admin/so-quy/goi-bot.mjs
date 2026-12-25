@@ -16,6 +16,9 @@ const DONG_Y = new RegExp(`^(xác nhận|xac nhan|ok|oke|okey|okay|đúng|duyệ
 const BO = new RegExp(`^(bỏ|bo|huỷ|hủy|huy|thôi|thoi|đừng ghi|không ghi|khong ghi|ko ghi)( (qua|đi|di|nhé|nhe|ạ|em|bắp|bap))*$`)
 export const laDongY = (s) => DONG_Y.test(gon(s))
 export const laBo = (s) => BO.test(gon(s))
+// Câu hỏi "bỏ khoản khỏi sổ?": "bỏ" ở đây là ĐỒNG Ý bỏ; "huỷ" hiểu được hai cách nên để Bắp hỏi lại.
+export const laDongYBo = (s) => (laDongY(s) && !/^ghi/.test(gon(s))) || /^(bỏ|bo)( (đi|di|nhé|nhe|ạ|em|bắp|bap|luôn))*$/.test(gon(s))
+export const laGiu = (s) => /^(thôi|thoi|giữ|giu|giữ lại|giu lai|không bỏ|khong bo|ko bỏ|đừng bỏ)( (đi|di|nhé|nhe|ạ|em|bắp|bap|lại))*$/.test(gon(s))
 // Tin tag / tin sửa có nói về quỹ hoặc hoá đơn → theo tin đó; không thì theo tin gốc.
 export const noiVeQuy = (s) => /ho[áa] ?[đd][ơo]n|h[óo]a ?[đd][ơo]n|t[ạa]m [ứu]ng|ti[ềe]n m[ặa]t|qu[ỹy] ch[ịi]/i.test(String(s ?? '').normalize('NFC'))
 
@@ -27,9 +30,19 @@ export function cauHoi({ p, so, tab, loai, nguoi, trung }) {
     'Trả lời tin này: **xác nhận** để ghi, **bỏ** để thôi, hoặc nhắn chỗ cần sửa.'].join('\n')
 }
 
-// Câu hỏi đang chờ, lưu tệp để phiên khởi động lại không mất: { <id tin bot hỏi>: { chat_id, goc, nguoiGoi, goi: [id tin tag/sửa], p?, chu?, loai?, luc } }.
-export function khoCho(tep, now) {
-  const doc = () => { try { return Object.fromEntries(Object.entries(JSON.parse(readFileSync(tep, 'utf8'))).filter(([, x]) => now() - x.luc < HAN)) } catch { return {} } }
+export const maDong = (d) => `${d.tab}#${d.dong}`
+export const tienDong = (d) => d.thu || d.chi
+export const cungDong = (a, b) => ['tab', 'ngay', 'dienGiai', 'nguoi', 'thu', 'chi'].every((k) => a[k] === b[k])
+export function cauHoiBo(d, so) {
+  return [`**Bỏ khoản ${d.thu ? 'thu' : 'chi'} này ra khỏi sổ nhé?**`, `Số tiền: **${tienDong(d).toLocaleString('vi-VN')}đ**`, `Nội dung: ${d.dienGiai}`,
+    `Người: ${d.nguoi} · Ngày ${d.ngay}`, `Sổ: ${so} / ${d.tab}, dòng ${d.dong}`,
+    'Người gửi khoản hoặc người giữ sổ trả lời tin này: **xác nhận** để bỏ, **giữ** để thôi.'].join('\n')
+}
+
+// Câu hỏi đang chờ, lưu tệp để phiên khởi động lại không mất: { <id tin bot hỏi>: { chat_id, goc, nguoiGoi, goi: [id tin tag/sửa], p?, chu?, bo?, luc } }.
+// Cùng khuôn (han = Infinity) cho khoản đã bỏ khỏi sổ: { <id tin>: { dong, ai, luc } } — tin đó được phép ghi lại khi có người tag.
+export function khoCho(tep, now, han = HAN) {
+  const doc = () => { try { return Object.fromEntries(Object.entries(JSON.parse(readFileSync(tep, 'utf8'))).filter(([, x]) => now() - x.luc < han)) } catch { return {} } }
   const sua = (fn) => { const d = doc(); fn(d); mkdirSync(dirname(tep), { recursive: true }); writeFileSync(`${tep}.tmp`, JSON.stringify(d), { mode: 0o600 }); renameSync(`${tep}.tmp`, tep) }
   return { doc, them: (id, x) => sua((d) => { d[id] = x }), xoa: (id) => sua((d) => { delete d[id] }) }
 }
