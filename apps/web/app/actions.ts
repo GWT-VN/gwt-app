@@ -35,6 +35,7 @@ import { mayCuaSerial } from '@/lib/may/ten-ngan'
 import { hoatDongCuoi, laMoi, sapTheoHoatDong } from '@/lib/ticketHoatDong'
 import { danhMucLoi, dongMayTheoTickets } from '@/app/ticket/loi-actions'
 import { locLoiHopLe, viTriDongCoSerial } from '@/lib/loi/dongMay'
+import { boLoiDuUpf10 } from '@/lib/loi/loiUpf10'
 import { chuanMaLoi, MA_LOI } from '@/lib/loi/kiemDauVao'
 import { apLoc, docTatCa, type DieuKienLoc, type TruongDuLieu } from '@/bang/locTruong'
 import type { GiaTriLoc } from '@/components/ui/bo-loc-truong'
@@ -1092,6 +1093,7 @@ export async function coreForecast(
   const tu = (trang - 1) * moi
 
   let truyVan = dataClient().from('v_core_forecast').select('*', { count: 'exact' })
+  for (const g of await boLoiDuUpf10(dataClient())) truyVan = truyVan.or(g)
 
   // Lọc ▸ trường (app/loi/truong-loi.ts): Tình trạng `tt` (một giá trị cũ = phép "là") · Đến hạn `han` · Máy · Lõi.
   for (const d of docTatCa({ tt: tinhTrang, han: tuyChon.han, sp: tuyChon.sp, ma_loi: tuyChon.ma_loi }, TRUONG_LOI)) {
