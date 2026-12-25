@@ -1,6 +1,7 @@
 {
   "_help": "Kênh Discord TẠO TAY → đăng ký channelId vào đây. Kênh KHÔNG có ở đây = bot bỏ qua. Mỗi kênh trỏ tới 1 'book' (1 file Sheet) trong _books; book có nhiều 'tabs'. splitQuy=true → tab chọn theo lời khai trong tin (detectQuy): 'tạm ứng'/'có hóa đơn' → tabs.tamung; 'tiền mặt'/'không hóa đơn' → tabs.tienmat; không khai → mặc định tabs.tienmat; khai CẢ HAI → ⚠️ không ghi. quyTienMatTuChu=true (kênh Trang, 2026-10-23): KHÔNG ghi gì → tabs.tienmat 'Quỹ tiền mặt' (công ty trả); ghi rõ 'quỹ chị Trang' → tabs.default 'Quỹ chị Trang' (tiền chị Trang tự ứng, công ty phải hoàn); có cả 'tiền mặt' lẫn 'quỹ chị Trang' → ⚠️ mâu thuẫn; hóa đơn chỉ điền cột, không chọn quỹ; thiếu tabs.tienmat → luôn tabs.default. CẤM chữ tắt TM.",
   "guildId": "1484009253831315456",
+  "_vaiBot": "1536629356644929619",
   "_persons": {
     "1481522492966305882": "Chị Hiền",
     "1479777814046834750": "Chị Trang"

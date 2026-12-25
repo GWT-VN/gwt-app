@@ -40,7 +40,7 @@ const CDN_DISCORD = /^(cdn\.discordapp\.com|media\.discordapp\.net)$/
 export const laTepAnh = (a) => String(a?.content_type ?? a?.contentType ?? '').toLowerCase().startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)$/i.test(String(a?.filename ?? ''))
 
 // atts = [{ filename, contentType, url, size }] → { anh: [{ data (base64), mimeType }], bo_qua: ['<tên>: <lý do>'] }. Không ném.
-export async function layAnh(atts, { taiAnh = taiAnhThat, thuNho = thuNhoSips, che = (e) => e } = {}) {
+export async function layAnh(atts, { taiAnh = taiAnhThat, thuNho = thuNhoSips, che = (e) => e, toiDa = ANH_MAX } = {}) {
   const ds = [], bo = []
   for (const a of atts ?? []) {
     const ext = (String(a.filename ?? '').match(/\.[a-z0-9]+$/i)?.[0] ?? '').toLowerCase()
@@ -48,7 +48,7 @@ export async function layAnh(atts, { taiAnh = taiAnhThat, thuNho = thuNhoSips, c
     let host = ''
     try { const u = new URL(a.url); if (u.protocol === 'https:') host = u.hostname } catch {}
     const lyDo = !Object.values(MIME_ANH).includes(mimeType) ? 'không phải ảnh xem được' : !CDN_DISCORD.test(host) ? 'không phải link Discord'
-      : Number(a.size) > TAI_MAX ? 'quá 25 MB' : ds.length >= ANH_MAX ? `quá ${ANH_MAX} ảnh` : null
+      : Number(a.size) > TAI_MAX ? 'quá 25 MB' : ds.length >= toiDa ? `quá ${toiDa} ảnh` : null
     if (lyDo) { bo.push(`${a.filename}: ${lyDo}`); continue }
     // redirect manual: 3xx = lỗi (link không được dẫn ra ngoài CDN); hẹn giờ ở taiAnh; đếm byte khi đọc.
     let buf

@@ -1,0 +1,101 @@
+// Tin chưa ghi được → im; tag bot → hỏi xác nhận → ghi (Dũng 2026-12-25). Ca thật: Ngọc Bình xin hoàn ứng 225k + 50k, tin không có số tiền.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+process.env.DISCORD_BOT_TOKEN ||= 'gia'
+process.env.HOME = mkdtempSync(join(tmpdir(), 'h-'))
+const { taoSoQuy } = await import('./mot-tin.mjs')
+const { laDongY, laBo, tagBot, botIdTuToken } = await import('./goi-bot.mjs')
+
+const K = '1524362634768547851', KT = '1524362923881791509', BOT = '1536628506610372679', VAI = '1536629356644929619', HIEN = '1481522492966305882'
+const T0 = Date.parse('2026-12-25T02:00:00Z')
+const id = (phut) => String((BigInt(T0 + phut * 60000) - 1420070400000n) << 22n)
+const tin = (phut, content, o = {}) => ({ id: id(phut), channel_id: K, timestamp: new Date(T0 + phut * 60000).toISOString(), content, author: { id: '592', username: 'binh', global_name: 'Ngọc Bình' }, attachments: [], ...o })
+const anh = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://cdn.discordapp.com/a/${i}.jpg`, filename: `${i}.jpg`, content_type: 'image/jpeg', size: 10 }))
+const dap = (goc, o = {}) => ({ message_reference: { message_id: goc }, ...o })
+const A = tin(0, '', { attachments: anh(6) }), B = tin(0.3, `Em mua vật tư đường thải cho bộ hải dươnh <@${HIEN}> thanh toán cho em chị nhé`)
+const TAG = tin(60, `<@${BOT}> ghi khoản này nhé`, dap(B.id))
+const HIEN_TRA = tin(30, '275.000đ', dap(B.id, { author: { id: HIEN, username: 'hien' }, attachments: anh(1) }))
+
+function moi(tins, { dongSo = [], tepCho = join(mkdtempSync(join(tmpdir(), 'c-')), 'cho.json'), che_do = 'that', gio = 70, seen = new Set() } = {}) {
+  const goi = [], rows = [], luu = []; let dem = 0
+  const them = (...x) => tins.push(...x)
+  const discord = { layTin: async (c, i) => tins.find((x) => x.id === i) ?? null, layGanDay: async () => tins, lanCan: async () => tins,
+    react: async (c, i, e) => goi.push(`react ${i} ${e}`), unreact: async (c, i, e) => goi.push(`unreact ${i} ${e}`), xoa: async (c, i) => goi.push(`xoa ${i}`),
+    reply: async (c, i, text) => { const m = tin(65 + ++dem, text, dap(i, { channel_id: c, author: { id: BOT, bot: true } })); them(m); goi.push(`reply ${i}`); return m.id } }
+  const books = { loadProcessed: async () => new Set(seen), loadRepped: async () => new Map(), docDongSo: async () => dongSo,
+    commit: async (o) => { rows.push(...o.rows.map((r) => ({ tab: o.tab, r }))); o.msgIds.forEach((x) => seen.add(x)) } }
+  const s = taoSoQuy({ discord, books, drive: { luuAnh: async (it) => { luu.push(it.images.length); return 'https://drive/x' } }, mirror: async () => {}, che_do, now: () => T0 + gio * 60000, botId: BOT, tepCho,
+    taiAnh: async () => new Response(new Uint8Array([1])) })
+  return { s, goi, rows, luu, seen, tepCho, them, cuoi: () => tins.at(-1) }
+}
+const xacNhan = (cau, o = {}) => tin(80, 'xác nhận', dap(cau.id, o))
+
+test('chưa tag: tin Bình không ghi được → từ chối, KHÔNG dấu, KHÔNG trả lời', async () => {
+  const t = moi([A, B])
+  assert.equal((await t.s.xem(K, B.id)).ket_qua, 'nhac')
+  await assert.rejects(t.s.ghi(K, B.id), /không ghi được/); assert.deepEqual(t.goi, [])
+})
+test('tag → goi_bot (đủ tin gốc, reply chị Hiền, ảnh) → hỏi 275.000đ, chưa ghi → "xác nhận" → đúng MỘT dòng, kèm ảnh chuyển khoản; xác nhận lại không ghi thêm', async () => {
+  const t = moi([A, B, HIEN_TRA, TAG])
+  const x = await t.s.xem(K, TAG.id)
+  assert.equal(x.ket_qua, 'goi_bot'); assert.equal(x.tin_goc.length, 2); assert.deepEqual(x.tra_loi.map((y) => [y.chu, y.nguoi_chi]), [['275.000đ', true]])
+  assert.equal((await t.s.anh(K, TAG.id)).anh.length, 7)
+  await assert.rejects(t.s.ghi(K, TAG.id), /hỏi xác nhận trước/)
+  assert.match(await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Mua vật tư đường thải' }), /^đã hỏi/)
+  const cau = t.cuoi(); assert.match(cau.content, /275\.000đ/); assert.match(cau.content, /Mua vật tư đường thải/); assert.match(cau.content, /Sổ tiền mặt/); assert.equal(t.rows.length, 0)
+  assert.equal((await t.s.xem(K, TAG.id)).ket_qua, 'im') // quét bù không hỏi lần hai
+  const ok = xacNhan(cau); t.them(ok)
+  assert.equal((await t.s.xem(K, ok.id)).ket_qua, 'xac_nhan_ghi')
+  assert.match(await t.s.ghi(K, ok.id), /^đã ghi: CHI 275\.000đ/)
+  assert.equal(t.rows.length, 1); assert.equal(t.rows[0].tab, 'Sổ tiền mặt'); assert.equal(t.rows[0].r[6], 275000); assert.match(t.rows[0].r[12], /Xác nhận bởi Ngọc Bình/)
+  assert.deepEqual(t.luu, [7]) // 6 ảnh hoá đơn + 1 ảnh chuyển khoản
+  for (const m of [A, B, HIEN_TRA, TAG, ok]) assert.ok(t.seen.has(m.id))
+  assert.ok(t.goi.includes(`react ${B.id} ✅`))
+  assert.match(await t.s.ghi(K, ok.id), /da_xu_ly/); assert.equal(t.rows.length, 1)
+})
+test('tag bằng vai trò bot; phiên khởi động lại vẫn nhớ câu hỏi; "@Bắp xác nhận" gõ thẳng', async () => {
+  const G = tin(60, `<@&${VAI}>`, dap(B.id, { mention_roles: [VAI] })), tins = [A, B, G]
+  const t = moi(tins); await t.s.hoi(K, G.id, { soTien: 275000, noiDung: 'Vật tư' })
+  const t2 = moi(tins, { tepCho: t.tepCho }); const ok = tin(80, `<@${BOT}> xác nhận`); tins.push(ok)
+  assert.match(await t2.s.ghi(K, ok.id), /^đã ghi/); assert.equal(t2.rows.length, 1)
+})
+test('người ngoài không xác nhận được; chị Hiền thì được', async () => {
+  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }); const cau = t.cuoi()
+  const la = xacNhan(cau, { author: { id: '999', username: 'x' } }); t.them(la)
+  assert.equal((await t.s.xem(K, la.id)).ket_qua, 'im'); await t.s.ghi(K, la.id); assert.equal(t.rows.length, 0)
+  const h = { ...xacNhan(cau, { author: { id: HIEN, username: 'hien' } }), id: id(81) }; t.them(h)
+  assert.match(await t.s.ghi(K, h.id), /^đã ghi/); assert.equal(t.rows.length, 1)
+})
+test('"bỏ" → không ghi, xoá câu hỏi; nhắn sửa → câu hỏi mới thay câu cũ, ghi theo số mới', async () => {
+  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' })
+  const cau = t.cuoi(), bo = tin(80, 'bỏ nhé', dap(cau.id)); t.them(bo)
+  assert.match(await t.s.ghi(K, bo.id), /^đã bỏ/); assert.equal(t.rows.length, 0); assert.ok(t.goi.includes(`xoa ${cau.id}`))
+  const u = moi([A, B, TAG]); await u.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' })
+  const c1 = u.cuoi(), sua = tin(75, 'tổng 280k mới đúng', dap(c1.id)); u.them(sua)
+  const x = await u.s.xem(K, sua.id); assert.equal(x.ket_qua, 'goi_bot'); assert.equal(x.da_hoi.amount, 275000)
+  await u.s.hoi(K, sua.id, { soTien: 280000, noiDung: 'Vật tư' }); const c2 = u.cuoi(); assert.ok(u.goi.includes(`xoa ${c1.id}`))
+  const ok = xacNhan(c2); u.them(ok); await u.s.ghi(K, ok.id); assert.equal(u.rows[0].r[6], 280000)
+})
+test('thiếu số tiền → hỏi số, "ok" lúc đó không ghi gì; đã có trong sổ → nói đã có', async () => {
+  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { noiDung: 'Vật tư' }); assert.match(t.cuoi().content, /chưa rõ \*\*số tiền/)
+  const ok = xacNhan(t.cuoi()); t.them(ok); assert.equal((await t.s.xem(K, ok.id)).ket_qua, 'goi_bot'); await assert.rejects(t.s.ghi(K, ok.id)); assert.equal(t.rows.length, 0)
+  const u = moi([A, B, TAG], { seen: new Set([B.id]) }); await u.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(u.cuoi().content, /đã có trong sổ/)
+})
+test('sổ đã có dòng giống → câu hỏi nêu dòng đó; kênh Trang thiếu thu/chi → hỏi; nháp không đăng, không lưu', async () => {
+  const d = { tab: 'Sổ tiền mặt', ngay: '25/12/2026', dienGiai: 'Vật tư', nguoi: 'Ngọc Bình', thu: 0, chi: 275000 }
+  const t = moi([A, B, TAG], { dongSo: [d] }); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(t.cuoi().content, /sổ đã có dòng giống/)
+  const TB = { ...B, channel_id: KT }, TT = { ...TAG, channel_id: KT }, u = moi([TB, TT])
+  await u.s.hoi(KT, TT.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(u.cuoi().content, /thu hay chi/)
+  const n = moi([A, B, TAG], { che_do: 'nhap' }); const r = await n.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' })
+  assert.match(r.nhap.loi_nhac, /275\.000đ/); assert.deepEqual(n.goi, []); assert.ok(!existsSync(n.tepCho))
+})
+test('nhận lời đồng ý / bỏ đúng câu, không nhận câu phủ định hay kèm chữ khác', () => {
+  for (const s of ['xác nhận', 'Xác nhận nhé', 'ok', 'OK em', 'đúng rồi', `<@${BOT}> xác nhận`, 'ghi đi']) assert.ok(laDongY(s), s)
+  for (const s of ['đừng ghi', 'chưa đúng', 'ok nhưng 280k', 'không', 'xác nhận 280k', '']) assert.ok(!laDongY(s), s)
+  for (const s of ['bỏ', 'huỷ nhé', 'thôi', 'đừng ghi', 'không ghi']) assert.ok(laBo(s), s)
+  assert.ok(!laBo('bỏ dòng 50k thôi')); assert.ok(!tagBot({ content: 'x' }, { botId: '', vaiBot: '' }))
+  assert.equal(botIdTuToken(`${Buffer.from(BOT).toString('base64')}.x.y`), BOT); assert.equal(botIdTuToken('gia'), '')
+})

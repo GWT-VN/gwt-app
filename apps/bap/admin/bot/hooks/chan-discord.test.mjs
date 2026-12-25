@@ -41,13 +41,13 @@ test('chạy thật: exit 2 khi chặn, 0 khi qua, 2 khi input hỏng', () => {
 })
 test('nhật ký: chỉ mã, không nội dung, không in stdout, input hỏng vẫn exit 0', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nk-'))
-  const e = { hook_event_name: 'PostToolUse', tool_name: 'mcp__admin__nhac_sua_quy',
+  const e = { hook_event_name: 'PostToolUse', tool_name: 'mcp__admin__hoi_ghi_quy',
     tool_input: { chat_id: '1500000000000000001', message_id: '1500000000000000002', loi_nhan: 'NOI-DUNG-BI-MAT' }, tool_response: 'KET-QUA-BI-MAT' }
   const r = chay('./nhat-ky.mjs', JSON.stringify(e), { NHAT_KY_DIR: dir })
   assert.equal(r.status, 0); assert.equal(r.stdout, '')
   const dong = readdirSync(dir).map((f) => readFileSync(join(dir, f), 'utf8')).join('')
   assert.doesNotMatch(dong, /BI-MAT/)
   const j = JSON.parse(dong.trim())
-  assert.deepEqual({ ...j, ts: 'x' }, { ts: 'x', pha: 'xong', tool: 'mcp__admin__nhac_sua_quy', chat_id: '1500000000000000001', message_id: '1500000000000000002', ok: true })
+  assert.deepEqual({ ...j, ts: 'x' }, { ts: 'x', pha: 'xong', tool: 'mcp__admin__hoi_ghi_quy', chat_id: '1500000000000000001', message_id: '1500000000000000002', ok: true })
   assert.equal(chay('./nhat-ky.mjs', '{hỏng', { NHAT_KY_DIR: dir }).status, 0)
 })

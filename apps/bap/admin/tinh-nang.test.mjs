@@ -42,10 +42,10 @@ test('mọi lệnh MCP được mở trong bot/bot-settings.json, không quyền
   }
 })
 
-test('huong-dan.md dạy các kết quả dễ sót: het_han (sổ quỹ), gan_anh (chấm công), thieu_anh đi qua ghi_tin_quy', () => {
+test('huong-dan.md dạy các kết quả dễ sót: het_han (sổ quỹ), gan_anh (chấm công); thieu_anh im lặng, goi_bot (sổ quỹ)', () => {
   const sq = readFileSync(join(DIR, 'so-quy', 'huong-dan.md'), 'utf8'), cc = readFileSync(join(DIR, 'cham-cong', 'huong-dan.md'), 'utf8')
   assert.match(sq, /\bhet_han\b/); assert.match(cc, /\bgan_anh\b/)
-  assert.ok(sq.split('\n').some((l) => /\bghi_tin_quy\b/.test(l) && /\bthieu_anh\b/.test(l)), 'so-quy/huong-dan.md: thieu_anh phải nằm ở dòng ghi_tin_quy')
+  assert.match(sq, /\| `thieu_anh` \| Im lặng/); assert.match(sq, /\| `goi_bot` \|/)
 })
 
 test('bot/CLAUDE.md nạp huong-dan.md của từng tính năng', () => {
