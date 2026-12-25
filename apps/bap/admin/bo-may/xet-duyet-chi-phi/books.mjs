@@ -120,14 +120,14 @@ export async function loadProcessed(sheetId) {
 }
 
 // ── Dòng sổ đã có (chặn ghi trùng — scanner.chanTrung) ─────────────────────
-// Đọc B..G (Ngày·Diễn giải·Người·Hóa đơn·Thu·Chi) của MỌI tab trong một lệnh batchGet. UNFORMATTED + SERIAL: số là số, ngày là
+// Đọc B..I (Ngày·Diễn giải·Người·Hóa đơn·Thu·Chi·Tồn·Đã hoàn ứng) của MỌI tab, kèm số dòng (dong) + trạng thái hoàn (hoan), trong một lệnh batchGet. UNFORMATTED + SERIAL: số là số, ngày là
 // số serial (bot ghi USER_ENTERED nên ngày thành serial) — không phụ thuộc định dạng hiển thị/locale của sheet. Chỉ đọc.
 export async function docDongSo(sheetId, tabs = []) {
   if (!tabs.length) return [];
   const r = await sheetsApi().spreadsheets.values.batchGet({
-    spreadsheetId: sheetId, ranges: tabs.map((t) => `'${t}'!B2:G`), valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER",
+    spreadsheetId: sheetId, ranges: tabs.map((t) => `'${t}'!B2:I`), valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER",
   });
-  return (r.data.valueRanges || []).flatMap((vr, i) => (vr.values || []).map((row) => dongSoTuO(tabs[i], row)));
+  return (r.data.valueRanges || []).flatMap((vr, i) => (vr.values || []).map((row, j) => ({ ...dongSoTuO(tabs[i], row), dong: j + 2, hoan: String(row[7] ?? "").trim() })));
 }
 // THUẦN: một hàng ô B..G → { tab, ngay DD/MM/YYYY ("" nếu không đọc được), dienGiai, nguoi, thu, chi }. Ngày gõ tay dạng chữ
 // "3/10/2026" vẫn đọc; số gõ tay dạng chữ "1.200.000" → 1200000.

@@ -9,7 +9,7 @@ import * as booksThat from '../bo-may/xet-duyet-chi-phi/books.mjs'
 import { mirror as mirrorThat } from '../bo-may/xet-duyet-chi-phi/mirror.mjs'
 import { khoangKy, baoCaoKy, readBooks, dm } from '../bo-may/xet-duyet-chi-phi/report.mjs'
 import { layAnh, laTepAnh, taiAnhThat, thuNhoSips } from '../chung/anh.mjs'
-import { botIdTuToken, tagBot, laDongY, laBo, noiVeQuy, cauHoi, khoCho } from './goi-bot.mjs'
+import { botIdTuToken, tagBot, laDongY, laBo, noiVeQuy, cauHoi, khoCho, laDongYBo, laGiu, maDong, tienDong, cungDong, cauHoiBo } from './goi-bot.mjs'
 import { CHANS, BOOKS, PAYERS, laKenh, dungItem, gomCum, dongCum, GOM_CUM_MS, quyetDinh, route, khaiQuy, parseEntry, luuAnhChungTu, chanTrung, dongTrung, laChuKhac, laXacNhanKhac,
   soTienTuAnh, dangGiuNghiTrung, BOQUA_EMOJI, KHONG_THAY_TIEN,
   extractAmount, detectHoaDon } from '../bo-may/xet-duyet-chi-phi/scanner.mjs'
@@ -76,7 +76,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
   const nhap = che_do === 'nhap'
   // Nháp không ghi gì nên không giữ khoá (khỏi chờ lượt 20:30). Thật: khoá chung với job launchd (R3).
   const chay = (fn) => (nhap ? fn() : voiKhoa(KHOA_GHI, fn))
-  const cho = khoCho(tepCho, now)
+  const cho = khoCho(tepCho, now), daBo = khoCho(tepCho.replace(/\.json$/, '') + '-da-bo.json', now, Infinity)
 
   // Rào id / kênh / tin dùng chung cho mọi lệnh đọc một tin (xem/ghi/nhac/anh) → { m, c, b }.
   async function layTinDung(chat_id, msgId) {
@@ -185,22 +185,29 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     if (ds.some(([, x]) => x.goi.includes(msgId))) return { ket_qua: 'im', reason: 'đã hỏi xác nhận cho tin này' }
     let cau = ds.find(([id]) => id === cha)
     // "@Bắp xác nhận" gõ thẳng: nhận khi người đó chỉ có MỘT câu hỏi đang chờ.
-    if (!cau && !cha && tag && (laDongY(m.content) || laBo(m.content))) { const r = ds.filter(([, x]) => x.nguoiGoi === ai); if (r.length !== 1) return null; cau = r[0] }
+    if (!cau && !cha && tag && (laDongY(m.content) || laBo(m.content) || laGiu(m.content))) { const r = ds.filter(([, x]) => x.nguoiGoi === ai); if (r.length !== 1) return null; cau = r[0] }
     if (!cau && !tag) return null
     const [seen, repped] = await Promise.all([books.loadProcessed(b.sheetId), books.loadRepped(b.sheetId)])
     if (seen.has(msgId)) return { ket_qua: 'da_xu_ly' }
+    for (const k of Object.keys(daBo.doc())) seen.delete(k) // khoản đã bỏ khỏi sổ: tag lại thì được ghi lại (đường tự ghi vẫn theo _state, không ghi lại)
     const chung = { m, c, b, seen, ...(cau && { hoi: cau[0], x: cau[1] }) }
     if (cau) {
-      if (ai !== cau[1].nguoiGoi && !PAYERS.has(ai) && ai !== c.chuKenh) return { ket_qua: 'im', reason: 'chỉ người đã tag bot hoặc người chi được trả lời câu hỏi này' }
-      if (laBo(m.content)) return { ket_qua: 'huy_ghi', ...chung }
+      const giuSo = PAYERS.has(ai) || ai === c.chuKenh || (!!env.DUNG_USER_ID && ai === String(env.DUNG_USER_ID))
+      // Bỏ khoản khỏi sổ chặt hơn ghi: chỉ người gửi khoản hoặc người giữ sổ, không phải ai tag cũng được.
+      if (cau[1].bo && !giuSo && ai !== cau[1].tacGia) return { ket_qua: 'im', reason: 'chỉ người gửi khoản hoặc người giữ sổ được xác nhận bỏ khoản' }
+      if (!cau[1].bo && ai !== cau[1].nguoiGoi && !giuSo) return { ket_qua: 'im', reason: 'chỉ người đã tag bot hoặc người chi được trả lời câu hỏi này' }
+      if (cau[1].bo && laGiu(m.content)) return { ket_qua: 'huy_ghi', ...chung }
+      if (cau[1].bo && laDongYBo(m.content)) return { ket_qua: 'xac_nhan_ghi', ...chung }
+      if (!cau[1].bo && laBo(m.content)) return { ket_qua: 'huy_ghi', ...chung }
       if (laDongY(m.content) && cau[1].p) return { ket_qua: 'xac_nhan_ghi', ...chung }
     }
     // Tin gốc: tin được trả lời; tag vào lời nhắc của bot hoặc vào reply của người chi → lần lên tin mà nó trả lời.
     let g = cau ? await discord.layTin(chat_id, cau[1].goc) : cha ? await discord.layTin(chat_id, cha) : m
-    for (let i = 0; i < 2 && g && g !== m && (g.author?.bot || PAYERS.has(String(g.author?.id))) && g.message_reference?.message_id && g.message_reference.type !== 1; i++)
+    for (let i = 0; i < 4 && g && g !== m && (g.author?.bot || tagBot(g, { botId, vaiBot: CHANS._vaiBot }) || PAYERS.has(String(g.author?.id))) && g.message_reference?.message_id && g.message_reference.type !== 1; i++)
       g = await discord.layTin(chat_id, String(g.message_reference.message_id))
     if (!g || g.author?.bot || String(g.channel_id) !== chat_id) return cau ? { ket_qua: 'im', reason: 'tin gốc không còn' } : null
-    const { item, thanh } = await khoanCua(g, chat_id, c, seen, repped)
+    // Tin gốc đã vào sổ → vẫn dựng đủ cụm (tập seen làm rơi tin ảnh cùng khoản).
+    const { item, thanh } = await khoanCua(g, chat_id, c, seen.has(String(g.id)) ? new Set() : seen, repped)
     if (!item) return null
     // Tag ngay trong tin khoản mà bộ máy tự ghi được → đường thường.
     if (g === m && quyetDinh(item, { payers: PAYERS }).loai === 'ghi') return null
@@ -211,6 +218,61 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
   }
   const dongTin = (c, b, msgIds) => books.commit({ sheetId: b.sheetId, tab: Object.values(b.tabs)[0], rows: [], msgIds }) // chỉ _state: lượt sau không xét lại
 
+  // Đăng câu hỏi dưới tin tag. Mỗi khoản một câu hỏi: câu cũ thay bằng câu mới. them = null → chỉ nói, không chờ trả lời.
+  async function dangHoi({ m, item, x }, text, them) {
+    if (nhap) return nhapQuy('nhac', m, item, { loi_nhac: text })
+    const chat_id = String(m.channel_id), id = await discord.reply(chat_id, String(m.id), text, { mentions: [] })
+    if (!id) throw new Error('Discord không nhận tin — thử lại sau')
+    const cu = Object.entries(cho.doc()).filter(([, y]) => y.goc === item.id)
+    for (const [k] of cu) { cho.xoa(k); await thu(() => discord.xoa(chat_id, k), 'xoá câu hỏi cũ', []) }
+    if (them) cho.them(id, { chat_id, goc: item.id, tacGia: String(item.authorId ?? ''), nguoiGoi: x?.nguoiGoi ?? String(m.author.id), goi: [...new Set([...(x?.goi ?? []), ...cu.flatMap(([, y]) => y.goi), String(m.id)])], luc: now(), ...them })
+    return 'đã hỏi trong kênh — chờ trả lời, không viết gì thêm'
+  }
+
+  // Dòng sổ quanh ngày của tin (31 ngày trước → 7 ngày sau), cùng người đứng trước — để Bắp chỉ ra dòng cần bỏ. Sổ không lưu id tin.
+  async function dongGan(b, item) {
+    const ms = (d) => { const [x, y, z] = d.ngay.split('/').map(Number); return Date.UTC(z, y - 1, x) }, t0 = Date.parse(item.date)
+    return (await docSo(b)).filter((d) => d.ngay && tienDong(d) && ms(d) >= t0 - 31 * 86400000 && ms(d) <= t0 + 8 * 86400000)
+      .sort((a, z) => (z.nguoi === item.author) - (a.nguoi === item.author) || Math.abs(ms(a) - t0) - Math.abs(ms(z) - t0) || z.dong - a.dong).slice(0, 20)
+  }
+  const chanBo = (d) => (/^đã hoàn/i.test(d.hoan ?? '') ? 'khoản này đã đánh dấu hoàn ứng — người giữ sổ sửa tay trên Sheet'
+    : d.dong === 2 ? 'đây là dòng đầu sổ, xoá có thể hỏng cột tồn quỹ — người giữ sổ sửa tay trên Sheet' : '')
+
+  async function hoiBo(chat_id, msgId, { ma, soTien, loiNhan } = {}) {
+    return chay(async () => {
+      const g = await traGoi(chat_id, msgId)
+      if (g?.ket_qua !== 'goi_bot') tuChoi('không hỏi được', msgId, g?.reason ?? 'tin này không phải tin tag bot')
+      const d = (await docSo(g.b)).find((y) => maDong(y) === ma)
+      if (!d || tienDong(d) !== soTien) tuChoi('không hỏi được', msgId, 'dòng sổ không khớp số tiền — gọi lại xem_tin_quy để lấy dong_so mới')
+      const chan = chanBo(d)
+      if (chan) tuChoi('không hỏi được', msgId, `${chan} — gọi hoi_ghi_quy với loi_nhan để nói cho người ta biết`)
+      const loi = String(loiNhan ?? '').trim().slice(0, 600)
+      return dangHoi(g, (loi ? `${loi}\n\n` : '') + cauHoiBo(d, g.b.label), { bo: d })
+    })
+  }
+
+  // Xác nhận bỏ khoản → xoá ĐÚNG dòng đã hiện trên câu hỏi (so lại cả nội dung; dòng có thể đã dời chỗ). Trong khoá ghi.
+  async function chotBo({ m, c, b, hoi: hoiId, x }) {
+    const chat_id = String(m.channel_id), cb = []
+    const khop = (await docSo(b)).filter((d) => cungDong(d, x.bo)), d = khop.find((y) => y.dong === x.bo.dong) ?? khop.at(-1)
+    if (!d) tuChoi('không bỏ được', x.goc, 'dòng này không còn trong sổ hoặc đã bị sửa')
+    const chan = chanBo(d)
+    if (chan) tuChoi('không bỏ được', x.goc, chan)
+    const moTa = `${tienDong(d).toLocaleString('vi-VN')}đ · ${d.dienGiai} · ngày ${d.ngay}`
+    if (nhap) return nhapQuy('nhac', m, { content: m.content }, { loi_nhac: `Bỏ khỏi sổ: ${moTa}` })
+    const g = await discord.layTin(chat_id, x.goc).catch(() => null)
+    const { thanh = [] } = g ? await khoanCua(g, chat_id, c, new Set(), new Map()) : {}
+    await books.xoaDongSo({ sheetId: b.sheetId, tab: d.tab, rowNum: d.dong, expectAmount: tienDong(d), expectDMY: d.ngay })
+    // _state giữ nguyên id tin gốc → lượt quét không tự ghi lại khoản vừa bỏ.
+    await thu(() => dongTin(c, b, [...x.goi, String(m.id)]), 'đánh dấu tin', cb)
+    const con = khop.length > 1 // ghi trùng: bỏ bớt một dòng, khoản VẪN còn trong sổ → giữ ✅, không cho ghi lại
+    await thu(() => { for (const y of new Set([`dong-${m.id}`, ...(con ? [] : [x.goc, ...thanh.map((z) => String(z.id))])])) daBo.them(y, { dong: d, ai: String(m.author?.id), luc: now() }); cho.xoa(hoiId) }, 'lưu nhật ký bỏ', cb)
+    if (!con) for (const y of thanh) await thu(() => discord.unreact(chat_id, String(y.id), '✅'), 'gỡ ✅', cb)
+    await thu(() => discord.react(chat_id, String(m.id), '✅'), 'react ✅ xác nhận', cb)
+    await thu(() => mirror(), 'mirror', cb)
+    return `đã bỏ khỏi sổ: ${moTa}${kem(cb)}`
+  }
+
   async function hoi(chat_id, msgId, { soTien, noiDung, loai, coHoaDon, loiNhan } = {}) {
     // Lời Bắp tự viết (hỏi lại / trả lời người tag). Số liệu để ghi KHÔNG lấy từ đây — chỉ từ câu hỏi xác nhận do lệnh dựng.
     const loi = String(loiNhan ?? '').trim().slice(0, 600)
@@ -218,16 +280,8 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     return chay(async () => {
       const g = await traGoi(chat_id, msgId)
       if (g?.ket_qua !== 'goi_bot') tuChoi('không hỏi được', msgId, g?.reason ?? 'tin này không phải tin tag bot')
-      const { m, c, b, seen, item, chung, x } = g
-      const dang = async (text, them) => {
-        if (nhap) return nhapQuy('nhac', m, item, { loi_nhac: text })
-        const id = await discord.reply(String(chat_id), String(msgId), text, { mentions: [] })
-        if (!id) throw new Error('Discord không nhận tin — thử lại sau')
-        const cu = Object.entries(cho.doc()).filter(([, y]) => y.goc === item.id) // mỗi khoản một câu hỏi: câu cũ thay bằng câu mới
-        for (const [k] of cu) { cho.xoa(k); await thu(() => discord.xoa(String(chat_id), k), 'xoá câu hỏi cũ', []) }
-        if (them) cho.them(id, { chat_id: String(chat_id), goc: item.id, nguoiGoi: x?.nguoiGoi ?? String(m.author.id), goi: [...new Set([...(x?.goi ?? []), ...cu.flatMap(([, y]) => y.goi), String(msgId)])], luc: now(), ...them })
-        return 'đã hỏi trong kênh — chờ trả lời, không viết gì thêm'
-      }
+      const { m, c, b, seen, item, chung, x } = g // x: câu hỏi đang trả lời
+      const dang = (text, them) => dangHoi(g, text, them)
       if (seen.has(item.id)) {
         if (!loi) tuChoi('không hỏi được', msgId, 'khoản này đã có trong sổ — gọi lại với loi_nhan để nói cho người ta biết')
         const r = await dang(loi)
@@ -255,8 +309,9 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
       if (nhap) return nhapQuy('nhac', m, { content: m.content }, { loi_nhac: 'Bỏ, không ghi khoản này.' })
       await dongTin(c, b, [...x.goi, String(m.id)]); cho.xoa(hoiId)
       await thu(() => discord.xoa(chat_id, hoiId), 'xoá câu hỏi', cb)
-      return `đã bỏ, không ghi${kem(cb)}`
+      return `${x.bo ? 'giữ khoản trong sổ' : 'đã bỏ, không ghi'}${kem(cb)}`
     }
+    if (x.bo) return chotBo({ m, c, b, hoi: hoiId, x })
     if (seen.has(x.goc)) { if (!nhap) cho.xoa(hoiId); return `da_xu_ly: tin ${x.goc} đã có trong sổ — không ghi lại` }
     const g = await discord.layTin(chat_id, x.goc)
     if (!g) tuChoi('không ghi được', x.goc, 'tin gốc đã bị xoá')
@@ -276,6 +331,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     const cum = [item, ...(item.cum ?? [])]
     await books.commit({ sheetId: b.sheetId, tab: rt.tab, rows: [rt.row], msgIds: [...new Set([...cum.map((y) => y.id), ...chungTu.map((y) => y.id), ...x.goi, String(m.id)])] })
     cho.xoa(hoiId)
+    for (const y of [...cum, ...chungTu]) daBo.xoa(String(y.id)) // ghi lại khoản từng bỏ
     for (const y of cum) {
       await donRep(y, cb)
       await thu(() => discord.unreact(chat_id, y.id, BOQUA_EMOJI), `gỡ ${BOQUA_EMOJI}`, cb)
@@ -290,7 +346,8 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     const g = await traGoi(chat_id, msgId)
     if (g?.ket_qua === 'goi_bot') {
       const ta = (y) => ({ nguoi: y.author?.global_name || y.author?.username || '', chu: y.content ?? '', so_anh: (y.attachments ?? []).length })
-      return { ket_qua: 'goi_bot', tin_goi: g.m.content ?? '', tin_goc: g.thanh.map(ta), tra_loi: g.traLoi.map((y) => ({ ...ta(y), nguoi_chi: g.chung.includes(y) })), da_hoi: g.x?.p ?? null, da_co_trong_so: g.seen.has(g.item.id) }
+      return { ket_qua: 'goi_bot', tin_goi: g.m.content ?? '', tin_goc: g.thanh.map(ta), tra_loi: g.traLoi.map((y) => ({ ...ta(y), nguoi_chi: g.chung.includes(y) })), da_hoi: g.x?.p ?? (g.x?.bo ? { bo_khoi_so: g.x.bo } : null), da_co_trong_so: g.seen.has(g.item.id),
+        dong_so: (await dongGan(g.b, g.item)).map((d) => ({ ma: maDong(d), ngay: d.ngay, noi_dung: d.dienGiai, nguoi: d.nguoi, loai: d.thu ? 'thu' : 'chi', so_tien: tienDong(d) })) }
     }
     if (g) return { ket_qua: g.ket_qua, reason: g.reason }
     const x = await tinh(chat_id, msgId)
@@ -343,7 +400,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
       if (g && ['xac_nhan_ghi', 'huy_ghi'].includes(g.ket_qua)) return chotGoi(g)
       // Câu đồng ý viết tự nhiên ("ừ đúng khoản đó rồi em") — Bắp hiểu là xác nhận. Vẫn chỉ người được phép (traGoi), chỉ số trên câu hỏi;
       // câu có chữ số = đang sửa số → phải hỏi lại.
-      if (g?.ket_qua === 'goi_bot' && xacNhan && g.x?.p) {
+      if (g?.ket_qua === 'goi_bot' && xacNhan && (g.x?.p || g.x?.bo)) {
         if (/\d/.test(boMa(g.m.content))) tuChoi('không ghi được', msgId, 'câu trả lời có số — gọi hoi_ghi_quy với số liệu đã sửa')
         return chotGoi({ ...g, ket_qua: 'xac_nhan_ghi' })
       }
@@ -487,5 +544,5 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     return `đã gửi báo cáo quỹ (${k.nhan}) qua tin nhắn riêng người hỏi — xong, không viết gì thêm${canhBao.length ? ` — lưu ý: ${canhBao.join('; ')}` : ''}`
   }
 
-  return { xem: boc(xem), ghi: boc(ghi), hoi: boc(hoi), chuaXuLy: boc(chuaXuLy), anh: boc(anh), baoCao: boc(baoCao) }
+  return { xem: boc(xem), ghi: boc(ghi), hoi: boc(hoi), hoiBo: boc(hoiBo), chuaXuLy: boc(chuaXuLy), anh: boc(anh), baoCao: boc(baoCao) }
 }

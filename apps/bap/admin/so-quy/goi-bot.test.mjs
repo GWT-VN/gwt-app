@@ -7,7 +7,7 @@ import { join } from 'node:path'
 process.env.DISCORD_BOT_TOKEN ||= 'gia'
 process.env.HOME = mkdtempSync(join(tmpdir(), 'h-'))
 const { taoSoQuy } = await import('./mot-tin.mjs')
-const { laDongY, laBo, tagBot, botIdTuToken } = await import('./goi-bot.mjs')
+const { laDongY, laBo, laDongYBo, laGiu, tagBot, botIdTuToken } = await import('./goi-bot.mjs')
 
 const K = '1524362634768547851', KT = '1524362923881791509', BOT = '1536628506610372679', VAI = '1536629356644929619', HIEN = '1481522492966305882'
 const T0 = Date.parse('2026-12-25T02:00:00Z')
@@ -26,7 +26,8 @@ function moi(tins, { dongSo = [], tepCho = join(mkdtempSync(join(tmpdir(), 'c-')
     react: async (c, i, e) => goi.push(`react ${i} ${e}`), unreact: async (c, i, e) => goi.push(`unreact ${i} ${e}`), xoa: async (c, i) => goi.push(`xoa ${i}`),
     reply: async (c, i, text) => { const m = tin(65 + ++dem, text, dap(i, { channel_id: c, author: { id: BOT, bot: true } })); them(m); goi.push(`reply ${i}`); return m.id } }
   const books = { loadProcessed: async () => new Set(seen), loadRepped: async () => new Map(), docDongSo: async () => dongSo,
-    commit: async (o) => { rows.push(...o.rows.map((r) => ({ tab: o.tab, r }))); o.msgIds.forEach((x) => seen.add(x)) } }
+    commit: async (o) => { rows.push(...o.rows.map((r) => ({ tab: o.tab, r }))); o.msgIds.forEach((x) => seen.add(x)) },
+    xoaDongSo: async (o) => { goi.push(`xoadong ${o.tab} ${o.rowNum} ${o.expectAmount}`); dongSo.splice(dongSo.findIndex((d) => d.dong === o.rowNum), 1) } }
   const s = taoSoQuy({ discord, books, drive: { luuAnh: async (it) => { luu.push(it.images.length); return 'https://drive/x' } }, mirror: async () => {}, che_do, now: () => T0 + gio * 60000, botId: BOT, tepCho,
     taiAnh: async () => new Response(new Uint8Array([1])) })
   return { s, goi, rows, luu, seen, tepCho, them, cuoi: () => tins.at(-1) }
@@ -115,4 +116,51 @@ test('nhận lời đồng ý / bỏ đúng câu, không nhận câu phủ đị
   for (const s of ['bỏ', 'huỷ nhé', 'thôi', 'đừng ghi', 'không ghi']) assert.ok(laBo(s), s)
   assert.ok(!laBo('bỏ dòng 50k thôi')); assert.ok(!tagBot({ content: 'x' }, { botId: '', vaiBot: '' }))
   assert.equal(botIdTuToken(`${Buffer.from(BOT).toString('base64')}.x.y`), BOT); assert.equal(botIdTuToken('gia'), '')
+})
+
+// ── Bỏ khoản ghi nhầm (Dũng 2026-12-25) ──
+const dong = (n, o = {}) => ({ tab: 'Sổ tiền mặt', dong: n, ngay: '25/12/2026', dienGiai: 'Vật tư', nguoi: 'Ngọc Bình', thu: 0, chi: 275000, hoan: '—', ...o })
+const BO = tin(90, `<@${BOT}> ghi nhầm rồi, bỏ khoản này đi`, dap(B.id))
+const daGhi = (ds, tins = []) => moi([A, B, BO, ...tins], { dongSo: ds, seen: new Set([A.id, B.id]) })
+test('bỏ khoản: tag → thấy dòng sổ → hỏi, chưa xoá → "bỏ đi" = đồng ý → xoá ĐÚNG dòng, gỡ ✅ cả cụm; lượt sau không tự ghi lại; tag lại thì ghi lại được', async () => {
+  const ds = [dong(5, { dienGiai: 'Khác', nguoi: 'X' }), dong(9)], t = daGhi(ds)
+  const x = await t.s.xem(K, BO.id); assert.equal(x.ket_qua, 'goi_bot'); assert.equal(x.da_co_trong_so, true); assert.equal(x.dong_so[0].ma, 'Sổ tiền mặt#9')
+  await assert.rejects(t.s.hoiBo(K, BO.id, { ma: 'Sổ tiền mặt#9', soTien: 1 }), /không khớp số tiền/)
+  await t.s.hoiBo(K, BO.id, { ma: 'Sổ tiền mặt#9', soTien: 275000 }); const cau = t.cuoi(); assert.match(cau.content, /Bỏ khoản chi này ra khỏi sổ/); assert.match(cau.content, /275\.000đ/)
+  assert.ok(!t.goi.some((g) => g.startsWith('xoadong')))
+  ds[1].dong = 10 // ai đó chèn dòng tay phía trên
+  const ok = tin(95, 'bỏ đi', dap(cau.id)); t.them(ok); assert.equal((await t.s.xem(K, ok.id)).ket_qua, 'xac_nhan_ghi')
+  assert.match(await t.s.ghi(K, ok.id), /^đã bỏ khỏi sổ: 275\.000đ/)
+  assert.deepEqual(t.goi.filter((g) => g.startsWith('xoadong')), ['xoadong Sổ tiền mặt 10 275000']); assert.equal(ds.length, 1)
+  for (const m of [A, B]) assert.ok(t.goi.includes(`unreact ${m.id} ✅`))
+  assert.match(await t.s.ghi(K, B.id), /da_xu_ly/) // _state còn → không tự ghi lại
+  const lai = tin(99, `<@${BOT}> ghi lại 225k nhé`, dap(B.id)); t.them(lai); const y = await t.s.xem(K, lai.id); assert.equal(y.da_co_trong_so, false); assert.equal(y.tin_goc.length, 2)
+  await t.s.hoi(K, lai.id, { soTien: 225000, noiDung: 'Vật tư' }); const ok2 = { ...xacNhan(t.cuoi()), id: id(101) }; t.them(ok2)
+  assert.match(await t.s.ghi(K, ok2.id), /^đã ghi/); assert.equal(t.rows.length, 1)
+})
+test('bỏ khoản: người ngoài tag được nhưng KHÔNG xác nhận được; chị Hiền được; "giữ" → thôi', async () => {
+  const la = { author: { id: '999', username: 'x' } }, T = { ...BO, ...la }, t = moi([A, B, T], { dongSo: [dong(9)], seen: new Set([A.id, B.id]) })
+  await t.s.hoiBo(K, T.id, { ma: 'Sổ tiền mặt#9', soTien: 275000 }); const cau = t.cuoi(), k1 = tin(95, 'xác nhận', dap(cau.id, la)), k2 = tin(96, 'xác nhận', dap(cau.id, { author: { id: HIEN, username: 'h' } })); t.them(k1, k2)
+  await t.s.ghi(K, k1.id); await t.s.ghi(K, k1.id, { xacNhan: true }); assert.ok(!t.goi.some((g) => g.startsWith('xoadong')))
+  assert.match(await t.s.ghi(K, k2.id), /^đã bỏ khỏi sổ/)
+  const ds = [dong(9)], u = daGhi(ds); await u.s.hoiBo(K, BO.id, { ma: 'Sổ tiền mặt#9', soTien: 275000 }); const g = tin(95, 'giữ lại', dap(u.cuoi().id)); u.them(g)
+  assert.match(await u.s.ghi(K, g.id), /^giữ khoản/); assert.equal(ds.length, 1)
+})
+test('bỏ khoản: dòng đã hoàn ứng / dòng đầu sổ / dòng bị sửa sau khi hỏi → không xoá; ghi trùng → chỉ mất một dòng', async () => {
+  for (const d of [dong(9, { hoan: 'Đã hoàn' }), dong(2)]) await assert.rejects(daGhi([d]).s.hoiBo(K, BO.id, { ma: `Sổ tiền mặt#${d.dong}`, soTien: 275000 }), /sửa tay/)
+  const ds = [dong(9)], t = daGhi(ds); await t.s.hoiBo(K, BO.id, { ma: 'Sổ tiền mặt#9', soTien: 275000 }); ds[0].chi = 270000
+  const ok = tin(95, 'xác nhận', dap(t.cuoi().id)); t.them(ok); await assert.rejects(t.s.ghi(K, ok.id), /không còn trong sổ/); assert.equal(ds.length, 1)
+  const hai = [dong(9), dong(10)], u = daGhi(hai); await u.s.hoiBo(K, BO.id, { ma: 'Sổ tiền mặt#10', soTien: 275000 }); const k = tin(95, 'ok', dap(u.cuoi().id)); u.them(k); await u.s.ghi(K, k.id)
+  assert.deepEqual(hai.map((d) => d.dong), [9]); assert.ok(!u.goi.some((g) => g.startsWith('unreact'))) // còn một dòng → vẫn là khoản đã ghi
+  const n = tin(99, `<@${BOT}> vào sổ chưa`, dap(B.id)); u.them(n); assert.equal((await u.s.xem(K, n.id)).da_co_trong_so, true)
+})
+test('trả lời vào câu hỏi cũ của bot (Discord tự tag bot) → lần về đúng tin khoản gốc', async () => {
+  const cu = tin(66, 'Ghi khoản chi này…', dap(TAG.id, { author: { id: BOT, bot: true } })), M = tin(90, 'nhầm rồi, bỏ đi em', dap(cu.id, { mentions: [{ id: BOT }] }))
+  const x = await moi([A, B, TAG, cu, M], { dongSo: [dong(9)], seen: new Set([A.id, B.id, TAG.id]) }).s.xem(K, M.id)
+  assert.equal(x.ket_qua, 'goi_bot'); assert.equal(x.tin_goc.length, 2); assert.equal(x.da_co_trong_so, true)
+})
+test('"bỏ" / "giữ" / "huỷ" ở câu hỏi bỏ khoản', () => {
+  for (const s of ['bỏ', 'bỏ đi em', 'xác nhận', 'ok']) assert.ok(laDongYBo(s), s)
+  for (const s of ['ghi đi', 'huỷ', 'không bỏ', 'đừng bỏ', 'giữ', 'bỏ 50k thôi']) assert.ok(!laDongYBo(s), s)
+  for (const s of ['giữ lại', 'thôi', 'không bỏ', 'đừng bỏ nhé']) assert.ok(laGiu(s), s)
 })

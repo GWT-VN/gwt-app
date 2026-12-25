@@ -61,6 +61,16 @@ export function dangKy(s, ctx) {
     },
   }, (a) => chay(a, (m) => m.hoi(a.chat_id, a.message_id, { soTien: a.so_tien, noiDung: a.noi_dung, loai: a.loai, coHoaDon: a.co_hoa_don, loiNhan: a.loi_nhan })))
 
+  s.registerTool('hoi_bo_quy', {
+    description: 'CHỈ khi xem_tin_quy trả goi_bot và người ta báo BỎ một khoản ra khỏi sổ: đăng câu hỏi xác nhận nêu đúng dòng sổ. CHƯA xoá gì; người ta xác nhận thì ghi_tin_quy mới xoá.',
+    inputSchema: {
+      ...tin,
+      ma: z.string().min(3).max(80).describe('ma của dòng trong dong_so (xem_tin_quy vừa trả)'),
+      so_tien: z.number().int().positive().describe('so_tien của chính dòng đó — lệnh đối chiếu'),
+      loi_nhan: z.string().min(1).max(600).optional().describe('Một câu bạn tự viết, đứng trước câu hỏi'),
+    },
+  }, (a) => chay(a, (m) => m.hoiBo(a.chat_id, a.message_id, { ma: a.ma, soTien: a.so_tien, loiNhan: a.loi_nhan })))
+
   s.registerTool('tin_chua_xu_ly_quy', {
     description: 'Quét bù khi phiên khởi động lại: { ds: [{chat_id, message_id}] cũ → mới, loi: [kênh đọc hỏng] }. Xử lý từng tin bằng xem_tin_quy.',
     inputSchema: {},
