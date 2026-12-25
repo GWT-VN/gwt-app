@@ -211,7 +211,9 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
   }
   const dongTin = (c, b, msgIds) => books.commit({ sheetId: b.sheetId, tab: Object.values(b.tabs)[0], rows: [], msgIds }) // chỉ _state: lượt sau không xét lại
 
-  async function hoi(chat_id, msgId, { soTien, noiDung, loai, coHoaDon } = {}) {
+  async function hoi(chat_id, msgId, { soTien, noiDung, loai, coHoaDon, loiNhan } = {}) {
+    // Lời Bắp tự viết (hỏi lại / trả lời người tag). Số liệu để ghi KHÔNG lấy từ đây — chỉ từ câu hỏi xác nhận do lệnh dựng.
+    const loi = String(loiNhan ?? '').trim().slice(0, 600)
     if (soTien !== undefined && !(Number.isSafeInteger(soTien) && soTien > 0)) throw new Error('số tiền phải là số nguyên VND > 0')
     return chay(async () => {
       const g = await traGoi(chat_id, msgId)
@@ -226,17 +228,23 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
         if (them) cho.them(id, { chat_id: String(chat_id), goc: item.id, nguoiGoi: x?.nguoiGoi ?? String(m.author.id), goi: [...new Set([...(x?.goi ?? []), ...cu.flatMap(([, y]) => y.goi), String(msgId)])], luc: now(), ...them })
         return 'đã hỏi trong kênh — chờ trả lời, không viết gì thêm'
       }
-      if (seen.has(item.id)) { const r = await dang('Khoản này đã có trong sổ rồi ạ.'); if (!nhap) await dongTin(c, b, [String(msgId)]); return r }
+      if (seen.has(item.id)) {
+        if (!loi) tuChoi('không hỏi được', msgId, 'khoản này đã có trong sổ — gọi lại với loi_nhan để nói cho người ta biết')
+        const r = await dang(loi)
+        if (!nhap) await dongTin(c, b, [String(msgId)])
+        return r
+      }
       const huong = c.loai ?? loai
-      const thieu = !soTien ? 'số tiền' : !String(noiDung ?? '').trim() ? 'nội dung khoản' : !huong ? 'đây là khoản thu hay chi' : ''
-      if (thieu) return dang(`Em chưa rõ **${thieu}**. Trả lời tin này để em ghi nhé.`, {})
+      const thieu = !soTien ? 'số tiền' : !String(noiDung ?? '').trim() ? 'nội dung khoản' : !huong ? 'khoản này là thu hay chi' : ''
+      // Câu hỏi lại KHÔNG mang số cũ: "ok" cho nó không được thành xác nhận số không còn hiện trên màn hình.
+      if (thieu) return loi ? dang(loi, {}) : tuChoi('không hỏi được', msgId, `chưa rõ ${thieu} — gọi lại với loi_nhan, tự viết câu hỏi`)
       const chu = noiVeQuy(m.content) ? m.content : x?.chu ?? item.content
       const p = { amount: soTien, loai: huong, hoaDon: coHoaDon === undefined ? detectHoaDon(chu || '') : coHoaDon ? 'Có' : 'Không', ngay: booksThat.toDMY(chung.length ? dungItem(chung.at(-1), String(chat_id), c)?.date ?? item.date : item.date),
         noiDung: String(noiDung).replace(/\s+/g, ' ').trim().slice(0, 120), ncc: '', ghiChu: '' }
       const rt = route({ ...item, content: chu }, p)
-      if (rt.skip) return dang(`Em chưa ghi được vì ${rt.reason}. Trả lời tin này nói rõ giúp em nhé.`, {})
+      if (rt.skip) return loi ? dang(loi, {}) : tuChoi('không hỏi được', msgId, `${rt.reason} — gọi lại với loi_nhan, tự viết câu hỏi`)
       const trung = dongTrung({ loai: 'ghi', p, rt }, await docSo(b), { giu: true })
-      return dang(cauHoi({ p, so: b.label, tab: rt.tab, loai: rt.loai, nguoi: rt.row[3], trung }), { p, chu })
+      return dang((loi ? `${loi}\n\n` : '') + cauHoi({ p, so: b.label, tab: rt.tab, loai: rt.loai, nguoi: rt.row[3], trung }), { p, chu })
     })
   }
 
@@ -282,7 +290,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     const g = await traGoi(chat_id, msgId)
     if (g?.ket_qua === 'goi_bot') {
       const ta = (y) => ({ nguoi: y.author?.global_name || y.author?.username || '', chu: y.content ?? '', so_anh: (y.attachments ?? []).length })
-      return { ket_qua: 'goi_bot', tin_goi: g.m.content ?? '', tin_goc: g.thanh.map(ta), tra_loi: g.traLoi.map((y) => ({ ...ta(y), nguoi_chi: g.chung.includes(y) })), da_hoi: g.x?.p ?? null }
+      return { ket_qua: 'goi_bot', tin_goi: g.m.content ?? '', tin_goc: g.thanh.map(ta), tra_loi: g.traLoi.map((y) => ({ ...ta(y), nguoi_chi: g.chung.includes(y) })), da_hoi: g.x?.p ?? null, da_co_trong_so: g.seen.has(g.item.id) }
     }
     if (g) return { ket_qua: g.ket_qua, reason: g.reason }
     const x = await tinh(chat_id, msgId)
@@ -325,7 +333,7 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     return k2
   }
 
-  async function ghi(chat_id, msgId, { quy, loai, ghiChuThem, soTienAnh, doc } = {}) {
+  async function ghi(chat_id, msgId, { quy, loai, ghiChuThem, soTienAnh, doc, xacNhan } = {}) {
     // Số tiền Bắp đọc từ ảnh: số nguyên VND > 0, không trần (không bịa trần) — đúng ca thì tinh() quyết.
     if (soTienAnh !== undefined && !(Number.isSafeInteger(soTienAnh) && soTienAnh > 0))
       throw new Error(`không ghi được tin ${msgId}: số tiền từ ảnh phải là số nguyên VND > 0`)
@@ -333,6 +341,12 @@ export function taoSoQuy({ discord, books, drive, mirror, bao, che_do = 'nhap', 
     return chay(async () => {
       const g = await traGoi(chat_id, msgId)
       if (g && ['xac_nhan_ghi', 'huy_ghi'].includes(g.ket_qua)) return chotGoi(g)
+      // Câu đồng ý viết tự nhiên ("ừ đúng khoản đó rồi em") — Bắp hiểu là xác nhận. Vẫn chỉ người được phép (traGoi), chỉ số trên câu hỏi;
+      // câu có chữ số = đang sửa số → phải hỏi lại.
+      if (g?.ket_qua === 'goi_bot' && xacNhan && g.x?.p) {
+        if (/\d/.test(boMa(g.m.content))) tuChoi('không ghi được', msgId, 'câu trả lời có số — gọi hoi_ghi_quy với số liệu đã sửa')
+        return chotGoi({ ...g, ket_qua: 'xac_nhan_ghi' })
+      }
       if (g?.ket_qua === 'goi_bot') tuChoi('không ghi được', msgId, 'tin tag bot — gọi hoi_ghi_quy để hỏi xác nhận trước')
       if (g) return `${g.ket_qua}: ${g.reason ?? ''}`
       const x = await tinh(chat_id, msgId, { soTienAnh, deNghiThanhToan: d?.deNghiThanhToan })

@@ -79,16 +79,33 @@ test('"bỏ" → không ghi, xoá câu hỏi; nhắn sửa → câu hỏi mới 
   await u.s.hoi(K, sua.id, { soTien: 280000, noiDung: 'Vật tư' }); const c2 = u.cuoi(); assert.ok(u.goi.includes(`xoa ${c1.id}`))
   const ok = xacNhan(c2); u.them(ok); await u.s.ghi(K, ok.id); assert.equal(u.rows[0].r[6], 280000)
 })
-test('thiếu số tiền → hỏi số, "ok" lúc đó không ghi gì; đã có trong sổ → nói đã có', async () => {
-  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { noiDung: 'Vật tư' }); assert.match(t.cuoi().content, /chưa rõ \*\*số tiền/)
-  const ok = xacNhan(t.cuoi()); t.them(ok); assert.equal((await t.s.xem(K, ok.id)).ket_qua, 'goi_bot'); await assert.rejects(t.s.ghi(K, ok.id)); assert.equal(t.rows.length, 0)
-  const u = moi([A, B, TAG], { seen: new Set([B.id]) }); await u.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(u.cuoi().content, /đã có trong sổ/)
+test('chưa hiểu: không có câu mẫu — lệnh trả lý do cho Bắp, Bắp tự viết loi_nhan; "ok" lúc đó không ghi gì; đã có trong sổ → Bắp nói', async () => {
+  const t = moi([A, B, TAG])
+  await assert.rejects(t.s.hoi(K, TAG.id, { noiDung: 'Vật tư' }), /chưa rõ số tiền — gọi lại với loi_nhan/); assert.deepEqual(t.goi, [])
+  await t.s.hoi(K, TAG.id, { loiNhan: 'Em thấy 2 hoá đơn, tính cả hai ạ?' }); assert.equal(t.cuoi().content, 'Em thấy 2 hoá đơn, tính cả hai ạ?')
+  const ok = xacNhan(t.cuoi()); t.them(ok); assert.equal((await t.s.xem(K, ok.id)).ket_qua, 'goi_bot'); await assert.rejects(t.s.ghi(K, ok.id, { xacNhan: true })); assert.equal(t.rows.length, 0)
+  const u = moi([A, B, TAG], { seen: new Set([B.id]) }); assert.equal((await u.s.xem(K, TAG.id)).da_co_trong_so, true)
+  await assert.rejects(u.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }), /đã có trong sổ/)
+  await u.s.hoi(K, TAG.id, { loiNhan: 'Khoản này vào sổ rồi ạ.' }); assert.match(u.cuoi().content, /vào sổ rồi/); assert.equal(u.rows.length, 0)
+})
+test('đang có số mà bot hỏi lại điều khác → "ok" không ghi số cũ', async () => {
+  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' })
+  const hoi = tin(75, 'còn khoản kia thì sao', dap(t.cuoi().id)); t.them(hoi); await t.s.hoi(K, hoi.id, { loiNhan: 'Khoản nào ạ?' })
+  const ok = xacNhan(t.cuoi()); t.them(ok); await assert.rejects(t.s.ghi(K, ok.id)); await assert.rejects(t.s.ghi(K, ok.id, { xacNhan: true })); assert.equal(t.rows.length, 0)
+})
+test('đồng ý bằng câu tự nhiên → Bắp truyền xacNhan, ghi đúng số trên câu hỏi; câu có số khác / người ngoài → không ghi', async () => {
+  const t = moi([A, B, TAG]); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư', loiNhan: 'Em cộng 225k + 50k.' })
+  const cau = t.cuoi(); assert.match(cau.content, /^Em cộng 225k \+ 50k\.\n\n\*\*Ghi khoản chi/)
+  const so = tin(76, 'ừ nhưng 280k', dap(cau.id)), la = tin(77, 'ừ đúng rồi đó em', dap(cau.id, { author: { id: '999', username: 'x' } })), ok = tin(78, 'ừ khoản đó đó em', dap(cau.id)); t.them(so, la, ok)
+  await assert.rejects(t.s.ghi(K, so.id, { xacNhan: true }), /có số/); await t.s.ghi(K, la.id, { xacNhan: true }); assert.equal(t.rows.length, 0)
+  await assert.rejects(t.s.ghi(K, ok.id), /hỏi xác nhận trước/)
+  assert.match(await t.s.ghi(K, ok.id, { xacNhan: true }), /^đã ghi: CHI 275\.000đ/); assert.equal(t.rows.length, 1)
 })
 test('sổ đã có dòng giống → câu hỏi nêu dòng đó; kênh Trang thiếu thu/chi → hỏi; nháp không đăng, không lưu', async () => {
   const d = { tab: 'Sổ tiền mặt', ngay: '25/12/2026', dienGiai: 'Vật tư', nguoi: 'Ngọc Bình', thu: 0, chi: 275000 }
   const t = moi([A, B, TAG], { dongSo: [d] }); await t.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(t.cuoi().content, /sổ đã có dòng giống/)
   const TB = { ...B, channel_id: KT }, TT = { ...TAG, channel_id: KT }, u = moi([TB, TT])
-  await u.s.hoi(KT, TT.id, { soTien: 275000, noiDung: 'Vật tư' }); assert.match(u.cuoi().content, /thu hay chi/)
+  await assert.rejects(u.s.hoi(KT, TT.id, { soTien: 275000, noiDung: 'Vật tư' }), /thu hay chi/)
   const n = moi([A, B, TAG], { che_do: 'nhap' }); const r = await n.s.hoi(K, TAG.id, { soTien: 275000, noiDung: 'Vật tư' })
   assert.match(r.nhap.loi_nhac, /275\.000đ/); assert.deepEqual(n.goi, []); assert.ok(!existsSync(n.tepCho))
 })

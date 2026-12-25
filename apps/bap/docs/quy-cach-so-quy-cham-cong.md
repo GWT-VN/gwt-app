@@ -76,7 +76,7 @@ ID sheet/folder: **không chép** — nằm trong `xd/channels.json` (`_books`) 
 ### 1.5 React / reply
 > **Đổi 2026-12-25 (Dũng chốt):** tin CHƯA ghi được → bot im hẳn: không ⚠️/📷/⌛, không rep, không nhắc lại 20:30, không ghi `_rep`. Lượt quét chỉ gỡ ⚠️ + xoá
 > lời nhắc của các tin từng bị nhắc theo luật cũ. Khoản là thật → người dùng trả lời tin đó kèm tag bot → bot đăng câu hỏi xác nhận (`hoi_ghi_quy`) → người tag,
-> chị Hiền (`_payers`) hoặc chủ kênh trả lời `xác nhận` → ghi đúng số trên câu hỏi, Ghi chú `Xác nhận bởi <tên>`; `bỏ` → thôi; nhắn khác → sửa, hỏi lại. Câu hỏi chờ
+> chị Hiền (`_payers`) hoặc chủ kênh trả lời `xác nhận` → ghi đúng số trên câu hỏi, Ghi chú `Xác nhận bởi <tên>`; `bỏ` → thôi; nhắn khác → Bắp đọc hiểu: đồng ý thì ghi, sửa thì hỏi lại. Chưa hiểu thì Bắp tự hỏi bằng lời của mình (`loi_nhan`), không dùng câu mẫu. Câu hỏi chờ
 > 7 ngày, lưu ở `~/.claude/channels/discord-admin/so-quy-cho.json`. Tin đủ luật vẫn tự ghi như cũ. Các dòng về ⚠️/📷/⌛/rep dưới đây (và ở mục khác) là luật CŨ của sổ quỹ.
 - ✅ đã ghi · ⚠️ chưa ghi (kèm rep) · 📷 có tiền nhưng thiếu ảnh (KHÔNG rep, không `_state`; gỡ ❌ đời cũ, gỡ ⚠️+xoá rep nếu từng ⚠️) · ⌛ quá hạn sửa · không dấu = chat (`xd/CLAUDE.md:277-280`, `xd/scanner.mjs:868-881`).
 - Rep: `<@tác giả> ⚠️ **Khoản này CHƯA vào sổ.**\n<hướng dẫn theo lý do>\nSửa thẳng tin này trong vòng 7 ngày là bot tự ghi sổ, không cần gửi lại.` — 7 mẫu hướng dẫn theo tiền tố lý do (`xd/scanner.mjs:701-728`); `allowed_mentions: users` (`xd/scanner.mjs:131`).

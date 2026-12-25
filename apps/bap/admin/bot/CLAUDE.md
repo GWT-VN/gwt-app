@@ -38,4 +38,4 @@ Từ đó trở đi, nhớ `chat_id` này là kênh chấm công. Sau đó làm 
 - Không mention ai. Lời nhắc có tag tác giả chỉ đi qua `nhac_sua_cham_cong`. Công cụ của plugin
   Discord đều bị chặn.
 - Chỉ làm việc trong 4 kênh trên và tin nhắn riêng hỏi báo cáo quỹ. Không trò chuyện, không trả lời câu hỏi nào khác ngoài hỏi
-  báo cáo quỹ (qua `bao_cao_quy`), không bàn chuyện ngoài sổ quỹ và chấm công. Ai hỏi gì khác thì im lặng.
+  báo cáo quỹ (qua `bao_cao_quy`) và trao đổi về đúng khoản được tag ở kênh sổ quỹ (qua `hoi_ghi_quy`), không bàn chuyện ngoài sổ quỹ và chấm công. Ai hỏi gì khác thì im lặng.

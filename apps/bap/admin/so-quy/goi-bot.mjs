@@ -9,7 +9,7 @@ export const botIdTuToken = (tk) => { const x = Buffer.from(String(tk ?? '').spl
 export const tagBot = (m, { botId, vaiBot }) => !!(botId && ((m.mentions ?? []).some((x) => String(x.id) === botId) || new RegExp(`<@!?${botId}>`).test(m.content ?? '')))
   || !!(vaiBot && (m.mention_roles ?? []).map(String).includes(String(vaiBot)))
 
-// Chỉ nhận câu trả lời NGUYÊN là lời đồng ý / bỏ. Giữ dấu: "đừng ghi" bỏ dấu thành "dung ghi", gần "đúng ghi" — nhận nhầm là ghi sai sổ.
+// Đường nhanh: câu trả lời NGUYÊN là lời đồng ý / bỏ (câu tự nhiên khác do Bắp đọc hiểu, ghi_tin_quy xac_nhan). Giữ dấu: "đừng ghi" bỏ dấu thành "dung ghi", gần "đúng ghi" — nhận nhầm là ghi sai sổ.
 const gon = (s) => String(s ?? '').normalize('NFC').toLowerCase().replace(/<[@#:!&a-z_]*\d+>/gi, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const DUOI = '( (rồi|roi|ghi|đi|di|nhé|nhe|ạ|em|bắp|bap|vào|sổ))*$'
 const DONG_Y = new RegExp(`^(xác nhận|xac nhan|ok|oke|okey|okay|đúng|duyệt|duyet|chuẩn|đồng ý|dong y|ghi)${DUOI}`)

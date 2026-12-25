@@ -40,8 +40,8 @@ test('ghi_tin_quy: snake_case → tham số mot-tin (quy, loai, ghiChuThem); kh�
 
 test('hoi_ghi_quy: tham số → hoi(chat_id, message_id, { soTien, noiDung, loai, coHoaDon })', async () => {
   const t = await moi()
-  await t.goiLenh('hoi_ghi_quy', { chat_id: K, message_id: M, so_tien: 275000, noi_dung: 'Vật tư' })
-  assert.deepEqual(t.goi, [['hoi', K, M, { soTien: 275000, noiDung: 'Vật tư', loai: undefined, coHoaDon: undefined }]])
+  await t.goiLenh('hoi_ghi_quy', { chat_id: K, message_id: M, so_tien: 275000, noi_dung: 'Vật tư', loi_nhan: 'Em thấy 2 hoá đơn.' })
+  assert.deepEqual(t.goi, [['hoi', K, M, { soTien: 275000, noiDung: 'Vật tư', loai: undefined, coHoaDon: undefined, loiNhan: 'Em thấy 2 hoá đơn.' }]])
 })
 
 test('zod chặn đầu vào sai TRƯỚC khi gọi mot-tin: id không phải số, quy/loai ngoài danh sách, lời nhắn/ghi chú quá dài', async () => {
