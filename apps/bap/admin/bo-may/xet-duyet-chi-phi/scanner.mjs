@@ -70,7 +70,7 @@ const limit = Number((args.find((a) => a.startsWith("--limit=")) || "").split("=
 const sinceArg = (args.find((a) => a.startsWith("--since=")) || "").split("=")[1] || "";
 const sinceISO = sinceArg ? new Date(`${sinceArg}T00:00:00+07:00`).toISOString() : "";
 
-const MAX_IMG_BYTES = 4_500_000, MAX_IMG_PER_MSG = 5;
+const MAX_IMG_BYTES = 4_500_000, MAX_IMG_PER_MSG = 10; // Discord tối đa 10 ảnh/tin; 5 làm rơi hoá đơn của tin hoàn ứng 6 ảnh (2026-12-25)
 // Trần trang khi phân trang Discord (mỗi trang 100 tin) — chặn vòng lặp vô hạn nếu API trả lỗi. 20 trang =
 // 2000 tin, thừa sức cho cửa sổ 7 ngày + dải ân hạn ở kênh sổ quỹ (kể cả khi chạy tay --days lớn hơn); chạm
 // trần chỉ xảy ra khi có sự cố → log cảnh báo.
@@ -1097,43 +1097,33 @@ async function scanPhase() {
   logLine(`Tìm thấy ${work.length} tin cần xét (chưa ghi).`);
   if (!work.length) return;
 
-  const perBook = {}; const warns = [];
+  const perBook = {};
   const proofs = [];   // reply người thanh toán + ảnh → đính chứng từ vào giao dịch gốc (xử lý ở pha riêng)
   // Tin NAY bị BỎ QUA IM LẶNG nhưng TRƯỚC ĐÂY từng bị ⚠️ (wasRepped) — vd tin hướng dẫn của chị Trang từng
   // bị ⚠️ theo luật cũ, nay khớp nhánh im lặng. Nhánh silent chỉ `continue` nên ⚠️+rep cũ treo lại thành
   // "báo sai" (§6 ghi rõ là nợ "chưa làm"). Gom ở đây để pha dọn gỡ ⚠️ + xoá tin rep của chính bot.
   const staleClears = [];
-  // Tin đã QUÁ CỬA SỬA (expired) mà từng bị ⚠️ (wasRepped) → pha "hết hạn": gỡ ⚠️, dán ⌛, đổi rep sang "quá
-  // hạn". Chỉ tin wasRepped mới đóng dấu (tin thuần chat quá hạn thì kệ). KHÔNG ghi sổ tin expired.
-  const expiredWarns = [];
-  // Tin CÓ số tiền nhưng KHÔNG kèm ảnh chứng từ → dán 📷, không ghi, không rep (xem THIEU_ANH).
-  const xBoQua = [];
+  // Dũng 2026-12-25: tin chưa ghi được → IM HẲN (không ⚠️/📷/⌛, không rep). Khoản thật thì người dùng tag bot vào tin, bot hỏi xác
+  // nhận rồi ghi (so-quy/mot-tin.mjs). Lượt quét chỉ còn GỠ ⚠️ + lời nhắc cũ của những tin từng bị nhắc theo luật trước.
   let manualCount = 0, chatSkip = 0, writeCount = 0, loiDocSo = 0;
   // Chặn ghi trùng (taoChanTrungLuot): đọc dòng sổ MỘT lần mỗi sổ; đọc hỏng → không ghi khoản nào của sổ đó lượt này (đếm riêng).
   const xetTrung = taoChanTrungLuot(work, { docDongSo: books.docDongSo });
   for (const item of work) {
     const t = await xetMotTinLuot(item, { payers: PAYERS, xetTrung });
-    if (t.giuNguyen) { manualCount++; logLine(`  ⏸ GIỮ nghi trùng ${item.channel} ${item.id} (${item.author}) — chưa sửa từ lần nhắc, chờ "khác"`); continue; }
+    if (t.giuNguyen) { manualCount++; staleClears.push(item); logLine(`  ⏸ GIỮ nghi trùng ${item.channel} ${item.id} (${item.author}) — chưa sửa từ lần nhắc, chờ "khác"`); continue; }
     if (t.boQua) {
       loiDocSo++;
       if (t.boQua !== true) logLine(`✗ đọc dòng sổ ${BOOKS[item.book]?.label ?? item.book} lỗi — lượt này không ghi khoản nào vào sổ đó (chưa kiểm được trùng), lượt sau quét lại: ${t.boQua}`);
       continue;
     }
     const { k, khac } = t;
-    if (k.loai === "het_han") {
-      // Tin CHƯA từng ⚠️ → không đụng (không ai để ý, dán ⌛ chỉ tạo nhiễu). Từng ⚠️: còn lỗi/sửa-trễ → ⌛, nay im → dọn.
-      if (item.wasRepped) (k.conLoi ? expiredWarns : staleClears).push(t.hetHanTrung === false ? { ...item, hetHanTrung: false } : item);
-      continue;
-    }
+    if (k.loai === "het_han") { if (item.wasRepped) staleClears.push(item); continue; }
     if (k.loai === "reply_chung_tu") { proofs.push(item); continue; }
-    // 📷 thiếu ảnh chứng từ: bỏ qua nhưng ĐÁNH DẤU (khác chatSkip im hoàn toàn). Tin từng bị ⚠️ theo luật
-    // cũ (đã ghi/đã mắng) thì dọn luôn ⚠️+rep ở pha 📷 — không để hai dấu mâu thuẫn treo cùng một tin.
-    if (k.loai === "thieu_anh") { chatSkip++; xBoQua.push(item); continue; }
-    if (k.loai === "im") { chatSkip++; if (k.donBaoSai) staleClears.push(item); continue; }
+    if (k.loai === "thieu_anh" || k.loai === "im") { chatSkip++; if (item.wasRepped) staleClears.push(item); continue; }
     if (k.loai === "nhac") {
-      // Reply ⚠️ ("reply không tính là khoản") vốn không log dòng BỎ QUA — giữ y bản cũ.
-      if (!item.replyToId) logLine(`  ⚠️ BỎ QUA ${item.channel} ${item.id} (${item.author}): ${k.reason}`);
-      manualCount++; warns.push({ channelId: item.channelId, id: item.id, authorId: item.authorId, book: item.book, wasRepped: item.wasRepped, repMsgId: item.repMsgId, repReason: item.repReason, reason: k.reason }); continue;
+      manualCount++; if (item.wasRepped) staleClears.push(item);
+      if (!item.replyToId) logLine(`  · CHƯA GHI ${item.channel} ${item.id} (${item.author}): ${k.reason}`);
+      continue;
     }
     const { p } = k; let { rt } = k;
     // Lưu ảnh chứng từ vào folder QUỸ theo quỹ → tháng → Thu/Chi → giao dịch. Chỉ khi chạy thật.
@@ -1148,7 +1138,7 @@ async function scanPhase() {
     logLine(`  ${rt.emoji} ${rt.summary}  [${item.channel}/${item.author}]${khac ? ` — nghi trùng nhưng tác giả trả lời "khác" (${khac.id})` : ""}`);
   }
 
-  logLine(`Kết quả: ${writeCount} ghi · ${manualCount} cần xử lý tay · ${chatSkip} bỏ qua (không phải giao dịch)${proofs.length ? ` · ${proofs.length} reply chứng từ` : ""}${staleClears.length ? ` · ${staleClears.length} dọn báo sai (nay im lặng)` : ""}${expiredWarns.length ? ` · ${expiredWarns.length} hết hạn (⌛)` : ""}${xBoQua.length ? ` · ${xBoQua.length} thiếu ảnh (📷)` : ""}${loiDocSo ? ` · ${loiDocSo} bỏ qua (lỗi đọc sổ)` : ""}.`);
+  logLine(`Kết quả: ${writeCount} ghi · ${manualCount} cần xử lý tay · ${chatSkip} bỏ qua (không phải giao dịch)${proofs.length ? ` · ${proofs.length} reply chứng từ` : ""}${staleClears.length ? ` · ${staleClears.length} dọn báo sai (nay im lặng)` : ""}${loiDocSo ? ` · ${loiDocSo} bỏ qua (lỗi đọc sổ)` : ""}.`);
 
   // ── Pha đính ảnh chứng từ từ reply của người thanh toán vào folder giao dịch GỐC ──
   // Reply KHÔNG tạo dòng sổ. Ảnh vào đúng folder giao dịch gốc (định vị theo msgId gốc, tên ảnh theo id
@@ -1195,49 +1185,6 @@ async function scanPhase() {
     } else logLine(`  🧹 dọn báo sai: gỡ ⚠️ ${s.id} (${s.author}) — dòng _rep cũ không có id tin rep, xoá rep cần làm tay`);
   }
 
-  // ── Pha 📷 THIẾU ẢNH: tin có số tiền nhưng không kèm ảnh chứng từ → dán 📷, KHÔNG ghi, KHÔNG rep.
-  // Chạy ở CẢ dry (log) lẫn thật. KHÔNG mark _state: người gõ SỬA tin để đính ảnh thì lượt sau phải ghi được
-  // (y như mọi tin chưa xử lý). Hệ quả chấp nhận: còn trong cửa sổ --days thì mỗi lượt thử react lại — react
-  // trùng vô hại (Discord bỏ qua), và tự dừng khi tin trôi khỏi 7 ngày.
-  // Tin từng bị ⚠️ theo luật CŨ (đã rep "chưa vào sổ") → gỡ ⚠️ + xoá rep: nay bot cố ý không ghi, để rep cũ
-  // treo lại là dạy sai (người ta sẽ sửa số tiền mãi mà vẫn không vào sổ vì thiếu thứ khác — cái ảnh).
-  for (const x of xBoQua) {
-    if (dry) { logLine(`  📷 [DRY] sẽ dán 📷 tin ${x.id} (${x.author}) — có số tiền nhưng không kèm ảnh chứng từ${x.wasRepped ? " + gỡ ⚠️/xoá rep cũ" : ""}`); continue; }
-    if (x.wasRepped) {
-      try { await unreact(x.channelId, x.id, "⚠️"); } catch {}
-      if (x.repMsgId) {
-        try { await deleteMessage(x.channelId, x.repMsgId); }
-        catch (e) { logLine(`✗ xoá rep ${x.repMsgId} (tin ${x.id}): ${e.message}`); }
-      }
-    }
-    // Dọn dấu ❌ đời cũ (trước 2026-08-18) còn treo trên tin — idempotent, 404 = đã sạch.
-    try { await unreact(x.channelId, x.id, LEGACY_BOQUA_EMOJI); } catch {}
-    try { await react(x.channelId, x.id, BOQUA_EMOJI); logLine(`  📷 ${x.id} (${x.author}) — có số tiền nhưng không kèm ảnh chứng từ, không ghi sổ`); }
-    catch (e) { logLine(`✗ react 📷 ${x.id}: ${e.message}`); }
-  }
-
-  // ── Pha HẾT HẠN: tin ⚠️ đã QUÁ cửa sửa (recordFloor) nhưng còn trong dải ân hạn → gỡ ⚠️, dán ⌛, đổi tin rep
-  // sang "quá hạn, gửi tin mới". Chạy ở CẢ dry (log) lẫn thật. KHÔNG mark _state (để chạy tay --days=N vẫn VỚT
-  // lại được). Idempotent: react ⌛ trùng vô hại; rep chỉ đổi khi reason CHƯA phải EXPIRED_MARKER → không mắng
-  // lại mỗi lượt. Chỉ xoá repMsgId lấy TỪ _rep!B (buildWorklist gắn sẵn), tuyệt đối không đoán id.
-  for (const w of expiredWarns) {
-    const b = BOOKS[w.book];
-    if (dry) { logLine(`  ⌛ [DRY] sẽ gỡ ⚠️ + dán ⌛${w.repReason === EXPIRED_MARKER ? "" : ' + đổi rep "quá hạn"'} cho tin ${w.id} (${w.author})`); continue; }
-    try { await unreact(w.channelId, w.id, "⚠️"); } catch {}
-    try { await react(w.channelId, w.id, EXPIRED_EMOJI); } catch (e) { logLine(`✗ react ⌛ ${w.id}: ${e.message}`); }
-    if (w.repReason === EXPIRED_MARKER) continue;      // đã đổi rep "quá hạn" ở lượt trước → thôi, chỉ giữ ⌛
-    if (!b) { logLine(`  ⌛ ${w.id}: book '${w.book}' chưa cấu hình — đã dán ⌛, không đổi được rep`); continue; }
-    try {
-      if (w.repMsgId) {
-        try { await deleteMessage(w.channelId, w.repMsgId); }
-        catch (e) { logLine(`✗ xoá rep cũ ${w.repMsgId} (tin ${w.id}): ${e.message}`); }
-      }
-      const repMsgId = await reply(w.channelId, w.id, repHetHan(w.authorId, w.hetHanTrung === false ? "" : w.repReason)); // hết trùng lúc hết hạn → ⌛ thường
-      await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: EXPIRED_MARKER }]);
-      logLine(`  ⌛ hết hạn ${w.id} (${w.author}) → gỡ ⚠️, dán ⌛, đổi rep "quá hạn"`);
-    } catch (e) { logLine(`✗ đổi rep hết hạn ${w.id}: ${e.message}`); }
-  }
-
   if (dry) { logLine("[DRY] không ghi/react/lưu Drive (pha đính chứng từ + dọn báo sai + 📷 thiếu ảnh + hết hạn ở trên chỉ mô phỏng)."); return; }
 
   for (const d of Object.values(perBook)) {
@@ -1268,37 +1215,6 @@ async function scanPhase() {
       if (rc.cum) { try { await unreact(rc.channelId, rc.id, BOQUA_EMOJI); } catch {} }
       try { await react(rc.channelId, rc.id, rc.emoji); } catch (e) { logLine(`✗ react ${rc.id}: ${e.message}`); }
     }
-  }
-  for (const w of warns) {
-    try { await react(w.channelId, w.id, "⚠️"); } catch (e) { logLine(`✗ react ${w.id}: ${e.message}`); }
-    // Không có book → lỗi CẤU HÌNH, không phải lỗi người gõ: rep cũng vô ích (sửa tin không cứu được),
-    // mà markRepped lại ném TypeError vì thiếu sheetId → _rep không ghi → rep lại mỗi ngày, vĩnh viễn.
-    // Chỉ ⚠️ + báo người vận hành. Tin rep dành riêng cho lỗi người gõ sửa được.
-    const b = BOOKS[w.book];
-    if (!b) { logLine(`✗ book '${w.book}' chưa cấu hình trong _books — không rep tin ${w.id}, cần sửa channels.json`); continue; }
-    // Chưa rep, hoặc lý do ĐỔI → phải rep (tin rep cũ đang dạy chướng ngại đã hết). Cùng lý do → mặc định im,
-    // không mắng lại mỗi lượt.
-    const reasonChanged = nenRep(w);
-    // NHẮC LẠI 1 LẦN/NGÀY (Dũng chốt 2026-08-13): cùng lý do mà tin vẫn ⚠️ chưa sửa → ở lượt BÁO CÁO cuối ngày
-    // (!noReport, tức 20:30) ĐẨY tin nhắc xuống đáy kênh (xoá rep cũ + gửi lại) để chị Trang/Hiền theo dõi; các
-    // lượt 11:00/15:00 (--no-report) vẫn IM. Cần repMsgId để đẩy — dòng _rep cũ 2 cột không có id thì để im.
-    const nhacLai = !reasonChanged && !noReport && w.wasRepped && w.repMsgId;
-    if (!reasonChanged && !nhacLai) continue;
-    try {
-      // Xoá tin rep CŨ trước khi gửi tin mới — để hai hướng dẫn khác nhau không treo cạnh nhau (khi lý do đổi),
-      // và để MỖI khoản chỉ còn ĐÚNG MỘT tin nhắc, luôn tươi ở đáy kênh (khi nhắc lại). Xoá hỏng (429/mất tin)
-      // không được chặn tin mới: thà thừa một tin rep cũ còn hơn im luôn. Chỉ xoá id lấy TỪ _rep!B, không đoán.
-      if (w.wasRepped && w.repMsgId) {
-        try { await deleteMessage(w.channelId, w.repMsgId); logLine(`  🗑️ xoá rep cũ ${w.repMsgId} của tin ${w.id} (${reasonChanged ? "lý do đã đổi" : "đẩy nhắc cuối ngày"})`); }
-        catch (e) { logLine(`✗ xoá rep cũ ${w.repMsgId} (tin ${w.id}): ${e.message}`); }
-      }
-      // Lưu id tin rep + LÝ DO ngay cạnh msgId: id để xoá đúng tin về sau, lý do để lượt sau biết có đổi.
-      const repMsgId = await reply(w.channelId, w.id, repText(w.authorId, w.reason));
-      // Nhắc lại cùng lý do → giữ dấu "đã xét ảnh" (không thì quét bù lại đưa tin cho Bắp xem ảnh lần nữa).
-      const luu = !reasonChanged && String(w.repReason || "").endsWith(DA_XET_ANH) ? w.reason + DA_XET_ANH : w.reason;
-      await books.markRepped(b.sheetId, [{ msgId: w.id, repMsgId, reason: luu }]);
-      logLine(`  ✉️ ${reasonChanged ? "rep" : "nhắc lại"} ${w.id}${w.wasRepped && reasonChanged ? " (lý do đổi)" : ""}${repMsgId ? ` → tin rep ${repMsgId}` : " (không lấy được id tin rep — sẽ không xoá được tự động)"}`);
-    } catch (e) { logLine(`✗ rep ${w.id}: ${e.message}`); }
   }
 }
 

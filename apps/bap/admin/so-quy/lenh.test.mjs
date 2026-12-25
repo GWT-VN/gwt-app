@@ -12,7 +12,7 @@ const ENV = { DISCORD_BOT_TOKEN: 'MTIzNDU2Nzg5.token-that-bi-mat', GOOGLE_OAUTH_
 async function moi({ che_do = 'that', may = {}, dm = async () => true } = {}) {
   const goi = [], dms = []
   const gia = { xem: async (...a) => { goi.push(['xem', ...a]); return { ket_qua: 'ghi', du_kien: { so_tien: 350000 } } },
-    ghi: async (...a) => { goi.push(['ghi', ...a]); return 'đã ghi: x' }, nhac: async (...a) => { goi.push(['nhac', ...a]); return 'đã nhắc tin x' },
+    ghi: async (...a) => { goi.push(['ghi', ...a]); return 'đã ghi: x' }, hoi: async (...a) => { goi.push(['hoi', ...a]); return 'đã hỏi' },
     chuaXuLy: async () => ({ ds: [{ chat_id: K, message_id: M }], loi: ['Kênh hỏng'] }), ...may }
   const s = taoServer({ che_do, env: ENV, guildId: G, dm: async (t) => { dms.push(t); return dm(t) }, may: { 'so-quy': async () => gia } })
   const [a, b] = InMemoryTransport.createLinkedPair(); await s.connect(a)
@@ -37,17 +37,18 @@ test('ghi_tin_quy: snake_case → tham số mot-tin (quy, loai, ghiChuThem); kh�
     ['ghi', K, M, { quy: undefined, loai: 'chi', ghiChuThem: undefined }], ['ghi', K, M, { quy: undefined, loai: undefined, ghiChuThem: undefined }]])
 })
 
-test('nhac_sua_quy: loi_nhan → nhac(chat_id, message_id, loiNhan)', async () => {
+
+test('hoi_ghi_quy: tham số → hoi(chat_id, message_id, { soTien, noiDung, loai, coHoaDon })', async () => {
   const t = await moi()
-  const r = await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'Thiếu số tiền.' })
-  assert.equal(r.text, 'đã nhắc tin x'); assert.deepEqual(t.goi, [['nhac', K, M, 'Thiếu số tiền.']])
+  await t.goiLenh('hoi_ghi_quy', { chat_id: K, message_id: M, so_tien: 275000, noi_dung: 'Vật tư', loi_nhan: 'Em thấy 2 hoá đơn.' })
+  assert.deepEqual(t.goi, [['hoi', K, M, { soTien: 275000, noiDung: 'Vật tư', loai: undefined, coHoaDon: undefined, loiNhan: 'Em thấy 2 hoá đơn.' }]])
 })
 
 test('zod chặn đầu vào sai TRƯỚC khi gọi mot-tin: id không phải số, quy/loai ngoài danh sách, lời nhắn/ghi chú quá dài', async () => {
   const t = await moi()
   for (const [ten, a] of [['xem_tin_quy', { chat_id: '../x', message_id: M }], ['ghi_tin_quy', { chat_id: K, message_id: M, quy: 'quykhac' }],
     ['ghi_tin_quy', { chat_id: K, message_id: M, loai: 'vay' }], ['ghi_tin_quy', { chat_id: K, message_id: M, ghi_chu_them: 'x'.repeat(61) }],
-    ['nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x'.repeat(1501) }], ['nhac_sua_quy', { chat_id: K, message_id: 12 }]])
+    ['hoi_ghi_quy', { chat_id: K, message_id: M, so_tien: -5 }], ['hoi_ghi_quy', { chat_id: K, message_id: 12 }]])
     assert.equal((await t.goiLenh(ten, a)).loi, true, `${ten} ${JSON.stringify(a)}`)
   assert.deepEqual(t.goi, [])
 })
@@ -56,14 +57,14 @@ const TIN = { kenh: 'sổ-chi-chị-hiền', tac_gia: 'Thanh Hiền', luc: '2026
 const GHI = { viec: 'ghi_quy', so: 'Quỹ chị Hiền', tab: 'Sổ tạm ứng', loai: 'chi', tien: '720.000đ', hoa_don: 'Có', dien_giai: 'Pancake CRM có hoá đơn', ngay: '13/10/2026', ghi_chu: '', tin: TIN }
 
 test('chế độ nháp: bản nháp → DM anh Dũng dạng dễ đọc (kênh theo tên, tin gốc, "Sẽ ghi", link ẩn [Mở tin]); Claude chỉ được báo đã gửi', async () => {
-  const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: GHI }), nhac: async () => ({ nhap: { viec: 'nhac', loi_nhac: '<@7> ⚠️ ...', tin: TIN } }) } })
+  const t = await moi({ che_do: 'nhap', may: { ghi: async () => ({ nhap: GHI }), hoi: async () => ({ nhap: { viec: 'nhac', loi_nhac: 'Ghi khoản này?', tin: TIN } }) } })
   const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
   assert.equal(r.loi, false); assert.equal(r.text, 'chế độ nháp: đã gửi anh Dũng xem, không ghi gì — không react, không trả lời trong kênh.')
   assert.equal(t.dms[0], `📝 **NHÁP · #sổ-chi-chị-hiền**\n**Thanh Hiền** · 07:28 13/10 · 2 ảnh\n> Pancake CRM có hoá đơn: 720.000đ\n**Sẽ ghi:**\n` +
     `• Sổ: Quỹ chị Hiền › Sổ tạm ứng\n• Chi: **720.000đ**\n• Hoá đơn: Có\n• Diễn giải: Pancake CRM có hoá đơn\n• Ngày: 13/10/2026\n` +
     `[Mở tin](<https://discord.com/channels/${G}/${K}/${M}>)\n──────────────`)
-  await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x' })
-  assert.match(t.dms[1], /\*\*Sẽ nhắc\*\* \(⚠️ \+ trả lời dưới tin\):\n> @Thanh Hiền ⚠️ \.\.\./)
+  await t.goiLenh('hoi_ghi_quy', { chat_id: K, message_id: M })
+  assert.match(t.dms[1], /\n> Ghi khoản này\?/)
   for (const dm of t.dms) assert.doesNotMatch(dm.replace(/\[Mở tin\]\(<[^>]*>\)/, ''), /\d{15,}/) // id chỉ nằm trong link ẩn
 })
 
@@ -84,11 +85,11 @@ test('chế độ thật / kết quả không phải bản nháp → không DM',
 test('lỗi mot-tin → isError, che token Discord / khoá Google / Supabase; ném chuỗi trơn cũng không làm sập', async () => {
   const t = await moi({ may: {
     ghi: async () => { throw new Error(`hỏng ${ENV.DISCORD_BOT_TOKEN} · 1//refresh-bi-mat-dai · ${ENV.SUPABASE_SERVICE_ROLE_KEY}`) },
-    nhac: async () => { throw 'chuỗi trơn' } } }) // eslint-disable-line no-throw-literal
+    hoi: async () => { throw 'chuỗi trơn' } } }) // eslint-disable-line no-throw-literal
   const r = await t.goiLenh('ghi_tin_quy', { chat_id: K, message_id: M })
   assert.equal(r.loi, true); assert.match(r.text, /hỏng/)
   for (const bm of ['token-that-bi-mat', 'refresh-bi-mat-dai', 'supabase-khoa-bi-mat']) assert.doesNotMatch(r.text, new RegExp(bm))
-  const r2 = await t.goiLenh('nhac_sua_quy', { chat_id: K, message_id: M, loi_nhan: 'x' })
+  const r2 = await t.goiLenh('hoi_ghi_quy', { chat_id: K, message_id: M })
   assert.equal(r2.loi, true); assert.match(r2.text, /chuỗi trơn/)
   assert.equal((await t.goiLenh('xem_tin_quy', { chat_id: K, message_id: M })).loi, false) // server vẫn sống
 })
@@ -144,12 +145,6 @@ test('ghi_tin_quy so_tien_anh → soTienAnh (chỉ khi có); zod chặn số kh�
   assert.equal(t.goi.length, 1)
 })
 
-test('tin_chua_xu_ly_quy: ca_thieu_so_tien → chuaXuLy({ caThieuSoTien: true }); không có → như cũ', async () => {
-  const goi = []
-  const t = await moi({ may: { chuaXuLy: async (...a) => { goi.push(a); return { ds: [], loi: [] } } } })
-  await t.goiLenh('tin_chua_xu_ly_quy', {}); await t.goiLenh('tin_chua_xu_ly_quy', { ca_thieu_so_tien: true })
-  assert.deepEqual(goi, [[{ caThieuSoTien: false }], [{ caThieuSoTien: true }]])
-})
 
 // ── Dũng 2026-10-19: bao_cao_quy (hỏi báo cáo quỹ theo kỳ, chỉ đọc) ──
 test('bao_cao_quy: tham số → baoCao(chat_id, message_id, ky, { tu, den }); zod chặn kỳ lạ / ngày sai dạng trước mot-tin', async () => {

@@ -11,12 +11,12 @@ export function dangKy(s, ctx) {
   const chay = (a, fn) => ctx.traLoi({ guild: ctx.guildId }, a, async () => fn(await may()))
 
   s.registerTool('xem_tin_quy', {
-    description: 'Đọc lại tin sổ quỹ + chạy bộ máy ở chế độ CHỈ TÍNH (không ghi). ket_qua: ghi · nhac · thieu_anh · im · da_xu_ly · reply_chung_tu · het_han · cho (chờ tin gửi liền — im lặng), kèm du_kien (bản sẽ ghi) và khai_quy.',
+    description: 'Đọc lại tin sổ quỹ + chạy bộ máy ở chế độ CHỈ TÍNH (không ghi). ket_qua: ghi · nhac · thieu_anh · im · da_xu_ly · reply_chung_tu · het_han · cho (chờ tin gửi liền — im lặng) · goi_bot (có người tag bot vào tin để nhờ ghi) · xac_nhan_ghi / huy_ghi (trả lời câu hỏi xác nhận), kèm du_kien (bản sẽ ghi) và khai_quy.',
     inputSchema: tin,
   }, (a) => chay(a, (m) => m.xem(a.chat_id, a.message_id)))
 
   s.registerTool('ghi_tin_quy', {
-    description: 'Ghi tin sổ quỹ y như bản dự kiến của xem_tin_quy (ket_qua ghi / reply_chung_tu / xac_nhan_khac), hoặc dán 📷 khi thieu_anh. quy/loai CHỈ khi tin gõ không dấu/thiếu dấu từ khoá luật (spec §6.3). ' +
+    description: 'Ghi tin sổ quỹ y như bản dự kiến của xem_tin_quy (ket_qua ghi / reply_chung_tu / xac_nhan_khac / xac_nhan_ghi / huy_ghi). quy/loai CHỈ khi tin gõ không dấu/thiếu dấu từ khoá luật (spec §6.3). ' +
       'so_tien_anh CHỈ khi xem_tin_quy báo nhac "không thấy số tiền" và xem_anh_quy thấy RÕ một tổng tiền phải trả trên hoá đơn/chứng từ.',
     inputSchema: {
       ...tin,
@@ -24,6 +24,7 @@ export function dangKy(s, ctx) {
       quy: z.enum(['tamung', 'tienmat']).optional().describe('Đè quỹ: chỉ khi bộ máy báo không khai quỹ mà tin viết không dấu (vd "tam ung")'),
       loai: z.enum(['thu', 'chi']).optional().describe('Đè thu/chi: chỉ kênh Trang khi bộ máy báo thiếu tiền tố mà tin viết không dấu'),
       ghi_chu_them: z.string().max(60).optional().describe('Từ gốc trong tin đã đọc ra quy/loai — nối vào Ghi chú thành "Bot đọc: …"'),
+      xac_nhan: z.literal(true).optional().describe('CHỈ khi goi_bot có da_hoi và người ta đồng ý bằng câu tự nhiên, không sửa gì'),
       doc: z.object({
         loai: z.enum(['thu', 'chi']),
         so_tien: z.number().int().positive().describe('Số tiền VND đúng như CÓ trong chữ của tin (không lấy STK/SĐT)'),
@@ -32,10 +33,11 @@ export function dangKy(s, ctx) {
       }).optional().describe('CHỈ kênh sổ-chị-trang, khi xem_tin_quy báo thieu_anh / cho / nhac "kênh Trang…" mà Bắp đọc chắc tin là một khoản (mục "Tin không theo cú pháp")'),
     },
   }, (a) => chay(a, (m) => m.ghi(a.chat_id, a.message_id, { quy: a.quy, loai: a.loai, ghiChuThem: a.ghi_chu_them, ...(a.so_tien_anh !== undefined && { soTienAnh: a.so_tien_anh }),
+    ...(a.xac_nhan && { xacNhan: true }),
     ...(a.doc && { doc: { loai: a.doc.loai, soTien: a.doc.so_tien, noiDung: a.doc.noi_dung, deNghiThanhToan: a.doc.de_nghi_thanh_toan } }) })))
 
   s.registerTool('xem_anh_quy', {
-    description: 'Chỉ khi xem_tin_quy báo nhac "không thấy số tiền" mà tin có ảnh: xem ảnh đính trực tiếp của tin để đọc số tiền (tối đa 4 ảnh; ảnh > 3,5 MB được thu nhỏ). Chỉ đọc.',
+    description: 'Khi xem_tin_quy báo nhac "không thấy số tiền" mà tin có ảnh, hoặc báo goi_bot: xem ảnh để đọc số tiền (goi_bot: ảnh tin gốc + ảnh reply của người chi). Chỉ đọc.',
     inputSchema: tin,
   }, async (a) => {
     let anh = []
@@ -47,16 +49,22 @@ export function dangKy(s, ctx) {
     return kq.isError ? kq : { content: [...kq.content, ...anh.map((x) => ({ type: 'image', data: x.data, mimeType: x.mimeType }))] }
   })
 
-  s.registerTool('nhac_sua_quy', {
-    description: 'Tin ket_qua nhac: thả ⚠️ + reply lời nhắn bạn viết (giải thích chỗ cần sửa) + ghi _rep. Lệnh tự thêm câu "sửa thẳng tin này trong 7 ngày".',
-    inputSchema: { ...tin, loi_nhan: z.string().min(1).max(1500).describe('Lời nhắn tiếng Việt có dấu, ≤ 1500 ký tự') },
-  }, (a) => chay(a, (m) => m.nhac(a.chat_id, a.message_id, a.loi_nhan)))
+  s.registerTool('hoi_ghi_quy', {
+    description: 'CHỈ khi xem_tin_quy trả goi_bot: đăng câu hỏi xác nhận dưới tin tag (số tiền, nội dung, sổ do lệnh dựng). CHƯA ghi sổ. Chưa hiểu / thiếu thông tin / người ta hỏi → chỉ truyền loi_nhan: câu bạn tự viết, lệnh đăng nguyên văn.',
+    inputSchema: {
+      ...tin,
+      so_tien: z.number().int().positive().optional().describe('Số tiền VND của khoản; không chắc → bỏ trống'),
+      noi_dung: z.string().max(120).optional().describe('Diễn giải ngắn của khoản, tiếng Việt có dấu'),
+      loai: z.enum(['thu', 'chi']).optional().describe('Chỉ kênh sổ-chị-trang; kênh chị Hiền lệnh tự biết'),
+      loi_nhan: z.string().min(1).max(600).optional().describe('Lời bạn tự viết cho người tag. Đủ số liệu thì tuỳ chọn (đứng trước câu hỏi xác nhận)'),
+      co_hoa_don: z.boolean().optional().describe('CHỈ khi người tag nói rõ có / không có hóa đơn'),
+    },
+  }, (a) => chay(a, (m) => m.hoi(a.chat_id, a.message_id, { soTien: a.so_tien, noiDung: a.noi_dung, loai: a.loai, coHoaDon: a.co_hoa_don, loiNhan: a.loi_nhan })))
 
   s.registerTool('tin_chua_xu_ly_quy', {
-    description: 'Quét bù khi phiên khởi động lại: { ds: [{chat_id, message_id}] cũ → mới, loi: [kênh đọc hỏng] }. Xử lý từng tin bằng xem_tin_quy. ' +
-      'ca_thieu_so_tien: true → thay vào đó liệt kê tin ĐÃ nhắc "không thấy số tiền" (còn 7 ngày, có ảnh) để xét lại bằng xem_anh_quy.',
-    inputSchema: { ca_thieu_so_tien: z.boolean().optional() },
-  }, (a) => chay({}, (m) => m.chuaXuLy({ caThieuSoTien: a.ca_thieu_so_tien === true })))
+    description: 'Quét bù khi phiên khởi động lại: { ds: [{chat_id, message_id}] cũ → mới, loi: [kênh đọc hỏng] }. Xử lý từng tin bằng xem_tin_quy.',
+    inputSchema: {},
+  }, () => chay({}, (m) => m.chuaXuLy()))
 
   const ngay = z.string().regex(/^\d{1,2}\/\d{1,2}\/\d{4}$/)
   s.registerTool('bao_cao_quy', {
