@@ -39,7 +39,7 @@ export function KhoiFlowAnh() {
 export function KhoiFlowAnhHang() {
   return (
     <KhoiHang neo="flow-anh">
-      <BienThe ten="Ngang" moTa="Khung rộng từ 440. Mỗi bước một thẻ có ảnh, mũi tên ở khe giữa.">{HE}</BienThe>
+      <BienThe ten="Ngang" moTa="Khung rộng từ 440. Mỗi bước một thẻ có ảnh, trái sang phải theo thứ tự.">{HE}</BienThe>
       <BienThe ten="Dọc · thiếu ảnh" moTa="Khung hẹp thì xếp dọc. Bước chưa có ảnh vẫn giữ chỗ.">
         <div className="max-w-90">{THIEU}</div>
       </BienThe>

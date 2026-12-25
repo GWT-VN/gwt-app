@@ -718,7 +718,7 @@ ChipThuocTinh nền `bg-card` (trắng như thẻ).
   `chiDoc`; khung `controlOutlineWithin`, thẻ = Badge soft + ×. Chưa gắn màn (chờ trường tuỳ biến kiểu nhiều giá trị).
 - `Flow` (Trang chi tiết, ~Kumo Flow): sơ đồ bước ngang/dọc, nhánh song song `FlowParallel`, trạng thái xong/đang/chờ/tắt.
   Chưa gắn màn — chỗ đặt (quy trình ticket / bảo hành) chờ CEO duyệt.
-- `FlowAnh` (Trang chi tiết, 25/12): mỗi bước một thẻ `Item` viền có ảnh, mũi tên ở khe; CEO: ảnh mẫu chỉ gợi ý, không chép y
+- `FlowAnh` (Trang chi tiết, 25/12): mỗi bước một thẻ `Item` viền có ảnh, không mũi tên; CEO: ảnh mẫu chỉ gợi ý, không chép y
   giao diện. ≥ 440 ngang, hẹp hơn thì dọc. Dùng ở "Thiết bị trong hệ" (`SoDoHe`), ảnh ở `public/thiet-bi`. Chưa có trên artifact.
 - Lint `gwt/khong-mau-tho` (~Kumo `no-primitive-colors`, `apps/web/eslint/`): cấm `bg-slate-500`/`text-amber-700`… — ratchet,
   file tồn đọng trong `eslint/mau-tho-ton-dong.json` (55 file, ~730 chỗ đo 03/12), sửa xong màn nào xoá khỏi danh sách.
