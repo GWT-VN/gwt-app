@@ -74,10 +74,10 @@ test('chia tin dài theo dòng, mỗi phần ≤ 1900 ký tự', () => {
 test('chỉ kênh nạp mới có lệnh; không còn lệnh ghi thẳng nap_tri_thuc', async () => {
   const { c } = await moi({ kenhId: '1600000000000000001' })
   const ten = (await c.listTools()).tools.map((t) => t.name)
-  assert.ok(!ten.includes('nap_nhap') && !ten.includes('nap_duyet'))
+  assert.ok(!ten.includes('nap_nhap') && !ten.includes('nap_duyet') && !ten.includes('doc_tai_lieu_gui'))
   const { c: c2 } = await moi()
   const ten2 = (await c2.listTools()).tools.map((t) => t.name)
-  assert.ok(ten2.includes('nap_nhap') && ten2.includes('nap_duyet') && !ten2.includes('nap_tri_thuc'))
+  assert.ok(ten2.includes('doc_tai_lieu_gui') && ten2.includes('nap_nhap') && ten2.includes('nap_duyet') && !ten2.includes('nap_tri_thuc'))
 })
 
 test('nap_nhap: đăng nháp lên kênh, lưu nháp, KHÔNG ghi DB', async () => {
@@ -428,4 +428,12 @@ test('khung: "Tiêu đề: nội dung" → tiêu đề đậm sáng, nội dung 
   assert.ok(d.every((x) => x.length <= 54)); assert.match(d[1], /^Mã {2}Nghĩa +Cách xử lý$/)
   const c1 = d.findIndex((x) => x.startsWith('C1')); assert.equal(d[c1 + 1].indexOf('khoảng'), d[c1].indexOf('Chạm'), 'dòng ngắt nằm đúng cột')
   assert.ok(b.includes('\x1b[1mC1\x1b[0m') && b.includes('\x1b[1mMã\x1b[0m') && b.includes('\x1b[37mĐang'), 'mã và tên cột sáng, ô dịu')
+})
+
+test('nap_nhap chặn SĐT di động trong bài; tổng đài 1900 vẫn qua', async () => {
+  const m = await moi({ tins: tinGoc() }), n = (nd) => m.goi('nap_nhap', { tin_id: '123456', tieu_de: 'CTS10: x', noi_dung_md: nd })
+  const duoi = '1234567' // ghép lúc chạy: số giả, không để máy quét PII tưởng số thật
+  for (const so of [`090${duoi}`, `+84 90 123 ${duoi.slice(3)}`, `090.123.${duoi.slice(3)}`]) assert.match((await n(`${ND}\n- Gọi ${so}`)).text, /số điện thoại di động/)
+  assert.equal(m.dang.length, 0)
+  assert.equal((await n(`${ND}\n- Hotline 1900 3363, mã 20260909123456`)).loi, false)
 })
