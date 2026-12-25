@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let rpcGoi: { ten: string; arg: Record<string, unknown> }[] = []
-let rpcKq: { data: unknown; error: { message: string } | null } = { data: 'TAM202611001', error: null }
+let rpcKq: { data: unknown; error: { code?: string; message: string } | null } = { data: 'TAM202611001', error: null }
 let dm1: string | null = 'Machines'
 let ghi: { bang: string; op: string; arg: Record<string, unknown> }[] = []
 let quyenLoi = false
@@ -22,6 +22,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/nen-tang/db', () => ({
   dataClient: () => ({ from: builder, rpc: vi.fn(async (ten: string, arg: Record<string, unknown>) => { rpcGoi.push({ ten, arg }); return rpcKq }) }),
+  mdClient: () => ({ schema: () => ({ rpc: async (ten: string, arg: Record<string, unknown>) => { rpcGoi.push({ ten: `md:${ten}`, arg }); return rpcKq } }) }),
 }))
 vi.mock('@/lib/nen-tang/phien', () => ({ requireStaff: vi.fn(async () => ({})), layNhanVien: vi.fn(async () => ({ email: 'cs@gwt.vn' })) }))
 vi.mock('@/lib/nen-tang/nhat-ky', () => ({ ghiAudit: vi.fn(async () => {}) }))
@@ -33,16 +34,23 @@ const vao = { internal_code: 'CTS20NG', customer_id: 'k1', install_date: '2026-1
 beforeEach(() => { rpcGoi = []; ghi = []; rpcKq = { data: 'TAM202611001', error: null }; dm1 = 'Machines'; quyenLoi = false })
 afterEach(() => vi.unstubAllEnvs())
 
-describe('CSKH_NGUON=md: trang khách đọc Masterdata → không ghi máy vào SalesTracking', () => {
+describe('CSKH_NGUON=md: ghi máy ở Masterdata, không chạm SalesTracking', () => {
   beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
-  it('kích hoạt chưa serial → chặn, không gọi DB', async () => {
-    expect(await kichHoatChuaSerial(vao)).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: kích hoạt bảo hành tạm làm ở app cũ.' })
-    expect(rpcGoi).toEqual([])
+  it('kích hoạt chưa serial → install_machine không kèm serial', async () => {
+    rpcKq = { data: 'TAM202612501', error: null }
+    expect(await kichHoatChuaSerial(vao)).toEqual({ ok: true, serial: 'TAM202612501' })
+    expect(rpcGoi).toEqual([{ ten: 'md:install_machine', arg: { p: expect.objectContaining({ internal_code: 'CTS20NG', customer_id: 'k1', install_date: '2026-11-18' }) } }])
+    expect((rpcGoi[0].arg.p as object)).not.toHaveProperty('serial')
   })
-  it('bổ sung serial → chặn, không gọi DB', async () => {
-    expect(await boSungSerial('TAM202611001', 'U1')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: bổ sung serial tạm làm ở app cũ.' })
-    expect(rpcGoi).toEqual([])
+  it('bổ sung serial → assign_serial; nhật ký do hàm ghi', async () => {
+    rpcKq = { data: 'k1', error: null }
+    expect(await boSungSerial('TAM202611001', ' U1 ')).toEqual({ ok: true, serial: 'U1' })
+    expect(rpcGoi).toEqual([{ ten: 'md:assign_serial', arg: { p_temp: 'TAM202611001', p_serial: 'U1', p_by: 'cs@gwt.vn' } }])
     expect(ghi).toEqual([])
+  })
+  it('hàm báo lỗi → trả nguyên câu', async () => {
+    rpcKq = { data: null, error: { code: 'P0001', message: 'Serial U1 đã gắn cho một máy khác' } }
+    expect(await boSungSerial('TAM202611001', 'U1')).toEqual({ ok: false, error: 'Serial U1 đã gắn cho một máy khác' })
   })
 })
 

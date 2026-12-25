@@ -19,8 +19,9 @@ vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/nen-tang/db', () => ({
   dataClient: () => ({ from: builder, rpc: vi.fn(async (ten: string, arg: Record<string, unknown>) => { rpcGoi.push({ ten, arg }); return rpcKq }) }),
+  mdClient: () => ({ schema: () => ({ rpc: async (ten: string, arg: Record<string, unknown>) => { rpcGoi.push({ ten: `md:${ten}`, arg }); return rpcKq } }) }),
 }))
-vi.mock('@/lib/nen-tang/phien', () => ({ requireStaff: vi.fn(async () => ({})) }))
+vi.mock('@/lib/nen-tang/phien', () => ({ requireStaff: vi.fn(async () => ({})), layNhanVien: vi.fn(async () => ({ email: 'cs@gwt.vn' })) }))
 vi.mock('@/lib/nen-tang/nhat-ky', () => ({ ghiAudit: vi.fn(async (...a: unknown[]) => { audit.push(a) }) }))
 vi.mock('@/lib/nen-tang/kiem-quyen', () => ({ doQuyen: vi.fn(async () => {}) }))
 
@@ -30,15 +31,17 @@ const gioTruoc = (h: number) => new Date(Date.now() - h * 3600_000).toISOString(
 beforeEach(() => { rpcGoi = []; audit = []; rpcKq = { data: null, error: null }; may = null; con = [] })
 afterEach(() => vi.unstubAllEnvs())
 
-describe('CSKH_NGUON=md: không ghi máy vào SalesTracking', () => {
+describe('CSKH_NGUON=md: ghi máy ở Masterdata, không chạm SalesTracking', () => {
   beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
-  it('huỷ máy → chặn, không gọi DB', async () => {
-    expect(await huyLapMay('S1', 'nhập nhầm khách')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: huỷ máy tạm làm ở app cũ.' })
-    expect(rpcGoi).toEqual([])
+  it('huỷ máy → cancel_install kèm lý do + người, trả số máy', async () => {
+    rpcKq = { data: { so_may: 1, serials: ['S1'], tra_kho: ['S1'], customer_id: 'k1' }, error: null }
+    expect(await huyLapMay('S1', 'nhập nhầm khách')).toEqual({ ok: true, customer_id: 'k1', so_may: 1 })
+    expect(rpcGoi).toEqual([{ ten: 'md:cancel_install', arg: { p_serial: 'S1', p_by: 'cs@gwt.vn', p_reason: 'nhập nhầm khách' } }])
   })
-  it('sửa ngày bảo hành cả bộ → chặn, không gọi DB', async () => {
-    expect(await suaNgayBaoHanhBo('WH30A1', '2026-12-01')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: sửa ngày bảo hành tạm làm ở app cũ.' })
-    expect(rpcGoi).toEqual([])
+  it('sửa ngày bảo hành cả bộ → set_bundle_date', async () => {
+    rpcKq = { data: 3, error: null }
+    expect(await suaNgayBaoHanhBo('WH30A1', '2026-12-01')).toEqual({ ok: true, so_thiet_bi: 3 })
+    expect(rpcGoi).toEqual([{ ten: 'md:set_bundle_date', arg: { p_bundle: 'WH30A1', p_date: '2026-12-01' } }])
   })
 })
 

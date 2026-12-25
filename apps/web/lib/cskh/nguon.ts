@@ -13,8 +13,8 @@ export const cskhNguon = (): 'md' | 'st' => (process.env.CSKH_NGUON === 'md' ? '
 export const cskhDb = () => (cskhNguon() === 'md' ? mdClient() : dataClient())
 
 /**
- * Việc còn ghi thẳng ST (máy, bảo hành, nhóm lỗi — đợt 3–4) mà màn hình đã đọc MD: chặn kèm lời nhắc, không ghi vào chỗ
- * người bấm không thấy. ST → null (chạy tiếp).
+ * Việc còn ghi thẳng ST mà màn hình đã đọc MD (chuyển khách Sales, nhóm lỗi, nối đơn đại lý, nhập file chuyên gia — đợt 4, 6): chặn kèm
+ * lời nhắc, không ghi vào chỗ người bấm không thấy. ST → null (chạy tiếp).
  */
 export const chanMd = (viec: string) =>
   cskhNguon() === 'md' ? { ok: false as const, error: `Bản này đang dùng Masterdata: ${viec} tạm làm ở app cũ.` } : null

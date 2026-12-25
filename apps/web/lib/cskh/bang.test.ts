@@ -4,6 +4,12 @@ import { cotCskh, dongCskh, tenCotCskh } from './bang'
 afterEach(() => vi.unstubAllEnvs())
 
 describe('bảng CSKH theo nguồn', () => {
+  it('MD: bảng serial giữ tên cột ST khi đọc, ghi bằng tên MD', () => {
+    vi.stubEnv('CSKH_NGUON', 'md')
+    expect(cotCskh('serial_registry', 'serial, ten_noi_bo, trang_thai')).toBe('serial, ten_noi_bo:name, trang_thai:status')
+    expect(dongCskh('serial_su_dung', { serial: 'S', luc: '2026-12-25', den_trang_thai: 'mkt' })).toEqual({ serial: 'S', occurred_at: '2026-12-25', to_status: 'mkt' })
+    expect(cotCskh('v_installed_base', 'serial, cho_serial')).toBe('serial, cho_serial')
+  })
   it('ST: giữ nguyên tên', () => {
     vi.stubEnv('CSKH_NGUON', '')
     expect(cotCskh('ticket_note', 'id, noi_dung')).toBe('id, noi_dung')

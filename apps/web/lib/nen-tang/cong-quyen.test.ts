@@ -63,6 +63,15 @@ describe('mọi chỗ gác đều đi qua ma trận', () => {
     ).toEqual([])
   })
 
+  it('PHỦ KÍN đường Masterdata: action đọc / ghi qua bangCskh / cskhDb / mayMd… cũng phải qua ma trận', () => {
+    for (const ten of ['actions.ts', 'may/chua-serial-actions.ts', 'may/huy-lap-actions.ts', 'ticket/loi-actions.ts']) {
+      const viPham = doc(`../../app/${ten}`).split(/(?=^(?:export )?async function )/m)
+        .filter((p) => /^export async function/.test(p) && /\b(bangCskh|cskhDb|mdClient|mayMd|suaKhachDb|taoKhachDb|gopKhachDb|suaTicketDb|taoTicketMd)\(/.test(p) && !/\b(coQuyen|doQuyen|quanLyDanhMuc)\(/.test(p))
+        .map((p) => p.match(/function (\w+)/)![1])
+      expect(viPham, `${ten}: ${viPham.join(', ')}`).toEqual([])
+    }
+  })
+
   it('chốt mốc: đã nối đủ nhiều chỗ (chống test xanh giả khi đổi cấu trúc file)', () => {
     const tong = FILE.reduce(
       (n, [, src]) => n + [...src.matchAll(/\b(?:coQuyen|doQuyen)\(/g)].length,

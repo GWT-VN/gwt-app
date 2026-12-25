@@ -2,9 +2,10 @@
  * Serial theo mã cho thẻ kho (/kho/ma/[ma]). Danh sách serial CHUẨN = serial_registry (DB app); sự kiện gần nhất lấy từ
  * serial_su_dung (gồm cả sự kiện bot kho ghi từ kênh Discord: nhập kho / xuất kho / tình trạng), BỎ dữ liệu thử (test_batch).
  * Serial bot gặp mà chưa có trong danh sách → serial_pending (chờ duyệt ở /serial) — hiện kèm để biết.
- * `ghepSerial` thuần (test); `serialTheoMa` đọc DB bằng dataClient (server, sau chanKho()).
+ * `ghepSerial` thuần (test); `serialTheoMa` đọc DB theo nguồn CSKH (server, sau chanKho()).
  */
-import { dataClient } from '@/lib/nen-tang/db'
+import { bangCskh, cotCskh, tenCotCskh, ttYeuCau } from '@/lib/cskh/bang'
+import { cskhNguon } from '@/lib/cskh/nguon'
 
 export type DongSerial = {
   serial: string; trang_thai: string | null; trang_thai_nhan: string; cho_duyet: boolean
@@ -42,21 +43,27 @@ export function ghepSerial(reg: Reg[], suKien: SuKien[], cho: Cho[], nhanTT: Map
 const KHUC = 150   // .in() theo khúc — tránh URL quá dài khi một mã có vài trăm serial
 
 export async function serialTheoMa(ma: string): Promise<DongSerial[]> {
-  const db = dataClient()
+  const st = cskhNguon() === 'st' // cột test_batch (dòng bot kho chạy thử) chỉ có ở ST
+  let qCho = bangCskh('serial_pending').select(cotCskh('serial_pending', 'serial, created_at, ghi_chu')).eq('internal_code', ma)
+    .eq(tenCotCskh('serial_pending', 'trang_thai'), ttYeuCau('cho_duyet'))
+  if (st) qCho = qCho.is('test_batch', null)
   const [{ data: reg, error: e1 }, { data: tt }, { data: cho }] = await Promise.all([
-    db.from('serial_registry').select('serial, trang_thai').eq('internal_code', ma).limit(5000),
-    db.from('serial_trang_thai').select('code, nhan'),
-    db.from('serial_pending').select('serial, created_at, ghi_chu').eq('internal_code', ma).eq('trang_thai', 'cho_duyet').is('test_batch', null),
+    bangCskh('serial_registry').select(cotCskh('serial_registry', 'serial, trang_thai')).eq('internal_code', ma).limit(5000),
+    bangCskh('serial_trang_thai').select(cotCskh('serial_trang_thai', 'code, nhan')),
+    qCho,
   ])
   if (e1) throw new Error(e1.message)
-  const ds = [...(reg ?? []).map((r) => r.serial as string), ...(cho ?? []).map((r) => r.serial as string)]
+  const dsReg = (reg ?? []) as unknown as Reg[]
+  const dsCho = (cho ?? []) as unknown as Cho[]
+  const ds = [...dsReg, ...dsCho].map((r) => r.serial)
   const suKien: SuKien[] = []
   for (let i = 0; i < ds.length; i += KHUC) {
-    const { data, error } = await db.from('serial_su_dung').select('serial, su_kien, luc, ghi_chu')
-      .in('serial', ds.slice(i, i + KHUC)).is('test_batch', null).order('luc', { ascending: false })
+    let q = bangCskh('serial_su_dung').select(cotCskh('serial_su_dung', 'serial, su_kien, luc, ghi_chu')).in('serial', ds.slice(i, i + KHUC))
+    if (st) q = q.is('test_batch', null)
+    const { data, error } = await q.order(tenCotCskh('serial_su_dung', 'luc'), { ascending: false })
     if (error) throw new Error(error.message)
-    suKien.push(...((data ?? []) as SuKien[]))
+    suKien.push(...((data ?? []) as unknown as SuKien[]))
   }
   suKien.sort((a, b) => b.luc.localeCompare(a.luc))
-  return ghepSerial((reg ?? []) as Reg[], suKien, (cho ?? []) as Cho[], new Map((tt ?? []).map((r) => [r.code as string, r.nhan as string])))
+  return ghepSerial(dsReg, suKien, dsCho, new Map(((tt ?? []) as unknown as { code: string; nhan: string }[]).map((r) => [r.code, r.nhan])))
 }

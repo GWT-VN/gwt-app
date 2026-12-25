@@ -124,7 +124,7 @@ describe('machinesOfCustomer: ảnh product_master', () => {
   it('md: chỉ nhận URL http(s) — dấu CHUA_LAY / rỗng / đường dẫn lạ → null (ô icon)', async () => {
     vi.stubEnv('CSKH_NGUON', 'md')
     duLieu = {
-      'md:public.v_installed_base': ['A', 'B', 'C', 'D'].map((x) => ({ serial: `S${x}`, internal_code: `M${x}` })),
+      'md:customer_care.v_machines': ['A', 'B', 'C', 'D'].map((x) => ({ serial: `S${x}`, internal_code: `M${x}` })),
       'md:public.product_master': [
         { internal_code: 'MA', image_url: 'https://anh.test/a.png' },
         { internal_code: 'MB', image_url: 'CHUA_LAY' },
@@ -134,21 +134,17 @@ describe('machinesOfCustomer: ảnh product_master', () => {
     }
     expect((await machinesOfCustomer('k')).map((m) => m.image_url)).toEqual(['https://anh.test/a.png', null, null, null])
   })
-  it('md: cờ chờ serial từ customer_care.machine_details (nối theo serial; không có dòng = false), không đọc ST', async () => {
+  it('md: cờ chờ serial có sẵn trong customer_care.v_machines, không đọc ST', async () => {
     vi.stubEnv('CSKH_NGUON', 'md')
-    duLieu = {
-      'md:public.v_installed_base': [{ serial: 'TAM202611001', internal_code: null }, { serial: 'S2', internal_code: null }, { serial: 'S3', internal_code: null }],
-      'md:customer_care.machine_details': [{ serial: 'TAM202611001', waiting_for_serial: true }, { serial: 'S2', waiting_for_serial: false }],
-    }
-    expect((await machinesOfCustomer('k')).map((m) => m.cho_serial)).toEqual([true, false, false])
-    expect(goi).toContain('md:customer_care.machine_details')
+    duLieu = { 'md:customer_care.v_machines': [{ serial: 'TAM202611001', internal_code: null, cho_serial: true }, { serial: 'S2', internal_code: null, cho_serial: false }] }
+    expect((await machinesOfCustomer('k')).map((m) => m.cho_serial)).toEqual([true, false])
     expect(goi.filter((g) => g.startsWith('st:'))).toEqual([])
   })
   it('st: cờ chờ serial từ installed_base.cho_serial (v_installed_base chưa có cột), không gọi MD', async () => {
     vi.stubEnv('CSKH_NGUON', '')
     duLieu = {
       'st:public.v_installed_base': [{ serial: 'TAM202611001' }, { serial: 'S2' }],
-      'st:public.installed_base': [{ serial: 'TAM202611001', cho_serial: true }, { serial: 'S2', cho_serial: false }],
+      'st:public.installed_base': [{ serial: 'TAM202611001' }], // truy vấn đã lọc cho_serial = true ở DB
     }
     expect((await machinesOfCustomer('k')).map((m) => m.cho_serial)).toEqual([true, false])
     expect(goi).toContain('st:public.installed_base')
@@ -192,7 +188,7 @@ describe('danhMucLoi(…, chiSt)', () => {
 describe('CSKH_NGUON=md: ghi ticket / lỗi vào MD, không chạm bảng ticket ở ST', () => {
   const ID = '11111111-1111-4111-8111-111111111111'
   beforeEach(() => vi.stubEnv('CSKH_NGUON', 'md'))
-  const khongGhiSt = () => expect(goi.filter((x) => x.startsWith('st:') && !x.endsWith('audit_log') && !x.endsWith('serial_registry'))).toEqual([])
+  const khongGhiSt = () => expect(goi.filter((x) => x.startsWith('st:') && !x.endsWith('audit_log'))).toEqual([])
 
   it('thêm / xoá dòng máy vẫn chặn (đi đường lần lỗi)', async () => {
     for (const r of [await themDongMay('TK-1', { loi_code: 'E3' }), await xoaDongMay(ID)])
@@ -235,10 +231,11 @@ describe('CSKH_NGUON=md: ghi ticket / lỗi vào MD, không chạm bảng ticket
 })
 
 describe('cập nhật địa chỉ máy theo CSKH_NGUON', () => {
-  it('md: chặn, không gọi DB', async () => {
+  it('md: ghi installed_base của Masterdata', async () => {
     vi.stubEnv('CSKH_NGUON', 'md')
-    expect(await capNhatDiaChiMay('k1', '12 Lê Lợi')).toEqual({ ok: false, error: 'Bản này đang dùng Masterdata: cập nhật địa chỉ máy tạm làm ở app cũ.' })
-    expect(goi).toEqual([])
+    expect((await capNhatDiaChiMay('k1', ' 12 Lê Lợi ')).ok).toBe(true)
+    expect(ghi).toContainEqual(['md:public.installed_base', expect.objectContaining({ install_address: '12 Lê Lợi' })])
+    expect(goi.filter((g) => g.startsWith('st:'))).toEqual([])
   })
   it('st: ghi installed_base như cũ', async () => {
     expect((await capNhatDiaChiMay('k1', ' 12 Lê Lợi ')).ok).toBe(true)

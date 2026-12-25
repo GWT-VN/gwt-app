@@ -47,7 +47,7 @@ export async function giaiSerial(db: Db, s: string): Promise<KQ<{ serial: string
     const r = ib as { serial: string; internal_code: string | null }
     return { ok: true, serial: r.serial, source_serial: k.chuan, internal_code: r.internal_code ?? null }
   }
-  const { data: reg } = await db.from('serial_registry').select('serial, internal_code').eq('serial', k.chuan).maybeSingle()
+  const { data: reg } = await bangCskh('serial_registry').select('serial, internal_code').eq('serial', k.chuan).maybeSingle()
   if (!reg && !k.hopLe) return { ok: false, error: k.loi ?? 'Serial không hợp lệ.' }
   return { ok: true, serial: null, source_serial: k.chuan, internal_code: (reg as { internal_code: string | null } | null)?.internal_code ?? null }
 }

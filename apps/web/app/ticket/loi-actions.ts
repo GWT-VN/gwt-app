@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import * as XLSX from 'xlsx'
 import { dataClient, mdClient } from '@/lib/nen-tang/db'
-import { docHetView } from '@/lib/nen-tang/doc-het'
+import { docHetTruyVan, docHetView } from '@/lib/nen-tang/doc-het'
 import { cskhDb, cskhNguon } from '@/lib/cskh/nguon'
 import { bangCskh, cotCskh, dongCskh } from '@/lib/cskh/bang'
 import { doiMayMd, suaTicketDb } from '@/lib/cskh/ticket'
@@ -484,12 +484,11 @@ export async function traSerial(raw: string): Promise<KetQuaTraSerial> {
   await doQuyen('cs.may.xem')
   const k = kiemDangSerial(typeof raw === 'string' ? raw : '')
   if (k.chuan.length > GIOI_HAN.serialRaw) return { loai: 'sai_dang', serial: k.chuan.slice(0, GIOI_HAN.serialRaw), loi: 'Serial quá dài.' }
-  const db = dataClient()
-  const { data: m } = await db.from('v_installed_base')
+  const { data: m } = await bangCskh('v_installed_base')
     .select('serial, internal_code, product_name, customer_id, customer_name, install_date, warranty_activated')
     .eq('serial', k.chuan).maybeSingle()
   if (m) return { loai: 'da_lap', ...(m as Omit<Extract<KetQuaTraSerial, { loai: 'da_lap' }>, 'loai'>) }
-  const { data: s } = await db.from('v_serial_kho').select('serial, ma_noi_bo, ten_noi_bo, trang_thai').eq('serial', k.chuan).maybeSingle()
+  const { data: s } = await bangCskh('v_serial_kho').select('serial, ma_noi_bo, ten_noi_bo, trang_thai').eq('serial', k.chuan).maybeSingle()
   if (s) {
     const r = s as { serial: string; ma_noi_bo: string | null; ten_noi_bo: string | null; trang_thai: string | null }
     return { loai: 'chua_kich_hoat', serial: r.serial, internal_code: r.ma_noi_bo, product_name: r.ten_noi_bo, trang_thai: r.trang_thai }
@@ -559,7 +558,7 @@ export async function duLieuTanSuat(): Promise<{ ca: DongCa[]; ban: MauSo[]; nha
 export async function soMayDangChay(): Promise<Record<string, number>> {
   await requireStaff()
   await doQuyen('cs.ticket.xem')
-  const ds = await docHetView(dataClient(), 'installed_base', ['serial'])
+  const ds = await docHetTruyVan<Record<string, unknown>>(bangCskh('v_installed_base').select('internal_code').order('serial'))
   const ra: Record<string, number> = {}
   for (const r of ds) {
     const k = r.internal_code as string | null

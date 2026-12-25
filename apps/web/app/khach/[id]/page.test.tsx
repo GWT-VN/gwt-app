@@ -72,7 +72,7 @@ describe('hồ sơ khách đọc theo CSKH_NGUON', () => {
     duLieu = {
       'md:public.customers': [khach],
       'md:customer_care.v_tickets': [ticket],
-      'md:public.v_installed_base': may,
+      'md:customer_care.v_machines': may,
       'md:public.product_master': [{ internal_code: 'M1', image_url: 'https://anh.test/m1.png' }],
       'md:customer_care.issue_reports': [{
         id: 'r1', ticket_code: 'TK-1', report_no: 1, serial: 'S1', source_serial: null, internal_code: 'M1', issue_code: 'E3',
@@ -87,7 +87,7 @@ describe('hồ sơ khách đọc theo CSKH_NGUON', () => {
     expect(loc['md:public.product_master.internal_code']).toEqual(['M1', 'M2'])
     expect(p.dongLoi).toEqual([expect.objectContaining({ ticket_code: 'TK-1', serial: 'S1', loi_code: 'E3', loi_ten: 'Lỗi E3', state: 'Open', product_name: 'Máy 1' })])
     expect(goi).toEqual(expect.arrayContaining([
-      'md:public.customers', 'md:public.customer_contacts', 'md:customer_care.v_tickets', 'md:public.v_installed_base', 'md:customer_care.issue_reports',
+      'md:public.customers', 'md:public.customer_contacts', 'md:customer_care.v_tickets', 'md:customer_care.v_machines', 'md:customer_care.issue_reports',
     ]))
     // (st:public.cs_customers vẫn có: địa chỉ phụ — diaChiCuaKhach / maKhCuaKhachCS — chưa chuyển, ngoài phạm vi.)
     for (const st of ['st:public.customer_contacts', 'st:public.v_tickets', 'st:public.v_installed_base', 'st:public.ticket_may'])

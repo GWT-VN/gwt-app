@@ -52,6 +52,29 @@ const MD = {
       trang_thai: 'status', duyet_boi: 'approved_by', duyet_luc: 'approved_at', thu_tu: 'sort_order',
     },
   },
+  // Máy + serial (đợt 3). `v_installed_base` ở MD có thêm `cho_serial` — chỗ chỉ ĐỌC máy đều qua view này; ghi máy đi lib/cskh/may.ts.
+  v_installed_base: { bang: 'v_machines', cot: {} },
+  v_serial_kho: { bang: 'v_serial_stock', cot: {} },
+  v_may_kho: { bang: 'v_serial_models', cot: {} },
+  serial_trang_thai: {
+    bang: 'machine_statuses',
+    cot: { nhan: 'label', mau: 'color', thu_tu: 'sort_order', he_thong: 'is_system', cho_dat_tay: 'can_set_manually', hoat_dong: 'is_active' },
+  },
+  serial_registry: {
+    bang: 'machine_serials',
+    cot: { ten_noi_bo: 'name', ma_quoc_te: 'global_code', stt: 'row_no', code_file_goc: 'source_code', trang_thai: 'status' },
+  },
+  serial_pending: {
+    bang: 'serial_requests',
+    cot: {
+      ma_quoc_te: 'global_code', ten_noi_bo: 'name', ghi_chu: 'note', nguoi_tao: 'requested_by', trang_thai: 'status',
+      ly_do_tu_choi: 'reject_reason', duyet_boi: 'reviewed_by', duyet_luc: 'reviewed_at',
+    },
+  },
+  serial_su_dung: {
+    bang: 'machine_events',
+    cot: { su_kien: 'event', tu_trang_thai: 'from_status', den_trang_thai: 'to_status', ghi_chu: 'note', boi: 'actor', luc: 'occurred_at' },
+  },
   v_doanh_so_cskh: {
     bang: 'v_service_revenue',
     cot: {
@@ -83,6 +106,6 @@ export const tenCotCskh = (b: BangCskh, cot: string): string => (cskhNguon() ===
 export const dongCskh = (b: BangCskh, dong: Record<string, unknown>): Record<string, unknown> =>
   cskhNguon() === 'md' ? Object.fromEntries(Object.entries(dong).map(([k, v]) => [tenMd(b, k), v])) : dong
 
-/** Trạng thái hàng chờ duyệt (`yeu_cau_thay_doi.trang_thai`) theo nguồn. */
+/** Trạng thái hàng chờ duyệt (`yeu_cau_thay_doi.trang_thai`, `serial_pending.trang_thai`) theo nguồn. */
 export const ttYeuCau = (t: 'cho_duyet' | 'da_duyet' | 'tu_choi') =>
   cskhNguon() === 'md' ? { cho_duyet: 'pending', da_duyet: 'approved', tu_choi: 'rejected' }[t] : t
