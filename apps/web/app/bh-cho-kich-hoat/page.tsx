@@ -3,6 +3,7 @@ import { bhChoKichHoat, listTabView } from '@/app/actions'
 import { BHChoKichHoatList, BangBHChoSerial } from '@/components/BHChoKichHoatList'
 import { dsMayChoSerial } from '@/app/may/chua-serial-actions'
 import { docAnToan } from '@/lib/loi/anToan'
+import { MOI_TRANG } from '@/lib/danhSach'
 import { maMayNgan } from '@/lib/may/ten-ngan'
 import { boDau } from '@/bang/timkiem'
 import { KhungChon, sapXepHopLe, soSanh } from '@/bang'
@@ -40,6 +41,12 @@ export default async function BHChoKichHoatPage({
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
   ])
   const chung = { tabRieng, quyenTabChung: quyen.viewChung }
+  // Cắt trang sau lọc + sắp: vẽ hết ~390 dòng là trang 5 MB, vượt giới hạn CPU của Cloudflare (Error 1102).
+  const cat = <T,>(ds: T[]) => {
+    const soTrang = Math.max(1, Math.ceil(ds.length / MOI_TRANG))
+    const trang = Math.min(soTrang, Math.max(1, Math.trunc(Number(sp.trang)) || 1))
+    return { items: ds.slice((trang - 1) * MOI_TRANG, trang * MOI_TRANG), tong: ds.length, trang, soTrang }
+  }
   const thamSo = Object.fromEntries(KHOA_LOC_BH.map((k) => [k, sp[k]]))
 
   let bang
@@ -57,7 +64,7 @@ export default async function BHChoKichHoatPage({
       { id: 'ngay', kieu: 'ngay', lay: (m) => m.install_date },
     ])].sort(soSanh(SAP[sapXep.cot], sapXep.tang))
     bang = (
-      <BangBHChoSerial key="serial" items={rows} sapXep={sapXep} tuyChonLoc={{ may: tuyChon(timThay.map((m) => m.internal_code)) }} {...chung} />
+      <BangBHChoSerial key="serial" {...cat(rows)} sapXep={sapXep} tuyChonLoc={{ may: tuyChon(timThay.map((m) => m.internal_code)) }} {...chung} />
     )
   } else {
     const ngay = (r: (typeof tatCa)[number]) => (r.serial ? r.ngay_lap : r.ngay_dat_hang)
@@ -71,7 +78,7 @@ export default async function BHChoKichHoatPage({
     bang = (
       <BHChoKichHoatList
         key="cho"
-        items={rows}
+        {...cat(rows)}
         // Cắt ở DB (GIOI_HAN) tính trên số đã tải, không phải số còn sau lọc.
         catBot={tatCa.length >= GIOI_HAN ? GIOI_HAN : undefined}
         sapXep={sapXep}

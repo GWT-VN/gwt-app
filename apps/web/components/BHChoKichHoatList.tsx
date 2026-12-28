@@ -122,6 +122,9 @@ const tabBH = (c: Pick<ChungBH, 'tabRieng' | 'quyenTabChung'>) => ({
 })
 const TIM = { placeholder: 'Tên/SĐT khách, serial, mã máy, mã đơn…', nhan: 'Tìm bảo hành chờ kích hoạt' }
 
+/** `items` là một trang; `tong` là số dòng của mọi trang. */
+type CatTrang = { tong?: number; trang?: number; soTrang?: number }
+
 /**
  * Hàng chờ kích hoạt bảo hành — khuôn bảng Ticket F (docs/rework/2026-11-27-dong-bo-bang-khuon-f.md).
  *
@@ -134,8 +137,8 @@ const TIM = { placeholder: 'Tên/SĐT khách, serial, mã máy, mã đơn…', n
  * Lỗi kích hoạt báo bằng thông báo (không dòng phụ `sauDong`) → bảng có đủ dạng xem như Ticket.
  */
 export function BHChoKichHoatList({
-  items, catBot, sapXep, tuyChonLoc, ...chung
-}: ChungBH & { items: BHChoKichHoat[]; /** Có = DB đã cắt ở N dòng (gõ cụ thể hơn). */ catBot?: number }) {
+  items, tong = items.length, trang, soTrang, catBot, sapXep, tuyChonLoc, ...chung
+}: ChungBH & CatTrang & { items: BHChoKichHoat[]; /** Có = DB đã cắt ở N dòng (gõ cụ thể hơn). */ catBot?: number }) {
   const [serial, setSerial] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const router = useRouter()
@@ -177,7 +180,9 @@ export function BHChoKichHoatList({
       tenMo="Mở hồ sơ khách"
       maDong={(r) => r.serial ?? r.ma_don}
       tenMa="serial / mã đơn"
-      tong={items.length}
+      tong={tong}
+      trang={trang}
+      soTrang={soTrang}
       sapXep={sapXep}
       truong={TRUONG_BH}
       tuyChonLoc={tuyChonLoc}
@@ -189,7 +194,7 @@ export function BHChoKichHoatList({
 }
 
 /** Tab "Đã kích hoạt — chờ bổ sung serial": máy kích hoạt BH bằng mã tạm (TAM…), mở máy để bổ sung serial thật. */
-export function BangBHChoSerial({ items, sapXep, tuyChonLoc, ...chung }: ChungBH & { items: MayChoSerial[] }) {
+export function BangBHChoSerial({ items, tong = items.length, trang, soTrang, sapXep, tuyChonLoc, ...chung }: ChungBH & CatTrang & { items: MayChoSerial[] }) {
   return (
     <BangDanhSachF
       tieuDe="Chờ kích hoạt BH"
@@ -210,13 +215,15 @@ export function BangBHChoSerial({ items, sapXep, tuyChonLoc, ...chung }: ChungBH
       hrefDong={(m) => `/may/${encodeURIComponent(m.serial)}`}
       maDong={(m) => m.serial}
       tenMa="mã tạm"
-      tong={items.length}
+      tong={tong}
+      trang={trang}
+      soTrang={soTrang}
       sapXep={sapXep}
       truong={TRUONG_BH_SERIAL}
       locCot={{ internal_code: 'may', install_date: 'ngay' }}
       tuyChonLoc={tuyChonLoc}
       tab={tabBH(chung)}
-      ghiChuLoc={items.length ? 'Mở máy, bấm "Bổ sung serial".' : undefined}
+      ghiChuLoc={tong ? 'Mở máy, bấm "Bổ sung serial".' : undefined}
       rong={{ tieuDe: 'Không có máy nào chờ bổ sung serial' }}
     />
   )
