@@ -55,7 +55,7 @@ test('giờ lẻ (chế độ "moi"): chỉ đăng đơn MỚI — không lặp 
   const cu = { ...don, order_sn: 'CU1', pay_time: s(now - 30 * 3600e3), create_time: s(now - 30 * 3600e3), ship_by_date: s(now + 3600e3) }
   const da = []
   // CU1 đã được nhắc ⚠️ rủi ro lấy trễ ở lượt trước (2026-12-15) → giờ lẻ không nhắc lại.
-  const daNhac = (b) => { const t = trangThaiMoi(b); t.daBao.layTre['CU1:READY_TO_SHIP'] = b; return t }
+  const daNhac = (b) => { const t = trangThaiMoi(b); t.daBao.layTre['CU1:READY_TO_SHIP:1'] = b; return t }
   await chayBanTin({ khach: { donGanDay: async () => [cu] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: daNhac(now - 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
   assert.equal(da.length, 0)
   await chayBanTin({ khach: { donGanDay: async () => [cu, don] }, dangTin: async (t) => da.push(xemTin(t)), trangThai: daNhac(now - 2 * 3600e3), nowMs: now, cheDo: 'moi', canhBao: '🔑 key sắp hết hạn' })
@@ -130,4 +130,48 @@ test('[2026-12-15] bản tin hỏi hành trình chỉ đơn đã chuẩn bị / 
   const r = await chayBanTin({ khach, dangTin: async (t) => da.push(xemTin(t)), trangThai: trangThaiMoi(0), nowMs: now, cheDo: 'moi' })
   assert.equal(r.ok, true); assert.deepEqual(hoi.sort(), ['CB', 'LOI'])
   assert.match(da.join('\n'), /📭[^]*CB.*lấy không thành công/)
+})
+
+test('[2026-12-28] tin đơn mới tag người theo dõi đúng MỘT lần, chỉ họ được ping; tin #e-com không tag', async () => {
+  const { _tien, ...goc } = don
+  const cu = { ...goc, order_sn: 'CU1', pay_time: s(now - 5 * 86400e3), create_time: s(now - 5 * 86400e3), ship_by_date: s(now + 3600e3) }
+  const chay = async (dons) => {
+    const moi = [], ecom = []
+    await chayBanTin({ khach: { donGanDay: async () => dons }, docPlan: () => null, dangTin: async (t) => ecom.push(t), dangTinMoi: async (t) => moi.push(t),
+      tagMoi: ['111', '222'], trangThai: trangThaiMoi(now - 11 * 3600e3), nowMs: now })
+    return { moi, ecom }
+  }
+  // 21 đơn = 2 tin (20 ô/thẻ) → chỉ tin đầu tag.
+  const { moi, ecom } = await chay([...Array.from({ length: 21 }, (_, i) => ({ ...goc, order_sn: `A${i}` })), cu])
+  assert.equal(moi.length, 2)
+  assert.match(moi[0].content, /\n<@111> <@222>$/); assert.equal(moi[0].embeds.length, 1)
+  assert.deepEqual(moi[0].allowed_mentions, { parse: [], users: ['111', '222'] })
+  assert.doesNotMatch(JSON.stringify(moi[1]), /<@|allowed_mentions/)
+  assert.ok(ecom.length); assert.doesNotMatch(JSON.stringify(ecom), /<@|allowed_mentions/)
+  assert.deepEqual((await chay([cu])).moi, []) // không có đơn mới → không đăng, không tag suông
+})
+
+test('[2026-12-28] có đơn rủi ro quá hạn → tin #e-com tag người xử lý; không có thì không tag', async () => {
+  const { _tien, ...goc } = don
+  const chay = async (dons, cheDo) => {
+    const ecom = []
+    await chayBanTin({ khach: { donGanDay: async () => dons }, docPlan: () => null, dangTin: async (t) => ecom.push(t), dangTinMoi: async () => {},
+      tagRuiRo: ['111', '222'], trangThai: trangThaiMoi(now - 3600e3), nowMs: now, cheDo })
+    return ecom
+  }
+  const gap = { ...goc, order_sn: 'G1', pay_time: s(now - 30 * 3600e3), ship_by_date: s(now + 3 * 3600e3) }
+  for (const cd of ['moi', 'day']) {
+    const [t, ...conLai] = await chay([gap], cd)
+    assert.match(t.content, /G1[^]*\n<@111> <@222>$/, cd); assert.deepEqual(t.allowed_mentions, { parse: [], users: ['111', '222'] }); assert.equal(conLai.length, 0)
+  }
+  const huy = { ...goc, order_sn: 'H1', order_status: 'CANCELLED', update_time: s(now - 600e3) }
+  assert.doesNotMatch(JSON.stringify(await chay([huy], 'moi')), /<@/)
+  // Tin dài vẫn ≤ 2000 ký tự sau khi gắn tag (Discord từ chối tin dài hơn).
+  for (const t of await chay(Array.from({ length: 60 }, (_, i) => ({ ...gap, order_sn: `DAI${i}` })), 'moi')) assert.ok((t.content ?? t).length <= 2000)
+})
+
+test('[2026-12-28] baoLoi=false (lượt giữa giờ): Shopee lỗi thì không đăng lặp, vẫn trả lỗi', async () => {
+  const da = []
+  const r = await chayBanTin({ khach: { donGanDay: async () => { throw new Error('busy') } }, dangTin: async (t) => da.push(t), trangThai: trangThaiMoi(0), nowMs: now, baoLoi: false })
+  assert.equal(r.ok, false); assert.equal(da.length, 0)
 })

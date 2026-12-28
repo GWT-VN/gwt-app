@@ -83,9 +83,9 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
 - **Cấp quyền / cấp lại** (lần đầu, đổi Partner Key, hoặc bản tin báo lỗi token): Terminal **trên màn hình** Mac mini,
   `cd ~/Bots/bap/apps/bap && node shopee/cap-quyen.mjs`. Script hỏi Partner ID, Key (không hiện), ngày hết hạn key,
   redirect; in link; đăng nhập shop GWT, Đồng ý; dán lại URL trang chuyển về.
-- **Bản tin:** launchd `com.gwt.bap.shopee` chạy MỖI GIỜ; script tự lọc theo lịch `shopee/.lich-ban-tin.json` (mặc định 7h, 18h;
-  anh Dũng / chị Tuyết Trang / Thanh Hiền đổi qua Bắp, Dũng chốt 2026-10-10). 7h/18h đăng bản đầy đủ, giờ lẻ trong lịch chỉ
-  đăng khi có đơn mới → `shopee/ban-tin.mjs` đăng vào #e-com bằng token Discord
+- **Bản tin:** launchd `com.gwt.bap.shopee` chạy MỖI 15 PHÚT (từ 28/12/2026, trước là mỗi giờ); script tự lọc theo lịch `shopee/.lich-ban-tin.json` (mặc định 7h, 18h;
+  anh Dũng / chị Tuyết Trang / Thanh Hiền đổi qua Bắp, Dũng chốt 2026-10-10). 7h/18h đăng bản đầy đủ (một lần), các lượt khác chỉ
+  đăng khi có đơn mới hoặc đơn sắp quá hạn → `shopee/ban-tin.mjs` đăng vào #e-com bằng token Discord
   của Bắp. Không có đơn cần báo thì KHÔNG đăng. Lỗi thì đăng 1 dòng `⚠️ Bản tin Shopee … chưa chạy được`. Chạy thử
   không đăng: `node shopee/ban-tin.mjs --dry`. Log: `logs/com.gwt.bap.shopee.log`. Nhớ đã báo: `shopee/.trang-thai.json`
   (xoá thì bản sau báo thừa đơn 12 giờ qua, không thiếu).
@@ -115,8 +115,10 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   - Lỗi escrow/plan KHÔNG chặn bản tin (ghi log, dòng tiền thành "chờ Shopee" / "chưa có plan").
 - **Theo dõi vận chuyển trong bản tin (2026-12-15, sổ yêu cầu #1)** — `ban-tin-logic.mjs`, nhớ đã báo trong `.trang-thai.json`:
   - ⚠️ **rủi ro lấy trễ**: `READY_TO_SHIP`/`PROCESSED`, `pickup_done_time` = 0, còn ≤ 24 giờ tới `ship_by_date` (Dũng chốt mốc
-    24h). Báo 1 lần mỗi (đơn, trạng thái) → chưa chuẩn bị nhắc 1 lần, chuẩn bị xong mà ĐVVC vẫn chưa lấy nhắc lần nữa. Bản đầy
-    đủ không lặp đơn đã ở ⏰.
+    24h). Từ 28/12/2026 nhắc lại ở mỗi mốc còn 24/12/6/1 giờ và lúc quá hạn (`MOC_NHAC`; 1 lần mỗi đơn × trạng thái × mốc) và
+    TAG chị Hiền, Tùng Hiệp, Trà My (`NGUOI_THEO_DOI` trong `ban-tin.mjs`; tin 🆕 ở #bot-sales cũng tag 3 người này). Đơn hỏa tốc
+    (SPX Instant, hạn ~3 giờ) báo ngay lượt đầu, kể cả đêm; đơn thường 22h–7h không nhắc, dồn sang bản 7h. Bản đầy đủ không
+    lặp đơn đã ở ⏰.
   - ❌ **huỷ / khách xin huỷ** (`CANCELLED`/`IN_CANCEL`, `update_time` trong 24h qua): ai huỷ + lý do; lý do "Failed Delivery"
     ghi "giao thất bại, hàng hoàn về shop". ↩️ **trả hàng** (`TO_RETURN`): lý do lấy từ `returns/get_return_list` (lỗi thì bỏ lý do).
   - 📭 **lấy hàng không thành công** và ↩️ **giao thất bại / sẽ hoàn**: bản tin hỏi `get_tracking_info` cho đơn `PROCESSED`/
@@ -214,7 +216,7 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   Xoá file đó = về danh sách mặc định.
 - **Cài đặt qua Discord** (`shopee/cai-dat.mjs`): lịch bản tin (`.lich-ban-tin.json`), cách giao mặc định (`.cach-giao.json`),
   danh sách người sửa (`.nguoi-sua.json`) — đều đi 2 bước xác nhận. Tính năng mới có cài đặt: khai bằng `thaoTacCaiDat`.
-- **Tự đề xuất chuẩn bị đơn** (`shopee/tu-chuan-bi.mjs`): bật khi đặt cách giao mặc định. Bản tin (launchd mỗi giờ) đăng một
+- **Tự đề xuất chuẩn bị đơn** (`shopee/tu-chuan-bi.mjs`): bật khi đặt cách giao mặc định. Bản tin (launchd mỗi 15 phút) đăng một
   "Bắp đề xuất" cho mỗi đơn MỚI chờ lấy hàng, chờ 12 giờ; ai trong danh sách Reply "xác nhận" thì Bắp chuẩn bị. Log
   `logs/com.gwt.bap.shopee.log` ghi đơn nào không đề xuất được và vì sao.
 - **Hàng loạt** (`sua.mjs`, 2026-10-10): `gia_loat` / `ton_loat` / `chuan_bi_loat` / `in_phieu_loat` — 1 bản xem trước, 1 lần

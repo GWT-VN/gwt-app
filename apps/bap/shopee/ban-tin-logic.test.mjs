@@ -287,7 +287,7 @@ test('⚠️ rủi ro lấy trễ: chưa ĐVVC lấy + ≤ 24h tới hạn (cả
   assert.match(t, /DACB.*đã chuẩn bị, ĐVVC chưa lấy.*gọi ĐVVC hoặc mang ra bưu cục/)
 })
 
-test('⚠️ báo 1 lần mỗi trạng thái: chưa chuẩn bị → đã chuẩn bị mà vẫn chưa lấy thì báo lần nữa', () => {
+test('⚠️ báo 1 lần mỗi trạng thái: chưa chuẩn bị → đã chuẩn bị mà vẫn chưa lấy thì báo lần nữa (cùng mốc giờ)', () => {
   const now = vn(2026, 12, 15, 9)
   const a = don('A', 'READY_TO_SHIP', { ship_by_date: s(vn(2026, 12, 15, 23)) })
   let tt = rong()
@@ -413,4 +413,39 @@ test('↩️ từ hành trình: "sẽ được hoàn trả" → báo sẽ hoàn 
   assert.match(t, /HUT.*Giao không thành công lúc 13:20 15\/12 — ĐVVC sẽ giao lại/)
   tt = capNhatDaBao(tt, m, now)
   assert.equal(chonMuc([hoan, hut], { nowMs: now + 3600e3, trangThai: tt }).hoan.length, 0)
+})
+
+// ── Nhắc theo mốc + hỏa tốc (Dũng 28/12/2026: không đợi tới cuối ngày) ──
+const VN28 = (h, m = 0, ngay = 28) => Date.UTC(2026, 11, ngay, h, m) - 7 * 3600e3
+const cho = (o) => ({ order_status: 'READY_TO_SHIP', create_time: VN28(8, 0, 27) / 1000, pay_time: VN28(8, 0, 27) / 1000, item_list: [{ item_name: 'GE CTD50' }], ...o })
+/** Chạy mỗi 15 phút từ → tới; trả về giờ các lần ⚠️ được báo. */
+function gioBao(d, tu, toi) {
+  let tt = trangThaiMoi(0); const ra = []
+  for (let t = tu; t <= toi; t += 15 * 60e3) {
+    const m = chonMuc([d], { nowMs: t, trangThai: tt })
+    if (m.layTre.length) ra.push(new Date(t + 7 * 3600e3).toISOString().slice(8, 16).replace('T', ' '))
+    tt = capNhatDaBao(tt, m, t)
+  }
+  return ra
+}
+
+test('[2026-12-28] đơn thường hạn 23:59: nhắc 7h, 12h, 18h; đêm không nhắc, quá hạn thì nhắc 7h sáng hôm sau', () => {
+  assert.deepEqual(gioBao(cho({ order_sn: 'T1', shipping_carrier: 'GHN - Hàng Cồng Kềnh', ship_by_date: VN28(23, 59) / 1000 }), VN28(20, 0, 27), VN28(12, 0, 29)),
+    ['28 07:00', '28 12:00', '28 18:00', '29 07:00'])
+})
+
+test('[2026-12-28] đơn hỏa tốc hạn 3 giờ: báo ngay, nhắc khi còn 1 giờ và khi quá hạn, kể cả ban đêm', () => {
+  const d = cho({ order_sn: 'H1', shipping_carrier: 'SPX Instant', ship_by_date: VN28(11) / 1000 })
+  assert.deepEqual(gioBao(d, VN28(8), VN28(18)), ['28 08:00', '28 10:00', '28 11:00'])
+  assert.deepEqual(gioBao({ ...d, ship_by_date: VN28(1, 0, 29) / 1000 }, VN28(22), VN28(3, 0, 29)), ['28 22:00', '29 00:00', '29 01:00'])
+  const t = dinhDang({ layTre: [d] }, { nowMs: VN28(10, 15) }).join('\n')
+  assert.match(t, /⚡ hỏa tốc/); assert.match(t, /còn 45 phút/)
+})
+
+test('[2026-12-28] chạy mỗi 15 phút: bản đầy đủ 7h/18h chỉ một lần, các lượt sau trong giờ đó là "moi"', () => {
+  const ngay = [...Array(24).keys()]
+  assert.equal(cheDo(ngay, VN28(7), trangThaiMoi(VN28(6, 45))), 'day')
+  assert.equal(cheDo(ngay, VN28(7, 15), trangThaiMoi(VN28(7))), 'moi')
+  assert.equal(cheDo(ngay, VN28(7, 15), trangThaiMoi(VN28(6, 45))), 'day') // 7:00 lỗi → 7:15 đăng bù
+  assert.equal(cheDo(ngay, VN28(7), trangThaiMoi(VN28(7, 0, 27))), 'day')
 })

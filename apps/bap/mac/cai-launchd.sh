@@ -3,7 +3,7 @@
 #   com.gwt.bap.watchdog  — lúc đăng nhập + mỗi 10 phút: giữ tmux "bap" sống (mac/watchdog.sh)
 #   (com.gwt.bap.erp — bản sao file ERP — đã bỏ 2026-10-06: tri thức đọc thẳng Masterdata; script gỡ lịch cũ nếu còn)
 #   com.gwt.bap.khuyenmai — mỗi 2 giờ: xuất bảng khuyến mại ra du-lieu/khuyen-mai.md
-#   com.gwt.bap.shopee    — mỗi giờ: bản tin đơn Shopee vào #e-com (shopee/ban-tin.mjs tự lọc theo lịch, mặc định 7h/18h)
+#   com.gwt.bap.shopee    — mỗi 15 phút (phút 0, 15, 30, 45): bản tin đơn Shopee vào #e-com (shopee/ban-tin.mjs tự lọc theo lịch, mặc định 7h/18h)
 #   com.gwt.wiki.dongbo   — mỗi giờ: đồng bộ wiki → kho tri thức chatbot Masterdata (mac/dong-bo-wiki.sh)
 #   com.gwt.bap.ton       — 8:00 mỗi ngày: cảnh báo tồn kho Shopee (shopee/dinh-ky.mjs ton; thử ở #bắp-team)
 #   com.gwt.bap.tuan      — 8:00 thứ Hai: báo cáo tuần Shopee (shopee/dinh-ky.mjs tuan; thử ở #bắp-team)
@@ -34,6 +34,10 @@ lich() { # "600" → StartInterval 600 giây; "lich:7,18" → 7:00 và 18:00 m�
   elif [[ $1 == thu:* ]]; then
     local p=(${(s.:.)1})
     print -r -- "  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>${p[2]}</integer><key>Hour</key><integer>${p[3]}</integer><key>Minute</key><integer>0</integer></dict>"
+  elif [[ $1 == phut:* ]]; then # "phut:0,15,30,45" → các phút đó của mọi giờ
+    local m o="  <key>StartCalendarInterval</key><array>"
+    for m in ${(s:,:)${1#phut:}}; do o+="<dict><key>Minute</key><integer>$m</integer></dict>"; done
+    print -r -- "$o</array>"
   elif [[ $1 == lich:* ]]; then
     local g o="  <key>StartCalendarInterval</key><array>"
     for g in ${(s:,:)${1#lich:}}; do o+="<dict><key>Hour</key><integer>$g</integer><key>Minute</key><integer>0</integer></dict>"; done
@@ -68,7 +72,7 @@ done
 if [[ $1 == go ]]; then echo "Đã gỡ các lịch của Bắp."; exit 0; fi
 viet com.gwt.bap.watchdog  600  true  /bin/zsh "$DIR/mac/watchdog.sh"
 viet com.gwt.bap.khuyenmai 7200 true  /bin/zsh "$DIR/mac/chay-dinh-ky.sh" khuyenmai
-viet com.gwt.bap.shopee    lich:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" shopee
+viet com.gwt.bap.shopee    phut:0,15,30,45 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" shopee
 viet com.gwt.wiki.dongbo   3600 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" wiki
 viet com.gwt.bap.ton       lich:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" ton
 viet com.gwt.bap.tuan      thu:1:8 false /bin/zsh "$DIR/mac/chay-dinh-ky.sh" tuan

@@ -10,11 +10,19 @@ const GIU_DA_BAO = 60 * NGAY // quên mã đã báo sau 60 ngày (cửa sổ ké
 // Chống trùng nhờ daBao.moi.
 const XET_LAI = 24 * 3600e3
 // ⚠️ Rủi ro lấy trễ (Dũng chốt 2026-12-15): ĐVVC chưa lấy mà còn ≤ 24h tới hạn giao — cả đơn chưa chuẩn bị (vd đặt khuya)
-// lẫn đơn đã chuẩn bị mà ĐVVC chưa tới. Báo 1 lần mỗi (đơn, trạng thái).
-const RUI_RO_LAY = 24 * 3600e3
+// lẫn đơn đã chuẩn bị mà ĐVVC chưa tới. Từ 28/12/2026 (Dũng: không đợi cuối ngày) nhắc lại ở MỖI mốc còn 24/12/6/1 giờ và lúc quá hạn:
+// 1 lần mỗi (đơn, trạng thái, mốc). Đơn hỏa tốc hạn ~3 giờ → vào mốc 6 giờ nên báo ngay lượt đầu.
+const MOC_NHAC = [0, 1, 6, 12, 24] // giờ còn lại
+const mocNhac = (d, nowMs) => MOC_NHAC.find((h) => msS(d.ship_by_date) - nowMs <= h * 3600e3)
+// ĐVVC hỏa tốc đo 28/12: "SPX Instant". Tên lạ vẫn được báo ngay nhờ mốc giờ, chỉ thiếu nhãn ⚡ và không báo đêm.
+const HOA_TOC = /instant|h(?:ỏa|oả) tốc|siêu tốc/i
+const laHoaToc = (d) => HOA_TOC.test(d.shipping_carrier || '')
+// 22h–7h không nhắc đơn thường (hạn hầu hết 23:59, có nhắc cũng không ai gọi được ĐVVC) → dồn sang bản 7h. Hỏa tốc vẫn báo.
+const laDem = (ms) => { const h = vnDate(ms).getUTCHours(); return h >= 22 || h < 7 }
 const CHUA_LAY = new Set(['READY_TO_SHIP', 'PROCESSED'])
 const HUY = new Set(['IN_CANCEL', 'CANCELLED'])
 const keyTT = (d) => `${d.order_sn}:${d.order_status}`
+const keyNhac = (d, nowMs) => `${keyTT(d)}:${mocNhac(d, nowMs)}`
 // Mốc hành trình ĐVVC (d._hanhTrinh do bản tin gắn cho đơn đã chuẩn bị / đang giao). Khớp chữ mô tả — đo 15/12 trên 65 đơn.
 export const THEO_DOI_HT = new Set(['PROCESSED', 'SHIPPED', 'RETRY_SHIP'])
 const LAY_HUT = /lấy hàng không thành công/i
@@ -45,10 +53,12 @@ export function gioBanTinKeTiep(nowMs) {
 
 export const tenBanTin = (nowMs) => `${vnDate(nowMs).getUTCHours()}h`
 /** Lịch bản tin (Dũng 2026-10-10; launchd gọi mỗi giờ): giờ VN ngoài lịch → null (không chạy); 7h/18h → 'day' (bản đầy đủ);
- *  giờ lẻ trong lịch → 'moi' (chỉ đăng đơn mới — ⏰ lặp mỗi lần nên chỉ ở bản đầy đủ). */
-export function cheDo(lich, nowMs) {
+ *  giờ lẻ trong lịch → 'moi' (chỉ đăng cái mới — ⏰ lặp mỗi lần nên chỉ ở bản đầy đủ).
+ *  Chạy mỗi 15 phút (28/12/2026): bản đầy đủ đã đăng trong giờ này (tt.banTruoc) → các lượt sau của giờ đó là 'moi'. */
+export function cheDo(lich, nowMs, tt = null) {
   const h = vnDate(nowMs).getUTCHours()
-  return !lich.includes(h) ? null : GIO_BAN_TIN.includes(h) ? 'day' : 'moi'
+  const daDang = Math.floor((tt?.banTruoc || 0) / 3600e3) === Math.floor(nowMs / 3600e3)
+  return !lich.includes(h) ? null : GIO_BAN_TIN.includes(h) && !daDang ? 'day' : 'moi'
 }
 export const trangThaiMoi = (banTruoc = 0) => ({ banTruoc, daBao: { moi: {}, giaoLai: {}, ket: {}, layTre: {}, layHut: {}, huy: {}, hoan: {} } })
 // File trạng thái cũ thiếu khoá mới → bù rỗng.
@@ -101,7 +111,7 @@ export function chonMuc(dons, { nowMs, trangThai }) {
   // Cần dòng số tiền: 🆕 + đơn MỚI mà gấp (vào ⏰ thay vì 🆕) — không thì đơn gấp không bao giờ có số tiền.
   const canTien = [...moi, ...quaHan.filter((d) => (msS(d.pay_time) || msS(d.create_time)) > banTruoc && !daBao.moi[d.order_sn])]
   const layTre = dons.filter((d) => CHUA_LAY.has(d.order_status) && !msS(d.pickup_done_time) && msS(d.ship_by_date)
-    && msS(d.ship_by_date) - nowMs <= RUI_RO_LAY && !daBao.layTre[keyTT(d)]).sort((a, b) => a.ship_by_date - b.ship_by_date)
+    && mocNhac(d, nowMs) !== undefined && (laHoaToc(d) || !laDem(nowMs)) && !daBao.layTre[keyNhac(d, nowMs)]).sort((a, b) => a.ship_by_date - b.ship_by_date)
   const huy = dons.filter((d) => HUY.has(d.order_status) && msS(d.update_time) > banTruoc && !daBao.huy[keyTT(d)])
   // Mốc mới nhất khớp re, trong cửa sổ xét lại (mất trạng thái / lần đầu chạy không báo lại chuyện cũ).
   const moc = (d, re) => (d._hanhTrinh || []).filter((e) => re.test(e.description) && msS(e.update_time) > banTruoc)
@@ -129,7 +139,7 @@ export function capNhatDaBao(tt, muc, nowMs) {
     moi: them(cu.moi, muc.canTien || muc.moi), // canTien ⊇ moi: ghi cả đơn mới mà gấp (ở ⏰), không thì giao xong lại hiện 🆕
     giaoLai: them(cu.giaoLai, [...muc.giaoLai, ...muc.quaHan.filter((d) => d.order_status === 'RETRY_SHIP')]),
     ket: them(cu.ket, muc.ket),
-    layTre: them(cu.layTre, muc.layTre || [], keyTT),
+    layTre: them(cu.layTre, muc.layTre || [], (d) => keyNhac(d, nowMs)),
     huy: them(cu.huy, muc.huy || [], keyTT),
     layHut: them(cu.layHut, muc.layHut || [], keyMoc),
     hoan: them(cu.hoan, muc.hoan || [], keyMoc),
@@ -160,12 +170,15 @@ function mocDon(d, nowMs, kieu) {
 const vanDon = (d) => (d.package_list || []).map((p) => p.tracking_number).filter(Boolean)[0] || d._vanDon
 
 const BOI = { buyer: 'khách', seller: 'shop', system: 'hệ thống' }
-const conGio = (ms, nowMs) => (ms < nowMs ? `⚠️ QUÁ HẠN ${gioNgay(ms)}` : `hạn ${gioNgay(ms)} (còn ${Math.max(1, Math.round((ms - nowMs) / 3600e3))} giờ)`)
+const conGio = (ms, nowMs) => {
+  const phut = Math.round((ms - nowMs) / 60e3)
+  return phut <= 0 ? `⚠️ QUÁ HẠN ${gioNgay(ms)}` : `hạn ${gioNgay(ms)} (còn ${phut < 90 ? `${phut} phút` : `${Math.round(phut / 60)} giờ`})`
+}
 // Phần sau tên SP cho các mục theo dõi vận chuyển; null = dùng mốc mặc định.
 function chiTiet(d, nowMs, kieu) {
-  if (kieu === 'layTre') return d.order_status === 'READY_TO_SHIP'
+  if (kieu === 'layTre') return (laHoaToc(d) ? '⚡ hỏa tốc · ' : '') + (d.order_status === 'READY_TO_SHIP'
     ? `chưa chuẩn bị · đặt ${gioNgay(msS(d.create_time))} · ${conGio(msS(d.ship_by_date), nowMs)} → chuẩn bị ngay`
-    : `đã chuẩn bị, ĐVVC chưa lấy${d.shipping_carrier ? ` (${dvvc(d.shipping_carrier)})` : ''} · ${conGio(msS(d.ship_by_date), nowMs)} → gọi ĐVVC hoặc mang ra bưu cục`
+    : `đã chuẩn bị, ĐVVC chưa lấy${d.shipping_carrier ? ` (${dvvc(d.shipping_carrier)})` : ''} · ${conGio(msS(d.ship_by_date), nowMs)} → gọi ĐVVC hoặc mang ra bưu cục`)
   if (kieu === 'huy') {
     const lyDo = d.buyer_cancel_reason || d.cancel_reason
     if (d.order_status === 'IN_CANCEL') return `Khách xin huỷ${lyDo ? ` · ${lyDo}` : ''} → đồng ý/từ chối trên Seller Center`
@@ -283,7 +296,7 @@ export function dinhDang(muc, { nowMs, canhBao = null }) {
   const tin = []
   let cur = `📦 **Shopee GWT — bản tin ${tenBanTin(nowMs)} ${ngayThang(nowMs)}**`
   for (const l of dong) {
-    if (cur.length + 1 + l.length > 2000) { tin.push(cur); cur = l || '​' } else cur += '\n' + l
+    if (cur.length + 1 + l.length > 1900) /* chừa chỗ cho dòng tag */ { tin.push(cur); cur = l || '​' } else cur += '\n' + l
   }
   tin.push(cur)
   if (!theDon.length) return tin
