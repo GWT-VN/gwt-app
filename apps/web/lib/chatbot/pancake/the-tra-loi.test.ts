@@ -11,10 +11,9 @@ describe("thẻ trả lời nhanh bot được gửi (2026-11-30)", () => {
       for (const so of t.tin ?? []) expect(so, t.ten).toBeLessThanOrEqual(NOI_DUNG_THE[t.ten].length);
     }
   });
-  it("tin ngoài danh sách `tin` là của NV (quà cũ CTS20KM tin 1, CTD50KM tin 1, so sánh hãng khác brand tin 2–4)", () => {
-    expect(tinCuaThe("CTS20KM").map((x) => [x.so, x.chiNv])).toEqual([[1, "tin dành cho nhân viên"], [2, "tin dành cho nhân viên"], [3, null]]);
+  it("tin ngoài danh sách `tin` là của NV (quà cũ CTD50KM tin 1, so sánh hãng khác brand tin 2–4)", () => {
     expect(tinCuaThe("CTD50KM", [1])[0].chiNv).toBe("tin dành cho nhân viên");
-    expect(tinCuaThe("CTS20KM").filter((x) => !x.chiNv).map((x) => x.so)).toEqual([3]);
+    expect(tinCuaThe("CTD50KM").filter((x) => !x.chiNv).map((x) => x.so)).toEqual([2]);
     expect(tinCuaThe("whproductinfo").every((x) => !x.chiNv)).toBe(true);
   });
   it("chonTin: thẻ một tin luôn [1]; nhiều tin cần đúng một số hợp lệ", () => {
@@ -26,8 +25,15 @@ describe("thẻ trả lời nhanh bot được gửi (2026-11-30)", () => {
   it("khoiThe: liệt kê tên + lúc dùng + tin bot được chọn (không lộ tin của NV)", () => {
     const k = khoiThe();
     expect(k).toContain("- GN610product: GỬI khi khách hỏi GN610 là máy gì");
-    expect(k).toMatch(/- CTS20KM: [^\n]+\n {2}tin 3: «/);
-    expect(k).not.toMatch(/- CTS20KM: [^\n]+\n {2}tin 1:/);
+    expect(k).toMatch(/- CTD50KM: [^\n]+\n {2}tin 2: «/);
+    expect(k).not.toMatch(/- CTD50KM: [^\n]+\n {2}tin 1:/);
+  });
+  it("CTS20 không còn tặng GN610 (chị Trang 2026-12-29): CTS20KM còn đúng một tin, quà 14.900.000đ gồm bình gas + lõi + gói test", () => {
+    const ds = tinCuaThe("CTS20KM");
+    expect(ds.map((x) => [x.so, x.chiNv, x.anh.length])).toEqual([[1, null, 1]]);
+    expect(soTienTrong(ds[0].chu).map((x) => x.dong)).toEqual([39950000, 33957500, 14900000, 3000000]);
+    for (const mon of ["02 Bình gas", "02 Lõi lọc PCF", "01 Lõi NF", "Gói test nước", "voucher"]) expect(ds[0].chu).toContain(mon);
+    for (const t of THE_TRA_LOI) for (const x of tinCuaThe(t.ten)) if (!x.chiNv) expect(/CTS ?20/i.test(x.chu) && /GN ?610/i.test(x.chu), t.ten).toBe(false);
   });
   it("luật gửi từng thẻ (anh Dũng 2026-12-07): thẻ KM cho giá / quà, thẻ giới thiệu cho tính năng — mỗi thẻ có dòng GỬI", () => {
     for (const t of THE_TRA_LOI) expect(t.khi, t.ten).toMatch(/GỬI/);
