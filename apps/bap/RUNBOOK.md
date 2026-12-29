@@ -476,6 +476,17 @@ Xem trước không đụng gì: thêm `--in`. Gỡ hết: `go`.
 - Test trên máy dev: `cd shopee && npm ci && node --test kho-db.test.mjs kho-sheet.test.mjs kho.test.mjs kho-phan-tich.test.mjs`
   (PGlite — Postgres trong Node; Sheets giả).
 
+## Kiểm kho qua Discord → Google Sheet (từ 2026-12-29, Dũng chốt; đợt đầu: kho Kim Giang 30/12)
+
+- Người kiểm nhắn thẳng vào kênh kho (ảnh + lời, không cần gọi Bắp). `admin/kho/kiem-kho.mjs theo-doi` (launchd `com.gwt.bap.kiemkho`,
+  thường trực, 6 giây/lượt) đọc từng tin bằng Claude API, trả lời ngay dưới tin rồi ghi Sheet. Chỉ lập báo cáo, KHÔNG đụng sổ kho `wh_*`.
+- Cấu hình `kenh/kiem-kho.json`: kênh, giờ bắt đầu, `sheet_id`; `"bat": false` = nghỉ (sửa trong repo rồi kéo về máy).
+- Sheet: `CHI_TIET` bot ghi, người sửa tay được giữ; `TONG_HOP` toàn công thức, danh sách mã chính đọc từ cột B; `VTP_HN` dán báo cáo kho mới vào là
+  cột đối chiếu tự đổi. Đợt mới: chép Sheet cũ, xoá `CHI_TIET` từ hàng 2, thay `sheet_id` + `bat_dau`.
+- Ai nhắn "báo cáo" / "kiểm xong" → Bắp trả tổng kết + link Sheet. Trạng thái `~/Bots/.state/kiem-kho.json`; log `logs/com.gwt.bap.kiemkho.log`.
+- Thử lại trên tin cũ mà không gửi gì lên Discord: `node admin/kho/kiem-kho.mjs thu <từ ISO> <đến ISO> <sheet thử>`.
+- Model `claude-opus-5-6`: đo 29/12 trên tin thật 15/6, `claude-sonnet-5-6` ghi đè nhầm một dòng máy khác nên không dùng. Chi phí khoảng 0,04–0,13 USD/tin (tuỳ số ảnh).
+
 ## Sheet lỗi CTS20 ↔ ticket CSKH (từ 2026-11-09)
 - Code `admin/ticket/sheet-cts20.mjs` (test `admin/ticket/sheet-cts20.test.mjs`, SQL test `shopee/ticket-cts20.test.mjs`), chạy trong vòng
   `admin/kho/nx-chay.mjs theo-doi` ~10 phút; cấu hình `kenh/ticket-sheet-cts20.json` (`bat`, `sheet`, `phut`, `tu`, `loai`, `mau`, `loai_bo_qua`);

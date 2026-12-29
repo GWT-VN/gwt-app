@@ -1,5 +1,5 @@
 #!/bin/zsh
-# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx|khohcm|saoluu
+# launchd gọi: zsh mac/chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|tondb|khonx|khohcm|kiemkho|saoluu
 #   erp       → scripts/cap-nhat-erp.py (mỗi giờ; python hệ thống, không cần thư viện ngoài)
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (mỗi 15 phút; bản đầy đủ 7h + 18h, còn lại chỉ đăng cái mới / đơn sắp quá hạn vào #e-com, đơn mới vào #bot-sales)
@@ -18,6 +18,7 @@
 #   saoluu    → mac/sao-luu.sh (02:30 mỗi ngày; tar bộ nhớ kênh + trạng thái → ~/Bots/.sao-luu-dem, giữ 14 bản)
 #   khonx     → admin/kho/nx-chay.mjs theo-doi (launchd mỗi 5 phút; bên trong lặp mỗi 20 giây: kênh kho → sổ + ✅/⏳/❌ → Sheet, chỉ ghi tab đổi)
 #   khohcm    → admin/kho/hcm-chay.mjs luot (mỗi 15 phút; lượt đọc Eton → sổ HCM → tin thông báo, báo lỗi qua Bắp)
+#   kiemkho   → admin/kho/kiem-kho.mjs theo-doi (thường trực; tin kiểm kho trong kênh → trả lời + Google Sheet; tắt ở kenh/kiem-kho.json)
 DIR="${0:A:h:h}"
 source "$DIR/mac/env.sh"
 cd "$DIR"
@@ -45,5 +46,6 @@ case "$1" in
   saoluu)    exec /bin/zsh mac/sao-luu.sh ;;
   khonx)     exec node admin/kho/nx-chay.mjs theo-doi --trong 3600 ;;   # thường trực (KeepAlive): vòng 1 giờ, lượt 20 giây; thoát thì launchd chạy lại sau 10 giây
   khohcm)    exec node admin/kho/hcm-chay.mjs luot ;;
-  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|khohcm|saoluu" >&2; exit 2 ;;
+  kiemkho)   exec node admin/kho/kiem-kho.mjs theo-doi ;;
+  *)         echo "dùng: chay-dinh-ky.sh erp|khuyenmai|shopee|wiki|ton|tuan|gia|troly|pancake|kenh|nhomcv|tondb|khonx|khohcm|kiemkho|saoluu" >&2; exit 2 ;;
 esac
