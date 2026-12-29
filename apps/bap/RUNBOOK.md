@@ -160,6 +160,13 @@ Spec: `docs/superpowers/specs/2026-10-05-bap-shopee-design.md`. Code: `shopee/` 
   mặt hàng, tiền theo đơn chỉ ở dòng đầu (cộng cột không trùng) + sheet "Tổng hợp tháng". Hook chỉ cho đính kèm `.xlsx` đúng
   thư mục đó, đúng kênh, còn hạn; Bắp bị deny Read/Grep thư mục. File > 1 ngày tự xoá ở lần xuất sau.
 
+### Khuyến mãi theo tháng của bot Pancake (từ 29/12/2026)
+
+- `admin/sales/ctkm-thang.mjs` chạy kèm `com.gwt.bap.ton` (8:00 mỗi ngày): còn 3 ngày hết tháng thì hỏi trong #training-sales-và-cskh; ngày cuối
+  tháng chép `chatbot.promotions` (Masterdata) sang tháng sau. Mã nào tháng sau đã nhập riêng thì giữ nguyên. Lỗi → nhắn riêng Dũng.
+- Có người báo đổi: sửa dòng tháng sau ở Masterdata; máy có thẻ KM (CTS20, CTD50, CTS10) thì sửa cả thẻ của bot Pancake.
+- Xem trước, không gửi, không ghi: `node admin/sales/ctkm-thang.mjs --dry`.
+
 ### Cảnh báo tồn kho + báo cáo tuần tự động (từ 2026-10-06, đang thử ở #bắp-team)
 
 - `shopee/dinh-ky.mjs` (launchd `com.gwt.bap.ton` 8:00 mỗi ngày, `com.gwt.bap.tuan` 8:00 thứ Hai; cài bằng

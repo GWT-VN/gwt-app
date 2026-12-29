@@ -4,7 +4,8 @@
 #   khuyenmai → scripts/xuat-khuyen-mai.py (mỗi 2 giờ; venv .venv có gspread + google-auth)
 #   shopee    → shopee/ban-tin.mjs (mỗi 15 phút; bản đầy đủ 7h + 18h, còn lại chỉ đăng cái mới / đơn sắp quá hạn vào #e-com, đơn mới vào #bot-sales)
 #   wiki      → mac/dong-bo-wiki.sh (mỗi giờ; đồng bộ wiki → kho tri thức chatbot trên Masterdata)
-#   ton       → shopee/dinh-ky.mjs ton (8:00 mỗi ngày; cảnh báo tồn kho Shopee — đang thử ở #bắp-team)
+#   ton       → shopee/dinh-ky.mjs ton (8:00 mỗi ngày; cảnh báo tồn kho Shopee — đang thử ở #bắp-team). Gọi kèm admin/sales/ctkm-thang.mjs:
+#               gần cuối tháng hỏi nhóm CTKM có đổi không, ngày cuối tháng chép khuyến mãi sang tháng sau
 #   tuan      → shopee/dinh-ky.mjs tuan (8:00 thứ Hai; báo cáo tuần trước — đang thử ở #bắp-team)
 #   gia       → shopee/dinh-ky.mjs gia (mỗi ngày một lần; script tự lọc ngày sale rồi đăng giá Shopee 4 máy vào #bắp-team)
 #   troly     → giữ tmux "troly" chạy tro-ly/worker.mjs (mỗi phút; trợ lý nội bộ ERP). Worker PHẢI chạy trong tmux như
@@ -25,7 +26,7 @@ case "$1" in
   khuyenmai) exec "$DIR/.venv/bin/python" scripts/xuat-khuyen-mai.py ;;
   shopee)    exec node shopee/ban-tin.mjs ;;
   wiki)      exec /bin/zsh mac/dong-bo-wiki.sh ;;
-  ton)       exec node shopee/dinh-ky.mjs ton ;;
+  ton)       node admin/sales/ctkm-thang.mjs; exec node shopee/dinh-ky.mjs ton ;;   # CTKM tháng đi kèm: tự lọc ngày, hỏng không chặn tồn kho
   tuan)      exec node shopee/dinh-ky.mjs tuan ;;
   gia)       exec node shopee/dinh-ky.mjs gia ;;
   troly)     tmux has-session -t troly 2>/dev/null || exec tmux new-session -d -s troly -c "$DIR" \
