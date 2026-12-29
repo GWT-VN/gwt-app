@@ -293,6 +293,15 @@ test('Kho HCM: launchd com.gwt.bap.khohcm mỗi 900 giây, có trong cả hai v�
   assert.match(doc('mac/chay-dinh-ky.sh'), /khohcm\)\s+exec node admin\/kho\/hcm-chay\.mjs luot/)
 })
 
+// Kiểm kho qua Discord (Dũng 29/12/2026): com.gwt.bap.kiemkho thường trực; tắt/bật ở kenh/kiem-kho.json.
+test('Kiểm kho: launchd com.gwt.bap.kiemkho thường trực, có trong cả hai vòng for n; chay-dinh-ky có case kiemkho', () => {
+  const cai = doc('mac/cai-launchd.sh')
+  assert.match(cai, /viet com\.gwt\.bap\.kiemkho giu true \/bin\/zsh "\$DIR\/mac\/chay-dinh-ky\.sh" kiemkho/)
+  for (const v of cai.match(/for n in [^;]+;/g)) assert.match(v, /\bcom\.gwt\.bap\.kiemkho\b/)
+  assert.match(cai, /\(com\.gwt\.bap\.\(watchdog\|[^)]*\bkiemkho\b[^)]*\)/)
+  assert.match(doc('mac/chay-dinh-ky.sh'), /kiemkho\)\s+exec node admin\/kho\/kiem-kho\.mjs theo-doi/)
+})
+
 // Giá Shopee ngày sale (sổ yêu cầu tính năng 26/10): launchd com.gwt.bap.gia mỗi ngày một giờ; script tự lọc ngày sale.
 test('Giá ngày sale: giờ chạy đặt MỘT chỗ (GIO_GIA_SALE), launchd com.gwt.bap.gia có trong cả hai vòng for n; chay-dinh-ky có case gia', () => {
   const cai = doc('mac/cai-launchd.sh')
@@ -312,7 +321,7 @@ test('cai-launchd --in: in plist ra stdout, không ghi file; --chi chỉ in đú
   const home = mkdtempSync(join(tmpdir(), 'h-'))
   const tat = run(home, '--in')
   assert.equal(tat.status, 0)
-  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 14) // 19 − 5 lịch agent (Dâu, Bơ, Nho ×3) bỏ 21/12/2026
+  assert.equal([...tat.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].length, 15) // 19 − 5 lịch agent (Dâu, Bơ, Nho ×3) bỏ 21/12/2026 + kiemkho 29/12
   assert.ok(!co(join(home, 'Library')), '--in không được ghi gì vào HOME')
   const mot = run(home, '--in', '--chi', 'com.gwt.bap.ton')
   assert.deepEqual([...mot.stdout.matchAll(/<key>Label<\/key><string>([^<]+)/g)].map((m) => m[1]), ['com.gwt.bap.ton'])
