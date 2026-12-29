@@ -147,7 +147,7 @@ test('Ollama + nhúng chỉ khi cần: mặc định --chi-chu; --nhung bật/t�
 test('Shopee định kỳ (2026-10-06): tồn kho 8:00 mỗi ngày, báo cáo tuần 8:00 thứ Hai; chạy thật ở #e-com từ 06/11/2026, ẩn số tài chính', async () => {
   const cai = doc('mac/cai-launchd.sh'), chay = doc('mac/chay-dinh-ky.sh')
   assert.match(cai, /com\.gwt\.bap\.ton\s+lich:8\s/); assert.match(cai, /com\.gwt\.bap\.tuan\s+thu:1:8\s/)
-  assert.match(chay, /ton\)\s+exec node shopee\/dinh-ky\.mjs ton/); assert.match(chay, /tuan\)\s+exec node shopee\/dinh-ky\.mjs tuan/)
+  assert.match(chay, /ton\)\s+node admin\/sales\/ctkm-thang\.mjs; exec node shopee\/dinh-ky\.mjs ton/); assert.match(chay, /tuan\)\s+exec node shopee\/dinh-ky\.mjs tuan/)
   const { KENH_DICH, TAI_CHINH_TUAN } = await import('../shopee/dinh-ky.mjs')
   assert.equal(KENH_DICH, '1484059123959205948'); assert.equal(TAI_CHINH_TUAN, false)
 })
