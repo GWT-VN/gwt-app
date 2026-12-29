@@ -104,6 +104,8 @@ https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM, **không** lấy từ sheet C
 - Job `com.gwt.dong-bo-ctkm` (06:00, đọc tab "Tracking FB") **đã tắt** trên Mac mini 2026-11-30 (`launchctl bootout` +
   `disable`). Bật lại sẽ xoá và ghi đè các dòng tháng hiện tại có `source = 'sheet-ctkm'` — dòng `bang-gia-artifact` không bị xoá
   nhưng bị upsert đè nếu sheet có cùng mã.
+- 2026-12-29: CTS20 thôi tặng GN610, quà tháng 12 về combo 14.900.000đ (bình gas, lõi PCF, lõi NF, gói test) — thẻ `CTS20KM` còn một tin.
+  Đổi quà của máy có thẻ KM thì sửa CẢ HAI: `chatbot.promotions` trước, thẻ trong `the-noi-dung.ts` sau (lệch số là bot chặn thẻ).
 - View chỉ thấy tháng hiện tại: đã chép sẵn tháng 11 và tháng 12/2026. Sang tháng mới, hoặc artifact đổi giá, phải ghi lại
   `chatbot.promotions` (Data → `execute_sql`) — không thì bot báo giá niêm yết, không quà.
 

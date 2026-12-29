@@ -72,20 +72,20 @@ describe("soanTuTra — thẻ trả lời nhanh (2026-11-30)", () => {
   it("tên thẻ bịa → bỏ thẻ; tra_loi rỗng thì TU_TRA_RONG", async () => {
     await expect(chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "the-bia", the_tin: 1, tra_loi: "" })))).rejects.toThrow("TU_TRA_RONG");
   });
-  it("tin của NV (CTS20KM tin 1 — quà cũ) / thẻ nhiều tin không chọn được tin → chặn tự gửi", async () => {
-    const k1 = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })));
+  it("tin của NV (CTD50KM tin 1 — quà cũ) / thẻ nhiều tin không chọn được tin → chặn tự gửi", async () => {
+    const k1 = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTD50KM", the_tin: 1, tra_loi: "" })));
     expect(k1.chanTuGui.join(" ")).toContain("tin dành cho nhân viên");
     const k2 = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "whproductinfo", the_tin: 0, tra_loi: "" })));
     expect(k2.chanTuGui).toEqual(["chưa chọn được một tin trong thẻ whproductinfo"]);
   });
   it("tin thẻ có số tiền: giá khớp tập Masterdata → qua; lệch / đọc hỏng → chặn", async () => {
-    const c = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000, 33957500])) };
-    const ok = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })), L, c);
+    const c = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000, 33957500, 14900000, 3000000])) };
+    const ok = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })), L, c);
     expect(ok.chanTuGui).toEqual([]);
     const c2 = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000])) };
-    const lech = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })), L, c2);
+    const lech = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })), L, c2);
     expect(lech.chanTuGui.join(" ")).toContain("giá lệch Masterdata");
-    const hong = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 3, tra_loi: "" })));
+    const hong = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })));
     expect(hong.chanTuGui.join(" ")).toContain("không đọc được giá Masterdata");
   });
 });

@@ -25,7 +25,9 @@ export const THE_TRA_LOI: readonly TheTraLoi[] = [
   // giá / khuyến mãi / quà; THẺ GIỚI THIỆU (tính năng + ảnh) cho tính năng / thông tin / tư vấn. Chọn loại theo ĐIỀU KHÁCH ĐANG HỎI
   // (hoặc điều GWT vừa hỏi «máy nào để gửi …» mà khách đáp bằng tên máy) — lỗi đã gặp: hỏi quà → chọn máy → bot gửi thẻ CTS20 không giá.
   // Thẻ khuyến mãi (chữ + ảnh banner). Tin nào chỉ có giá thì bot thêm đoạn quà ở tra_loi. Chỉ CTS20, CTD50, CTS10 có thẻ KM.
-  { ten: "CTS20KM", tin: [3], khi: "GỬI khi khách hỏi giá / khuyến mãi / quà của CTS20 (kể cả câu soạn sẵn \"Máy lọc nước GE có giá bao nhiêu?\" từ quảng cáo CTS20), hoặc chọn CTS20 sau khi GWT hỏi máy nào để gửi giá / quà. KHÔNG khi khách hỏi tính năng (→ CTS20). Tin 3 chỉ có giá → tra_loi = đoạn quà tháng này" },
+  // CTS20 thôi tặng GN610 (chị Trang 2026-12-29, giữ máy lại bán): chỉ còn tin 1 trên Pancake (giá + quà 14.900.000đ). `tin: [1]` để lần xuất
+  // tệp sau có kéo tin GN610 cũ về thì bot vẫn không gửi. Số trên thẻ phải khớp quà CTS20NG ở chatbot.promotions, lệch là bot tự chặn.
+  { ten: "CTS20KM", tin: [1], khi: "GỬI khi khách hỏi giá / khuyến mãi / quà của CTS20 (kể cả câu soạn sẵn \"Máy lọc nước GE có giá bao nhiêu?\" từ quảng cáo CTS20), hoặc chọn CTS20 sau khi GWT hỏi máy nào để gửi giá / quà. KHÔNG khi khách hỏi tính năng (→ CTS20). Tin đã có đủ giá và quà → tra_loi không kể lại quà" },
   { ten: "CTD50KM", tin: [2], khi: "GỬI khi khách hỏi giá / khuyến mãi / quà của CTD50 (kể cả câu soạn sẵn từ quảng cáo CTD50), hoặc chọn CTD50 sau khi GWT hỏi máy nào để gửi giá / quà. KHÔNG khi khách hỏi tính năng (→ CTD50). Tin 2 chỉ có giá → tra_loi = đoạn quà tháng này" },
   { ten: "CTS10KM", khi: "GỬI khi khách hỏi giá / khuyến mãi / quà của CTS10, hoặc chọn CTS10 sau khi GWT hỏi máy nào để gửi giá / quà. KHÔNG khi khách hỏi tính năng (→ CTS10info tin 1). Tin đã có quà → tra_loi không kể lại quà" },
   // Thẻ giới thiệu (chữ + nhiều ảnh, KHÔNG có giá bán cuối) — không bao giờ dùng để trả lời câu hỏi giá / khuyến mãi / quà.
