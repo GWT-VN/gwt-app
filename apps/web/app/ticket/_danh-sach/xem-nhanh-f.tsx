@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   ChatText,
   Eye,
+  NotePencil,
   Package,
   Plus,
   Ticket as IconTicket,
@@ -17,7 +18,7 @@ import {
   Wrench,
   AddressBook,
 } from '@phosphor-icons/react/ssr'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, chuCaiDau } from '@/components/ui/avatar'
 import { cat, nguoi } from '@/components/ui/inline-edit-styles'
@@ -30,6 +31,8 @@ import { dsChoChon, type NguoiDs } from '@/lib/loi/nguoiTicket'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { xnNhanMa } from '@/components/ui/data-view-styles'
 import { DongCot, ThuocTinhCot, TuyChinhCot, type QuanLyCot } from '@/components/ui/thuoc-tinh-cot'
+import { thongBao } from '@/components/ui/sonner'
+import { Textarea } from '@/components/ui/textarea'
 import { Timeline, type MucTimeline } from '@/components/ui/timeline'
 import type { XemNhanh } from '@/components/ui/xem-nhanh'
 import { chuaLuu, laDemo, mayLoi, mucLoai, tenKhach, type DuLieuTicket } from './chung'
@@ -58,6 +61,8 @@ type NhanVien = { gt: string; nhan: string; anMa?: boolean }[]
  */
 /** CS theo dõi (tickets.cs_theo_doi lưu TÊN; `ds` = cs_theo_doi_ds) — như `NgayBao`, chỉ trang chi tiết ticket nạp. */
 export type CsTheoDoi = { ten: string | null; ds: NguoiDs[]; onLuu: ((id: string | null) => Promise<void>) | null }
+/** Ghi chú tự do (tickets.note, 26/11: thông tin chưa có ô riêng, bot đọc) — như `NgayBao`; `onLuu` null = chỉ đọc. */
+export type GhiChu = { value: string | null; onLuu: ((v: string) => Promise<void>) | null }
 export type NgayBao = { value: string | null; onLuu: ((ngay: string | null) => Promise<void>) | null }
 
 /** Tab của thẻ — `xem_tab` trên URL (mặc định `tong` không ghi). */
@@ -99,6 +104,35 @@ export function ChiDoc({ ten, icon, href }: { ten: string; icon?: ReactNode; hre
   )
 }
 
+/** Ô ghi chú nhiều dòng, như "Khách báo" / "Xử lý" của thẻ lần lỗi: Enter xuống dòng, rời ô mới lưu; lưu hỏng → giữ chữ đang gõ. Dài hơn 3 dòng → thu còn 3 dòng mờ dần, bấm vào mới bung hết (không đẩy hàng tab xuống). */
+function OGhiChu({ ma, value, onLuu }: { ma: string; value: string; onLuu: GhiChu['onLuu'] }) {
+  const [chu, setChu] = useState(value)
+  const daLuu = useRef(value)
+  const roi = async () => {
+    if (!onLuu || chu.trim() === daLuu.current.trim()) return
+    try {
+      await onLuu(chu)
+      daLuu.current = chu
+    } catch (e) {
+      thongBao.loi(`${ma}: chưa lưu được ghi chú. ${e instanceof Error ? e.message : ''}`)
+    }
+  }
+  const dai = chu.split('\n').length > 3 || chu.length > 240
+  return (
+    <Textarea
+      variant="tran"
+      className="py-1.5 data-dai:not-focus:max-h-18 data-dai:not-focus:cursor-pointer data-dai:not-focus:[mask-image:linear-gradient(#000_50%,transparent)]"
+      data-dai={dai || undefined}
+      readOnly={!onLuu}
+      aria-label={`Ghi chú ${ma}`}
+      placeholder="Thông tin chưa có ô riêng…"
+      value={chu}
+      onChange={(e) => setChu(e.target.value)}
+      onBlur={() => void roi()}
+    />
+  )
+}
+
 /**
  * Thuộc tính chính của ticket — dưới tiêu đề, TRÊN hàng tab (học Notion, CEO 27/11): Trạng thái · Phụ trách · Kỹ thuật · Loại.
  * Dùng lại ở panel ticket trang khách (CEO 07/12 "trong này nên layout kiểu khác" — cùng khuôn Xem nhanh ticket/Việc):
@@ -115,11 +149,13 @@ export function ThuocTinh({
   thuTuCot = THU_TU_MAC_DINH,
   anCot = AN_MAC_DINH,
   ngayBao,
+  ghiChu,
   csTheoDoi,
 }: {
   t: DongF
   nhanVien: NhanVien
   ngayBao?: NgayBao
+  ghiChu?: GhiChu
   csTheoDoi?: CsTheoDoi
   loai: NhanVien
   luu: Luu
@@ -230,11 +266,15 @@ export function ThuocTinh({
       ) : (
         hienNgay(ngay)
       )
-  const cot = ngayBao ? COT_PANEL.map((c) => (c.id === 'tao' ? { ...c, ten: 'Ngày khách báo', icon: ic(CalendarCheck) } : c)) : COT_PANEL
+  // Ghi chú không phải cột bảng → dòng cuối; trống thì gập cùng các thuộc tính ẩn, có chữ thì hiện sẵn.
+  if (ghiChu)
+    dong.ghi_chu = (ghiChu.onLuu || ghiChu.value) && <OGhiChu ma={t.ticket_code} value={ghiChu.value ?? ''} onLuu={ghiChu.onLuu} />
+  const cotBang = ngayBao ? COT_PANEL.map((c) => (c.id === 'tao' ? { ...c, ten: 'Ngày khách báo', icon: ic(CalendarCheck) } : c)) : COT_PANEL
+  const cot = ghiChu ? [...cotBang, { id: 'ghi_chu', ten: 'Ghi chú', kieu: 'thuong' as const, icon: ic(NotePencil) }] : cotBang
   // THỨ TỰ = thứ tự cột của bảng (CEO 07/12): bỏ Mã + Máy (đã ở nhãn trên tiêu đề — `MayCanhMa`) và Loại lỗi (= tiêu đề —
   // CEO 08/12 "Trùng. Trường đó là trường chính đã nằm ở tiêu đề"). Kỹ thuật chưa là cột → đứng NGAY SAU Phụ trách.
   return (
-    <ThuocTinhCot cot={cot} thuTu={thuTuCot} an={anCot} boQua={BO_QUA} o={(id) => (id in dong ? dong[id] : giaTri(F(id), t))} sau={{ cs: <>{kyThuat}{theoDoi}</> }} />
+    <ThuocTinhCot cot={cot} thuTu={ghiChu ? [...thuTuCot, 'ghi_chu'] : thuTuCot} an={ghiChu && !ghiChu.value ? [...anCot, 'ghi_chu'] : anCot} boQua={BO_QUA} o={(id) => (id in dong ? dong[id] : giaTri(F(id), t))} sau={{ cs: <>{kyThuat}{theoDoi}</> }} />
   )
 }
 
@@ -419,10 +459,12 @@ export function theXemNhanhF({
   dsLoi,
   suaMay,
   ngayBao,
+  ghiChu,
   csTheoDoi,
 }: {
   t: DongF
   csTheoDoi?: CsTheoDoi
+  ghiChu?: GhiChu
   /** Trang chi tiết ticket: dòng Ngày khách báo (xem `NgayBao`). */
   ngayBao?: NgayBao
   rows: DongF[]
@@ -468,7 +510,7 @@ export function theXemNhanhF({
     // Sửa / tạo lỗi = bấm tiêu đề (CEO 08/12 "Cần sửa lại mã lỗi hoặc tạo mới thì bấm ở trên tiêu đề"): ô chọn DS (OSuaChon
     // `xuongDong`) chọn lỗi CỦA MÁY cùng dòng + "Chưa phân loại"; gõ lỗi chưa có → "＋ Thêm loại lỗi" vào danh mục CHỜ DUYỆT.
     tieuDe: luu && dsLoi ? <TieuDeLoi t={t} dsLoi={dsLoi} /> : (F('loi').hien(t) ?? 'Chưa phân loại'),
-    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} ngayBao={ngayBao} csTheoDoi={csTheoDoi} loai={loai} luu={luu} ttDs={ttDs} suaTT={sua} thuTuCot={thuTuCot} anCot={anCot} />,
+    thuocTinh: <ThuocTinh key={t.ticket_code} t={t} nhanVien={nhanVien} ngayBao={ngayBao} ghiChu={ghiChu} csTheoDoi={csTheoDoi} loai={loai} luu={luu} ttDs={ttDs} suaTT={sua} thuTuCot={thuTuCot} anCot={anCot} />,
     co: <MayCanhMa t={t} suaMay={suaMay} />,
     coTruoc: true,
     thaoTac: quanLyCot && <TuyChinhThuocTinh thuTuCot={thuTuCot} anCot={anCot} quanLyCot={quanLyCot} />,

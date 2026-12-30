@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import type { NguoiDs } from '@/lib/loi/nguoiTicket'
 import type { OptionTT } from '@/lib/tuy-bien/trang-thai'
 import { mucLoai, tenKhach, type DuLieuTicket } from '../_danh-sach/chung'
-import { datNgayBao } from '../dau-ticket-actions'
+import { datGhiChu, datNgayBao } from '../dau-ticket-actions'
 import { ganCsTheoDoi } from '../nguoi-actions'
 import { luuTicket } from '../_danh-sach/luu-ticket'
 import { luuMay } from '../_danh-sach/sua-ticket'
@@ -41,6 +41,7 @@ export function TrangTicket({
   loaiList,
   ngayBao,
   coNgayBao,
+  ghiChu,
   csTheoDoi,
   quyenSua,
   ttDs,
@@ -57,6 +58,8 @@ export function TrangTicket({
   /** tickets.ngay_bao; `coNgayBao` false = DB chưa có cột → dòng chỉ đọc (ngày tạo). */
   ngayBao: string | null
   coNgayBao: boolean
+  /** Ghi chú tự do (tickets.note). */
+  ghiChu: string | null
   /** CS theo dõi đang gán + danh sách chọn; null = không đọc được → ẩn dòng. */
   csTheoDoi: { ten: string | null; ds: NguoiDs[] } | null
   quyenSua: boolean
@@ -91,6 +94,18 @@ export function TrangTicket({
             }
           : null,
     },
+    ghiChu: coNgayBao
+      ? {
+          value: ghiChu,
+          onLuu: quyenSua
+            ? async (v) => {
+                const r = await datGhiChu(ma, v)
+                if (!r.ok) throw new Error(r.error)
+                router.refresh()
+              }
+            : null,
+        }
+      : undefined,
     csTheoDoi: csTheoDoi
       ? {
           ...csTheoDoi,

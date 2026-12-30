@@ -101,3 +101,39 @@ test('CS theo dõi: đứng sau Kỹ thuật, chọn người → onLuu(id); ng�
   fireEvent.click(await screen.findByRole('option', { name: /Lan/ }))
   expect(onLuu).toHaveBeenCalledWith('b')
 })
+
+// 29/12 (gộp main): ghi chú tự do của ticket (tickets.note). Có chữ → dòng hiện sẵn; trống → gập cùng "N thuộc tính nữa".
+const ghiChu = (value: string | null, onLuu: ((v: string) => Promise<void>) | null) =>
+  render(
+    <DsRoot theme="light">
+      <ThuocTinh t={T as never} nhanVien={[]} loai={[]} luu={null} ghiChu={{ value, onLuu }} />
+    </DsRoot>,
+  ).container
+const nhanAn = (c: HTMLElement) => [...c.querySelectorAll('[data-slot="props-an"] > dt')].map((r) => r.textContent)
+
+test('ghi chú: có chữ → hiện sẵn, sửa rồi rời ô mới lưu, không đổi thì không lưu', async () => {
+  const onLuu = vi.fn(async () => {})
+  const c = ghiChu('Dòng 1\nDòng 2', onLuu)
+  expect(nhanAn(c)).not.toContain('Ghi chú')
+  const o = screen.getByRole('textbox', { name: 'Ghi chú TK-1' }) as HTMLTextAreaElement
+  expect(o.value).toBe('Dòng 1\nDòng 2')
+  fireEvent.blur(o)
+  expect(onLuu).not.toHaveBeenCalled()
+  fireEvent.change(o, { target: { value: 'Dòng 1\nDòng 3' } })
+  fireEvent.blur(o)
+  expect(onLuu).toHaveBeenCalledExactlyOnceWith('Dòng 1\nDòng 3')
+})
+
+test('ghi chú trống → nằm trong nhóm gập; không quyền sửa → ô chỉ đọc', () => {
+  expect(nhanAn(ghiChu(null, async () => {}))).toContain('Ghi chú')
+  const c = ghiChu('Đã hẹn', null)
+  const o = within(c).getByRole('textbox') as HTMLTextAreaElement
+  expect([o.readOnly, o.value]).toEqual([true, 'Đã hẹn'])
+})
+
+test('ghi chú dài hơn 3 dòng → thu gọn tới khi bấm vào; ngắn thì không', () => {
+  const o = (v: string) => within(ghiChu(v, null)).getByRole('textbox')
+  expect(o('1\n2\n3').hasAttribute('data-dai')).toBe(false)
+  expect(o('1\n2\n3\n4').hasAttribute('data-dai')).toBe(true)
+  expect(o('a'.repeat(300)).hasAttribute('data-dai')).toBe(true)
+})

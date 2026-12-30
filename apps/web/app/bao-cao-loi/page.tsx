@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import { nhomLoiChon } from '@/app/actions'
 import { duLieuTanSuat, soMayDangChay } from '@/app/ticket/loi-actions'
 import { ManV2 } from '@/components/khung/ManV2'
 import { CauHinhBangDs } from '@/components/ui/bang-ds'
@@ -13,7 +14,7 @@ import { LocBaoCao, type TabBaoCao } from '@/components/loi/LocBaoCao'
 import { TheoMay, TheoNhom } from '@/components/loi/BaoCaoNhom'
 import { tinhTanSuat } from '@/lib/loi/tanSuat'
 import { chuanThang, danhSachThang, khoangMacDinh, locCa } from '@/lib/loi/tanSuatTrang'
-import { locBaoCao, NHOM_CHINH, type CaBaoCao } from '@/lib/loi/baoCaoNhom'
+import { KHONG_PHAI_LOI, locBaoCao, soTicketLoi, type CaBaoCao, type NhomBaoCao } from '@/lib/loi/baoCaoNhom'
 import { docAnToan } from '@/lib/loi/anToan'
 
 type SP = { tab?: string; tu?: string; den?: string; huy?: string; nhom?: string; may?: string; loi?: string; n?: string; s?: string; m?: string; mn?: string }
@@ -23,11 +24,14 @@ const TABS: readonly TabBaoCao[] = ['nhom', 'may', 'thang']
 export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams
   const tab = TABS.find((t) => t === mot(sp.tab)) ?? 'nhom'
-  const [{ data: { ca, ban, nhap }, loi: loiDuLieu }, { data: dangChay, loi: loiDangChay }] = await Promise.all([
+  const [{ data: { ca, ban, nhap }, loi: loiDuLieu }, { data: dangChay, loi: loiDangChay }, { data: dsNhom, loi: loiNhom }] = await Promise.all([
     docAnToan('duLieuTanSuat', duLieuTanSuat, { ca: [], ban: [], nhap: [] }),
     tab === 'may' ? docAnToan('soMayDangChay', soMayDangChay, {}) : Promise.resolve({ data: {}, loi: false }),
+    // Nhóm đang dùng, theo thứ tự (trưởng CS tự thêm / sửa ở Danh mục lỗi, 03/12); tab Theo tháng không cần.
+    tab === 'thang' ? Promise.resolve({ data: [], loi: false }) : docAnToan('nhomLoiChon', nhomLoiChon, []),
   ])
-  const loiBaoCao = loiDuLieu
+  const loiBaoCao = loiDuLieu || loiNhom
+  const nhomChinh: NhomBaoCao[] = dsNhom.filter((g) => g.code !== KHONG_PHAI_LOI).map((g) => ({ code: g.code, ten: g.ten, mo: g.mo_ta ?? '' }))
   const caBC = ca as CaBaoCao[]
 
   // Theo nhóm / theo máy: mặc định toàn bộ dữ liệu; Theo tháng: 6 tháng gần nhất như trước.
@@ -46,7 +50,7 @@ export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Pr
   const thang = danhSachThang(tu, den)
   const nhom = mot(sp.nhom), may = mot(sp.may), loi = mot(sp.loi)
   const rows = tab === 'thang' && thang.length ? tinhTanSuat(locCa(ca, { nhom, may, loi }), ban, nhap, { tu: thang[0], den: thang[thang.length - 1] }) : []
-  const soLoi = new Set(loc.filter((c) => NHOM_CHINH.some((g) => g.code === c.nhom)).map((c) => c.ticket_code)).size
+  const soLoi = soTicketLoi(loc, nhomChinh)
   const taiLai = new URLSearchParams(Object.entries(sp).map(([k, v]) => [k, mot(v)]))
 
   return (
@@ -79,13 +83,13 @@ export default async function BaoCaoLoiPage({ searchParams }: { searchParams: Pr
             </EmptyState>
           ) : (
             <>
-              {tab === 'nhom' && <TheoNhom ca={loc} n={mot(sp.n) || null} s={mot(sp.s) || null} />}
+              {tab === 'nhom' && <TheoNhom ca={loc} nhom={nhomChinh} n={mot(sp.n) || null} s={mot(sp.s) || null} />}
               {loiDangChay && (
                 <Alert color="warning">
                   <AlertDescription>Chưa tải được số máy đang chạy. Tỷ lệ theo máy sẽ hiện khi dữ liệu có lại.</AlertDescription>
                 </Alert>
               )}
-              {tab === 'may' && <TheoMay ca={loc} dangChay={dangChay} m={mot(sp.m) || null} mn={mot(sp.mn) || null} />}
+              {tab === 'may' && <TheoMay ca={loc} nhom={nhomChinh} dangChay={dangChay} m={mot(sp.m) || null} mn={mot(sp.mn) || null} />}
               {tab === 'thang' && <BangTanSuat rows={rows} thang={thang} />}
             </>
           )}

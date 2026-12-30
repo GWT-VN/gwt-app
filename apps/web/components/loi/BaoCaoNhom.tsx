@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import { Tabs, TabsCount, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TheGap } from '@/components/ui/the-gap'
 import { hienNgay } from '@/lib/dinh-dang-ngay'
-import { mayDungDau, theoMay, theoSerial, theoSku, tenNhom, tomTatNhom, type CaBaoCao } from '@/lib/loi/baoCaoNhom'
+import { mayDungDau, theoMay, theoSerial, theoSku, tenNhom, tomTatNhom, type CaBaoCao, type NhomBaoCao } from '@/lib/loi/baoCaoNhom'
 import { MUC_TT_CU } from '@/lib/tuy-bien/trang-thai'
 import { cn } from '@/lib/utils'
 
@@ -40,10 +40,11 @@ const OCat = ({ chu, ke }: { chu: string; ke?: string }) => (
   <TableCell className={cn('max-w-0 text-muted-foreground', AN_HEP, ke)}><span className="block truncate" title={chu}>{chu}</span></TableCell>
 )
 
-export function TheoNhom({ ca, n, s }: { ca: CaBaoCao[]; n: string | null; s: string | null }) {
+export function TheoNhom({ ca, nhom: dsNhom, n, s }: { ca: CaBaoCao[]; nhom: readonly NhomBaoCao[]; n: string | null; s: string | null }) {
   const [nhom, setNhom] = useState(n)
   const [mo, setMo] = useState(s)
-  const t = tomTatNhom(ca)
+  const t = tomTatNhom(ca, dsNhom)
+  if (!t.nhom.length) return <EmptyState tieuDe="Chưa có nhóm lỗi nào đang dùng" />
   // Chưa chọn (hoặc mã lạ trên URL) → nhóm nhiều ticket nhất, vào trang là thấy số ngay.
   const g = t.nhom.find((x) => x.code === nhom) ?? t.nhom.reduce((a, b) => (b.ticket > a.ticket ? b : a))
   const a = ca.filter((c) => c.nhom === g.code)
@@ -134,10 +135,10 @@ export function TheoNhom({ ca, n, s }: { ca: CaBaoCao[]; n: string | null; s: st
   )
 }
 
-export function TheoMay({ ca, dangChay, m, mn }: { ca: CaBaoCao[]; dangChay: Record<string, number>; m: string | null; mn: string | null }) {
+export function TheoMay({ ca, nhom: dsNhom, dangChay, m, mn }: { ca: CaBaoCao[]; nhom: readonly NhomBaoCao[]; dangChay: Record<string, number>; m: string | null; mn: string | null }) {
   const [mo, setMo] = useState(m)
   const [nhom, setNhom] = useState(mn)
-  const rows = theoMay(ca, dangChay)
+  const rows = theoMay(ca, dangChay, dsNhom)
   const dau = mayDungDau(rows)
   return (
     <div className="space-y-4">
@@ -174,16 +175,16 @@ export function TheoMay({ ca, dangChay, m, mn }: { ca: CaBaoCao[]; dangChay: Rec
                         <TableCell phai className={cn(AN_HEP, ke)}>{r.mayLoi || null}</TableCell>
                         <TableCell phai className={cn(AN_HEP, ke)}>{r.dangChay || null}</TableCell>
                         <TableCell phai className={ke}>{r.tyLe == null ? null : `${Math.round(r.tyLe * 100)}%`}</TableCell>
-                        <OCat ke={ke} chu={nhomCua.map(([k, v]) => `${tenNhom(k)} ${v}`).join(' · ')} />
+                        <OCat ke={ke} chu={nhomCua.map(([k, v]) => `${tenNhom(k, dsNhom)} ${v}`).join(' · ')} />
                       </>
                     )}
                   >
                     <Tabs value={chon} onValueChange={(v) => { setNhom(v); ghiUrl({ m: r.sku, mn: v }) }}>
                       <TabsList variant="pill" aria-label={`Nhóm lỗi của ${r.sku}`}>
-                        {nhomCua.map(([k, v]) => <TabsTrigger key={k} value={k}>{tenNhom(k)}<TabsCount>{v}</TabsCount></TabsTrigger>)}
+                        {nhomCua.map(([k, v]) => <TabsTrigger key={k} value={k}>{tenNhom(k, dsNhom)}<TabsCount>{v}</TabsCount></TabsTrigger>)}
                       </TabsList>
                     </Tabs>
-                    <BangCon nhan={`Serial ${r.sku} lỗi ${tenNhom(chon)}`}>
+                    <BangCon nhan={`Serial ${r.sku} lỗi ${tenNhom(chon, dsNhom)}`}>
                       <TableHeader>
                         <TableRow>
                           <TableHead scope="col">Serial</TableHead>

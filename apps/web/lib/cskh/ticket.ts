@@ -25,13 +25,13 @@ export async function suaTicketDb(code: string, patch: Record<string, unknown>):
   return { error, thay: !!data?.length }
 }
 
-/** Ngày báo, CS theo dõi, thợ (hồ sơ) của ticket. */
+/** Ngày báo, CS theo dõi, thợ (hồ sơ), ghi chú tự do của ticket. */
 export async function docChiTietTicket(code: string) {
   const q = cskhNguon() === 'md'
-    ? cc().from('ticket_details').select('ngay_bao:reported_on, cs_theo_doi:cs_follow, kt_ho_so:technician_profile_id')
-    : dataClient().from('tickets').select('ngay_bao, cs_theo_doi, kt_ho_so')
+    ? cc().from('ticket_details').select('ngay_bao:reported_on, cs_theo_doi:cs_follow, kt_ho_so:technician_profile_id, note')
+    : dataClient().from('tickets').select('ngay_bao, cs_theo_doi, kt_ho_so, note')
   const { data, error } = await q.eq('ticket_code', code).maybeSingle()
-  return { data: data as { ngay_bao: string | null; cs_theo_doi: string | null; kt_ho_so: string | null } | null, error: error as Loi }
+  return { data: data as { ngay_bao: string | null; cs_theo_doi: string | null; kt_ho_so: string | null; note: string | null } | null, error: error as Loi }
 }
 
 /** Ticket ĐANG MỞ kèm người theo dõi / thợ (đếm, chuyển việc khi ngừng một người). */

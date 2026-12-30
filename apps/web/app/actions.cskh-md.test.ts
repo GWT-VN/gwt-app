@@ -41,7 +41,8 @@ vi.mock('@/lib/nen-tang/kiem-quyen', () => ({
 
 import { capNhatDiaChiMay, createTicket, getTicket, machinesOfCustomer, searchTickets, ticketsOfSerial, updateTicket } from './actions'
 import { suaTicketDb } from '@/lib/cskh/ticket'
-import { danhMucLoi, doiMayTicket, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay } from './ticket/loi-actions'
+import { datGhiChu, docThemTicket } from './ticket/dau-ticket-actions'
+import { danhMucLoi, datDangDungNhomLoi, doiMayTicket, luuNhomLoi, suaDongMay, themDongMay, xacNhanHuongXuLy, xoaDongMay, xoaNhomLoiDanhMuc } from './ticket/loi-actions'
 import { DONG_MAY_CHI_XEM_MD } from '@/lib/loi/dongMayTicket'
 import { suaLanLoi, themLanLoi, xoaLanLoi } from './ticket/lan-loi-actions'
 import { LAN_LOI_O_MD } from '@/lib/loi/lanLoi'
@@ -253,5 +254,23 @@ describe('lần lỗi ST (ticket_lan_loi) bị chặn ghi khi CSKH_NGUON=md', ()
       await xoaLanLoi(ID, 'TK-1'),
     ]) expect(r).toEqual({ ok: false, error: LAN_LOI_O_MD })
     expect(goi).toEqual([])
+  })
+})
+
+describe('ghi chú ticket + nhóm lỗi ở MD (gộp main 29/12)', () => {
+  beforeEach(() => { vi.stubEnv('CSKH_NGUON', 'md') })
+  it('ghi chú: đọc ticket_details, ghi qua update_ticket; trống = xoá', async () => {
+    duLieu = { 'md:customer_care.ticket_details': [{ ngay_bao: null, cs_theo_doi: null, kt_ho_so: null, note: 'Đã hẹn' }] }
+    expect(await docThemTicket('TK-1')).toMatchObject({ note: 'Đã hẹn' })
+    expect(await datGhiChu('TK-1', ' a\r\nb ')).toEqual({ ok: true })
+    expect(await datGhiChu('TK-1', '  ')).toEqual({ ok: true })
+    expect(rpc.map((x) => x[1])).toEqual([{ p_ticket: 'TK-1', p_patch: { note: 'a\nb' } }, { p_ticket: 'TK-1', p_patch: { note: null } }])
+    expect(goi.filter((g) => g.startsWith('st:public.tickets'))).toEqual([])
+  })
+  it('thêm / sửa / ngừng / xoá nhóm lỗi: chặn, không ghi ST (issue_group của MD chưa có cột đang dùng)', async () => {
+    for (const r of [await luuNhomLoi({ ten: 'Điện' }, true), await datDangDungNhomLoi('MAIN', false), await xoaNhomLoiDanhMuc('MAIN')]) {
+      expect(r).toEqual({ ok: false, error: expect.stringContaining('app cũ') })
+    }
+    expect(ghi).toEqual([])
   })
 })

@@ -61,6 +61,7 @@ export default async function TicketPage({
         loaiList={loaiList}
         ngayBao={them?.ngay_bao ?? null}
         coNgayBao={!!them}
+        ghiChu={them?.note ?? null}
         csTheoDoi={them && nguoi && { ten: them.cs_theo_doi, ds: nguoi.cs }}
         quyenSua={quyen.sua}
         ttDs={trangThai?.ds}

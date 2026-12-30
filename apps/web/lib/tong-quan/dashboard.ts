@@ -19,7 +19,7 @@ type Dong = { [k: string]: string | number }
 
 /** Cột chồng "Lỗi theo mã máy": `top` máy nhiều ticket nhất, mỗi dòng { sku, <nhóm>: số ticket }. */
 export function cotLoiTheoMay(ca: CaDash[], top = 10): Dong[] {
-  return theoMay(ca, {})
+  return theoMay(ca, {}, NHOM_CHINH)
     .slice(0, top)
     .map((r) => ({ sku: r.sku, ...Object.fromEntries(NHOM_DASH.map((n) => [n.code, r.theoNhom[n.code] ?? 0])) }))
 }

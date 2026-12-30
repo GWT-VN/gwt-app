@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import type { ReactNode } from 'react'
-import { TON_DA_CHOT, linkTinDiscord, tenKho } from '@/lib/kho/nhan'
+import { TON_DA_CHOT, chungTuEton, linkTinDiscord, tenKho } from '@/lib/kho/nhan'
 import { ChonKho } from './_chon-kho'
 import { MenuKho } from './_menu-kho'
 import { TRANG_THAI_SO } from './truong-kho'
@@ -125,6 +125,8 @@ export function LinkMa({ ma, kho = 'NX' }: { ma: string | null; kho?: string }) 
 }
 
 export function LinkTin({ id }: { id: string | null }) {
+  const ct = chungTuEton(id)
+  if (ct) return <span className="text-xs tabular-nums text-muted-foreground" title="Chứng từ Eton">{ct}</span>
   const u = linkTinDiscord(id)
   return u ? <a href={u} target="_blank" rel="noreferrer" className="text-xs underline">tin ↗</a> : null
 }
