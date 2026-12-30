@@ -1,0 +1,8 @@
+{
+  "_help": "Bắp đọc tin kiểm kho (ảnh + lời) trong kênh → Google Sheet (admin/kho/kiem-kho.mjs, launchd com.gwt.bap.kiemkho). bat: false = nghỉ. bat_dau: chỉ đọc tin từ giờ này. sheet_id: Sheet của đợt kiểm; đợt mới = Sheet mới (chép Sheet cũ, xoá CHI_TIET từ hàng 2).",
+  "bat": true,
+  "kho": "Kim Giang",
+  "kenh": "1515961718617014302",
+  "bat_dau": "2026-12-30T00:00:00+07:00",
+  "sheet_id": "1dvDg72zeja8MrF41jJETsR9Y8ZT6N7IwUflfZAsD3tY"
+}

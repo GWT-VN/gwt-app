@@ -190,10 +190,10 @@ export async function baoDon({ token, ketNoi, gui = guiDiscord, sua = suaDiscord
   return { moi: san.length, cho: Object.keys(choMoi).filter((k) => !k.startsWith('sua:')).length, ...(daSua ? { sua: daSua } : {}), ...(tongKetGui ? { tong_ket: homNay } : {}) }
 }
 
-export async function guiKenh(token, kenh, noiDung) {
+export async function guiKenh(token, kenh, noiDung, tag = []) {
   const r = await fetch(`https://discord.com/api/v10/channels/${kenh}/messages`, {
     method: 'POST', headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [] } }) })
+    body: JSON.stringify({ content: noiDung, allowed_mentions: { parse: [], ...(tag.length ? { users: tag } : {}) } }) })
   if (!r.ok) throw new Error(`gửi Discord ${r.status}: ${(await r.text()).slice(0, 120)}`)
   try { return (await r.json()).id } catch { return undefined }
 }

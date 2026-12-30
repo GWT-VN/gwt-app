@@ -237,21 +237,9 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "CTS20KM": [
     {
-      "chu": "Dạ, máy lọc nước để bàn GE CTS20 có giá niêm yết 𝟑𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ.\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟑𝟑.𝟗𝟓𝟕.𝟓𝟎𝟎đ \n\nvà được tặng kèm quà tặng trị giá 16.950.000đ gồm 01 máy lọc nước âm tủ bếp GN610 cùng miễn phí vận chuyển và lắp đặt toàn quốc ạ.",
-      "anh": [
-        "https://content.pancake.vn/2-2611/2026/11/19/d2f0ea5e72477f508b65b17de181f4980599f066.jpg" // pii-ok: mã ảnh CDN
-      ]
-    },
-    {
-      "chu": "Dạ anh chị có thể đổi quà tặng sang chương trình như bên dưới ạ:\n\n1. 02 Bình gas cho chức năng sparkling\n2. 02 Lõi lọc PCF sử dụng 12 tháng\n3. 01 Lõi NF sử dụng 24 tháng\n4. 01 Gói test nước 7 khoáng & các chỉ số trị giá 3.000.000 VNĐ\n5. Miễn phí vận chuyển toàn quốc\n\n(Lõi và bình gas được tặng dưới dạng voucher để khách có thể đổi khi lõi cũ hết hạn)",
+      "chu": "Dạ, máy lọc nước để bàn GE CTS20 có giá niêm yết 𝟑𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ.\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟑𝟑.𝟗𝟓𝟕.𝟓𝟎𝟎đ \n\nvà được tặng kèm quà tặng trị giá 14.900.000đ như bên dưới ạ\n\n1. 02 Bình gas cho chức năng sparkling\n2. 02 Lõi lọc PCF sử dụng 12 tháng\n3. 01 Lõi NF sử dụng 24 tháng\n4. 01 Gói test nước 7 khoáng & các chỉ số trị giá 3.000.000 VNĐ\n5. Miễn phí vận chuyển toàn quốc\n\n(Lõi và bình gas được tặng dưới dạng voucher để khách có thể đổi khi lõi cũ hết hạn)",
       "anh": [
         "https://content.pancake.vn/2-2611/2026/11/19/cb5d2227b2ba8ef0c8f256e29185d67f33012e56.jpg" // pii-ok: mã ảnh CDN
-      ]
-    },
-    {
-      "chu": "Dạ, máy lọc nước để bàn GE CTS20 có giá niêm yết 𝟑𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ.\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟑𝟑.𝟗𝟓𝟕.𝟓𝟎𝟎đ (Miễn phí vận chuyển và lắp đặt toàn quốc)",
-      "anh": [
-        "https://content.pancake.vn/2-2608/2026/8/21/9ab8cf3d77852ff3ddfceb46ec3a30a86b38a4e1.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ],
