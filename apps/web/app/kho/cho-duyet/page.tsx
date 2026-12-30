@@ -79,7 +79,7 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
             dienThoai={{ tren: 'raw_name', duoi: 'ngay', duoiPhai: 'qty' }}
             tong={ds.length}
             nutChinh={<ChonKho kho={k} />}
-            congCu={congCuKho}
+            congCu={congCuKho(k)}
             sapXep={sapXep}
             rong={r.ok ? undefined : rongLoiKho(r.loi)}
             dong={ds.map((d) => ({
@@ -102,7 +102,7 @@ export default async function KhoChoDuyetPage({ searchParams }: { searchParams: 
             ghiChu={
               <>
                 {dm && !dm.ok && <Alert color="warning"><AlertDescription>Chưa tải được danh mục mã ({dm.loi}) — ô chọn mã sẽ trống.</AlertDescription></Alert>}
-                <GhiChuKho moTa={<>Các dòng này chưa tính vào tồn. {sua
+                <GhiChuKho kho={k} moTa={<>Các dòng này chưa tính vào tồn. {sua
                   ? 'Chọn mã rồi bấm Duyệt; không phải hàng kho thì Bỏ qua. “Nhớ tên này” để lần sau bot tự nhận tên đó'
                   : 'Người có quyền Sửa sổ kho duyệt được ngay trên trang này'}</>} />
               </>

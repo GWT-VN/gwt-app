@@ -14,8 +14,8 @@ function gia(traVe: Record<string, unknown>) {
 }
 
 describe('lib/kho/doc — sổ số lượng kho v2, CHỈ gọi hàm đọc wh_app_*', () => {
-  it('danh sách hàm đọc: đúng 7 hàm wh_app_*, không có hàm ghi', () => {
-    expect([...HAM_DOC].sort()).toEqual(['wh_app_bao_cao', 'wh_app_cho_duyet', 'wh_app_danh_muc', 'wh_app_lich_su_sua', 'wh_app_nhat_ky', 'wh_app_the_kho', 'wh_app_ton'])
+  it('danh sách hàm đọc: đúng 9 hàm wh_app_*, không có hàm ghi', () => {
+    expect([...HAM_DOC].sort()).toEqual(['wh_app_bao_cao', 'wh_app_bao_cao_kho', 'wh_app_cho_duyet', 'wh_app_danh_muc', 'wh_app_ghep_ma', 'wh_app_lich_su_sua', 'wh_app_nhat_ky', 'wh_app_the_kho', 'wh_app_ton'])
     for (const f of HAM_DOC) expect(f).toMatch(/^wh_app_/)
     for (const f of HAM_DOC) expect(f).not.toMatch(/ghi|approve|reject|kiemke|kiem_ke|sua_dong|huy|duyet_dong|_ap$/)
   })

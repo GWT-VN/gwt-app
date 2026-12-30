@@ -12,8 +12,8 @@ function gia(traVe: Record<string, unknown>, hong?: Error) {
 const loiDB = (message: string, code: string) => Object.assign(new Error(message), { code })
 
 describe('lib/kho/ghi — ghi sổ kho qua 5 hàm wh_*', () => {
-  it('danh sách hàm ghi: đúng 5 hàm, không lẫn với hàm đọc', () => {
-    expect([...HAM_GHI].sort()).toEqual(['wh_bo_qua_dong', 'wh_duyet_dong', 'wh_huy_dong', 'wh_kiem_ke', 'wh_sua_dong'])
+  it('danh sách hàm ghi: đúng 7 hàm, không lẫn với hàm đọc', () => {
+    expect([...HAM_GHI].sort()).toEqual(['wh_bo_qua_dong', 'wh_cap_nhat_bao_cao', 'wh_duyet_dong', 'wh_huy_dong', 'wh_kiem_ke', 'wh_kiem_ke_kim_giang', 'wh_sua_dong'])
     for (const f of HAM_GHI) expect(HAM_DOC.has(f as never)).toBe(false)
   })
 
@@ -22,6 +22,17 @@ describe('lib/kho/ghi — ghi sổ kho qua 5 hàm wh_*', () => {
     const r = await taoKhoGhi(g.rpc, { nguoi: ' ai@gwt.vn ' }).suaDong(42, { qty: '5', internal_code: ' abc-1 ' }, 'nhắn nhầm')
     expect(r).toEqual({ doi: 2, id: 42 })
     expect(g.goi).toEqual([{ fn: 'wh_sua_dong', p: { id: 42, sua: { qty: 5, internal_code: 'ABC-1' }, ly_do: 'nhắn nhầm', nguon: NGUON_APP, nguoi: 'ai@gwt.vn' } }])
+  })
+
+  it('capNhatBaoCao: xem trước không ghi, ghi thì kèm ghi + email; số trong kết quả về number', async () => {
+    const tra = { moc: false, truoc_luc: '2026-12-29T11:07:05+00:00', so_ma: 2, dong: [{ sp: 'A', ten: 'x', ma: 'A', truoc: '84', sau: '82', cach: 'da_dem', dem_luc: '2026-12-30T10:00:00+00:00' }] }
+    const g = gia({ wh_cap_nhat_bao_cao: tra })
+    const bc = { tep: 'a.xlsx', xuat_luc: '2026-12-30T18:00:00+07:00', items: [{ sp: 'A', ten: 'x', ton: 82 }] }
+    const k = taoKhoGhi(g.rpc, { nguoi: 'ai@gwt.vn' })
+    expect((await k.capNhatBaoCao('KG', bc)).dong[0]).toMatchObject({ truoc: 84, sau: 82, cach: 'da_dem', demLuc: '2026-12-30T10:00:00+00:00' })
+    await k.capNhatBaoCao('KG', bc, true)
+    expect(g.goi.map((x) => x.p)).toEqual([
+      { kho: 'KG', ...bc, nguon: NGUON_APP, nguoi: 'ai@gwt.vn' }, { kho: 'KG', ...bc, ghi: true, nguon: NGUON_APP, nguoi: 'ai@gwt.vn' }])
   })
 
   it('lỗi nghiệp vụ (raise exception, P0001): hiện NGUYÊN câu tiếng Việt', async () => {
@@ -62,6 +73,15 @@ describe('lib/kho/ghi — ghi sổ kho qua 5 hàm wh_*', () => {
     const r = await taoKhoGhi(g.rpc, { nguoi: 'ai@gwt.vn' }).kiemKe([{ internal_code: 'a', so_dem: '1,5' }, { internal_code: 'C', so_dem: '' }, { internal_code: 'b', so_dem: 2 }])
     expect(g.goi[0].p).toEqual({ kho: 'NX', items: [{ internal_code: 'A', so_dem: 1.5 }, { internal_code: 'B', so_dem: 2 }], nguon: 'app', nguoi: 'ai@gwt.vn' })
     expect(r).toEqual([{ internal_code: 'A', ton_truoc: 3, so_dem: 1.5, chenh: -1.5, id: 77 }, { internal_code: 'B', ton_truoc: 2, so_dem: 2, chenh: 0, id: null }])
+  })
+
+  it('kiemKe Kim Giang: đi hàm riêng, bắt buộc có giờ đếm xong', async () => {
+    const g = gia({ wh_kiem_ke_kim_giang: [] })
+    const k = taoKhoGhi(g.rpc, { nguoi: 'ai@gwt.vn' })
+    await expect(k.kiemKe([{ internal_code: 'A', so_dem: 1 }], 'KG', '2026-12-30')).rejects.toThrow(/giờ đếm xong/)
+    expect(g.goi).toEqual([])
+    await k.kiemKe([{ internal_code: 'A', so_dem: 1 }], 'KG', '2026-12-30T17:00:00+07:00')
+    expect(g.goi).toEqual([{ fn: 'wh_kiem_ke_kim_giang', p: { luc: '2026-12-30T17:00:00+07:00', items: [{ internal_code: 'A', so_dem: 1 }], nguon: 'app', nguoi: 'ai@gwt.vn' } }])
   })
 
   it('lỗi ràng buộc chỉ hiện hướng kiểm tra cho người dùng', () => {

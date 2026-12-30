@@ -20,11 +20,20 @@ export function chungTuEton(id: string | null): string | null {
 }
 
 export const LOAI = ['Nhập', 'Xuất', 'Điều chỉnh'] as const
-export const KHO = [{ ma: 'NX', ten: 'Kho Nguyễn Xiển' }, { ma: 'HCM', ten: 'Kho HCM' }] as const
-export const tenKho = (ma: string) => KHO.find((k) => k.ma === ma)?.ten ?? ma
-
 /**
- * Công tắc màn Tồn kho. CEO 24/12: ẩn tới khi kiểm kê lại cả kho một lượt, sau đó để Bắp tự cập nhật theo tin nhập / xuất.
- * Kiểm kê xong → đổi thành true: mục menu hiện lại, /kho mở bảng tồn (đổi cùng lúc `da_chot_dau_ky` ở kenh/kho-nx.json).
+ * Các kho của sổ. `ton` = mở màn Tồn kho cho kho này. NX, HCM: CEO 24/12 ẩn tới khi kiểm kê lại cả kho một lượt → kiểm xong đổi thành true
+ * (NX đổi cùng lúc `da_chot_dau_ky` ở kenh/kho-nx.json). Kim Giang (kho Viettel Post, CEO 29/12) mở luôn: tồn ở đó CHỈ có từ số đã đếm.
  */
-export const TON_DA_CHOT: boolean = false
+export const KHO = [
+  { ma: 'NX', ten: 'Kho Nguyễn Xiển', ton: false },
+  { ma: 'HCM', ten: 'Kho HCM', ton: false },
+  { ma: 'KG', ten: 'Kho Kim Giang', ton: true },
+] as const
+export type MaKho = (typeof KHO)[number]['ma']
+export const tenKho = (ma: string) => KHO.find((k) => k.ma === ma)?.ten ?? ma
+/** ?kho= hợp lệ, mặc định NX. */
+export const khoTu = (x?: string | null): MaKho => KHO.find((k) => k.ma === x)?.ma ?? 'NX'
+export const coTon = (ma: string): boolean => KHO.some((k) => k.ma === ma && k.ton)
+
+/** Sheet kiểm kho Kim Giang Bắp ghi từ Discord — đổi Sheet thì sửa ở apps/bap/kenh/kiem-kho.json (sheet_id) VÀ ở đây. */
+export const LINK_SHEET_KIEM_KG = 'https://docs.google.com/spreadsheets/d/1dvDg72zeja8MrF41jJETsR9Y8ZT6N7IwUflfZAsD3tY'

@@ -3,8 +3,10 @@
 import { revalidatePath } from 'next/cache'
 import { coQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { requireNhanSu } from '@/lib/nen-tang/phien'
-import { daCauHinhKho } from '@/lib/kho/doc'
-import { khoGhi, type KetQuaKiemKe } from '@/lib/kho/ghi'
+import { daCauHinhKho, kho as khoDoc } from '@/lib/kho/doc'
+import { khoGhi, type KetQuaBaoCao, type KetQuaKiemKe } from '@/lib/kho/ghi'
+import { khoTu } from '@/lib/kho/nhan'
+import type { BaoCaoVtp, GhepMa } from '@/lib/kho/tep'
 
 /**
  * Server Action SỬA sổ kho (Đợt 3 — 04/11/2026). Mỗi action: requireNhanSu() → coQuyen('kho.so.sua', 'ADMIN') (cặp này phải
@@ -76,12 +78,30 @@ export async function boQuaDongKho(id: number, lyDo?: string): Promise<KetQua> {
 }
 
 /** Kiểm kê: gửi các mã đã điền SL đếm → DB ghi dòng Điều chỉnh cho phần chênh (có hiệu lực ngay). */
-export async function kiemKeKho(items: { internal_code: string; so_dem: string | number }[], kho?: string): Promise<KetQua<{ ketQua: KetQuaKiemKe[] }>> {
+export async function kiemKeKho(items: { internal_code: string; so_dem: string | number }[], kho?: string, luc?: string): Promise<KetQua<{ ketQua: KetQuaKiemKe[] }>> {
   const g = await chanSua()
   if ('loi' in g) return { ok: false, error: g.loi }
   try {
-    const ketQua = await khoGhi(g.email).kiemKe(items, kho === 'HCM' ? 'HCM' : 'NX')
+    const ketQua = await khoGhi(g.email).kiemKe(items, khoTu(kho), luc)
     lamMoi()
+    return { ok: true, ketQua }
+  } catch (e) { return { ok: false, error: loiCua(e) } }
+}
+
+/** Mã trong Sheet kiểm kho → mã nội bộ, để điền sẵn ô SL đếm. Chỉ đọc. */
+export async function ghepMaKho(sp: string[]): Promise<KetQua<{ ds: GhepMa[] }>> {
+  const g = await chanSua()
+  if ('loi' in g) return { ok: false, error: g.loi }
+  try { return { ok: true, ds: await khoDoc().ghepMa(sp) } } catch (e) { return { ok: false, error: loiCua(e) } }
+}
+
+/** Báo cáo tồn Viettel Post: `ghi` false = xem trước, true = ghi phần chênh vào sổ và lưu báo cáo làm mốc lần sau. */
+export async function baoCaoVtp(kho: string, bc: BaoCaoVtp, ghi: boolean): Promise<KetQua<{ ketQua: KetQuaBaoCao }>> {
+  const g = await chanSua()
+  if ('loi' in g) return { ok: false, error: g.loi }
+  try {
+    const ketQua = await khoGhi(g.email).capNhatBaoCao(khoTu(kho), bc, ghi)
+    if (ghi) lamMoi()
     return { ok: true, ketQua }
   } catch (e) { return { ok: false, error: loiCua(e) } }
 }

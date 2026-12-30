@@ -74,7 +74,7 @@ export default async function KhoLichSuSuaPage({ searchParams }: { searchParams:
           trang={trang}
           soTrang={Math.max(1, Math.ceil(tong / MOI_TRANG))}
           moiTrang={MOI_TRANG}
-          congCu={congCuKho}
+          congCu={congCuKho()}
           rong={!r.ok ? rongLoiKho(r.loi) : khongLoc ? KHONG_HO_TRO : undefined}
           dong={dong.map((d) => {
             const doi = moTaDoi(d.truoc, d.sau)

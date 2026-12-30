@@ -8,6 +8,7 @@ import { daCauHinhKho, kho, MOI_TRANG } from '@/lib/kho/doc'
 import { LOAI } from '@/lib/kho/nhan'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ChonKho } from '../_chon-kho'
+import { NutBaoCaoVtp } from '../_bao-cao-vtp'
 import { chanKho, coTheSuaKho } from '../_gac'
 import { KhuSuaKho, NutSuaDong } from '../_sua'
 import { GhiChuKho, KhungBangKho, KhungKho, LinkMa, LinkTin, LoiKho, NhanSuaTay, TrangThai, congCuKho, khoTu, ngayVN, sl, thu } from '../_ui'
@@ -90,8 +91,8 @@ export default async function KhoNhatKyPage({ searchParams }: { searchParams: Pr
             trang={trang}
             soTrang={Math.max(1, Math.ceil(tong / MOI_TRANG))}
             moiTrang={MOI_TRANG}
-            nutChinh={<ChonKho kho={k} />}
-            congCu={congCuKho}
+            nutChinh={<><ChonKho kho={k} />{sua && k === 'KG' && <NutBaoCaoVtp kho={k} />}</>}
+            congCu={congCuKho(k)}
             rong={khongLoc ? KHONG_HO_TRO : undefined}
             dong={dong.map((d) => ({
               khoa: String(d.id),
@@ -117,7 +118,7 @@ export default async function KhoNhatKyPage({ searchParams }: { searchParams: Pr
             ghiChu={
               <>
                 {dm && !dm.ok && <Alert color="warning"><AlertDescription>Chưa tải được danh mục mã ({dm.loi}) — ô chọn mã khi sửa sẽ trống.</AlertDescription></Alert>}
-                <GhiChuKho moTa={'Mới nhất trước · "Điều chỉnh" = chênh lệch sau kiểm kê'} />
+                <GhiChuKho kho={k} moTa={'Mới nhất trước · "Điều chỉnh" = chênh lệch sau kiểm kê'} />
               </>
             }
           />

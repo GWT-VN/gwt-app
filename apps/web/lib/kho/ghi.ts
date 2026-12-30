@@ -1,5 +1,5 @@
 /**
- * GHI sổ kho từ app (Đợt 3 — 04/11/2026): sửa / huỷ dòng, duyệt / bỏ qua dòng chờ, kiểm kê. Chỉ gọi đúng 5 hàm DB
+ * GHI sổ kho từ app (Đợt 3 — 04/11/2026): sửa / huỷ dòng, duyệt / bỏ qua dòng chờ, kiểm kê, báo cáo Viettel Post. Chỉ gọi đúng 7 hàm DB
  * `wh_*` (GWT-Masterdata migration 20261104140000_wh_sua_hai_chieu) — hàm tự ghi lịch sử (wh_nhat_ky_sua) với nguồn 'app'
  * + email người sửa, Sheet tự dựng lại từ DB trong ~5 phút.
  *
@@ -9,15 +9,23 @@
  */
 import { rpcKho, type GoiHam } from './doc'
 import { chuanHoaKiemKe, chuanHoaSua, kiemId, type MucKiemKe } from './sua'
+import type { BaoCaoVtp } from './tep'
 
 /** Hàm GHI app được gọi. Gọi hàm ngoài danh sách = lỗi ngay ở đây, không tới DB. */
-export const HAM_GHI = new Set(['wh_sua_dong', 'wh_huy_dong', 'wh_duyet_dong', 'wh_bo_qua_dong', 'wh_kiem_ke'] as const)
+export const HAM_GHI = new Set(['wh_sua_dong', 'wh_huy_dong', 'wh_duyet_dong', 'wh_bo_qua_dong', 'wh_kiem_ke', 'wh_kiem_ke_kim_giang', 'wh_cap_nhat_bao_cao'] as const)
 type HamGhi = typeof HAM_GHI extends Set<infer T> ? T : never
 
 /** Mọi lần ghi từ app đều mang nguồn này (DB kiểm: sheet | app | portal | bot). */
 export const NGUON_APP = 'app'
 
 export type KetQuaKiemKe = { internal_code: string; ton_truoc: number; so_dem: number; chenh: number; id: number | null }
+
+/** Cách xử lý từng mã đổi số — nghĩa đầy đủ ở hàm DB wh_cap_nhat_bao_cao. */
+export type CachBaoCao = 'ghi' | 'da_dem' | 'chua_dau_ky' | 'chua_co_ma'
+export type KetQuaBaoCao = {
+  moc: boolean; truocLuc: string | null; soMa: number
+  dong: { sp: string; ten: string; ma: string | null; truoc: number; sau: number; cach: CachBaoCao; demLuc: string | null }[]
+}
 
 /**
  * Lỗi DB → câu cho người dùng. `raise exception` của hàm (mã P0001) là lỗi NGHIỆP VỤ viết sẵn tiếng Việt → hiện nguyên văn.
@@ -71,12 +79,19 @@ export function taoKhoGhi(rpc: GoiHam, { nguoi }: { nguoi: string }) {
       const r = await chay<{ id: number }>('wh_bo_qua_dong', { id: kiemId(id), ly_do: (lyDo ?? '').trim() || undefined })
       return { id: Number(r?.id) }
     },
-    /** Kiểm kê: số đếm thực tế → DB ghi dòng "Điều chỉnh" cho phần chênh, có hiệu lực ngay. */
-    async kiemKe(items: { internal_code: string; so_dem: unknown }[], kho = 'NX'): Promise<KetQuaKiemKe[]> {
+    /** Kiểm kê: số đếm thực tế → DB ghi dòng "Điều chỉnh" cho phần chênh, có hiệu lực ngay. Kim Giang: `luc` = giờ đếm xong (báo cáo VTP so theo giờ này). */
+    async kiemKe(items: { internal_code: string; so_dem: unknown }[], kho = 'NX', luc?: string): Promise<KetQuaKiemKe[]> {
       const ds: MucKiemKe[] = chuanHoaKiemKe(items)
-      const r = await chay<Record<string, unknown>[]>('wh_kiem_ke', { kho, items: ds })
+      if (kho === 'KG' && !luc?.includes('T')) throw new Error('Chọn cả ngày và giờ đếm xong')
+      const r = await (kho === 'KG' ? chay<Record<string, unknown>[]>('wh_kiem_ke_kim_giang', { luc, items: ds }) : chay<Record<string, unknown>[]>('wh_kiem_ke', { kho, items: ds }))
       return (r ?? []).map((d) => ({ internal_code: String(d.internal_code), ton_truoc: Number(d.ton_truoc ?? 0), so_dem: Number(d.so_dem ?? 0),
         chenh: Number(d.chenh ?? 0), id: d.id == null ? null : Number(d.id) }))
+    },
+    /** Báo cáo tồn Viettel Post: phần chênh so với báo cáo trước → dòng Nhập / Xuất. `ghi` false = chỉ xem trước. */
+    async capNhatBaoCao(kho: string, bc: BaoCaoVtp, ghi = false): Promise<KetQuaBaoCao> {
+      const r = await chay<{ moc: boolean; truoc_luc: string | null; so_ma: number; dong: Record<string, unknown>[] }>('wh_cap_nhat_bao_cao', { kho, ...bc, ghi: ghi || undefined })
+      return { moc: r.moc, truocLuc: r.truoc_luc, soMa: Number(r.so_ma), dong: (r.dong ?? []).map((d) => ({ sp: String(d.sp), ten: String(d.ten ?? ''), ma: (d.ma as string) ?? null,
+        truoc: Number(d.truoc), sau: Number(d.sau), cach: d.cach as CachBaoCao, demLuc: (d.dem_luc as string) ?? null })) }
     },
   }
 }

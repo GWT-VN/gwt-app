@@ -8,10 +8,11 @@ import { apLoc, docTatCa, type TruongDuLieu } from '@/bang/locTruong'
 import { BangDungSan } from '@/components/BangDungSan'
 import type { CotBang } from '@/components/ui/use-cot-bang'
 import { daCauHinhKho, kho, type DongTon } from '@/lib/kho/doc'
-import { TON_DA_CHOT, nhanCanhBao } from '@/lib/kho/nhan'
+import { KHO, coTon, nhanCanhBao, tenKho } from '@/lib/kho/nhan'
 import { hoiQuyen } from '@/lib/nen-tang/kiem-quyen'
 import { ChonKho } from './_chon-kho'
-import { chanKho } from './_gac'
+import { NutBaoCaoVtp } from './_bao-cao-vtp'
+import { chanKho, coTheSuaKho } from './_gac'
 import { GhiChuKho, KhungBangKho, KhungKho, LinkMa, LoiKho, congCuKho, khoTu, ngayVN, sl, thu } from './_ui'
 import { TAB_TON, TRUONG_TON } from './truong-kho'
 
@@ -41,13 +42,14 @@ const CANH_BAO = [{ giaTri: 'sap_het', nhan: nhanCanhBao('sap_het') }, { giaTri:
 export default async function KhoTonPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await chanKho()
   const sp = await searchParams
+  if (!sp.kho) redirect(`/kho?kho=${(KHO.find((x) => x.ton) ?? KHO[0]).ma}`)
   const k = khoTu(sp.kho)
-  if (!TON_DA_CHOT) redirect(`/kho/nhat-ky${k !== 'NX' ? `?kho=${k}` : ''}`)
   if (!daCauHinhKho()) return <KhungKho tieuDe="Tồn kho" kho={k}><LoiKho /></KhungKho>
-  const [r, tabRieng, quyen] = await Promise.all([
-    thu(() => kho().ton(k)),
+  const [r, tabRieng, quyen, sua] = await Promise.all([
+    coTon(k) ? thu(() => kho().ton(k)) : { ok: true as const, v: { kho: k, ghiGanNhat: null, dong: [] as DongTon[] } },
     listTabView('kho_ton_tab'),
     hoiQuyen({ viewChung: ['he_thong.view_chung', 'QUANLY'] }),
+    coTheSuaKho(),
   ])
   if (!r.ok) return <KhungKho tieuDe="Tồn kho" kho={k}><LoiKho loi={r.loi} /></KhungKho>
   const { dong, ghiGanNhat } = r.v
@@ -76,8 +78,11 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
           cot={COT}
           dienThoai={{ tren: 'ten', duoi: 'ma', duoiPhai: 'ton' }}
           tong={loc.length}
-          nutChinh={<ChonKho kho={k} />}
-          congCu={congCuKho}
+          nutChinh={<><ChonKho kho={k} />{sua && k === 'KG' && <NutBaoCaoVtp kho={k} />}</>}
+          congCu={congCuKho(k)}
+          rong={dong.length ? undefined : coTon(k)
+            ? { kieu: 'loc', tieuDe: `${tenKho(k)} chưa có tồn đầu kỳ`, moTa: 'Ghi kiểm kê lần đầu thì tồn hiện ra ở đây.' }
+            : { kieu: 'loc', tieuDe: `${tenKho(k)} đang ẩn tồn`, moTa: 'Số tồn hiện lại sau khi kiểm kê lại cả kho một lượt.' }}
           dong={loc.map((d) => ({
             khoa: d.internal_code,
             href: `/kho/ma/${encodeURIComponent(d.internal_code)}${k !== 'NX' ? `?kho=${k}` : ''}`,
@@ -99,7 +104,7 @@ export default async function KhoTonPage({ searchParams }: { searchParams: Promi
               cap_nhat: <span className="text-muted-foreground">{ngayVN(d.cap_nhat)}</span>,
             },
           }))}
-          ghiChu={<GhiChuKho moTa={`Tồn tính từ các dòng sổ đã duyệt mã · bot ghi gần nhất ${ngayVN(ghiGanNhat)}`} />}
+          ghiChu={ghiGanNhat && <GhiChuKho kho={k} moTa={`Tồn tính từ các dòng sổ đã duyệt mã · ghi gần nhất ${ngayVN(ghiGanNhat)}`} />}
         />
       </Suspense>
     </KhungBangKho>

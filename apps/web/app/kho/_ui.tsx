@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableWra
 import { CHON_BANG_GHIM } from '@/components/ui/table-styles'
 import { O_TIM_PILL } from '@/components/ui/bang-styles'
 import type { ReactNode } from 'react'
-import { TON_DA_CHOT, chungTuEton, linkTinDiscord, tenKho } from '@/lib/kho/nhan'
+import { LINK_SHEET_KIEM_KG, chungTuEton, coTon, linkTinDiscord, tenKho } from '@/lib/kho/nhan'
 import { ChonKho } from './_chon-kho'
 import { MenuKho } from './_menu-kho'
 import { TRANG_THAI_SO } from './truong-kho'
@@ -22,7 +22,7 @@ import { hienNgay } from '@/lib/dinh-dang-ngay'
 export const LINK_SHEET_KHO = 'https://docs.google.com/spreadsheets/d/1etncdbnKDQg2jIsJjc556pvT1HI0HTrKnMbNDeRr4d0'
 
 /** Menu ⋯ của màn Kho: Google Sheet, Lịch sử sửa + tự làm mới. */
-export const congCuKho = <MenuKho sheet={LINK_SHEET_KHO} />
+export const congCuKho = (kho?: string) => <MenuKho sheet={kho === 'KG' ? LINK_SHEET_KIEM_KG : LINK_SHEET_KHO} />
 
 /**
  * Khung màn KHÔNG phải danh sách. Báo cáo tháng, Kiểm kê: cùng đầu trang + thanh công cụ với các bảng kho (`DataViewToolbar`).
@@ -41,7 +41,7 @@ export function KhungKho({ tieuDe, moTa, thanh, children, kho = 'NX', hienTai }:
     <ManV2>
       <CauHinhBangDs>
         {hienTai ? (
-          <KhungTrangChiTiet ve={{ nhan: TON_DA_CHOT ? 'Tồn kho' : 'Nhật ký nhập / xuất', href: `${TON_DA_CHOT ? '/kho' : '/kho/nhat-ky'}${kho !== 'NX' ? `?kho=${kho}` : ''}` }} nhanDs="mã hàng" hienTai={hienTai} thaoTac={congCuKho}>
+          <KhungTrangChiTiet ve={{ nhan: coTon(kho) ? 'Tồn kho' : 'Nhật ký nhập / xuất', href: `${coTon(kho) ? '/kho' : '/kho/nhat-ky'}?kho=${kho}` }} nhanDs="mã hàng" hienTai={hienTai} thaoTac={congCuKho(kho)}>
             <div className="space-y-4">
               <PageHeader tieuDe={tieuDe} meta={[tenKho(kho), ...(moTa ? [moTa] : [])]} />
               {children}
@@ -49,10 +49,10 @@ export function KhungKho({ tieuDe, moTa, thanh, children, kho = 'NX', hienTai }:
           </KhungTrangChiTiet>
         ) : (
           <TrangDuLieu>
-            <DataViewToolbar tieuDe={tieuDe} nutChinh={<ChonKho kho={kho} />} tabs={thanh} dangXem="bang" loc={congCuKho} />
+            <DataViewToolbar tieuDe={tieuDe} nutChinh={<ChonKho kho={kho} />} tabs={thanh} dangXem="bang" loc={congCuKho(kho)} />
             <div className="space-y-4">
               {children}
-              {moTa && <GhiChuKho moTa={moTa} />}
+              {moTa && <GhiChuKho moTa={moTa} kho={kho} />}
             </div>
           </TrangDuLieu>
         )}
@@ -73,8 +73,8 @@ export function KhungBangKho({ children }: { children: ReactNode }) {
 }
 
 /** Một dòng chữ mờ dưới bảng: số liệu của màn tính thế nào (như Nhật ký thao tác) — không khối màu. */
-export function GhiChuKho({ moTa }: { moTa: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{moTa}. Bắp ghi sổ từ Discord, cập nhật khoảng mỗi 20 giây.</p>
+export function GhiChuKho({ moTa, kho }: { moTa: ReactNode; kho?: string }) {
+  return <p className="text-sm text-muted-foreground">{moTa}. {kho === 'KG' ? 'Sổ Kim Giang cập nhật khi tải báo cáo Viettel Post lên.' : 'Bắp ghi sổ từ Discord, cập nhật khoảng mỗi 20 giây.'}</p>
 }
 
 export function TrangThai({ ma }: { ma: string | null | undefined }) {
@@ -186,5 +186,4 @@ export async function thu<T>(fn: () => Promise<T>): Promise<{ ok: true; v: T } |
   try { return { ok: true, v: await fn() } } catch (e) { return { ok: false, loi: String((e as Error)?.message ?? e) } }
 }
 
-/** ?kho= hợp lệ (NX/HCM), mặc định NX. */
-export const khoTu = (x?: string) => (x === 'HCM' ? 'HCM' : 'NX')
+export { khoTu } from '@/lib/kho/nhan'

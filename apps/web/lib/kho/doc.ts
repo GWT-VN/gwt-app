@@ -7,13 +7,14 @@
  * `taoKho(rpc)` thuần (test bằng lời gọi giả); `kho()` nối DB thật (chỉ server).
  */
 import { mdClient } from '@/lib/nen-tang/db'
+import type { DongBaoCaoVtp, GhepMa } from './tep'
 
 /** Gọi một hàm DB `fn(p jsonb)`; `p` undefined = hàm không tham số. Lỗi ném ra giữ `code` của DB. */
 export type GoiHam = (fn: string, p?: Record<string, unknown>) => Promise<unknown>
 
 /** Hàm ĐỌC app được gọi. Gọi hàm ngoài danh sách = lỗi ngay ở đây, không tới DB. */
 export const HAM_DOC = new Set(['wh_app_ton', 'wh_app_nhat_ky', 'wh_app_cho_duyet', 'wh_app_bao_cao', 'wh_app_the_kho',
-  'wh_app_lich_su_sua', 'wh_app_danh_muc'] as const)
+  'wh_app_lich_su_sua', 'wh_app_danh_muc', 'wh_app_bao_cao_kho', 'wh_app_ghep_ma'] as const)
 type HamDoc = typeof HAM_DOC extends Set<infer T> ? T : never
 
 export const MOI_TRANG = 100
@@ -48,6 +49,8 @@ export type DongLichSu = {
 }
 export type LocLichSu = { nguon?: string; hanhDong?: string; tuNgay?: string; trang?: number }
 export type MucDanhMuc = { ma: string; ten: string | null }
+/** Báo cáo tồn Viettel Post mới nhất đã tải lên (chỉ kho KG). */
+export type BaoCaoKho = { xuatLuc: string; tep: string; nguoi: string; dong: (DongBaoCaoVtp & { ma: string | null })[] }
 export type LocNhatKy = { kho?: string; loai?: string; trangThai?: string; ma?: string; tuKhoa?: string; tuNgay?: string; denNgay?: string; trang?: number }
 
 const boTrong = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''))
@@ -102,6 +105,14 @@ export function taoKho(rpc: GoiHam) {
     async danhMuc(): Promise<MucDanhMuc[]> {
       const r = await goi<Record<string, unknown>[]>('wh_app_danh_muc')
       return (r ?? []).filter((d) => d.ma).map((d) => ({ ma: String(d.ma), ten: (d.ten as string) ?? null }))
+    },
+    async baoCaoKho(kho: string): Promise<BaoCaoKho | null> {
+      const r = await goi<{ xuat_luc: string; tep: string; nguoi: string; dong: Record<string, unknown>[] } | null>('wh_app_bao_cao_kho', { kho })
+      return r && { xuatLuc: r.xuat_luc, tep: r.tep, nguoi: r.nguoi, dong: (r.dong ?? []).map((d) => ({ ...(d as BaoCaoKho['dong'][number]), ton: soBat(d.ton) })) }
+    },
+    /** Mã của bên giữ kho → mã nội bộ (null = chưa có, không đoán). */
+    async ghepMa(sp: string[]): Promise<GhepMa[]> {
+      return (await goi<GhepMa[]>('wh_app_ghep_ma', { items: sp.map((x) => ({ sp: x })) })) ?? []
     },
     async choDuyet(kho = 'NX'): Promise<DongChoDuyet[]> {
       const r = await goi<Record<string, unknown>[]>('wh_app_cho_duyet', { kho })
