@@ -44,6 +44,16 @@ test('serial: chuẩn hoá, khớp danh sách thì yên; sai model, gần giốn
   assert.deepEqual(soatSerial(['30004'], '', SR, []), { serial: ['30004'], xem: [], ghi: ['serial chưa có trong danh sách'] })
 })
 
+test('báo trùng chỉ khi gửi lặp: cùng mã, cùng số, cách ≤ 5 phút, không có hai serial khác nhau', () => {
+  const phut = (n) => ({ ...TIN, luc: new Date(Date.parse(TIN.luc) + n * 6e4).toISOString(), link: `L${n}` })
+  const cu = ap([], d({ so_luong: 6 })), xem = (them, n) => apDung(cu, [d(them)], phut(n), { ma: MA, serial: SR })[0].xem
+  assert.match(xem({ so_luong: 6 }, 1), /có thể trùng dòng 1/)
+  assert.equal(xem({ so_luong: 6 }, 40), '') // cùng mã ở chỗ khác, gửi sau
+  assert.equal(xem({ so_luong: 18 }, 1), '') // khác số lượng
+  const may = ap([], d({ so_luong: 1, serial: ['A20260101N1A00000054'] }))
+  assert.equal(apDung(may, [d({ so_luong: 1, serial: ['A20260101N1A00000099'] })], phut(1), { ma: MA, serial: new Map() })[0].xem, '') // hai máy khác nhau
+})
+
 test('sửa chính dòng đó không tự báo trùng serial với mình', () => {
   const cu = ap([], d({ so_luong: 1, serial: ['A20260101N1A00000054'] }))
   assert.equal(ap(cu, d({ viec: 'sua', dong_so: 1, so_luong: 1, serial: ['A20260101N1A00000054'] }))[0].xem, '')

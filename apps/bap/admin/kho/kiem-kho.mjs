@@ -37,6 +37,11 @@ export function soatSerial(ds, ma, danhSach, dongKhac) {
   return { serial, xem, ghi }
 }
 
+const phutGio = (g) => { const [h, m, d, t] = (g ?? '').split(/\D/).map(Number); return Date.UTC(2000, t - 1, d, h, m) / 6e4 } // "09:15 30/12"
+/** Gửi lặp = cùng mã, cùng số, tin khác, cách ≤ 5 phút, không có hai serial khác nhau. Cùng mã ở chỗ khác là chuyện thường, không báo. */
+const guiLap = (r, dongKhac) => dongKhac.find((x) => r.ma && x.ma === r.ma && x.sl === r.sl && x.tin !== r.tin && Math.abs(phutGio(x.gio) - phutGio(r.gio)) <= 5
+  && !(x.serial?.length && r.serial.length && !x.serial.some((s) => r.serial.includes(s))))
+
 /** Kết quả đọc một tin → các dòng Sheet cần ghi (dòng mới + dòng sửa). `rows` = dòng đang có. */
 export function apDung(rows, dong, tin, { ma: dsMa, serial: dsSerial }) {
   const co = new Map(rows.map((r) => [r.so, r])), ra = []
@@ -54,6 +59,8 @@ export function apDung(rows, dong, tin, { ma: dsMa, serial: dsSerial }) {
       r = { so: n, ma, ten: d.ten, sl, tt: d.tinh_trang, serial: s.serial, ghi: [d.ghi_chu, ...s.ghi].filter(Boolean).join('; '),
         xem: [sl === '' && 'chưa rõ số lượng', !ma && 'chưa khớp mã', d.can_xem, ...s.xem].filter(Boolean).join('; '),
         ai: cu?.ai ?? tin.ai, gio: cu?.gio ?? gioVN(tin.luc), tin: cu?.tin ?? tin.link, ...(cu ? { sua: true } : {}) }
+      const lap = !cu && guiLap(r, [...co.values()])
+      if (lap) r.xem = [r.xem, `có thể trùng dòng ${lap.so} (cùng mã, cùng số, gửi sát nhau)`].filter(Boolean).join('; ')
     }
     co.set(r.so, r); ra.push(r)
   }
@@ -124,7 +131,7 @@ viec
 - them: hàng chưa có dòng nào.
 - sua: tin nói về hàng đã có dòng (trả lời tin của Bắp, "sửa dòng 12", ảnh hoặc serial gửi tiếp ngay sau cho đúng hàng đó, tin vừa được sửa lời). dong_so là số dòng; điền LẠI ĐỦ mọi trường của dòng đó, giữ phần không đổi.
 - xoa: người gửi nói bỏ dòng, ghi nhầm.
-- Cùng mã nhưng là chỗ để khác, thùng khác trong kho thì là them. Nghi là đếm lại đúng chỗ đã đếm thì vẫn them và nêu ở can_xem "có thể trùng dòng N".
+- Tin nêu lại mã kèm số lượng là hàng ở chỗ khác, thùng khác: LUÔN them, kể cả gửi ngay sau và cùng số lượng; không gộp vào dòng cũ. KHÔNG nêu nghi trùng ở can_xem hay hoi, máy tự soát trùng.
 - Ảnh chỉ chụp quang cảnh, không thêm thông tin gì cho dòng vừa ghi: loai = khac.
 
 hoi: một câu hỏi ngắn khi thiếu thứ cần để ghi đúng (số cái mỗi thùng, mã nào), xưng "em"; không thiếu thì null. Đừng hỏi lại điều đã có trong ảnh hay lời nhắn. Đừng hỏi serial, đừng hỏi xác nhận số đã rõ.
