@@ -6,6 +6,7 @@
  */
 import { KHOA_LOC_KHACH } from '@/app/khach-hang/truong-khach'
 import { KHOA_LOC_CHO_DUYET, KHOA_LOC_LICH_SU, KHOA_LOC_NHAT_KY, KHOA_LOC_TON } from '@/app/kho/truong-kho'
+import { KHOA_LOC_DONG, KHOA_LOC_KY } from '@/app/ke-toan/truong-ke-toan'
 import { KHOA_LOC_NV } from '@/app/nhan-vien/truong-nhan-vien'
 import { KHOA_LOC_LECH } from '@/app/nhan-vien/phan-quyen/truong-lech-quyen'
 import { KHOA_LOC_CS, KHOA_LOC_KT } from '@/app/danh-sach-nguoi/truong-danh-sach-nguoi'
@@ -66,6 +67,8 @@ export const TAB_VIEW = {
   gop_khach_tab: { khoaLoc: KHOA_LOC_GOP, duongDan: '/khach/gop' },
   nuoc_tab: { khoaLoc: KHOA_LOC_NUOC, duongDan: '/nuoc' },
   duyet_tab: { khoaLoc: KHOA_LOC_DUYET, duongDan: '/duyet' },
+  ke_toan_dong_tab: { khoaLoc: KHOA_LOC_DONG, duongDan: '/ke-toan' },
+  ke_toan_ky_tab: { khoaLoc: KHOA_LOC_KY, duongDan: '/ke-toan' },
   can_don_tab: { khoaLoc: KHOA_LOC_CAN_DON, duongDan: '/can-don' },
 } satisfies Record<string, { khoaLoc: string[]; duongDan: string }>
 

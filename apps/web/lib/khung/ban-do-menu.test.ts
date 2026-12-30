@@ -21,6 +21,16 @@ test('khu theo quyền: không vào CS/Sales/Kho thì không có khu đó; Quả
   expect(hrefs(qt.menu)).toEqual(['/audit'])
 })
 
+test('Kế toán: đúng vai trò mới mở được khu (một mục Kỳ hoá đơn), còn lại vẫn "sắp có"', () => {
+  const kt = (v: DauVaoKhung) => lapKhu(v).find((k) => k.id === 'ke-toan')!
+  expect([kt(dv()).sapCo, kt(dv()).menu]).toEqual([true, []])
+  const mo = kt(dv([], { vaoKeToan: true }))
+  expect([mo.sapCo, hrefs(mo.menu)]).toEqual([undefined, ['/ke-toan']])
+  const khu = lapKhu(dv([], { vaoKeToan: true }))
+  expect(khuCuaDuong('/ke-toan/hoa-don/2026-09', khu)).toBe('ke-toan')
+  expect(mucCuaDuong('/ke-toan/hoa-don/2026-09', mo.menu)?.href).toBe('/ke-toan')
+})
+
 test('menu lọc theo quyền như thanh menu cũ; nhóm rỗng sau lọc thì bỏ hẳn', () => {
   const cs = (v: DauVaoKhung) => lapKhu(v).find((k) => k.id === 'cskh')!.menu
   // Lát 4 (CEO 17/12): Tổng quan · Ticket · Khách hàng · Danh mục; nhóm Theo dõi đã dời (Kho serial tab Đã lắp, Việc › Lịch).

@@ -14,6 +14,8 @@ export type DauVaoKhung = {
   chiKyThuat: boolean
   vaoCS: boolean
   vaoSales: boolean
+  /** Vai trò Kế toán / Tài chính / CEO / admin (`coTheVaoKeToan`); không có → khu Kế toán hiện "sắp có". */
+  vaoKeToan?: boolean
   /** Vai trò "Sửa danh sách người" → mục Danh sách người (khớp chặn ở /danh-sach-nguoi). */
   suaDs: boolean
   /** Menu khu Wiki dựng ở server từ dữ liệu wiki (`menuWiki()`); thiếu → chỉ "Trang chủ Wiki". */
@@ -133,7 +135,7 @@ export function lapKhu(v: DauVaoKhung): KhuBanDo[] {
     ...(co('kho.ton.xem') ? [kho] : []),
     wiki,
     { id: 'nhan-su', ten: 'Nhân sự', mau: '#b0518f', menu: [], sapCo: true },
-    { id: 'ke-toan', ten: 'Kế toán', mau: '#3f8a6a', menu: [], sapCo: true },
+    { id: 'ke-toan', ten: 'Kế toán', mau: '#3f8a6a', ...(v.vaoKeToan ? { menu: [m('Kỳ hoá đơn', '/ke-toan')] } : { menu: [], sapCo: true }) },
     ...(quanTri.menu.length ? [quanTri] : []),
   ]
 }

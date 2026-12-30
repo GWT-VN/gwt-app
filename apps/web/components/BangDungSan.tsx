@@ -28,7 +28,7 @@ import { useBoCuc } from '@/components/ui/use-bo-cuc'
  * Một dòng: ô ĐÃ DỰNG ở server theo id cột (Server Component không truyền được hàm vẽ ô sang client). `href` = trang chi
  * tiết (menu chuột phải: Mở chi tiết + Sao chép đường dẫn); `ma` = giá trị "Sao chép mã" (bỏ trống = `khoa`).
  */
-export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: string; ma?: string }
+export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: string; ma?: string; /** Mục riêng của dòng, đầu menu chuột phải (`ContextMenuItem`). */ menu?: ReactNode }
 
 /**
  * Bảng danh sách CHỈ ĐỌC theo khuôn Ticket F bản chốt 27/11 (docs/rework/2026-11-27-khuon-f-huong-dan-agent.md) cho màn mà
@@ -39,10 +39,12 @@ export type DongDungSan = { khoa: string; o: Record<string, ReactNode>; href?: s
  * Rỗng / lỗi nguồn vẫn giữ nguyên thanh công cụ (EmptyState dưới thanh, như Khách hàng).
  */
 export function BangDungSan({
-  tieuDe, nhan, bang, tabCoDinh, tabRieng, quyenTabChung, viDuTen, khu,
-  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, congCu, rong, ghiChu, canhBao, sapXep,
+  tieuDe, nhan, bang, tabCoDinh, tabRieng, quyenTabChung, viDuTen, khu, themTab,
+  timKiem, truong, locCot, cot, dienThoai, dong, tong, trang = 1, soTrang = 1, moiTrang, nutChinh, congCu, rong, ghiChu, canhBao, sapXep, dau,
 }: {
   tieuDe: string
+  /** Thay chỗ tiêu đề khi bảng nằm trong trang đã có h1; `tieuDe` vẫn là tên bảng cho trình đọc màn hình. */
+  dau?: ReactNode
   /** Danh từ bản ghi: "mã hàng", "dòng sổ"… */
   nhan: string
   bang: BangTab
@@ -51,6 +53,8 @@ export function BangDungSan({
   quyenTabChung: boolean
   viDuTen: string
   khu: string
+  /** false = không cho tạo tab riêng (`useHangTab`). */
+  themTab?: boolean
   /** Placeholder ô tìm (`q`); bỏ trống = màn không có tìm. */
   timKiem?: string
   truong: TruongLoc[]
@@ -109,6 +113,7 @@ export function BangDungSan({
     nhan,
     khu,
     viDuTen,
+    themTab,
     dieuKien: [
       ...(q ? [{ nhan: 'Tìm', giaTri: q }] : []),
       ...dk.map((d) => {
@@ -155,6 +160,7 @@ export function BangDungSan({
 
   const menuDong = (d: DongDungSan) => (
     <>
+      {d.menu}
       {d.href && (
         <ContextMenuItem onSelect={() => router.push(d.href!)}>
           <ArrowSquareOut aria-hidden="true" />
@@ -196,6 +202,7 @@ export function BangDungSan({
       <div className="border-none border-current">
         <DataViewToolbar
           tieuDe={tieuDe}
+          dau={dau}
           timKiem={timKiem ? <OTimKiem placeholder={timKiem} aria-label={`Tìm ${nhan}`} /> : undefined}
           nutChinh={nutChinh}
           tabs={hangTab.tabs}
@@ -286,7 +293,7 @@ export function BangDungSan({
                           >
                             {/* Ô chính không có link (vd Audit) → nút DS mở panel; có link → bấm chặn ở onClickCapture. */}
                             {c.id === chinh.id && !d.href ? (
-                              <NutMoTen className="block text-left" onClick={() => xn.mo(d.khoa)}>
+                              <NutMoTen className="block max-w-full text-left" onClick={() => xn.mo(d.khoa)}>
                                 {d.o[c.id]}
                               </NutMoTen>
                             ) : (

@@ -212,6 +212,7 @@ export function CongCuXem({ dangXem, onDoiXem, dangXemCo, xemNhanh, onXemNhanh, 
 export function DataViewToolbar({
   tieuDe,
   capTieuDe: H = 'h1',
+  dau,
   timKiem,
   nutChinh,
   tabs,
@@ -220,6 +221,8 @@ export function DataViewToolbar({
   tieuDe: ReactNode
   /** Cấp thẻ tiêu đề — trang tài liệu (/ds) dùng h2. */
   capTieuDe?: 'h1' | 'h2'
+  /** Đứng ở chỗ tiêu đề khi bảng nằm TRONG trang đã có h1 (vd tab Mua vào · Bán ra của kỳ hoá đơn). */
+  dau?: ReactNode
   timKiem?: ReactNode
   nutChinh?: ReactNode
   tabs?: ReactNode
@@ -227,7 +230,7 @@ export function DataViewToolbar({
   return (
     <div data-slot="data-view-toolbar" className={dvGoc}>
       <header className={dvDau}>
-        <H className={dvTieuDe}>{tieuDe}</H>
+        {dau ?? <H className={dvTieuDe}>{tieuDe}</H>}
         <span aria-hidden="true" className="flex-1 border-none border-current" />
         {timKiem && (
           <div data-slot="data-view-search" className={dvTim}>

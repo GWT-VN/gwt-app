@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
     root: __dirname,
   },
 
+  // Nhập một kỳ hoá đơn gửi mọi dòng trong một lượt (408 dòng ~ 0,8 MB); mặc định của Next là 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '10mb' } },
+
   // CHỈ ảnh hưởng `next dev`, production không đọc tới.
   // Mở app bằng http://127.0.0.1:3xxx thay vì http://localhost:3xxx thì Next coi đó là
   // origin lạ và CHẶN tài nguyên dev (kể cả socket HMR) — hậu quả rất khó đoán: trang

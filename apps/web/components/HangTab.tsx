@@ -45,6 +45,7 @@ export function useHangTab({
   nhan,
   khu,
   viDuTen,
+  themTab = true,
 }: {
   bang: BangTab
   coDinh: readonly TabCoDinh[]
@@ -58,6 +59,8 @@ export function useHangTab({
   khu: string
   /** Placeholder tên tab, vd "VD: Chờ linh kiện Hà Nội". */
   viDuTen: string
+  /** false = không cho tạo tab riêng (người xem không có quyền lưu tab). */
+  themTab?: boolean
 }) {
   const sp = new URLSearchParams(useSearchParams().toString())
   const pathname = usePathname()
@@ -148,7 +151,7 @@ export function useHangTab({
           <DropdownMenuContent align="start">{mucMenu(rieng, DropdownMenuItem as Muc, DropdownMenuSeparator)}</DropdownMenuContent>
         </DropdownMenu>
       )}
-      <SavedView
+      {themTab && <SavedView
         dieuKien={dieuKien}
         query={hienTai}
         khu={khu}
@@ -159,7 +162,7 @@ export function useHangTab({
         }
         chu={{ ...CHU_TAB, tieuDe: 'Thêm tab', placeholder: viDuTen, chiaSe: quyenTabChung && 'Dùng chung cho mọi người' }}
         onLuu={(v) => void luuMoi(v.ten, v.chiaSe)}
-      />
+      />}
     </>
   )
 

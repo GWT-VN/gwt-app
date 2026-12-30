@@ -51,7 +51,8 @@ GE), chung đăng nhập / nav / design / deploy / **một Postgres**.
 | **CSKH** | khu gốc (`/`, `/ticket`, `/khach-hang`, `/bao-tri`, `/ky-thuat`…) | schema `public` (`cs_*`, `tickets`, `installed_base`…) | **Production**, dùng thật hằng ngày |
 | **Việc (Work)** | `/work`, `/work/team`, `/work/tu-sinh` | schema `work` | Production: schema + việc tự sinh (pg_cron 15′); GĐ1 còn nợ |
 | **Sales** | `/sales` + đơn/khách CRUD | `customers`, `sales_orders`, `sales_order_items`, `sales_order_lines`, `customer_purchases` | **Production**: đọc (Lát 1+2) + **ghi bản nền** đã lên; đợt lọc/giá/thanh toán đang làm |
-| Kho · Nhân sự · Kế toán · Marketing | chưa có | — | mới là ô xám trong app-launcher |
+| **Kế toán** (chỉ ở v2, nhánh `rework/v2.0.0`) | `/ke-toan`, `/ke-toan/hoa-don/[ky]` | schema `accounting` ở GWT-Masterdata | Phần hoá đơn, chưa áp lên dữ liệu thật. Xem [`docs/ke-toan/README.md`](docs/ke-toan/README.md) |
+| Kho · Nhân sự · Marketing | chưa có | — | mới là ô xám trong app-launcher |
 
 Trước 19/08/2026 repo tên `customer-support` và chỉ có CSKH → **mọi tài liệu ghi `app-cskh/`,
 `supabase-cskh/` đều là đường dẫn CHẾT**. Sales gom vào app này 19–20/08.

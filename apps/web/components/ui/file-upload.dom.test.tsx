@@ -207,3 +207,20 @@ test('khối /ds: bỏ hết tệp → danh sách (live region) vẫn còn để
   for (const b of screen.getAllByRole('button', { name: /^Bỏ / })) await user.click(b)
   expect(screen.getByRole('list', { name: 'Tệp đã chọn' }).children.length).toBe(0)
 })
+
+/** Mục kéo thả giả: thư mục trả con theo từng lô như trình duyệt (readEntries gọi tới khi rỗng). */
+const mucTep = (f: File) => ({ isFile: true, isDirectory: false, file: (ok: (f: File) => void) => ok(f) })
+const mucThuMuc = (con: object[]) => ({
+  isFile: false, isDirectory: true,
+  createReader: () => { const lo = [con.slice(0, 1), con.slice(1), []]; return { readEntries: (ok: (d: object[]) => void) => ok(lo.shift() ?? []) } },
+})
+
+test('FileDrop thuMuc: thả cả thư mục (kể cả thư mục con) → trả hết tệp bên trong; bấm chọn = chọn thư mục', async () => {
+  const onChon = vi.fn()
+  render(<FileDrop thuMuc goiY="Thư mục" onChonTep={onChon} />)
+  const [a, b, c] = ['a.xlsx', 'b.xlsx', 'c.xlsx'].map((t) => tep(t, 1))
+  const goc = mucThuMuc([mucTep(a), mucTep(b), mucThuMuc([mucTep(c)])])
+  fireEvent.drop(screen.getByText(/Kéo thả thư mục/), { dataTransfer: { files: [], items: [{ kind: 'file', webkitGetAsEntry: () => goc }] } })
+  await vi.waitFor(() => expect(onChon).toHaveBeenCalledWith([a, b, c]))
+  expect(document.querySelector('input[type=file]')!.hasAttribute('webkitdirectory')).toBe(true)
+})

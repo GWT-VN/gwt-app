@@ -10,7 +10,11 @@ import { saoChep } from '@/lib/sao-chep'
  * Thao tác thanh trên của trang chi tiết (`KhungTrangChiTiet thaoTac`) cho trang server component: ĐÚNG cụm của trang khách —
  * chip "Sao chép đường dẫn" · ⋯ (Sao chép mã … · Sao chép đường dẫn). `them` = nút riêng của trang, đứng trước.
  */
-export function ThaoTacChiTiet({ ma, nhanMa, them }: { ma?: string | null; nhanMa?: string; them?: React.ReactNode }) {
+export function ThaoTacChiTiet({ ma, nhanMa, them, menu }: {
+  ma?: string | null; nhanMa?: string; them?: React.ReactNode
+  /** Mục riêng của trang (`DropdownMenuItem`), đầu menu ⋯. */
+  menu?: React.ReactNode
+}) {
   const chepDuong = () => void saoChep(location.href)
   return (
     <>
@@ -29,6 +33,7 @@ export function ThaoTacChiTiet({ ma, nhanMa, them }: { ma?: string | null; nhanM
           </DropdownMenuTrigger>
         </TooltipNhanh>
         <DropdownMenuContent align="end">
+          {menu}
           {ma && (
             <DropdownMenuItem onSelect={() => void saoChep(ma)}>
               <Copy aria-hidden="true" />

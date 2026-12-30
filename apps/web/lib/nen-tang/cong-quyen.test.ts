@@ -72,6 +72,12 @@ describe('mọi chỗ gác đều đi qua ma trận', () => {
     }
   })
 
+  it('khu Kế toán: mọi action hỏi đúng vai trò (chanKeToan) ngay câu đầu', () => {
+    const ds = doc('../../app/ke-toan/actions.ts').split(/(?=^(?:export )?async function )/m).filter((p) => /^export async function/.test(p))
+    expect(ds.length).toBeGreaterThanOrEqual(3)
+    for (const p of ds) expect(p.split('\n')[1], p.match(/function (\w+)/)![1]).toMatch(/await chanKeToan\(\)/)
+  })
+
   it('chốt mốc: đã nối đủ nhiều chỗ (chống test xanh giả khi đổi cấu trúc file)', () => {
     const tong = FILE.reduce(
       (n, [, src]) => n + [...src.matchAll(/\b(?:coQuyen|doQuyen)\(/g)].length,

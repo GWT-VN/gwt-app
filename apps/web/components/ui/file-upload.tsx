@@ -40,12 +40,27 @@ const khongVien = 'border-none border-current'
  * - `aria-invalid` → input mang aria-invalid, vùng viền red-500 (khối aria-invalid của .ui-drop; đặt qua `data-invalid`
  *   vì aria-invalid trên label vô nghĩa với trình đọc). Tắt thắng lỗi; lỗi thắng viền hover và viền lúc kéo vào (y cascade).
  * - `required` → input `required`.
+ * - `thuMuc`: thả cả thư mục (đọc hết tệp bên trong, kể cả thư mục con) hoặc tệp rời; bấm chọn = chọn một thư mục.
  * - `multiple={false}` mà thả nhiều tệp → chỉ trả tệp đầu (hộp chọn tự giới hạn). Tắt → dropEffect none (con trỏ cấm).
  */
+/** Tệp trong một mục kéo thả; thư mục thì gom cả thư mục con. `readEntries` trả từng lô, gọi tới khi rỗng. */
+async function tepTrong(muc: FileSystemEntry): Promise<File[]> {
+  if (muc.isFile) return [await new Promise<File>((ok, hong) => (muc as FileSystemFileEntry).file(ok, hong))]
+  const doc = (muc as FileSystemDirectoryEntry).createReader()
+  const con: FileSystemEntry[] = []
+  for (;;) {
+    const lo = await new Promise<FileSystemEntry[]>((ok, hong) => doc.readEntries(ok, hong))
+    if (!lo.length) break
+    con.push(...lo)
+  }
+  return (await Promise.all(con.map(tepTrong))).flat()
+}
+
 export function FileDrop({
   onChonTep,
   accept,
   multiple = true,
+  thuMuc,
   goiY,
   disabled,
   id,
@@ -57,6 +72,7 @@ export function FileDrop({
   onChonTep(tep: File[]): void
   accept?: string
   multiple?: boolean
+  thuMuc?: boolean
   goiY: ReactNode
   disabled?: boolean
   id?: string
@@ -94,7 +110,12 @@ export function FileDrop({
       onDrop={(e) => {
         e.preventDefault()
         setQua(false)
-        if (!disabled) chon(Array.from(e.dataTransfer.files))
+        if (disabled) return
+        const teps = Array.from(e.dataTransfer.files)
+        if (!thuMuc) return chon(teps)
+        // Lấy mục NGAY trong sự kiện: sau await thì trình duyệt đã xoá danh sách.
+        const muc = Array.from(e.dataTransfer.items ?? []).flatMap((x) => x.webkitGetAsEntry?.() ?? [])
+        Promise.all(muc.map(tepTrong)).then((ds) => chon(muc.length ? ds.flat() : teps), () => chon(teps))
       }}
       className={cn(
         'relative flex flex-col items-center gap-1 px-4 py-5 rounded-(--radius-lg) text-center cursor-pointer',
@@ -112,6 +133,7 @@ export function FileDrop({
         id={idInput}
         type="file"
         multiple={multiple}
+        {...(thuMuc && { webkitdirectory: '' })}
         accept={accept}
         disabled={disabled}
         required={required}
@@ -132,10 +154,10 @@ export function FileDrop({
       />
       <span id={`${idInput}-tieu-de`} className={cn(khongVien, 'text-[14px] leading-[20px] font-medium')}>
         {qua ? (
-          'Thả tệp vào đây'
+          thuMuc ? 'Thả thư mục vào đây' : 'Thả tệp vào đây'
         ) : (
           <>
-            Kéo thả tệp hoặc <u className="underline-offset-[0.15em]">chọn từ máy</u>
+            {thuMuc ? 'Kéo thả thư mục hoặc ' : 'Kéo thả tệp hoặc '}<u className="underline-offset-[0.15em]">chọn từ máy</u>
           </>
         )}
       </span>

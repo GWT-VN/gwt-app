@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { cskhNguon } from '@/lib/cskh/nguon'
 import { layNhanVien } from './phien'
 import { VAI_TRO_VAO_APP } from './vao-cua'
 import { coQuyenQuanLy, laChiKyThuat, laQuyenAdmin } from './vai-tro'
@@ -15,6 +16,16 @@ export async function coTheVaoSales(): Promise<boolean> {
   const nv = await layNhanVien()
   if (!nv) return false
   return nv.vai_tro.some((r) => ['admin', 'sales', 'sales_manager'].includes(r))
+}
+
+/**
+ * Người đang đăng nhập có vào được KHU KẾ TOÁN không: danh sách vai trò cứng (CEO chốt 04/09), khớp `accounting.nv()` trong DB.
+ * Dữ liệu chỉ có ở Masterdata → app chạy trên GWT-SalesTracking thì khu này không mở.
+ */
+export async function coTheVaoKeToan(): Promise<boolean> {
+  if (cskhNguon() !== 'md') return false
+  const nv = await layNhanVien()
+  return !!nv?.vai_tro.some((r) => ['admin', 'ceo', 'ke_toan', 'tai_chinh'].includes(r))
 }
 
 /** Dùng cho cả chặn ở server LẪN ẩn nút trên giao diện. */
