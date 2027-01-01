@@ -106,6 +106,8 @@ https://claude.ai/artifact/D1qQ7wHcTwRSMq3oZnM6sM, **không** lấy từ sheet C
   nhưng bị upsert đè nếu sheet có cùng mã.
 - 2026-12-29: CTS20 thôi tặng GN610, quà tháng 12 về combo 14.900.000đ (bình gas, lõi PCF, lõi NF, gói test) — thẻ `CTS20KM` còn một tin.
   Đổi quà của máy có thẻ KM thì sửa CẢ HAI: `chatbot.promotions` trước, thẻ trong `the-noi-dung.ts` sau (lệch số là bot chặn thẻ).
+- 2027-01-01 (VAT 10%): thẻ nạp lại từ bản xuất page Ge Water Technician 03:35 ngày 1/1; tin `CTS20KM` thứ hai (giá 2026) bỏ tay vì page chưa xoá —
+  lần xuất sau nếu còn thì bỏ tiếp. 7 giá lõi tháng 1 đã đổi ở `chatbot.promotions`. Giá ví dụ trong lời dặn (`tu-tra.ts`) đổi theo.
 - View chỉ thấy tháng hiện tại: đã chép sẵn tháng 11 và tháng 12/2026. Sang tháng mới, hoặc artifact đổi giá, phải ghi lại
   `chatbot.promotions` (Data → `execute_sql`) — không thì bot báo giá niêm yết, không quà.
 

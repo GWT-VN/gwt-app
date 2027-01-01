@@ -2,13 +2,13 @@
  * TỆP SINH — đừng sửa tay. Nội dung thẻ "Hỗ trợ trả lời" Pancake (chỉ thẻ có trong the-tra-loi.ts) bot được gửi.
  * Cập nhật: xuất lại từ Pancake rồi chạy scripts/the-tra-loi-tu-xlsx.ts "<tệp>.xlsx".
  */
-export const NGAY_XUAT_THE = "2026-11-30";
+export const NGAY_XUAT_THE = "2027-01-01";
 export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: readonly string[]; chiNv?: string }[]>> = {
   "baotri": [
     {
-      "chu": "Dạ em gửi anh/chị ước tính tổng chi phí vận hành/bảo trì hàng năm (gồm muối hoàn nguyên, bảo trì và chia nhỏ chi phí hao mòn lõi lọc theo từng năm):\n\n1. WH15A: ~7.4 triệu/năm\n\n2. WH30A: ~15.2 triệu/năm\n\n3. WH15A ECO: ~9.6 triệu/năm\n\n3. WH30A ECO: ~12.6 triệu/năm\n\n(Chi tiết từng hạng mục chi phí anh/chị xem trong bảng ảnh đính kèm phía trên giúp em nhé ạ!)",
+      "chu": "Dạ em gửi anh/chị ước tính tổng chi phí vận hành/bảo trì hàng năm (gồm muối hoàn nguyên, bảo trì và chia nhỏ chi phí hao mòn lõi lọc theo từng năm):\n\n1. WH15A: ~7.4 triệu/năm\n\n2. WH30A: ~15.2 triệu/năm\n\n3. WH15A ECO: ~10.1 triệu/năm\n\n3. WH30A ECO: ~13.1 triệu/năm\n\n(Chi tiết từng hạng mục chi phí anh/chị xem trong bảng ảnh đính kèm phía trên giúp em nhé ạ!)",
       "anh": [
-        "https://content.pancake.vn/2-25/2025/8/14/4b3ecde723a05ffc12a3ee0f74722d07a671cde0.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/b66f2485f2b675bd243a92f72be5a7673d746e8d.jpg" // pii-ok: mã ảnh CDN
       ]
     },
     {
@@ -82,27 +82,27 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "whproductinfo": [
     {
-      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE WH30A:\n- Công dụng: Sạch độc chất, sạch Clo và triệt tiêu hoàn toàn cặn Canxi (hết hẳn bám cặn, xơ rối da tóc).\n- Phù hợp: Villa, biệt thự lớn hoặc số lượng người sử dụng nhiều\n- Giá trọn gói: 249.950.000đ (Gồm lắp đặt + Bảo hành 10 năm + Miễn phí 4 lần bảo trì năm đầu).",
+      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE WH30A:\n- Công dụng: Sạch độc chất, sạch Clo và triệt tiêu hoàn toàn cặn Canxi (hết hẳn bám cặn, xơ rối da tóc).\n- Phù hợp: Villa, biệt thự lớn hoặc số lượng người sử dụng nhiều\n- Giá trọn gói: 252.250.000đ (Gồm lắp đặt + Bảo hành 1 năm toàn bộ thiết bị, 10 năm linh kiện cốt lõi + Miễn phí 4 lần bảo trì năm đầu).",
       "anh": [
-        "https://content.pancake.vn/2-25/2025/4/15/c24cf09f01986bf991b86c4a8c86b5246e7f545d.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/801f3fbcc3c1725e66473ebc6eadb50c950b6d82.jpg" // pii-ok: mã ảnh CDN
       ]
     },
     {
-      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE 30A ECO\n- Công dụng: Khử sạch Clo, độc tố và triệt tiêu hoàn toàn cặn Canxi (độ cứng cao từ 90ppm) giúp bảo vệ da tóc, thiết bị.\n- Phù hợp: Chung cư, nhà phố (chỉ tập trung làm mềm nước)\n- Giá trọn gói: 149.950.000đ (Gồm: Bảo hành làm mềm 10 năm + Miễn phí 2 lần bảo trì năm đầu).",
+      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE 30A ECO\n- Công dụng: Khử sạch Clo, độc tố và triệt tiêu hoàn toàn cặn Canxi (độ cứng cao từ 90ppm) giúp bảo vệ da tóc, thiết bị.\n- Phù hợp: Chung cư, nhà phố (chỉ tập trung làm mềm nước)\n- Giá trọn gói: 151.350.000đ (Gồm: Bảo hành 1 năm toàn bộ thiết bị, 10 năm linh kiện cốt lõi + Miễn phí 2 lần bảo trì năm đầu).",
       "anh": [
-        "https://content.pancake.vn/2-25/2025/8/14/e135dd11e4f8fc590318c2d8d7627fa1e15e1cc6.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/c2aeb3b198266af2afa45ab0b8c968557c2033bc.jpg" // pii-ok: mã ảnh CDN
       ]
     },
     {
-      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE WH15A:\n- Công dụng: Sạch độc chất, sạch Clo và triệt tiêu hoàn toàn cặn Canxi (hết hẳn bám cặn, xơ rối da tóc).\n- Phù hợp: Chung cư hoặc số lượng người sử dụng ít\n- Giá trọn gói: 179.950.000đ (Gồm: Bảo hành 10 năm + Miễn phí 4 lần bảo trì năm đầu).",
+      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE WH15A:\n- Công dụng: Sạch độc chất, sạch Clo và triệt tiêu hoàn toàn cặn Canxi (hết hẳn bám cặn, xơ rối da tóc).\n- Phù hợp: Chung cư hoặc số lượng người sử dụng ít\n- Giá trọn gói: 181.650.000đ (Gồm: Bảo hành 1 năm toàn bộ thiết bị, 10 năm linh kiện cốt lõi + Miễn phí 4 lần bảo trì năm đầu).",
       "anh": [
-        "https://content.pancake.vn/2-25/2025/4/15/8943d4ad35b18560605fae8e3974845b7712c5c4.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/8fb76a08b9489742820829d25fa44ed047adad89.jpg" // pii-ok: mã ảnh CDN
       ]
     },
     {
-      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE 15A ECO\n- Công dụng: Khử sạch Clo, độc tố và triệt tiêu hoàn toàn cặn Canxi (độ cứng cao từ 90ppm) giúp bảo vệ da tóc, thiết bị.\n- Phù hợp: Chung cư, nhà phố (chỉ tập trung làm mềm nước)\n- Giá trọn gói: 119.950.000đ (Gồm: Bảo hành làm mềm 10 năm + Miễn phí 2 lần bảo trì năm đầu).",
+      "chu": "Dạ em gửi anh/chị thông tin bộ lọc tổng GE 15A ECO\n- Công dụng: Khử sạch Clo, độc tố và triệt tiêu hoàn toàn cặn Canxi (độ cứng cao từ 90ppm) giúp bảo vệ da tóc, thiết bị.\n- Phù hợp: Chung cư, nhà phố (chỉ tập trung làm mềm nước)\n- Giá trọn gói: 121.050.000đ (Gồm: Bảo hành 1 năm toàn bộ thiết bị, 10 năm linh kiện cốt lõi + Miễn phí 2 lần bảo trì năm đầu).",
       "anh": [
-        "https://content.pancake.vn/2-25/2025/4/15/f7f11b8aa8d84c06529c71e458586231d3373b2f.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/65ce0b278faf585eea6f09d633f3be7cf8fd631f.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ],
@@ -160,9 +160,9 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "CTS10KM": [
     {
-      "chu": "Dạ set máy lọc nước GE CTS10 có giá niêm yết là: 30.950.000đ\nTrong tháng này hãng đang có chương trình giảm 15% còn 26.307.500đ ạ và được tặng kèm 1 lõi lọc CFNC, 1 bình gas tạo nước sparkling và miễn phí vận chuyển toàn quốc ạ.",
+      "chu": "Dạ set máy lọc nước GE CTS10 có giá niêm yết là: 31.250.000đ\nTrong tháng này hãng đang có chương trình giảm 15% còn 26.562.500đ ạ và được tặng kèm 1 lõi lọc CFNC, 1 bình gas tạo nước sparkling và miễn phí vận chuyển toàn quốc ạ.",
       "anh": [
-        "https://content.pancake.vn/2-2611/2026/11/19/087788c998656112f47a8a4968e347caa9ff6fe3.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/ca00980c27abfc7d0898915585753f9fc70c3c1f.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ],
@@ -194,15 +194,15 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "CTD50KM": [
     {
-      "chu": "Dạ, máy lọc nước để bàn GE CTD50 hiện có giá niêm yết 𝟏𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ \nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟏𝟔.𝟗𝟓𝟕.𝟓𝟎𝟎đ \n\nNgoài ra, anh/chị còn được tặng 01 lõi lọc CFNC trị giá 5.000.000đ, đồng thời được miễn phí vận chuyển và lắp đặt trên toàn quốc ạ.",
+      "chu": "Dạ, máy lọc nước để bàn GE CTD50 hiện có giá niêm yết 𝟐𝟎.𝟐𝟓𝟎.𝟎𝟎𝟎đ ạ \nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟏𝟕.𝟐𝟏𝟐.𝟓𝟎𝟎đ \n\nNgoài ra, anh/chị còn được nhận quà tặng với tổng trị giá 8.500.000đ, gồm\n• 01 lõi lọc CFNC trị giá 5.000.000đ\n• Gói test 7 khoáng trị giá 3.000.000đ\n• Miễn phí vận chuyển toàn quốc trị giá 500.000đ\n\nBên em miễn phí lắp đặt trên toàn quốc ạ.",
       "anh": [
-        "https://content.pancake.vn/2-2610/2026/10/6/cf57fc5fc71023c3f0acc3402f8188ed78ed4c2b.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/24bffc13ccf8a4e5818ad26d950abfa32a054bda.jpg" // pii-ok: mã ảnh CDN
       ]
     },
     {
-      "chu": "Dạ, máy lọc nước để bàn GE CTD50 hiện có giá niêm yết 𝟏𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟏𝟔.𝟗𝟓𝟕.𝟓𝟎𝟎đ (Miễn phí vận chuyển và lắp đặt toàn quốc ạ)",
+      "chu": "Dạ, máy lọc nước để bàn GE CTD50 hiện có giá niêm yết 𝟐𝟎.𝟐𝟓𝟎.𝟎𝟎𝟎đ ạ\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟏𝟕.𝟐𝟏𝟐.𝟓𝟎𝟎đ (Miễn phí vận chuyển và lắp đặt toàn quốc ạ)",
       "anh": [
-        "https://content.pancake.vn/2-2604/2026/4/10/71c6aaa55ce7324fd6eb480c0f967a1474a1290f.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/a094d4e1b2103e5e8d88896ee010d0ec18bb9c19.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ],
@@ -237,15 +237,15 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "CTS20KM": [
     {
-      "chu": "Dạ, máy lọc nước để bàn GE CTS20 có giá niêm yết 𝟑𝟗.𝟗𝟓𝟎.𝟎𝟎𝟎đ ạ.\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟑𝟑.𝟗𝟓𝟕.𝟓𝟎𝟎đ \n\nvà được tặng kèm quà tặng trị giá 14.900.000đ như bên dưới ạ\n\n1. 02 Bình gas cho chức năng sparkling\n2. 02 Lõi lọc PCF sử dụng 12 tháng\n3. 01 Lõi NF sử dụng 24 tháng\n4. 01 Gói test nước 7 khoáng & các chỉ số trị giá 3.000.000 VNĐ\n5. Miễn phí vận chuyển toàn quốc\n\n(Lõi và bình gas được tặng dưới dạng voucher để khách có thể đổi khi lõi cũ hết hạn)",
+      "chu": "Dạ, máy lọc nước để bàn GE CTS20 có giá niêm yết 𝟒𝟎.𝟑𝟓𝟎.𝟎𝟎𝟎đ ạ.\nTrong tháng này, hãng đang có chương trình ưu đãi giảm 15% còn 𝟑𝟒.𝟐𝟗𝟕.𝟓𝟎𝟎đ \n\nvà được tặng kèm quà tặng trị giá 14.900.000đ như bên dưới ạ\n\n1. 02 Bình gas cho chức năng sparkling\n2. 02 Lõi lọc PCF sử dụng 12 tháng\n3. 01 Lõi NF sử dụng 24 tháng\n4. 01 Gói test nước 7 khoáng & các chỉ số trị giá 3.000.000 VNĐ\n5. Miễn phí vận chuyển toàn quốc\n\n(Lõi và bình gas được tặng dưới dạng voucher để khách có thể đổi khi lõi cũ hết hạn)",
       "anh": [
-        "https://content.pancake.vn/2-2611/2026/11/19/cb5d2227b2ba8ef0c8f256e29185d67f33012e56.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/dd7e7ef8f3c7377e3748d8b76494d684cfdfd5ed.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ],
   "CTS20lõi": [
     {
-      "chu": "Dạ máy CTS20 sử dụng hệ thống lọc gồm 2 lõi PCF và NF, mỗi lõi tích hợp nhiều bước lọc trong một, thiết kế nằm ngang nhỏ gọn, chu trình kín giúp hạn chế lây nhiễm chéo và rò rỉ nước trong quá trình vận hành.\n\nBên trong hệ thống lõi lọc gồm:\n1. Lõi lọc Polypropylene Carbon (PCF):\n- Là bước lọc đầu tiên, có kích thước lọc nhỏ hơn 5µm.\n- Loại bỏ các hạt cặn, tạp chất hữu cơ và vô cơ hoà tan, khử clo dư, cải thiện mùi vị nước.\n- Đồng thời giúp bảo vệ và kéo dài tuổi thọ cho màng lọc NF phía sau.\n- Thời gian sử dụng: 12 tháng\n- Giá thay lõi: 1.500.000đ\n\n2. Màng lọc Nano (NF) - Công nghệ G+ Mineral độc quyền của GE:\n- Kích thước lọc đến 0,001 micron, ngăn chặn hiệu quả kim loại nặng, ion có hại, chất hữu cơ, virus, vi khuẩn.\n- Giữ lại 8 khoáng chất tự nhiên có lợi trong nước: Canxi, Magie, Natri, Stronti, Kali, Axit metasilicic, Kẽm, Selen.\n- Khoáng chất được giữ lại là khoáng tự nhiên sẵn có trong nguồn nước, ở trạng thái ion hoà tan, an toàn với hàm lượng phù hợp cho sử dụng hằng ngày và dễ hấp thu với cơ thể.\n- Thời gian sử dụng: 24 – 36 tháng (tuỳ thuộc vào chất lượng nguồn nước và lưu lượng sử dụng)\n- Giá thay lõi: 3.000.000đ\n\nLink sản phẩm tại Shopee: https://s.shopee.vn/9UwcmZQusj",
+      "chu": "Dạ máy CTS20 sử dụng hệ thống lọc gồm 2 lõi PCF và NF, mỗi lõi tích hợp nhiều bước lọc trong một, thiết kế nằm ngang nhỏ gọn, chu trình kín giúp hạn chế lây nhiễm chéo và rò rỉ nước trong quá trình vận hành.\n\nBên trong hệ thống lõi lọc gồm:\n1. Lõi lọc Polypropylene Carbon (PCF):\n- Là bước lọc đầu tiên, có kích thước lọc nhỏ hơn 5µm.\n- Loại bỏ các hạt cặn, tạp chất hữu cơ và vô cơ hoà tan, khử clo dư, cải thiện mùi vị nước.\n- Đồng thời giúp bảo vệ và kéo dài tuổi thọ cho màng lọc NF phía sau.\n- Thời gian sử dụng: 12 tháng\n- Giá thay lõi: 1.500.000đ\n\n2. Màng lọc Nano (NF) - Công nghệ G+ Mineral độc quyền của GE:\n- Kích thước lọc đến 0,001 micron, ngăn chặn hiệu quả kim loại nặng, ion có hại, chất hữu cơ, virus, vi khuẩn.\n- Giữ lại 8 khoáng chất tự nhiên có lợi trong nước: Canxi, Magie, Natri, Stronti, Kali, Axit metasilicic, Kẽm, Selen.\n- Khoáng chất được giữ lại là khoáng tự nhiên sẵn có trong nguồn nước, ở trạng thái ion hoà tan, an toàn với hàm lượng phù hợp cho sử dụng hằng ngày và dễ hấp thu với cơ thể.\n- Thời gian sử dụng: 24 – 36 tháng (tuỳ thuộc vào chất lượng nguồn nước và lưu lượng sử dụng)\n- Giá thay lõi: 3.500.000đ\n\nLink sản phẩm tại Shopee: https://s.shopee.vn/9UwcmZQusj",
       "anh": [
         "https://content.pancake.vn/2-2608/2026/8/21/f6c0928064574c5c19d3e73a49de0d3543ca6ca6.jpg", // pii-ok: mã ảnh CDN
         "https://content.pancake.vn/2-2511/2025/11/27/ba4e7cacf18aa52da6cc47001bee4692b349408d.jpg", // pii-ok: mã ảnh CDN
@@ -288,12 +288,12 @@ export const NOI_DUNG_THE: Readonly<Record<string, readonly { chu: string; anh: 
   ],
   "sosanhwh2": [
     {
-      "chu": "Em gửi anh/chị bảng giá 4 giải pháp lọc tổng GE. Nếu nhà mình là biệt thự/nhiều người thì dòng WH30A - 250 triệu hoặc WH30A ECO - 150 triệu là phù hợp nhất, còn căn hộ chung cư/ít người thì dòng WH15A - 180 triệu hoặc WH15A ECO - 120 triệu là phù hợp nhất ạ.",
+      "chu": "Em gửi anh/chị bảng giá 4 giải pháp lọc tổng GE. Nếu nhà mình là biệt thự/nhiều người thì dòng WH30A - 252 triệu hoặc WH30A ECO - 151 triệu là phù hợp nhất, còn căn hộ chung cư/ít người thì dòng WH15A - 182 triệu hoặc WH15A ECO - 121 triệu là phù hợp nhất ạ.",
       "anh": [
-        "https://content.pancake.vn/2-2606/2026/6/20/caed49a6dda31f3dcd36a208e1a5a997f57382f1.jpg", // pii-ok: mã ảnh CDN
-        "https://content.pancake.vn/2-2606/2026/6/20/cadd6612cabeaa098c69b87cedfed43e262eebeb.jpg", // pii-ok: mã ảnh CDN
-        "https://content.pancake.vn/2-2606/2026/6/20/f2d4e51df11814317283b0cda0f566c79d0ea0a7.jpg", // pii-ok: mã ảnh CDN
-        "https://content.pancake.vn/2-2606/2026/6/20/c88a0718d1e8c1d7aa5fcd8121c4e7aa193e6c42.jpg" // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/801f3fbcc3c1725e66473ebc6eadb50c950b6d82.jpg", // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/c2aeb3b198266af2afa45ab0b8c968557c2033bc.jpg", // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/8fb76a08b9489742820829d25fa44ed047adad89.jpg", // pii-ok: mã ảnh CDN
+        "https://content.pancake.vn/2-2612/2026/12/31/65ce0b278faf585eea6f09d633f3be7cf8fd631f.jpg" // pii-ok: mã ảnh CDN
       ]
     }
   ]
