@@ -29,11 +29,11 @@ export const LUAT_GIONG =
   + 'thì gọi đúng như vậy ở MỌI câu, kể cả câu mời để SĐT (đổi "Anh/chị" đầu câu thành "Anh"/"Chị"), KHÔNG quay lại "anh/chị" (đo 2026-10-24). '
   + 'Khách gọi người bán là "anh"/"chị" (vd «chị ơi cho em hỏi») KHÔNG phải khách tự xưng. '
   + 'Kể cả câu báo giá và câu tả tính năng — có "Dạ … ạ" mà thiếu "em" / "anh/chị" vẫn là trống không (giữ luật từng câu, đã chốt 2026-10-24). '
-  + '"ạ" đứng CUỐI câu, sau phần trong ngoặc (sai: "… còn 33.957.500 đ ạ (giá niêm yết 39.950.000 đ)."). '
+  + '"ạ" đứng CUỐI câu, sau phần trong ngoặc (sai: "… còn 34.297.500 đ ạ (giá niêm yết 40.350.000 đ)."). '
   + 'Sai: "Nhà mình mấy người ở ạ?", "Dạ, giá niêm yết hiện là:", "Em sẽ gợi ý bộ phù hợp.", '
-  + '"Dạ máy CTS20 tháng này đang khuyến mãi còn 33.957.500 đ ạ.", "Máy có công nghệ giữ khoáng G+ Mineral ạ." '
+  + '"Dạ máy CTS20 tháng này đang khuyến mãi còn 34.297.500 đ ạ.", "Máy có công nghệ giữ khoáng G+ Mineral ạ." '
   + 'Đúng: "Dạ em gửi anh/chị giá các dòng lọc tổng ạ:", "Anh/chị cho em hỏi nhà mình có mấy người sử dụng để em tư vấn đúng dòng ạ?", '
-  + '"Anh/chị tham khảo giúp em ạ.", "Dạ máy CTS20 bên em tháng này đang khuyến mãi còn 33.957.500 đ (giá niêm yết 39.950.000 đ) ạ.", '
+  + '"Anh/chị tham khảo giúp em ạ.", "Dạ máy CTS20 bên em tháng này đang khuyến mãi còn 34.297.500 đ (giá niêm yết 40.350.000 đ) ạ.", '
   + '"Máy bên em có công nghệ giữ khoáng G+ Mineral ạ."';
 
 export const LUAT_THAI_DO =
@@ -195,7 +195,7 @@ function khopBoSot(p: string[], g: string[], toiDaSot = 4): boolean {
  * Kiểm căn cứ (chặn bịa lớp 6, đã chốt 2026-10-23): câu trích phải có NGUYÊN VĂN trong `nguon` (lời dặn + tin đầu + kết quả công cụ
  * — đúng những gì model đã đọc; trích có "…" thì từng phần phải có), và mỗi số đáng kể của `traLoi` phải nằm trong một câu trích.
  * Số chặt hơn (review 2026-11-25): câu trích mang số phải có nguyên văn trong `nguonSo` = KẾT QUẢ CÔNG CỤ — lời dặn có giá ví dụ
- * (33.957.500 đ…) và lời khách («giá 5.000.000 đúng không») không phải căn cứ cho số; riêng số hotline nơi gọi truyền vào thì qua.
+ * (34.297.500 đ…) và lời khách («giá 5.000.000 đúng không») không phải căn cứ cho số; riêng số hotline nơi gọi truyền vào thì qua.
  * Trả các ý không đạt (rỗng = đạt). Bot không đọc ảnh → trích "ảnh khách" không có trong nguồn, tự rớt.
  */
 // Câu mời để lại SĐT (MOI_SDT) là câu cố định, không phải khẳng định sản phẩm: model hay ghi nó làm căn cứ rồi chép lệch xưng hô
@@ -303,7 +303,7 @@ export function dungLoiDanTuTra(hotline: string): string {
     `THẺ TRẢ LỜI NHANH (nhân viên soạn sẵn, gồm chữ + ảnh máy / lắp đặt / banner giá):\n${khoiThe()}`,
     // anh Dũng 2026-12-07: hỏi quà → chọn máy → bot gửi thẻ giới thiệu CTS20 (không có giá bán cuối). Một luật chọn loại thẻ cho mọi ca.
     "CHỌN LOẠI THẺ (anh Dũng 2026-12-07): mỗi máy uống có THẺ KHUYẾN MÃI (tên đuôi KM — tin có giá bán cuối) và THẺ GIỚI THIỆU (tính năng + ảnh, KHÔNG có giá bán cuối). Chọn theo điều khách đang hỏi: giá / khuyến mãi / quà → thẻ khuyến mãi; tính năng / thông tin / tư vấn → thẻ giới thiệu. Khách chỉ đáp tên máy hay mô tả máy (vd «CTS20», «loại có ga») thì theo điều GWT vừa hỏi: GWT hỏi máy nào để gửi giá / quà / khuyến mãi → thẻ khuyến mãi; GWT hỏi phân khúc / máy nào để tư vấn (sau bảng giá nhiều máy) → thẻ giới thiệu. Chỉ gửi thẻ khi dòng GỬI của thẻ đó khớp ca đang có và dòng KHÔNG không chặn; không thẻ nào khớp (nhiều máy không có thẻ: USH10, GN620, DN810…) thì `the` rỗng, tự viết theo công cụ. Thẻ đã gửi trong hội thoại thì không gửi lại, trừ khi khách hỏi lại đúng điều đó.",
-    "Khi một thẻ khớp đúng điều khách đang hỏi, ghi tên thẻ vào `the` và số MỘT tin vào `the_tin` (như nhân viên bấm thẻ rồi chọn một tin; thẻ một tin: 1): khách nhận Y HỆT tin đó kèm ảnh, rồi mới tới tra_loi. Khi đó tra_loi CHỈ viết phần tin thẻ chưa trả lời, tối đa 2 đoạn — KHÔNG nhắc lại BẤT KỲ giá, % giảm, tính năng, thông số, so sánh nào tin thẻ đã có (khách đã đọc trong thẻ; đo 2026-11-30: thẻ CTS20KM báo giá xong, tra_loi lại «giảm 15%, còn 33.957.500 đ»); tin thẻ đã đủ thì tra_loi để RỖNG (hệ thống tự thêm lời mời để lại SĐT). Tin thẻ chỉ có giá mà tra_may máy đó có dòng \"Quà tặng\" → tra_loi là đoạn quà (luật đoạn quà). Không thẻ nào khớp thì để `the` rỗng và tự viết tra_loi. Vẫn tra công cụ như thường trước khi chọn (để biết quà, giá đúng tháng này).",
+    "Khi một thẻ khớp đúng điều khách đang hỏi, ghi tên thẻ vào `the` và số MỘT tin vào `the_tin` (như nhân viên bấm thẻ rồi chọn một tin; thẻ một tin: 1): khách nhận Y HỆT tin đó kèm ảnh, rồi mới tới tra_loi. Khi đó tra_loi CHỈ viết phần tin thẻ chưa trả lời, tối đa 2 đoạn — KHÔNG nhắc lại BẤT KỲ giá, % giảm, tính năng, thông số, so sánh nào tin thẻ đã có (khách đã đọc trong thẻ; đo 2026-11-30: thẻ CTS20KM báo giá xong, tra_loi lại «giảm 15%, còn 34.297.500 đ»); tin thẻ đã đủ thì tra_loi để RỖNG (hệ thống tự thêm lời mời để lại SĐT). Tin thẻ chỉ có giá mà tra_may máy đó có dòng \"Quà tặng\" → tra_loi là đoạn quà (luật đoạn quà). Không thẻ nào khớp thì để `the` rỗng và tự viết tra_loi. Vẫn tra công cụ như thường trước khi chọn (để biết quà, giá đúng tháng này).",
     "Viết xong thì gọi chot_tra_loi đúng một lần.",
   ].join("\n");
 }

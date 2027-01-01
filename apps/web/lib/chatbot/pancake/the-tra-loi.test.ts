@@ -31,7 +31,7 @@ describe("thẻ trả lời nhanh bot được gửi (2026-11-30)", () => {
   it("CTS20 không còn tặng GN610 (chị Trang 2026-12-29): CTS20KM còn đúng một tin, quà 14.900.000đ gồm bình gas + lõi + gói test", () => {
     const ds = tinCuaThe("CTS20KM");
     expect(ds.map((x) => [x.so, x.chiNv, x.anh.length])).toEqual([[1, null, 1]]);
-    expect(soTienTrong(ds[0].chu).map((x) => x.dong)).toEqual([39950000, 33957500, 14900000, 3000000]);
+    expect(soTienTrong(ds[0].chu).map((x) => x.dong)).toEqual([40350000, 34297500, 14900000, 3000000]);
     for (const mon of ["02 Bình gas", "02 Lõi lọc PCF", "01 Lõi NF", "Gói test nước", "voucher"]) expect(ds[0].chu).toContain(mon);
     for (const t of THE_TRA_LOI) for (const x of tinCuaThe(t.ten)) if (!x.chiNv) expect(/CTS ?20/i.test(x.chu) && /GN ?610/i.test(x.chu), t.ten).toBe(false);
   });
@@ -63,7 +63,7 @@ describe("thẻ trả lời nhanh bot được gửi (2026-11-30)", () => {
   });
   it("boGiaLapThe: bỏ đoạn nhắc lại giá thẻ đã có, giữ đoạn quà (đo 2026-12-07 CTD50KM)", () => {
     const quà = "Tháng này mua CTD50 anh/chị được tặng combo quà trị giá 8.500.000đ, gồm:\n• 01 lõi CFNC";
-    expect(boGiaLapThe(`Dạ anh/chị, tháng này CTD50 bên em đang giảm 15%, còn 16.957.500 đ ạ.\n\n${quà}`, "CTD50KM", [2])).toBe(quà);
+    expect(boGiaLapThe(`Dạ anh/chị, tháng này CTD50 bên em đang giảm 15%, còn 17.212.500 đ ạ.\n\n${quà}`, "CTD50KM", [2])).toBe(quà);
     expect(boGiaLapThe(quà, "CTD50KM", [2])).toBe(quà);
     expect(boGiaLapThe("Giá 16.957.500đ ạ.", "CTD50", [1])).toBe("Giá 16.957.500đ ạ."); // thẻ không có số tiền → giữ nguyên
   });

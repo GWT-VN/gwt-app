@@ -79,10 +79,10 @@ describe("soanTuTra — thẻ trả lời nhanh (2026-11-30)", () => {
     expect(k2.chanTuGui).toEqual(["chưa chọn được một tin trong thẻ whproductinfo"]);
   });
   it("tin thẻ có số tiền: giá khớp tập Masterdata → qua; lệch / đọc hỏng → chặn", async () => {
-    const c = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000, 33957500, 14900000, 3000000])) };
+    const c = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([40350000, 34297500, 14900000, 3000000])) };
     const ok = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })), L, c);
     expect(ok.chanTuGui).toEqual([]);
-    const c2 = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([39950000])) };
+    const c2 = { ...congCu(), giaDanhMuc: vi.fn(async () => new Set([40350000])) };
     const lech = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })), L, c2);
     expect(lech.chanTuGui.join(" ")).toContain("giá lệch Masterdata");
     const hong = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ the: "CTS20KM", the_tin: 1, tra_loi: "" })));
@@ -248,10 +248,10 @@ describe("soanTuTra — chặn và lỗi (chép ý ERP)", () => {
 // Review 2026-11-25: số chỉ căn cứ được bằng KẾT QUẢ CÔNG CỤ (hoặc hotline) — không bằng giá ví dụ của lời dặn hay lời khách.
 describe("soanTuTra — nguồn của con số", () => {
   it("(a) số lấy từ câu ví dụ của LUAT_GIONG, không công cụ nào trả → chặn", async () => {
-    const vd = "Dạ máy CTS20 bên em tháng này đang khuyến mãi còn 33.957.500 đ (giá niêm yết 39.950.000 đ) ạ.";
+    const vd = "Dạ máy CTS20 bên em tháng này đang khuyến mãi còn 34.297.500 đ (giá niêm yết 40.350.000 đ) ạ.";
     expect(dungLoiDanTuTra("")).toContain(vd);
     const r = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ tra_loi: vd, can_cu: [{ y: "giá CTS20", trich: vd }] })));
-    expect(r.chanTuGui).toEqual([expect.stringContaining("số 33.957.500 không có câu trích")]);
+    expect(r.chanTuGui).toEqual([expect.stringContaining("số 34.297.500 không có câu trích")]);
   });
   it("(b) khách tự nêu 5.000.000, câu trả lời lặp lại và trích lời khách → chặn", async () => {
     const r = await chay(vi.fn<Goi>().mockResolvedValueOnce(chot({ tra_loi: "Dạ CTS20 giá 5.000.000 đ ạ.", can_cu: [{ y: "giá", trich: "giá CTS20 5.000.000 đúng không" }] })),
